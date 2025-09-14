@@ -1,0 +1,104 @@
+/*########################################################################
+######       ______               _                                 ######
+######       | ___ \             | |                                ######
+######       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ######
+######       |  __/ | '__| / _ \ | |/ /| | | | / _ \ | '_ \         ######
+######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
+######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
+######                                   __/ |                      ######
+######    On-the-fly machine learning   |___/                       ######
+######        force field library                                   ######
+######                                                              ######
+######    https://prokyon-lib.org/                                  ######
+######                                                              ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######        2024-2025                                             ######
+######        Paderborn University, Germany                         ######
+######                                                              ######
+######    Free software, licensed under GNU L-GPL v3                ######
+######                                                              ######
+########################################################################*/
+
+
+//>>>HEADER
+
+
+#ifndef __PK_CONFIG_H
+#define __PK_CONFIG_H
+
+
+// This file is always included as first include file
+
+
+
+#define PK_SOURCE_VERSION "Sep 14 2025"
+
+
+
+// Build the stand-alone executable?
+#define PK_BUILD_PKTOOL
+
+// Build the Flare library?
+#define PK_MODEL_FLARE
+
+// Use the Eigen linear algebra library?
+#define PK_BUILD_EIGEN
+
+// Use Hossam's low-memory implementation?
+#define PK_FLARE_LOWMEM
+
+// Use OpenMP parallelization?
+#define PK_USE_OMP
+
+// Support for color in the console output
+#define PK_USE_CONSOLECOLOR
+
+
+
+// Timing related
+
+// 1 is most coarse, 4 is most fine, undefine to not measure timings at all
+#define PK_TIMING_LEVEL 4
+
+// Measure also the self time (i.e. time in a function not spent in subroutines)?
+#define PK_TIMING_SELF_TIME
+
+
+
+// MemLog related
+
+//#define PK_MEMLOG
+
+
+
+/********   Don't change anything below this line   ********/
+
+
+// This file was included from the prokyon code, not from some contributed external library
+#if !defined(__PK_GLOBAL_H)
+
+
+	#define PK_COMPILATION_UNIT_MAIN
+	#define PK_COMPILATION_LANG_CPP
+	#include "pk_global.h"
+
+
+	#if !(defined(_MSC_VER) && (_MSC_VER < 1900))
+		#define PK_STD_MATH
+	#endif
+
+
+	#include <stdio.h>    // For "sprintf()"
+	#include <string.h>   // For "strcpy()"
+
+
+	#define GET_REVISION_INFO(X,LEN)  { if (LEN == 0) strcpy( X, "\"" __FILE__ "\"" ); else sprintf( X, "File %-*s compiled at %s %s, source version %s.", LEN, "\"" __FILE__ "\"", __DATE__,  __TIME__, PK_SOURCE_VERSION ); }
+
+	#define GET_SOURCE_VERSION(X)  strcpy( X, PK_SOURCE_VERSION )
+
+
+#endif // defined(__PK_GLOBAL_H)
+
+
+
+#endif

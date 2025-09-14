@@ -1,0 +1,106 @@
+/*########################################################################
+######       ______               _                                 ######
+######       | ___ \             | |                                ######
+######       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ######
+######       |  __/ | '__| / _ \ | |/ /| | | | / _ \ | '_ \         ######
+######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
+######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
+######                                   __/ |                      ######
+######    On-the-fly machine learning   |___/                       ######
+######        force field library                                   ######
+######                                                              ######
+######    https://prokyon-lib.org/                                  ######
+######                                                              ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######        2024-2025                                             ######
+######        Paderborn University, Germany                         ######
+######                                                              ######
+######    Free software, licensed under GNU L-GPL v3                ######
+######                                                              ######
+########################################################################*/
+
+
+//>>>HEADER
+
+
+#ifndef __PK_GLOBAL_H
+#define __PK_GLOBAL_H
+
+
+#ifndef __PK_CONFIG_H
+	#include "pk_config.h"
+#endif
+
+
+
+// Microsoft Visual Studio (Windows)
+#ifdef _MSC_VER
+
+	#define _CRT_SECURE_NO_WARNINGS
+	#define _CRT_SECURE_NO_DEPRECATE
+	#define _CRT_NONSTDC_NO_WARNINGS
+	#define _CRT_NONSTDC_NO_DEPRECATE
+
+	#pragma warning(disable:4206) // Warning "Empty compilation unit"
+
+	#pragma comment( lib, "winmm.lib" )
+
+#endif
+
+
+
+#ifdef __clang__
+	#pragma GCC diagnostic ignored "-Wempty-translation-unit"
+#endif
+
+
+
+#ifdef PK_COMPILATION_UNIT_MAIN
+
+	// Microsoft Visual Studio (Windows)
+	#ifdef _MSC_VER
+		#pragma warning(disable:4146) // Warning "Unary minus operator applied to unsigned type"
+		#pragma warning(disable:4702) // Warning "Unreachable Code"
+		#pragma warning(disable:4786) // Warning "Debug Info truncated to 255 characters"
+	#endif
+
+#elif defined(PK_COMPILATION_UNIT_FLARE)
+
+#endif
+
+
+
+#if defined(__cplusplus) && defined(PK_COMPILATION_LANG_C)
+	#error "This is a C source file and cannot be compiled with a C++ compiler."
+	#include "aborting_compilation"
+#endif
+
+
+#if !defined(__cplusplus) && defined(PK_COMPILATION_LANG_CPP)
+	#error "This is a C++ source file and needs to be compiled with a C++ compiler."
+	#include "aborting_compilation"
+#endif
+
+
+#if defined(PK_COMPILATION_LANG_C) && defined(PK_COMPILATION_LANG_CPP)
+	#error "Both LANG_C and LANG_CPP defined."
+	#include "aborting_compilation"
+#endif
+
+
+#if !defined(PK_COMPILATION_LANG_C) && !defined(PK_COMPILATION_LANG_CPP)
+	#error "Neither LANG_C nor LANG_CPP defined."
+	#include "aborting_compilation"
+#endif
+
+
+
+
+
+
+#endif
+
+
+
+
+

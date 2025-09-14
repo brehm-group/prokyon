@@ -1,0 +1,205 @@
+/*########################################################################
+######       ______               _                                 ######
+######       | ___ \             | |                                ######
+######       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ######
+######       |  __/ | '__| / _ \ | |/ /| | | | / _ \ | '_ \         ######
+######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
+######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
+######                                   __/ |                      ######
+######    On-the-fly machine learning   |___/                       ######
+######        force field library                                   ######
+######                                                              ######
+######    https://prokyon-lib.org/                                  ######
+######                                                              ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######        2024-2025                                             ######
+######        Paderborn University, Germany                         ######
+######                                                              ######
+######    Free software, licensed under GNU L-GPL v3                ######
+######                                                              ######
+########################################################################*/
+
+
+//>>>HEADER
+
+
+#ifndef __PK_TIMING_H
+#define __PK_TIMING_H
+
+// This file must always be the first include
+#include "pk_config.h"
+
+#include <string>
+#include <vector>
+
+
+
+
+
+// The individual timers
+
+#define PK_TIMER_ALL                               0
+
+#define PK_TIMER_FLARE_ML_AddTrainingStructure     1
+#define PK_TIMER_FLARE_ML_PredictStructure         2
+#define PK_TIMER_FLARE_ML_UpdateModel              3
+
+#define PK_TIMER_FLARE_B2_single_bond_mul_cut     20
+#define PK_TIMER_FLARE_B2_compute_b2              21
+
+#define PK_TIMER_FLARE_calculate_radial           30
+#define PK_TIMER_FLARE_get_Y                      31
+#define PK_TIMER_FLARE_get_complex_Y              32
+#define PK_TIMER_FLARE_compute_neighbors          33
+
+#define PK_TIMER_FLARE_predict_mean               40
+#define PK_TIMER_FLARE_predict_SOR                41
+#define PK_TIMER_FLARE_predict_DTC                42
+#define PK_TIMER_FLARE_predict_local_uncert       43
+#define PK_TIMER_FLARE_compute_lkh_stable         44
+#define PK_TIMER_FLARE_compute_lkh_grad_stable    45
+#define PK_TIMER_FLARE_update_Kuu                 46
+#define PK_TIMER_FLARE_update_Kuf                 47
+#define PK_TIMER_FLARE_add_training_structure     48
+
+#define PK_TIMER_FLARE_KERNEL_NDP_envs_envs       50
+#define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      51
+#define PK_TIMER_FLARE_KERNEL_NDP_struc_struc     52
+#define PK_TIMER_FLARE_KERNEL_NDP_self_k_struc    53
+#define PK_TIMER_FLARE_KERNEL_NDP_comp_force_dot  54
+
+#define PK_TIMER_LINALG_Mat_Mat_Mul               60
+#define PK_TIMER_LINALG_Mat_Vec_Mul               61
+#define PK_TIMER_LINALG_DotP                      62
+#define PK_TIMER_LINALG_AssignBlock               63
+#define PK_TIMER_LINALG_QR                        64
+#define PK_TIMER_LINALG_Cholesky                  65
+
+// End for the individual timers
+
+
+
+void PK_Timer_Init();
+
+void PK_Timer_Report();
+
+
+
+
+void HRTimer_Init();
+
+double HRTimer_QueryResolution();
+
+double HRTimer_Get();
+
+
+class CPKTimerSlot;
+
+
+
+extern std::vector<CPKTimerSlot*> g_oaPKTimerSlots;
+
+#ifdef PK_TIMING_SELF_TIME
+	extern std::vector<CPKTimerSlot*> g_oaPKTimerSlotStack;
+#endif
+
+
+
+class CPKTimerSlot {
+public:
+
+	CPKTimerSlot() : m_iCounter(0), m_fTime(0)
+		#ifdef PK_TIMING_SELF_TIME
+			, m_fSelfMin(1.0e30), m_fSelfMax(0) 
+		#endif
+	{
+	}
+
+
+	void Start() {
+		m_fTempStartTime = HRTimer_Get();
+		#ifdef PK_TIMING_SELF_TIME
+			m_fTempSubTime = 0;
+			g_oaPKTimerSlotStack.push_back( this );
+		#endif
+	}
+
+
+	void Stop() {
+		const double t = HRTimer_Get() - m_fTempStartTime;
+		m_fTime += t;
+		m_iCounter++;
+		#ifdef PK_TIMING_SELF_TIME
+			const double t2 = t - m_fTempSubTime; 
+			m_fSelfTime += t2;
+			if (t2 > m_fSelfMax)
+				m_fSelfMax = t2;
+			if (t2 < m_fSelfMin)
+				m_fSelfMin = t2;
+			g_oaPKTimerSlotStack.pop_back();
+			if (g_oaPKTimerSlotStack.size() != 0)
+				g_oaPKTimerSlotStack.back()->m_fTempSubTime += t;
+		#endif
+	}
+
+
+	std::string m_sName;
+	int m_iID;
+	int m_iCounter;
+	double m_fTime;
+	double m_fTempStartTime;
+
+	#ifdef PK_TIMING_SELF_TIME
+		double m_fSelfTime;
+		double m_fSelfMin;
+		double m_fSelfMax;
+		double m_fTempSubTime;
+	#endif
+};
+
+
+
+
+
+
+#if defined(PK_TIMING_LEVEL) && (PK_TIMING_LEVEL >= 1)
+	#define PK_TIMER_START_1( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
+	#define PK_TIMER_STOP_1(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+#else
+	#define PK_TIMER_START_1( X )
+	#define PK_TIMER_STOP_1(  X )
+#endif
+
+
+#if defined(PK_TIMING_LEVEL) && (PK_TIMING_LEVEL >= 2)
+	#define PK_TIMER_START_2( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
+	#define PK_TIMER_STOP_2(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+#else
+	#define PK_TIMER_START_2( X )
+	#define PK_TIMER_STOP_2(  X )
+#endif
+
+
+#if defined(PK_TIMING_LEVEL) && (PK_TIMING_LEVEL >= 3)
+	#define PK_TIMER_START_3( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
+	#define PK_TIMER_STOP_3(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+#else
+	#define PK_TIMER_START_3( X )
+	#define PK_TIMER_STOP_3(  X )
+#endif
+
+
+#if defined(PK_TIMING_LEVEL) && (PK_TIMING_LEVEL >= 4)
+	#define PK_TIMER_START_4( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
+	#define PK_TIMER_STOP_4(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+#else
+	#define PK_TIMER_START_4( X )
+	#define PK_TIMER_STOP_4(  X )
+#endif
+
+
+
+
+#endif
+
+
