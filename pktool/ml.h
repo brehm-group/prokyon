@@ -1,0 +1,162 @@
+#ifndef __ML_H
+#define __ML_H
+
+
+#include "../pk_tools.h"
+#include "../pk_math.h"
+#include "../pk_linalg.h"
+
+//#include "../contrib/Eigen/Dense"
+
+#include <cstdio>
+
+#include <vector>
+#include <string>
+
+
+
+class SparseGP;
+class Kernel;
+class Structure;
+class Descriptor;
+
+class CSnapshot;
+class CSystem;
+class CMLModel;
+
+
+
+bool SkipXYZ( FILE *f );
+
+
+
+class CSnapshot {
+public:
+
+	CSnapshot( CSystem *sys ) : m_pSystem(sys), m_fDFTEnergy(0), m_fMLEnergy(0), m_bHaveEnergy(false) {
+	}
+
+	bool ReadXYZ( FILE *f, bool force=false );
+
+	void CalcForceDeviation( double & mae, double & rmse, double & max );
+
+
+	CSystem *m_pSystem;
+
+	std::vector<CPKVector3> m_vaPositions;
+	std::vector<CPKVector3> m_vaDFTForces;
+	std::vector<CPKVector3> m_vaMLForces;
+
+	std::string m_sComment;
+
+	double m_fDFTEnergy;
+	double m_fMLEnergy;
+	bool m_bHaveEnergy;
+};
+
+
+
+class CSystem {
+public:
+
+	CSystem() : m_iNOA(0), m_iNSpecies(0) {
+	}
+
+	~CSystem();
+
+	void ReadTrajectory( const char *pos, const char *frc, const bool energies, const int start, const int steps, const int stride );
+
+	void ShuffleFrames( unsigned long seed=0 );
+
+	void BuildTypes( bool element=false );
+
+	void PrintTypeInfo() const;
+
+	void SetCell_Cubic( double f );
+
+
+	std::vector<CSnapshot*> m_oaSnapshots;
+
+	std::vector<std::string> m_saLabels;
+	std::vector<int> m_iaType;
+	std::vector<std::string> m_saTypes;
+	std::vector<int> m_iaTypeCount;
+
+	CPKMatrixD m_mCell;
+
+	double m_fForceUnit;
+
+	int m_iNOA;
+	int m_iNSpecies;
+};
+
+
+
+
+class CMLModel {
+public:
+
+	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), m_pCurrentStruct(NULL), m_pCurrentSnapshot(NULL), m_pSystem(sys), m_fMaxCutoff(0) {
+	}
+
+	~CMLModel();
+
+
+	void SetKernel( int power, double sigma) {
+		m_iKernelPower = power;
+		m_fKernelSigma = sigma;
+	}
+
+
+	void SetNoise( double noise_e, double noise_f, double noise_s ) {
+		m_fNoiseEnergy = noise_e;
+		m_fNoiseForce = noise_f;
+		m_fNoiseStress = noise_s;
+	}
+
+
+	void AddDescriptor_B2( double cutoff, int n_rad, int l_max );
+
+	void AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std::string custom_cut, std::vector<double> custom_cut_hyps, std::string custom_rad, std::vector<double> custom_rad_hyps );
+
+	void Initialize();
+
+	void AddTrainingStructure( CSnapshot *snap, const int nenvs=0, const double threshold = 0.0 );
+
+	void PredictStructure( CSnapshot *snap, bool unc=false );
+
+	void UpdateModel();
+
+	int GetNumEnvironments() const;
+
+
+	SparseGP *m_pSGPModel;
+	Structure *m_pCurrentStruct;
+	CSnapshot *m_pCurrentSnapshot;
+	CSystem *m_pSystem;
+
+	double m_fMaxCutoff;
+
+	std::vector<Descriptor*> m_oaDescriptors;
+	std::vector<Kernel*> m_oaKernels;
+
+	std::vector<std::pair<CSnapshot*,Structure*> > m_oaTrainingStructures;
+
+	int m_iKernelPower;
+
+	double m_fKernelSigma;
+
+	double m_fNoiseEnergy;
+	double m_fNoiseForce;
+	double m_fNoiseStress;
+
+};
+
+
+
+
+#endif
+
+
+
+
