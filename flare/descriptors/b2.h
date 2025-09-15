@@ -59,9 +59,6 @@ void compute_b2(
 	CPKVectorD & B2_norms, CPKVectorD & B2_force_dots,
 	const CPKMatrixD & single_bond_vals,
 	const CPKMatrixD & single_bond_force_dervs,
-	//const Eigen::VectorXi & unique_neighbor_count,
-	//const Eigen::VectorXi & cumulative_neighbor_count,
-	//const Eigen::VectorXi & descriptor_indices,
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
@@ -77,9 +74,6 @@ void compute_b2(
 void single_bond_multiple_cutoffs(
 	CPKMatrixD & single_bond_vals, CPKMatrixD & force_dervs,
 	CPKMatrixD & neighbor_coordinates,
-	//Eigen::VectorXi & neighbor_count,
-	//Eigen::VectorXi & cumulative_neighbor_count,
-	//Eigen::VectorXi & neighbor_indices,
 	std::vector<int> & neighbor_count,
 	std::vector<int> & cumulative_neighbor_count,
 	std::vector<int> & neighbor_indices,
@@ -92,7 +86,8 @@ void single_bond_multiple_cutoffs(
 
 
 
-// It seems that this function is never called or used !!
+
+// It seems that this function is only called from B2_simple !!
 
 /**
 * TODO: Update other descriptors to call the multi-cutoff version
@@ -101,9 +96,6 @@ void single_bond_multiple_cutoffs(
 void compute_single_bond(
 	CPKMatrixD & single_bond_vals, CPKMatrixD & force_dervs,
 	CPKMatrixD & neighbor_coordinates,
-	//Eigen::VectorXi & neighbor_count,
-	//Eigen::VectorXi & cumulative_neighbor_count,
-	//Eigen::VectorXi & neighbor_indices,
 	std::vector<int> & neighbor_count,
 	std::vector<int> & cumulative_neighbor_count,
 	std::vector<int> & neighbor_indices,

@@ -101,6 +101,7 @@ std::vector<std::vector<int> > SparseGP::sort_clusters_by_uncertainty(
 	variances = compute_cluster_uncertainties( structure );
 
 	std::vector<std::vector<int> > sorted_indices;
+
 	for (int i = 0; i < n_kernels; i++) {
 		// Sort cluster indices by decreasing uncertainty.
 		std::vector<int> indices( variances[i].GetDim() );
@@ -121,6 +122,7 @@ std::vector<std::vector<int> > SparseGP::sort_clusters_by_uncertainty( const Str
 	std::vector<CPKVectorD> variances = compute_cluster_uncertainties( structure );
 
 	std::vector<std::vector<int> > sorted_indices;
+
 	for (int i = 0; i < n_kernels; i++) {
 		// Sort cluster indices by decreasing uncertainty.
 		std::vector<int> indices( variances[i].GetDim() );
@@ -168,6 +170,7 @@ std::vector<CPKVectorD> SparseGP::compute_cluster_uncertainties( const Structure
 		Q_self.push_back( PK_MatMatMul_TN( Q1, Q1 ).GetDiagonalVector() );
 
 		variances.push_back( PK_VecDiff( K_self[i], Q_self[i] ) ); // it is sorted by clusters, not the original atomic order
+
 		// TODO: If the environment is empty, the assigned uncertainty should be set to zero.
 	}
 
@@ -234,15 +237,14 @@ void SparseGP::add_uncertain_environments(
 	}
 
 	initialize_sparse_descriptors( structure );
+
 	// Compute cluster uncertainties.
 
 	std::vector<CPKVectorD> variances( n_kernels );
 	std::vector<std::vector<int> > sorted_indices = sort_clusters_by_uncertainty( structure, variances );
 
-	pkprintf_err( "\nSparseGP::add_uncertain_environments(): Missing!\n\n" );
-	PKABORT;
 	//std::stable_sort(variances[0].begin(), variances[0].end(), std::greater<double>());
-
+	StableSortVector( variances[0], true );
 
 	std::vector<std::vector<int> > n_sorted_indices;
 	for (int i = 0; i < n_kernels; i++) {
@@ -307,6 +309,7 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 	}
 
 	initialize_sparse_descriptors( structure );
+
 	// Compute cluster uncertainties.
 
 	std::vector<std::vector<int> > sorted_indices = sort_clusters_by_uncertainty( structure );
@@ -427,7 +430,6 @@ void SparseGP::add_all_environments( const Structure & structure ) {
 
 	// Create cluster descriptors.
 	std::vector<ClusterDescriptor> cluster_descriptors;
-	//pkprintf( "descriptor size: " PK_PF_ST "\n", structure.descriptors.size() );
 
 	for (int i = 0; i < (int)structure.descriptors.size(); i++) {
 		ClusterDescriptor cluster_descriptor = ClusterDescriptor( structure.descriptors[i] );
@@ -466,8 +468,6 @@ void SparseGP::update_Kuu( const std::vector<ClusterDescriptor> & cluster_descri
 		int n_sparse = sparse_descriptors[i].n_clusters;
 		int n_envs = cluster_descriptors[i].n_clusters;
 		int n_types = cluster_descriptors[i].n_types;
-
-		//printf("$$ update_Kuu() i=%d n_sparse=%d n_envs=%d n_types=%d\n",i,n_sparse,n_envs,n_types);
 
 		//DebugPrint( "prev_block", prev_block );
 
@@ -768,11 +768,6 @@ void SparseGP::stack_Kuu() {
 
 		int size = (int)Kuu_kernels[i].GetRows();
 
-		// Fix MB 23.09.2024
-		//if (size == 0)
-		//    continue;
-		//printf("$$ stack_Kuu() i=%d, n_sparse=%d, count=%d, size=%d\n",i,n_sparse,count,size);
-
 		//Kuu.block(count, count, size, size) = Kuu_kernels[i];
 		Kuu.AssignBlock( Kuu_kernels[i], size, size, 0, 0, count, count );
 		count += size;
@@ -791,10 +786,6 @@ void SparseGP::stack_Kuf() {
 
 		int size = (int)Kuf_kernels[i].GetRows();
 
-		// Fix MB 23.09.2024
-		//if (size == 0)
-		//    continue;
-
 		//Kuf.block(count, 0, size, n_labels) = Kuf_kernels[i];
 		Kuf.AssignBlock( Kuf_kernels[i], size, n_labels, 0, 0, count, 0 );
 		count += size;
@@ -805,18 +796,12 @@ void SparseGP::stack_Kuf() {
 
 void SparseGP::update_matrices_QR() {
 
-	//double t0, tx, ty, tch, tqr;
-
-	//t0 = PKGetTime();
-
 	// Store square root of noise vector.
 	//CPKVectorD noise_vector_sqrt = sqrt(noise_vector.array());
 	CPKVectorD noise_vector_sqrt( noise_vector.GetDim() );
 
 	for (int z=0;z<noise_vector.GetDim();z++)
 		noise_vector_sqrt(z) = sqrt( noise_vector(z) );
-
-	//DebugPrint( "Kuu", Kuu );
 
 	// Cholesky decompose Kuu.
 	//Eigen::LLT<CPKMatrixD> chol( Kuu + Kuu_jitter * CPKMatrixD::Identity(Kuu.GetRows(), Kuu.GetCols()));
@@ -827,81 +812,47 @@ void SparseGP::update_matrices_QR() {
 	// Get the inverse of Kuu from Cholesky decomposition.
 	CPKMatrixD Kuu_eye = CPKMatrixD::Identity( Kuu.GetRows(), Kuu.GetCols() );
 
-	//tch = PKGetTime();
-
 	PK_Cholesky_Solve( PK_MatAdd( Kuu, PK_MatScale( Kuu_jitter, CPKMatrixD::Identity(Kuu.GetRows(), Kuu.GetCols()) ) ), L, Kuu_eye, L_inv );
-
-	//printf( "\n@ tch: %f\n", PKGetTime()-tch );
 
 	L_diag = L_inv.GetDiagonalVector();
 	Kuu_inverse = PK_MatMatMul_TN( L_inv, L_inv );
-
-	//tx = PKGetTime();
 
 	// Form A matrix.
 	//CPKMatrixD A = CPKMatrixD::Zero(Kuf.GetCols() + Kuu.GetCols(), Kuu.GetCols());
 	//A.block(0, 0, Kuf.GetCols(), Kuu.GetCols()) = noise_vector_sqrt.asDiagonal() * Kuf.transpose();
 	//A.block(Kuf.GetCols(), 0, Kuu.GetCols(), Kuu.GetCols()) = chol.matrixL().transpose();
 
-	// Naive new syntax was too slow...
-	//CPKMatrixD A = CPKMatrixD::Zero(Kuf.GetCols() + Kuu.GetCols(), Kuu.GetCols());
-	//A.AssignBlock( PK_MatMatMul_NT( noise_vector_sqrt.ToDiagonalMatrix(), Kuf ), Kuf.GetCols(), Kuu.GetCols(), 0, 0, 0, 0 );
-	//A.AssignBlock( L.Transpose(), Kuu.GetCols(), Kuu.GetCols(), 0, 0, Kuf.GetCols(), 0 );
-
 	CPKMatrixD A;
 	PK_Form_A_Matrix( A, Kuu, Kuf, noise_vector_sqrt, L );
-
-	//printf( "@ tx: %f\n", PKGetTime()-tx );
-
-	//DebugPrint( "A", A );
-
-	//ty = PKGetTime();
 
 	// Form b vector.
 	CPKVectorD b = CPKVectorD::Zero( Kuf.GetCols() + Kuu.GetCols() );
 	//b.segment(0, Kuf.GetCols()) = noise_vector_sqrt.asDiagonal() * y;
 	b.AssignSegment( PK_MatVecMul( noise_vector_sqrt.ToDiagonalMatrix(), y ), Kuf.GetCols(), 0, 0 );
 
-	//printf( "@ ty: %f\n", PKGetTime()-ty );
-
 	// QR decompose A.
 	//Eigen::HouseholderQR<CPKMatrixD> qr(A);
 	//CPKVectorD Q_b = qr.householderQ().transpose() * b;
 	//R_inv = qr.matrixQR().block(0, 0, Kuu.GetCols(), Kuu.GetCols()).triangularView<Eigen::Upper>().solve(Kuu_eye);
 
-	// Naive new syntax was too slow...
-	//CPKMatrixD mat_QR, mat_Q;
-	//PK_HouseholderQR( A, mat_Q, mat_QR );
-	//CPKVectorD Q_b = PK_MatVecMul_T( mat_Q, b );
-	//R_inv = mat_QR.GetBlock( 0, 0, Kuu.GetCols(), Kuu.GetCols() ).SolveUpperTriangular( Kuu_eye );
-
-	//tqr = PKGetTime();
-
 	CPKVectorD Q_b;
 	PK_QR_Stuff( A, b, Q_b, Kuu_eye, R_inv );
-
-	//printf( "@ tqr: %f\n", PKGetTime()-tqr );
-
-	//DebugPrint( "R_inv", R_inv );
 
 	R_inv_diag = R_inv.GetDiagonalVector();
 	// Fix MB 23.09.2024
 	if (R_inv.GetCols() != Q_b.GetDim()) {
-		//printf("Error: Mismatch (%dx%d) * (%dx%d).\n\n",R_inv.rows(),R_inv.cols(),Q_b.rows(),Q_b.cols());
-		//printf("Alpha before %dx%d.\n",alpha.rows(),alpha.cols());
+		pkprintf_err( "Error: Mismatch (%dx%d) * (%d).\n\n", R_inv.GetRows(), R_inv.GetCols(), Q_b.GetDim() );
+		pkprintf_err( "Alpha before %d.\n", alpha.GetDim() );
 		//alpha = R_inv * Q_b.head( R_inv.GetCols() );
 		alpha = PK_MatVecMul( R_inv, Q_b.GetSegment( 0, R_inv.GetCols() ) );
-		//printf("Alpha after %dx%d.\n",alpha.rows(),alpha.cols());
+		pkprintf_err( "Alpha after %d.\n", alpha.GetDim() );
 	} else {
 	//if ((Q_b.rows() != 0) && (Q_b.cols() != 0))
-		//printf("It matches.\n\n");
 		alpha = PK_MatVecMul( R_inv, Q_b );
 	}
 
 	//Sigma = R_inv * R_inv.transpose();
 	Sigma = PK_MatMatMul_NT( R_inv, R_inv );
-
-	//printf( "@ ttot: %f\n", PKGetTime()-t0 );
 }
 
 
@@ -944,6 +895,47 @@ void SparseGP::predict_mean( Structure & test_structure ) {
 
 
 
+void SparseGP::predict_local_uncertainties( Structure & test_structure ) {
+
+	PK_TIMER_START_2( FLARE_predict_local_uncert );
+
+	if (L_inv.GetRows() != Kuu.GetRows()) {
+		pkprintf_err( "\nSparseGP::predict_local_uncertainties(): Error: L_inv must be up to date to make predictions. Please call update_matrices_QR and try again.\n\n" );
+		PKABORT;
+	}
+
+	int n_atoms = test_structure.noa;
+	int n_out = 1 + 3 * n_atoms + 6;
+
+	CPKMatrixD kernel_mat = CPKMatrixD::Zero( n_sparse, n_out );
+	int count = 0;
+
+	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
+
+		int size = Kuu_kernels[i].GetRows();
+
+#ifdef PK_FLARE_LOWMEM
+		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
+		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
+#else
+		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters);
+		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters), size, n_out, 0, 0, count, 0 );
+#endif
+
+		count += size;
+	}
+
+	//test_structure.mean_efs = kernel_mat.transpose() * alpha;
+	test_structure.mean_efs = PK_MatVecMul_T( kernel_mat, alpha );
+
+	std::vector<CPKVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
+	test_structure.local_uncertainties = local_uncertainties;
+
+	PK_TIMER_STOP_2( FLARE_predict_local_uncert );
+}
+
+
+
 void SparseGP::predict_SOR( Structure & test_structure ) {
 
 	PK_TIMER_START_2( FLARE_predict_SOR );
@@ -974,24 +966,6 @@ void SparseGP::predict_SOR( Structure & test_structure ) {
 		count += size;
 	}
 
-/*  printf("## kernel_mat: %dx%d, alpha: %dx%d\n",kernel_mat.rows(),kernel_mat.cols(),alpha.rows(),alpha.cols());
-
-	printf( "{ " );
-	for (int zr=0;zr<15;zr++) {
-		if (zr != 0)
-			printf("  ");
-		printf("{");
-		for (int zc=0;zc<15;zc++) {
-			if (zc != 0)
-				printf(",");
-			printf(" %9.6f",kernel_mat(zr,zc));
-		}
-		printf(" }");
-		if (zr+1==15)
-			printf(" }");
-		printf("\n");
-	}*/
-
 	//test_structure.mean_efs = kernel_mat.transpose() * alpha;
 	test_structure.mean_efs = PK_MatVecMul_T( kernel_mat, alpha );
 
@@ -1002,6 +976,54 @@ void SparseGP::predict_SOR( Structure & test_structure ) {
 	test_structure.variance_efs = PK_MatMatMul_NT( variance_sqrt, variance_sqrt ).GetDiagonalVector();
 
 	PK_TIMER_STOP_2( FLARE_predict_SOR );
+}
+
+
+
+void SparseGP::predict_multiple( Structure & test_structure, bool mean, bool local, bool sor ) {
+
+	PK_TIMER_START_2( FLARE_predict_multiple );
+
+	if (L_inv.GetRows() != Kuu.GetRows()) {
+		pkprintf_err( "\nSparseGP::predict_multiple(): Error: L_inv must be up to date to make predictions. Please call update_matrices_QR and try again.\n\n" );
+		PKABORT;
+	}
+
+	int n_atoms = test_structure.noa;
+	int n_out = 1 + 3 * n_atoms + 6;
+
+	CPKMatrixD kernel_mat = CPKMatrixD::Zero( n_sparse, n_out );
+	int count = 0;
+
+	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
+
+		int size = Kuu_kernels[i].GetRows();
+
+#ifdef PK_FLARE_LOWMEM
+		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
+		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
+#else
+		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters);
+		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters), size, n_out, 0, 0, count, 0 );
+#endif
+
+		count += size;
+	}
+
+	if (mean)
+		test_structure.mean_efs = PK_MatVecMul_T( kernel_mat, alpha );
+
+	if (local) {
+		std::vector<CPKVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
+		test_structure.local_uncertainties = local_uncertainties;
+	}
+
+	if (sor) {
+		CPKMatrixD variance_sqrt = PK_MatMatMul_TN( kernel_mat, R_inv );
+		test_structure.variance_efs = PK_MatMatMul_NT( variance_sqrt, variance_sqrt ).GetDiagonalVector();
+	}
+
+	PK_TIMER_STOP_2( FLARE_predict_multiple );
 }
 
 
@@ -1052,54 +1074,10 @@ void SparseGP::predict_DTC( Structure & test_structure ) {
 	//V_SOR = (kernel_mat.transpose() * Sigma * kernel_mat).diagonal();
 	V_SOR = PK_MatMatMatMul_TNN( kernel_mat, Sigma, kernel_mat ).GetDiagonalVector();
 
-	//for (int z=0;z<10;z++)
-	//	printf( "@ %f %f %f\n", K_self(z), Q_self(z), V_SOR(z) );
-
 	//test_structure.variance_efs = K_self - Q_self + V_SOR;
 	test_structure.variance_efs = PK_VecAdd( PK_VecDiff( K_self, Q_self ), V_SOR );
 
 	PK_TIMER_STOP_2( FLARE_predict_DTC );
-}
-
-
-
-void SparseGP::predict_local_uncertainties( Structure & test_structure ) {
-
-	PK_TIMER_START_2( FLARE_predict_local_uncert );
-
-	if (L_inv.GetRows() != Kuu.GetRows()) {
-		pkprintf_err( "\nSparseGP::predict_local_uncertainties(): Error: L_inv must be up to date to make predictions. Please call update_matrices_QR and try again.\n\n" );
-		PKABORT;
-	}
-
-	int n_atoms = test_structure.noa;
-	int n_out = 1 + 3 * n_atoms + 6;
-
-	CPKMatrixD kernel_mat = CPKMatrixD::Zero( n_sparse, n_out );
-	int count = 0;
-
-	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
-
-		int size = Kuu_kernels[i].GetRows();
-
-#ifdef PK_FLARE_LOWMEM
-		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
-#else
-		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters), size, n_out, 0, 0, count, 0 );
-#endif
-
-		count += size;
-	}
-
-	//test_structure.mean_efs = kernel_mat.transpose() * alpha;
-	test_structure.mean_efs = PK_MatVecMul_T( kernel_mat, alpha );
-
-	std::vector<CPKVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
-	test_structure.local_uncertainties = local_uncertainties;
-
-	PK_TIMER_STOP_2( FLARE_predict_local_uncert );
 }
 
 
@@ -1666,8 +1644,6 @@ void SparseGP::write_mapping_coefficients( std::string file_name, std::string co
 	// Write beta vectors to file.
 	coeff_file << std::scientific << std::setprecision(16);
 
-	printf( "@@ write_mapping_coefficients() %dx%d\n",(int)mapping_coeffs.GetRows(),(int)mapping_coeffs.GetCols());
-
 	int count = 0;
 
 	for (int i = 0; i < mapping_coeffs.GetRows(); i++) {
@@ -1738,8 +1714,6 @@ void SparseGP::write_varmap_coefficients( std::string file_name, std::string con
 
 	// Write beta vectors to file.
 	coeff_file << std::scientific << std::setprecision(16);
-
-	printf( "@@ write_varmap_coefficients() %dx%d\n",(int)varmap_coeffs.GetRows(),(int)varmap_coeffs.GetCols());
 
 	int count = 0;
 
@@ -1915,7 +1889,7 @@ double SparseGP::ReportMem( int depth ) {
 	double ret=0.0, tf;
 	int z;
 
-	printf( ">>> SparseGP >>>\n" );
+	pkprintf( ">>> SparseGP >>>\n" );
 
 	//ret += ReportMemVar( hyperparameters, "hyperparameters" );
 	ret += ReportMemVar( Kuu_kernels, "Kuu_kernels" );
@@ -1950,17 +1924,17 @@ double SparseGP::ReportMem( int depth ) {
 	ret += ReportMemVar( training_atom_indices, "training_atom_indices" );
 
 	tf = 0;
-	printf("    ### %d sparse descriptors:\n",(int)sparse_descriptors.size());
+	pkprintf("    ### %d sparse descriptors:\n",(int)sparse_descriptors.size());
 	for (z=0;z<(int)sparse_descriptors.size();z++)
 		tf += sparse_descriptors[z].ReportMem( (z==0)?(depth+1):(-1) );
-	printf("    ### Total %s\n",FormatBytes_MB(tf).c_str());
+	pkprintf("    ### Total %s\n",FormatBytes_MB(tf).c_str());
 	ret += tf;
 
 	tf = 0;
-	printf("    ### %d training structures:\n",(int)training_structures.size());
+	pkprintf("    ### %d training structures:\n",(int)training_structures.size());
 	for (z=0;z<(int)training_structures.size();z++)
 		tf += training_structures[z].ReportMem( (z==0)?(depth+1):(-1) );
-	printf("    ### Total %s\n",FormatBytes_MB(tf).c_str());
+	pkprintf("    ### Total %s\n",FormatBytes_MB(tf).c_str());
 	ret += tf;
 #ifndef PK_FLARE_LOWMEM
 	char buf[256];
@@ -1972,7 +1946,7 @@ double SparseGP::ReportMem( int depth ) {
 	PlotMatrix( Kuf_kernels[0], "kuf_kernels_1" );
 	PlotMatrix( Kuf, "kuf" );
 
-	printf( "<<< SparseGP <<<, Total %s\n", FormatBytes_MB( ret ).c_str() );
+	pkprintf( "<<< SparseGP <<<, Total %s\n", FormatBytes_MB( ret ).c_str() );
 
 	return ret;
 }

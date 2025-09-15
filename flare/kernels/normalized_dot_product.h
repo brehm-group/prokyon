@@ -2,7 +2,6 @@
 #define NORMALIZED_DOT_PRODUCT_H
 
 #include "kernel.h"
-//#include "../../contrib/Eigen/Dense"
 #include <vector>
 #include "../../pk_linalg.h"
 
@@ -15,6 +14,7 @@ class ClusterDescriptor;
 
 class NormalizedDotProduct : public Kernel {
 public:
+
 	double sigma, sig2, power;
 
 	NormalizedDotProduct();
@@ -46,7 +46,10 @@ public:
 	// Because of the simplicity of this kernel, Kuu_grad and Kuf_grad can
 	// be significantly accelerated over the default implementation, which
 	// reconstructs the covariance matrices from scratch.
-	std::vector<CPKMatrixD> Kuu_grad( const ClusterDescriptor & envs, const CPKMatrixD & Kuu, const CPKVectorD & new_hyps );
+	std::vector<CPKMatrixD> Kuu_grad(
+		const ClusterDescriptor & envs, const CPKMatrixD & Kuu,
+		const CPKVectorD & new_hyps
+	);
 
 	std::vector<CPKMatrixD> Kuf_grad(
 		const ClusterDescriptor & envs, const std::vector<Structure> & strucs, int kernel_index,
@@ -64,7 +67,6 @@ public:
 	CPKMatrixD compute_varmap_coefficients( const SparseGP & gp_model, int kernel_index );
 
 	void write_info( std::ofstream & coeff_file );
-
 };
 
 

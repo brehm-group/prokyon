@@ -97,9 +97,10 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_compute_neighbors  );
 
 	ADD_TIMER( FLARE_predict_mean            );
-	ADD_TIMER( FLARE_predict_SOR             );
-	ADD_TIMER( FLARE_predict_DTC             );
 	ADD_TIMER( FLARE_predict_local_uncert    );
+	ADD_TIMER( FLARE_predict_SOR             );
+	ADD_TIMER( FLARE_predict_multiple        );
+	ADD_TIMER( FLARE_predict_DTC             );
 	ADD_TIMER( FLARE_compute_lkh_stable      );
 	ADD_TIMER( FLARE_compute_lkh_grad_stable );
 	ADD_TIMER( FLARE_update_Kuu              );

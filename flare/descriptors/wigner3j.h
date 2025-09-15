@@ -1,8 +1,6 @@
 #ifndef WIGNER3J
 #define WIGNER3J
 
-//#include "../../contrib/Eigen/Dense"
-
 #include "../../pk_linalg.h"
 
 

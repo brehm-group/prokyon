@@ -24,7 +24,7 @@ inline void PlotMatrix( const CPKMatrixD & mat, const char *s ) {
     int bsx, bsy;
     int psx, psy, ppi;
 
-    printf( "### PlotMatrix\n" );
+    pkprintf( "### PlotMatrix\n" );
 
     if (mat.cols() > 500)
         bsx = (int)ceil(mat.cols()/500.0);
@@ -50,10 +50,10 @@ inline void PlotMatrix( const CPKMatrixD & mat, const char *s ) {
 
     ppi = (int)sqrt( 4.0e6 * histo.m_fAspectRatio );
 
-    printf( "Matrix size %d x %d\n", mat.cols(), mat.rows () );
-    printf( "Block size %d x %d\n", bsx, bsy );
-    printf( "Plot size %d x %d\n", psx, psy );
-    printf( "Plot pixels: %d\n", ppi );
+    pkprintf( "Matrix size %d x %d\n", mat.cols(), mat.rows () );
+    pkprintf( "Block size %d x %d\n", bsx, bsy );
+    pkprintf( "Plot size %d x %d\n", psx, psy );
+    pkprintf( "Plot pixels: %d\n", ppi );
 
 
     histo.m_bPixel = true;
@@ -156,8 +156,8 @@ inline double ReportMemVar( const CPKMatrixD & mat, const char *s, int depth=1 )
 
     if ((depth >= 0) && (tf >= MEM_LIMIT)) {
         for (int z=0;z<depth;z++)
-            printf( "    " );
-        printf( "\"%-30s\", MatrixXd(%6d,%6d),         %s.\n",
+            pkprintf( "    " );
+        pkprintf( "\"%-30s\", MatrixXd(%6d,%6d),         %s.\n",
             s, mat.GetRows(), mat.GetCols(), FormatBytes_MB(tf).c_str() );
     }
 
@@ -174,8 +174,8 @@ inline double ReportMemVar_int( const std::vector<int> & mat, const char *s, int
 
     if ((depth >= 0) && (tf >= MEM_LIMIT)) {
         for (int z=0;z<depth;z++)
-            printf( "    " );
-        printf( "\"%-30s\", MatrixXi(%6d,%6d),         %s.\n",
+            pkprintf( "    " );
+        pkprintf( "\"%-30s\", MatrixXi(%6d,%6d),         %s.\n",
             s, (int)mat.size(), 1, FormatBytes_MB(tf).c_str() );
     }
 
@@ -193,12 +193,12 @@ inline double ReportMemVar( const std::vector<CPKMatrixD> & mat, const char *s, 
 
     if ((depth >= 0) && (ret >= MEM_LIMIT)) {
         for (int z=0;z<depth;z++)
-            printf( "    " );
+            pkprintf( "    " );
         if (mat.size() != 0)
-            printf( "\"%-30s\", MatrixXd(%6d,%6d)[%6d], %s.\n",
+            pkprintf( "\"%-30s\", MatrixXd(%6d,%6d)[%6d], %s.\n",
                 s, mat[0].GetRows(), mat[0].GetCols(), (int)mat.size(), FormatBytes_MB(ret).c_str() );
         else
-            printf( "\"%-30s\", MatrixXd(******,******)[%6d], %s.\n",
+            pkprintf( "\"%-30s\", MatrixXd(******,******)[%6d], %s.\n",
                 s, (int)mat.size(), FormatBytes_MB(ret).c_str() );
     }
 
@@ -216,12 +216,12 @@ inline double ReportMemVar( const std::vector<CPKVectorD> & mat, const char *s, 
 
     if ((depth >= 0) && (ret >= MEM_LIMIT)) {
         for (int z=0;z<depth;z++)
-            printf( "    " );
+            pkprintf( "    " );
         if (mat.size() != 0)
-            printf( "\"%-30s\", VectorXd(%6d,%6d)[%6d], %s.\n",
+            pkprintf( "\"%-30s\", VectorXd(%6d,%6d)[%6d], %s.\n",
                 s, mat[0].GetDim(), 1, (int)mat.size(), FormatBytes_MB(ret).c_str() );
         else
-            printf( "\"%-30s\", VectorXd(******,******)[%6d], %s.\n",
+            pkprintf( "\"%-30s\", VectorXd(******,******)[%6d], %s.\n",
                 s, (int)mat.size(), FormatBytes_MB(ret).c_str() );
     }
 
@@ -230,6 +230,7 @@ inline double ReportMemVar( const std::vector<CPKVectorD> & mat, const char *s, 
 
 
 
+/*
 inline double ReportMemVar( const std::vector<Eigen::VectorXi> & mat, const char *s, int depth=1 ) {
 
     double ret=0.0;
@@ -250,6 +251,7 @@ inline double ReportMemVar( const std::vector<Eigen::VectorXi> & mat, const char
 
     return ret;
 }
+*/
 
 
 
@@ -261,8 +263,8 @@ inline double ReportMemVar( const std::vector<int> & mat, const char *s, int dep
 
     if ((depth >= 0) && (ret >= MEM_LIMIT)) {
         for (int z=0;z<depth;z++)
-            printf( "    " );
-        printf( "\"%-30s\", std::vector<int>       [%6d], %s.\n", s, (int)mat.size(), FormatBytes_MB(ret).c_str() );
+            pkprintf( "    " );
+        pkprintf( "\"%-30s\", std::vector<int>       [%6d], %s.\n", s, (int)mat.size(), FormatBytes_MB(ret).c_str() );
     }
 
     return ret;
@@ -280,8 +282,8 @@ inline double ReportMemVar( const std::vector<std::vector<int>> & mat, const cha
 
     if ((depth >= 0) && (ret >= MEM_LIMIT)) {
         for (int z=0;z<depth;z++)
-            printf( "    " );
-        printf( "\"%-30s\", std::vector<int>[%6d][%6d], %s.\n", s, (int)mat.size(), (int)mat[0].size(), FormatBytes_MB(ret).c_str() );
+            pkprintf( "    " );
+        pkprintf( "\"%-30s\", std::vector<int>[%6d][%6d], %s.\n", s, (int)mat.size(), (int)mat[0].size(), FormatBytes_MB(ret).c_str() );
     }
 
     return ret;
@@ -300,8 +302,8 @@ inline double ReportMemVar( const std::vector<std::vector<std::vector<int>>> & m
 
     if ((depth >= 0) && (ret >= MEM_LIMIT)) {
         for (int z=0;z<depth;z++)
-            printf( "    " );
-        printf( "\"%-30s\", std::vector<int>[%4d][%4d][%4d], %s.\n", s, (int)mat.size(), (int)mat[0].size(), (int)mat[0][0].size(), FormatBytes_MB(ret).c_str() );
+            pkprintf( "    " );
+        pkprintf( "\"%-30s\", std::vector<int>[%4d][%4d][%4d], %s.\n", s, (int)mat.size(), (int)mat[0].size(), (int)mat[0][0].size(), FormatBytes_MB(ret).c_str() );
     }
 
     return ret;
@@ -311,8 +313,8 @@ inline double ReportMemVar( const std::vector<std::vector<std::vector<int>>> & m
 
 inline void DebugPrint_Trunc( const char *s, const CPKMatrixD & mat ) {
     int tr, tc;
-    printf( "%s : CPKMatrixD(%d,%d) = \n", s, (int)mat.GetRows(), (int)mat.GetCols() );
-    printf( "{ " );
+    pkprintf( "%s : CPKMatrixD(%d,%d) = \n", s, (int)mat.GetRows(), (int)mat.GetCols() );
+    pkprintf( "{ " );
     tr = (int)mat.GetRows();
     if (tr > 25)
         tr = 25;
@@ -321,19 +323,19 @@ inline void DebugPrint_Trunc( const char *s, const CPKMatrixD & mat ) {
         tc = 15;
     for (int zr=0;zr<tr;zr++) {
         if (zr != 0)
-            printf("  ");
-        printf("{");
+            pkprintf("  ");
+        pkprintf("{");
         for (int zc=0;zc<tc;zc++) {
             if (zc != 0)
-                printf(",");
-            printf(" %9.6f",mat(zr,zc));
+                pkprintf(",");
+            pkprintf(" %9.6f",mat(zr,zc));
         }
-        printf(" }");
+        pkprintf(" }");
         if (zr+1==15)
-            printf(" }");
-        printf("\n");
+            pkprintf(" }");
+        pkprintf("\n");
     }
-    printf("\n");
+    pkprintf("\n");
 }
 
 
@@ -341,23 +343,23 @@ inline void DebugPrint_Trunc( const char *s, const CPKMatrixD & mat ) {
 inline void DebugPrint( const char *s, const CPKMatrixD & mat ) {
 
         int zr, zc;
-        printf( "@@ %s : CPKMatrixD(%d,%d) = \n",s,(int)mat.GetRows(),(int)mat.GetCols());
-        printf("{ ");
+        pkprintf( "@@ %s : CPKMatrixD(%d,%d) = \n",s,(int)mat.GetRows(),(int)mat.GetCols());
+        pkprintf("{ ");
         for (zr=0;zr<mat.GetRows();zr++) {
                 if (zr == 0)
-                        printf("{");
+                        pkprintf("{");
                 else
-                        printf("  {");
+                        pkprintf("  {");
                 for (zc=0;zc<mat.GetCols();zc++) {
                         if (zc != 0)
-                                printf( "," );
-                        printf( " %8.4f", mat(zr,zc) );
+                                pkprintf( "," );
+                        pkprintf( " %8.4f", mat(zr,zc) );
                 }
-                printf(" }");
+                pkprintf(" }");
                 if (zr+1<mat.GetRows())
-                        printf(",\n");
+                        pkprintf(",\n");
                 else
-                        printf(" }\n");
+                        pkprintf(" }\n");
         }
 }
 
@@ -367,18 +369,18 @@ inline void DebugPrint( const char *s, const CPKMatrixD & mat ) {
 inline void DebugPrint( const char *s, const CPKVectorD & vec ) {
 
         int z;
-        printf( "@@ %s : CPKVectorD(%d) = {",s,(int)vec.GetDim());
+        pkprintf( "@@ %s : CPKVectorD(%d) = {",s,(int)vec.GetDim());
         for (z=0;z<vec.GetDim();z++) {
                 if (z != 0)
-                        printf( "," );
-                printf( " %8.4f", vec(z) );
+                        pkprintf( "," );
+                pkprintf( " %8.4f", vec(z) );
         }
-        printf(" }\n");
+        pkprintf(" }\n");
 }
 
 
 
-
+/*
 inline void DebugPrint( const char *s, const Eigen::VectorXi & vec ) {
 
     int z;
@@ -390,20 +392,20 @@ inline void DebugPrint( const char *s, const Eigen::VectorXi & vec ) {
     }
     printf(" }\n");
 }
-
+*/
 
 
 
 inline void DebugPrint( const char *s, const std::vector<int> & vec ) {
 
         int z;
-        printf( "@@ %s : std::vector<int>(%d) = {",s,(int)vec.size());
+        pkprintf( "@@ %s : std::vector<int>(%d) = {",s,(int)vec.size());
         for (z=0;z<(int)vec.size();z++) {
                 if (z != 0)
-                        printf( "," );
-                printf( " %d", vec[z] );
+                        pkprintf( "," );
+                pkprintf( " %d", vec[z] );
         }
-        printf(" }\n");
+        pkprintf(" }\n");
 }
 
 
@@ -411,7 +413,7 @@ inline void DebugPrint( const char *s, const std::vector<int> & vec ) {
 
 inline void DebugPrint( const char *s, const double & d ) {
 
-        printf( "@@ %s : double = %12.6f\n",s,d);
+        pkprintf( "@@ %s : double = %12.6f\n",s,d);
 }
 
 

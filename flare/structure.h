@@ -13,25 +13,21 @@ public:
 	///@{
 	/** Neighbor count for each atom.
 	*/
-	//Eigen::VectorXi neighbor_count;
  	std::vector<int> neighbor_count;
  
 	/** Cumulative neighbor count. The vector has length N+1, where N is the
 	*  number of atoms in the structure, with first entry 0.
 	*/
-	//Eigen::VectorXi cumulative_neighbor_count;
  	std::vector<int> cumulative_neighbor_count;
  
 	/** Species of each neighbor. The vector has length equal to the total
 	* number of neighbors in the structure.
 	*/
-	//Eigen::VectorXi neighbor_species;
 	std::vector<int> neighbor_species;
 
 	/** ID of each neighbor, where the ID is determined by the initial order
 	* of atoms used when the structure was constructed.
 	*/
-	//Eigen::VectorXi structure_indices;
 	std::vector<int> structure_indices;
 	///@}
 

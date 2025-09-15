@@ -13,7 +13,10 @@
 #include "radial.h"
 #include <cmath>
 #include <iostream>
-#define Pi 3.14159265358979323846
+
+#include "../pk_math.h"
+
+//#define Pi 3.14159265358979323846
 
 
 

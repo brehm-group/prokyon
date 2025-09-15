@@ -53,14 +53,15 @@
 #define PK_TIMER_FLARE_compute_neighbors          33
 
 #define PK_TIMER_FLARE_predict_mean               40
-#define PK_TIMER_FLARE_predict_SOR                41
-#define PK_TIMER_FLARE_predict_DTC                42
-#define PK_TIMER_FLARE_predict_local_uncert       43
-#define PK_TIMER_FLARE_compute_lkh_stable         44
-#define PK_TIMER_FLARE_compute_lkh_grad_stable    45
-#define PK_TIMER_FLARE_update_Kuu                 46
-#define PK_TIMER_FLARE_update_Kuf                 47
-#define PK_TIMER_FLARE_add_training_structure     48
+#define PK_TIMER_FLARE_predict_local_uncert       41
+#define PK_TIMER_FLARE_predict_SOR                42
+#define PK_TIMER_FLARE_predict_multiple           43
+#define PK_TIMER_FLARE_predict_DTC                44
+#define PK_TIMER_FLARE_compute_lkh_stable         45
+#define PK_TIMER_FLARE_compute_lkh_grad_stable    46
+#define PK_TIMER_FLARE_update_Kuu                 47
+#define PK_TIMER_FLARE_update_Kuf                 48
+#define PK_TIMER_FLARE_add_training_structure     49
 
 #define PK_TIMER_FLARE_KERNEL_NDP_envs_envs       50
 #define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      51

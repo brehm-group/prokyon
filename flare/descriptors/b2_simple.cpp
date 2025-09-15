@@ -79,7 +79,6 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 
 	// Compute single bond values.
 	CPKMatrixD single_bond_vals, force_dervs, neighbor_coords;
-	//Eigen::VectorXi unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	int nos = descriptor_settings[0];
@@ -211,9 +210,6 @@ void compute_b2_simple(
 		CPKVectorD & B2_norms, CPKVectorD & B2_force_dots,
 		const CPKMatrixD & single_bond_vals,
 		const CPKMatrixD & single_bond_force_dervs,
-		//const Eigen::VectorXi & unique_neighbor_count,
-		//const Eigen::VectorXi & cumulative_neighbor_count,
-		//const Eigen::VectorXi & descriptor_indices,
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,

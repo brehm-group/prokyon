@@ -27,6 +27,7 @@
 #include "pk_config.h"
 
 #include "pk_random.h"
+#include "pk_math.h"
 
 #include <limits>
 #include <math.h>
@@ -126,7 +127,8 @@ PK_INT_TYPE CPKRandom::UniformRandInteger( PK_INT_TYPE mi, PK_INT_TYPE ma ) {
 double CPKRandom::NormalRand( double mu, double sigma ) {
 
 	const double epsilon = std::numeric_limits<double>::min();
-	const double two_pi = 2.0*3.14159265358979323846;
+	//const double two_pi = 2.0*3.14159265358979323846;
+	const double two_pi = 2.0*Pi;
 
 	m_bGenerate = !m_bGenerate;
 

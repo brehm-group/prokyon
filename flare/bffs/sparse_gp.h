@@ -4,7 +4,6 @@
 #include "../descriptors/descriptor.h"
 #include "../kernels/kernel.h"
 #include "../structure.h"
-//#include "../../contrib/Eigen/Dense"
 #include <vector>
 #include "../../pk_linalg.h"
 
@@ -35,8 +34,7 @@ public:
 	std::vector<std::vector<int> > training_atom_indices;
 
 	// Label attributes.
-	CPKVectorD noise_vector, y, /*label_count,*/ e_noise_one, f_noise_one, s_noise_one;
-	//Eigen::VectorXi label_count; // Change MB 11.09.2025
+	CPKVectorD noise_vector, y, e_noise_one, f_noise_one, s_noise_one;
 	std::vector<int> label_count;
 	CPKVectorD inv_e_noise_one, inv_f_noise_one, inv_s_noise_one;
 	int n_energy_labels = 0, n_force_labels = 0, n_stress_labels = 0, n_sparse = 0, n_labels = 0, n_strucs = 0;
@@ -86,11 +84,13 @@ public:
 
 	void predict_mean( Structure & structure );
 
+	void predict_local_uncertainties( Structure & structure );
+
 	void predict_SOR( Structure & structure );
 
-	void predict_DTC( Structure & structure );
+	void predict_multiple( Structure & structure, bool mean, bool local, bool sor );
 
-	void predict_local_uncertainties( Structure & structure );
+	void predict_DTC( Structure & structure );
 
 	void compute_likelihood_stable();
 

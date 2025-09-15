@@ -112,7 +112,6 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 	// Compute single bond values.
 	Eigen::MatrixXcd single_bond_vals, force_dervs;
 	CPKMatrixD neighbor_coords;
-	//Eigen::VectorXi unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	int nos = descriptor_settings[0];
@@ -235,9 +234,6 @@ void compute_B3(
 		CPKVectorD & B3_norms, CPKVectorD & B3_force_dots,
 		const Eigen::MatrixXcd & single_bond_vals,
 		const Eigen::MatrixXcd & single_bond_force_dervs,
-		//const Eigen::VectorXi & unique_neighbor_count,
-		//const Eigen::VectorXi & cumulative_neighbor_count,
-		//const Eigen::VectorXi & descriptor_indices,
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
@@ -353,9 +349,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 void complex_single_bond_multiple_cutoffs(
 		Eigen::MatrixXcd & single_bond_vals, Eigen::MatrixXcd & force_dervs,
 		CPKMatrixD & neighbor_coordinates,
-		//Eigen::VectorXi & neighbor_count,
-		//Eigen::VectorXi & cumulative_neighbor_count,
-		//Eigen::VectorXi & neighbor_indices,
 		std::vector<int> & neighbor_count,
 		std::vector<int> & cumulative_neighbor_count,
 		std::vector<int> & neighbor_indices,

@@ -26,8 +26,6 @@
 #include "../debugprint.h"
 
 
-//#undef NDEBUG
-
 
 
 NormalizedDotProduct::NormalizedDotProduct() {
@@ -59,20 +57,20 @@ CPKMatrixD NormalizedDotProduct::envs_envs( const ClusterDescriptor & envs1, con
 	double sig_sq = hyps(0) * hyps(0);
 
 	// Check types.
-	int n_types_1 = envs1.n_types;
-	int n_types_2 = envs2.n_types;
-	assert(n_types_1 == n_types_2);
+	//int n_types_1 = envs1.n_types;
+	//int n_types_2 = envs2.n_types;
+	assert(envs1.n_types == envs2.n_types);
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs1.n_descriptors;
-	int n_descriptors_2 = envs2.n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	//int n_descriptors_1 = envs1.n_descriptors;
+	//int n_descriptors_2 = envs2.n_descriptors;
+	assert(envs1.n_descriptors == envs2.n_descriptors);
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( envs1.n_clusters, envs2.n_clusters );
-	int n_types = n_types_1;
-	double empty_thresh = 1e-8;
+	//int n_types = envs1.n_types;
+	const double empty_thresh = 1.0e-8;
 
-	for (int s = 0; s < n_types; s++) {
+	for (int s = 0; s < envs1.n_types; s++) {
 
 		// Why not do envs1.descriptors[s] / envs1.descriptor_norms[s]
 		// and then multiply them to get norm_dot matrix directly??
@@ -85,33 +83,33 @@ CPKMatrixD NormalizedDotProduct::envs_envs( const ClusterDescriptor & envs1, con
 			dot_vals = PK_MatMatMul_NT( envs1.descriptors[s], envs2.descriptors[s] );
 
 		// Compute kernels.
-		int n_sparse_1 = envs1.n_clusters_by_type[s];
-		int c_sparse_1 = envs1.cumulative_type_count[s];
-		int n_sparse_2 = envs2.n_clusters_by_type[s];
-		int c_sparse_2 = envs2.cumulative_type_count[s];
+		const int n_sparse_1 = envs1.n_clusters_by_type[s];
+		const int c_sparse_1 = envs1.cumulative_type_count[s];
+		const int n_sparse_2 = envs2.n_clusters_by_type[s];
+		const int c_sparse_2 = envs2.cumulative_type_count[s];
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_sparse_1; i++) {
 
-			double norm_i = envs1.descriptor_norms[s](i);
+			const double norm_i = envs1.descriptor_norms[s](i);
 
 			// Continue if sparse environment i has no neighbors.
 			if (norm_i < empty_thresh)
 				continue;
-			int ind1 = c_sparse_1 + i;
+			const int ind1 = c_sparse_1 + i;
 
 			for (int j = 0; j < n_sparse_2; j++) {
 
-				double norm_j = envs2.descriptor_norms[s](j);
-				double norm_ij = norm_i * norm_j;
+				const double norm_j = envs2.descriptor_norms[s](j);
+				const double norm_ij = norm_i * norm_j;
 
 				// Continue if atom j has no neighbors.
 				if (norm_j < empty_thresh)
 					continue;
-				int ind2 = c_sparse_2 + j;
+				const int ind2 = c_sparse_2 + j;
 
 				// Energy kernel.
-				double norm_dot = dot_vals(i, j) / norm_ij;
+				const double norm_dot = dot_vals(i, j) / norm_ij;
 				kern_mat(ind1, ind2) += sig_sq * pow(norm_dot, power);
 			}
 		}
@@ -166,28 +164,25 @@ std::vector<CPKMatrixD> NormalizedDotProduct::envs_struc_grad( const ClusterDesc
 	PK_TIMER_START_2( FLARE_KERNEL_NDP_envs_struc );
 
 	// Set square of the signal variance.
-	double sig_sq = hyps(0) * hyps(0);
+	const double sig_sq = hyps(0) * hyps(0);
 
 	// Check types.
-	int n_types_1 = envs.n_types;
-	int n_types_2 = struc.n_types;
-	assert(n_types_1 == n_types_2);
+	assert(envs.n_types == struc.n_types);
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs.n_descriptors;
-	int n_descriptors_2 = struc.n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	assert(envs.n_descriptors == struc.n_descriptors);
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( envs.n_clusters, 1 + struc.n_atoms * 3 + 6 );
 
 	//if (envs.n_clusters == 0)
 	//    return kern_mat;
 
-	int n_types = envs.n_types;
-	double vol_inv = 1.0 / struc.volume;
-	double empty_thresh = 1.0e-8;
+	const int n_types = envs.n_types;
+	const double vol_inv = 1.0 / struc.volume;
+	const double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types; s++) {
+
 		// Compute dot products. (Should be done in parallel with MKL.)
 		CPKMatrixD dot_vals;
 		CPKMatrixD force_dot;
@@ -204,56 +199,58 @@ std::vector<CPKMatrixD> NormalizedDotProduct::envs_struc_grad( const ClusterDesc
 #endif
 		}
 
-		CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
+		const CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
 
 		// Compute kernels. Can parallelize over environments.
-		int n_sparse = envs.n_clusters_by_type[s];
-		int n_struc = struc.n_clusters_by_type[s];
-		int c_sparse = envs.cumulative_type_count[s];
+		const int n_sparse = envs.n_clusters_by_type[s];
+		const int n_struc = struc.n_clusters_by_type[s];
+		const int c_sparse = envs.cumulative_type_count[s];
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_sparse; i++) {
 
-			double norm_i = envs.descriptor_norms[s](i);
+			const double norm_i = envs.descriptor_norms[s](i);
 
 			// Continue if sparse environment i has no neighbors.
 			if (norm_i < empty_thresh)
 				continue;
-			int sparse_index = c_sparse + i;
+
+			const int sparse_index = c_sparse + i;
 
 			for (int j = 0; j < n_struc; j++) {
 
-				double norm_j = struc.descriptor_norms[s](j);
-				double norm_ij = norm_i * norm_j;
-				double norm_ij3 = norm_ij * norm_j * norm_j;
+				const double norm_j = struc.descriptor_norms[s](j);
+				const double norm_ij = norm_i * norm_j;
+				const double norm_ij3 = norm_ij * norm_j * norm_j;
 
 				// Continue if atom j has no neighbors.
 				if (norm_j < empty_thresh)
 					continue;
 
 				// Energy kernel.
-				double norm_dot = dot_vals(i, j) / norm_ij;
-				double dval = power * pow(norm_dot, power - 1);
+				const double norm_dot = dot_vals(i, j) / norm_ij;
+				const double dval = power * pow(norm_dot, power - 1);
+
 				kern_mat(sparse_index, 0) += sig_sq * pow(norm_dot, power);
 
 				// Force kernel.
-				int n_neigh = struc.neighbor_counts[s][j];
-				int c_neigh = struc.cumulative_neighbor_counts[s][j];
-				int atom_index = struc.atom_indices[s][j];
+				const int n_neigh = struc.neighbor_counts[s][j];
+				const int c_neigh = struc.cumulative_neighbor_counts[s][j];
+				const int atom_index = struc.atom_indices[s][j];
 
 				for (int k = 0; k < n_neigh; k++) {
 
-					int neighbor_index = struc.neighbor_indices[s][c_neigh + k];
+					const int neighbor_index = struc.neighbor_indices[s][c_neigh + k];
 					int stress_counter = 0;
 
 					for (int comp = 0; comp < 3; comp++) {
 
-						int ind = c_neigh + k;
-						int force_index = 3 * ind + comp;
-						double f1 = force_dot(i, force_index) / norm_ij;
-						double f2 = dot_vals(i, j) * struc_force_dot(force_index) / norm_ij3;
-						double f3 = f1 - f2;
-						double force_kern_val = sig_sq * dval * f3;
+						const int ind = c_neigh + k;
+						const int force_index = 3 * ind + comp;
+						const double f1 = force_dot(i, force_index) / norm_ij;
+						const double f2 = dot_vals(i, j) * struc_force_dot(force_index) / norm_ij3;
+						const double f3 = f1 - f2;
+						const double force_kern_val = sig_sq * dval * f3;
 
 						kern_mat(sparse_index, 1 + 3 * neighbor_index + comp) -= force_kern_val;
 						kern_mat(sparse_index, 1 + 3 * atom_index + comp) += force_kern_val;
@@ -717,7 +714,7 @@ CPKMatrixD NormalizedDotProduct::compute_map_coeff_pow1( const SparseGP & gp_mod
 	int n_species = gp_model.sparse_descriptors[kernel_index].n_types;
 	//int n_sparse = gp_model.sparse_descriptors[kernel_index].n_clusters;
 	CPKMatrixD mapping_coeffs = CPKMatrixD::Zero( n_species, beta_size );
-	double empty_thresh = 1e-8;
+	double empty_thresh = 1.0e-8;
 
 	// Get alpha index.
 	int alpha_ind = 0;
@@ -831,7 +828,7 @@ CPKMatrixD NormalizedDotProduct::compute_varmap_coefficients( const SparseGP & g
 		//return mapping_coeffs;
 	}
 
-	double empty_thresh = 1e-8;
+	double empty_thresh = 1.0e-8;
 
 	// Initialize beta vector.
 	int p_size = gp_model.sparse_descriptors[kernel_index].n_descriptors;
@@ -845,9 +842,10 @@ CPKMatrixD NormalizedDotProduct::compute_varmap_coefficients( const SparseGP & g
 
 	// Get alpha index.
 
-	int alpha_ind = 0;
-	for (int i = 0; i < kernel_index; i++)
-		alpha_ind += gp_model.sparse_descriptors[i].n_clusters;
+	// MB: variable set but never used...
+	//int alpha_ind = 0;
+	//for (int i = 0; i < kernel_index; i++)
+	//	alpha_ind += gp_model.sparse_descriptors[i].n_clusters;
 
 	// Loop over types.
 	for (int s = 0; s < n_species; s++) {
@@ -878,8 +876,8 @@ CPKMatrixD NormalizedDotProduct::compute_varmap_coefficients( const SparseGP & g
 
 		//Eigen::HouseholderQR<CPKMatrixD> qr(A);
 		//CPKMatrixD Q = qr.householderQ(); // (p_size + n_types, n_types)
-
 		CPKMatrixD Q = A.HouseholderQ();
+
 		int beta_count = 0;
 		for (int i = 0; i < p_size; i++) {
 			for (int j = 0; j < p_size; j++) {
@@ -939,8 +937,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				col_counter += str.neighbor_count[atom_i]*3;
 
 
-		int force_start = str.cumulative_neighbor_count[atom]*3;
-		int n1_l, n2_l;
+		const int force_start = str.cumulative_neighbor_count[atom]*3;
+		//int n1_l, n2_l;
 
 		for (int n = 0; n < str.neighbor_count[atom]; n++) {
 
@@ -955,8 +953,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					for (int n2 = n1; n2 < n_radial; n2++) {        // can be simplified
 						for (int l = 0; l < (lmax + 1); l++) {
 							for (int m = 0; m < (2 * l + 1); m++) { // Eq. 41
-								n1_l = n1 * n_harmonics + (l * l + m);
-								n2_l = n2 * n_harmonics + (l * l + m);
+								const int n1_l = n1 * n_harmonics + (l * l + m);
+								const int n2_l = n2 * n_harmonics + (l * l + m);
 								descriptor_force_dervs_row(counter) += desc.single_bond_vals(atom, n1_l) * desc.single_bond_force_dervs(ind, n2_l) + desc.single_bond_force_dervs(ind, n1_l) * desc.single_bond_vals(atom, n2_l);
 							} // descriptor
 							counter++;

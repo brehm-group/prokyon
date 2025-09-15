@@ -247,8 +247,8 @@ double Structure::ReportMem( int depth ) {
 
 	if (depth >= 0) {
 		for (z=0;z<depth;z++)
-			printf( "    " );
-		printf( ">>> Structure >>>\n" );
+			pkprintf( "    " );
+		pkprintf( ">>> Structure >>>\n" );
 	}
 
 	ret += ReportMemVar_int( neighbor_count, "neighbor_count", (depth>=0)?(depth+1):(-1) );
@@ -269,8 +269,8 @@ double Structure::ReportMem( int depth ) {
 
 	if (depth >= 0) {
 		for (z=0;z<depth;z++)
-			printf( "    " );
-		printf("    ### %d Descriptors:\n",(int)descriptors.size());
+			pkprintf( "    " );
+		pkprintf("    ### %d Descriptors:\n",(int)descriptors.size());
 	}
 
 	for (z=0;z<(int)descriptors.size();z++)
@@ -278,11 +278,11 @@ double Structure::ReportMem( int depth ) {
 
 	if (depth >= 0) {
 		for (z=0;z<depth;z++)
-			printf( "    " );
-		printf("    ### Total %s\n",FormatBytes_MB(ret).c_str());
+			pkprintf( "    " );
+		pkprintf("    ### Total %s\n",FormatBytes_MB(ret).c_str());
 		for (z=0;z<depth;z++)
-			printf( "    " );
-		printf( "<<< Structure <<< Total %s\n", FormatBytes_MB(ret).c_str() );
+			pkprintf( "    " );
+		pkprintf( "<<< Structure <<< Total %s\n", FormatBytes_MB(ret).c_str() );
 	}
 
 	return ret;

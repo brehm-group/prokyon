@@ -35,6 +35,9 @@
 
 #include "contrib/Eigen/Dense"
 
+#include <algorithm>
+#include <numeric> // Iota
+
 
 
 class CPKMatrixD_Eigen;
@@ -161,7 +164,6 @@ public:
 	friend CPKVectorD_Eigen PK_MatVecMul( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen & );
 	friend CPKVectorD_Eigen PK_MatVecMul_T( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen & );
 	friend CPKMatrixD_Eigen PK_MatScale( double, const CPKMatrixD_Eigen & );
-	//friend void PK_HouseholderQR( const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, CPKMatrixD_Eigen & );
 	friend void PK_QR_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen & );
 	friend void PK_Cholesky_Solve( const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen & );
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
@@ -620,14 +622,6 @@ inline CPKMatrixD_Eigen CPKVectorD_Eigen::ToDiagonalMatrix() const {
 }
 
 
-/*
-inline void PK_HouseholderQR( const CPKMatrixD_Eigen & A, CPKMatrixD_Eigen & Q, CPKMatrixD_Eigen & QR ) {
-	Eigen::HouseholderQR<Eigen::MatrixXd> qr(A.m_oMatrix);
-	Q.m_oMatrix = qr.householderQ();
-	QR.m_oMatrix = qr.matrixQR();
-}
-*/
-
 
 inline void PK_QR_Stuff( const CPKMatrixD_Eigen & A, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b, const CPKMatrixD_Eigen & Kuu_eye, CPKMatrixD_Eigen & R_inv ) {
 	PK_TIMER_START_4( LINALG_QR );
@@ -654,6 +648,22 @@ inline void PK_Cholesky_Solve( const CPKMatrixD_Eigen & A, CPKMatrixD_Eigen & L,
 	L.m_oMatrix = tL;
 	out.m_oMatrix = tL.solve( in.m_oMatrix );
 	PK_TIMER_STOP_4( LINALG_Cholesky );
+}
+
+
+
+inline void StableSortVector( CPKVectorD_Eigen & vec, bool reverse ) {
+	std::vector<int> indices( vec.GetDim() );
+	iota( indices.begin(), indices.end(), 0 );
+	if (reverse)
+		stable_sort( indices.begin(), indices.end(), [&vec](int i1, int i2) { return vec(i1) > vec(i2); } );
+	else
+		stable_sort( indices.begin(), indices.end(), [&vec](int i1, int i2) { return vec(i1) < vec(i2); } );
+	CPKVectorD_Eigen tmp(vec.GetDim());
+	for (int z=0;z<vec.GetDim();z++)
+		tmp(z) = vec(indices[z]);
+	for (int z=0;z<vec.GetDim();z++)
+		vec(z) = tmp(z);
 }
 
 

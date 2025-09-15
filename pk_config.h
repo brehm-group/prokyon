@@ -74,7 +74,7 @@
 /********   Don't change anything below this line   ********/
 
 
-// This file was included from the prokyon code, not from some contributed external library
+// This file was included from the Prokyon code, not from some contributed external library
 #if !defined(__PK_GLOBAL_H)
 
 

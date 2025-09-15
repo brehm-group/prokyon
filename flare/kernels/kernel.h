@@ -3,7 +3,6 @@
 
 #include "../descriptors/descriptor.h"
 #include "../structure.h"
-//#include "../../contrib/Eigen/Dense"
 #include <vector>
 #include "../../pk_linalg.h"
 

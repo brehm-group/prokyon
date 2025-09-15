@@ -115,7 +115,6 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 	CPKMatrixD single_bond_vals, force_dervs;
 
 	CPKMatrixD neighbor_coords;
-	//Eigen::VectorXi unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	int nos = descriptor_settings[0];
@@ -154,7 +153,7 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 	);
 #endif
 
-/*  printf(">>> compute_struc()\n" );
+/*  pkprintf(">>> compute_struc()\n" );
 
 	DebugPrint( "single_bond_vals", single_bond_vals );
 	DebugPrint( "force_dervs", force_dervs );
@@ -266,9 +265,6 @@ void compute_b2(
 		CPKVectorD & B2_norms, CPKVectorD & B2_force_dots,
 		const CPKMatrixD & single_bond_vals,
 		const CPKMatrixD & single_bond_force_dervs,
-		//const Eigen::VectorXi & unique_neighbor_count,
-		//const Eigen::VectorXi & cumulative_neighbor_count,
-		//const Eigen::VectorXi & descriptor_indices,
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
@@ -283,20 +279,12 @@ void compute_b2(
 
 	PK_TIMER_START_3( FLARE_B2_compute_b2 );
 
-	int n_atoms = (int)single_bond_vals.GetRows();
-	int n_neighbors = cumulative_neighbor_count[n_atoms];
-	int n_radial = nos * N;
-	int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_atoms = (int)single_bond_vals.GetRows();
+	const int n_neighbors = cumulative_neighbor_count[n_atoms];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	//int n_bond = n_radial * n_harmonics;
-	int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
-
-	// printf( "--------------------------------------------------\n" );
-	// printf( "n_atoms = %d\n", n_atoms );
-	// printf( "n_neighbors = %d\n", n_neighbors );
-	// printf( "n_radial = %d\n", n_radial );
-	// printf( "n_harmonics = %d\n", n_harmonics );
-	// printf( "n_bond = %d\n", n_bond );
-	// printf( "n_d = %d\n", n_d );
+	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
 	// Initialize arrays.
 	B2_vals = CPKMatrixD::Zero(n_atoms, n_d);
@@ -314,27 +302,27 @@ void compute_b2(
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int atom = 0; atom < n_atoms; atom++) {
 
-		int n_atom_neighbors = unique_neighbor_count[atom];
+		const int n_atom_neighbors = unique_neighbor_count[atom];
 
 #ifdef PK_FLARE_LOWMEM
 		CPKMatrixD force_dervs_block = CPKMatrixD::Zero( n_atom_neighbors *3, n_d );
 #endif
 
-		int force_start = cumulative_neighbor_count[atom] * 3;
-		int /*n1, n2, l, m,*/ n1_l, n2_l;
+		const int force_start = cumulative_neighbor_count[atom] * 3;
+		//int /*n1, n2, l, m,*/ n1_l, n2_l;
 		int counter = 0; //n_d
 		for (int n1 = 0; n1 < n_radial; n1++) {
 			for (int n2 = n1; n2 < n_radial; n2++) {              // can be simplified
 				for (int l = 0; l < (lmax + 1); l++) {
 					for (int m = 0; m < (2 * l + 1); m++) {
-						n1_l = n1 * n_harmonics + (l * l + m);
-						n2_l = n2 * n_harmonics + (l * l + m);
+						const int n1_l = n1 * n_harmonics + (l * l + m);
+						const int n2_l = n2 * n_harmonics + (l * l + m);
 						B2_vals(atom, counter) += single_bond_vals(atom, n1_l) * single_bond_vals(atom, n2_l);
 
 						// Store force derivatives.
 						for (int n = 0; n < n_atom_neighbors; n++) {
 							for (int comp = 0; comp < 3; comp++) {
-								int ind = force_start + n * 3 + comp;
+								const int ind = force_start + n * 3 + comp;
 #ifdef PK_FLARE_LOWMEM
 								//For LOWMEM we only fleetingly store the block required to compute the force_dot vector
 								force_dervs_block(n * 3 + comp,counter) += single_bond_vals(atom, n1_l) * single_bond_force_dervs(ind, n2_l) + single_bond_force_dervs(ind, n1_l) * single_bond_vals(atom, n2_l);
@@ -373,9 +361,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 void single_bond_multiple_cutoffs(
 		CPKMatrixD & single_bond_vals, CPKMatrixD & force_dervs,
 		CPKMatrixD & neighbor_coordinates,
-		//Eigen::VectorXi & neighbor_count,
-		//Eigen::VectorXi & cumulative_neighbor_count,
-		//Eigen::VectorXi & neighbor_indices,
 		std::vector<int> & neighbor_count,
 		std::vector<int> & cumulative_neighbor_count,
 		std::vector<int> & neighbor_indices,
@@ -388,30 +373,31 @@ void single_bond_multiple_cutoffs(
 
 	PK_TIMER_START_3( FLARE_B2_single_bond_mul_cut );
 
-	int n_atoms = structure.noa;
-	int n_neighbors = structure.n_neighbors;
+	const int n_atoms = structure.noa;
+	const int n_neighbors = structure.n_neighbors;
 
 	// Count atoms inside the descriptor cutoff.
 	//neighbor_count = Eigen::VectorXi::Zero(n_atoms);
 	neighbor_count = std::vector<int>( n_atoms, 0 );
-	Eigen::VectorXi store_neighbors = Eigen::VectorXi::Zero(n_neighbors);
+	//Eigen::VectorXi store_neighbors = Eigen::VectorXi::Zero(n_neighbors);
+	std::vector<int> store_neighbors( n_neighbors, 0 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
-		int i_neighbors = structure.neighbor_count[i];
-		int rel_index = structure.cumulative_neighbor_count[i];
-		int central_species = structure.species[i];
+		const int i_neighbors = structure.neighbor_count[i];
+		const int rel_index = structure.cumulative_neighbor_count[i];
+		const int central_species = structure.species[i];
 		for (int j = 0; j < i_neighbors; j++) {
-			int current_count = neighbor_count[i];
-			int neigh_index = rel_index + j;
-			int neighbor_species = structure.neighbor_species[neigh_index];
-			double rcut = cutoffs(central_species, neighbor_species);
-			double r = structure.relative_positions(neigh_index, 0);
+			const int current_count = neighbor_count[i];
+			const int neigh_index = rel_index + j;
+			const int neighbor_species = structure.neighbor_species[neigh_index];
+			const double rcut = cutoffs(central_species, neighbor_species);
+			const double r = structure.relative_positions(neigh_index, 0);
 			// Check that atom is within descriptor cutoff.
 			if (r <= rcut) {
-				int struc_index = structure.structure_indices[neigh_index];
+				const int struc_index = structure.structure_indices[neigh_index];
 				// Update neighbor list.
-				store_neighbors(rel_index + current_count) = struc_index;
+				store_neighbors[rel_index + current_count] = struc_index;
 				neighbor_count[i]++;
 			}
 		}
@@ -424,23 +410,23 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		cumulative_neighbor_count[i] += cumulative_neighbor_count[i - 1] + neighbor_count[i - 1];
 
 	// Record neighbor indices.
-	int bond_neighbors = cumulative_neighbor_count[n_atoms];
+	const int bond_neighbors = cumulative_neighbor_count[n_atoms];
 	//neighbor_indices = Eigen::VectorXi::Zero(bond_neighbors);
 	neighbor_indices = std::vector<int>( bond_neighbors, 0 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
-		int i_neighbors = neighbor_count[i];
-		int ind1 = cumulative_neighbor_count[i];
-		int ind2 = structure.cumulative_neighbor_count[i];
+		const int i_neighbors = neighbor_count[i];
+		const int ind1 = cumulative_neighbor_count[i];
+		const int ind2 = structure.cumulative_neighbor_count[i];
 		for (int j = 0; j < i_neighbors; j++)
 			neighbor_indices[ind1 + j] = store_neighbors[ind2 + j];
 	}
 
 	// Initialize single bond arrays.
-	int number_of_harmonics = (lmax + 1) * (lmax + 1);
-	int no_bond_vals = N * number_of_harmonics;
-	int single_bond_size = no_bond_vals * nos;
+	const int number_of_harmonics = (lmax + 1) * (lmax + 1);
+	const int no_bond_vals = N * number_of_harmonics;
+	const int single_bond_size = no_bond_vals * nos;
 
 //#ifndef PK_FLARE_LOWMEM
 	single_bond_vals = CPKMatrixD::Zero( n_atoms, single_bond_size );
@@ -451,10 +437,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
 
-		int i_neighbors = structure.neighbor_count[i];
-		int rel_index = structure.cumulative_neighbor_count[i];
+		const int i_neighbors = structure.neighbor_count[i];
+		const int rel_index = structure.cumulative_neighbor_count[i];
 		int neighbor_index = cumulative_neighbor_count[i];
-		int central_species = structure.species[i];
+		const int central_species = structure.species[i];
 
 		// Initialize radial hyperparameters.
 		std::vector<double> new_radial_hyps = radial_hyps;
@@ -530,6 +516,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						descriptor_counter++;
 					}
 			}
+
 			neighbor_index++;
 		}
 	}
@@ -539,14 +526,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-// It seems that this deprecated function is never called or used !!
+// It seems that this deprecated function is only called from B2_simple !!
 
 void compute_single_bond(
 		CPKMatrixD & single_bond_vals, CPKMatrixD & force_dervs,
 		CPKMatrixD & neighbor_coordinates,
-		//Eigen::VectorXi & neighbor_count,
-		//Eigen::VectorXi & cumulative_neighbor_count,
-		//Eigen::VectorXi & neighbor_indices,
 		std::vector<int> & neighbor_count,
 		std::vector<int> & cumulative_neighbor_count,
 		std::vector<int> & neighbor_indices,
@@ -634,7 +618,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		std::vector<double> hz = std::vector<double>(number_of_harmonics, 0);
 
 		double x, y, z, r, bond, bond_x, bond_y, bond_z, g_val, gx_val, gy_val, gz_val, h_val;
-		int s, neigh_index, descriptor_counter /*, unique_ind*/;
+		int s, neigh_index, descriptor_counter;
 
 		for (int j = 0; j < i_neighbors; j++) {
 

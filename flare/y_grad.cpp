@@ -15,9 +15,11 @@
 #include <complex>
 
 #include "../pk_timing.h"
+#include "../pk_math.h"
 
 
-static const double Pi = 3.14159265358979323846;
+//static const double Pi = 3.14159265358979323846;
+
 static const double two_pi = 2. * Pi;
 static const double c1 = sqrt(3 / Pi);
 static const double c2 = sqrt(15 / Pi);

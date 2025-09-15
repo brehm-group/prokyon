@@ -110,7 +110,6 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 
 	// Compute single bond values.
 	CPKMatrixD single_bond_vals, force_dervs, neighbor_coords;
-	//Eigen::VectorXi unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	int nos = descriptor_settings[0];
@@ -128,9 +127,10 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 	CPKMatrixD B1_vals, B1_force_dervs;
 	CPKVectorD B1_norms, B1_force_dots;
 
-	compute_b1( B1_vals, B1_force_dervs, B1_norms, B1_force_dots, single_bond_vals,
- 						force_dervs, unique_neighbor_count, cumulative_neighbor_count,
- 						descriptor_indices, nos, N, lmax
+	compute_b1(
+		B1_vals, B1_force_dervs, B1_norms, B1_force_dots, single_bond_vals,
+ 		force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+ 		descriptor_indices, nos, N, lmax
 	);
 
 	// Gather species information.
@@ -166,6 +166,7 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 		desc.n_neighbors_by_type.push_back( n_neigh );
 
 		desc.descriptors.push_back( CPKMatrixD::Zero(n_s, n_d) );
+
 #ifndef PK_FLARE_LOWMEM
 		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero(n_neigh * 3, n_d) );
 #endif
@@ -238,9 +239,6 @@ void compute_b1(
 		CPKVectorD & B1_norms, CPKVectorD & B1_force_dots,
 		const CPKMatrixD & single_bond_vals,
 		const CPKMatrixD & single_bond_force_dervs,
-		//const Eigen::VectorXi & unique_neighbor_count,
-		//const Eigen::VectorXi & cumulative_neighbor_count,
-		//const Eigen::VectorXi & descriptor_indices,
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,

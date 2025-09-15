@@ -69,7 +69,7 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force ) {
 
 	
 	if (f == NULL) {
-		printf( "\nCSnapshot::ReadXYZ(): Error: File handle is NULL.\n\n" );
+		pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: File handle is NULL.\n\n" );
 		return false;
 	}
 
@@ -91,7 +91,7 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force ) {
 		needlabels = true;
 	} else {
 		if (m_pSystem->m_iNOA != n) {
-			printf( "\nCSnapshot::ReadXYZ(): Error: Unexpected atom count %d != %d.\n\n", n, m_pSystem->m_iNOA );
+			pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected atom count %d != %d.\n\n", n, m_pSystem->m_iNOA );
 			return false;
 		}
 		needlabels = false;
@@ -105,7 +105,7 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force ) {
 	for (z=0;z<n;z++) {
 		fgets( buf, 1023, f );
 		if (feof( f )) {
-			printf( "\nCSnapshot::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n", z+1, n );
+			pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n", z+1, n );
 			return false;
 		}
 		p = buf;
@@ -118,13 +118,13 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force ) {
 			if ((*q == 0) || (q == p)) {
 				if (z != 0) {
 					if (nc != z2) {
-						printf( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns (%d != %d) in line %d.\n\n", z2, nc, z+1 );
+						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns (%d != %d) in line %d.\n\n", z2, nc, z+1 );
 						return false;
 					}
 				} else {
 					nc = z2;
 					if ((nc != 4) && (nc != 7)) {
-						printf( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n", nc );
+						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n", nc );
 						return false;
 					}
 				}
@@ -136,7 +136,7 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force ) {
 					if (needlabels)
 						m_pSystem->m_saLabels[z] = (const char*)p;
 					else if (strcmp( p, m_pSystem->m_saLabels[z].c_str() ) != 0) {
-						printf( "\nCSnapshot::ReadXYZ(): Error: Unexpected label at position %d/%d: \"%s\" != \"%s\".\n\n",
+						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected label at position %d/%d: \"%s\" != \"%s\".\n\n",
 							z+1, n, p, m_pSystem->m_saLabels[z].c_str() );
 						return false;
 					}
@@ -201,6 +201,16 @@ void CSnapshot::CalcForceDeviation( double & mae, double & rmse, double & max ) 
 
 
 
+void CSnapshot::FreeData() {
+
+	if (m_pStructure != NULL) {
+		delete (Structure*)m_pStructure;
+		m_pStructure = NULL;
+	}
+}
+
+
+
 bool SkipXYZ( FILE *f ) {
 
 	char buf[1024];
@@ -208,7 +218,7 @@ bool SkipXYZ( FILE *f ) {
 
 	
 	if (f == NULL) {
-		printf( "\nCSnapshot::SkipXYZ(): Error: File handle is NULL.\n\n" );
+		pkprintf_err( "\nCSnapshot::SkipXYZ(): Error: File handle is NULL.\n\n" );
 		return false;
 	}
 
@@ -224,7 +234,7 @@ bool SkipXYZ( FILE *f ) {
 	for (z=0;z<n;z++) {
 		fgets( buf, 1023, f );
 		if (feof( f )) {
-			printf( "\nCSnapshot::SkipXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n", z+1, n );
+			pkprintf_err( "\nCSnapshot::SkipXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n", z+1, n );
 			return false;
 		}
 	}
@@ -277,10 +287,10 @@ void CSystem::PrintTypeInfo() const {
 
 	int z;
 
-	printf( "System contains %d types:\n", (int)m_saTypes.size() );
+	pkprintf( "System contains %d types:\n", (int)m_saTypes.size() );
 	for (z=0;z<(int)m_saTypes.size();z++)
-		printf( "    Type %2d:  %-8s  (%5d atoms)\n", z+1, m_saTypes[z].c_str(), m_iaTypeCount[z] );
-	printf( "\n" );
+		pkprintf( "    Type %2d:  %-8s  (%5d atoms)\n", z+1, m_saTypes[z].c_str(), m_iaTypeCount[z] );
+	pkprintf( "\n" );
 }
 
 
@@ -297,14 +307,14 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 	double tf, tf2;
 
 
-	printf( "\n>>> Reading Trajectory >>>\n\n" );
+	pkprintf( "\n>>> Reading Trajectory >>>\n\n" );
 
-	printf( "ReadTrajectory(): Reading trajectory file \"%s\"...\n", pos );
+	pkprintf( "ReadTrajectory(): Reading trajectory file \"%s\"...\n", pos );
 
 	fp = fopen( pos, "rb" );
 	
 	if (fp == NULL) {
-		printf( "ReadTrajectory(): Error: Could not open position trajectory \"%s\" for reading.\n\n", pos );
+		pkprintf_err( "ReadTrajectory(): Error: Could not open position trajectory \"%s\" for reading.\n\n", pos );
 		return;
 	}
 	
@@ -313,7 +323,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 		ff = fopen( frc, "rb" );
 
 		if (ff == NULL) {
-			printf( "ReadTrajectory(): Error: Could not open force trajectory \"%s\" for reading.\n\n", frc );
+			pkprintf_err( "ReadTrajectory(): Error: Could not open force trajectory \"%s\" for reading.\n\n", frc );
 			return;
 		}
 	}
@@ -331,7 +341,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 	
 		if (frc != NULL) {
 			if (!snap->ReadXYZ( ff, true )) {
-				printf( "ReadTrajectory(): Error: Could not read from force trajectory.\n\n" );
+				pkprintf_err( "ReadTrajectory(): Error: Could not read from force trajectory.\n\n" );
 				return;
 			}
 		}
@@ -359,9 +369,9 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 						snap->m_fDFTEnergy = (atof( p ) * ENER_HARTREE2KJMOL) - m_fDFTEnergyOffset;
 					snap->m_bHaveEnergy = true;
 				} else
-					printf( "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
+					pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
 			} else
-				printf( "\nWarning: Energy not found im comment line.\n\n" );
+				pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found im comment line.\n\n" );
 		}
 	
 		m_oaSnapshots.push_back( snap );
@@ -371,12 +381,12 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 		if (stride > 1) {
 			for (z=0;z<stride-1;z++) {
 				if (!SkipXYZ( fp )) {
-					printf( "ReadTrajectory(): Error: Could not skip in position trajectory.\n\n" );
+					pkprintf_err( "ReadTrajectory(): Error: Could not skip in position trajectory.\n\n" );
 					return;
 				}
 				if (frc != NULL) {
 					if (!SkipXYZ( ff )) {
-						printf( "ReadTrajectory(): Error: Could not skip in force trajectory.\n\n" );
+						pkprintf_err( "ReadTrajectory(): Error: Could not skip in force trajectory.\n\n" );
 						return;
 					}
 				}
@@ -392,7 +402,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 	if (frc != NULL)
 		fclose( ff );
 
-	printf( "ReadTrajectory(): Done. Read %lu snapshots.\n", (unsigned long)m_oaSnapshots.size() );
+	pkprintf( "ReadTrajectory(): Done. Read %lu snapshots.\n", (unsigned long)m_oaSnapshots.size() );
 	
 	tf = 0;
 	tf2 = 0;
@@ -404,18 +414,18 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 		}
 	}
 	
-	printf( "\nRMS force is %.5f kJ mol^-1 Angstrom^-1, maximum is %.5f\n",
+	pkprintf( "\nRMS force is %.5f kJ mol^-1 Angstrom^-1, maximum is %.5f\n",
 		sqrt( tf2 / ((double)m_oaSnapshots.size()*m_iNOA) ),
 		tf
 	);
 	
-	printf( "\nBuilding types...\n" );
+	pkprintf( "\nBuilding types...\n" );
 	
 	BuildTypes( true );
 	
 	PrintTypeInfo();
 	
-	printf( "\n<<< Reading Trajectory Done <<<\n\n" );
+	pkprintf( "\n<<< Reading Trajectory Done <<<\n\n" );
 }
 
 
@@ -563,8 +573,8 @@ CMLModel::~CMLModel() {
 	for (i=0;i<(int)m_oaDescriptors.size();i++)
 		delete m_oaDescriptors[i];
   
-	if (m_pCurrentStruct != NULL)
-		delete m_pCurrentStruct;
+	//if (m_pCurrentStruct != NULL)
+	//	delete m_pCurrentStruct;
 }
 
 
@@ -590,17 +600,20 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 		positions(z,2) = snap->m_vaPositions[z][2];
 	}
 
-	//t1 = PKGetTime();
+	if (snap->m_pStructure == NULL) {
 
-	str = new Structure(
-		m_pSystem->m_mCell,
-		m_pSystem->m_iaType,
-		positions,
-		m_fMaxCutoff,
-		m_oaDescriptors
-	);
+		str = new Structure(
+			m_pSystem->m_mCell,
+			m_pSystem->m_iaType,
+			positions,
+			m_fMaxCutoff,
+			m_oaDescriptors
+		);
 
-	//printf( "\n@ Structure: %f\n", PKGetTime()-t1 );
+		snap->m_pStructure = (void*)str;
+
+	} else
+		str = (Structure*)snap->m_pStructure;
 
 	str->forces.Resize( 3*m_pSystem->m_iNOA );
 
@@ -610,43 +623,34 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 	if (snap->m_bHaveEnergy) {
 		str->energy.Resize( 1 );
 		str->energy( 0 ) = snap->m_fDFTEnergy;
-		//pkprintf( "@ %f\n", snap->m_fDFTEnergy );
 	}
 
 	m_oaTrainingStructures.push_back( std::pair<CSnapshot*,Structure*> ( snap, str ) );
 
-	//t2 = PKGetTime();
 	m_pSGPModel->add_training_structure( *str );
-	//printf( "@ add_training_structure: %f\n", PKGetTime()-t2 );
 
-	//t3 = PKGetTime();
-	if (nenvs == 0 && threshold < 1.0e-12) {
+	if ((nenvs == 0) && (threshold < 1.0e-12)) {
 		m_pSGPModel->add_all_environments( *str );
 	} else {
-		std::vector<int> n_added(m_pSGPModel->n_kernels,nenvs);
+		std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
 		m_pSGPModel->add_uncertain_environments( *str, n_added, threshold );
 	}
-	
-	//printf( "@ add_all_environments: %f\n", PKGetTime()-t3 );
-	//printf( "@ total: %f\n", PKGetTime()-t0 );
 
 	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
 }
 
 
 
-void CMLModel::PredictStructure( CSnapshot *snap, bool unc ) {
-
-	UNUSED(unc);
+void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool sor, bool dtc ) {
 
 	PK_TIMER_START_1( FLARE_ML_PredictStructure );
 
 	CPKMatrixD positions;
 	int z;
-	double t0;
+	//double t0;
 
 
-	m_pCurrentSnapshot = snap;
+	//m_pCurrentSnapshot = snap;
 
 	positions.Resize( m_pSystem->m_iNOA, 3 );
 
@@ -656,48 +660,100 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool unc ) {
 		positions(z,2) = snap->m_vaPositions[z][2];
 	}
 
-	if (m_pCurrentStruct != NULL)
-		delete m_pCurrentStruct;
+	//if (m_pCurrentStruct != NULL)
+	//	delete m_pCurrentStruct;
 
-	m_pCurrentStruct = new Structure(
+	Structure *str;
+
+	if (snap->m_pStructure == NULL) {
+
+		str = new Structure(
+			m_pSystem->m_mCell,
+			m_pSystem->m_iaType,
+			positions,
+			m_fMaxCutoff,
+			m_oaDescriptors
+		);
+
+		snap->m_pStructure = (void*)str;
+
+	} else
+		str = (Structure*)snap->m_pStructure;
+
+/*	m_pCurrentStruct = new Structure(
 		m_pSystem->m_mCell,
 		m_pSystem->m_iaType,
 		positions,
 		m_fMaxCutoff,
 		m_oaDescriptors
-	);
+	);*/
 
-	t0 = PKGetTime();
+	//t0 = PKGetTime();
 
-	m_pSGPModel->predict_mean( *m_pCurrentStruct );
+	m_pSGPModel->predict_multiple( *str, mean, local, sor );
 
-	m_pCurrentSnapshot->m_fTimePredictMean = PKGetTime() - t0;
+	//m_pCurrentSnapshot->m_fTimePredictMean = PKGetTime() - t0;
 
-	snap->m_vaMLForces.resize( m_pSystem->m_iNOA );
+	if (mean) {
 
-	snap->m_fMLEnergy = m_pCurrentStruct->mean_efs(0);
+		snap->m_vaMLForces.resize( m_pSystem->m_iNOA );
 
-	for (z=0;z<m_pSystem->m_iNOA;z++) {
-		snap->m_vaMLForces[z][0] = m_pCurrentStruct->mean_efs(z*3+1);
-		snap->m_vaMLForces[z][1] = m_pCurrentStruct->mean_efs(z*3+2);
-		snap->m_vaMLForces[z][2] = m_pCurrentStruct->mean_efs(z*3+3);
+		snap->m_fMLEnergy = str->mean_efs(0);
+
+		for (z=0;z<m_pSystem->m_iNOA;z++) {
+			snap->m_vaMLForces[z][0] = str->mean_efs(z*3+1);
+			snap->m_vaMLForces[z][1] = str->mean_efs(z*3+2);
+			snap->m_vaMLForces[z][2] = str->mean_efs(z*3+3);
+		}
 	}
 
-	#define DEBUG_UNCERTAINTIES
-	#define NO_DTC
 
-	#ifdef DEBUG_UNCERTAINTIES
+	if (local) {
 
-		if (unc) {
+		snap->m_faLoc.resize( m_pSystem->m_iNOA );
+
+		// These seem to exist only once per atom (not per Cartesian direction), and it starts at index 0 (no total energy)...
+		for (z=0;z<m_pSystem->m_iNOA;z++)
+			snap->m_faLoc[z] = str->local_uncertainties[0](z);
+	}
+
+
+	if (sor) {
+
+		snap->m_faSOR.resize( m_pSystem->m_iNOA );
+
+		for (z=0;z<m_pSystem->m_iNOA;z++)
+			snap->m_faSOR[z] = sqrt( SQR(str->variance_efs(z*3+1)) + SQR(str->variance_efs(z*3+2)) + SQR(str->variance_efs(z*3+3)) );
+	}
+
+
+	if (dtc) {
+
+		#ifndef PK_FLARE_LOWMEM
+
+			snap->m_faDTC.resize( m_pSystem->m_iNOA );
+
+			m_pSGPModel->predict_DTC( *str );  // "Deterministic Training Conditional"
+
+			for (z=0;z<m_pSystem->m_iNOA;z++)
+				snap->m_faDTC[z] = sqrt( SQR(str->variance_efs(z*3+1)) + SQR(str->variance_efs(z*3+2)) + SQR(str->variance_efs(z*3+3)) );
+
+		#else // DTC is not yet adapted to LOWMEM...
+
+			for (z=0;z<m_pSystem->m_iNOA;z++)
+				snap->m_faDTC[z] = 0;
+
+		#endif
+	}
+
+
+/*		if (unc) {
 
 			//std::vector<double> sor, dtc, loc;
 			FILE *a;
 
 			a = fopen( "unc.csv", "wb" );
 
-			m_pCurrentSnapshot->m_faSOR.resize( m_pSystem->m_iNOA );
-			m_pCurrentSnapshot->m_faDTC.resize( m_pSystem->m_iNOA );
-			m_pCurrentSnapshot->m_faLoc.resize( m_pSystem->m_iNOA );
 
 			t0 = PKGetTime();
 
@@ -708,25 +764,6 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool unc ) {
 			for (z=0;z<m_pSystem->m_iNOA;z++)
 				m_pCurrentSnapshot->m_faSOR[z] = sqrt( SQR(m_pCurrentStruct->variance_efs(z*3+1)) + SQR(m_pCurrentStruct->variance_efs(z*3+2)) + SQR(m_pCurrentStruct->variance_efs(z*3+3)) );
 
-#if !defined(PK_FLARE_LOWMEM) && !defined(NO_DTC)
-
-			t0 = PKGetTime();
-
-			m_pSGPModel->predict_DTC( *m_pCurrentStruct );  // "Deterministic Training Conditional"
-
-			m_pCurrentSnapshot->m_fTimePredictDTC = PKGetTime() - t0;
-
-			for (z=0;z<m_pSystem->m_iNOA;z++)
-				m_pCurrentSnapshot->m_faDTC[z] = sqrt( SQR(m_pCurrentStruct->variance_efs(z*3+1)) + SQR(m_pCurrentStruct->variance_efs(z*3+2)) + SQR(m_pCurrentStruct->variance_efs(z*3+3)) );
-
-#else // DTC is not yet adapted to LOWMEM...
-
-			m_pCurrentSnapshot->m_fTimePredictDTC = 0;
-
-			for (z=0;z<m_pSystem->m_iNOA;z++)
-				m_pCurrentSnapshot->m_faDTC[z] = 0;
-
-#endif
 
 			t0 = PKGetTime();
 
@@ -751,9 +788,8 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool unc ) {
 				);
 
 			fclose( a );
-		}
+		}*/
 
-	#endif
 
 	PK_TIMER_STOP_1( FLARE_ML_PredictStructure );
 }
@@ -782,6 +818,26 @@ int CMLModel::GetNumEnvironments() const {
 			nenv += (int)m_pSGPModel->sparse_indices[z][z2].size();
 
 	return nenv;
+}
+
+
+
+void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res ) const {
+
+	int z, z2, z3, idx;
+
+	res.resize( m_pSystem->m_iNSpecies );
+	for (z=0;z<m_pSystem->m_iNSpecies;z++)
+		res[z] = 0;
+
+	for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
+		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[z].size();z2++) {
+			for (z3=0;z3<(int)m_pSGPModel->sparse_indices[z][z2].size();z3++) {
+				idx = m_pSGPModel->sparse_indices[z][z2][z3];
+				res[ m_pSystem->m_iaType[idx] ]++;
+			}
+		}
+	}
 }
 
 

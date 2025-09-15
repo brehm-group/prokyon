@@ -123,6 +123,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -nstride <integer>    Use every n-th frame from the input trajectory (default: 1 = all)\n" );
 	pkprintf( "  -test <integer>       How many frames to use for validation (default: 10)\n" );
 	pkprintf( "  -shuffle <integer>    Randomly shuffle the input frames (1 or 0, default: 1 = yes)\n" );
+	pkprintf( "  -mode <integer>       Operating mode (1=old, 2=testotf, 3=rehearsal)\n" );
 
 	pkprintf( "\n" );
 
@@ -148,6 +149,11 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -nenvs <integer>      Add only the up to n most uncertain environments per frame (default: 0 = all)\n" );
 	pkprintf( "  -stage2 <integer>     Start using threshold only after n full frames (default: 0 = off)\n" );
 
+
+	pkprintf( "\n" );
+	pkprintf( "  -otf_thresh1 <real>   Threshold 1 (DFT?) for on-the-fly\n" );
+	pkprintf( "  -otf_thresh2 <real>   Threshold 2 (Envs?) for on-the-fly\n" );
+
 	pkprintf( "\n" );
 }
 
@@ -171,8 +177,9 @@ int main( int argc, char *argv[] ) {
 	int kernel_pow = 2;
 	double noise_e = 0.5, noise_f = 0.5;
 	double t0;
-	bool testotf = false;
+	int mode = 1;
 	bool shuffle = true;
+	double otf_thresh1 = 0.1, otf_thresh2 = 0.025;
 
 	std::string postrj, frctrj;
 
@@ -445,9 +452,17 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
-		if (strcmp( argv[z], "-testotf" ) == 0) {
-			testotf = true;
-			z++;
+		if (strcmp( argv[z], "-mode" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			mode = atoi( argv[z+1] );
+			if ((mode < 1) || (mode > 3)) {
+				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
 			continue;
 		}
 
@@ -457,6 +472,34 @@ int main( int argc, char *argv[] ) {
 				return -1;
 			}
 			shuffle = (atoi( argv[z+1] ) != 0);
+			z += 2;
+			continue;
+		}
+
+		if (strcmp( argv[z], "-otf_thresh1" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			otf_thresh1 = atof( argv[z+1] );
+			if (otf_thresh1 <= 0) {
+				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+
+		if (strcmp( argv[z], "-otf_thresh2" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			otf_thresh2 = atof( argv[z+1] );
+			if (otf_thresh2 <= 0) {
+				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
 			z += 2;
 			continue;
 		}
@@ -503,6 +546,7 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Stride:                 %d\n", nstride );
 	pkprintf( "  Validation frames:      %d\n", TEST );
 	pkprintf( "  Random shuffle:         %d\n", shuffle?1:0 );
+	pkprintf( "  Mode:                   %d\n", mode );
 
 	pkprintf( "\n" );
 
@@ -542,6 +586,11 @@ int main( int argc, char *argv[] ) {
 	}
 
 	pkprintf( "\n" );
+	pkprintf( "  OTF Threshold 1:        %f\n", otf_thresh1 );
+	pkprintf( "  OTF Threshold 2:        %f\n", otf_thresh2 );
+
+
+	pkprintf( "\n" );
 
 	pkprintf( "---------------------------------------------------\n\n" );
 
@@ -562,19 +611,32 @@ int main( int argc, char *argv[] ) {
 		nstride   // Stride
 	);
 
-	if ((int)sys->m_oaSnapshots.size() <= TEST) {
-		pkprintf_err( "\nError: Number of sampled trajectory frames must be larger than %d.\n\n", TEST );
-		PKABORT;
+	pkprintf( "Read " PK_PF_ST " frames from input trajectory.\n\n", sys->m_oaSnapshots.size() );
+
+	if (shuffle) {
+		pkprintf( "Randomly shuffling the frames...\n\n" );
+		sys->ShuffleFrames();
 	}
 
-	if (shuffle)
-		sys->ShuffleFrames();
+	if ((mode == 1) || (mode == 2)) {
 
-	for (z=0;z<(int)sys->m_oaSnapshots.size()-TEST;z++)
-		training.push_back( sys->m_oaSnapshots[z] );
+		if ((int)sys->m_oaSnapshots.size() <= TEST) {
+			pkprintf_err( "\nError: Number of sampled trajectory frames must be larger than %d.\n\n", TEST );
+			PKABORT;
+		}
 
-	for (;z<(int)sys->m_oaSnapshots.size();z++)
-		validation.push_back( sys->m_oaSnapshots[z] );
+		for (z=0;z<(int)sys->m_oaSnapshots.size()-TEST;z++)
+			training.push_back( sys->m_oaSnapshots[z] );
+
+		for (;z<(int)sys->m_oaSnapshots.size();z++)
+			validation.push_back( sys->m_oaSnapshots[z] );
+
+	} else {
+
+		for (z=0;z<(int)sys->m_oaSnapshots.size();z++)
+			training.push_back( sys->m_oaSnapshots[z] );
+	}
+
 
 
 #if 0 // Old Code
@@ -717,59 +779,9 @@ int main( int argc, char *argv[] ) {
 
 	ml->Initialize();
 
-	if (testotf) {
-
-		double mae, rmse, max, maxsor, maxdtc, maxloc;
-
-		for (z=0;z<(int)training.size();z++) {
-
-			ml->AddTrainingStructure( training[z], 0, 0.0 );
-
-			ml->UpdateModel();
-
-			pkprintf( "*** After training %d structures:\n\n", z+1 );
-
-			pkprintf( "  Frm        MAE        MSE  Max. Err.  MaxLoc  MaxSOR  MaxDTC  t(Mean)   t(Loc)   t(SOR)   t(DTC)     E(DFT)      E(ML)     Err(E)\n" );
-			pkprintf( " -----------------------------------------------------------------------------------------------------------------------------------\n" );
-
-			for (z2=0;z2<(int)sys->m_oaSnapshots.size();z2++) {
-
-				ml->PredictStructure( sys->m_oaSnapshots[z2], true );
-
-				sys->m_oaSnapshots[z2]->CalcForceDeviation( mae, rmse, max );
-
-				maxsor = 0;
-				maxdtc = 0;
-				maxloc = 0;
-				for (z3=0;z3<sys->m_iNOA;z3++) {
-					if (sys->m_oaSnapshots[z2]->m_faSOR[z3] > maxsor)
-						maxsor = sys->m_oaSnapshots[z2]->m_faSOR[z3];
-					if (sys->m_oaSnapshots[z2]->m_faDTC[z3] > maxdtc)
-						maxdtc = sys->m_oaSnapshots[z2]->m_faDTC[z3];
-					if (sys->m_oaSnapshots[z2]->m_faLoc[z3] > maxloc)
-						maxloc = sys->m_oaSnapshots[z2]->m_faLoc[z3];
-				}
-
-				pkprintf( "  %3d  %9.3f  %9.3f  %9.3f  %6.4f  %6.4f  %6.3f", z2+1, mae, rmse, max, maxloc, maxsor, maxdtc );
-
-				pkprintf( "  %7.2f  %7.2f  %7.2f  %7.2f",
-					sys->m_oaSnapshots[z2]->m_fTimePredictMean,
-					sys->m_oaSnapshots[z2]->m_fTimePredictLoc,
-					sys->m_oaSnapshots[z2]->m_fTimePredictSOR,
-					sys->m_oaSnapshots[z2]->m_fTimePredictDTC );
-
-				pkprintf( "  %9.1f  %9.1f  %9.1f",
-					sys->m_oaSnapshots[z2]->m_fDFTEnergy,
-					sys->m_oaSnapshots[z2]->m_fMLEnergy,
-					fabs( sys->m_oaSnapshots[z2]->m_fMLEnergy - sys->m_oaSnapshots[z2]->m_fDFTEnergy ) );
-
-				pkprintf( "\n" );
-			}
-
-			pkprintf( "\n" );
-		}
-
-	} else {
+	/**************************************************************************************************************************/
+	if (mode == 1) {
+	/**************************************************************************************************************************/
 
 		double t_train, n_train, t_mat;
 
@@ -783,12 +795,10 @@ int main( int argc, char *argv[] ) {
 
 			GetRelTime();
 
-			if (z < stage2) {
+			if (z < stage2)
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], 0, 0.0 );
-			}
-			else {
+			else
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
-			}
 
 			t_train += GetRelTime();
 			n_train += 1.0;
@@ -813,7 +823,7 @@ int main( int argc, char *argv[] ) {
 
 				for (z2=0;z2<(int)validation.size();z2++) {
 
-					ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST], false /*z2==0*/ );
+					ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST], true, false, false, false );
 
 					//fpkprintf( cor_frc, "%3d, %3zu\n",z2,z2+sys->m_oaSnapshots.size()-TEST);
 
@@ -860,7 +870,7 @@ int main( int argc, char *argv[] ) {
 
 					for (z2=0;z2<(int)validation.size();z2++) {
 
-						ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST] );
+						ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST], true, false, false, false );
 						CPKVector3 tv;
 						tv = CPKVector3(0,0,0);
 						for (z3=0;z3<sys->m_iNOA;z3++)
@@ -876,6 +886,170 @@ int main( int argc, char *argv[] ) {
 				//ml->m_pSGPModel->ReportMem();
 			}
 		}
+
+	/**************************************************************************************************************************/
+	} else if (mode == 2) {
+	/**************************************************************************************************************************/
+
+		double mae, rmse, max, maxsor, maxdtc, maxloc, t;
+
+		for (z=0;z<(int)training.size();z++) {
+
+			ml->AddTrainingStructure( training[z], 0, 0.0 );
+
+			ml->UpdateModel();
+
+			pkprintf( "*** After training %d structures:\n\n", z+1 );
+
+			pkprintf( "  Frm        MAE        MSE  Max. Err.  MaxLoc  MaxSOR  MaxDTC  t(Pred)       E(DFT)      E(ML)     Err(E)\n" );
+			pkprintf( " -----------------------------------------------------------------------------------------------------------\n" );
+
+			for (z2=0;z2<(int)sys->m_oaSnapshots.size();z2++) {
+
+				t = PKGetTime();
+
+				ml->PredictStructure( sys->m_oaSnapshots[z2], true, true, true, true );
+
+				t = PKGetTime() - t;
+
+				sys->m_oaSnapshots[z2]->CalcForceDeviation( mae, rmse, max );
+
+				maxsor = 0;
+				maxdtc = 0;
+				maxloc = 0;
+				for (z3=0;z3<sys->m_iNOA;z3++) {
+					if (sys->m_oaSnapshots[z2]->m_faSOR[z3] > maxsor)
+						maxsor = sys->m_oaSnapshots[z2]->m_faSOR[z3];
+					if (sys->m_oaSnapshots[z2]->m_faDTC[z3] > maxdtc)
+						maxdtc = sys->m_oaSnapshots[z2]->m_faDTC[z3];
+					if (sys->m_oaSnapshots[z2]->m_faLoc[z3] > maxloc)
+						maxloc = sys->m_oaSnapshots[z2]->m_faLoc[z3];
+				}
+
+				pkprintf( "  %3d  %9.3f  %9.3f  %9.3f  %6.4f  %6.4f  %6.3f", z2+1, mae, rmse, max, maxloc, maxsor, maxdtc );
+
+				pkprintf( "  %7.2f", t );
+
+				pkprintf( "  %9.1f  %9.1f  %9.1f",
+					sys->m_oaSnapshots[z2]->m_fDFTEnergy,
+					sys->m_oaSnapshots[z2]->m_fMLEnergy,
+					fabs( sys->m_oaSnapshots[z2]->m_fMLEnergy - sys->m_oaSnapshots[z2]->m_fDFTEnergy ) );
+
+				pkprintf( "\n" );
+			}
+
+			pkprintf( "\n" );
+		}
+
+	/**************************************************************************************************************************/
+	} else if (mode == 3) {
+	/**************************************************************************************************************************/
+
+		int added = 0;
+		double maxloc, mae, rmse, max, t_pred, t_train, t;
+		bool dft;
+		std::vector<int> iaenvs;
+
+		pkprintf( "   Step  Mode  t_Pred   t_Trn   Local        MAE       RMSE        Max    Environments\n" );
+		pkprintf( " ----------------------------------------------------------------------------------------------\n" );
+
+		for (z=0;z<(int)training.size();z++) {
+
+			if (added > 0) {
+
+				t = PKGetTime();
+
+				ml->PredictStructure( training[z], true, true, false, false );
+
+				t_pred = PKGetTime() - t;
+
+				maxloc = 0;
+				for (z2=0;z2<sys->m_iNOA;z2++)
+					if (training[z]->m_faLoc[z2] > maxloc)
+						maxloc = training[z]->m_faLoc[z2];
+
+				if ((maxloc >= otf_thresh1) || (added < 3)) // First n frames are always DFT
+					dft = true;
+				else
+					dft = false;
+
+			} else {
+
+				maxloc = 0;
+				t_pred = 0;
+				dft = true;
+			}
+
+			if (dft) {
+
+				t = PKGetTime();
+
+				if (added > 0)
+					ml->AddTrainingStructure( training[z], 0, otf_thresh2 );
+				else
+					ml->AddTrainingStructure( training[z], 0, 0 );
+
+				ml->UpdateModel();
+
+				t_train = PKGetTime() - t;
+
+				pkprintf( "  %5d  %-4s", z+1, "DFT" );
+
+				if (t_pred != 0)
+					pkprintf( "  %6.2f", t_pred );
+				else
+					pkprintf( "  %6s", "" );
+
+				pkprintf( "  %6.2f", t_train );
+
+				if (t_pred != 0)
+					pkprintf( "  %6.4f", maxloc );
+				else
+					pkprintf( "  %6s", "" );
+
+				pkprintf( "  %9s  %9s  %9s", "", "", "" );
+
+				/*******************************************************/
+
+				ml->GetNumEnvironmentsBySpecies( iaenvs );
+
+				pkprintf( "    " );
+
+				for (z2=0;z2<ml->m_pSystem->m_iNSpecies;z2++) {
+					if (z2 != 0)
+						pkprintf( ", " );
+					pkprintf( "%s%5d", ml->m_pSystem->m_saTypes[z2].c_str(), iaenvs[z2] );
+				}
+
+				added++;
+
+			} else {
+
+				training[z]->CalcForceDeviation( mae, rmse, max );
+
+				pkprintf( "  %5d  %-4s  %6.2f  %6s  %6.4f  %9.3f  %9.3f  %9.3f",
+					z+1,
+					"ML",
+					t_pred,
+					"",
+					maxloc,
+					mae,
+					rmse,
+					max
+				);
+
+				training[z]->FreeData();
+			}
+
+			pkprintf( "\n" );
+		}
+
+	/**************************************************************************************************************************/
+	} else {
+	/**************************************************************************************************************************/
+
+		pkprintf_err( "\nError: Unknown mode %d.\n\n", mode );
+		PKABORT;
 	}
 
 	delete ml;

@@ -103,9 +103,12 @@ void ClusterDescriptor::add_clusters( const DescriptorValues & structure, const 
 			if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
 				type = j;
 				val = cluster_val - ccount;
-				break;
+				goto _found;
 			}
 		}
+		pkprintf_err( "\nClusterDescriptor::add_clusters(): Error: Type not found.\n\n" );
+		PKABORT;
+_found:
 		clusters_by_type[type].push_back( val );
 	}
 
@@ -186,8 +189,8 @@ double DescriptorValues::ReportMem( int depth ) {
 
 	if (depth >= 0) {
 		for (z=0;z<depth;z++)
-			printf( "    " );
-		printf( ">>> DescriptorValues >>>\n" );
+			pkprintf( "    " );
+		pkprintf( ">>> DescriptorValues >>>\n" );
 	}
 
 	ret += ReportMemVar( descriptors, "descriptors", (depth>=0)?(depth+1):(-1) );
@@ -209,8 +212,8 @@ double DescriptorValues::ReportMem( int depth ) {
 
 	if (depth >= 0) {
 		for (z=0;z<depth;z++)
-			printf( "    " );
-		printf( "<<< DescriptorValues <<< Total %s\n", FormatBytes_MB(ret).c_str() );
+			pkprintf( "    " );
+		pkprintf( "<<< DescriptorValues <<< Total %s\n", FormatBytes_MB(ret).c_str() );
 	}
 
 	return ret;
@@ -225,8 +228,8 @@ double ClusterDescriptor::ReportMem( int depth ) {
 
 	if (depth >= 0) {
 		for (z=0;z<depth;z++)
-			printf( "    " );
-		printf( ">>> ClusterDescriptor >>>\n" );
+			pkprintf( "    " );
+		pkprintf( ">>> ClusterDescriptor >>>\n" );
 	}
 
 	ret += ReportMemVar( descriptors, "descriptors", (depth>=0)?(depth+1):(-1) );
@@ -237,8 +240,8 @@ double ClusterDescriptor::ReportMem( int depth ) {
 
 	if (depth >= 0) {
 		for (z=0;z<depth;z++)
-			printf( "    " );
-		printf( "<<< ClusterDescriptor <<< Total %s\n", FormatBytes_MB(ret).c_str() );
+			pkprintf( "    " );
+		pkprintf( "<<< ClusterDescriptor <<< Total %s\n", FormatBytes_MB(ret).c_str() );
 	}
 
 	return ret;

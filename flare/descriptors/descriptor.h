@@ -1,7 +1,6 @@
 #ifndef DESCRIPTOR_H
 #define DESCRIPTOR_H
 
-//#include "../../contrib/Eigen/Dense"
 #include <vector>
 #include "../../pk_linalg.h"
 
@@ -50,7 +49,6 @@ public:
 #endif
   
 	//neighbor_counts: a vector on integers for each chemical species
-	//std::vector<Eigen::VectorXi> neighbor_counts, cumulative_neighbor_counts, atom_indices, neighbor_indices;
 	std::vector<std::vector<int> > neighbor_counts, cumulative_neighbor_counts, atom_indices, neighbor_indices;
 
 	int n_clusters = 0;
@@ -68,6 +66,7 @@ class ClusterDescriptor {
 public:
 
 	ClusterDescriptor();
+
 	ClusterDescriptor( const DescriptorValues & structure );
 
 	// Specify clusters of each type.

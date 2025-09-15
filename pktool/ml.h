@@ -6,8 +6,6 @@
 #include "../pk_math.h"
 #include "../pk_linalg.h"
 
-//#include "../contrib/Eigen/Dense"
-
 #include <cstdio>
 
 #include <vector>
@@ -33,15 +31,18 @@ bool SkipXYZ( FILE *f );
 class CSnapshot {
 public:
 
-	CSnapshot( CSystem *sys ) : m_pSystem(sys), m_fDFTEnergy(0), m_fMLEnergy(0), m_bHaveEnergy(false) {
+	CSnapshot( CSystem *sys ) : m_pSystem(sys), m_pStructure(NULL), m_fDFTEnergy(0), m_fMLEnergy(0), m_bHaveEnergy(false) {
 	}
 
 	bool ReadXYZ( FILE *f, bool force=false );
 
 	void CalcForceDeviation( double & mae, double & rmse, double & max );
 
+	void FreeData();
+
 
 	CSystem *m_pSystem;
+	/* Structure* */ void *m_pStructure;
 
 	std::vector<CPKVector3> m_vaPositions;
 	std::vector<CPKVector3> m_vaDFTForces;
@@ -51,10 +52,10 @@ public:
 	std::vector<double> m_faDTC;
 	std::vector<double> m_faLoc;
 
-	double m_fTimePredictMean;
-	double m_fTimePredictLoc;
-	double m_fTimePredictSOR;
-	double m_fTimePredictDTC;
+	//double m_fTimePredictMean;
+	//double m_fTimePredictLoc;
+	//double m_fTimePredictSOR;
+	//double m_fTimePredictDTC;
 
 	std::string m_sComment;
 
@@ -107,7 +108,7 @@ public:
 class CMLModel {
 public:
 
-	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), m_pCurrentStruct(NULL), m_pCurrentSnapshot(NULL), m_pSystem(sys), m_fMaxCutoff(0) {
+	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), /*m_pCurrentStruct(NULL), m_pCurrentSnapshot(NULL),*/ m_pSystem(sys), m_fMaxCutoff(0) {
 	}
 
 	~CMLModel();
@@ -134,16 +135,18 @@ public:
 
 	void AddTrainingStructure( CSnapshot *snap, const int nenvs=0, const double threshold = 0.0 );
 
-	void PredictStructure( CSnapshot *snap, bool unc=false );
+	void PredictStructure( CSnapshot *snap, bool mean, bool local, bool sor, bool dtc );
 
 	void UpdateModel();
 
 	int GetNumEnvironments() const;
 
+	void GetNumEnvironmentsBySpecies( std::vector<int> & res ) const;
+
 
 	SparseGP *m_pSGPModel;
-	Structure *m_pCurrentStruct;
-	CSnapshot *m_pCurrentSnapshot;
+	//Structure *m_pCurrentStruct;
+	//CSnapshot *m_pCurrentSnapshot;
 	CSystem *m_pSystem;
 
 	double m_fMaxCutoff;
@@ -160,7 +163,6 @@ public:
 	double m_fNoiseEnergy;
 	double m_fNoiseForce;
 	double m_fNoiseStress;
-
 };
 
 
