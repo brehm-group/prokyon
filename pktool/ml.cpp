@@ -351,7 +351,12 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 					q++;
 				*q = 0;
 				if (IsValidFloat( p )) {
-					snap->m_fDFTEnergy = (atof( p ) + 2202.276) * ENER_HARTREE2KJMOL;
+					if (m_fDFTEnergyOffset == 0) {
+						m_fDFTEnergyOffset = atof( p ) * ENER_HARTREE2KJMOL + 70.0*m_iNOA;
+						//pkprintf( "@ Set DFT energy offset to %f\n", m_fDFTEnergyOffset );
+						snap->m_fDFTEnergy = -70.0*m_iNOA;
+					} else
+						snap->m_fDFTEnergy = (atof( p ) * ENER_HARTREE2KJMOL) - m_fDFTEnergyOffset;
 					snap->m_bHaveEnergy = true;
 				} else
 					printf( "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
@@ -399,7 +404,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 		}
 	}
 	
-	printf( "\nRMS force is %.5f kJ/mol/Angstrom, maximum is %.5f\n",
+	printf( "\nRMS force is %.5f kJ mol^-1 Angstrom^-1, maximum is %.5f\n",
 		sqrt( tf2 / ((double)m_oaSnapshots.size()*m_iNOA) ),
 		tf
 	);
@@ -411,7 +416,6 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 	PrintTypeInfo();
 	
 	printf( "\n<<< Reading Trajectory Done <<<\n\n" );
-	
 }
 
 
@@ -639,6 +643,7 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool unc ) {
 
 	CPKMatrixD positions;
 	int z;
+	double t0;
 
 
 	m_pCurrentSnapshot = snap;
@@ -662,7 +667,11 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool unc ) {
 		m_oaDescriptors
 	);
 
+	t0 = PKGetTime();
+
 	m_pSGPModel->predict_mean( *m_pCurrentStruct );
+
+	m_pCurrentSnapshot->m_fTimePredictMean = PKGetTime() - t0;
 
 	snap->m_vaMLForces.resize( m_pSystem->m_iNOA );
 
@@ -674,45 +683,60 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool unc ) {
 		snap->m_vaMLForces[z][2] = m_pCurrentStruct->mean_efs(z*3+3);
 	}
 
-	//#define DEBUG_UNCERTAINTIES
+	#define DEBUG_UNCERTAINTIES
+	#define NO_DTC
 
 	#ifdef DEBUG_UNCERTAINTIES
 
 		if (unc) {
 
-			std::vector<double> sor, dtc, loc;
+			//std::vector<double> sor, dtc, loc;
 			FILE *a;
 
 			a = fopen( "unc.csv", "wb" );
 
-			sor.resize( m_pSystem->m_iNOA );
-			dtc.resize( m_pSystem->m_iNOA );
-			loc.resize( m_pSystem->m_iNOA );
+			m_pCurrentSnapshot->m_faSOR.resize( m_pSystem->m_iNOA );
+			m_pCurrentSnapshot->m_faDTC.resize( m_pSystem->m_iNOA );
+			m_pCurrentSnapshot->m_faLoc.resize( m_pSystem->m_iNOA );
+
+			t0 = PKGetTime();
 
 			m_pSGPModel->predict_SOR( *m_pCurrentStruct );  // "Subset of Regressors"
 
-			for (z=0;z<m_pSystem->m_iNOA;z++)
-				sor[z] = sqrt( SQR(m_pCurrentStruct->variance_efs(z*3+1)) + SQR(m_pCurrentStruct->variance_efs(z*3+2)) + SQR(m_pCurrentStruct->variance_efs(z*3+3)) );
+			m_pCurrentSnapshot->m_fTimePredictSOR = PKGetTime() - t0;
 
-#ifndef PK_FLARE_LOWMEM
+			for (z=0;z<m_pSystem->m_iNOA;z++)
+				m_pCurrentSnapshot->m_faSOR[z] = sqrt( SQR(m_pCurrentStruct->variance_efs(z*3+1)) + SQR(m_pCurrentStruct->variance_efs(z*3+2)) + SQR(m_pCurrentStruct->variance_efs(z*3+3)) );
+
+#if !defined(PK_FLARE_LOWMEM) && !defined(NO_DTC)
+
+			t0 = PKGetTime();
 
 			m_pSGPModel->predict_DTC( *m_pCurrentStruct );  // "Deterministic Training Conditional"
 
+			m_pCurrentSnapshot->m_fTimePredictDTC = PKGetTime() - t0;
+
 			for (z=0;z<m_pSystem->m_iNOA;z++)
-				dtc[z] = sqrt( SQR(m_pCurrentStruct->variance_efs(z*3+1)) + SQR(m_pCurrentStruct->variance_efs(z*3+2)) + SQR(m_pCurrentStruct->variance_efs(z*3+3)) );
+				m_pCurrentSnapshot->m_faDTC[z] = sqrt( SQR(m_pCurrentStruct->variance_efs(z*3+1)) + SQR(m_pCurrentStruct->variance_efs(z*3+2)) + SQR(m_pCurrentStruct->variance_efs(z*3+3)) );
 
 #else // DTC is not yet adapted to LOWMEM...
 
+			m_pCurrentSnapshot->m_fTimePredictDTC = 0;
+
 			for (z=0;z<m_pSystem->m_iNOA;z++)
-				dtc[z] = 0;
+				m_pCurrentSnapshot->m_faDTC[z] = 0;
 
 #endif
 
+			t0 = PKGetTime();
+
 			m_pSGPModel->predict_local_uncertainties( *m_pCurrentStruct );  // "Deterministic Training Conditional"
+
+			m_pCurrentSnapshot->m_fTimePredictLoc = PKGetTime() - t0;
 
 			// These seem to exist only once per atom (not per Cartesian direction), and it starts at index 0 (no total energy)...
 			for (z=0;z<m_pSystem->m_iNOA;z++)
-				loc[z] = m_pCurrentStruct->local_uncertainties[0](z);
+				m_pCurrentSnapshot->m_faLoc[z] = m_pCurrentStruct->local_uncertainties[0](z);
 
 			fprintf( a, "Atom;DFTFrc;RealErr;SOR;DTC;Loc\n" );
 
@@ -721,9 +745,9 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool unc ) {
 					z+1,
 					sqrt( SQR(snap->m_vaDFTForces[z][0]) + SQR(snap->m_vaDFTForces[z][1]) + SQR(snap->m_vaDFTForces[z][2]) ),
 					sqrt( SQR(snap->m_vaDFTForces[z][0]-snap->m_vaMLForces[z][0]) + SQR(snap->m_vaDFTForces[z][1]-snap->m_vaMLForces[z][1]) + SQR(snap->m_vaDFTForces[z][2]-snap->m_vaMLForces[z][2]) ),
-					sor[z],
-					dtc[z],
-					loc[z]
+					m_pCurrentSnapshot->m_faSOR[z],
+					m_pCurrentSnapshot->m_faDTC[z],
+					m_pCurrentSnapshot->m_faLoc[z]
 				);
 
 			fclose( a );

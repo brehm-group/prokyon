@@ -31,7 +31,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Sep 14 2025"
+#define PK_SOURCE_VERSION "Sep 15 2025"
 
 
 
@@ -45,7 +45,7 @@
 #define PK_BUILD_EIGEN
 
 // Use Hossam's low-memory implementation?
-#define PK_FLARE_LOWMEM
+//#define PK_FLARE_LOWMEM
 
 // Use OpenMP parallelization?
 #define PK_USE_OMP

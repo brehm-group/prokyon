@@ -137,7 +137,7 @@ void PK_Timer_Report() {
 
 	#ifdef PK_TIMING_SELF_TIME
 		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXX  XXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
-		pkprintf( "  Name                               |   Count |   Total Time         |    Self Time         |          Min |          Max\n" );
+		pkprintf( "  Name                               |   Count |   Total Time         |    Self Time         |     Self Min |     Self Max\n" );
 		pkprintf( " ------------------------------------|---------|----------------------|----------------------|--------------|---------------\n" );
 	#else
 		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXX  XXXXXXXXXXXXX =XXXXXX
@@ -181,9 +181,15 @@ void PK_Timer_Report() {
 			pkprintf( " |" );
 			pkprintf( col, "%13.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 );
 			pkprintf( " |" );
-			pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
+			if (g_oaPKTimerSlots[z]->m_iCounter > 1)
+				pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
+			else
+				pkprintf( col, "%13s", "" );
 			pkprintf( " |" );
-			pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMax );
+			if (g_oaPKTimerSlots[z]->m_iCounter > 1)
+				pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMax );
+			else
+				pkprintf( col, "%13s", "" );
 		#endif
 
 		pkprintf( "\n" );
@@ -194,7 +200,7 @@ void PK_Timer_Report() {
 	#ifdef PK_TIMING_SELF_TIME
 		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXX  XXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
 		pkprintf( " ------------------------------------|---------|----------------------|----------------------|--------------|---------------\n" );
-		pkprintf( "  Name                               |   Count |   Total Time         |    Self Time         |          Min |          Max\n" );
+		pkprintf( "  Name                               |   Count |   Total Time         |    Self Time         |     Self Min |     Self Max\n" );
 	#else
 		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXX  XXXXXXXXXXXXX =XXXXXX
 		pkprintf( " ------------------------------------|---------|-----------------------\n" );

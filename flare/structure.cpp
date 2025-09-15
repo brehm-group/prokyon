@@ -27,10 +27,6 @@ Structure::Structure() {
 
 Structure::Structure( const CPKMatrixD & cell, const std::vector<int> & species, const CPKMatrixD & positions ) {
 
-	//double t0, t1;
-
-	//t0 = PKGetTime();
-
 	// Set cell, species, and positions.
 	this->cell = cell;
 	this->species = species;
@@ -44,12 +40,8 @@ Structure::Structure( const CPKMatrixD & cell, const std::vector<int> & species,
 	cell_dot = PK_MatMatMul( cell, cell_transpose );
 	cell_dot_inverse = cell_dot.Inverse();
 
-	//t1 = PKGetTime();
 	// Store wrapped positions.
 	this->wrapped_positions = wrap_positions();
-	//printf( "@ S0 wrap: %f\n", PKGetTime()-t1 );
-
-	//printf( "@ S0 tot: %f\n", PKGetTime()-t0 );
 }
 
 
@@ -59,10 +51,6 @@ Structure::Structure(
 		double cutoff, std::vector<Descriptor *> descriptor_calculators )
 		: Structure(cell, species, positions)
 	{
-
-	//double t0, t1;
-
-	//t0 = PKGetTime();
 
 	this->cutoff = cutoff;
 	this->descriptor_calculators = descriptor_calculators;
@@ -74,17 +62,9 @@ Structure::Structure(
 	neighbor_count = std::vector<int>( noa, 0 );
 	cumulative_neighbor_count = std::vector<int>( noa + 1, 0 );
 
-	//printf("!!! cutoff=%f single_sweep_cutoff=%f sweep=%d\n",cutoff,single_sweep_cutoff,sweep);
-
-	//t1 = PKGetTime();
 	compute_neighbors();
-	//printf( "@ S1 compute_neighbors: %f\n", PKGetTime()-t1 );
 
-	//t1 = PKGetTime();
 	compute_descriptors();
-	//printf( "@ S1 compute_descriptors: %f\n", PKGetTime()-t1 );
-
-	//printf( "@ S1 tot: %f\n", PKGetTime()-t0 );
 }
 
 
@@ -122,7 +102,7 @@ void Structure::compute_neighbors() {
 
 	const double cutoffsq = cutoff*cutoff;
 
-// Compute neighbor lists and relative positions.
+	// Compute neighbor lists and relative positions.
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < noa; i++) {
 
@@ -279,12 +259,12 @@ double Structure::ReportMem( int depth ) {
 	ret += ReportMemVar( wrapped_positions, "wrapped_positions", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( relative_positions, "relative_positions", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( species, "species", (depth>=0)?(depth+1):(-1) );
-/*    ret += ReportMemVar( energy, "energy", (depth>=0)?(depth+1):(-1) );
+/*	ret += ReportMemVar( energy, "energy", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( forces, "forces", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( stresses, "stresses", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( mean_efs, "mean_efs", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( variance_efs, "variance_efs", (depth>=0)?(depth+1):(-1) );*/
-	//ret += ReportMemVar( mean_contributions, "mean_contributions", (depth>=0)?(depth+1):(-1) );
+	ret += ReportMemVar( variance_efs, "variance_efs", (depth>=0)?(depth+1):(-1) );
+	ret += ReportMemVar( mean_contributions, "mean_contributions", (depth>=0)?(depth+1):(-1) );*/
 	ret += ReportMemVar( local_uncertainties, "local_uncertainties", (depth>=0)?(depth+1):(-1) );
 
 	if (depth >= 0) {

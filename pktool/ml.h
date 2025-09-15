@@ -47,6 +47,15 @@ public:
 	std::vector<CPKVector3> m_vaDFTForces;
 	std::vector<CPKVector3> m_vaMLForces;
 
+	std::vector<double> m_faSOR;
+	std::vector<double> m_faDTC;
+	std::vector<double> m_faLoc;
+
+	double m_fTimePredictMean;
+	double m_fTimePredictLoc;
+	double m_fTimePredictSOR;
+	double m_fTimePredictDTC;
+
 	std::string m_sComment;
 
 	double m_fDFTEnergy;
@@ -59,7 +68,7 @@ public:
 class CSystem {
 public:
 
-	CSystem() : m_iNOA(0), m_iNSpecies(0) {
+	CSystem() : m_iNOA(0), m_iNSpecies(0), m_fDFTEnergyOffset(0) {
 	}
 
 	~CSystem();
@@ -88,6 +97,8 @@ public:
 
 	int m_iNOA;
 	int m_iNSpecies;
+
+	double m_fDFTEnergyOffset;
 };
 
 

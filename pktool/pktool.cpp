@@ -122,6 +122,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -nsteps <integer>     How many frames to use from the input trajectory (default: -1 = all)\n" );
 	pkprintf( "  -nstride <integer>    Use every n-th frame from the input trajectory (default: 1 = all)\n" );
 	pkprintf( "  -test <integer>       How many frames to use for validation (default: 10)\n" );
+	pkprintf( "  -shuffle <integer>    Randomly shuffle the input frames (1 or 0, default: 1 = yes)\n" );
 
 	pkprintf( "\n" );
 
@@ -170,6 +171,8 @@ int main( int argc, char *argv[] ) {
 	int kernel_pow = 2;
 	double noise_e = 0.5, noise_f = 0.5;
 	double t0;
+	bool testotf = false;
+	bool shuffle = true;
 
 	std::string postrj, frctrj;
 
@@ -442,6 +445,22 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
+		if (strcmp( argv[z], "-testotf" ) == 0) {
+			testotf = true;
+			z++;
+			continue;
+		}
+
+		if (strcmp( argv[z], "-shuffle" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			shuffle = (atoi( argv[z+1] ) != 0);
+			z += 2;
+			continue;
+		}
+
 		pkprintf( "Error: Unrecognized option \"%s\".\n\n", argv[z] );
 		PrintCmdLineHelp();
 		return -1;
@@ -473,9 +492,9 @@ int main( int argc, char *argv[] ) {
 	}
 
 
-	pkprintf( "---------------------------------------------------\n" );
-	pkprintf( "Parameter overview:\n" );
-	pkprintf( "---------------------------------------------------\n\n" );
+	pkprintf( PK_COL_WHITE, "  ---------------------------------------------------\n" );
+	pkprintf( PK_COL_WHITE, "  Parameter overview:\n" );
+	pkprintf( PK_COL_WHITE, "  ---------------------------------------------------\n\n" );
 
 	pkprintf( "  Pos Trj Name:           %s\n", postrj.c_str() );
 	pkprintf( "  Frc Trj Name:           %s\n", frctrj.c_str() );
@@ -483,6 +502,7 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Steps:                  %d\n", nsteps );
 	pkprintf( "  Stride:                 %d\n", nstride );
 	pkprintf( "  Validation frames:      %d\n", TEST );
+	pkprintf( "  Random shuffle:         %d\n", shuffle?1:0 );
 
 	pkprintf( "\n" );
 
@@ -547,7 +567,8 @@ int main( int argc, char *argv[] ) {
 		PKABORT;
 	}
 
-	sys->ShuffleFrames();
+	if (shuffle)
+		sys->ShuffleFrames();
 
 	for (z=0;z<(int)sys->m_oaSnapshots.size()-TEST;z++)
 		training.push_back( sys->m_oaSnapshots[z] );
@@ -696,109 +717,164 @@ int main( int argc, char *argv[] ) {
 
 	ml->Initialize();
 
-	double t_train, n_train, t_mat;
+	if (testotf) {
 
-	t_train = 0;
-	n_train = 0;
+		double mae, rmse, max, maxsor, maxdtc, maxloc;
 
-	pkprintf( "    Structures   Environments           MAE           MSE    Max. Error    t_train       t_QR     t_pred\n" );
-	pkprintf( "    ------------------------------------------------------------------------------------------------------------\n" );
+		for (z=0;z<(int)training.size();z++) {
 
-	for (z=0;z<(int)training.size();z++) {
-
-		GetRelTime();
-
-		if (z < stage2) {
-			ml->AddTrainingStructure( sys->m_oaSnapshots[z], 0, 0.0 );
-		}
-		else {
-			ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
-		}
-
-		t_train += GetRelTime();
-		n_train += 1.0;
-
-		if (((z+1) % 1 == 0) || (z+1 == (int)training.size())) {
-
-			GetRelTime();
+			ml->AddTrainingStructure( training[z], 0, 0.0 );
 
 			ml->UpdateModel();
 
-			t_mat = GetRelTime();
+			pkprintf( "*** After training %d structures:\n\n", z+1 );
 
-			double mae, rmse, max, tmae, trmse, tmax;
+			pkprintf( "  Frm        MAE        MSE  Max. Err.  MaxLoc  MaxSOR  MaxDTC  t(Mean)   t(Loc)   t(SOR)   t(DTC)     E(DFT)      E(ML)     Err(E)\n" );
+			pkprintf( " -----------------------------------------------------------------------------------------------------------------------------------\n" );
 
-			mae = 0;
-			rmse = 0;
-			max = 0;
+			for (z2=0;z2<(int)sys->m_oaSnapshots.size();z2++) {
 
-			FILE *cor_frc;
+				ml->PredictStructure( sys->m_oaSnapshots[z2], true );
 
-			cor_frc = fopen( "corr_force.csv", "wb" );
+				sys->m_oaSnapshots[z2]->CalcForceDeviation( mae, rmse, max );
 
-			for (z2=0;z2<(int)validation.size();z2++) {
-
-				ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST], z2==0 );
-
-				//fpkprintf( cor_frc, "%3d, %3zu\n",z2,z2+sys->m_oaSnapshots.size()-TEST);
-
-				for (z3=0;z3<3*sys->m_iNOA;z3++) {
-					fprintf(
-						cor_frc, "%f; %f\n",
-						sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaDFTForces[z3/3][z3%3],
-						sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaMLForces[z3/3][z3%3]
-					);
+				maxsor = 0;
+				maxdtc = 0;
+				maxloc = 0;
+				for (z3=0;z3<sys->m_iNOA;z3++) {
+					if (sys->m_oaSnapshots[z2]->m_faSOR[z3] > maxsor)
+						maxsor = sys->m_oaSnapshots[z2]->m_faSOR[z3];
+					if (sys->m_oaSnapshots[z2]->m_faDTC[z3] > maxdtc)
+						maxdtc = sys->m_oaSnapshots[z2]->m_faDTC[z3];
+					if (sys->m_oaSnapshots[z2]->m_faLoc[z3] > maxloc)
+						maxloc = sys->m_oaSnapshots[z2]->m_faLoc[z3];
 				}
 
-				sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->CalcForceDeviation( tmae, trmse, tmax );
+				pkprintf( "  %3d  %9.3f  %9.3f  %9.3f  %6.4f  %6.4f  %6.3f", z2+1, mae, rmse, max, maxloc, maxsor, maxdtc );
 
-				mae += tmae;
-				rmse += pow( trmse, 2 );
-				if (tmax > max) {
-					max = tmax;
-				}
+				pkprintf( "  %7.2f  %7.2f  %7.2f  %7.2f",
+					sys->m_oaSnapshots[z2]->m_fTimePredictMean,
+					sys->m_oaSnapshots[z2]->m_fTimePredictLoc,
+					sys->m_oaSnapshots[z2]->m_fTimePredictSOR,
+					sys->m_oaSnapshots[z2]->m_fTimePredictDTC );
+
+				pkprintf( "  %9.1f  %9.1f  %9.1f",
+					sys->m_oaSnapshots[z2]->m_fDFTEnergy,
+					sys->m_oaSnapshots[z2]->m_fMLEnergy,
+					fabs( sys->m_oaSnapshots[z2]->m_fMLEnergy - sys->m_oaSnapshots[z2]->m_fDFTEnergy ) );
+
+				pkprintf( "\n" );
 			}
 
-			fclose( cor_frc );
-
-			mae /= (double)validation.size();
-			rmse = sqrt( rmse / (double)validation.size() );
-
-			pkprintf( "    %10.0f  %13d  %12.6f  %12.6f  %12.6f  %9.2f  %9.2f  %9.2f",
-				n_train,
-				ml->GetNumEnvironments(),
-				mae,
-				rmse,
-				max,
-				t_train/n_train*1000.0,
-				t_mat*1000.0,
-				GetRelTime()/(double)validation.size()*1000.0
-			);
-
-			//pkprintf( "  %f", validation[0]->m_fMLEnergy - validation[0]->m_fDFTEnergy );
-
 			pkprintf( "\n" );
+		}
 
-			if ((z+1) % 10 == 0) {
+	} else {
 
-				pkprintf( "Checking momentum conservation...\n" );
+		double t_train, n_train, t_mat;
+
+		t_train = 0;
+		n_train = 0;
+
+		pkprintf( "    Structures   Environments           MAE           MSE    Max. Error    t_train       t_QR     t_pred\n" );
+		pkprintf( "    ------------------------------------------------------------------------------------------------------------\n" );
+
+		for (z=0;z<(int)training.size();z++) {
+
+			GetRelTime();
+
+			if (z < stage2) {
+				ml->AddTrainingStructure( sys->m_oaSnapshots[z], 0, 0.0 );
+			}
+			else {
+				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
+			}
+
+			t_train += GetRelTime();
+			n_train += 1.0;
+
+			if (((z+1) % 1 == 0) || (z+1 == (int)training.size())) {
+
+				GetRelTime();
+
+				ml->UpdateModel();
+
+				t_mat = GetRelTime();
+
+				double mae, rmse, max, tmae, trmse, tmax;
+
+				mae = 0;
+				rmse = 0;
+				max = 0;
+
+				FILE *cor_frc;
+
+				cor_frc = fopen( "corr_force.csv", "wb" );
 
 				for (z2=0;z2<(int)validation.size();z2++) {
 
-					ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST] );
-					CPKVector3 tv;
-					tv = CPKVector3(0,0,0);
-					for (z3=0;z3<sys->m_iNOA;z3++)
-						tv += sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaMLForces[z3];
+					ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST], false /*z2==0*/ );
 
-					pkprintf( "    %3d: %20.14f  %20.14f  %20.14f\n", z2+1, tv[0], tv[1], tv[2] );
+					//fpkprintf( cor_frc, "%3d, %3zu\n",z2,z2+sys->m_oaSnapshots.size()-TEST);
 
+					for (z3=0;z3<3*sys->m_iNOA;z3++) {
+						fprintf(
+							cor_frc, "%f; %f\n",
+							sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaDFTForces[z3/3][z3%3],
+							sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaMLForces[z3/3][z3%3]
+						);
+					}
+
+					sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->CalcForceDeviation( tmae, trmse, tmax );
+
+					mae += tmae;
+					rmse += pow( trmse, 2 );
+					if (tmax > max) {
+						max = tmax;
+					}
 				}
 
-				pkprintf( "Done.\n" );
-			}
+				fclose( cor_frc );
 
-			//ml->m_pSGPModel->ReportMem();
+				mae /= (double)validation.size();
+				rmse = sqrt( rmse / (double)validation.size() );
+
+				pkprintf( "    %10.0f  %13d  %12.6f  %12.6f  %12.6f  %9.2f  %9.2f  %9.2f",
+					n_train,
+					ml->GetNumEnvironments(),
+					mae,
+					rmse,
+					max,
+					t_train/n_train*1000.0,
+					t_mat*1000.0,
+					GetRelTime()/(double)validation.size()*1000.0
+				);
+
+				//pkprintf( "  %f", validation[0]->m_fMLEnergy - validation[0]->m_fDFTEnergy );
+
+				pkprintf( "\n" );
+
+				if ((z+1) % 10 == 0) {
+
+					pkprintf( "Checking momentum conservation...\n" );
+
+					for (z2=0;z2<(int)validation.size();z2++) {
+
+						ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST] );
+						CPKVector3 tv;
+						tv = CPKVector3(0,0,0);
+						for (z3=0;z3<sys->m_iNOA;z3++)
+							tv += sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaMLForces[z3];
+
+						pkprintf( "    %3d: %20.14f  %20.14f  %20.14f\n", z2+1, tv[0], tv[1], tv[2] );
+
+					}
+
+					pkprintf( "Done.\n" );
+				}
+
+				//ml->m_pSGPModel->ReportMem();
+			}
 		}
 	}
 
