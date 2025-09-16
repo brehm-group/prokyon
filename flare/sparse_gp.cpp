@@ -4,7 +4,7 @@
 // for "contrib" compilation units (.cpp/.c)
 #define PK_COMPILATION_UNIT_FLARE
 #define PK_COMPILATION_LANG_CPP
-#include "../../pk_global.h"
+#include "../pk_global.h"
 
 // Build this module?
 #ifdef PK_MODEL_FLARE
@@ -39,7 +39,7 @@ SparseGP::SparseGP( std::vector<Kernel*> kernels, double energy_noise, double fo
 	Kuu_jitter = 1.0e-8; // default value
 	//label_count = CPKVectorD::Zero(1);
 	//label_count = Eigen::VectorXi::Zero( 1 );
-	label_count.push_back( 0 );
+	label_count = std::vector<int>( 1, 0 );
 
 	// Count hyperparameters.
 	int n_hyps = 0;
@@ -89,7 +89,7 @@ void SparseGP::initialize_sparse_descriptors( const Structure & structure ) {
 		std::vector<std::vector<int> > empty_indices;
 		sparse_indices.push_back( empty_indices ); // NOTE: the sparse_indices should be of size n_kernels
 	}
-};
+}
 
 
 
