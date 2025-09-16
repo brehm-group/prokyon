@@ -211,6 +211,16 @@ void CSnapshot::FreeData() {
 
 
 
+CSnapshot::~CSnapshot() {
+
+	if (m_pStructure != NULL) {
+		delete (Structure*)m_pStructure;
+		m_pStructure = NULL;
+	}
+}
+
+
+
 bool SkipXYZ( FILE *f ) {
 
 	char buf[1024];
@@ -587,10 +597,6 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 	Structure *str;
 	int z;
 
-	//double t0, t1, t2, t3;
-
-	//t0 = PKGetTime();
-
 
 	positions.Resize( m_pSystem->m_iNOA, 3 );
 
@@ -647,10 +653,7 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 	CPKMatrixD positions;
 	int z;
-	//double t0;
 
-
-	//m_pCurrentSnapshot = snap;
 
 	positions.Resize( m_pSystem->m_iNOA, 3 );
 
@@ -659,9 +662,6 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 		positions(z,1) = snap->m_vaPositions[z][1];
 		positions(z,2) = snap->m_vaPositions[z][2];
 	}
-
-	//if (m_pCurrentStruct != NULL)
-	//	delete m_pCurrentStruct;
 
 	Structure *str;
 
@@ -680,19 +680,9 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 	} else
 		str = (Structure*)snap->m_pStructure;
 
-/*	m_pCurrentStruct = new Structure(
-		m_pSystem->m_mCell,
-		m_pSystem->m_iaType,
-		positions,
-		m_fMaxCutoff,
-		m_oaDescriptors
-	);*/
-
-	//t0 = PKGetTime();
 
 	m_pSGPModel->predict_multiple( *str, mean, local, sor );
 
-	//m_pCurrentSnapshot->m_fTimePredictMean = PKGetTime() - t0;
 
 	if (mean) {
 

@@ -34,6 +34,9 @@ public:
 	CSnapshot( CSystem *sys ) : m_pSystem(sys), m_pStructure(NULL), m_fDFTEnergy(0), m_fMLEnergy(0), m_bHaveEnergy(false) {
 	}
 
+
+	~CSnapshot();
+
 	bool ReadXYZ( FILE *f, bool force=false );
 
 	void CalcForceDeviation( double & mae, double & rmse, double & max );

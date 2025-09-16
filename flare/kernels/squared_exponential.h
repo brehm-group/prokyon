@@ -1,0 +1,60 @@
+#ifndef SQUARED_EXPONENTIAL_H
+#define SQUARED_EXPONENTIAL_H
+
+
+#include "kernel.h"
+#include <vector>
+#include "../../pk_linalg.h"
+
+
+
+// This kernel is not yet adapted for LOWMEM...
+#ifndef PK_FLARE_LOWMEM
+
+
+
+class DescriptorValues;
+class ClusterDescriptor;
+
+
+
+class SquaredExponential : public Kernel {
+public:
+
+	double sigma, ls, sig2, ls2;
+
+	SquaredExponential();
+
+	SquaredExponential( double sigma, double ls );
+
+	CPKMatrixD envs_envs( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps );
+
+	std::vector<CPKMatrixD> envs_envs_grad( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps );
+
+	CPKMatrixD envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps );
+
+	std::vector<CPKMatrixD> envs_struc_grad( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps );
+
+	CPKVectorD self_kernel_struc( const DescriptorValues & struc, const std::vector<double> & hyps );
+
+	CPKMatrixD struc_struc( const DescriptorValues & struc1, const DescriptorValues & struc2, const std::vector<double> & hyps );
+
+	void set_hyperparameters( std::vector<double> hyps );
+
+	CPKMatrixD compute_mapping_coefficients( const SparseGP &gp_model, int kernel_index );
+
+	CPKMatrixD compute_varmap_coefficients( const SparseGP &gp_model, int kernel_index );
+
+	void write_info( std::ofstream  &coeff_file );
+};
+
+
+
+// END #ifndef LOWMEM
+#endif
+
+
+
+#endif
+
+

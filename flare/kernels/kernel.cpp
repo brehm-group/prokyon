@@ -28,14 +28,14 @@ Kernel::Kernel() {
 
 
 
-Kernel::Kernel( CPKVectorD kernel_hyperparameters ) {
+Kernel::Kernel( std::vector<double> kernel_hyperparameters ) {
 
 	this->kernel_hyperparameters = kernel_hyperparameters;
 }
 
 
 
-std::vector<CPKMatrixD> Kernel::Kuu_grad( const ClusterDescriptor & envs, const CPKMatrixD & Kuu, const CPKVectorD & hyps ) {
+std::vector<CPKMatrixD> Kernel::Kuu_grad( const ClusterDescriptor & envs, const CPKMatrixD & Kuu, const std::vector<double> & hyps ) {
 
 	UNUSED(Kuu);
 
@@ -48,13 +48,13 @@ std::vector<CPKMatrixD> Kernel::Kuu_grad( const ClusterDescriptor & envs, const 
 
 std::vector<CPKMatrixD> Kernel::Kuf_grad(
 		const ClusterDescriptor & envs, const std::vector<Structure> & strucs,
-		int kernel_index, const CPKMatrixD & Kuf, const CPKVectorD & hyps
+		int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & hyps
 	) {
 
 	UNUSED(Kuf);
 
 	int n_sparse = envs.n_clusters;
-	int n_hyps = (int)hyps.GetDim();
+	int n_hyps = (int)hyps.size();
 
 	// Count labels.
 	int n_strucs = (int)strucs.size();

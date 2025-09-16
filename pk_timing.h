@@ -164,35 +164,58 @@ public:
 
 
 #if defined(PK_TIMING_LEVEL) && (PK_TIMING_LEVEL >= 1)
-	#define PK_TIMER_START_1( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
-	#define PK_TIMER_STOP_1(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		#define PK_TIMER_START_1( X ) if (omp_get_thread_num() == 0) { g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start(); }
+		#define PK_TIMER_STOP_1(  X ) if (omp_get_thread_num() == 0) { g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop(); }
+	#else
+		#define PK_TIMER_START_1( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
+		#define PK_TIMER_STOP_1(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+	#endif
 #else
 	#define PK_TIMER_START_1( X )
 	#define PK_TIMER_STOP_1(  X )
 #endif
 
 
+
 #if defined(PK_TIMING_LEVEL) && (PK_TIMING_LEVEL >= 2)
-	#define PK_TIMER_START_2( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
-	#define PK_TIMER_STOP_2(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		#define PK_TIMER_START_2( X ) if (omp_get_thread_num() == 0) { g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start(); }
+		#define PK_TIMER_STOP_2(  X ) if (omp_get_thread_num() == 0) { g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop(); }
+	#else
+		#define PK_TIMER_START_2( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
+		#define PK_TIMER_STOP_2(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+	#endif
 #else
 	#define PK_TIMER_START_2( X )
 	#define PK_TIMER_STOP_2(  X )
 #endif
 
 
+
 #if defined(PK_TIMING_LEVEL) && (PK_TIMING_LEVEL >= 3)
-	#define PK_TIMER_START_3( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
-	#define PK_TIMER_STOP_3(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		#define PK_TIMER_START_3( X ) if (omp_get_thread_num() == 0) { g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start(); }
+		#define PK_TIMER_STOP_3(  X ) if (omp_get_thread_num() == 0) { g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop(); }
+	#else
+		#define PK_TIMER_START_3( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
+		#define PK_TIMER_STOP_3(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+	#endif
 #else
 	#define PK_TIMER_START_3( X )
 	#define PK_TIMER_STOP_3(  X )
 #endif
 
 
+
 #if defined(PK_TIMING_LEVEL) && (PK_TIMING_LEVEL >= 4)
-	#define PK_TIMER_START_4( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
-	#define PK_TIMER_STOP_4(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		#define PK_TIMER_START_4( X ) if (omp_get_thread_num() == 0) { g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start(); }
+		#define PK_TIMER_STOP_4(  X ) if (omp_get_thread_num() == 0) { g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop(); }
+	#else
+		#define PK_TIMER_START_4( X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Start();
+		#define PK_TIMER_STOP_4(  X ) g_oaPKTimerSlots[ PK_TIMER_ ## X ]->Stop();
+	#endif
 #else
 	#define PK_TIMER_START_4( X )
 	#define PK_TIMER_STOP_4(  X )

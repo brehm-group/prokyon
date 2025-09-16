@@ -12,7 +12,7 @@
 class SparseGP {
 public:
 
-	CPKVectorD hyperparameters;
+	std::vector<double> hyperparameters;
 
 	// Kernel attributes.
 	std::vector<Kernel*> kernels;
@@ -104,9 +104,9 @@ public:
 
 	void compute_likelihood();
 
-	double compute_likelihood_gradient( const CPKVectorD & hyperparameters );
+	double compute_likelihood_gradient( const std::vector<double> & hyperparameters );
 
-	void set_hyperparameters( CPKVectorD hyps );
+	void set_hyperparameters( std::vector<double> hyps );
 
 	void write_mapping_coefficients( std::string file_name, std::string contributor, int kernel_index );
 

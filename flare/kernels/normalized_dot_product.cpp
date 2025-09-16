@@ -53,20 +53,20 @@ NormalizedDotProduct::NormalizedDotProduct( double sigma, double power ) {
 	kernel_name = "NormalizedDotProduct";
 
 	// Set kernel hyperparameters.
-	CPKVectorD hyps(1);
+	std::vector<double> hyps(1);
 	//hyps << sigma;
-	hyps(0) = sigma;
+	hyps[0] = sigma;
 	kernel_hyperparameters = hyps;
 }
 
 
 
-CPKMatrixD NormalizedDotProduct::envs_envs( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const CPKVectorD & hyps ) {
+CPKMatrixD NormalizedDotProduct::envs_envs( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( FLARE_KERNEL_NDP_envs_envs );
 
 	// Set square of the signal variance.
-	const double sig_sq = hyps(0) * hyps(0);
+	const double sig_sq = hyps[0] * hyps[0];
 
 	// Check types.
 	//int n_types_1 = envs1.n_types;
@@ -139,11 +139,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-std::vector<CPKMatrixD> NormalizedDotProduct::envs_envs_grad( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const CPKVectorD & hyps ) {
+std::vector<CPKMatrixD> NormalizedDotProduct::envs_envs_grad( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	std::vector<CPKMatrixD> grad_mats;
 	CPKMatrixD kern = envs_envs( envs1, envs2, hyps );
-	CPKMatrixD grad = PK_MatScale( 2.0 / hyps(0), kern );
+	CPKMatrixD grad = PK_MatScale( 2.0 / hyps[0], kern );
 	grad_mats.push_back( kern );
 	grad_mats.push_back( grad );
 	return grad_mats;
@@ -151,7 +151,7 @@ std::vector<CPKMatrixD> NormalizedDotProduct::envs_envs_grad( const ClusterDescr
 
 
 
-std::vector<CPKMatrixD> NormalizedDotProduct::envs_struc_grad( const ClusterDescriptor & envs, const DescriptorValues & struc, const CPKVectorD & hyps, const Structure & str ) {
+std::vector<CPKMatrixD> NormalizedDotProduct::envs_struc_grad( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps, const Structure & str ) {
 
 	UNUSED(str);
 
@@ -163,7 +163,7 @@ std::vector<CPKMatrixD> NormalizedDotProduct::envs_struc_grad( const ClusterDesc
 	CPKMatrixD kern = envs_struc( envs, struc, hyps );
 #endif
 
-	CPKMatrixD grad = PK_MatScale( 2.0 / hyps(0), kern );
+	CPKMatrixD grad = PK_MatScale( 2.0 / hyps[0], kern );
 	grad_mats.push_back( kern );
 	grad_mats.push_back( grad );
 
@@ -173,15 +173,15 @@ std::vector<CPKMatrixD> NormalizedDotProduct::envs_struc_grad( const ClusterDesc
 
 
 #ifdef PK_FLARE_LOWMEM
-	CPKMatrixD NormalizedDotProduct::envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const CPKVectorD & hyps, const Structure & str ) {
+	CPKMatrixD NormalizedDotProduct::envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps, const Structure & str ) {
 #else
-	CPKMatrixD NormalizedDotProduct::envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const CPKVectorD & hyps ) {
+	CPKMatrixD NormalizedDotProduct::envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps ) {
 #endif
 
 	PK_TIMER_START_2( FLARE_KERNEL_NDP_envs_struc );
 
 	// Set square of the signal variance.
-	const double sig_sq = hyps(0) * hyps(0);
+	const double sig_sq = hyps[0] * hyps[0];
 
 	// Check types.
 	assert( envs.n_types == struc.n_types );
@@ -299,12 +299,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef UNUSED_CODE
 
 
-CPKMatrixD NormalizedDotProduct::struc_struc( const DescriptorValues & struc1, const DescriptorValues & struc2, const CPKVectorD & hyps ) {
+CPKMatrixD NormalizedDotProduct::struc_struc( const DescriptorValues & struc1, const DescriptorValues & struc2, const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( FLARE_KERNEL_NDP_struc_struc );
 
 	// Set square of the signal variance.
-	double sig_sq = hyps(0) * hyps(0);
+	double sig_sq = hyps[0] * hyps[0];
 
 	int n_elements_1 = 1 + 3 * struc1.n_atoms + 6;
 	int n_elements_2 = 1 + 3 * struc2.n_atoms + 6;
@@ -512,7 +512,7 @@ CPKMatrixD NormalizedDotProduct::struc_struc( const DescriptorValues & struc1, c
 
 
 
-CPKVectorD NormalizedDotProduct::self_kernel_struc( const DescriptorValues & struc, const CPKVectorD & hyps ) {
+CPKVectorD NormalizedDotProduct::self_kernel_struc( const DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 #ifdef PK_FLARE_LOWMEM
 
@@ -524,7 +524,7 @@ CPKVectorD NormalizedDotProduct::self_kernel_struc( const DescriptorValues & str
 
 	PK_TIMER_START_2( FLARE_KERNEL_NDP_self_k_struc );
 
-	const double sig_sq = hyps(0) * hyps(0);
+	const double sig_sq = hyps[0] * hyps[0];
 	const int n_elements = 1 + 3 * struc.n_atoms + 6;
 	const int n_types = struc.n_types;
 	const double vol_inv = 1.0 / struc.volume;
@@ -668,7 +668,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 std::vector<CPKMatrixD> NormalizedDotProduct::Kuu_grad(
 		const ClusterDescriptor & envs, const CPKMatrixD & Kuu,
-		const CPKVectorD & new_hyps
+		const std::vector<double> & new_hyps
 	) {
 
 	UNUSED(envs);
@@ -676,11 +676,11 @@ std::vector<CPKMatrixD> NormalizedDotProduct::Kuu_grad(
 	std::vector<CPKMatrixD> kernel_gradients;
 
 	// Compute Kuu.
-	CPKMatrixD Kuu_new = PK_MatScale( new_hyps(0) * new_hyps(0) / sig2, Kuu );
+	CPKMatrixD Kuu_new = PK_MatScale( new_hyps[0] * new_hyps[0] / sig2, Kuu );
 	kernel_gradients.push_back( Kuu_new );
 
 	// Compute sigma gradient.
-	CPKMatrixD sigma_gradient = PK_MatScale( 2.0 * new_hyps(0) / sig2, Kuu );
+	CPKMatrixD sigma_gradient = PK_MatScale( 2.0 * new_hyps[0] / sig2, Kuu );
 	kernel_gradients.push_back( sigma_gradient );
 
 	return kernel_gradients;
@@ -690,7 +690,7 @@ std::vector<CPKMatrixD> NormalizedDotProduct::Kuu_grad(
 
 std::vector<CPKMatrixD> NormalizedDotProduct::Kuf_grad(
 		const ClusterDescriptor & envs, const std::vector<Structure> & strucs,
-		int kernel_index, const CPKMatrixD & Kuf, const CPKVectorD & new_hyps
+		int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & new_hyps
 	) {
 
 	UNUSED(envs); UNUSED(strucs); UNUSED(kernel_index);
@@ -698,11 +698,11 @@ std::vector<CPKMatrixD> NormalizedDotProduct::Kuf_grad(
 	std::vector<CPKMatrixD> kernel_gradients;
 
 	// Compute Kuf.
-	CPKMatrixD Kuf_new = PK_MatScale( new_hyps(0) * new_hyps(0) / sig2, Kuf );
+	CPKMatrixD Kuf_new = PK_MatScale( new_hyps[0] * new_hyps[0] / sig2, Kuf );
 	kernel_gradients.push_back( Kuf_new );
 
 	// Compute sigma gradient.
-	CPKMatrixD sigma_gradient = PK_MatScale( 2.0 * new_hyps(0) / sig2, Kuf );
+	CPKMatrixD sigma_gradient = PK_MatScale( 2.0 * new_hyps[0] / sig2, Kuf );
 	kernel_gradients.push_back( sigma_gradient );
 
 	return kernel_gradients;
@@ -710,9 +710,9 @@ std::vector<CPKMatrixD> NormalizedDotProduct::Kuf_grad(
 
 
 
-void NormalizedDotProduct::set_hyperparameters( CPKVectorD new_hyps ) {
+void NormalizedDotProduct::set_hyperparameters( std::vector<double> new_hyps ) {
 
-	sigma = new_hyps(0);
+	sigma = new_hyps[0];
 	sig2 = sigma * sigma;
 	kernel_hyperparameters = new_hyps;
 }
@@ -951,11 +951,11 @@ CPKMatrixD NormalizedDotProduct::compute_force_dot(
 	const int n_neighbors = desc.n_neighbors_by_type[species];
 	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
-	//const int n_bond = n_radial * n_harmonics;
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
+	//const int n_bond = n_radial * n_harmonics;
+	//int col_counter = 0;
 
 	CPKMatrixD force_dot = CPKMatrixD::Zero( env_descriptors.GetRows(), n_neighbors*3 );
-	//int col_counter = 0;
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int atom = 0; atom < n_atoms; atom++) {
@@ -971,21 +971,20 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 		const int force_start = str.cumulative_neighbor_count[atom]*3;
-		//int n1_l, n2_l;
 
 		for (int n = 0; n < str.neighbor_count[atom]; n++) {
 
 			for (int comp = 0; comp < 3; comp++) {
 
 				const int ind = force_start + n * 3 + comp;  // row of force_dervs
-				int counter = 0; // descriptor, column of force_dervs
+				int counter = 0;  // descriptor, column of force_dervs
 				CPKVectorD descriptor_force_dervs_row = CPKVectorD::Zero( n_d );
 
 				// References to equations from Drautz PRB 99 014104 2019
 				for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42, giving n_d ~ n_radial**2 * lmax+1
-					for (int n2 = n1; n2 < n_radial; n2++) {        // can be simplified
+					for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
 						for (int l = 0; l < (lmax + 1); l++) {
-							for (int m = 0; m < (2 * l + 1); m++) { // Eq. 41
+							for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
 								const int ti = n_harmonics + (l * l + m);
 								const int n1_l = n1 * ti;
 								const int n2_l = n2 * ti;
@@ -1003,15 +1002,18 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				//force_dot.block(0,col_counter + n*3 + comp,force_dot.rows(),1) = env_descriptors * descriptor_force_dervs_row;
 				force_dot.AssignColumn( PK_MatVecMul( env_descriptors, descriptor_force_dervs_row ), col_counter + n*3 + comp );
+
 			} // force component
 
 		} // neighbor
+
 	} //atom
 
 	PK_TIMER_STOP_2( FLARE_KERNEL_NDP_comp_force_dot );
 
 	return force_dot;
 }
+
 
 
 #endif

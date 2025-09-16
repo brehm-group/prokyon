@@ -379,6 +379,7 @@ void single_bond_multiple_cutoffs(
 	// Count atoms inside the descriptor cutoff.
 	//neighbor_count = Eigen::VectorXi::Zero(n_atoms);
 	neighbor_count = std::vector<int>( n_atoms, 0 );
+
 	//Eigen::VectorXi store_neighbors = Eigen::VectorXi::Zero(n_neighbors);
 	std::vector<int> store_neighbors( n_neighbors, 0 );
 
@@ -406,6 +407,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	// Count cumulative number of unique neighbors.
 	//cumulative_neighbor_count = Eigen::VectorXi::Zero(n_atoms + 1);
 	cumulative_neighbor_count = std::vector<int>( n_atoms + 1, 0 );
+
 	for (int i = 1; i < n_atoms + 1; i++)
 		cumulative_neighbor_count[i] += cumulative_neighbor_count[i - 1] + neighbor_count[i - 1];
 
@@ -457,7 +459,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		std::vector<double> hz = std::vector<double>(number_of_harmonics, 0);
 
 		//double /*x, y, z, r,*/ bond, bond_x, bond_y, bond_z, g_val, gx_val, gy_val, gz_val, h_val;
-		int /*s, neigh_index,*/ descriptor_counter /*, unique_ind*/;
+		//int /*s, neigh_index,*/ descriptor_counter /*, unique_ind*/;
+		int descriptor_counter;
 
 		for (int j = 0; j < i_neighbors; j++) {
 
@@ -465,8 +468,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			const int neighbor_species = structure.neighbor_species[neigh_index];
 			const double rcut = cutoffs(central_species, neighbor_species);
 			const double r = structure.relative_positions(neigh_index, 0);
+
 			if (r > rcut)
 				continue; // Skip if outside cutoff.
+
 			const double x = structure.relative_positions(neigh_index, 1);
 			const double y = structure.relative_positions(neigh_index, 2);
 			const double z = structure.relative_positions(neigh_index, 3);
@@ -618,14 +623,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		std::vector<double> hz = std::vector<double>(number_of_harmonics, 0);
 
 		//double x, y, z, r, bond, bond_x, bond_y, bond_z, g_val, gx_val, gy_val, gz_val, h_val;
-		int /*s, neigh_index,*/ descriptor_counter;
+		//int /*s, neigh_index,*/ descriptor_counter;
+		int descriptor_counter;
 
 		for (int j = 0; j < i_neighbors; j++) {
 
 			const int neigh_index = rel_index + j;
 			const double r = structure.relative_positions(neigh_index, 0);
+
 			if (r > rcut)
 				continue; // Skip if outside cutoff.
+
 			const double x = structure.relative_positions(neigh_index, 1);
 			const double y = structure.relative_positions(neigh_index, 2);
 			const double z = structure.relative_positions(neigh_index, 3);
@@ -645,6 +653,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			descriptor_counter = s * no_bond_vals;
 
 			for (int radial_counter = 0; radial_counter < N; radial_counter++) {
+
 				// Retrieve radial values.
 				const double g_val = g[radial_counter];
 				const double gx_val = gx[radial_counter];
@@ -672,6 +681,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					descriptor_counter++;
 				}
 			}
+
 			neighbor_index++;
 		}
 	}

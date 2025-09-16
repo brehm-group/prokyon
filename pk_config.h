@@ -96,6 +96,9 @@
 
 	#define GET_SOURCE_VERSION(X)  strcpy( X, PK_SOURCE_VERSION )
 
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		#include <omp.h>
+	#endif
 
 #endif // defined(__PK_GLOBAL_H)
 

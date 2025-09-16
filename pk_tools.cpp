@@ -1726,6 +1726,10 @@ void DumpLinuxBacktrace() {
 
 
 void Crash() {
+/*	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif*/
 	PK_UninstallSignalHandler();
 	pkprintf_err( "Prokyon apparently has crashed :-( Sorry.\n" );
 	pkprintf_err( "Please send the log file (\"%s\") to the developers, enabling them to fix this error.\n",
@@ -1738,6 +1742,10 @@ void Crash() {
 
 
 void CrashAbort() {
+/*	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif*/
 	PK_UninstallSignalHandler();
 	pkprintf_err( "Prokyon had to abort execution.\n" );
 	pkprintf_err( "Hopefully, the reason was printed above this message.\n" );
@@ -1749,6 +1757,10 @@ void CrashAbort() {
 
 
 void CrashTerm() {
+/*	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif*/
 	PK_UninstallSignalHandler();
 	pkprintf_err( "Prokyon received a termination request (SIGTERM) from the operating system\n" );
 	pkprintf_err( "and therefore has to stop execution.\n" );
@@ -1760,6 +1772,10 @@ void CrashTerm() {
 
 
 void CrashInt() {
+/*	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif*/
 	PK_UninstallSignalHandler();
 	pkprintf_err( "Prokyon received an interrupt request (SIGINT) from the user.\n" );
 	DumpLinuxBacktrace();
@@ -1770,6 +1786,10 @@ void CrashInt() {
 
 
 void SIGNAL_SEGV( int param ) {
+/*	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif*/
 	UNUSED(param);  // Suppress "unused parameter" warning
 	pkprintf_err( "\n\n*** SIGSEGV caught: Segmentation Fault ***\n" );
 	Crash();
@@ -1778,6 +1798,10 @@ void SIGNAL_SEGV( int param ) {
 
 
 void SIGNAL_FPE( int param ) {
+/*	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif*/
 	UNUSED(param);  // Suppress "unused parameter" warning
 	pkprintf_err( "\n\n*** SIGFPE caught: Floating Point Exception ***\n" );
 	Crash();
@@ -1786,6 +1810,10 @@ void SIGNAL_FPE( int param ) {
 
 
 void SIGNAL_ILL( int param ) {
+/*	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif*/
 	UNUSED(param);  // Suppress "unused parameter" warning
 	pkprintf_err( "\n\n*** SIGILL caught: Illegal Instruction ***\n" );
 	Crash();
@@ -1794,6 +1822,10 @@ void SIGNAL_ILL( int param ) {
 
 
 void SIGNAL_INT( int param ) {
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif
 	UNUSED(param);  // Suppress "unused parameter" warning
 	pkprintf_err( "\n\n*** SIGINT caught: Interrupt by User ***\n" );
 	CrashInt();
@@ -1802,6 +1834,10 @@ void SIGNAL_INT( int param ) {
 
 
 void SIGNAL_ABRT( int param ) {
+/*	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif*/
 	UNUSED(param);  // Suppress "unused parameter" warning
 	pkprintf_err( "\n\n*** SIGABRT caught: Abnormal Program Termination ***\n" );
 	CrashAbort();
@@ -1810,6 +1846,10 @@ void SIGNAL_ABRT( int param ) {
 
 
 void SIGNAL_TERM( int param ) {
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif
 	UNUSED(param);  // Suppress "unused parameter" warning
 	pkprintf_err( "\n\n*** SIGTERM caught: Termination Request ***\n" );
 	CrashTerm();
@@ -1818,6 +1858,10 @@ void SIGNAL_TERM( int param ) {
 
 
 void SIGNAL_HANGUP( int param ) {
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (omp_get_thread_num() != 0)
+			return;
+	#endif
 	UNUSED(param);  // Suppress "unused parameter" warning
 	pkprintf_err( PK_COL_CYAN, "\n\n*** SIGHUP caught: Trying to Ignore Hangup ^^ ***\n" );
 	signal( SIGHUP, SIGNAL_HANGUP );

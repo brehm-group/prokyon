@@ -500,6 +500,20 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
+		if (strcmp( argv[z], "-cutoff" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			cutoff = atof( argv[z+1] );
+			if (cutoff <= 0) {
+				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+
 		pkprintf( "Error: Unrecognized option \"%s\".\n\n", argv[z] );
 		PrintCmdLineHelp();
 		return -1;
@@ -857,10 +871,10 @@ int main( int argc, char *argv[] ) {
 				);
 
 				//pkprintf( "  %f", validation[0]->m_fMLEnergy - validation[0]->m_fDFTEnergy );
-				
+
 				pkprintf( "\n" );
-				/*
-				if ((z+1) % 10 == 0) {
+
+			/*	if ((z+1) % 10 == 0) {
 
 					pkprintf( "Checking momentum conservation...\n" );
 
@@ -877,8 +891,8 @@ int main( int argc, char *argv[] ) {
 					}
 
 					pkprintf( "Done.\n" );
-				}
-				*/
+				}*/
+
 				//ml->m_pSGPModel->ReportMem();
 			}
 		}

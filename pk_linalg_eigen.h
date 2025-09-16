@@ -228,6 +228,12 @@ public:
 		PK_TIMER_STOP_4( LINALG_AssignBlock );
 	}
 
+	void AssignBlock_Scale( const CPKMatrixD_Eigen & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
+		PK_TIMER_START_4( LINALG_AssignBlock );
+		m_oMatrix.block( dst_r, dst_c, nr, nc ) = scale * src.m_oMatrix.block( src_r, src_c, nr, nc );
+		PK_TIMER_STOP_4( LINALG_AssignBlock );
+	}
+
 	void AssignRow( const CPKMatrixD_Eigen & src, int src_r, int dst_r ) {
 		m_oMatrix.row( dst_r ) = src.m_oMatrix.row( src_r );
 	}

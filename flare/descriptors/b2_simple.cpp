@@ -56,10 +56,10 @@ void B2_Simple::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 	coeff_file << radial_basis << "\n";
 
 	// Record number of species, nmax, lmax, and the cutoff.
-	int n_species = descriptor_settings[0];
-	int n_max = descriptor_settings[1];
-	int l_max = descriptor_settings[2];
-	double cutoff = radial_hyps[1];
+	const int n_species = descriptor_settings[0];
+	const int n_max = descriptor_settings[1];
+	const int l_max = descriptor_settings[2];
+	const double cutoff = radial_hyps[1];
 
 	coeff_file << n_species << " " << n_max << " " << l_max << " ";
 	coeff_file << coeff_size << "\n";
@@ -81,9 +81,9 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 	CPKMatrixD single_bond_vals, force_dervs, neighbor_coords;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
-	int nos = descriptor_settings[0];
-	int N = descriptor_settings[1];
-	int lmax = descriptor_settings[2];
+	const int nos = descriptor_settings[0];
+	const int N = descriptor_settings[1];
+	const int lmax = descriptor_settings[2];
 
 	compute_single_bond(
 		single_bond_vals, force_dervs, neighbor_coords,
@@ -104,20 +104,20 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 	);
 
 	// Gather species information.
-	int noa = structure.noa;
+	const int noa = structure.noa;
 	//Eigen::VectorXi species_count = Eigen::VectorXi::Zero(nos);
 	//Eigen::VectorXi neighbor_count = Eigen::VectorXi::Zero(nos);
 	std::vector<int> species_count( nos, 0 );
 	std::vector<int> neighbor_count( nos, 0 );
 	for (int i = 0; i < noa; i++) {
-		int s = structure.species[i];
-		int n_neigh = unique_neighbor_count[i];
+		const int s = structure.species[i];
+		const int n_neigh = unique_neighbor_count[i];
 		species_count[s]++;
 		neighbor_count[s] += n_neigh;
 	}
 
 	// Initialize arrays.
-	int n_d = B2_vals.GetCols();
+	const int n_d = B2_vals.GetCols();
 	desc.n_descriptors = n_d;
 	desc.n_types = nos;
 	desc.n_atoms = noa;
@@ -126,8 +126,8 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 
 	for (int s = 0; s < nos; s++) {
 
-		int n_s = species_count[s];
-		int n_neigh = neighbor_count[s];
+		const int n_s = species_count[s];
+		const int n_neigh = neighbor_count[s];
 
 		// Record species and neighbor count.
 		desc.n_clusters_by_type.push_back(n_s);
@@ -165,11 +165,11 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 
 	for (int i = 0; i < noa; i++) {
 
-		int s = structure.species[i];
-		int s_count = species_counter[s];
-		int n_neigh = unique_neighbor_count[i];
-		int n_count = neighbor_counter[s];
-		int cum_neigh = cumulative_neighbor_count[i];
+		const int s = structure.species[i];
+		const int s_count = species_counter[s];
+		const int n_neigh = unique_neighbor_count[i];
+		const int n_count = neighbor_counter[s];
+		const int cum_neigh = cumulative_neighbor_count[i];
 
 		//desc.descriptors[s].row(s_count) = B2_vals.row(i);
 		desc.descriptors[s].AssignRow( B2_vals, i, s_count );
@@ -218,12 +218,12 @@ void compute_b2_simple(
 
 	UNUSED(descriptor_indices);
 
-	int n_atoms = single_bond_vals.GetRows();
-	int n_neighbors = cumulative_neighbor_count[n_atoms];
-	int n_radial = nos * N;
-	int n_harmonics = (lmax + 1) * (lmax + 1);
-	//int n_bond = n_radial * n_harmonics;
-	int n_d = n_radial * (lmax + 1);
+	const int n_atoms = single_bond_vals.GetRows();
+	const int n_neighbors = cumulative_neighbor_count[n_atoms];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_d = n_radial * (lmax + 1);
+	//const int n_bond = n_radial * n_harmonics;
 
 	// Initialize arrays.
 	B2_vals = CPKMatrixD::Zero(n_atoms, n_d);
@@ -234,21 +234,21 @@ void compute_b2_simple(
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int atom = 0; atom < n_atoms; atom++) {
 
-		int n_atom_neighbors = unique_neighbor_count[atom];
-		int force_start = cumulative_neighbor_count[atom] * 3;
+		const int n_atom_neighbors = unique_neighbor_count[atom];
+		const int force_start = cumulative_neighbor_count[atom] * 3;
 		//int n1, n2, l, m, n1_l, n2_l;
-		int n1_l;
+		//int n1_l;
 		int counter = 0;
 		for (int n1 = 0; n1 < n_radial; n1++) {
 				for (int l = 0; l < (lmax + 1); l++) {
 					for (int m = 0; m < (2 * l + 1); m++) {
-						n1_l = n1 * n_harmonics + (l * l + m);
+						const int n1_l = n1 * n_harmonics + (l * l + m);
 						B2_vals(atom, counter) += single_bond_vals(atom, n1_l) * single_bond_vals(atom, n1_l);
 
 						// Store force derivatives.
 						for (int n = 0; n < n_atom_neighbors; n++) {
 							for (int comp = 0; comp < 3; comp++) {
-								int ind = force_start + n * 3 + comp;
+								const int ind = force_start + n * 3 + comp;
 								B2_force_dervs(ind, counter) += 2 * single_bond_vals(atom, n1_l) * single_bond_force_dervs(ind, n1_l);
 							}
 						}

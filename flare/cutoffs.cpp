@@ -22,7 +22,7 @@
 
 
 // This polynomial cutoff was introduced in Klicpera et al. arXiv:2003.03123.
-void polynomial_cutoff( std::vector<double> &rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
+void polynomial_cutoff( std::vector<double> & rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
 
 	if (r > rcut) {
 		rcut_vals[0] = 0;
@@ -45,7 +45,7 @@ void polynomial_cutoff( std::vector<double> &rcut_vals, double r, double rcut, s
 
 
 
-void power_cutoff( std::vector<double> &rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
+void power_cutoff( std::vector<double> & rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
 
 	if (r > rcut) {
 		rcut_vals[0] = 0;
@@ -61,7 +61,7 @@ void power_cutoff( std::vector<double> &rcut_vals, double r, double rcut, std::v
 
 
 
-void quadratic_cutoff(std::vector<double> &rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
+void quadratic_cutoff(std::vector<double> & rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
 
 	UNUSED(cutoff_hyps);
 
@@ -78,7 +78,7 @@ void quadratic_cutoff(std::vector<double> &rcut_vals, double r, double rcut, std
 
 
 
-void cos_cutoff(std::vector<double> &rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
+void cos_cutoff(std::vector<double> & rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
 
 	UNUSED(cutoff_hyps);
 
@@ -98,7 +98,7 @@ void cos_cutoff(std::vector<double> &rcut_vals, double r, double rcut, std::vect
 
 
 
-void hard_cutoff(std::vector<double> &rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
+void hard_cutoff(std::vector<double> & rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
 
 	UNUSED(cutoff_hyps);
 
