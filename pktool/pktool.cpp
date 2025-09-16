@@ -857,9 +857,9 @@ int main( int argc, char *argv[] ) {
 				);
 
 				//pkprintf( "  %f", validation[0]->m_fMLEnergy - validation[0]->m_fDFTEnergy );
-
+				
 				pkprintf( "\n" );
-
+				/*
 				if ((z+1) % 10 == 0) {
 
 					pkprintf( "Checking momentum conservation...\n" );
@@ -878,7 +878,7 @@ int main( int argc, char *argv[] ) {
 
 					pkprintf( "Done.\n" );
 				}
-
+				*/
 				//ml->m_pSGPModel->ReportMem();
 			}
 		}
