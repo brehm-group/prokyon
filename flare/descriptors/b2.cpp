@@ -304,9 +304,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int l = 0; l < (lmax + 1); l++) {
 					for (int m = 0; m < (2 * l + 1); m++) {
 
-						const int ti = n_harmonics + (l * l + m);
-						const int n1_l = n1 * ti;
-						const int n2_l = n2 * ti;
+						const int n1_l = n1 * n_harmonics + l * l + m;
+						const int n2_l = n2 * n_harmonics + l * l + m;
 
 						B2_vals( atom, counter ) += single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l );
 
