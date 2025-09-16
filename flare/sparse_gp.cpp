@@ -162,11 +162,11 @@ std::vector<CPKVectorD> SparseGP::compute_cluster_uncertainties( const Structure
 
 		sparse_kernels.push_back( kernels[i]->envs_envs( cluster_descriptors[i], sparse_descriptors[i], kernels[i]->kernel_hyperparameters ) );
 
-		int n_clusters = sparse_descriptors[i].n_clusters;
-		CPKMatrixD L_inverse_block = L_inv.GetBlock( sparse_count, sparse_count, n_clusters, n_clusters );
+		const int n_clusters = sparse_descriptors[i].n_clusters;
+		const CPKMatrixD L_inverse_block = L_inv.GetBlock( sparse_count, sparse_count, n_clusters, n_clusters );
 		sparse_count += n_clusters;
 
-		CPKMatrixD Q1 = PK_MatMatMul_NT( L_inverse_block, sparse_kernels[i] );
+		const CPKMatrixD Q1 = PK_MatMatMul_NT( L_inverse_block, sparse_kernels[i] );
 		Q_self.push_back( PK_MatMatMul_TN( Q1, Q1 ).GetDiagonalVector() );
 
 		variances.push_back( PK_VecDiff( K_self[i], Q_self[i] ) ); // it is sorted by clusters, not the original atomic order
@@ -254,7 +254,7 @@ void SparseGP::add_uncertain_environments(
 			n_curr = (int)sorted_indices[i].size();
 		std::vector<int> n_indices;
 		for (int j = 0; j < n_curr; j++) {
-			//only accept envs with variances > threshold
+			// only accept envs with variances > threshold
 			if (variances[i](j) < threshold)
 				break;
 			n_indices.push_back( sorted_indices[i][j] );
@@ -282,13 +282,13 @@ void SparseGP::add_uncertain_environments(
 		std::vector<int> added_indices;
 		for (int k = 0; k < (int)n_sorted_indices[i].size(); k++) {
 			const int cluster_val = n_sorted_indices[i][k];
-			int atom_index, val;
+			//int atom_index, val;
 			for (int j = 0; j < structure.descriptors[i].n_types; j++) {
 				const int ccount = structure.descriptors[i].cumulative_type_count[j];
 				const int ccount_p1 = structure.descriptors[i].cumulative_type_count[j + 1];
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
-					val = cluster_val - ccount;
-					atom_index = structure.descriptors[i].atom_indices[j][val];
+					const int val = cluster_val - ccount;
+					const int atom_index = structure.descriptors[i].atom_indices[j][val];
 					added_indices.push_back( atom_index );
 					break;
 				}
@@ -346,13 +346,13 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 		std::vector<int> added_indices;
 		for (int k = 0; k < (int)n_sorted_indices[i].size(); k++) {
 			const int cluster_val = n_sorted_indices[i][k];
-			int atom_index, val;
+			//int atom_index, val;
 			for (int j = 0; j < structure.descriptors[i].n_types; j++) {
 				const int ccount = structure.descriptors[i].cumulative_type_count[j];
 				const int ccount_p1 = structure.descriptors[i].cumulative_type_count[j + 1];
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
-					val = cluster_val - ccount;
-					atom_index = structure.descriptors[i].atom_indices[j][val];
+					const int val = cluster_val - ccount;
+					const int atom_index = structure.descriptors[i].atom_indices[j][val];
 					added_indices.push_back( atom_index );
 					break;
 				}
@@ -405,13 +405,13 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 		std::vector<int> added_indices;
 		for (int k = 0; k < (int)envs1[i].size(); k++) {
 			const int cluster_val = envs1[i][k];
-			int atom_index, val;
+			//int atom_index, val;
 			for (int j = 0; j < structure.descriptors[i].n_types; j++) {
 				const int ccount = structure.descriptors[i].cumulative_type_count[j];
 				const int ccount_p1 = structure.descriptors[i].cumulative_type_count[j + 1];
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
-					val = cluster_val - ccount;
-					atom_index = structure.descriptors[i].atom_indices[j][val];
+					const int val = cluster_val - ccount;
+					const int atom_index = structure.descriptors[i].atom_indices[j][val];
 					added_indices.push_back( atom_index );
 					break;
 				}
@@ -468,10 +468,6 @@ void SparseGP::update_Kuu( const std::vector<ClusterDescriptor> & cluster_descri
 		const int n_sparse = sparse_descriptors[i].n_clusters;
 		const int n_envs = cluster_descriptors[i].n_clusters;
 		const int n_types = cluster_descriptors[i].n_types;
-
-		//DebugPrint( "prev_block", prev_block );
-
-		//DebugPrint( "self_block", self_block );
 
 		CPKMatrixD kern_mat = CPKMatrixD::Zero( n_sparse + n_envs, n_sparse + n_envs );
 

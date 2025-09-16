@@ -72,7 +72,7 @@ public:
 class CSystem {
 public:
 
-	CSystem() : m_iNOA(0), m_iNSpecies(0), m_fDFTEnergyOffset(0) {
+	CSystem() : m_bPeriodic(false), m_iNOA(0), m_iNSpecies(0), m_fDFTEnergyOffset(0) {
 	}
 
 	~CSystem();
@@ -95,7 +95,10 @@ public:
 	std::vector<std::string> m_saTypes;
 	std::vector<int> m_iaTypeCount;
 
-	CPKMatrixD m_mCell;
+	//CPKMatrixD m_mCell;
+	CPKMatrix3 m_mCell;
+
+	bool m_bPeriodic;
 
 	double m_fForceUnit;
 
@@ -157,7 +160,8 @@ public:
 	std::vector<Descriptor*> m_oaDescriptors;
 	std::vector<Kernel*> m_oaKernels;
 
-	std::vector<std::pair<CSnapshot*,Structure*> > m_oaTrainingStructures;
+	//std::vector<std::pair<CSnapshot*,Structure*> > m_oaTrainingStructures;
+	std::vector<CSnapshot*> m_oaTrainingStructures;
 
 	int m_iKernelPower;
 

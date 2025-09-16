@@ -25,20 +25,25 @@ Structure::Structure() {
 
 
 
-Structure::Structure( const CPKMatrixD & cell, const std::vector<int> & species, const CPKMatrixD & positions ) {
+Structure::Structure( const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions ) {
+
+	m_bPeriodic = true;
 
 	// Set cell, species, and positions.
 	this->cell = cell;
 	this->species = species;
 	this->positions = positions;
 	single_sweep_cutoff = get_single_sweep_cutoff();
-	volume = abs(cell.Determinant());
+	volume = fabs( cell.Det() );
 	noa = (int)species.size();
 
-	cell_transpose = cell.Transpose();
+/*	cell_transpose = cell.Transpose();
 	cell_transpose_inverse = cell_transpose.Inverse();
 	cell_dot = PK_MatMatMul( cell, cell_transpose );
-	cell_dot_inverse = cell_dot.Inverse();
+	cell_dot_inverse = cell_dot.Inverse();*/
+
+	cell_inverse = cell;
+	cell_inverse.Invert();
 
 	// Store wrapped positions.
 	this->wrapped_positions = wrap_positions();
@@ -47,14 +52,54 @@ Structure::Structure( const CPKMatrixD & cell, const std::vector<int> & species,
 
 
 Structure::Structure(
-		const CPKMatrixD &cell, const std::vector<int> &species, const CPKMatrixD &positions,
+		const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
 		double cutoff, std::vector<Descriptor *> descriptor_calculators )
-		: Structure(cell, species, positions)
+		: Structure( cell, species, positions )
 	{
 
 	this->cutoff = cutoff;
 	this->descriptor_calculators = descriptor_calculators;
 	sweep = (int)ceil(cutoff / single_sweep_cutoff);
+
+	// Initialize neighbor count.
+	//neighbor_count = Eigen::VectorXi::Zero(noa);
+	//cumulative_neighbor_count = Eigen::VectorXi::Zero(noa + 1);
+	neighbor_count = std::vector<int>( noa, 0 );
+	cumulative_neighbor_count = std::vector<int>( noa + 1, 0 );
+
+	compute_neighbors();
+
+	compute_descriptors();
+}
+
+
+
+Structure::Structure( const std::vector<int> & species, const std::vector<CPKVector3> & positions ) {
+
+	m_bPeriodic = false;
+
+	// Set cell, species, and positions.
+	this->species = species;
+	this->positions = positions;
+	single_sweep_cutoff = get_single_sweep_cutoff();
+	volume = 0;
+	noa = (int)species.size();
+
+	// Store wrapped positions (dummy as non-periodic)
+	this->wrapped_positions = wrap_positions();
+}
+
+
+
+Structure::Structure(
+		const std::vector<int> & species, const std::vector<CPKVector3> & positions,
+		double cutoff, std::vector<Descriptor *> descriptor_calculators )
+		: Structure( species, positions )
+	{
+
+	this->cutoff = cutoff;
+	this->descriptor_calculators = descriptor_calculators;
+	sweep = 0;
 
 	// Initialize neighbor count.
 	//neighbor_count = Eigen::VectorXi::Zero(noa);
@@ -82,110 +127,189 @@ void Structure::compute_neighbors() {
 
 	PK_TIMER_START_2( FLARE_compute_neighbors );
 
-	// Count the neighbors of each atom and compute the relative positions
-	// of all candidate neighbors.
-	int sweep_unit = 2 * sweep + 1;
-	int sweep_no = sweep_unit * sweep_unit * sweep_unit;
-	CPKMatrixD all_positions = CPKMatrixD::Zero(noa * noa * sweep_no, 4);
+	if (m_bPeriodic) {
 
-	//Eigen::VectorXi all_indices = Eigen::VectorXi::Zero(noa * noa * sweep_no);
-	std::vector<int> all_indices( noa * noa * sweep_no, 0 );
+		// Count the neighbors of each atom and compute the relative positions
+		// of all candidate neighbors.
+		int sweep_unit = 2 * sweep + 1;
+		int sweep_no = sweep_unit * sweep_unit * sweep_unit;
+		CPKMatrixD all_positions = CPKMatrixD::Zero(noa * noa * sweep_no, 4);
 
-	const double ax = cell.GetRowVector(0)(0);
-	const double ay = cell.GetRowVector(0)(1);
-	const double az = cell.GetRowVector(0)(2);
-	const double bx = cell.GetRowVector(1)(0);
-	const double by = cell.GetRowVector(1)(1);
-	const double bz = cell.GetRowVector(1)(2);
-	const double cx = cell.GetRowVector(2)(0);
-	const double cy = cell.GetRowVector(2)(1);
-	const double cz = cell.GetRowVector(2)(2);
+		//Eigen::VectorXi all_indices = Eigen::VectorXi::Zero(noa * noa * sweep_no);
+		std::vector<int> all_indices( noa * noa * sweep_no, 0 );
 
-	const double cutoffsq = cutoff*cutoff;
+		const double ax = cell(0,0);
+		const double ay = cell(0,1);
+		const double az = cell(0,2);
+		const double bx = cell(1,0);
+		const double by = cell(1,1);
+		const double bz = cell(1,2);
+		const double cx = cell(2,0);
+		const double cy = cell(2,1);
+		const double cz = cell(2,2);
 
-	// Compute neighbor lists and relative positions.
+		const double cutoffsq = cutoff*cutoff;
+
+		// Compute neighbor lists and relative positions.
 PK_PRAGMA_OMP( "omp parallel for" )
-	for (int i = 0; i < noa; i++) {
+		for (int i = 0; i < noa; i++) {
 
-		CPKVectorD pos_atom = wrapped_positions.GetRowVector(i);
-		int i_index = i * noa * sweep_no;
-		int counter = 0;
+			CPKVector3 pos_atom = wrapped_positions[i];
+			int i_index = i * noa * sweep_no;
+			int counter = 0;
 
-		for (int j = 0; j < noa; j++) {
+			for (int j = 0; j < noa; j++) {
 
-			//CPKVectorD diff_curr = PK_VecDiff( wrapped_positions.GetRowVector(j), pos_atom );
-			const double dx = wrapped_positions(j,0) - pos_atom(0);
-			const double dy = wrapped_positions(j,1) - pos_atom(1);
-			const double dz = wrapped_positions(j,2) - pos_atom(2);
+				//CPKVectorD diff_curr = PK_VecDiff( wrapped_positions.GetRowVector(j), pos_atom );
+				const double dx = wrapped_positions[j][0] - pos_atom[0];
+				const double dy = wrapped_positions[j][1] - pos_atom[1];
+				const double dz = wrapped_positions[j][2] - pos_atom[2];
 
-			for (int s1 = -sweep; s1 < sweep + 1; s1++) {
-				for (int s2 = -sweep; s2 < sweep + 1; s2++) {
-					for (int s3 = -sweep; s3 < sweep + 1; s3++) {
+				for (int s1 = -sweep; s1 < sweep + 1; s1++) {
+					for (int s2 = -sweep; s2 < sweep + 1; s2++) {
+						for (int s3 = -sweep; s3 < sweep + 1; s3++) {
 
-						//CPKVectorD im = PK_VecAdd( diff_curr, PK_VecScale( s1, cell.GetRowVector(0) ), PK_VecScale( s2, cell.GetRowVector(1) ), PK_VecScale( s3, cell.GetRowVector(2) ) );
-						//double dist = sqrt( im(0) * im(0) + im(1) * im(1) + im(2) * im(2) );
+							//CPKVectorD im = PK_VecAdd( diff_curr, PK_VecScale( s1, cell.GetRowVector(0) ), PK_VecScale( s2, cell.GetRowVector(1) ), PK_VecScale( s3, cell.GetRowVector(2) ) );
+							//double dist = sqrt( im(0) * im(0) + im(1) * im(1) + im(2) * im(2) );
 
-						const double imx = dx + s1 * ax + s2 * bx + s3 * cx;
-						const double imy = dy + s1 * ay + s2 * by + s3 * cy;
-						const double imz = dz + s1 * az + s2 * bz + s3 * cz;
+							const double imx = dx + s1 * ax + s2 * bx + s3 * cx;
+							const double imy = dy + s1 * ay + s2 * by + s3 * cy;
+							const double imz = dz + s1 * az + s2 * bz + s3 * cz;
 
-						const double distsq = imx*imx + imy*imy + imz*imz;
+							const double distsq = imx*imx + imy*imy + imz*imz;
 
-						// Store coordinates and distance.
-						if ((distsq < cutoffsq) && (distsq != 0)) {
-							neighbor_count[i]++;
-							const int row_index = i_index + counter;
-							all_positions(row_index, 0) = sqrt( distsq );
-							//all_positions(row_index, 1) = im(0);
-							//all_positions(row_index, 2) = im(1);
-							//all_positions(row_index, 3) = im(2);
-							all_positions(row_index, 1) = imx;
-							all_positions(row_index, 2) = imy;
-							all_positions(row_index, 3) = imz;
-							all_indices[row_index] = j;
-							counter++;
+							// Store coordinates and distance.
+							if ((distsq < cutoffsq) && (distsq != 0)) {
+								neighbor_count[i]++;
+								const int row_index = i_index + counter;
+								all_positions(row_index, 0) = sqrt( distsq );
+								//all_positions(row_index, 1) = im(0);
+								//all_positions(row_index, 2) = im(1);
+								//all_positions(row_index, 3) = im(2);
+								all_positions(row_index, 1) = imx;
+								all_positions(row_index, 2) = imy;
+								all_positions(row_index, 3) = imz;
+								all_indices[row_index] = j;
+								counter++;
+							}
 						}
 					}
 				}
 			}
 		}
-	}
 
-	// Store cumulative neighbor counts.
-	for (int i = 1; i < noa + 1; i++)
-		cumulative_neighbor_count[i] += cumulative_neighbor_count[i - 1] + neighbor_count[i - 1];
+		// Store cumulative neighbor counts.
+		for (int i = 1; i < noa + 1; i++)
+			cumulative_neighbor_count[i] += cumulative_neighbor_count[i - 1] + neighbor_count[i - 1];
 
-	// Store relative positions.
-	n_neighbors = cumulative_neighbor_count[noa];
-	relative_positions = CPKMatrixD::Zero(n_neighbors, 4);
+		// Store relative positions.
+		n_neighbors = cumulative_neighbor_count[noa];
+		relative_positions = CPKMatrixD::Zero(n_neighbors, 4);
 
-	//structure_indices = Eigen::VectorXi::Zero(n_neighbors);
-	//neighbor_species = Eigen::VectorXi::Zero(n_neighbors);
-	structure_indices = std::vector<int>( n_neighbors, 0 );
-	neighbor_species = std::vector<int>( n_neighbors, 0 );
+		//structure_indices = Eigen::VectorXi::Zero(n_neighbors);
+		//neighbor_species = Eigen::VectorXi::Zero(n_neighbors);
+		structure_indices = std::vector<int>( n_neighbors, 0 );
+		neighbor_species = std::vector<int>( n_neighbors, 0 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
-	for (int i = 0; i < noa; i++) {
-		int n_neighbors = neighbor_count[i];
-		int rel_index = cumulative_neighbor_count[i];
-		int all_index = i * noa * sweep_no;
-		for (int j = 0; j < n_neighbors; j++) {
-			int current_index = all_indices[all_index + j];
-			structure_indices[rel_index + j] = current_index;
-			neighbor_species[rel_index + j] = species[current_index];
-			for (int k = 0; k < 4; k++)
-				relative_positions(rel_index + j, k) = all_positions(all_index + j, k);
+		for (int i = 0; i < noa; i++) {
+			int n_neighbors = neighbor_count[i];
+			int rel_index = cumulative_neighbor_count[i];
+			int all_index = i * noa * sweep_no;
+			for (int j = 0; j < n_neighbors; j++) {
+				int current_index = all_indices[all_index + j];
+				structure_indices[rel_index + j] = current_index;
+				neighbor_species[rel_index + j] = species[current_index];
+				for (int k = 0; k < 4; k++)
+					relative_positions(rel_index + j, k) = all_positions(all_index + j, k);
+			}
 		}
-	}
+
+	} else { // Non-periodic
+
+		// Count the neighbors of each atom and compute the relative positions
+		// of all candidate neighbors.
+		int sweep_unit = 1;
+		int sweep_no = sweep_unit * sweep_unit * sweep_unit;
+		CPKMatrixD all_positions = CPKMatrixD::Zero(noa * noa * sweep_no, 4);
+
+		std::vector<int> all_indices( noa * noa * sweep_no, 0 );
+
+		const double cutoffsq = cutoff*cutoff;
+
+		// Compute neighbor lists and relative positions.
+PK_PRAGMA_OMP( "omp parallel for" )
+		for (int i = 0; i < noa; i++) {
+
+			CPKVector3 pos_atom = wrapped_positions[i];
+			int i_index = i * noa * sweep_no;
+			int counter = 0;
+
+			for (int j = 0; j < noa; j++) {
+
+				//CPKVectorD diff_curr = PK_VecDiff( wrapped_positions.GetRowVector(j), pos_atom );
+				const double dx = wrapped_positions[j][0] - pos_atom[0];
+				const double dy = wrapped_positions[j][1] - pos_atom[1];
+				const double dz = wrapped_positions[j][2] - pos_atom[2];
+
+				const double distsq = dx*dx + dy*dy + dz*dz;
+
+				// Store coordinates and distance.
+				if ((distsq < cutoffsq) && (distsq != 0)) {
+					neighbor_count[i]++;
+					const int row_index = i_index + counter;
+					all_positions(row_index, 0) = sqrt( distsq );
+					all_positions(row_index, 1) = dx;
+					all_positions(row_index, 2) = dy;
+					all_positions(row_index, 3) = dz;
+					all_indices[row_index] = j;
+					counter++;
+				}
+			}
+		}
+
+		// Store cumulative neighbor counts.
+		for (int i = 1; i < noa + 1; i++)
+			cumulative_neighbor_count[i] += cumulative_neighbor_count[i - 1] + neighbor_count[i - 1];
+
+		// Store relative positions.
+		n_neighbors = cumulative_neighbor_count[noa];
+		relative_positions = CPKMatrixD::Zero(n_neighbors, 4);
+
+		structure_indices = std::vector<int>( n_neighbors, 0 );
+		neighbor_species = std::vector<int>( n_neighbors, 0 );
+
+PK_PRAGMA_OMP( "omp parallel for" )
+		for (int i = 0; i < noa; i++) {
+			int n_neighbors = neighbor_count[i];
+			int rel_index = cumulative_neighbor_count[i];
+			int all_index = i * noa * sweep_no;
+			for (int j = 0; j < n_neighbors; j++) {
+				int current_index = all_indices[all_index + j];
+				structure_indices[rel_index + j] = current_index;
+				neighbor_species[rel_index + j] = species[current_index];
+				for (int k = 0; k < 4; k++)
+					relative_positions(rel_index + j, k) = all_positions(all_index + j, k);
+			}
+		}
+
+	} // END IF non-periodic
 
 	PK_TIMER_STOP_2( FLARE_compute_neighbors );
 }
 
 
 
-CPKMatrixD Structure::wrap_positions() {
+inline int PeriodicImage1D( double val, double mi, double ma ) {
 
-	// Convert Cartesian coordinates to relative coordinates.
+	return (int)floor( (val-mi) / (ma-mi) );
+}
+
+
+
+std::vector<CPKVector3> Structure::wrap_positions() {
+
+/*	// Convert Cartesian coordinates to relative coordinates.
 	//CPKMatrixD relative_positions = (positions * this->cell_transpose) * this->cell_dot_inverse;
 	CPKMatrixD relative_positions = PK_MatMatMul( PK_MatMatMul( positions, this->cell_transpose ), this->cell_dot_inverse );
 
@@ -203,6 +327,37 @@ CPKMatrixD Structure::wrap_positions() {
 	//CPKMatrixD wrapped_positions = (relative_wrapped * this->cell_dot) * this->cell_transpose_inverse;
 	CPKMatrixD wrapped_positions = PK_MatMatMul( PK_MatMatMul( relative_wrapped, this->cell_dot), this->cell_transpose_inverse );
 
+	return wrapped_positions;*/
+
+
+	std::vector<CPKVector3> wrapped_positions( noa );
+
+	if (m_bPeriodic) {
+
+		int n;
+
+		for (int z=0;z<noa;z++) {
+
+			CPKVector3 coord = cell_inverse * positions[z];
+
+			n = PeriodicImage1D( coord[0], 0, 1.0 );
+			if (n != 0)
+				coord[0] -= n;
+
+			n = PeriodicImage1D( coord[1], 0, 1.0 );
+			if (n != 0)
+				coord[1] -= n;
+
+			n = PeriodicImage1D( coord[2], 0, 1.0 );
+			if (n != 0)
+				coord[2] -= n;
+
+			wrapped_positions[z] = cell * coord;
+		}
+
+	} else // Non-periodic: Just copy positions
+		wrapped_positions = positions;
+
 	return wrapped_positions;
 }
 
@@ -210,19 +365,19 @@ CPKMatrixD Structure::wrap_positions() {
 
 double Structure::get_single_sweep_cutoff() {
 
-	CPKVectorD vec1 = cell.GetRowVector(0);
-	CPKVectorD vec2 = cell.GetRowVector(1);
-	CPKVectorD vec3 = cell.GetRowVector(2);
+	CPKVector3 vec1 = CPKVector3( cell(0,0), cell(0,1), cell(0,2) );
+	CPKVector3 vec2 = CPKVector3( cell(1,0), cell(1,1), cell(1,2) );
+	CPKVector3 vec3 = CPKVector3( cell(2,0), cell(2,1), cell(2,2) );
 
 	double max_candidates[6];
 
-	double a_dot_b = vec1(0) * vec2(0) + vec1(1) * vec2(1) + vec1(2) * vec2(2);
-	double a_dot_c = vec1(0) * vec3(0) + vec1(1) * vec3(1) + vec1(2) * vec3(2);
-	double b_dot_c = vec2(0) * vec3(0) + vec2(1) * vec3(1) + vec2(2) * vec3(2);
+	double a_dot_b = vec1[0] * vec2[0] + vec1[1] * vec2[1] + vec1[2] * vec2[2];
+	double a_dot_c = vec1[0] * vec3[0] + vec1[1] * vec3[1] + vec1[2] * vec3[2];
+	double b_dot_c = vec2[0] * vec3[0] + vec2[1] * vec3[1] + vec2[2] * vec3[2];
 
-	double a = sqrt(vec1(0) * vec1(0) + vec1(1) * vec1(1) + vec1(2) * vec1(2));
-	double b = sqrt(vec2(0) * vec2(0) + vec2(1) * vec2(1) + vec2(2) * vec2(2));
-	double c = sqrt(vec3(0) * vec3(0) + vec3(1) * vec3(1) + vec3(2) * vec3(2));
+	double a = sqrt(vec1[0] * vec1[0] + vec1[1] * vec1[1] + vec1[2] * vec1[2]);
+	double b = sqrt(vec2[0] * vec2[0] + vec2[1] * vec2[1] + vec2[2] * vec2[2]);
+	double c = sqrt(vec3[0] * vec3[0] + vec3[1] * vec3[1] + vec3[2] * vec3[2]);
 
 	max_candidates[0] = a * sqrt(1 - pow(a_dot_b / (a * b), 2));
 	max_candidates[1] = b * sqrt(1 - pow(a_dot_b / (a * b), 2));
@@ -257,11 +412,11 @@ double Structure::ReportMem( int depth ) {
 	ret += ReportMemVar_int( cumulative_neighbor_count, "cumulative_neighbor_count", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar_int( neighbor_species, "neighbor_species", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar_int( structure_indices, "structure_indices", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( positions, "positions", (depth>=0)?(depth+1):(-1) );
+	ret += ReportMemVar( species, "species", (depth>=0)?(depth+1):(-1) );
+/*	ret += ReportMemVar( positions, "positions", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( wrapped_positions, "wrapped_positions", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( relative_positions, "relative_positions", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( species, "species", (depth>=0)?(depth+1):(-1) );
-/*	ret += ReportMemVar( energy, "energy", (depth>=0)?(depth+1):(-1) );
+	ret += ReportMemVar( energy, "energy", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( forces, "forces", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( stresses, "stresses", (depth>=0)?(depth+1):(-1) );
 	ret += ReportMemVar( mean_efs, "mean_efs", (depth>=0)?(depth+1):(-1) );

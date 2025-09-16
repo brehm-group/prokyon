@@ -210,7 +210,7 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-postrj" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			postrj = (const char*)argv[z+1];
@@ -220,7 +220,7 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-frctrj" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			frctrj = (const char*)argv[z+1];
@@ -230,12 +230,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-cell" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			cell = atof( argv[z+1] );
 			if (cell <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -244,12 +244,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-nsteps" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			nsteps = atoi( argv[z+1] );
 			if ((nsteps < -1) || (nsteps == 0)) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -258,12 +258,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-nstride" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			nstride = atoi( argv[z+1] );
 			if (nstride < 1) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -272,12 +272,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-nbas_rad" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			nbas_rad = atoi( argv[z+1] );
 			if (nbas_rad < 1) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -286,12 +286,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-nbas_ang" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			nbas_ang = atoi( argv[z+1] );
 			if (nbas_ang < 1) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -300,12 +300,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-test" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			TEST = atoi( argv[z+1] );
 			if (TEST < 1) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -314,12 +314,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-kernel_sig" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			kernel_sig = atof( argv[z+1] );
 			if (kernel_sig <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -328,12 +328,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-kernel_pow" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			kernel_pow = atoi( argv[z+1] );
 			if ((kernel_pow != 1) && (kernel_pow != 2)) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -342,12 +342,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-noise_e" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			noise_e = atof( argv[z+1] );
 			if (noise_e <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -356,12 +356,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-noise_f" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			noise_f = atof( argv[z+1] );
 			if (noise_f <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -370,12 +370,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-threshold" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			threshold = atof( argv[z+1] );
 			if (threshold <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -384,12 +384,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-nenvs" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			nenvs = atoi( argv[z+1] );
 			if (nenvs <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -398,12 +398,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-stage2" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			stage2 = atoi( argv[z+1] );
 			if (stage2 <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -412,7 +412,7 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-custom_cutoff" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			custom_cutoff = (const char*)argv[z+1];
@@ -422,7 +422,7 @@ int main( int argc, char *argv[] ) {
 				z++;
 			}
 			if (z >= argc) {
-				pkprintf( "Error: Unclosed \"-custom_cutoff\" block, missing \"--\" at the end.\n\n" );
+				pkprintf_err( "Error: Unclosed \"-custom_cutoff\" block, missing \"--\" at the end.\n\n" );
 				return -1;
 			}
 			z++;
@@ -431,7 +431,7 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-custom_radial" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			custom_radial = (const char*)argv[z+1];
@@ -441,7 +441,7 @@ int main( int argc, char *argv[] ) {
 				z++;
 			}
 			if (z >= argc) {
-				pkprintf( "Error: Unclosed \"-custom_radial\" block, missing \"--\" at the end.\n\n" );
+				pkprintf_err( "Error: Unclosed \"-custom_radial\" block, missing \"--\" at the end.\n\n" );
 				return -1;
 			}
 			z++;
@@ -450,12 +450,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-mode" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			mode = atoi( argv[z+1] );
 			if ((mode < 1) || (mode > 3)) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -464,7 +464,7 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-shuffle" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			shuffle = (atoi( argv[z+1] ) != 0);
@@ -474,12 +474,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-otf_thresh1" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			otf_thresh1 = atof( argv[z+1] );
 			if (otf_thresh1 <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -488,12 +488,12 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-otf_thresh2" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			otf_thresh2 = atof( argv[z+1] );
 			if (otf_thresh2 <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
@@ -502,47 +502,44 @@ int main( int argc, char *argv[] ) {
 
 		if (strcmp( argv[z], "-cutoff" ) == 0) {
 			if (z+1 >= argc) {
-				pkprintf( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
 			cutoff = atof( argv[z+1] );
 			if (cutoff <= 0) {
-				pkprintf( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
 			continue;
 		}
 
-		pkprintf( "Error: Unrecognized option \"%s\".\n\n", argv[z] );
+		pkprintf_err( "Error: Unrecognized option \"%s\".\n\n", argv[z] );
 		PrintCmdLineHelp();
 		return -1;
 	}
 
 
 	if (argc < 2) {
-		pkprintf( "No command line arguments specified.\n\n" );
-		PrintCmdLineHelp();
-		return -1;
-	}
-
-	if (cell <= 0) {
-		pkprintf( "Error: You did not specify the cell vector.\n\n" );
+		pkprintf_err( "No command line arguments specified.\n\n" );
 		PrintCmdLineHelp();
 		return -1;
 	}
 
 	if (postrj.length() == 0) {
-		pkprintf( "Error: You did not specify the position trajectory name.\n\n" );
+		pkprintf_err( "Error: You did not specify the position trajectory name.\n\n" );
 		PrintCmdLineHelp();
 		return -1;
 	}
 
 	if (frctrj.length() == 0) {
-		pkprintf( "Error: You did not specify the force trajectory name.\n\n" );
+		pkprintf_err( "Error: You did not specify the force trajectory name.\n\n" );
 		PrintCmdLineHelp();
 		return -1;
 	}
+
+	if (cell <= 0)
+		pkprintf_err( PK_COL_PINK, "Warning: You did not specify a cell vector, assuming non-periodic system.\n\n" );
 
 
 	pkprintf( PK_COL_WHITE, "  ---------------------------------------------------\n" );
@@ -551,7 +548,10 @@ int main( int argc, char *argv[] ) {
 
 	pkprintf( "  Pos Trj Name:           %s\n", postrj.c_str() );
 	pkprintf( "  Frc Trj Name:           %s\n", frctrj.c_str() );
-	pkprintf( "  Cell vector:            %f Angstrom\n", cell );
+	if (cell != 0)
+		pkprintf( "  Cell vector:            %f Angstrom\n", cell );
+	else
+		pkprintf( "  Cell vector:            non-periodic\n" );
 	pkprintf( "  Steps:                  %d\n", nsteps );
 	pkprintf( "  Stride:                 %d\n", nstride );
 	pkprintf( "  Validation frames:      %d\n", TEST );
@@ -610,7 +610,8 @@ int main( int argc, char *argv[] ) {
 	// CP2k: Hartree bohr^-1  -->  kJ mol^-1 Angstrom^-1
 	sys->m_fForceUnit = ENER_HARTREE2KJMOL / (LEN_AU2PM / 100.0);
 
-	sys->SetCell_Cubic( cell );
+	if (cell != 0)
+		sys->SetCell_Cubic( cell );
 
 	sys->ReadTrajectory(
 		postrj.c_str(),
@@ -647,129 +648,8 @@ int main( int argc, char *argv[] ) {
 			training.push_back( sys->m_oaSnapshots[z] );
 	}
 
+	pkprintf( "\n" );
 
-
-#if 0 // Old Code
-
-	if (argc > 5) {
-
-		//testflare 1:<cell> 2:<postrj> 3:<frctrj> 4:<nframes> 5:<nstride>
-		//          6:[nframe_uncertain] 7:[n_uncertain] 8:[uncertain_threshold]
-
-		const double cell = atof( argv[1] );
-		const int nsteps = atoi( argv[4] );
-		const int nstride = atoi( argv[5] );
-		
-
-		if (argc > 7){
-			stage2 = atoi(argv[6]);
-			nenvs = atoi(argv[7]);
-		}
-
-		//Must use all envs at least in first frame
-		if (stage2 < 2) {
-			stage2 = 2;
-		}
-		
-		if (argc > 8){
-			threshold = atof(argv[8]);
-		}
-		
-		if (argc > 9){
-			std::string error_string = "You have used too many arguments; ";
-			error_string += "Call the program without any arguments to check the argument list";
-			std::cerr << error_string << std::endl;
-			return (0);
-		}
-		
-
-		pkprintf( "Cell: %f Angstrom\n", cell );
-		pkprintf( "Pos: %s\n", argv[2] );
-		pkprintf( "Frc: %s\n", argv[3] );
-		pkprintf( "Steps: %d\n", nsteps );
-		pkprintf( "Stride: %d\n", nstride );
-		if (argc > 7){
-			pkprintf( "Selectively adding uncertain environments starting from frame: %d\n", stage2);
-			if (nenvs == 0)
-				pkprintf( "Maximum number of uncertain environments to add per MD frame: All\n");
-			else
-				pkprintf( "Maximum number of uncertain environments to add per MD frame: %d\n", nenvs);
-			pkprintf( "Minimum uncertainty of newly added environments after frame %d: %E\n", stage2, threshold);
-		}
-		
-		sys = new CSystem();
-
-		// CP2k: Hartree bohr^-1  -->  kJ mol^-1 Angstrom^-1
-		sys->m_fForceUnit = ENER_HARTREE2KJMOL / (LEN_AU2PM / 100.0);
-
-		sys->SetCell_Cubic( cell );
-
-		sys->ReadTrajectory(
-			argv[2],
-			argv[3],
-			false,    // Energy
-			0,        // Start
-			nsteps,   // Steps
-			nstride   // Stride
-		);
-
-		if (sys->m_oaSnapshots.size() <= TEST) {
-			std::string error_string = "Number of sampled trajectory frames must be more than " + std::to_string(TEST);
-			throw std::runtime_error(error_string);
-		}
-
-		sys->ShuffleFrames();
-
-		for (z=0;z<(int)sys->m_oaSnapshots.size()-TEST;z++) {
-			training.push_back( sys->m_oaSnapshots[z] );
-		}
-
-		for (;z<(int)sys->m_oaSnapshots.size();z++) {
-			validation.push_back( sys->m_oaSnapshots[z] );
-		}
-
-	}
-
-	else {
-		pkprintf( "\nUsage: testflare <cell> <postrj> <frctrj> <nframes> <nstride> " );
-		pkprintf( "[nframe_uncertain] [n_uncertain] [uncertain_threshold]\n\n" );
-		return 0;
-
-	/*  sys->SetCell_Cubic( 20.0 );
-
-		sys->ReadTrajectory(
-			"C:\\Dump\\EtFu-pos-1.xyz",
-			"C:\\Dump\\EtFu-frc-1.xyz",
-			false,  // Energy
-			0,      // Start
-			4000,   // Steps
-			15      // Stride
-		);
-
-		sys->SetCell_Cubic( 30.0 );
-
-		sys->ReadTrajectory(
-			"C:\\Dump\\Oxy-pos-1.xyz",
-			"C:\\Dump\\Oxy-frc-1.xyz",
-			false,  // Energy
-			0,      // Start
-			600,    // Steps
-			6       // Stride
-		);
-
-		//sys->ShuffleFrames();
-
-		for (z=0;z<90;z++) {
-			training.push_back( sys->m_oaSnapshots[z] );
-		}
-
-		for (;z<95;z++) {
-			validation.push_back( sys->m_oaSnapshots[z] );
-		}  */
-
-	}
-
-#endif
 
 	ml = new CMLModel( sys );
 
@@ -788,6 +668,7 @@ int main( int argc, char *argv[] ) {
 		ml->AddDescriptor_B2( cutoff, nbas_rad, nbas_ang );
 
 	ml->Initialize();
+
 
 	/**************************************************************************************************************************/
 	if (mode == 1) {

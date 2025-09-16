@@ -213,10 +213,7 @@ void CSnapshot::FreeData() {
 
 CSnapshot::~CSnapshot() {
 
-	if (m_pStructure != NULL) {
-		delete (Structure*)m_pStructure;
-		m_pStructure = NULL;
-	}
+	FreeData();
 }
 
 
@@ -455,7 +452,7 @@ void CSystem::ShuffleFrames( unsigned long seed ) {
 
 void CSystem::SetCell_Cubic( double f ) {
 
-	m_mCell.Resize( 3, 3 );
+	m_bPeriodic = true;
 
 	m_mCell(0,0) = f;
 	m_mCell(0,1) = 0.0;
@@ -578,13 +575,10 @@ CMLModel::~CMLModel() {
 		delete m_pSGPModel;
 
 	for (i=0;i<(int)m_oaTrainingStructures.size();i++)
-		delete m_oaTrainingStructures[i].second;
+		delete m_oaTrainingStructures[i];
   
 	for (i=0;i<(int)m_oaDescriptors.size();i++)
 		delete m_oaDescriptors[i];
-  
-	//if (m_pCurrentStruct != NULL)
-	//	delete m_pCurrentStruct;
 }
 
 
@@ -593,28 +587,27 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	PK_TIMER_START_1( FLARE_ML_AddTrainingStructure );
 
-	CPKMatrixD positions;
 	Structure *str;
 	int z;
 
 
-	positions.Resize( m_pSystem->m_iNOA, 3 );
-
-	for (z=0;z<m_pSystem->m_iNOA;z++) {
-		positions(z,0) = snap->m_vaPositions[z][0];
-		positions(z,1) = snap->m_vaPositions[z][1];
-		positions(z,2) = snap->m_vaPositions[z][2];
-	}
-
 	if (snap->m_pStructure == NULL) {
 
-		str = new Structure(
-			m_pSystem->m_mCell,
-			m_pSystem->m_iaType,
-			positions,
-			m_fMaxCutoff,
-			m_oaDescriptors
-		);
+		if (m_pSystem->m_bPeriodic)
+			str = new Structure(
+				m_pSystem->m_mCell,
+				m_pSystem->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_oaDescriptors
+			);
+		else
+			str = new Structure(
+				m_pSystem->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_oaDescriptors
+			);
 
 		snap->m_pStructure = (void*)str;
 
@@ -622,7 +615,6 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 		str = (Structure*)snap->m_pStructure;
 
 	str->forces.Resize( 3*m_pSystem->m_iNOA );
-
 	for (z=0;z<3*m_pSystem->m_iNOA;z++)
 		str->forces(z) = snap->m_vaDFTForces[z/3][z%3];
 
@@ -631,7 +623,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 		str->energy( 0 ) = snap->m_fDFTEnergy;
 	}
 
-	m_oaTrainingStructures.push_back( std::pair<CSnapshot*,Structure*> ( snap, str ) );
+	m_oaTrainingStructures.push_back( snap );
 
 	m_pSGPModel->add_training_structure( *str );
 
@@ -651,29 +643,28 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 	PK_TIMER_START_1( FLARE_ML_PredictStructure );
 
-	CPKMatrixD positions;
 	int z;
 
-
-	positions.Resize( m_pSystem->m_iNOA, 3 );
-
-	for (z=0;z<m_pSystem->m_iNOA;z++) {
-		positions(z,0) = snap->m_vaPositions[z][0];
-		positions(z,1) = snap->m_vaPositions[z][1];
-		positions(z,2) = snap->m_vaPositions[z][2];
-	}
 
 	Structure *str;
 
 	if (snap->m_pStructure == NULL) {
 
-		str = new Structure(
-			m_pSystem->m_mCell,
-			m_pSystem->m_iaType,
-			positions,
-			m_fMaxCutoff,
-			m_oaDescriptors
-		);
+		if (m_pSystem->m_bPeriodic)
+			str = new Structure(
+				m_pSystem->m_mCell,
+				m_pSystem->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_oaDescriptors
+			);
+		else
+			str = new Structure(
+				m_pSystem->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_oaDescriptors
+			);
 
 		snap->m_pStructure = (void*)str;
 
@@ -735,51 +726,6 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 		#endif
 	}
-
-
-/*		if (unc) {
-
-			//std::vector<double> sor, dtc, loc;
-			FILE *a;
-
-			a = fopen( "unc.csv", "wb" );
-
-
-			t0 = PKGetTime();
-
-			m_pSGPModel->predict_SOR( *m_pCurrentStruct );  // "Subset of Regressors"
-
-			m_pCurrentSnapshot->m_fTimePredictSOR = PKGetTime() - t0;
-
-			for (z=0;z<m_pSystem->m_iNOA;z++)
-				m_pCurrentSnapshot->m_faSOR[z] = sqrt( SQR(m_pCurrentStruct->variance_efs(z*3+1)) + SQR(m_pCurrentStruct->variance_efs(z*3+2)) + SQR(m_pCurrentStruct->variance_efs(z*3+3)) );
-
-
-			t0 = PKGetTime();
-
-			m_pSGPModel->predict_local_uncertainties( *m_pCurrentStruct );  // "Deterministic Training Conditional"
-
-			m_pCurrentSnapshot->m_fTimePredictLoc = PKGetTime() - t0;
-
-			// These seem to exist only once per atom (not per Cartesian direction), and it starts at index 0 (no total energy)...
-			for (z=0;z<m_pSystem->m_iNOA;z++)
-				m_pCurrentSnapshot->m_faLoc[z] = m_pCurrentStruct->local_uncertainties[0](z);
-
-			fprintf( a, "Atom;DFTFrc;RealErr;SOR;DTC;Loc\n" );
-
-			for (z=0;z<m_pSystem->m_iNOA;z++)
-				fprintf( a, "%3d;  %.10f;  %.10f;  %.10f;  %.10f;  %.10f;\n",
-					z+1,
-					sqrt( SQR(snap->m_vaDFTForces[z][0]) + SQR(snap->m_vaDFTForces[z][1]) + SQR(snap->m_vaDFTForces[z][2]) ),
-					sqrt( SQR(snap->m_vaDFTForces[z][0]-snap->m_vaMLForces[z][0]) + SQR(snap->m_vaDFTForces[z][1]-snap->m_vaMLForces[z][1]) + SQR(snap->m_vaDFTForces[z][2]-snap->m_vaMLForces[z][2]) ),
-					m_pCurrentSnapshot->m_faSOR[z],
-					m_pCurrentSnapshot->m_faDTC[z],
-					m_pCurrentSnapshot->m_faLoc[z]
-				);
-
-			fclose( a );
-		}*/
-
 
 	PK_TIMER_STOP_1( FLARE_ML_PredictStructure );
 }

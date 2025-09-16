@@ -4,6 +4,8 @@
 #include "descriptors/descriptor.h"
 #include <vector>
 #include "../pk_linalg.h"
+#include "../pk_math.h"
+
 
 
 class Structure {
@@ -34,16 +36,21 @@ public:
 	/** @name The periodic box
 	*/
 	///@{
-	CPKMatrixD cell, cell_transpose, cell_transpose_inverse, cell_dot, cell_dot_inverse;
+	//CPKMatrixD cell, cell_transpose, cell_transpose_inverse, cell_dot, cell_dot_inverse;
+	CPKMatrix3 cell, cell_inverse; //cell_transpose, cell_transpose_inverse, cell_dot, cell_dot_inverse;
 	///@}
 
 	/** @name Atom coordinates */
 	///@{
-	CPKMatrixD positions, wrapped_positions, relative_positions;
+	//CPKMatrixD positions, wrapped_positions, relative_positions;
+	std::vector<CPKVector3> positions, wrapped_positions;
+	CPKMatrixD relative_positions;
 	///@}
 
 	double cutoff, single_sweep_cutoff, volume;
 	int sweep, n_neighbors;
+
+	bool m_bPeriodic;
 
 	/**
 	* Species of each atom.
@@ -88,11 +95,17 @@ public:
 	species in the system.
 	@param positions Nx3 array of atomic coordinates.
 	*/
-	Structure( const CPKMatrixD & cell, const std::vector<int> & species, const CPKMatrixD & positions );
+	//Structure( const CPKMatrixD & cell, const std::vector<int> & species, const CPKMatrixD & positions );
+	Structure( const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions );
 
-	Structure( const CPKMatrixD & cell, const std::vector<int> & species, const CPKMatrixD & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
+	//Structure( const CPKMatrixD & cell, const std::vector<int> & species, const CPKMatrixD & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
+	Structure( const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
+	
+	Structure( const std::vector<int> & species, const std::vector<CPKVector3> & positions );
 
-	CPKMatrixD wrap_positions();
+	Structure( const std::vector<int> & species, const std::vector<CPKVector3> & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
+
+	std::vector<CPKVector3> wrap_positions();
 
 	double get_single_sweep_cutoff();
 
