@@ -60,6 +60,7 @@ public:
 	friend CPKVectorD_Eigen PK_VecScale( double, const CPKVectorD_Eigen & );
 	friend void PK_QR_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen & );
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
+	friend void StableSortVector( CPKVectorD_Eigen & vec, bool reverse );
 
 	CPKVectorD_Eigen() : m_oVector()
 		#ifdef PK_MEMLOG
@@ -653,7 +654,11 @@ inline void PK_Cholesky_Solve( const CPKMatrixD_Eigen & A, CPKMatrixD_Eigen & L,
 
 
 inline void StableSortVector( CPKVectorD_Eigen & vec, bool reverse ) {
-	std::vector<int> indices( vec.GetDim() );
+	if (reverse)
+		std::stable_sort( vec.m_oVector.begin(), vec.m_oVector.end(), std::greater<double>() );
+	else
+		std::stable_sort( vec.m_oVector.begin(), vec.m_oVector.end() );
+/*	std::vector<int> indices( vec.GetDim() );
 	iota( indices.begin(), indices.end(), 0 );
 	if (reverse)
 		stable_sort( indices.begin(), indices.end(), [&vec](int i1, int i2) { return vec(i1) > vec(i2); } );
@@ -663,7 +668,7 @@ inline void StableSortVector( CPKVectorD_Eigen & vec, bool reverse ) {
 	for (int z=0;z<vec.GetDim();z++)
 		tmp(z) = vec(indices[z]);
 	for (int z=0;z<vec.GetDim();z++)
-		vec(z) = tmp(z);
+		vec(z) = tmp(z);*/
 }
 
 

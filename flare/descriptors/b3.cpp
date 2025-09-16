@@ -118,18 +118,22 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 	int N = descriptor_settings[1];
 	int lmax = descriptor_settings[2];
 
-	complex_single_bond_multiple_cutoffs(single_bond_vals, force_dervs, neighbor_coords,
-											unique_neighbor_count, cumulative_neighbor_count,
-											descriptor_indices, radial_pointer, cutoff_pointer, nos,
-											N, lmax, radial_hyps, cutoff_hyps, structure, cutoffs);
+	complex_single_bond_multiple_cutoffs(
+		single_bond_vals, force_dervs, neighbor_coords,
+		unique_neighbor_count, cumulative_neighbor_count,
+		descriptor_indices, radial_pointer, cutoff_pointer, nos,
+		N, lmax, radial_hyps, cutoff_hyps, structure, cutoffs
+	);
 
 	// Compute descriptor values.
 	CPKMatrixD B3_vals, B3_force_dervs;
 	CPKVectorD B3_norms, B3_force_dots;
 
-	compute_B3(B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
- 						force_dervs, unique_neighbor_count, cumulative_neighbor_count,
- 						descriptor_indices, nos, N, lmax, wigner3j_coeffs);
+	compute_B3(
+		B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
+ 		force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+ 		descriptor_indices, nos, N, lmax, wigner3j_coeffs
+	);
 
 	// Gather species information.
 	int noa = structure.noa;

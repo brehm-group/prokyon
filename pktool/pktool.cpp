@@ -52,7 +52,7 @@ const char *GetSourceVersion_pktool() {
 
 #include <stdio.h>
 #include "ml.h"
-#include "../flare/bffs/sparse_gp.h"
+#include "../flare/sparse_gp.h"
 #include <iostream>
 #include <string>
 
@@ -67,10 +67,6 @@ const char *GetSourceVersion_pktool() {
 #if defined(__linux__) || defined(__APPLE__)
 	#include <sys/time.h>
 #endif
-
-
-//#define RESETCOLOR "\033[0m"
-//#define REDCOLOR   "\e[0;31m"
 
 
 

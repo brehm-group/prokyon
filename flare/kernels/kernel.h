@@ -20,7 +20,7 @@ public:
 
     Kernel();
 
-    Kernel(CPKVectorD kernel_hyperparameters);
+    Kernel( CPKVectorD kernel_hyperparameters );
 
     virtual CPKMatrixD envs_envs( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const CPKVectorD & hyps ) = 0;
 

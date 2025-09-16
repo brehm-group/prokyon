@@ -87,6 +87,7 @@ void Structure::compute_neighbors() {
 	int sweep_unit = 2 * sweep + 1;
 	int sweep_no = sweep_unit * sweep_unit * sweep_unit;
 	CPKMatrixD all_positions = CPKMatrixD::Zero(noa * noa * sweep_no, 4);
+
 	//Eigen::VectorXi all_indices = Eigen::VectorXi::Zero(noa * noa * sweep_no);
 	std::vector<int> all_indices( noa * noa * sweep_no, 0 );
 
@@ -157,6 +158,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	// Store relative positions.
 	n_neighbors = cumulative_neighbor_count[noa];
 	relative_positions = CPKMatrixD::Zero(n_neighbors, 4);
+
 	//structure_indices = Eigen::VectorXi::Zero(n_neighbors);
 	//neighbor_species = Eigen::VectorXi::Zero(n_neighbors);
 	structure_indices = std::vector<int>( n_neighbors, 0 );

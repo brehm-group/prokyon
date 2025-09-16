@@ -52,7 +52,7 @@ const char *GetSourceVersion_ml() {
 
 #include "../flare/descriptors/b2.h"
 #include "../flare/kernels/normalized_dot_product.h"
-#include "../flare/bffs/sparse_gp.h"
+#include "../flare/sparse_gp.h"
 
 #include <random>
 

@@ -58,11 +58,15 @@ std::vector<CPKMatrixD> Kernel::Kuf_grad(
 
 	// Count labels.
 	int n_strucs = (int)strucs.size();
+
 	//CPKVectorD label_count = CPKVectorD::Zero(n_strucs + 1);
 	//Eigen::VectorXi label_count = Eigen::VectorXi::Zero( n_strucs + 1 ); // Fix MB 11.09.2025
 	std::vector<int> label_count( n_strucs + 1, 0  );
+
 	int n_labels = 0;
+
 	for (int i = 0; i < n_strucs; i++) {
+
 		int current_count = 0;
 		if (strucs[i].energy.GetDim() != 0)
 			current_count += 1;
@@ -89,6 +93,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		int n_atoms = strucs[i].noa;
 
 		for (int j = 0; j < n_hyps + 1; j++) {
+
 			int current_count = 0;
 
 			if (strucs[i].energy.GetDim() != 0) {
