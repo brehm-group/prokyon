@@ -629,6 +629,9 @@ int main( int argc, char *argv[] ) {
 		sys->ShuffleFrames();
 	}
 
+	for (z=0;z<(int)sys->m_oaSnapshots.size();z++)
+		sys->m_oaSnapshots[z]->m_iID = z;
+
 	if ((mode == 1) || (mode == 2)) {
 
 		if ((int)sys->m_oaSnapshots.size() <= TEST) {

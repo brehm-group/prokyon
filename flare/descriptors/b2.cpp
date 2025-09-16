@@ -153,15 +153,6 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 	);
 #endif
 
-/*  pkprintf(">>> compute_struc()\n" );
-
-	DebugPrint( "single_bond_vals", single_bond_vals );
-	DebugPrint( "force_dervs", force_dervs );
-	DebugPrint( "neighbor_coords", neighbor_coords );
-
-	DebugPrint( "B2_vals", B2_vals );
-	DebugPrint( "B2_force_dervs", B2_force_dervs );*/
-
 	// Gather species information.
 	const int noa = structure.noa;
 	//Eigen::VectorXi species_count = Eigen::VectorXi::Zero(nos);
@@ -289,11 +280,8 @@ void compute_b2(
 	// Initialize arrays.
 	B2_vals = CPKMatrixD::Zero(n_atoms, n_d);
 
-	//#ifdef PK_FLARE_LOWMEM
-	//CPKMatrixD force_dervs_block;
-
 #ifndef PK_FLARE_LOWMEM
-	B2_force_dervs = CPKMatrixD::Zero(n_neighbors * 3, n_d);
+	B2_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
 #endif
 
 	B2_norms = CPKVectorD::Zero(n_atoms);
@@ -309,25 +297,29 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #endif
 
 		const int force_start = cumulative_neighbor_count[atom] * 3;
-		//int /*n1, n2, l, m,*/ n1_l, n2_l;
 		int counter = 0; //n_d
+
 		for (int n1 = 0; n1 < n_radial; n1++) {
 			for (int n2 = n1; n2 < n_radial; n2++) {              // can be simplified
 				for (int l = 0; l < (lmax + 1); l++) {
 					for (int m = 0; m < (2 * l + 1); m++) {
-						const int n1_l = n1 * n_harmonics + (l * l + m);
-						const int n2_l = n2 * n_harmonics + (l * l + m);
-						B2_vals(atom, counter) += single_bond_vals(atom, n1_l) * single_bond_vals(atom, n2_l);
+
+						const int ti = n_harmonics + (l * l + m);
+						const int n1_l = n1 * ti;
+						const int n2_l = n2 * ti;
+
+						B2_vals( atom, counter ) += single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l );
 
 						// Store force derivatives.
 						for (int n = 0; n < n_atom_neighbors; n++) {
 							for (int comp = 0; comp < 3; comp++) {
+
 								const int ind = force_start + n * 3 + comp;
 #ifdef PK_FLARE_LOWMEM
 								//For LOWMEM we only fleetingly store the block required to compute the force_dot vector
-								force_dervs_block(n * 3 + comp,counter) += single_bond_vals(atom, n1_l) * single_bond_force_dervs(ind, n2_l) + single_bond_force_dervs(ind, n1_l) * single_bond_vals(atom, n2_l);
+								force_dervs_block( n * 3 + comp, counter ) += single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) + single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l );
 #else
-								B2_force_dervs(ind, counter) += single_bond_vals(atom, n1_l) * single_bond_force_dervs(ind, n2_l) + single_bond_force_dervs(ind, n1_l) * single_bond_vals(atom, n2_l);
+								B2_force_dervs( ind, counter ) += single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) + single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l );
 #endif
 							}
 						} // neighbors
@@ -392,8 +384,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			const int current_count = neighbor_count[i];
 			const int neigh_index = rel_index + j;
 			const int neighbor_species = structure.neighbor_species[neigh_index];
-			const double rcut = cutoffs(central_species, neighbor_species);
-			const double r = structure.relative_positions(neigh_index, 0);
+			const double rcut = cutoffs( central_species, neighbor_species );
+			const double r = structure.relative_positions( neigh_index, 0 );
 			// Check that atom is within descriptor cutoff.
 			if (r <= rcut) {
 				const int struc_index = structure.structure_indices[neigh_index];
@@ -448,42 +440,40 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		std::vector<double> new_radial_hyps = radial_hyps;
 
 		// Initialize radial and spherical harmonic vectors.
-		std::vector<double> g = std::vector<double>(N, 0);
-		std::vector<double> gx = std::vector<double>(N, 0);
-		std::vector<double> gy = std::vector<double>(N, 0);
-		std::vector<double> gz = std::vector<double>(N, 0);
+		std::vector<double> g  = std::vector<double>( N, 0 );
+		std::vector<double> gx = std::vector<double>( N, 0 );
+		std::vector<double> gy = std::vector<double>( N, 0 );
+		std::vector<double> gz = std::vector<double>( N, 0 );
 
-		std::vector<double> h = std::vector<double>(number_of_harmonics, 0);
-		std::vector<double> hx = std::vector<double>(number_of_harmonics, 0);
-		std::vector<double> hy = std::vector<double>(number_of_harmonics, 0);
-		std::vector<double> hz = std::vector<double>(number_of_harmonics, 0);
+		std::vector<double> h  = std::vector<double>( number_of_harmonics, 0 );
+		std::vector<double> hx = std::vector<double>( number_of_harmonics, 0 );
+		std::vector<double> hy = std::vector<double>( number_of_harmonics, 0 );
+		std::vector<double> hz = std::vector<double>( number_of_harmonics, 0 );
 
-		//double /*x, y, z, r,*/ bond, bond_x, bond_y, bond_z, g_val, gx_val, gy_val, gz_val, h_val;
-		//int /*s, neigh_index,*/ descriptor_counter /*, unique_ind*/;
 		int descriptor_counter;
 
 		for (int j = 0; j < i_neighbors; j++) {
 
 			const int neigh_index = rel_index + j;
 			const int neighbor_species = structure.neighbor_species[neigh_index];
-			const double rcut = cutoffs(central_species, neighbor_species);
-			const double r = structure.relative_positions(neigh_index, 0);
+			const double rcut = cutoffs( central_species, neighbor_species );
+			const double r = structure.relative_positions( neigh_index, 0 );
 
 			if (r > rcut)
 				continue; // Skip if outside cutoff.
 
-			const double x = structure.relative_positions(neigh_index, 1);
-			const double y = structure.relative_positions(neigh_index, 2);
-			const double z = structure.relative_positions(neigh_index, 3);
+			const double x = structure.relative_positions( neigh_index, 1 );
+			const double y = structure.relative_positions( neigh_index, 2 );
+			const double z = structure.relative_positions( neigh_index, 3 );
 			const int s = structure.neighbor_species[neigh_index];
 
 			// Reset the endpoint of the radial basis set.
 			new_radial_hyps[1] = rcut;
 
 			// Store neighbor coordinates.
-			neighbor_coordinates(neighbor_index, 0) = x;
-			neighbor_coordinates(neighbor_index, 1) = y;
-			neighbor_coordinates(neighbor_index, 2) = z;
+			neighbor_coordinates( neighbor_index, 0 ) = x;
+			neighbor_coordinates( neighbor_index, 1 ) = y;
+			neighbor_coordinates( neighbor_index, 2 ) = z;
 
 			// Compute radial basis values and spherical harmonics.
 			calculate_radial( g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r, rcut, N, new_radial_hyps, cutoff_hyps );
@@ -496,7 +486,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			for (int radial_counter = 0; radial_counter < N; radial_counter++) {
 
 				// Retrieve radial values.
-				const double g_val = g[radial_counter];
+				const double g_val  = g [radial_counter];
 				const double gx_val = gx[radial_counter];
 				const double gy_val = gy[radial_counter];
 				const double gz_val = gz[radial_counter];
@@ -515,9 +505,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						// Update single bond arrays.
 						single_bond_vals(i, descriptor_counter) += bond;
 
-						force_dervs(neighbor_index * 3, descriptor_counter) += bond_x;
-						force_dervs(neighbor_index * 3 + 1, descriptor_counter) += bond_y;
-						force_dervs(neighbor_index * 3 + 2, descriptor_counter) += bond_z;
+						force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
+						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
+						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
 						descriptor_counter++;
 					}
 			}

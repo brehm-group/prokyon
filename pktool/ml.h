@@ -31,7 +31,8 @@ bool SkipXYZ( FILE *f );
 class CSnapshot {
 public:
 
-	CSnapshot( CSystem *sys ) : m_pSystem(sys), m_pStructure(NULL), m_fDFTEnergy(0), m_fMLEnergy(0), m_bHaveEnergy(false) {
+	CSnapshot( CSystem *sys ) : m_pSystem(sys), m_pStructure(NULL), m_fDFTEnergy(0),
+		m_fMLEnergy(0), m_bHaveEnergy(false), m_iID(0) {
 	}
 
 
@@ -51,6 +52,8 @@ public:
 	std::vector<CPKVector3> m_vaDFTForces;
 	std::vector<CPKVector3> m_vaMLForces;
 
+	std::vector<int> m_iaEnvsAdded;
+
 	std::vector<double> m_faSOR;
 	std::vector<double> m_faDTC;
 	std::vector<double> m_faLoc;
@@ -63,8 +66,11 @@ public:
 	std::string m_sComment;
 
 	double m_fDFTEnergy;
+	double m_fDFTEnergy_Original;
 	double m_fMLEnergy;
 	bool m_bHaveEnergy;
+
+	int m_iID;
 };
 
 
@@ -148,6 +154,8 @@ public:
 	int GetNumEnvironments() const;
 
 	void GetNumEnvironmentsBySpecies( std::vector<int> & res ) const;
+
+	void WriteRestartData( const CSnapshot *snap );
 
 
 	SparseGP *m_pSGPModel;

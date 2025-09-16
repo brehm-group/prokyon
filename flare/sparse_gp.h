@@ -44,6 +44,8 @@ public:
 	double log_marginal_likelihood, data_fit, complexity_penalty, trace_term, constant_term;
 	CPKVectorD likelihood_gradient;
 
+	std::vector<int> m_iaEnvsAdded;
+
 	//CPKMatrixD varmap_coeffs; // for debugging. TODO: remove this line 
 
 

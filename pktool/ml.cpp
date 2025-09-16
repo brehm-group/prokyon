@@ -368,12 +368,13 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 					q++;
 				*q = 0;
 				if (IsValidFloat( p )) {
+					snap->m_fDFTEnergy_Original = atof( p );
 					if (m_fDFTEnergyOffset == 0) {
-						m_fDFTEnergyOffset = atof( p ) * ENER_HARTREE2KJMOL + 70.0*m_iNOA;
+						m_fDFTEnergyOffset = snap->m_fDFTEnergy_Original * ENER_HARTREE2KJMOL + 70.0*m_iNOA;
 						//pkprintf( "@ Set DFT energy offset to %f\n", m_fDFTEnergyOffset );
 						snap->m_fDFTEnergy = -70.0*m_iNOA;
 					} else
-						snap->m_fDFTEnergy = (atof( p ) * ENER_HARTREE2KJMOL) - m_fDFTEnergyOffset;
+						snap->m_fDFTEnergy = (snap->m_fDFTEnergy_Original * ENER_HARTREE2KJMOL) - m_fDFTEnergyOffset;
 					snap->m_bHaveEnergy = true;
 				} else
 					pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
@@ -583,6 +584,29 @@ CMLModel::~CMLModel() {
 
 
 
+void CMLModel::WriteRestartData( const CSnapshot *snap ) {
+
+	FILE *a;
+	int z;
+
+	a = fopen( "prokyon_restart.dat", "a+b" );
+
+	fprintf( a, "%d\n", m_pSystem->m_iNOA );
+	fprintf( a, "# Prokyon Restart Snapshot %d, E = %.12f\n", snap->m_iID+1, snap->m_fDFTEnergy_Original );
+
+	for (z=0;z<m_pSystem->m_iNOA;z++)
+		fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %d\n",
+			m_pSystem->m_saLabels[z].c_str(),
+			snap->m_vaPositions[z][0], snap->m_vaPositions[z][1], snap->m_vaPositions[z][2],
+			snap->m_vaDFTForces[z][0], snap->m_vaDFTForces[z][1], snap->m_vaDFTForces[z][2],
+			snap->m_iaEnvsAdded[z]
+		);
+
+	fclose( a );
+}
+
+
+
 void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const double threshold ) {
 
 	PK_TIMER_START_1( FLARE_ML_AddTrainingStructure );
@@ -633,6 +657,10 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 		std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
 		m_pSGPModel->add_uncertain_environments( *str, n_added, threshold );
 	}
+
+	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
+
+	WriteRestartData( snap );
 
 	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
 }
@@ -699,7 +727,7 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 	}
 
 
-	if (sor) {
+	if (sor) { // SOR = "Subset of Regressors"
 
 		snap->m_faSOR.resize( m_pSystem->m_iNOA );
 
@@ -708,13 +736,13 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 	}
 
 
-	if (dtc) {
+	if (dtc) { // DTC = "Deterministic Training Conditional"
 
 		#ifndef PK_FLARE_LOWMEM
 
 			snap->m_faDTC.resize( m_pSystem->m_iNOA );
 
-			m_pSGPModel->predict_DTC( *str );  // "Deterministic Training Conditional"
+			m_pSGPModel->predict_DTC( *str ); 
 
 			for (z=0;z<m_pSystem->m_iNOA;z++)
 				snap->m_faDTC[z] = sqrt( SQR(str->variance_efs(z*3+1)) + SQR(str->variance_efs(z*3+2)) + SQR(str->variance_efs(z*3+3)) );
