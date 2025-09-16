@@ -985,9 +985,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
 						for (int l = 0; l < (lmax + 1); l++) {
 							for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
-								const int ti = n_harmonics + (l * l + m);
-								const int n1_l = n1 * ti;
-								const int n2_l = n2 * ti;
+								const int n1_l = n1 * n_harmonics + (l * l + m);
+								const int n2_l = n2 * n_harmonics + (l * l + m);
 								descriptor_force_dervs_row(counter) += desc.single_bond_vals(atom, n1_l) * desc.single_bond_force_dervs(ind, n2_l) + desc.single_bond_force_dervs(ind, n1_l) * desc.single_bond_vals(atom, n2_l);
 							} // descriptor
 							counter++;
