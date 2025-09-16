@@ -3,8 +3,8 @@
 # Edit the follwing lines according to your needs
 
 # Your C++ compiler
-#CC          = clang-16
-#CXX         = clang++-16
+#CC          = clang-19
+#CXX         = clang++-19
 CXX         = g++
 CC          = gcc
 
@@ -19,13 +19,15 @@ CXXFLAGS    = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std
 CFLAGS_REL      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fsigned-char -march=native $(INCLUDE)
 CXXFLAGS_REL    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fsigned-char -march=native $(INCLUDE)
 
+CFLAGS_CLANG      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
+CXXFLAGS_CLANG    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
+
 LDFLAGS     =
 
 SRCX  = $(wildcard *.cpp)
 
 SRCX += $(wildcard pktool/*.cpp)
 SRCX += $(wildcard flare/*.cpp)
-SRCX += $(wildcard flare/bffs/*.cpp)
 SRCX += $(wildcard flare/descriptors/*.cpp)
 SRCX += $(wildcard flare/kernels/*.cpp)
 OBJX = $(SRCX:%.cpp=%.o)
@@ -40,6 +42,12 @@ all: executable
 release: CFLAGS = $(CFLAGS_REL)
 release: CXXFLAGS = $(CXXFLAGS_REL)
 release: executable
+
+cla: CC = clang-19
+cla: CXX = clang++-19
+cla: CFLAGS = $(CFLAGS_CLANG)
+cla: CXXFLAGS = $(CXXFLAGS_CLANG)
+cla: executable
 
 executable: $(OBJ) $(OBJX)
 	$(CXX) $(CXXFLAGS) -o $(BIN) $(OBJ) $(OBJX) $(LDFLAGS)
