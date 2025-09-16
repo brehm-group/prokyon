@@ -842,17 +842,18 @@ void SparseGP::update_matrices_QR() {
 	PK_QR_Stuff( A, b, Q_b, Kuu_eye, R_inv );
 
 	R_inv_diag = R_inv.GetDiagonalVector();
-	// Fix MB 23.09.2024
-	if (R_inv.GetCols() != Q_b.GetDim()) {
+
+/*	if (R_inv.GetCols() != Q_b.GetDim()) {
 		pkprintf_err( "Error: Mismatch (%dx%d) * (%d).\n\n", R_inv.GetRows(), R_inv.GetCols(), Q_b.GetDim() );
 		pkprintf_err( "Alpha before %d.\n", alpha.GetDim() );
 		//alpha = R_inv * Q_b.head( R_inv.GetCols() );
-		alpha = PK_MatVecMul( R_inv, Q_b.GetSegment( 0, R_inv.GetCols() ) );
 		pkprintf_err( "Alpha after %d.\n", alpha.GetDim() );
 	} else {
 	//if ((Q_b.rows() != 0) && (Q_b.cols() != 0))
 		alpha = PK_MatVecMul( R_inv, Q_b );
-	}
+	}*/
+
+	alpha = PK_MatVecMul( R_inv, Q_b.GetSegment( 0, R_inv.GetCols() ) );
 
 	//Sigma = R_inv * R_inv.transpose();
 	Sigma = PK_MatMatMul_NT( R_inv, R_inv );
