@@ -8,6 +8,8 @@
 CXX         = g++
 CC          = gcc
 
+#Openmp support, comment out if unwanted
+OPENMP      = -fopenmp
 
 # You should not need to edit the following part
 
@@ -16,8 +18,8 @@ CC          = gcc
 CFLAGS      = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Og -fsigned-char
 CXXFLAGS    = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++17 -Og -fsigned-char
 
-CFLAGS_REL      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fsigned-char -march=native $(INCLUDE)
-CXXFLAGS_REL    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fsigned-char -march=native $(INCLUDE)
+CFLAGS_REL      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fsigned-char -march=native $(OPENMP) $(INCLUDE)
+CXXFLAGS_REL    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fsigned-char -march=native $(OPENMP) $(INCLUDE)
 
 CFLAGS_CLANG      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
 CXXFLAGS_CLANG    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
