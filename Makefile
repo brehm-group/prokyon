@@ -8,8 +8,6 @@
 CXX         = g++
 CC          = gcc
 
-#Openmp support, comment out if unwanted
-OPENMP      = -fopenmp
 
 # You should not need to edit the following part
 
@@ -18,8 +16,13 @@ OPENMP      = -fopenmp
 CFLAGS      = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Og -fsigned-char
 CXXFLAGS    = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++17 -Og -fsigned-char
 
-CFLAGS_REL      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fsigned-char -march=native $(OPENMP) $(INCLUDE)
-CXXFLAGS_REL    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fsigned-char -march=native $(OPENMP) $(INCLUDE)
+#CFLAGS_OMP      = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Og -fsigned-char -fopenmp
+#CXXFLAGS_OMP    = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++17 -Og -fsigned-char -fopenmp
+CFLAGS_OMP      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fsigned-char -march=native -fopenmp $(INCLUDE)
+CXXFLAGS_OMP    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fsigned-char -march=native -fopenmp $(INCLUDE)
+
+CFLAGS_REL      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fsigned-char -march=native $(INCLUDE)
+CXXFLAGS_REL    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fsigned-char -march=native $(INCLUDE)
 
 CFLAGS_CLANG      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
 CXXFLAGS_CLANG    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
@@ -44,6 +47,10 @@ all: executable
 release: CFLAGS = $(CFLAGS_REL)
 release: CXXFLAGS = $(CXXFLAGS_REL)
 release: executable
+
+omp: CFLAGS = $(CFLAGS_OMP)
+omp: CXXFLAGS = $(CXXFLAGS_OMP)
+omp: executable
 
 cla: CC = clang-19
 cla: CXX = clang++-19
