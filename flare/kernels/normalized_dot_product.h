@@ -25,11 +25,12 @@ public:
 
 	std::vector<CPKMatrixD> envs_envs_grad( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps );
 
+	CPKMatrixD envs_struc(
+		const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps
 #ifdef PK_FLARE_LOWMEM  
-	CPKMatrixD envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps, const Structure & str );
-#else
-	CPKMatrixD envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps );
+		, const Structure & str
 #endif
+	);
 
 	std::vector<CPKMatrixD> envs_struc_grad( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps, const Structure & str );
 

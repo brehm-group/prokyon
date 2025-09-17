@@ -59,7 +59,7 @@ SparseGP::SparseGP( std::vector<Kernel*> kernels, double energy_noise, double fo
 	}
 
 	// Set the noise hyperparameters.
-	hyperparameters[n_hyps] = energy_noise;
+	hyperparameters[n_hyps    ] = energy_noise;
 	hyperparameters[n_hyps + 1] = force_noise;
 	hyperparameters[n_hyps + 2] = stress_noise;
 
@@ -70,8 +70,8 @@ SparseGP::SparseGP( std::vector<Kernel*> kernels, double energy_noise, double fo
 	// Initialize kernel lists.
 	CPKMatrixD empty_matrix;
 	for (int i = 0; i < (int)kernels.size(); i++) {
-		Kuu_kernels.push_back(empty_matrix);
-		Kuf_kernels.push_back(empty_matrix);
+		Kuu_kernels.push_back( empty_matrix );
+		Kuf_kernels.push_back( empty_matrix );
 	}
 }
 
@@ -519,6 +519,7 @@ void SparseGP::update_Kuu( const std::vector<ClusterDescriptor> & cluster_descri
 				const int n7 = sparse_descriptors[i].n_clusters_by_type[k];
 				const int n8 = cluster_descriptors[i].n_clusters_by_type[k];
 
+				// This can be optimized by merging the "GetBlock()" into "AssignBlock()" below...
 				const CPKMatrixD prev_vals_1 = prev_block.GetBlock( n1, n4, n5, n8 );
 				const CPKMatrixD prev_vals_2 = prev_block.GetBlock( n3, n2, n7, n6 );
 				const CPKMatrixD self_vals   = self_block.GetBlock( n2, n4, n6, n8 );
@@ -564,14 +565,15 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 		const int n_types = cluster_descriptors[i].n_types;
 
 		// Precompute indices.
-		Eigen::ArrayXi inds = Eigen::ArrayXi::Zero( n_types + 1 );
+		//Eigen::ArrayXi inds = Eigen::ArrayXi::Zero( n_types + 1 );
+		std::vector<int> inds( n_types + 1, 0 );
 		int counter = 0;
 
 		for (int j = 0; j < n_types; j++) {
 			const int t1 = sparse_descriptors[i].n_clusters_by_type[j];
 			const int t2 = cluster_descriptors[i].n_clusters_by_type[j];
 			counter += t1 + t2;
-			inds(j + 1) = counter;
+			inds[j + 1] = counter;
 		}
 
 		CPKMatrixD kern_mat = CPKMatrixD::Zero( n_sparse + n_envs, n_labels );
@@ -593,7 +595,7 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 			for (int k = 0; k < n_types; k++) {
 
 				int current_count = 0;
-				const int u_ind = inds(k);
+				const int u_ind = inds[k];
 				const int n3 = sparse_descriptors[i].n_clusters_by_type[k];
 				const int n4 = cluster_descriptors[i].n_clusters_by_type[k];
 
@@ -920,7 +922,7 @@ void SparseGP::predict_mean( Structure & test_structure ) {
 
 #ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
+		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
 #else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters );
 		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters ), size, n_out, 0, 0, count, 0 );

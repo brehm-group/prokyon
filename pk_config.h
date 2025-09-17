@@ -47,6 +47,9 @@
 // Use Hossam's low-memory implementation?
 #define PK_FLARE_LOWMEM
 
+// Support for stress tensor prediction
+#define PK_FLARE_STRESS
+
 // Use OpenMP parallelization?
 #define PK_USE_OMP
 

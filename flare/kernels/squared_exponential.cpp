@@ -641,13 +641,8 @@ CPKMatrixD SquaredExponential::compute_mapping_coefficients( const SparseGP & gp
 
 	UNUSED(gp_model); UNUSED(kernel_index);
 
-	std::cout
-			<< "Mapping coefficients are not implemented for the squared exponential "
-				 "kernel."
-			<< std::endl;
-
-	CPKMatrixD empty_mat;
-	return empty_mat;
+	pkprintf_err( "\nSquaredExponential::compute_mapping_coefficients(): Error: Mapping coefficients are not implemented for the squared exponential kernel.\n\n" );
+	PKABORT;
 }
 
 
@@ -656,13 +651,8 @@ CPKMatrixD SquaredExponential::compute_varmap_coefficients( const SparseGP & gp_
 
 	UNUSED(gp_model); UNUSED(kernel_index);
 
-	std::cout
-			<< "Mapping coefficients are not implemented for the squared exponential "
-				 "kernel."
-			<< std::endl;
-
-	CPKMatrixD empty_mat;
-	return empty_mat;
+	pkprintf_err( "\nSquaredExponential::compute_varmap_coefficients(): Error: Mapping coefficients are not implemented for the squared exponential kernel.\n\n" );
+	PKABORT;
 }
 
 
@@ -671,7 +661,8 @@ void SquaredExponential::write_info( std::ofstream & coeff_file ) {
 
 	UNUSED(coeff_file);
 
-	std::cout << "Not implemented." << std::endl;
+	pkprintf_err( "\nSquaredExponential::write_info(): Error: Not implemented.\n\n" );
+	PKABORT;
 }
 
 

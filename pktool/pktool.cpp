@@ -119,8 +119,11 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -nstride <integer>    Use every n-th frame from the input trajectory (default: 1 = all)\n" );
 	pkprintf( "  -test <integer>       How many frames to use for validation (default: 10)\n" );
 	pkprintf( "  -shuffle <integer>    Randomly shuffle the input frames (1 or 0, default: 0 = no)\n" );
-	pkprintf( "  -mode <integer>       Operating mode (1=old, 2=testotf, 3=rehearsal)\n" );
+	pkprintf( "  -mode <integer>       Operating mode (1=old, 2=testotf, 3=rehearsal; default is 1)\n" );
 	pkprintf( "  -restart <string>     Reads the specified restart file for already learned environments\n" );
+#if defined(PK_USE_OMP) && defined(_OPENMP)
+	pkprintf( "  -threads <integer>    Sets the numer of OpenMP threads to use, overrides OMP_NUM_THREAD\n" );
+#endif
 
 	pkprintf( "\n" );
 
@@ -148,6 +151,7 @@ void PrintCmdLineHelp() {
 
 
 	pkprintf( "\n" );
+
 	pkprintf( "  -otf_thresh1 <real>   Threshold 1 (DFT?) for on-the-fly\n" );
 	pkprintf( "  -otf_thresh2 <real>   Threshold 2 (Envs?) for on-the-fly\n" );
 
@@ -181,6 +185,7 @@ int main( int argc, char *argv[] ) {
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
 	std::vector<double> custom_cutoff_hyps, custom_radial_hyps;
+	int threads = -1;
 
 
 	t0 = PKGetTime();
@@ -524,6 +529,21 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
+		if (strcmp( argv[z], "-threads" ) == 0) {
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				if (z+1 >= argc) {
+					pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+					return -1;
+				}
+				threads = atoi( argv[z+1] );
+				z += 2;
+				continue;
+			#else
+				pkprintf_err( "Error: Cannot specify \"-threads\", OpenMP is not active.\n\n" );
+				return -1;
+			#endif
+		}
+
 		pkprintf_err( "Error: Unrecognized option \"%s\".\n\n", argv[z] );
 		PrintCmdLineHelp();
 		return -1;
@@ -568,6 +588,12 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Random shuffle:         %d\n", shuffle?1:0 );
 	pkprintf( "  Mode:                   %d\n", mode );
 	pkprintf( "  Restart:                %s\n", (restart.length()!=0)?restart.c_str():"off" );
+#if defined(PK_USE_OMP) && defined(_OPENMP)
+	if (threads <= 0)
+		pkprintf( "  Threads:                %d (auto)\n", threads );
+	else
+		pkprintf( "  Threads:                %d\n", threads );
+#endif
 
 	pkprintf( "\n" );
 
@@ -615,6 +641,14 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "\n" );
 
 	pkprintf( "---------------------------------------------------\n\n" );
+
+
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (threads > 0) {
+			pkprintf( "Setting the number of OpenMP threads to use to %d.\n\n", threads );
+			omp_set_num_threads( threads );
+		}
+	#endif
 
 
 	sys = new CSystem();

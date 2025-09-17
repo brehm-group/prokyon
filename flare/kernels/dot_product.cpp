@@ -317,8 +317,8 @@ CPKMatrixD DotProduct::struc_struc( const DescriptorValues & struc1, const Descr
 				double c1 = (power - 1) * power * pow(norm_dot, power - 2);
 
 				if (abs(norm_dot) < empty_thresh && power < 2) {
-						throw std::invalid_argument( "Dot product of descriptors is 0, \
-								and the negative power function in force-force kernel diverges." );
+					pkprintf_err( "\nDotProduct::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
+					PKABORT;
 				}
 
 				double c2 = power * pow(norm_dot, power - 1);
@@ -529,8 +529,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				double c1 = (power - 1) * power * pow(norm_dot, power - 2);
 
 				if (abs(norm_dot) < empty_thresh && power < 2) {
-						throw std::invalid_argument( "Dot product of descriptors is 0, \
-								and the negative power function in force-force kernel diverges." );
+					pkprintf_err( "\nDotProduct::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
+					PKABORT;
 				}
 
 				double c2 = power * pow(norm_dot, power - 1);
@@ -665,10 +665,8 @@ CPKMatrixD DotProduct::compute_mapping_coefficients( const SparseGP & gp_model, 
 	} else if (power == 2) {
 		mapping_coeffs = compute_map_coeff_pow2(gp_model, kernel_index);
 	} else { 
-		std::cout
-				<< "Mapping coefficients of the dot product kernel are "
-					 "implemented for power 2 only."
-				<< std::endl;
+		pkprintf_err( "\nDotProduct::compute_mapping_coefficients(): Error: Mapping coefficients of the dot product kernel are implemented for power 2 only.\n\n" );
+		PKABORT;
 	}
 
 	return mapping_coeffs;
@@ -793,11 +791,8 @@ CPKMatrixD DotProduct::compute_varmap_coefficients( const SparseGP & gp_model, i
 
 	CPKMatrixD mapping_coeffs;
 	if (power != 1) {
-			std::cout
-					<< "Mapping coefficients of the normalized dot product kernel are "
-						 "implemented for power 1 only."
-					<< std::endl;
-			return mapping_coeffs;
+		pkprintf_err( "\nDotProduct::compute_varmap_coefficients(): Error: Mapping coefficients of the normalized dot product kernel are implemented for power 1 only.\n\n" );
+		PKABORT;
 	}
 
 	//double empty_thresh = 1e-8;
@@ -813,9 +808,9 @@ CPKMatrixD DotProduct::compute_varmap_coefficients( const SparseGP & gp_model, i
 
 	// Get alpha index.
 	
-	int alpha_ind = 0;
-	for (int i = 0; i < kernel_index; i++)
-		alpha_ind += gp_model.sparse_descriptors[i].n_clusters;
+	//int alpha_ind = 0;
+	//for (int i = 0; i < kernel_index; i++)
+	//	alpha_ind += gp_model.sparse_descriptors[i].n_clusters;
 
 	// Loop over types.
 	for (int s = 0; s < n_species; s++) {

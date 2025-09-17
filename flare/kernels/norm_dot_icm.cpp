@@ -672,12 +672,8 @@ CPKMatrixD NormalizedDotProduct_ICM::compute_mapping_coefficients( const SparseG
 
 	UNUSED(kernel_index); UNUSED(gp_model);
 
-	std::cout
-			<< "Not implemented yet."
-			<< std::endl;
-
-	CPKMatrixD empty_mat;
-	return empty_mat;
+	pkprintf_err( "\nNormalizedDotProduct_ICM::compute_mapping_coefficients(): Error: Not implemented yet.\n\n" );
+	PKABORT;
 }
 
 
@@ -686,13 +682,8 @@ CPKMatrixD NormalizedDotProduct_ICM::compute_varmap_coefficients( const SparseGP
 
 	UNUSED(kernel_index); UNUSED(gp_model);
 
-	std::cout
-			<< "Mapping coefficients are not implemented for the squared exponential "
-				 "kernel. And never will be, because there are infinitely many of them."
-			<< std::endl;
-
-	CPKMatrixD empty_mat;
-	return empty_mat;
+	pkprintf_err( "\nNormalizedDotProduct_ICM::compute_varmap_coefficients(): Error: Mapping coefficients are not implemented for the squared exponential kernel. And never will be, because there are infinitely many of them.\n\n" );
+	PKABORT;
 }
 
 
@@ -701,7 +692,8 @@ void NormalizedDotProduct_ICM::write_info( std::ofstream & coeff_file ) {
 
 	UNUSED(coeff_file);
 
-	std::cout << "Not implemented." << std::endl;
+	pkprintf_err( "\nNormalizedDotProduct_ICM::write_info(): Error: Not implemented.\n\n" );
+	PKABORT;
 }
 
 
