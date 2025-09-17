@@ -40,12 +40,17 @@
 
 #define PK_TIMER_ALL                               0
 
-#define PK_TIMER_FLARE_ML_AddTrainingStructure     1
-#define PK_TIMER_FLARE_ML_PredictStructure         2
-#define PK_TIMER_FLARE_ML_UpdateModel              3
+#define PK_TIMER_FLARE_ML_AddTrainingStructure     2
+#define PK_TIMER_FLARE_ML_PredictStructure         3
+#define PK_TIMER_FLARE_ML_UpdateModel              4
+#define PK_TIMER_FLARE_ML_WriteRestartData         5
+#define PK_TIMER_FLARE_ML_ReadRestartFile          6
+#define PK_TIMER_FLARE_ML_ReadTrajectory           7
+#define PK_TIMER_FLARE_ML_ReadXYZ                  8
 
 #define PK_TIMER_FLARE_B2_single_bond_mul_cut     20
 #define PK_TIMER_FLARE_B2_compute_b2              21
+#define PK_TIMER_FLARE_B2_compute_struc           22
 
 #define PK_TIMER_FLARE_calculate_radial           30
 #define PK_TIMER_FLARE_get_Y                      31
@@ -62,19 +67,26 @@
 #define PK_TIMER_FLARE_update_Kuu                 47
 #define PK_TIMER_FLARE_update_Kuf                 48
 #define PK_TIMER_FLARE_add_training_structure     49
+#define PK_TIMER_FLARE_stack_Kuu                  50
+#define PK_TIMER_FLARE_stack_Kuf                  51
+#define PK_TIMER_FLARE_add_specific_envs          52
+#define PK_TIMER_FLARE_add_all_envs               53
+#define PK_TIMER_FLARE_add_uncertain_envs         54
+#define PK_TIMER_FLARE_add_random_envs            55
+#define PK_TIMER_FLARE_STRUCT_constructor         56
 
-#define PK_TIMER_FLARE_KERNEL_NDP_envs_envs       50
-#define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      51
-#define PK_TIMER_FLARE_KERNEL_NDP_struc_struc     52
-#define PK_TIMER_FLARE_KERNEL_NDP_self_k_struc    53
-#define PK_TIMER_FLARE_KERNEL_NDP_comp_force_dot  54
+#define PK_TIMER_FLARE_KERNEL_NDP_envs_envs       60
+#define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      61
+#define PK_TIMER_FLARE_KERNEL_NDP_struc_struc     62
+#define PK_TIMER_FLARE_KERNEL_NDP_self_k_struc    63
+#define PK_TIMER_FLARE_KERNEL_NDP_comp_force_dot  64
 
-#define PK_TIMER_LINALG_Mat_Mat_Mul               60
-#define PK_TIMER_LINALG_Mat_Vec_Mul               61
-#define PK_TIMER_LINALG_DotP                      62
-#define PK_TIMER_LINALG_AssignBlock               63
-#define PK_TIMER_LINALG_QR                        64
-#define PK_TIMER_LINALG_Cholesky                  65
+#define PK_TIMER_LINALG_Mat_Mat_Mul               70
+#define PK_TIMER_LINALG_Mat_Vec_Mul               71
+#define PK_TIMER_LINALG_DotP                      72
+#define PK_TIMER_LINALG_AssignBlock               73
+#define PK_TIMER_LINALG_QR                        74
+#define PK_TIMER_LINALG_Cholesky                  75
 
 // End for the individual timers
 

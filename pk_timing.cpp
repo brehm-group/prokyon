@@ -87,9 +87,14 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_ML_AddTrainingStructure );
 	ADD_TIMER( FLARE_ML_PredictStructure );
 	ADD_TIMER( FLARE_ML_UpdateModel );
+	ADD_TIMER( FLARE_ML_WriteRestartData );
+	ADD_TIMER( FLARE_ML_ReadRestartFile );
+	ADD_TIMER( FLARE_ML_ReadTrajectory );
+	ADD_TIMER( FLARE_ML_ReadXYZ );
 
 	ADD_TIMER( FLARE_B2_single_bond_mul_cut );
 	ADD_TIMER( FLARE_B2_compute_b2      );
+	ADD_TIMER( FLARE_B2_compute_struc   );
 
 	ADD_TIMER( FLARE_calculate_radial   );
 	ADD_TIMER( FLARE_get_Y              );
@@ -106,6 +111,13 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_update_Kuu              );
 	ADD_TIMER( FLARE_update_Kuf              );
 	ADD_TIMER( FLARE_add_training_structure  );
+	ADD_TIMER( FLARE_stack_Kuu               );
+	ADD_TIMER( FLARE_stack_Kuf               );
+	ADD_TIMER( FLARE_add_specific_envs       );
+	ADD_TIMER( FLARE_add_all_envs            );
+	ADD_TIMER( FLARE_add_uncertain_envs      );
+	ADD_TIMER( FLARE_add_random_envs         );
+	ADD_TIMER( FLARE_STRUCT_constructor      );
 
 	ADD_TIMER( FLARE_KERNEL_NDP_envs_envs      );
 	ADD_TIMER( FLARE_KERNEL_NDP_envs_struc     );
@@ -129,6 +141,7 @@ void PK_Timer_Report() {
 	int z, ti;
 	PK_CONSOLE_COLOR col;
 	double ttot;
+	bool nl;
 
 
 	ttot = g_oaPKTimerSlots[ PK_TIMER_ALL ]->m_fTime;
@@ -147,17 +160,21 @@ void PK_Timer_Report() {
 	#endif
 
 	ti = 0;
+	nl = false;
 
 	for (z=0;z<(int)g_oaPKTimerSlots.size();z++) {
 
-		if (g_oaPKTimerSlots[z] == NULL)
+		if (g_oaPKTimerSlots[z] == NULL) {
+			nl = true;
 			continue;
+		}
 
 		if (g_oaPKTimerSlots[z]->m_iCounter == 0)
 			continue;
 
-		// For readability: empty line every 8 lines
-		if (((ti-1) % 8) == 0) {
+		// For readability: empty line after each new timer category
+		if (nl) {
+			nl = false;
 			pkprintf( "  %-35s|%8s |%13s  %5s ", "", "", "", "" );
 			#ifdef PK_TIMING_SELF_TIME
 				pkprintf( " |%13s  %5s  |%13s |%13s", "", "", "", "" );

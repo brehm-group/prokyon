@@ -58,7 +58,7 @@ public:
 
 	void add_all_environments( const Structure & structure );
 
-	void add_specific_environments( const Structure & structure, const std::vector<int> atoms );
+	void add_specific_environments( const Structure & structure, const std::vector<int> atoms /*, bool quick = false*/ );
 
 	void add_random_environments( const Structure & structure, const std::vector<int> & n_added );
   
@@ -72,7 +72,10 @@ public:
 
 	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const Structure & structure );
 
-	void add_training_structure( const Structure & structure, const std::vector<int> atom_indices = {-1}, double rel_e_noise = 1, double rel_f_noise = 1, double rel_s_noise = 1 );
+	void add_training_structure(
+		const Structure & structure, const std::vector<int> atom_indices = {-1}, double rel_e_noise = 1,
+		double rel_f_noise = 1, double rel_s_noise = 1 /*, bool quick = false*/
+	);
 
 	void update_Kuu( const std::vector<ClusterDescriptor> & cluster_descriptors );
 

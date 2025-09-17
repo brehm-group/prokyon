@@ -118,8 +118,9 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -nsteps <integer>     How many frames to use from the input trajectory (default: -1 = all)\n" );
 	pkprintf( "  -nstride <integer>    Use every n-th frame from the input trajectory (default: 1 = all)\n" );
 	pkprintf( "  -test <integer>       How many frames to use for validation (default: 10)\n" );
-	pkprintf( "  -shuffle <integer>    Randomly shuffle the input frames (1 or 0, default: 1 = yes)\n" );
+	pkprintf( "  -shuffle <integer>    Randomly shuffle the input frames (1 or 0, default: 0 = no)\n" );
 	pkprintf( "  -mode <integer>       Operating mode (1=old, 2=testotf, 3=rehearsal)\n" );
+	pkprintf( "  -restart <string>     Reads the specified restart file for already learned environments\n" );
 
 	pkprintf( "\n" );
 
@@ -174,11 +175,10 @@ int main( int argc, char *argv[] ) {
 	double noise_e = 0.5, noise_f = 0.5;
 	double t0;
 	int mode = 1;
-	bool shuffle = true;
+	bool shuffle = false;
 	double otf_thresh1 = 0.1, otf_thresh2 = 0.025;
-
+	std::string restart;
 	std::string postrj, frctrj;
-
 	std::string custom_cutoff, custom_radial;
 	std::vector<double> custom_cutoff_hyps, custom_radial_hyps;
 
@@ -224,6 +224,16 @@ int main( int argc, char *argv[] ) {
 				return -1;
 			}
 			frctrj = (const char*)argv[z+1];
+			z += 2;
+			continue;
+		}
+
+		if (strcmp( argv[z], "-restart" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			restart = (const char*)argv[z+1];
 			z += 2;
 			continue;
 		}
@@ -557,6 +567,7 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Validation frames:      %d\n", TEST );
 	pkprintf( "  Random shuffle:         %d\n", shuffle?1:0 );
 	pkprintf( "  Mode:                   %d\n", mode );
+	pkprintf( "  Restart:                %s\n", (restart.length()!=0)?restart.c_str():"off" );
 
 	pkprintf( "\n" );
 
@@ -567,10 +578,11 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Angular L_max:          %d\n", nbas_ang );
 	pkprintf( "  Energy noise:           %f kJ mol^-1 atom^-1\n", noise_e );
 	pkprintf( "  Force noise:            %f kJ mol^-1 Angstrom^-1\n", noise_f );
+	pkprintf( "  LowMem status:          " );
 	#ifdef PK_FLARE_LOWMEM
-		pkprintf( "  LowMem status:          ON\n" );
+		pkprintf( PK_COL_GREEN, "ON\n" );
 	#else
-		pkprintf( "  LowMem status:          OFF\n" );
+		pkprintf( PK_COL_RED, "OFF\n" );
 	#endif
 
 	pkprintf( "\n" );
@@ -671,6 +683,9 @@ int main( int argc, char *argv[] ) {
 		ml->AddDescriptor_B2( cutoff, nbas_rad, nbas_ang );
 
 	ml->Initialize();
+
+	if (restart.length() != 0)
+		ml->ReadRestartFile( restart.c_str() );
 
 
 	/**************************************************************************************************************************/
@@ -849,7 +864,7 @@ int main( int argc, char *argv[] ) {
 
 		for (z=0;z<(int)training.size();z++) {
 
-			if (added > 0) {
+			if ((added > 0) || (restart.length() != 0)) {
 
 				t = PKGetTime();
 
@@ -862,7 +877,7 @@ int main( int argc, char *argv[] ) {
 					if (training[z]->m_faLoc[z2] > maxloc)
 						maxloc = training[z]->m_faLoc[z2];
 
-				if ((maxloc >= otf_thresh1) || (added < 3)) // First n frames are always DFT
+				if ((maxloc >= otf_thresh1) || ((added < 3) && (restart.length() == 0))) // First n frames are always DFT
 					dft = true;
 				else
 					dft = false;

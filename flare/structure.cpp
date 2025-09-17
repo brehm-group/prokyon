@@ -56,6 +56,8 @@ Structure::Structure(
 		double cutoff, std::vector<Descriptor*> descriptor_calculators )
 		: Structure( cell, species, positions )
 	{
+	
+	PK_TIMER_START_2( FLARE_STRUCT_constructor );
 
 	this->cutoff = cutoff;
 	this->descriptor_calculators = descriptor_calculators;
@@ -70,6 +72,8 @@ Structure::Structure(
 	compute_neighbors();
 
 	compute_descriptors();
+
+	PK_TIMER_STOP_2( FLARE_STRUCT_constructor );
 }
 
 
@@ -99,6 +103,8 @@ Structure::Structure(
 		: Structure( species, positions )
 	{
 
+	PK_TIMER_START_2( FLARE_STRUCT_constructor );
+
 	// Non-periodic constructor
 
 	this->cutoff = cutoff;
@@ -114,6 +120,8 @@ Structure::Structure(
 	compute_neighbors();
 
 	compute_descriptors();
+
+	PK_TIMER_STOP_2( FLARE_STRUCT_constructor );
 }
 
 

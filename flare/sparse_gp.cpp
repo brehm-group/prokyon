@@ -179,7 +179,9 @@ std::vector<CPKVectorD> SparseGP::compute_cluster_uncertainties( const Structure
 
 
 
-void SparseGP::add_specific_environments( const Structure & structure, const std::vector<int> atoms ) {
+void SparseGP::add_specific_environments( const Structure & structure, const std::vector<int> atoms /*, bool quick*/ ) {
+
+	PK_TIMER_START_2( FLARE_add_specific_envs );
 
 	initialize_sparse_descriptors( structure );
 
@@ -213,15 +215,19 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 	for (int i = 0; i < n_kernels; i++)
 		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[i], indices_1[i] ) );
 
-	// Update Kuu and Kuf.
-	update_Kuu( cluster_descriptors );
-	update_Kuf( cluster_descriptors );
-	stack_Kuu();
-	stack_Kuf();
+	//if (!quick) {
+		// Update Kuu and Kuf.
+		update_Kuu( cluster_descriptors );
+		update_Kuf( cluster_descriptors );
+		stack_Kuu();
+		stack_Kuf();
+	//}
 
 	// Store sparse environments.
 	for (int i = 0; i < n_kernels; i++)
 		sparse_descriptors[i].add_clusters_by_type( structure.descriptors[i], indices_1[i] );
+
+	PK_TIMER_STOP_2( FLARE_add_specific_envs );
 }
 
 
@@ -230,6 +236,8 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 void SparseGP::add_uncertain_environments(
 		const Structure & structure, const std::vector<int> & n_added, const double threshold
 	) {
+
+	PK_TIMER_START_2( FLARE_add_uncertain_envs );
 
 	if ((int)n_added.size() != n_kernels) {
 		pkprintf_err( "\nSparseGP::add_uncertain_environments(): Error: n_added must have the same size as the number of kernels.\n\n" );
@@ -299,11 +307,15 @@ void SparseGP::add_uncertain_environments(
 
 		sparse_indices[i].push_back( added_indices );
 	}
+
+	PK_TIMER_STOP_2( FLARE_add_uncertain_envs );
 }
 
 
 
 void SparseGP::add_uncertain_environments( const Structure & structure, const std::vector<int> & n_added ) {
+
+	PK_TIMER_START_2( FLARE_add_uncertain_envs );
 
 	if ((int)n_added.size() != n_kernels) {
 		pkprintf_err( "\nSparseGP::add_uncertain_environments(): Error: n_added must have the same size as the number of kernels.\n\n" );
@@ -366,11 +378,15 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 
 		sparse_indices[i].push_back (added_indices );
 	}
+
+	PK_TIMER_STOP_2( FLARE_add_uncertain_envs );
 }
 
 
 
 void SparseGP::add_random_environments( const Structure & structure, const std::vector<int> & n_added ) {
+
+	PK_TIMER_START_2( FLARE_add_random_envs );
 
 	m_iaEnvsAdded = std::vector<int>( structure.noa, 0 );
 
@@ -428,11 +444,15 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 
 		sparse_indices[i].push_back( added_indices );
 	}
+
+	PK_TIMER_STOP_2( FLARE_add_random_envs );
 }
 
 
 
 void SparseGP::add_all_environments( const Structure & structure ) {
+
+	PK_TIMER_START_2( FLARE_add_all_envs );
 
 	m_iaEnvsAdded = std::vector<int>( structure.noa, 1 );
 
@@ -461,6 +481,8 @@ void SparseGP::add_all_environments( const Structure & structure ) {
 		sparse_descriptors[i].add_all_clusters( structure.descriptors[i] );
 		sparse_indices[i].push_back( added_indices );
 	}
+
+	PK_TIMER_STOP_2( FLARE_add_all_envs );
 }
 
 
@@ -636,7 +658,7 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 
 void SparseGP::add_training_structure(
 		const Structure & structure, const std::vector<int> atom_indices,
-		double rel_e_noise, double rel_f_noise, double rel_s_noise
+		double rel_e_noise, double rel_f_noise, double rel_s_noise /*, bool quick*/
 	) {
 
 	PK_TIMER_START_2( FLARE_add_training_structure );
@@ -759,8 +781,10 @@ void SparseGP::add_training_structure(
 	training_structures.push_back( structure );
 	n_strucs++;
 
-	// Update Kuf.
-	stack_Kuf();
+	//if (!quick) {
+		// Update Kuf.
+		stack_Kuf();
+	//}
 
 	PK_TIMER_STOP_2( FLARE_add_training_structure );
 }
@@ -768,6 +792,8 @@ void SparseGP::add_training_structure(
 
 
 void SparseGP::stack_Kuu() {
+
+	PK_TIMER_START_2( FLARE_stack_Kuu );
 
 	// Update Kuu.
 	Kuu = CPKMatrixD::Zero( n_sparse, n_sparse );
@@ -781,11 +807,15 @@ void SparseGP::stack_Kuu() {
 		Kuu.AssignBlock( Kuu_kernels[i], size, size, 0, 0, count, count );
 		count += size;
 	}
+
+	PK_TIMER_STOP_2( FLARE_stack_Kuu );
 }
 
 
 
 void SparseGP::stack_Kuf() {
+
+	PK_TIMER_START_2( FLARE_stack_Kuf );
 
 	// Update Kuf kernels.
 	Kuf = CPKMatrixD::Zero( n_sparse, n_labels );
@@ -799,6 +829,8 @@ void SparseGP::stack_Kuf() {
 		Kuf.AssignBlock( Kuf_kernels[i], size, n_labels, 0, 0, count, 0 );
 		count += size;
 	}
+
+	PK_TIMER_STOP_2( FLARE_stack_Kuf );
 }
 
 

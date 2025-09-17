@@ -105,6 +105,8 @@ void B2::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 DescriptorValues B2::compute_struc( Structure & structure ) {
 
+	PK_TIMER_START_3( FLARE_B2_compute_struc );
+
 	// Initialize descriptor values.
 	DescriptorValues desc = DescriptorValues();
 
@@ -245,6 +247,8 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 		species_counter(s)++;
 		neighbor_counter(s) += n_neigh;
 	}
+
+	PK_TIMER_STOP_3( FLARE_B2_compute_struc );
 
 	return desc;
 }

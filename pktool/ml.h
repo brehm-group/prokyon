@@ -38,7 +38,7 @@ public:
 
 	~CSnapshot();
 
-	bool ReadXYZ( FILE *f, bool force=false );
+	bool ReadXYZ( FILE *f, bool force=false, bool restart=false );
 
 	void CalcForceDeviation( double & mae, double & rmse, double & max );
 
@@ -156,6 +156,8 @@ public:
 	void GetNumEnvironmentsBySpecies( std::vector<int> & res ) const;
 
 	void WriteRestartData( const CSnapshot *snap );
+
+	void ReadRestartFile( const char *fname );
 
 
 	SparseGP *m_pSGPModel;

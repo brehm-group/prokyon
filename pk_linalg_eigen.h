@@ -344,7 +344,7 @@ private:
 
 
 // Write a list of all matrix-matrix multiplications with their dimensions and timins to a text file
-#define PK_DEBUG_MATMUL
+//#define PK_DEBUG_MATMUL
 
 
 
