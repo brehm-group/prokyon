@@ -623,7 +623,12 @@ void CMLModel::WriteRestartData( const CSnapshot *snap ) {
 	a = fopen( "prokyon_restart.dat", "a+b" );
 
 	fprintf( a, "%d\n", m_pSystem->m_iNOA );
-	fprintf( a, "# Prokyon Restart Snapshot %d, E = %.12f\n", snap->m_iID+1, snap->m_fDFTEnergy_Original );
+	fprintf( a, "# Prokyon Restart" );
+	if (snap->m_iID != -1)
+		fprintf( a, " / Frame = %d", snap->m_iID+1 );
+	if (snap->m_bHaveEnergy)
+		fprintf( a, " / E = %.12f", snap->m_fDFTEnergy_Original );
+	fprintf( a, "\n" );
 
 	for (z=0;z<m_pSystem->m_iNOA;z++)
 		fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %d\n",
@@ -636,6 +641,60 @@ void CMLModel::WriteRestartData( const CSnapshot *snap ) {
 	fclose( a );
 
 	PK_TIMER_STOP_1( FLARE_ML_WriteRestartData );
+}
+
+
+
+void CMLModel::ExportClusters( const CSnapshot *snap, const char *s ) {
+
+	PK_TIMER_START_1( FLARE_ML_ExportClusters );
+
+	FILE *a;
+	int z, ti, ti2;
+	const Structure *str;
+
+
+	// Export clusters to Pseudo-XYZ file
+
+	str = (Structure*)snap->m_pStructure;
+
+	assert( str != NULL );
+
+	a = fopen( s, "a+b" );
+
+	ti = 0;
+	for (z=0;z<(int)str->m_iaaaClusters[0].size();z++)
+		if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][0] ] > 1)
+			ti++;
+
+	ti2 = 0;
+	for (z=0;z<(int)str->m_iaaaClusters[0].size();z++) {
+
+		if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][0] ] < 2)
+			continue;
+
+		fprintf( a, "%d\n", (int)str->m_iaaaClusters[0][z].size() );
+
+		fprintf( a, "# Frame %d, Cluster %d / %d, Central atom %s, ID %d, Forces in CP2k units\n", snap->m_iID+1, ti2+1, ti,
+			m_pSystem->m_saLabels[ str->m_iaaaClusters[0][z][0] ].c_str(), str->m_iaaaClusters[0][z][0]+1 );
+
+		for (int z2=0;z2<(int)str->m_iaaaClusters[0][z].size();z2++)
+			fprintf( a, "%2s  %13.9f  %13.9f  %13.9f  %12.9f  %12.9f  %12.9f\n",
+				m_pSystem->m_saLabels[ str->m_iaaaClusters[0][z][z2] ].c_str(),
+				snap->m_vaPositions[ str->m_iaaaClusters[0][z][z2] ][0] - snap->m_vaPositions[ str->m_iaaaClusters[0][z][0] ][0],
+				snap->m_vaPositions[ str->m_iaaaClusters[0][z][z2] ][1] - snap->m_vaPositions[ str->m_iaaaClusters[0][z][0] ][1],
+				snap->m_vaPositions[ str->m_iaaaClusters[0][z][z2] ][2] - snap->m_vaPositions[ str->m_iaaaClusters[0][z][0] ][2],
+				snap->m_vaDFTForces[ str->m_iaaaClusters[0][z][z2] ][0] / m_pSystem->m_fForceUnit,
+				snap->m_vaDFTForces[ str->m_iaaaClusters[0][z][z2] ][1] / m_pSystem->m_fForceUnit,
+				snap->m_vaDFTForces[ str->m_iaaaClusters[0][z][z2] ][2] / m_pSystem->m_fForceUnit
+			);
+
+		ti2++;
+	}
+
+	fclose( a );
+
+	PK_TIMER_STOP_1( FLARE_ML_ExportClusters );
 }
 
 
@@ -673,7 +732,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	str->forces.Resize( 3*m_pSystem->m_iNOA );
 	for (z=0;z<3*m_pSystem->m_iNOA;z++)
-		str->forces(z) = snap->m_vaDFTForces[z/3][z%3];
+		str->forces(z) = snap->m_vaDFTForces[ z/3 ][ z%3 ];
 
 	if (snap->m_bHaveEnergy) {
 		str->energy.Resize( 1 );
@@ -684,14 +743,30 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	m_pSGPModel->add_training_structure( *str );
 
-	if ((nenvs == 0) && (threshold < 1.0e-12)) {
-		m_pSGPModel->add_all_environments( *str );
-	} else {
+	if ((nenvs != 0) || (threshold >= 1.0e-12)) {
 		std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
 		m_pSGPModel->add_uncertain_environments( *str, n_added, threshold );
-	}
+	} else
+		m_pSGPModel->add_all_environments( *str );
 
 	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
+
+	#ifdef PK_STORE_CLUSTERS
+
+		// Mark all atoms which are part of some cluster
+
+		for (z=0;z<(int)str->m_iaaaClusters[0].size();z++) {
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][0] ] < 2)
+				continue;
+			for (int z2=0;z2<(int)str->m_iaaaClusters[0][z].size();z2++)
+				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][z2] ] == 0)
+					snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][z2] ] = 1;
+		}
+
+		// Export clusters to Pseudo-XYZ file
+		ExportClusters( snap, "clusters.xyz" );
+
+	#endif
 
 	WriteRestartData( snap );
 
@@ -849,11 +924,20 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 	std::vector<CSnapshot*> snaparr;
 	double t0, t1, t2;
 	int z, z2;
+	bool copy_restart_data;
 
 
 	t0 = PKGetTime();
 
 	pkprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
+
+	if (strcmp_nocase( fname, "prokyon_restart.dat" ) == 0) {
+		pkprintf( "Input and output restart file name is identical, will append this file...\n\n" );
+		copy_restart_data = false;
+	} else {
+		pkprintf( "Copying restart data to new restart file...\n\n" );
+		copy_restart_data = true;
+	}
 
 	a = fopen( fname, "rb" );
 
@@ -901,6 +985,26 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 				pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
 		} else
 			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found im comment line.\n\n" );
+
+		strcpy( buf, snap->m_sComment.c_str() );
+		p = strstr( buf, "Frame =" );
+		if (p != NULL) {
+			p += 7;
+			while ((*p == ' ') || (*p == '\t'))
+				p++;
+			q = p;
+			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+				q++;
+			*q = 0;
+			if (IsValidInteger( p ))
+				snap->m_iID = atoi( p ) - 1;
+			else
+				pkprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", p );
+		} else
+			snap->m_iID = -1;
+
+		if (copy_restart_data)
+			WriteRestartData( snap );
 	}
 
 	pkprintf( "    Read " PK_PF_ST " snapshots, took %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );

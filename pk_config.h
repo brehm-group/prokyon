@@ -31,7 +31,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Sep 17 2025"
+#define PK_SOURCE_VERSION "Sep 18 2025"
 
 
 
@@ -47,8 +47,15 @@
 // Use Hossam's low-memory implementation?
 #define PK_FLARE_LOWMEM
 
+// MB 18.09.2025: Replace many Matrix-Vector products by one Matrix-Matrix product.
+// Faster, but slightly more (local) memory usage.
+#define LOWMEM_MATRIX
+
 // Support for stress tensor prediction
-#define PK_FLARE_STRESS
+//#define PK_FLARE_STRESS
+
+// Store information about the individual clusters (e.g. for export)
+#define PK_STORE_CLUSTERS
 
 // Use OpenMP parallelization?
 #define PK_USE_OMP

@@ -52,7 +52,7 @@ public:
 	std::vector<CPKVector3> m_vaDFTForces;
 	std::vector<CPKVector3> m_vaMLForces;
 
-	std::vector<int> m_iaEnvsAdded;
+	std::vector<unsigned int> m_iaEnvsAdded;
 
 	std::vector<double> m_faSOR;
 	std::vector<double> m_faDTC;
@@ -158,6 +158,8 @@ public:
 	void WriteRestartData( const CSnapshot *snap );
 
 	void ReadRestartFile( const char *fname );
+
+	void ExportClusters( const CSnapshot *snap, const char *s );
 
 
 	SparseGP *m_pSGPModel;

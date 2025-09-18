@@ -79,6 +79,11 @@ public:
 	std::vector<CPKVectorD> /*mean_contributions,*/ local_uncertainties;
 	///@}
 
+	#ifdef PK_STORE_CLUSTERS
+		// Added by MB. Indexing: Var[ Kernel ][ ClusterNo ]< CentralAtomID, Arr[AtomIDs] >
+		std::vector<std::vector<std::vector<int> > > m_iaaaClusters;
+	#endif
+
 	/**
 	Default structure constructor.
 	*/

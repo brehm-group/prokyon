@@ -87,12 +87,14 @@ Structure::Structure( const std::vector<int> & species, const std::vector<CPKVec
 	// Set cell, species, and positions.
 	this->species = species;
 	this->positions = positions;
-	single_sweep_cutoff = get_single_sweep_cutoff();
+	//single_sweep_cutoff = get_single_sweep_cutoff();
+	single_sweep_cutoff = 0;
 	volume = 0;
 	noa = (int)species.size();
 
 	// Store wrapped positions (dummy as non-periodic)
-	this->wrapped_positions = wrap_positions();
+	//this->wrapped_positions = wrap_positions();
+	wrapped_positions = positions;
 }
 
 
@@ -145,20 +147,20 @@ void Structure::compute_neighbors() {
 		// of all candidate neighbors.
 		const int sweep_unit = 2 * sweep + 1;
 		const int sweep_no = sweep_unit * sweep_unit * sweep_unit;
-		CPKMatrixD all_positions = CPKMatrixD::Zero(noa * noa * sweep_no, 4);
+		CPKMatrixD all_positions = CPKMatrixD::Zero( noa * noa * sweep_no, 4 );
 
 		//Eigen::VectorXi all_indices = Eigen::VectorXi::Zero(noa * noa * sweep_no);
 		std::vector<int> all_indices( noa * noa * sweep_no, 0 );
 
-		const double ax = cell(0,0);
-		const double ay = cell(0,1);
-		const double az = cell(0,2);
-		const double bx = cell(1,0);
-		const double by = cell(1,1);
-		const double bz = cell(1,2);
-		const double cx = cell(2,0);
-		const double cy = cell(2,1);
-		const double cz = cell(2,2);
+		const double ax = cell( 0, 0 );
+		const double ay = cell( 0, 1 );
+		const double az = cell( 0, 2 );
+		const double bx = cell( 1, 0 );
+		const double by = cell( 1, 1 );
+		const double bz = cell( 1, 2 );
+		const double cx = cell( 2, 0 );
+		const double cy = cell( 2, 1 );
+		const double cz = cell( 2, 2 );
 
 		const double cutoffsq = cutoff*cutoff;
 
@@ -194,13 +196,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							if ((distsq < cutoffsq) && (distsq != 0)) {
 								neighbor_count[i]++;
 								const int row_index = i_index + counter;
-								all_positions(row_index, 0) = sqrt( distsq );
+								all_positions( row_index, 0 ) = sqrt( distsq );
 								//all_positions(row_index, 1) = im(0);
 								//all_positions(row_index, 2) = im(1);
 								//all_positions(row_index, 3) = im(2);
-								all_positions(row_index, 1) = imx;
-								all_positions(row_index, 2) = imy;
-								all_positions(row_index, 3) = imz;
+								all_positions( row_index, 1 ) = imx;
+								all_positions( row_index, 2 ) = imy;
+								all_positions( row_index, 3 ) = imz;
 								all_indices[row_index] = j;
 								counter++;
 							}
@@ -216,7 +218,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		// Store relative positions.
 		n_neighbors = cumulative_neighbor_count[noa];
-		relative_positions = CPKMatrixD::Zero(n_neighbors, 4);
+		relative_positions = CPKMatrixD::Zero( n_neighbors, 4 );
 
 		//structure_indices = Eigen::VectorXi::Zero(n_neighbors);
 		//neighbor_species = Eigen::VectorXi::Zero(n_neighbors);
@@ -233,7 +235,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				structure_indices[rel_index + j] = current_index;
 				neighbor_species[rel_index + j] = species[current_index];
 				for (int k = 0; k < 4; k++)
-					relative_positions(rel_index + j, k) = all_positions(all_index + j, k);
+					relative_positions( rel_index + j, k ) = all_positions( all_index + j, k );
 			}
 		}
 
@@ -241,11 +243,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		// Count the neighbors of each atom and compute the relative positions
 		// of all candidate neighbors.
-		const int sweep_unit = 1;
-		const int sweep_no = sweep_unit * sweep_unit * sweep_unit;
-		CPKMatrixD all_positions = CPKMatrixD::Zero(noa * noa * sweep_no, 4);
+		//const int sweep_unit = 1;
+		//const int sweep_no = sweep_unit * sweep_unit * sweep_unit;
+		//CPKMatrixD all_positions = CPKMatrixD::Zero(noa * noa * sweep_no, 4);
+		CPKMatrixD all_positions = CPKMatrixD::Zero( noa * noa, 4 );
 
-		std::vector<int> all_indices( noa * noa * sweep_no, 0 );
+		//std::vector<int> all_indices( noa * noa * sweep_no, 0 );
+		std::vector<int> all_indices( noa * noa, 0 );
 
 		const double cutoffsq = cutoff*cutoff;
 
@@ -254,7 +258,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < noa; i++) {
 
 			const CPKVector3 pos_atom = wrapped_positions[i];
-			const int i_index = i * noa * sweep_no;
+			//const int i_index = i * noa * sweep_no;
+			const int i_index = i * noa;
 			int counter = 0;
 
 			for (int j = 0; j < noa; j++) {
@@ -295,7 +300,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < noa; i++) {
 			const int n_neighbors = neighbor_count[i];
 			const int rel_index = cumulative_neighbor_count[i];
-			const int all_index = i * noa * sweep_no;
+			//const int all_index = i * noa * sweep_no;
+			const int all_index = i * noa;
 			for (int j = 0; j < n_neighbors; j++) {
 				const int current_index = all_indices[all_index + j];
 				structure_indices[rel_index + j] = current_index;

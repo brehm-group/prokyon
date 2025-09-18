@@ -53,6 +53,7 @@ const char *GetSourceVersion_pktool() {
 #include <stdio.h>
 #include "ml.h"
 #include "../flare/sparse_gp.h"
+#include "../flare/kernels/normalized_dot_product.h"
 #include <iostream>
 #include <string>
 
@@ -185,7 +186,10 @@ int main( int argc, char *argv[] ) {
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
 	std::vector<double> custom_cutoff_hyps, custom_radial_hyps;
-	int threads = -1;
+
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		int threads = -1;
+	#endif
 
 
 	t0 = PKGetTime();
@@ -587,7 +591,7 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Validation frames:      %d\n", TEST );
 	pkprintf( "  Random shuffle:         %d\n", shuffle?1:0 );
 	pkprintf( "  Mode:                   %d\n", mode );
-	pkprintf( "  Restart:                %s\n", (restart.length()!=0)?restart.c_str():"off" );
+	pkprintf( "  Restart:                %s\n", (restart.length()!=0)?restart.c_str():"OFF" );
 #if defined(PK_USE_OMP) && defined(_OPENMP)
 	if (threads <= 0)
 		pkprintf( "  Threads:                %d (auto)\n", threads );
@@ -1001,6 +1005,10 @@ int main( int argc, char *argv[] ) {
 	PK_TIMER_STOP_1( ALL );
 
 	PK_Timer_Report();
+
+	#if defined(PK_FLARE_LOWMEM) && defined(LOWMEM_MATRIX)
+		pkprintf( "\nLargest LOWMEM_MATRIX local storage was %s.\n\n", FormatBytes( g_iLowMemMaxLocal*8.0 ).c_str() );
+	#endif
 
 	pkprintf( "\nProgram was running for %.3f seconds.\n\n", PKGetTime() - t0 );
 

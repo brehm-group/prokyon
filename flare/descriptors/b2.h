@@ -80,7 +80,7 @@ void single_bond_multiple_cutoffs(
 	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_function,
 	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
 	int nos, int N, int lmax, const std::vector<double> & radial_hyps,
-	const std::vector<double> & cutoff_hyps, const Structure & structure,
+	const std::vector<double> & cutoff_hyps, /*const*/ Structure & structure,
 	const CPKMatrixD & cutoffs
 );
 

@@ -500,6 +500,20 @@ inline double pow5( double x ) { return (x*x*x)*(x*x); }
 
 inline int    pow2n( int   n ) { return 1<<n; }
 
+
+// See  https://stackoverflow.com/a/47990
+
+inline void bit_set_inplace( unsigned int & number, int n ) {
+	number |= ((unsigned int)1 << n);
+}
+
+
+inline bool bit_check( unsigned int number, int n ) {
+	return (number >> n) & (unsigned int)1;
+}
+
+
+
 int strcmp_nocase( const char *s1, const char *s2 );
 int strcmp_nocase( const char *s1, const char *s2, unsigned long n );
 int strcmp_nocase_len2( const char *s1, const char *s2 );

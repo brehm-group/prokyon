@@ -11,6 +11,11 @@ class DescriptorValues;
 class ClusterDescriptor;
 
 
+#if defined(PK_FLARE_LOWMEM) && defined(LOWMEM_MATRIX)
+	extern int g_iLowMemMaxLocal;
+#endif
+
+
 
 class NormalizedDotProduct : public Kernel {
 public:

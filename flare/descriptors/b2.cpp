@@ -362,7 +362,7 @@ void single_bond_multiple_cutoffs(
 		std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_function,
 		std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
 		int nos, int N, int lmax, const std::vector<double> & radial_hyps,
-		const std::vector<double> & cutoff_hyps, const Structure & structure,
+		const std::vector<double> & cutoff_hyps, /*const*/ Structure & structure,
 		const CPKMatrixD & cutoffs
 	) {
 
@@ -377,6 +377,10 @@ void single_bond_multiple_cutoffs(
 
 	//Eigen::VectorXi store_neighbors = Eigen::VectorXi::Zero(n_neighbors);
 	std::vector<int> store_neighbors( n_neighbors, 0 );
+
+	#ifdef PK_STORE_CLUSTERS
+		structure.m_iaaaClusters.push_back( std::vector<std::vector<int> >() );
+	#endif
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
@@ -453,6 +457,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		std::vector<double> hy = std::vector<double>( number_of_harmonics, 0 );
 		std::vector<double> hz = std::vector<double>( number_of_harmonics, 0 );
 
+		#ifdef PK_STORE_CLUSTERS
+			structure.m_iaaaClusters.back().push_back( std::vector<int>() );
+			structure.m_iaaaClusters.back().back().push_back( i );
+		#endif
+
 		int descriptor_counter;
 
 		for (int j = 0; j < i_neighbors; j++) {
@@ -464,6 +473,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			if (r > rcut)
 				continue; // Skip if outside cutoff.
+
+			#ifdef PK_STORE_CLUSTERS
+				structure.m_iaaaClusters.back().back().push_back( structure.structure_indices[ neigh_index ] );
+			#endif
 
 			const double x = structure.relative_positions( neigh_index, 1 );
 			const double y = structure.relative_positions( neigh_index, 2 );
@@ -496,23 +509,24 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				for (int angular_counter = 0; angular_counter < number_of_harmonics; angular_counter++) {
 
-						// Compute single bond value.
-						const double h_val = h[angular_counter];
-						const double bond = g_val * h_val;
+					// Compute single bond value.
+					const double h_val = h[angular_counter];
+					const double bond = g_val * h_val;
 
-						// Calculate derivatives with the product rule.
-						const double bond_x = gx_val * h_val + g_val * hx[angular_counter];
-						const double bond_y = gy_val * h_val + g_val * hy[angular_counter];
-						const double bond_z = gz_val * h_val + g_val * hz[angular_counter];
+					// Calculate derivatives with the product rule.
+					const double bond_x = gx_val * h_val + g_val * hx[angular_counter];
+					const double bond_y = gy_val * h_val + g_val * hy[angular_counter];
+					const double bond_z = gz_val * h_val + g_val * hz[angular_counter];
 
-						// Update single bond arrays.
-						single_bond_vals(i, descriptor_counter) += bond;
+					// Update single bond arrays.
+					single_bond_vals( i, descriptor_counter ) += bond;
 
-						force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
-						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
-						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
-						descriptor_counter++;
-					}
+					force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
+					force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
+					force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
+
+					descriptor_counter++;
+				}
 			}
 
 			neighbor_index++;
@@ -557,7 +571,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int j = 0; j < i_neighbors; j++) {
 			const int current_count = neighbor_count[i];
 			const int neigh_index = rel_index + j;
-			const double r = structure.relative_positions(neigh_index, 0);
+			const double r = structure.relative_positions( neigh_index, 0 );
 			// Check that atom is within descriptor cutoff.
 			if (r <= rcut) {
 				const int struc_index = structure.structure_indices[neigh_index];
@@ -593,9 +607,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	const int no_bond_vals = N * number_of_harmonics;
 	const int single_bond_size = no_bond_vals * nos;
 
-	single_bond_vals = CPKMatrixD::Zero(n_atoms, single_bond_size);
-	force_dervs = CPKMatrixD::Zero(bond_neighbors * 3, single_bond_size);
-	neighbor_coordinates = CPKMatrixD::Zero(bond_neighbors, 3);
+	single_bond_vals = CPKMatrixD::Zero( n_atoms, single_bond_size );
+	force_dervs = CPKMatrixD::Zero( bond_neighbors * 3, single_bond_size );
+	neighbor_coordinates = CPKMatrixD::Zero( bond_neighbors, 3 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
@@ -605,15 +619,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		int neighbor_index = cumulative_neighbor_count[i];
 
 		// Initialize radial and spherical harmonic vectors.
-		std::vector<double> g = std::vector<double>(N, 0);
-		std::vector<double> gx = std::vector<double>(N, 0);
-		std::vector<double> gy = std::vector<double>(N, 0);
-		std::vector<double> gz = std::vector<double>(N, 0);
+		std::vector<double> g  = std::vector<double>( N, 0 );
+		std::vector<double> gx = std::vector<double>( N, 0 );
+		std::vector<double> gy = std::vector<double>( N, 0 );
+		std::vector<double> gz = std::vector<double>( N, 0 );
 
-		std::vector<double> h = std::vector<double>(number_of_harmonics, 0);
-		std::vector<double> hx = std::vector<double>(number_of_harmonics, 0);
-		std::vector<double> hy = std::vector<double>(number_of_harmonics, 0);
-		std::vector<double> hz = std::vector<double>(number_of_harmonics, 0);
+		std::vector<double> h  = std::vector<double>( number_of_harmonics, 0 );
+		std::vector<double> hx = std::vector<double>( number_of_harmonics, 0 );
+		std::vector<double> hy = std::vector<double>( number_of_harmonics, 0 );
+		std::vector<double> hz = std::vector<double>( number_of_harmonics, 0 );
 
 		//double x, y, z, r, bond, bond_x, bond_y, bond_z, g_val, gx_val, gy_val, gz_val, h_val;
 		//int /*s, neigh_index,*/ descriptor_counter;
@@ -622,20 +636,20 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int j = 0; j < i_neighbors; j++) {
 
 			const int neigh_index = rel_index + j;
-			const double r = structure.relative_positions(neigh_index, 0);
+			const double r = structure.relative_positions( neigh_index, 0 );
 
 			if (r > rcut)
 				continue; // Skip if outside cutoff.
 
-			const double x = structure.relative_positions(neigh_index, 1);
-			const double y = structure.relative_positions(neigh_index, 2);
-			const double z = structure.relative_positions(neigh_index, 3);
+			const double x = structure.relative_positions( neigh_index, 1 );
+			const double y = structure.relative_positions( neigh_index, 2 );
+			const double z = structure.relative_positions( neigh_index, 3 );
 			const int s = structure.neighbor_species[neigh_index];
 
 			// Store neighbor coordinates.
-			neighbor_coordinates(neighbor_index, 0) = x;
-			neighbor_coordinates(neighbor_index, 1) = y;
-			neighbor_coordinates(neighbor_index, 2) = z;
+			neighbor_coordinates( neighbor_index, 0 ) = x;
+			neighbor_coordinates( neighbor_index, 1 ) = y;
+			neighbor_coordinates( neighbor_index, 2 ) = z;
 
 			// Compute radial basis values and spherical harmonics.
 			calculate_radial( g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r, rcut, N, radial_hyps, cutoff_hyps );

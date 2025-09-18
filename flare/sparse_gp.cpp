@@ -244,7 +244,7 @@ void SparseGP::add_uncertain_environments(
 		PKABORT;
 	}
 
-	m_iaEnvsAdded = std::vector<int>( structure.noa, 0 );
+	m_iaEnvsAdded = std::vector<unsigned int>( structure.noa, 0 );
 
 	initialize_sparse_descriptors( structure );
 
@@ -299,7 +299,8 @@ void SparseGP::add_uncertain_environments(
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[i].atom_indices[j][val];
 					added_indices.push_back( atom_index );
-					m_iaEnvsAdded[ atom_index ]++;
+					//m_iaEnvsAdded[ atom_index ]++;
+					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
 				}
 			}
@@ -322,7 +323,7 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 		PKABORT;
 	}
 
-	m_iaEnvsAdded = std::vector<int>( structure.noa, 0 );
+	m_iaEnvsAdded = std::vector<unsigned int>( structure.noa, 0 );
 
 	initialize_sparse_descriptors( structure );
 
@@ -370,7 +371,8 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[i].atom_indices[j][val];
 					added_indices.push_back( atom_index );
-					m_iaEnvsAdded[ atom_index ]++;
+					//m_iaEnvsAdded[ atom_index ]++;
+					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
 				}
 			}
@@ -388,7 +390,7 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 
 	PK_TIMER_START_2( FLARE_add_random_envs );
 
-	m_iaEnvsAdded = std::vector<int>( structure.noa, 0 );
+	m_iaEnvsAdded = std::vector<unsigned int>( structure.noa, 0 );
 
 	initialize_sparse_descriptors( structure );
 
@@ -436,7 +438,8 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[i].atom_indices[j][val];
 					added_indices.push_back( atom_index );
-					m_iaEnvsAdded[ atom_index ]++;
+					//m_iaEnvsAdded[ atom_index ]++;
+					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
 				}
 			}
@@ -454,7 +457,15 @@ void SparseGP::add_all_environments( const Structure & structure ) {
 
 	PK_TIMER_START_2( FLARE_add_all_envs );
 
-	m_iaEnvsAdded = std::vector<int>( structure.noa, 1 );
+	unsigned int ti = 0;
+
+	//pkprintf( "$$ %d\n", n_kernels );
+	for (int i=0;i<n_kernels;i++) {
+		bit_set_inplace( ti, i+1 );
+		//pkprintf( "$$ i=%d, res=%d, AA=%d %d %d %d\n", i, ti, ti | 2u, ti | (1u << 1), 0u | (1u << 1), (1u << 1) );
+	}
+
+	m_iaEnvsAdded = std::vector<unsigned int>( structure.noa, ti );
 
 	initialize_sparse_descriptors( structure );
 

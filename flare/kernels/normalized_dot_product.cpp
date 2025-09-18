@@ -31,7 +31,6 @@
 
 
 
-
 NormalizedDotProduct::NormalizedDotProduct() {
 }
 
@@ -977,6 +976,14 @@ void NormalizedDotProduct::write_info( std::ofstream & coeff_file ) {
 #ifdef PK_FLARE_LOWMEM
 
 
+
+#ifdef LOWMEM_MATRIX
+	int g_iLowMemMaxLocal = 0;
+#endif
+
+
+
+
 CPKMatrixD NormalizedDotProduct::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
 		const Structure & str, const int species
@@ -995,61 +1002,130 @@ CPKMatrixD NormalizedDotProduct::compute_force_dot(
 	//const int n_bond = n_radial * n_harmonics;
 	//int col_counter = 0;
 
-	CPKMatrixD force_dot = CPKMatrixD::Zero( env_descriptors.GetRows(), n_neighbors*3 );
+
+	#ifndef LOWMEM_MATRIX
+
+		// Hossam's original LOWMEM implementation
+
+		CPKMatrixD force_dot = CPKMatrixD::Zero( env_descriptors.GetRows(), n_neighbors*3 );
+
+		//pkprintf( "@ compute_force_dot()\n" );
+		//pkprintf( "@ env_descriptors = ( %d | %d )\n", env_descriptors.GetRows(), env_descriptors.GetCols() );
+		//pkprintf( "@ force_dot = ( %d | %d )\n", force_dot.GetRows(), force_dot.GetCols() );
+		//pkprintf( "@ n_d = %d\n", n_d );
 
 PK_PRAGMA_OMP( "omp parallel for" )
-	for (int atom = 0; atom < n_atoms; atom++) {
+		for (int atom = 0; atom < n_atoms; atom++) {
 
-		if (species != str.species[atom])
-			continue;
+			if (species != str.species[atom])
+				continue;
 
-		int col_counter = 0;
+			int col_counter = 0;
 
-		for (int atom_i=0; atom_i < atom; atom_i++)
-			if (str.species[atom_i] == species)
-				col_counter += str.neighbor_count[atom_i]*3;
+			for (int atom_i=0; atom_i < atom; atom_i++)
+				if (str.species[atom_i] == species)
+					col_counter += str.neighbor_count[atom_i]*3;
 
-		const int force_start = str.cumulative_neighbor_count[atom]*3;
+			const int force_start = str.cumulative_neighbor_count[atom]*3;
 
-		for (int n = 0; n < str.neighbor_count[atom]; n++) {
+			for (int n = 0; n < str.neighbor_count[atom]; n++) {
 
-			for (int comp = 0; comp < 3; comp++) {
+				for (int comp = 0; comp < 3; comp++) {
 
-				const int ind = force_start + n * 3 + comp;  // row of force_dervs
-				int counter = 0;  // descriptor, column of force_dervs
-				CPKVectorD descriptor_force_dervs_row = CPKVectorD::Zero( n_d );
+					const int ind = force_start + n * 3 + comp;  // row of force_dervs
+					int counter = 0;  // descriptor, column of force_dervs
+					CPKVectorD descriptor_force_dervs_row = CPKVectorD::Zero( n_d );
 
-				// References to equations from Drautz PRB 99 014104 2019
-				for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42, giving n_d ~ n_radial**2 * lmax+1
-					for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
-						for (int l = 0; l < (lmax + 1); l++) {
-							for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
-								const int n1_l = n1 * n_harmonics + (l * l + m);
-								const int n2_l = n2 * n_harmonics + (l * l + m);
-								descriptor_force_dervs_row(counter) += desc.single_bond_vals(atom, n1_l) * desc.single_bond_force_dervs(ind, n2_l) + desc.single_bond_force_dervs(ind, n1_l) * desc.single_bond_vals(atom, n2_l);
-							} // descriptor
-							counter++;
-						} // l
-					} // n2
-				} // n1
+					// References to equations from Drautz PRB 99 014104 2019
+					for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42, giving n_d ~ n_radial**2 * lmax+1
+						for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
+							for (int l = 0; l < (lmax + 1); l++) {
+								for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
+									const int n1_l = n1 * n_harmonics + (l * l + m);
+									const int n2_l = n2 * n_harmonics + (l * l + m);
+									descriptor_force_dervs_row(counter) += desc.single_bond_vals(atom, n1_l) * desc.single_bond_force_dervs(ind, n2_l) + desc.single_bond_force_dervs(ind, n1_l) * desc.single_bond_vals(atom, n2_l);
+								} // descriptor
+								counter++;
+							} // l
+						} // n2
+					} // n1
 
-				//assert(counter == n_d);
+					//assert(counter == n_d);
 
-				//force_dot.block(0,col_counter,force_dot.rows(),1) = env_descriptors * descriptor_force_dervs_row;
-				//col_counter++;
+					//force_dot.block(0,col_counter,force_dot.rows(),1) = env_descriptors * descriptor_force_dervs_row;
+					//col_counter++;
 
-				//force_dot.block(0,col_counter + n*3 + comp,force_dot.rows(),1) = env_descriptors * descriptor_force_dervs_row;
-				force_dot.AssignColumn( PK_MatVecMul( env_descriptors, descriptor_force_dervs_row ), col_counter + n*3 + comp );
+					//force_dot.block(0,col_counter + n*3 + comp,force_dot.rows(),1) = env_descriptors * descriptor_force_dervs_row;
+					force_dot.AssignColumn( PK_MatVecMul( env_descriptors, descriptor_force_dervs_row ), col_counter + n*3 + comp );
 
-			} // force component
+				} // force component
 
-		} // neighbor
+			} // neighbor
 
-	} // atom
+		} // atom
 
-	PK_TIMER_STOP_2( FLARE_KERNEL_NDP_comp_force_dot );
+		PK_TIMER_STOP_2( FLARE_KERNEL_NDP_comp_force_dot );
 
-	return force_dot;
+		return force_dot;
+
+	#else // LOWMEM_MATRIX *********************************************************************************************************
+
+		// MB 18.09.2025: Replace many Matrix-Vector products by one Matrix-Matrix product.
+		// Faster, but slightly more (local) memory usage.
+
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
+
+		if (n_d*n_neighbors*3 > g_iLowMemMaxLocal)
+			g_iLowMemMaxLocal = n_d*n_neighbors*3;
+
+PK_PRAGMA_OMP( "omp parallel for" )
+		for (int atom = 0; atom < n_atoms; atom++) {
+
+			if (species != str.species[atom])
+				continue;
+
+			int col_counter = 0;
+
+			for (int atom_i=0; atom_i < atom; atom_i++)
+				if (str.species[atom_i] == species)
+					col_counter += str.neighbor_count[atom_i]*3;
+
+			const int force_start = str.cumulative_neighbor_count[atom]*3;
+
+			for (int n = 0; n < str.neighbor_count[atom]; n++) {
+
+				for (int comp = 0; comp < 3; comp++) {
+
+					const int ind = force_start + n * 3 + comp;  // row of force_dervs
+					int counter = 0;  // descriptor, column of force_dervs
+
+					// References to equations from Drautz PRB 99 014104 2019
+					for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42, giving n_d ~ n_radial**2 * lmax+1
+						for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
+							for (int l = 0; l < (lmax + 1); l++) {
+								for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
+									const int n1_l = n1 * n_harmonics + (l * l + m);
+									const int n2_l = n2 * n_harmonics + (l * l + m);
+									descriptor_force_dervs( counter, col_counter + n*3 + comp ) += desc.single_bond_vals(atom, n1_l) * desc.single_bond_force_dervs(ind, n2_l) + desc.single_bond_force_dervs(ind, n1_l) * desc.single_bond_vals(atom, n2_l);
+								} // descriptor
+								counter++;
+							} // l
+						} // n2
+					} // n1
+
+				} // force component
+
+			} // neighbor
+
+		} // atom
+
+		const CPKMatrixD force_dot = PK_MatMatMul( env_descriptors, descriptor_force_dervs );
+
+		PK_TIMER_STOP_2( FLARE_KERNEL_NDP_comp_force_dot );
+
+		return force_dot;
+
+	#endif
 }
 
 
