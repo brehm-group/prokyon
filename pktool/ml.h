@@ -42,6 +42,8 @@ public:
 
 	void CalcForceDeviation( double & mae, double & rmse, double & max );
 
+	void WritePDB( const char *s );
+
 	void FreeData();
 
 

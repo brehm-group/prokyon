@@ -927,6 +927,8 @@ int main( int argc, char *argv[] ) {
 				dft = true;
 			}
 
+			training[z]->WritePDB( "local_unc.pdb" );
+
 			if (dft) {
 
 				t = PKGetTime();
