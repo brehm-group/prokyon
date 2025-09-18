@@ -26,19 +26,19 @@ public:
 	B1();
 
 	B1(
-		const std::string &radial_basis, const std::string &cutoff_function,
-		const std::vector<double> &radial_hyps,
-		const std::vector<double> &cutoff_hyps,
-		const std::vector<int> &descriptor_settings
+		const std::string & radial_basis, const std::string & cutoff_function,
+		const std::vector<double> & radial_hyps,
+		const std::vector<double> & cutoff_hyps,
+		const std::vector<int> & descriptor_settings
 	);
 
 
 	B1(
-		const std::string &radial_basis, const std::string &cutoff_function,
-		const std::vector<double> &radial_hyps,
-		const std::vector<double> &cutoff_hyps,
-		const std::vector<int> &descriptor_settings,
-		const CPKMatrixD &cutoffs
+		const std::string & radial_basis, const std::string & cutoff_function,
+		const std::vector<double> & radial_hyps,
+		const std::vector<double> & cutoff_hyps,
+		const std::vector<int> & descriptor_settings,
+		const CPKMatrixD & cutoffs
 	);
 
 	DescriptorValues compute_struc( Structure & structure );
@@ -56,8 +56,7 @@ void compute_b1(
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
-	int nos, int N, 
-	int lmax
+	int nos, int N, int lmax
 );
 
 

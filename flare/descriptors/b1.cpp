@@ -206,11 +206,11 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 
 #ifndef PK_FLARE_LOWMEM
 		//desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) = B1_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
-		desc.descriptor_force_dervs[s].AssignBlock( B1_force_dervs, n_neigh * 3, cum_neigh * 3, 0, n_d, n_count * 3, 0 );
+		desc.descriptor_force_dervs[s].AssignBlock( B1_force_dervs, n_neigh * 3, n_d, cum_neigh * 3, 0, n_count * 3, 0 );
 #endif
 
 		//desc.neighbor_coordinates[s].block(n_count, 0, n_neigh, 3) = neighbor_coords.block(cum_neigh, 0, n_neigh, 3);
-		desc.neighbor_coordinates[s].AssignBlock( neighbor_coords, n_neigh, cum_neigh, 0, 3, n_count, 0 );
+		desc.neighbor_coordinates[s].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
 
 		desc.descriptor_norms[s](s_count) = B1_norms(i);
 

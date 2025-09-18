@@ -254,15 +254,20 @@ void SparseGP::add_uncertain_environments(
 	const std::vector<std::vector<int> > sorted_indices = sort_clusters_by_uncertainty( structure, variances );
 
 	//std::stable_sort(variances[0].begin(), variances[0].end(), std::greater<double>());
-	StableSortVector( variances[0], true );
 
 	std::vector<std::vector<int> > n_sorted_indices;
+
 	for (int i = 0; i < n_kernels; i++) {
+
+		StableSortVector( variances[i], true );
+
 		// Take the first N indices.
 		int n_curr = n_added[i];
 		if ((n_curr > (int)sorted_indices[i].size()) || (n_curr == 0))
 			n_curr = (int)sorted_indices[i].size();
+
 		std::vector<int> n_indices;
+
 		for (int j = 0; j < n_curr; j++) {
 			// only accept envs with variances > threshold
 			if (variances[i](j) < threshold)
@@ -299,7 +304,6 @@ void SparseGP::add_uncertain_environments(
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[i].atom_indices[j][val];
 					added_indices.push_back( atom_index );
-					//m_iaEnvsAdded[ atom_index ]++;
 					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
 				}
@@ -332,6 +336,7 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 	const std::vector<std::vector<int> > sorted_indices = sort_clusters_by_uncertainty( structure );
 
 	std::vector<std::vector<int> > n_sorted_indices;
+
 	for (int i = 0; i < n_kernels; i++) {
 		// Take the first N indices.
 		int n_curr = n_added[i];
@@ -363,7 +368,6 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 		std::vector<int> added_indices;
 		for (int k = 0; k < (int)n_sorted_indices[i].size(); k++) {
 			const int cluster_val = n_sorted_indices[i][k];
-			//int atom_index, val;
 			for (int j = 0; j < structure.descriptors[i].n_types; j++) {
 				const int ccount = structure.descriptors[i].cumulative_type_count[j];
 				const int ccount_p1 = structure.descriptors[i].cumulative_type_count[j + 1];
@@ -371,7 +375,6 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[i].atom_indices[j][val];
 					added_indices.push_back( atom_index );
-					//m_iaEnvsAdded[ atom_index ]++;
 					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
 				}
@@ -430,7 +433,6 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 		std::vector<int> added_indices;
 		for (int k = 0; k < (int)envs1[i].size(); k++) {
 			const int cluster_val = envs1[i][k];
-			//int atom_index, val;
 			for (int j = 0; j < structure.descriptors[i].n_types; j++) {
 				const int ccount = structure.descriptors[i].cumulative_type_count[j];
 				const int ccount_p1 = structure.descriptors[i].cumulative_type_count[j + 1];
@@ -438,7 +440,6 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[i].atom_indices[j][val];
 					added_indices.push_back( atom_index );
-					//m_iaEnvsAdded[ atom_index ]++;
 					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
 				}
@@ -459,11 +460,8 @@ void SparseGP::add_all_environments( const Structure & structure ) {
 
 	unsigned int ti = 0;
 
-	//pkprintf( "$$ %d\n", n_kernels );
-	for (int i=0;i<n_kernels;i++) {
+	for (int i=0;i<n_kernels;i++)
 		bit_set_inplace( ti, i+1 );
-		//pkprintf( "$$ i=%d, res=%d, AA=%d %d %d %d\n", i, ti, ti | 2u, ti | (1u << 1), 0u | (1u << 1), (1u << 1) );
-	}
 
 	m_iaEnvsAdded = std::vector<unsigned int>( structure.noa, ti );
 

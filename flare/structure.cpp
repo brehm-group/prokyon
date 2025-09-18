@@ -393,16 +393,16 @@ double Structure::get_single_sweep_cutoff() {
 	const double a_dot_c = vec1[0] * vec3[0] + vec1[1] * vec3[1] + vec1[2] * vec3[2];
 	const double b_dot_c = vec2[0] * vec3[0] + vec2[1] * vec3[1] + vec2[2] * vec3[2];
 
-	const double a = sqrt(vec1[0] * vec1[0] + vec1[1] * vec1[1] + vec1[2] * vec1[2]);
-	const double b = sqrt(vec2[0] * vec2[0] + vec2[1] * vec2[1] + vec2[2] * vec2[2]);
-	const double c = sqrt(vec3[0] * vec3[0] + vec3[1] * vec3[1] + vec3[2] * vec3[2]);
+	const double a = sqrt( vec1[0] * vec1[0] + vec1[1] * vec1[1] + vec1[2] * vec1[2] );
+	const double b = sqrt( vec2[0] * vec2[0] + vec2[1] * vec2[1] + vec2[2] * vec2[2] );
+	const double c = sqrt( vec3[0] * vec3[0] + vec3[1] * vec3[1] + vec3[2] * vec3[2] );
 
-	max_candidates[0] = a * sqrt(1 - pow(a_dot_b / (a * b), 2));
-	max_candidates[1] = b * sqrt(1 - pow(a_dot_b / (a * b), 2));
-	max_candidates[2] = a * sqrt(1 - pow(a_dot_c / (a * c), 2));
-	max_candidates[3] = c * sqrt(1 - pow(a_dot_c / (a * c), 2));
-	max_candidates[4] = b * sqrt(1 - pow(b_dot_c / (b * c), 2));
-	max_candidates[5] = c * sqrt(1 - pow(b_dot_c / (b * c), 2));
+	max_candidates[0] = a * sqrt( 1.0 - pow( a_dot_b / (a * b), 2 ) );
+	max_candidates[1] = b * sqrt( 1.0 - pow( a_dot_b / (a * b), 2 ) );
+	max_candidates[2] = a * sqrt( 1.0 - pow( a_dot_c / (a * c), 2 ) );
+	max_candidates[3] = c * sqrt( 1.0 - pow( a_dot_c / (a * c), 2 ) );
+	max_candidates[4] = b * sqrt( 1.0 - pow( b_dot_c / (b * c), 2 ) );
+	max_candidates[5] = c * sqrt( 1.0 - pow( b_dot_c / (b * c), 2 ) );
 
 	double single_sweep_cutoff = max_candidates[0];
 

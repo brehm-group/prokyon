@@ -28,6 +28,10 @@ bool SkipXYZ( FILE *f );
 
 
 
+#define FLARE_KERNEL_NORMALIZED_DOT_PRODUCT 1
+
+
+
 class CSnapshot {
 public:
 
@@ -95,6 +99,8 @@ public:
 
 	void SetCell_Cubic( double f );
 
+	CPKVector3 WrapVector( CPKVector3 v );
+
 
 	std::vector<CSnapshot*> m_oaSnapshots;
 
@@ -105,6 +111,7 @@ public:
 
 	//CPKMatrixD m_mCell;
 	CPKMatrix3 m_mCell;
+	CPKMatrix3 m_mCellInverse;
 
 	bool m_bPeriodic;
 
@@ -128,9 +135,10 @@ public:
 	~CMLModel();
 
 
-	void SetKernel( int power, double sigma) {
-		m_iKernelPower = power;
-		m_fKernelSigma = sigma;
+	void AddKernel( int id, double sigma, double power ) {
+		m_oaKernelList.push_back( std::pair<int,std::vector<double> >( id, std::vector<double>() ) );
+		m_oaKernelList.back().second.push_back( sigma );
+		m_oaKernelList.back().second.push_back( power );
 	}
 
 
@@ -141,7 +149,13 @@ public:
 	}
 
 
+	void AddDescriptor_B1( double cutoff, int n_rad );
+
 	void AddDescriptor_B2( double cutoff, int n_rad, int l_max );
+
+	void AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max );
+
+	void AddDescriptor_B3( double cutoff, int n_rad, int l_max );
 
 	void AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std::string custom_cut, std::vector<double> custom_cut_hyps, std::string custom_rad, std::vector<double> custom_rad_hyps );
 
@@ -155,7 +169,7 @@ public:
 
 	int GetNumEnvironments() const;
 
-	void GetNumEnvironmentsBySpecies( std::vector<int> & res ) const;
+	void GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel=-1 ) const;
 
 	void WriteRestartData( const CSnapshot *snap );
 
@@ -177,13 +191,14 @@ public:
 	//std::vector<std::pair<CSnapshot*,Structure*> > m_oaTrainingStructures;
 	std::vector<CSnapshot*> m_oaTrainingStructures;
 
-	int m_iKernelPower;
-
-	double m_fKernelSigma;
+	//int m_iKernelPower;
+	//double m_fKernelSigma;
 
 	double m_fNoiseEnergy;
 	double m_fNoiseForce;
 	double m_fNoiseStress;
+
+	std::vector<std::pair<int,std::vector<double> > > m_oaKernelList;
 };
 
 

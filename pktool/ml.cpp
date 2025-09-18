@@ -50,7 +50,10 @@ const char *GetSourceVersion_ml() {
 #include "ml.h"
 #include "../pk_timing.h"
 
+#include "../flare/descriptors/b1.h"
 #include "../flare/descriptors/b2.h"
+#include "../flare/descriptors/b2_simple.h"
+#include "../flare/descriptors/b3.h"
 #include "../flare/kernels/normalized_dot_product.h"
 #include "../flare/sparse_gp.h"
 
@@ -580,6 +583,9 @@ void CSystem::SetCell_Cubic( double f ) {
 	m_mCell(2,0) = 0.0;
 	m_mCell(2,1) = 0.0;
 	m_mCell(2,2) = f;
+
+	m_mCellInverse = m_mCell;
+	m_mCellInverse.Invert();
 }
 
 
@@ -588,6 +594,66 @@ CSystem::~CSystem() {
 
 	for (int i=0;i<(int)m_oaSnapshots.size();i++)
 		delete m_oaSnapshots[i];
+}
+
+
+
+static int PeriodicImage1D( double val, double mi, double ma ) {
+
+	return (int)floor( (val-mi) / (ma-mi) );
+}
+
+
+
+CPKVector3 CSystem::WrapVector( CPKVector3 v ) {
+
+	if (m_bPeriodic) {
+
+		int n;
+		CPKVector3 coord = m_mCellInverse * v;
+
+		n = PeriodicImage1D( coord[0], -0.5, 0.5 );
+		if (n != 0)
+			coord[0] -= n;
+
+		n = PeriodicImage1D( coord[1], -0.5, 0.5 );
+		if (n != 0)
+			coord[1] -= n;
+
+		n = PeriodicImage1D( coord[2], -0.5, 0.5 );
+		if (n != 0)
+			coord[2] -= n;
+
+		return m_mCell * coord;
+
+	} else
+		return v;
+}
+
+
+
+void CMLModel::AddDescriptor_B1( double cutoff, int n_rad ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+
+	m_oaDescriptors.push_back( new B1(
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
 }
 
 
@@ -609,6 +675,60 @@ void CMLModel::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B2(
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
+}
+
+
+
+void CMLModel::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_oaDescriptors.push_back( new B2_Simple(
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
+}
+
+
+
+void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_oaDescriptors.push_back( new B3(
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -666,8 +786,23 @@ void CMLModel::Initialize() {
 
 	int z;
 
-	for (z=0;z<(int)m_oaDescriptors.size();z++)
-		m_oaKernels.push_back( new NormalizedDotProduct( m_fKernelSigma, m_iKernelPower ) );
+	if (m_oaDescriptors.size() != m_oaKernelList.size()) {
+		pkprintf_err( "\nCMLModel::Initialize(): Error: Number of descriptors (" PK_PF_ST ") does not match number of kernels (" PK_PF_ST ").\n\n",
+			m_oaDescriptors.size(), m_oaKernelList.size() );
+		PKABORT;
+	}
+
+	for (z=0;z<(int)m_oaKernelList.size();z++) {
+		switch( m_oaKernelList[z].first ) {
+			case FLARE_KERNEL_NORMALIZED_DOT_PRODUCT:
+				m_oaKernels.push_back( new NormalizedDotProduct( m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
+				break;
+			default:
+				pkprintf_err( "\nCMLModel::Initialize(): Error: Unknown kernel type: %d.\n\n",
+					m_oaKernelList[z].first );
+				PKABORT;
+		}
+	}
 
 	m_pSGPModel = new SparseGP(
 		m_oaKernels,
@@ -736,7 +871,7 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s ) {
 	PK_TIMER_START_1( FLARE_ML_ExportClusters );
 
 	FILE *a;
-	int z, ti, ti2;
+	int z, z0, ti, ti2;
 	const Structure *str;
 
 
@@ -748,34 +883,42 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s ) {
 
 	a = fopen( s, "a+b" );
 
-	ti = 0;
-	for (z=0;z<(int)str->m_iaaaClusters[0].size();z++)
-		if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][0] ] > 1)
-			ti++;
+	for (z0=0;z0<(int)str->m_iaaaClusters.size();z0++) {
 
-	ti2 = 0;
-	for (z=0;z<(int)str->m_iaaaClusters[0].size();z++) {
+		ti = 0;
+		for (z=0;z<(int)str->m_iaaaClusters[z0].size();z++)
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[z0][z][0] ] > 1)
+				ti++;
 
-		if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][0] ] < 2)
-			continue;
+		ti2 = 0;
+		for (z=0;z<(int)str->m_iaaaClusters[z0].size();z++) {
 
-		fprintf( a, "%d\n", (int)str->m_iaaaClusters[0][z].size() );
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[z0][z][0] ] < 2)
+				continue;
 
-		fprintf( a, "# Frame %d, Cluster %d / %d, Central atom %s, ID %d, Forces in CP2k units\n", snap->m_iID+1, ti2+1, ti,
-			m_pSystem->m_saLabels[ str->m_iaaaClusters[0][z][0] ].c_str(), str->m_iaaaClusters[0][z][0]+1 );
+			fprintf( a, "%d\n", (int)str->m_iaaaClusters[z0][z].size() );
 
-		for (int z2=0;z2<(int)str->m_iaaaClusters[0][z].size();z2++)
-			fprintf( a, "%2s  %13.9f  %13.9f  %13.9f  %12.9f  %12.9f  %12.9f\n",
-				m_pSystem->m_saLabels[ str->m_iaaaClusters[0][z][z2] ].c_str(),
-				snap->m_vaPositions[ str->m_iaaaClusters[0][z][z2] ][0] - snap->m_vaPositions[ str->m_iaaaClusters[0][z][0] ][0],
-				snap->m_vaPositions[ str->m_iaaaClusters[0][z][z2] ][1] - snap->m_vaPositions[ str->m_iaaaClusters[0][z][0] ][1],
-				snap->m_vaPositions[ str->m_iaaaClusters[0][z][z2] ][2] - snap->m_vaPositions[ str->m_iaaaClusters[0][z][0] ][2],
-				snap->m_vaDFTForces[ str->m_iaaaClusters[0][z][z2] ][0] / m_pSystem->m_fForceUnit,
-				snap->m_vaDFTForces[ str->m_iaaaClusters[0][z][z2] ][1] / m_pSystem->m_fForceUnit,
-				snap->m_vaDFTForces[ str->m_iaaaClusters[0][z][z2] ][2] / m_pSystem->m_fForceUnit
+			fprintf( a, "# Frame %d, Kernel %d / " PK_PF_ST ", Cluster %d / %d, Central atom %s, ID %d, Forces in CP2k units\n",
+				snap->m_iID+1,
+				z0+1, str->m_iaaaClusters.size(),
+				ti2+1, ti,
+				m_pSystem->m_saLabels[ str->m_iaaaClusters[z0][z][0] ].c_str(),
+				str->m_iaaaClusters[z0][z][0]+1
 			);
 
-		ti2++;
+			for (int z2=0;z2<(int)str->m_iaaaClusters[z0][z].size();z2++) {
+				const CPKVector3 tv = m_pSystem->WrapVector( snap->m_vaPositions[ str->m_iaaaClusters[z0][z][z2] ] - snap->m_vaPositions[ str->m_iaaaClusters[z0][z][0] ] );
+				fprintf( a, "%2s  %13.9f  %13.9f  %13.9f  %12.9f  %12.9f  %12.9f\n",
+					m_pSystem->m_saLabels[ str->m_iaaaClusters[z0][z][z2] ].c_str(),
+					tv[0], tv[1], tv[2],
+					snap->m_vaDFTForces[ str->m_iaaaClusters[z0][z][z2] ][0] / m_pSystem->m_fForceUnit,
+					snap->m_vaDFTForces[ str->m_iaaaClusters[z0][z][z2] ][1] / m_pSystem->m_fForceUnit,
+					snap->m_vaDFTForces[ str->m_iaaaClusters[z0][z][z2] ][2] / m_pSystem->m_fForceUnit
+				);
+			}
+
+			ti2++;
+		}
 	}
 
 	fclose( a );
@@ -841,16 +984,18 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 		// Mark all atoms which are part of some cluster
 
-		for (z=0;z<(int)str->m_iaaaClusters[0].size();z++) {
-			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][0] ] < 2)
-				continue;
-			for (int z2=0;z2<(int)str->m_iaaaClusters[0][z].size();z2++)
-				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][z2] ] == 0)
-					snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][z2] ] = 1;
-		}
+		if (str->m_iaaaClusters.size() > 0) {
+			for (z=0;z<(int)str->m_iaaaClusters[0].size();z++) {
+				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][0] ] < 2)
+					continue;
+				for (int z2=0;z2<(int)str->m_iaaaClusters[0][z].size();z2++)
+					if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][z2] ] == 0)
+						snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][z2] ] = 1;
+			}
 
-		// Export clusters to Pseudo-XYZ file
-		ExportClusters( snap, "clusters.xyz" );
+			// Export clusters to Pseudo-XYZ file
+			ExportClusters( snap, "clusters.xyz" );
+		}
 
 	#endif
 
@@ -916,8 +1061,13 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 		snap->m_faLoc.resize( m_pSystem->m_iNOA );
 
 		// These seem to exist only once per atom (not per Cartesian direction), and it starts at index 0 (no total energy)...
-		for (z=0;z<m_pSystem->m_iNOA;z++)
-			snap->m_faLoc[z] = str->local_uncertainties[0](z);
+		for (z=0;z<m_pSystem->m_iNOA;z++) {
+			double tf = 0;
+			for (int z2=0;z2<(int)str->local_uncertainties.size();z2++)
+				if (str->local_uncertainties[z2](z) > tf)
+					tf = str->local_uncertainties[z2](z);
+			snap->m_faLoc[z] = tf;
+		}
 	}
 
 
@@ -980,7 +1130,7 @@ int CMLModel::GetNumEnvironments() const {
 
 
 
-void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res ) const {
+void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel ) const {
 
 	int z, z2, z3, idx;
 
@@ -988,10 +1138,19 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res ) const {
 	for (z=0;z<m_pSystem->m_iNSpecies;z++)
 		res[z] = 0;
 
-	for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
-		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[z].size();z2++) {
-			for (z3=0;z3<(int)m_pSGPModel->sparse_indices[z][z2].size();z3++) {
-				idx = m_pSGPModel->sparse_indices[z][z2][z3];
+	if (kernel == -1) {
+		for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
+			for (z2=0;z2<(int)m_pSGPModel->sparse_indices[z].size();z2++) {
+				for (z3=0;z3<(int)m_pSGPModel->sparse_indices[z][z2].size();z3++) {
+					idx = m_pSGPModel->sparse_indices[z][z2][z3];
+					res[ m_pSystem->m_iaType[idx] ]++;
+				}
+			}
+		}
+	} else {
+		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[kernel].size();z2++) {
+			for (z3=0;z3<(int)m_pSGPModel->sparse_indices[kernel][z2].size();z3++) {
+				idx = m_pSGPModel->sparse_indices[kernel][z2][z3];
 				res[ m_pSystem->m_iaType[idx] ]++;
 			}
 		}

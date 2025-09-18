@@ -706,19 +706,26 @@ int main( int argc, char *argv[] ) {
 
 	ml = new CMLModel( sys );
 
-	ml->SetKernel( kernel_pow, kernel_sig );
-
 	ml->SetNoise(
 		noise_e * sys->m_iNOA, // Energy noise (in kJ/mol, so about 5 meV/atom)
 		noise_f,               // Force noise (in kJ/mol/A, so about 5 meV/A)
 		0.059                  // Stress noise (in kJ/A^3, so about 0.1 GPa)
 	);
 
+	ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
+	//ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
 
 	if ((custom_cutoff.length() != 0) || (custom_radial.length() != 0))
 		ml->AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
 	else
 		ml->AddDescriptor_B2( cutoff, nbas_rad, nbas_ang );
+
+	//ml->AddDescriptor_B2( 3.0, nbas_rad, nbas_ang );
+	//ml->AddDescriptor_B2( 7.0, 24, 0 );
+	//ml->AddDescriptor_B1( 7.0, 24 );
+	//ml->AddDescriptor_B1( 3.7, nbas_rad );
+	//ml->AddDescriptor_B2_Simple( cutoff, nbas_rad, nbas_ang );
+	//ml->AddDescriptor_B3( cutoff, nbas_rad, nbas_ang );
 
 	ml->Initialize();
 
@@ -960,14 +967,20 @@ int main( int argc, char *argv[] ) {
 
 				/*******************************************************/
 
-				ml->GetNumEnvironmentsBySpecies( iaenvs );
-
 				pkprintf( "    " );
 
-				for (z2=0;z2<ml->m_pSystem->m_iNSpecies;z2++) {
-					if (z2 != 0)
-						pkprintf( ", " );
-					pkprintf( "%s%5d", ml->m_pSystem->m_saTypes[z2].c_str(), iaenvs[z2] );
+				for (z2=0;z2<(int)ml->m_oaKernels.size();z2++) {
+
+					ml->GetNumEnvironmentsBySpecies( iaenvs, z2 );
+
+					if (z2 > 0)
+						pkprintf( "  /  " );
+
+					for (z3=0;z3<ml->m_pSystem->m_iNSpecies;z3++) {
+						if (z3 != 0)
+							pkprintf( ", " );
+						pkprintf( "%s%5d", ml->m_pSystem->m_saTypes[z3].c_str(), iaenvs[z3] );
+					}
 				}
 
 				added++;
