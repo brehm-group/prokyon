@@ -320,9 +320,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								const int ind = force_start + n * 3 + comp;
 #ifdef PK_FLARE_LOWMEM
 								//For LOWMEM we only fleetingly store the block required to compute the force_dot vector
-								force_dervs_block( n * 3 + comp, counter ) += single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) + single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l );
+								force_dervs_block( n * 3 + comp, counter ) +=
+									single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) +
+									single_bond_vals( atom, n2_l ) * single_bond_force_dervs( ind, n1_l );
 #else
-								B2_force_dervs( ind, counter ) += single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) + single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l );
+								B2_force_dervs( ind, counter ) +=
+									single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) +
+									single_bond_vals( atom, n2_l ) * single_bond_force_dervs( ind, n1_l );
 #endif
 							}
 						} // neighbors

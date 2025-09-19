@@ -198,17 +198,25 @@ void PK_Timer_Report() {
 
 		#ifdef PK_TIMING_SELF_TIME
 			pkprintf( " |" );
-			pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 );
-			pkprintf( " |" );
-			if (g_oaPKTimerSlots[z]->m_iCounter > 1)
-				pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
-			else
+			if ((g_oaPKTimerSlots[z]->m_fSelfTime < 0) || (g_oaPKTimerSlots[z]->m_fSelfTime > 1.0e6)) {
+				pkprintf( col, "%14.7f        ", -1.0 );
+				pkprintf( " |" );
 				pkprintf( col, "%13s", "" );
-			pkprintf( " |" );
-			if (g_oaPKTimerSlots[z]->m_iCounter > 1)
-				pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMax );
-			else
+				pkprintf( " |" );
 				pkprintf( col, "%13s", "" );
+			} else {
+				pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 );
+				pkprintf( " |" );
+				if (g_oaPKTimerSlots[z]->m_iCounter > 1)
+					pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
+				else
+					pkprintf( col, "%13s", "" );
+				pkprintf( " |" );
+				if (g_oaPKTimerSlots[z]->m_iCounter > 1)
+					pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMax );
+				else
+					pkprintf( col, "%13s", "" );
+			}
 		#endif
 
 		pkprintf( "\n" );
@@ -320,7 +328,7 @@ double HRTimer_Get() {
 			PKABORT;
 		}
 
-		return static_cast<double>(t.QuadPart - g_iHRTimer_T0.QuadPart) / g_iHRTimer_Frequency.QuadPart;
+		return (static_cast<double>(t.QuadPart - g_iHRTimer_T0.QuadPart)) / g_iHRTimer_Frequency.QuadPart;
 
 	#else
 
