@@ -695,15 +695,15 @@ int main( int argc, char *argv[] ) {
 
 			pkprintf( "  Kernel %d/" PK_PF_ST ":\n", z+1, kernellist.size() );
 
-			pkprintf( "    Kernel:                 " );
+			pkprintf( "    Kernel:               " );
 			if (kernellist[z].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
 				pkprintf( "NORMALIZED_DOT_PRODUCT" );
 			pkprintf( "\n" );
 
-			pkprintf( "    Kernel Sigma:           %f\n", kernellist[z].second[0] );
-			pkprintf( "    Kernel exponent:        %f\n", kernellist[z].second[1] );
+			pkprintf( "    Kernel Sigma:         %f\n", kernellist[z].second[0] );
+			pkprintf( "    Kernel exponent:      %f\n", kernellist[z].second[1] );
 
-			pkprintf( "    Descriptor set:         " );
+			pkprintf( "    Descriptor set:       " );
 			if (descriptorlist[z].first == FLARE_DESCRIPTOR_B1)
 				pkprintf( "B1" );
 			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2)
@@ -714,19 +714,19 @@ int main( int argc, char *argv[] ) {
 				pkprintf( "B3" );
 			pkprintf( "\n" );
 
-			pkprintf( "    Cutoff radius:          %f Angstrom\n", descriptorlist[z].second[0] );
-			pkprintf( "    Radial basis functions: %.0f\n", descriptorlist[z].second[1] );
+			pkprintf( "    Cutoff radius:        %f Angstrom\n", descriptorlist[z].second[0] );
+			pkprintf( "    Radial basis fncts:   %.0f\n", descriptorlist[z].second[1] );
 			if (descriptorlist[z].second.size() >= 3)
-				pkprintf( "    Angular L_max:          %.0f\n", descriptorlist[z].second[2] );
+				pkprintf( "    Angular L_max:        %.0f\n", descriptorlist[z].second[2] );
 			pkprintf( "\n" );
 		}
 		
 	} else {
 
-		pkprintf( "  Kernel:                 NORMALIZED_DOT_PRODUCT" );
+		pkprintf( "  Kernel:                 NORMALIZED_DOT_PRODUCT\n" );
 		pkprintf( "  Kernel Sigma:           %f\n", kernel_sig );
 		pkprintf( "  Kernel exponent:        %d\n", kernel_pow );
-		pkprintf( "  Descriptor set:         B2" );
+		pkprintf( "  Descriptor set:         B2\n" );
 		pkprintf( "  Cutoff radius:          %f Angstrom\n", cutoff );
 		pkprintf( "  Radial basis functions: %d\n", nbas_rad );
 		pkprintf( "  Angular L_max:          %d\n", nbas_ang );
@@ -856,6 +856,8 @@ int main( int argc, char *argv[] ) {
 			else
 				PKABORT;
 		}
+
+		pkprintf( "Added " PK_PF_ST " kernel(s) as specified in the command line.\n\n\n", kernellist.size() );
 		
 	} else {
 
@@ -865,6 +867,8 @@ int main( int argc, char *argv[] ) {
 			ml->AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
 		else
 			ml->AddDescriptor_B2( cutoff, nbas_rad, nbas_ang );
+
+		pkprintf( "Added one kernel (default NDP/B2).\n\n\n" );
 	}
 
 
@@ -1044,9 +1048,41 @@ int main( int argc, char *argv[] ) {
 		double maxloc, mae, rmse, max, t_pred, t_train, t;
 		bool dft;
 		std::vector<int> iaenvs;
+		std::vector<double> amaxloc;
 
-		pkprintf( "   Step  Mode  t_Pred   t_Trn   Local        MAE       RMSE        Max    Environments\n" );
-		pkprintf( " ----------------------------------------------------------------------------------------------\n" );
+
+		pkprintf( "Computing descriptors of first structure...\n\n" );
+
+		ml->PrepareStructure( training[0] );
+
+		if (ml->m_oaKernels.size() > 1) {
+			pkprintf( "Descriptor count:\n" );
+			for (z=0;z<(int)ml->m_oaKernels.size();z++)
+				pkprintf( "  Kernel %d: %6d descriptors / (cluster*kind)\n", z+1, training[0]->GetDescriptorCount( z ) / sys->m_iNSpecies );
+			pkprintf( "\n\n" );
+		} else
+			pkprintf( "Descriptor count: %d descriptors / (cluster*kind)\n\n\n", training[0]->GetDescriptorCount( 0 ) / sys->m_iNSpecies );
+
+
+		pkprintf( "   Step  Mode  t_Pred   t_Trn" );
+		if (ml->m_oaKernels.size() > 1) {
+			for (z=0;z<(int)ml->m_oaKernels.size();z++)
+				pkprintf( "  Local%d", z+1 );
+		} else
+			pkprintf( "   Local" );
+
+		if (ml->m_oaKernels.size() > 1)
+			pkprintf( "        MAE       RMSE        Max    Environments per kernel\n" );
+		else
+			pkprintf( "        MAE       RMSE        Max    Environments\n" );
+
+		pkprintf( " --------------------------------------------------------------------------------------------------" );
+		for (z=1;z<(int)ml->m_oaKernels.size();z++)
+			pkprintf( "--------" );
+		pkprintf( "\n" );
+
+
+		amaxloc.resize( ml->m_oaKernels.size() );
 
 		for (z=0;z<(int)training.size();z++) {
 
@@ -1062,6 +1098,13 @@ int main( int argc, char *argv[] ) {
 				for (z2=0;z2<sys->m_iNOA;z2++)
 					if (training[z]->m_faLoc[z2] > maxloc)
 						maxloc = training[z]->m_faLoc[z2];
+
+				for (z2=0;z2<(int)ml->m_oaKernels.size();z2++)
+					amaxloc[z2] = 0;
+				for (z2=0;z2<(int)ml->m_oaKernels.size();z2++)
+					for (z3=0;z3<sys->m_iNOA;z3++)
+						if (training[z]->m_faaLoc[z2][z3] > amaxloc[z2])
+							amaxloc[z2] = training[z]->m_faaLoc[z2][z3];
 
 				if ((maxloc >= otf_thresh1) || ((added < 3) && (restart.length() == 0))) // First n frames are always DFT
 					dft = true;
@@ -1099,10 +1142,12 @@ int main( int argc, char *argv[] ) {
 
 				pkprintf( "  %6.2f", t_train );
 
-				if (t_pred != 0)
-					pkprintf( "  %6.4f", maxloc );
-				else
-					pkprintf( "  %6s", "" );
+				for (z2=0;z2<(int)ml->m_oaKernels.size();z2++) {
+					if (t_pred != 0)
+						pkprintf( "  %6.4f", amaxloc[z2] );
+					else
+						pkprintf( "  %6s", "" );
+				}
 
 				pkprintf( "  %9s  %9s  %9s", "", "", "" );
 
@@ -1130,12 +1175,17 @@ int main( int argc, char *argv[] ) {
 
 				training[z]->CalcForceDeviation( mae, rmse, max );
 
-				pkprintf( "  %5d  %-4s  %6.2f  %6s  %6.4f  %9.3f  %9.3f  %9.3f",
+				pkprintf( "  %5d  %-4s  %6.2f  %6s",
 					z+1,
 					"ML",
 					t_pred,
-					"",
-					maxloc,
+					""
+				);
+
+				for (z2=0;z2<(int)ml->m_oaKernels.size();z2++)
+					pkprintf( "  %6.4f", amaxloc[z2] );
+
+				pkprintf( "  %9.3f  %9.3f  %9.3f",
 					mae,
 					rmse,
 					max

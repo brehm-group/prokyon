@@ -57,6 +57,8 @@ public:
 
 	void FreeData();
 
+	int GetDescriptorCount( int kernel );
+
 
 	CSystem *m_pSystem;
 	/* Structure* */ void *m_pStructure;
@@ -70,6 +72,7 @@ public:
 	std::vector<double> m_faSOR;
 	std::vector<double> m_faDTC;
 	std::vector<double> m_faLoc;
+	std::vector<std::vector<double> > m_faaLoc;
 
 	//double m_fTimePredictMean;
 	//double m_fTimePredictLoc;
@@ -169,6 +172,8 @@ public:
 	void Initialize();
 
 	void AddTrainingStructure( CSnapshot *snap, const int nenvs=0, const double threshold = 0.0 );
+
+	void PrepareStructure( CSnapshot *snap );
 
 	void PredictStructure( CSnapshot *snap, bool mean, bool local, bool sor, bool dtc );
 

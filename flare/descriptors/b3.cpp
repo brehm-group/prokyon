@@ -107,6 +107,11 @@ void B3::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 DescriptorValues B3::compute_struc( Structure & structure ) {
 
+	#ifdef PK_FLARE_LOWMEM
+		pkprintf_err( "\nB3::compute_struc(): Error: B3 is not yet adapted for LOWMEM.\n\n ");
+		PKABORT;
+	#endif
+
 	// Initialize descriptor values.
 	DescriptorValues desc = DescriptorValues();
 

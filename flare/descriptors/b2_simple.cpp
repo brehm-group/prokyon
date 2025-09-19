@@ -74,6 +74,11 @@ void B2_Simple::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 
+	#ifdef PK_FLARE_LOWMEM
+		pkprintf_err( "\nB2_Simple::compute_struc(): Error: B2_SIMPLE is not yet adapted for LOWMEM.\n\n ");
+		PKABORT;
+	#endif
+
 	// Initialize descriptor values.
 	DescriptorValues desc = DescriptorValues();
 

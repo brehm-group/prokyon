@@ -131,9 +131,9 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 	);
 
 #ifdef PK_FLARE_LOWMEM
-	desc.single_bond_vals = CPKMatrixD::Zero( single_bond_vals.GetRows(), single_bond_vals.GetCols() );
+	//desc.single_bond_vals = CPKMatrixD::Zero( single_bond_vals.GetRows(), single_bond_vals.GetCols() );
 	desc.single_bond_vals = single_bond_vals;
-	desc.single_bond_force_dervs = CPKMatrixD::Zero( force_dervs.GetRows(), force_dervs.GetCols() );
+	//desc.single_bond_force_dervs = CPKMatrixD::Zero( force_dervs.GetRows(), force_dervs.GetCols() );
 	desc.single_bond_force_dervs = force_dervs;
 #endif
 
@@ -297,11 +297,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_atom_neighbors = unique_neighbor_count[atom];
 
 #ifdef PK_FLARE_LOWMEM
-		CPKMatrixD force_dervs_block = CPKMatrixD::Zero( n_atom_neighbors *3, n_d );
+		CPKMatrixD force_dervs_block = CPKMatrixD::Zero( n_atom_neighbors * 3, n_d );
 #endif
 
 		const int force_start = cumulative_neighbor_count[atom] * 3;
-		int counter = 0; //n_d
+		int counter = 0; // n_d
 
 		for (int n1 = 0; n1 < n_radial; n1++) {
 			for (int n2 = n1; n2 < n_radial; n2++) {              // can be simplified
@@ -440,8 +440,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		const int i_neighbors = structure.neighbor_count[i];
 		const int rel_index = structure.cumulative_neighbor_count[i];
-		int neighbor_index = cumulative_neighbor_count[i];
 		const int central_species = structure.species[i];
+		int neighbor_index = cumulative_neighbor_count[i];
 
 		// Initialize radial hyperparameters.
 		std::vector<double> new_radial_hyps = radial_hyps;
@@ -629,8 +629,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		std::vector<double> hy = std::vector<double>( number_of_harmonics, 0 );
 		std::vector<double> hz = std::vector<double>( number_of_harmonics, 0 );
 
-		//double x, y, z, r, bond, bond_x, bond_y, bond_z, g_val, gx_val, gy_val, gz_val, h_val;
-		//int /*s, neigh_index,*/ descriptor_counter;
 		int descriptor_counter;
 
 		for (int j = 0; j < i_neighbors; j++) {

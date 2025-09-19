@@ -568,6 +568,13 @@ void CSystem::ShuffleFrames( unsigned long seed ) {
 
 
 
+int CSnapshot::GetDescriptorCount( int kernel ) {
+
+	return ((Structure*)m_pStructure)->descriptors[ kernel ].n_descriptors;
+}
+
+
+
 void CSystem::SetCell_Cubic( double f ) {
 
 	m_bPeriodic = true;
@@ -646,6 +653,7 @@ void CMLModel::AddDescriptor_B1( double cutoff, int n_rad ) {
 
 	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
 	m_oaDescriptors.push_back( new B1(
 		"chebyshev", // Radial basis set
@@ -1006,11 +1014,39 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 
 
+void CMLModel::PrepareStructure( CSnapshot *snap ) {
+
+	Structure *str;
+
+	if (snap->m_pStructure == NULL) {
+
+		if (m_pSystem->m_bPeriodic)
+			str = new Structure(
+				m_pSystem->m_mCell,
+				m_pSystem->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_oaDescriptors
+			);
+		else
+			str = new Structure(
+				m_pSystem->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_oaDescriptors
+			);
+
+		snap->m_pStructure = (void*)str;
+	}
+}
+
+
+
 void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool sor, bool dtc ) {
 
 	PK_TIMER_START_1( FLARE_ML_PredictStructure );
 
-	int z;
+	int z, z2;
 
 
 	Structure *str;
@@ -1059,14 +1095,25 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 	if (local) {
 
 		snap->m_faLoc.resize( m_pSystem->m_iNOA );
+		snap->m_faaLoc.resize( str->local_uncertainties.size() );
+		for (z=0;z<(int)str->local_uncertainties.size();z++)
+			snap->m_faaLoc[z].resize( m_pSystem->m_iNOA );
 
 		// These seem to exist only once per atom (not per Cartesian direction), and it starts at index 0 (no total energy)...
+
 		for (z=0;z<m_pSystem->m_iNOA;z++) {
-			double tf = 0;
-			for (int z2=0;z2<(int)str->local_uncertainties.size();z2++)
-				if (str->local_uncertainties[z2](z) > tf)
-					tf = str->local_uncertainties[z2](z);
-			snap->m_faLoc[z] = tf;
+			snap->m_faLoc[z] = 0;
+			for (z2=0;z2<(int)str->local_uncertainties.size();z2++)
+				snap->m_faaLoc[z2][z] = 0;
+		}
+
+		for (z=0;z<m_pSystem->m_iNOA;z++) {
+			for (z2=0;z2<(int)str->local_uncertainties.size();z2++) {
+				if (str->local_uncertainties[z2](z) > snap->m_faLoc[z])
+					snap->m_faLoc[z] = str->local_uncertainties[z2](z);
+				if (str->local_uncertainties[z2](z) > snap->m_faaLoc[z2][z])
+					snap->m_faaLoc[z2][z] = str->local_uncertainties[z2](z);
+			}
 		}
 	}
 

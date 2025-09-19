@@ -108,6 +108,10 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 	// Initialize descriptor values.
 	DescriptorValues desc = DescriptorValues();
 
+#ifdef PK_FLARE_LOWMEM
+	desc.descriptor_settings = descriptor_settings;
+#endif
+
 	// Compute single bond values.
 	CPKMatrixD single_bond_vals, force_dervs, neighbor_coords;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
@@ -116,6 +120,7 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 	const int N = descriptor_settings[1];
 	const int lmax = 0;
 
+	// This function call is "imported" from b2.cpp
 	single_bond_multiple_cutoffs(
 		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
 		cumulative_neighbor_count, descriptor_indices, radial_pointer,
@@ -123,15 +128,36 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 		cutoffs
 	);
 
+#ifdef PK_FLARE_LOWMEM
+	//desc.single_bond_vals = CPKMatrixD::Zero( single_bond_vals.GetRows(), single_bond_vals.GetCols() );
+	desc.single_bond_vals = single_bond_vals;
+	//desc.single_bond_force_dervs = CPKMatrixD::Zero( force_dervs.GetRows(), force_dervs.GetCols() );
+	desc.single_bond_force_dervs = force_dervs;
+#endif
+
 	// Compute descriptor values.
 	CPKMatrixD B1_vals, B1_force_dervs;
 	CPKVectorD B1_norms, B1_force_dots;
 
+#ifdef PK_FLARE_LOWMEM
+	compute_b1(
+		B1_vals, B1_force_dervs, B1_norms, B1_force_dots, desc.single_bond_vals,
+		desc.single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+		descriptor_indices, nos, N, lmax
+	);
+#else
 	compute_b1(
 		B1_vals, B1_force_dervs, B1_norms, B1_force_dots, single_bond_vals,
- 		force_dervs, unique_neighbor_count, cumulative_neighbor_count,
- 		descriptor_indices, nos, N, lmax
+		force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+		descriptor_indices, nos, N, lmax
 	);
+#endif
+
+	//compute_b1(
+	//	B1_vals, B1_force_dervs, B1_norms, B1_force_dots, single_bond_vals,
+ 	//	force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+ 	//	descriptor_indices, nos, N, lmax
+	//);
 
 	// Gather species information.
 	const int noa = structure.noa;
@@ -170,6 +196,7 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 #ifndef PK_FLARE_LOWMEM
 		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero(n_neigh * 3, n_d) );
 #endif
+
 		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero(n_neigh, 3) );
 
 		desc.cutoff_values.push_back( CPKVectorD::Ones(n_s) );
@@ -247,39 +274,56 @@ void compute_b1(
 
 	UNUSED(descriptor_indices);
 
+	#ifdef PK_FLARE_LOWMEM
+		UNUSED(B1_force_dervs);
+	#endif
+
 	assert( lmax == 0 ); // for b1, lmax = m = 0
 
 	const int n_atoms = single_bond_vals.GetRows();
 	const int n_neighbors = cumulative_neighbor_count[n_atoms];
 	const int n_radial = nos * N;
-	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	//const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = n_radial; 
 	//int n_bond = n_radial * n_harmonics;
 
 	// Initialize arrays.
-	B1_vals = CPKMatrixD::Zero(n_atoms, n_d);
-	B1_force_dervs = CPKMatrixD::Zero(n_neighbors * 3, n_d);
-	B1_norms = CPKVectorD::Zero(n_atoms);
-	B1_force_dots = CPKVectorD::Zero(n_neighbors * 3);
+	B1_vals = CPKMatrixD::Zero( n_atoms, n_d );
+	B1_norms = CPKVectorD::Zero( n_atoms );
+	B1_force_dots = CPKVectorD::Zero( n_neighbors * 3 );
+
+#ifndef PK_FLARE_LOWMEM
+	B1_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
+#endif
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int atom = 0; atom < n_atoms; atom++) {
 
 		const int n_atom_neighbors = unique_neighbor_count[atom];
+
+#ifdef PK_FLARE_LOWMEM
+		CPKMatrixD force_dervs_block = CPKMatrixD::Zero( n_atom_neighbors * 3, n_d );
+#endif
+		 
 		const int force_start = cumulative_neighbor_count[atom] * 3;
-		//int n1_l; // n1, n2, l, m, , n2_l;
 		int counter = 0;
 
 		for (int n1 = 0; n1 < n_radial; n1++) {
 
-			const int n1_l = n1 * n_harmonics;
-			B1_vals(atom, counter) += single_bond_vals(atom, n1_l);
+			const int n1_l = n1 /* * n_harmonics*/;
+			B1_vals(atom, counter) += single_bond_vals( atom, n1_l );
 
 			// Store force derivatives.
 			for (int n = 0; n < n_atom_neighbors; n++) {
 				for (int comp = 0; comp < 3; comp++) {
 					const int ind = force_start + n * 3 + comp;
-					B1_force_dervs(ind, counter) += single_bond_force_dervs(ind, n1_l);
+					//B1_force_dervs( ind, counter ) += single_bond_force_dervs( ind, n1_l );
+#ifdef PK_FLARE_LOWMEM
+					//For LOWMEM we only fleetingly store the block required to compute the force_dot vector
+					force_dervs_block( n * 3 + comp, counter ) += single_bond_force_dervs( ind, n1_l );
+#else
+					B1_force_dervs( ind, counter ) += single_bond_force_dervs( ind, n1_l );
+#endif
 				}
 			}
 			counter++;
@@ -291,9 +335,21 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		B1_norms(atom) = sqrt( PK_DotP( B1_vals.GetRowVector(atom), B1_vals.GetRowVector(atom) ) );
 
 		//B1_force_dots.segment(force_start, n_atom_neighbors * 3) = B1_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d) * B1_vals.row(atom).transpose();
-		B1_force_dots.AssignSegment( PK_MatVecMul( B1_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B1_vals.GetRowVector(atom) ),
-			n_atom_neighbors * 3, 0, force_start );
-	}
+		//B1_force_dots.AssignSegment( PK_MatVecMul( B1_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B1_vals.GetRowVector(atom) ),
+		//	n_atom_neighbors * 3, 0, force_start );
+
+		if (n_atom_neighbors > 0) {
+
+#ifdef PK_FLARE_LOWMEM
+			//B2_force_dots.segment(force_start, n_atom_neighbors * 3) = force_dervs_block * B2_vals.row(atom).transpose();
+			B1_force_dots.AssignSegment( PK_MatVecMul( force_dervs_block, B1_vals.GetRowVector(atom) ), n_atom_neighbors * 3, 0, force_start );
+#else
+			//B2_force_dots.segment(force_start, n_atom_neighbors * 3) = B2_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d) * B2_vals.row(atom).transpose();
+			B1_force_dots.AssignSegment( PK_MatVecMul( B1_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d), B1_vals.GetRowVector(atom) ),
+				n_atom_neighbors * 3, 0, force_start );
+#endif
+		}
+	} // atom
 }
 
 

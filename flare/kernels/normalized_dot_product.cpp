@@ -993,6 +993,11 @@ CPKMatrixD NormalizedDotProduct::compute_force_dot(
 	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
+	pkprintf( "@ descriptor_settings %d %d %d, n_d %d, n_neigh %d\n",
+		desc.descriptor_settings[0], desc.descriptor_settings[1], desc.descriptor_settings[2],
+		n_d, n_neighbors );
+	pkprintf( "@ descriptor_force_dervs( %d x %d ), env_descriptors (%d x %d )\n",
+		n_d, n_neighbors*3, env_descriptors.GetRows(), env_descriptors.GetCols() );
 	//const int n_bond = n_radial * n_harmonics;
 	//int col_counter = 0;
 
