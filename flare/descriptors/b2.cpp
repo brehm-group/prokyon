@@ -662,7 +662,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			for (int radial_counter = 0; radial_counter < N; radial_counter++) {
 
 				// Retrieve radial values.
-				const double g_val = g[radial_counter];
+				const double g_val  = g[ radial_counter];
 				const double gx_val = gx[radial_counter];
 				const double gy_val = gy[radial_counter];
 				const double gz_val = gz[radial_counter];
@@ -679,11 +679,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					const double bond_z = gz_val * h_val + g_val * hz[angular_counter];
 
 					// Update single bond arrays.
-					single_bond_vals(i, descriptor_counter) += bond;
+					single_bond_vals( i, descriptor_counter ) += bond;
 
-					force_dervs(neighbor_index * 3, descriptor_counter) += bond_x;
-					force_dervs(neighbor_index * 3 + 1, descriptor_counter) += bond_y;
-					force_dervs(neighbor_index * 3 + 2, descriptor_counter) += bond_z;
+					force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
+					force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
+					force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
 
 					descriptor_counter++;
 				}

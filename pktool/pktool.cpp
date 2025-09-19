@@ -115,26 +115,31 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "  -postrj <string>      Specify the file name of the position XYZ trajectory\n" );
 	pkprintf( "  -frctrj <string>      Specify the file name of the force XYZ trajectory\n" );
-	pkprintf( "  -cell <real>          Specify the cubic cell vector in Angstrom\n" );
+	pkprintf( "  -cell <real>          Specify the cubic cell vector in Angstrom (not given for non-periodic systems)\n" );
 	pkprintf( "  -nsteps <integer>     How many frames to use from the input trajectory (default: -1 = all)\n" );
 	pkprintf( "  -nstride <integer>    Use every n-th frame from the input trajectory (default: 1 = all)\n" );
 	pkprintf( "  -test <integer>       How many frames to use for validation (default: 10)\n" );
 	pkprintf( "  -shuffle <integer>    Randomly shuffle the input frames (1 or 0, default: 0 = no)\n" );
 	pkprintf( "  -mode <integer>       Operating mode (1=old, 2=testotf, 3=rehearsal; default is 1)\n" );
 	pkprintf( "  -restart <string>     Reads the specified restart file for already learned environments\n" );
+	pkprintf( "  -noise_e <real>       Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
+	pkprintf( "  -noise_f <real>       Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)\n" );
 #if defined(PK_USE_OMP) && defined(_OPENMP)
 	pkprintf( "  -threads <integer>    Sets the numer of OpenMP threads to use, overrides OMP_NUM_THREAD\n" );
 #endif
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -nbas_rad <integer>   Number of radial basis functions to use (default: 12)\n" );
-	pkprintf( "  -nbas_ang <integer>   Specify the L_max for the angular basis (default: 3)\n" );
+	pkprintf( "  -kernel <string>      Add a new kernel. Available: { ndp }\n" );
 	pkprintf( "  -kernel_sig <real>    Specify the kernel Sigma value (default: 2.0)\n" );
 	pkprintf( "  -kernel_pow <integer> Specify the kernel exponent (1 or 2, default: 2)\n" );
+
+	pkprintf( "\n" );
+
+	pkprintf( "  -descriptor <string>  Add a new descriptor set. Available: { b1, b2, b2_simple, b3 }\n" );
+	pkprintf( "  -nbas_rad <integer>   Number of radial basis functions to use (default: 12)\n" );
+	pkprintf( "  -nbas_ang <integer>   Specify the L_max for the angular basis (default: 3)\n" );
 	pkprintf( "  -cutoff <real>        Specify the cutoff radius in Angstrom (default: 3.7)\n" );
-	pkprintf( "  -noise_e <real>       Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
-	pkprintf( "  -noise_f <real>       Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)\n" );
 
 	pkprintf( "\n" );
 
@@ -186,6 +191,8 @@ int main( int argc, char *argv[] ) {
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
 	std::vector<double> custom_cutoff_hyps, custom_radial_hyps;
+	std::vector<std::pair<int,std::vector<double> > > descriptorlist;
+	std::vector<std::pair<int,std::vector<double> > > kernellist;
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		int threads = -1;
@@ -299,6 +306,8 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
+			if (descriptorlist.size() != 0)
+				descriptorlist.back().second[1] = nbas_rad;
 			z += 2;
 			continue;
 		}
@@ -312,6 +321,13 @@ int main( int argc, char *argv[] ) {
 			if (nbas_ang < 1) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
+			}
+			if (descriptorlist.size() != 0) {
+				if (descriptorlist.back().second.size() < 3) {
+					pkprintf_err( "Error: This descriptor has no L_max setting.\n\n" );
+					return -1;
+				}
+				descriptorlist.back().second[2] = nbas_ang;
 			}
 			z += 2;
 			continue;
@@ -341,6 +357,8 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
+			if (kernellist.size() != 0)
+				kernellist.back().second[0] = kernel_sig;
 			z += 2;
 			continue;
 		}
@@ -355,6 +373,8 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
+			if (kernellist.size() != 0)
+				kernellist.back().second[1] = kernel_pow;
 			z += 2;
 			continue;
 		}
@@ -529,6 +549,8 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
+			if (descriptorlist.size() != 0)
+				descriptorlist.back().second[0] = cutoff;
 			z += 2;
 			continue;
 		}
@@ -546,6 +568,58 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Cannot specify \"-threads\", OpenMP is not active.\n\n" );
 				return -1;
 			#endif
+		}
+
+		if (strcmp( argv[z], "-descriptor" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			descriptorlist.push_back( std::pair<int,std::vector<double> >() );
+			if (strcmp_nocase( argv[z+1], "B1" ) == 0) {
+				descriptorlist.back().first = FLARE_DESCRIPTOR_B1;
+				descriptorlist.back().second.push_back( cutoff );
+				descriptorlist.back().second.push_back( nbas_rad );
+			} else if (strcmp_nocase( argv[z+1], "B2" ) == 0) {
+				descriptorlist.back().first = FLARE_DESCRIPTOR_B2;
+				descriptorlist.back().second.push_back( cutoff );
+				descriptorlist.back().second.push_back( nbas_rad );
+				descriptorlist.back().second.push_back( nbas_ang );
+			} else if (strcmp_nocase( argv[z+1], "B2_SIMPLE" ) == 0) {
+				descriptorlist.back().first = FLARE_DESCRIPTOR_B2_SIMPLE;
+				descriptorlist.back().second.push_back( cutoff );
+				descriptorlist.back().second.push_back( nbas_rad );
+				descriptorlist.back().second.push_back( nbas_ang );
+			} else if (strcmp_nocase( argv[z+1], "B3" ) == 0) {
+				descriptorlist.back().first = FLARE_DESCRIPTOR_B3;
+				descriptorlist.back().second.push_back( cutoff );
+				descriptorlist.back().second.push_back( nbas_rad );
+				descriptorlist.back().second.push_back( nbas_ang );
+			} else {
+				pkprintf_err( "Error: Invalid descriptor name \"%s\".\n\n", argv[z+1] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+
+		if (strcmp( argv[z], "-kernel" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			kernellist.push_back( std::pair<int,std::vector<double> >() );
+			if ((strcmp_nocase( argv[z+1], "NORMALIZED_DOT_PRODUCT" ) == 0) ||
+				(strcmp_nocase( argv[z+1], "ndp" ) == 0)) {
+				kernellist.back().first = FLARE_KERNEL_NORMALIZED_DOT_PRODUCT;
+				kernellist.back().second.push_back( kernel_sig );
+				kernellist.back().second.push_back( kernel_pow );
+			} else {
+				pkprintf_err( "Error: Invalid kernel name \"%s\".\n\n", argv[z+1] );
+				return -1;
+			}
+			z += 2;
+			continue;
 		}
 
 		pkprintf_err( "Error: Unrecognized option \"%s\".\n\n", argv[z] );
@@ -598,14 +672,6 @@ int main( int argc, char *argv[] ) {
 	else
 		pkprintf( "  Threads:                %d\n", threads );
 #endif
-
-	pkprintf( "\n" );
-
-	pkprintf( "  Kernel Sigma:           %f\n", kernel_sig );
-	pkprintf( "  Kernel exponent:        %d\n", kernel_pow );
-	pkprintf( "  Cutoff radius:          %f Angstrom\n", cutoff );
-	pkprintf( "  Radial basis functions: %d\n", nbas_rad );
-	pkprintf( "  Angular L_max:          %d\n", nbas_ang );
 	pkprintf( "  Energy noise:           %f kJ mol^-1 atom^-1\n", noise_e );
 	pkprintf( "  Force noise:            %f kJ mol^-1 Angstrom^-1\n", noise_f );
 	pkprintf( "  LowMem status:          " );
@@ -616,6 +682,57 @@ int main( int argc, char *argv[] ) {
 	#endif
 
 	pkprintf( "\n" );
+
+	if ((kernellist.size() != 0) || (descriptorlist.size() != 0)) {
+
+		if (kernellist.size() != descriptorlist.size()) {
+			pkprintf_err( "\nError: Number of kernel entries (" PK_PF_ST ") and descriptor entries (" PK_PF_ST ") does not match.\n\n",
+				kernellist.size(), descriptorlist.size() );
+			return -1;
+		}
+
+		for (z=0;z<(int)kernellist.size();z++) {
+
+			pkprintf( "  Kernel %d/" PK_PF_ST ":\n", z+1, kernellist.size() );
+
+			pkprintf( "    Kernel:                 " );
+			if (kernellist[z].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
+				pkprintf( "NORMALIZED_DOT_PRODUCT" );
+			pkprintf( "\n" );
+
+			pkprintf( "    Kernel Sigma:           %f\n", kernellist[z].second[0] );
+			pkprintf( "    Kernel exponent:        %f\n", kernellist[z].second[1] );
+
+			pkprintf( "    Descriptor set:         " );
+			if (descriptorlist[z].first == FLARE_DESCRIPTOR_B1)
+				pkprintf( "B1" );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2)
+				pkprintf( "B2" );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_SIMPLE)
+				pkprintf( "B2_SIMPLE" );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B3)
+				pkprintf( "B3" );
+			pkprintf( "\n" );
+
+			pkprintf( "    Cutoff radius:          %f Angstrom\n", descriptorlist[z].second[0] );
+			pkprintf( "    Radial basis functions: %.0f\n", descriptorlist[z].second[1] );
+			if (descriptorlist[z].second.size() >= 3)
+				pkprintf( "    Angular L_max:          %.0f\n", descriptorlist[z].second[2] );
+			pkprintf( "\n" );
+		}
+		
+	} else {
+
+		pkprintf( "  Kernel:                 NORMALIZED_DOT_PRODUCT" );
+		pkprintf( "  Kernel Sigma:           %f\n", kernel_sig );
+		pkprintf( "  Kernel exponent:        %d\n", kernel_pow );
+		pkprintf( "  Descriptor set:         B2" );
+		pkprintf( "  Cutoff radius:          %f Angstrom\n", cutoff );
+		pkprintf( "  Radial basis functions: %d\n", nbas_rad );
+		pkprintf( "  Angular L_max:          %d\n", nbas_ang );
+		pkprintf( "\n" );
+	}
+
 
 	pkprintf( "  Nenvs max:              %d\n", nenvs );
 	pkprintf( "  Threshold:              %f\n", threshold );
@@ -712,20 +829,44 @@ int main( int argc, char *argv[] ) {
 		0.059                  // Stress noise (in kJ/A^3, so about 0.1 GPa)
 	);
 
-	ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
-	//ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
 
-	if ((custom_cutoff.length() != 0) || (custom_radial.length() != 0))
-		ml->AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
-	else
-		ml->AddDescriptor_B2( cutoff, nbas_rad, nbas_ang );
+	if ((kernellist.size() != 0) || (descriptorlist.size() != 0)) {
 
-	//ml->AddDescriptor_B2( 3.0, nbas_rad, nbas_ang );
-	//ml->AddDescriptor_B2( 7.0, 24, 0 );
-	//ml->AddDescriptor_B1( 7.0, 24 );
-	//ml->AddDescriptor_B1( 3.7, nbas_rad );
-	//ml->AddDescriptor_B2_Simple( cutoff, nbas_rad, nbas_ang );
-	//ml->AddDescriptor_B3( cutoff, nbas_rad, nbas_ang );
+		if (kernellist.size() != descriptorlist.size()) {
+			pkprintf_err( "\nError: Number of kernel entries (" PK_PF_ST ") and descriptor entries (" PK_PF_ST ") does not match.\n\n",
+				kernellist.size(), descriptorlist.size() );
+			return -1;
+		}
+
+		for (z=0;z<(int)kernellist.size();z++) {
+
+			if (kernellist[z].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
+				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
+			else
+				PKABORT;
+
+			if (descriptorlist[z].first == FLARE_DESCRIPTOR_B1)
+				ml->AddDescriptor_B1( descriptorlist[z].second[0], (int)descriptorlist[z].second[1] );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2)
+				ml->AddDescriptor_B2( descriptorlist[z].second[0], (int)descriptorlist[z].second[1], (int)descriptorlist[z].second[2] );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_SIMPLE)
+				ml->AddDescriptor_B2_Simple( descriptorlist[z].second[0], (int)descriptorlist[z].second[1], (int)descriptorlist[z].second[2] );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B3)
+				ml->AddDescriptor_B3( descriptorlist[z].second[0], (int)descriptorlist[z].second[1], (int)descriptorlist[z].second[2] );
+			else
+				PKABORT;
+		}
+		
+	} else {
+
+		ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
+
+		if ((custom_cutoff.length() != 0) || (custom_radial.length() != 0))
+			ml->AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
+		else
+			ml->AddDescriptor_B2( cutoff, nbas_rad, nbas_ang );
+	}
+
 
 	ml->Initialize();
 
@@ -979,7 +1120,7 @@ int main( int argc, char *argv[] ) {
 					for (z3=0;z3<ml->m_pSystem->m_iNSpecies;z3++) {
 						if (z3 != 0)
 							pkprintf( ", " );
-						pkprintf( "%s%5d", ml->m_pSystem->m_saTypes[z3].c_str(), iaenvs[z3] );
+						pkprintf( "%s%4d", ml->m_pSystem->m_saTypes[z3].c_str(), iaenvs[z3] );
 					}
 				}
 

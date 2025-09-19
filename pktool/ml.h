@@ -32,6 +32,13 @@ bool SkipXYZ( FILE *f );
 
 
 
+#define FLARE_DESCRIPTOR_B1 1
+#define FLARE_DESCRIPTOR_B2 2
+#define FLARE_DESCRIPTOR_B2_SIMPLE 3
+#define FLARE_DESCRIPTOR_B3 4
+
+
+
 class CSnapshot {
 public:
 

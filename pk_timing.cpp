@@ -151,13 +151,13 @@ void PK_Timer_Report() {
 
 
 	#ifdef PK_TIMING_SELF_TIME
-		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXX  XXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
-		pkprintf( "  Name                               |   Count |   Total Time         |    Self Time         |     Self Min |     Self Max\n" );
-		pkprintf( " ------------------------------------|---------|----------------------|----------------------|--------------|---------------\n" );
+		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
+		pkprintf( "  Name                               |    Count |    Total Time         |     Self Time         |     Self Min |     Self Max\n" );
+		pkprintf( " ------------------------------------|----------|-----------------------|-----------------------|--------------|---------------\n" );
 	#else
-		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXX  XXXXXXXXXXXXX =XXXXXX
-		pkprintf( "  Name                               |   Count |   Total Time\n" );
-		pkprintf( " ------------------------------------|---------|-----------------------\n" );
+		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX
+		pkprintf( "  Name                               |    Count |    Total Time\n" );
+		pkprintf( " ------------------------------------|----------|------------------------\n" );
 	#endif
 
 	ti = 0;
@@ -176,9 +176,9 @@ void PK_Timer_Report() {
 		// For readability: empty line after each new timer category
 		if (nl) {
 			nl = false;
-			pkprintf( "  %-35s|%8s |%13s  %5s ", "", "", "", "" );
+			pkprintf( "  %-35s|%9s |%14s  %5s ", "", "", "", "" );
 			#ifdef PK_TIMING_SELF_TIME
-				pkprintf( " |%13s  %5s  |%13s |%13s", "", "", "", "" );
+				pkprintf( " |%14s  %5s  |%13s |%13s", "", "", "", "" );
 			#endif
 			pkprintf( "\n" );
 		}
@@ -192,13 +192,13 @@ void PK_Timer_Report() {
 
 		pkprintf( col, "  %-35s", g_oaPKTimerSlots[z]->m_sName.c_str() );
 		pkprintf( "|" );
-		pkprintf( col, "%8d", g_oaPKTimerSlots[z]->m_iCounter );
+		pkprintf( col, "%9d", g_oaPKTimerSlots[z]->m_iCounter );
 		pkprintf( " |" );
-		pkprintf( "%13.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fTime/ttot*100.0 );
+		pkprintf( "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fTime/ttot*100.0 );
 
 		#ifdef PK_TIMING_SELF_TIME
 			pkprintf( " |" );
-			pkprintf( col, "%13.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 );
+			pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 );
 			pkprintf( " |" );
 			if (g_oaPKTimerSlots[z]->m_iCounter > 1)
 				pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
@@ -217,13 +217,13 @@ void PK_Timer_Report() {
 	}
 
 	#ifdef PK_TIMING_SELF_TIME
-		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXX  XXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
-		pkprintf( " ------------------------------------|---------|----------------------|----------------------|--------------|---------------\n" );
-		pkprintf( "  Name                               |   Count |   Total Time         |    Self Time         |     Self Min |     Self Max\n" );
+		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
+		pkprintf( " ------------------------------------|----------|-----------------------|-----------------------|--------------|---------------\n" );
+		pkprintf( "  Name                               |    Count |    Total Time         |     Self Time         |     Self Min |     Self Max\n" );
 	#else
-		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXX  XXXXXXXXXXXXX =XXXXXX
-		pkprintf( " ------------------------------------|---------|-----------------------\n" );
-		pkprintf( "  Name                               |   Count |   Total Time\n" );
+		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX
+		pkprintf( " ------------------------------------|----------|------------------------\n" );
+		pkprintf( "  Name                               |    Count |    Total Time\n" );
 	#endif
 
 	pkprintf( PK_COL_WHITE, "\n<<<<<<<<< Timing Report <<<<<<<<<<<<\n\n" );
