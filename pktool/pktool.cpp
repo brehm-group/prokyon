@@ -318,7 +318,7 @@ int main( int argc, char *argv[] ) {
 				return -1;
 			}
 			nbas_ang = atoi( argv[z+1] );
-			if (nbas_ang < 1) {
+			if (nbas_ang < 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}

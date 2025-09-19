@@ -993,11 +993,19 @@ CPKMatrixD NormalizedDotProduct::compute_force_dot(
 	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
-	pkprintf( "@ descriptor_settings %d %d %d, n_d %d, n_neigh %d\n",
-		desc.descriptor_settings[0], desc.descriptor_settings[1], desc.descriptor_settings[2],
-		n_d, n_neighbors );
-	pkprintf( "@ descriptor_force_dervs( %d x %d ), env_descriptors (%d x %d )\n",
-		n_d, n_neighbors*3, env_descriptors.GetRows(), env_descriptors.GetCols() );
+
+	//pkprintf( "@ descriptor_settings %d %d %d, n_d %d, n_neigh %d\n",
+	//	desc.descriptor_settings[0], desc.descriptor_settings[1], desc.descriptor_settings[2],
+	//	n_d, n_neighbors );
+
+	//pkprintf( "@ descriptor_force_dervs( %d x %d ), env_descriptors (%d x %d )\n",
+	//	n_d, n_neighbors*3, env_descriptors.GetRows(), env_descriptors.GetCols() );
+
+	//pkprintf( "@ env_descriptors (%d x %d )\n",
+	//	env_descriptors.GetRows(), env_descriptors.GetCols() );
+
+	//pkprintf( "@ force_dot (%d x %d)\n", env_descriptors.GetRows(), n_neighbors*3 );
+
 	//const int n_bond = n_radial * n_harmonics;
 	//int col_counter = 0;
 
@@ -1130,6 +1138,18 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					col_counter += str.neighbor_count[atom_i]*3;
 
 			const int force_start = str.cumulative_neighbor_count[atom]*3;
+
+			if (col_counter + (str.neighbor_count[atom]-1)*3 + 2 >= force_dot.GetCols()) {
+				pkprintf_err( "\nNormalizedDotProduct::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+					col_counter + (str.neighbor_count[atom]-1)*3 + 2, force_dot.GetCols() );
+				pkprintf( "species = %d\n", species );
+				pkprintf( "atom = %d\n", atom );
+				pkprintf( "col_counter = %d\n", col_counter );
+				pkprintf( "env_descriptors dimensions: (%d x %d)\n", env_descriptors.GetRows(), env_descriptors.GetCols() );
+				pkprintf( "force_dot dimensions: (%d x %d)\n", env_descriptors.GetRows(), n_neighbors*3 );
+				pkprintf( "descriptor_force_dervs_row dimension: %d\n", n_d );
+				PKABORT;
+			}
 
 			for (int n = 0; n < str.neighbor_count[atom]; n++) {
 
