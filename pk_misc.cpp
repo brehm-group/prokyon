@@ -49,7 +49,13 @@ const char *GetSourceVersion_pk_misc() {
 
 
 
-
+/**
+ * @brief Initializes the Prokyon application environment.
+ * @details This function sets up the core components of the application.
+ * @param argc The number of command-line arguments, passed from main().
+ * @param argv An array of command-line arguments, passed from main().
+ * @note This function modifies several global variables (e.g., g_sExeName, g_fStreamOut, g_fPKLog).
+ */
 void InitProkyon( int argc, char *argv[] ) {
 
 	PK_InstallSignalHandler();

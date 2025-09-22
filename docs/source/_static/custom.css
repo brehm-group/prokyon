@@ -1,0 +1,44 @@
+h1 {
+    font-size: 2.4em;
+    text-align: left;
+    padding-top: 0.5em;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+h2 {
+    font-size: 1.6em;
+}
+
+.code-block-caption,
+.highlight {
+/*  margin-left: 7%;
+    margin-right: 7%;
+    width: 86%;
+*/
+    border-radius: 4px;
+}
+
+img {
+    margin-top: 30px;
+    margin-bottom: 20px;
+}
+
+.sidebar-logo {
+    max-width: 60%;
+}
+
+/* anything that lives in a span wrapped by a .sphinx-codeautolink-a */
+.sphinx-codeautolink-a span {
+    text-decoration: underline;
+    text-decoration-color: var(--color-api-name);
+}
+/* make it obviously clickable on hover by turning bold */
+.sphinx-codeautolink-a span:hover {
+    font-weight: bold;
+}
+
+.function > dd {
+    font-size: 90%;
+    color: var(--color-api-overall);
+}
