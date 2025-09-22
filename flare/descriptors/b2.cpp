@@ -137,6 +137,8 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 	desc.single_bond_force_dervs = force_dervs;
 #endif
 
+	//pkprintf( "@ B2::compute_struc(), force_dervs = (%d x %d)\n", force_dervs.GetRows(), force_dervs.GetCols() );
+
 	// Compute descriptor values.
 	CPKMatrixD B2_vals, B2_force_dervs;
 	CPKVectorD B2_norms, B2_force_dots;
@@ -169,12 +171,13 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 	}
 
 	// Initialize arrays.
-	const int n_d = (int)B2_vals.GetCols();
+	const int n_d = B2_vals.GetCols();
 	desc.n_descriptors = n_d;
 	desc.n_types = nos;
 	desc.n_atoms = noa;
 	desc.volume = structure.volume;
 	desc.cumulative_type_count.push_back( 0 );
+	desc.n_neighbor_total = 0;
 
 	for (int s = 0; s < nos; s++) {
 
@@ -198,6 +201,7 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 		desc.cutoff_dervs.push_back( CPKVectorD::Zero(n_neigh * 3) );
 		desc.descriptor_norms.push_back( CPKVectorD::Zero(n_s) );
 		desc.descriptor_force_dots.push_back( CPKVectorD::Zero(n_neigh * 3) );
+
 		//desc.neighbor_counts.push_back( Eigen::VectorXi::Zero(n_s) );
 		//desc.cumulative_neighbor_counts.push_back( Eigen::VectorXi::Zero(n_s) );
 		//desc.atom_indices.push_back( Eigen::VectorXi::Zero(n_s) );
@@ -209,15 +213,17 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 	}
 
 	// Assign to structure.
-	Eigen::VectorXi species_counter = Eigen::VectorXi::Zero(nos);
-	Eigen::VectorXi neighbor_counter = Eigen::VectorXi::Zero(nos);
+	//Eigen::VectorXi species_counter = Eigen::VectorXi::Zero(nos);
+	//Eigen::VectorXi neighbor_counter = Eigen::VectorXi::Zero(nos);
+	std::vector<int> species_counter( nos, 0 );
+	std::vector<int> neighbor_counter( nos, 0 );
 
 	for (int i = 0; i < noa; i++) {
 
 		const int s = structure.species[i];
-		const int s_count = species_counter(s);
+		const int s_count = species_counter[s];
 		const int n_neigh = unique_neighbor_count[i];
-		const int n_count = neighbor_counter(s);
+		const int n_count = neighbor_counter[s];
 		const int cum_neigh = cumulative_neighbor_count[i];
 
 		//desc.descriptors[s].row(s_count) = B2_vals.row(i);
@@ -231,10 +237,10 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 		//desc.neighbor_coordinates[s].block(n_count, 0, n_neigh, 3) = neighbor_coords.block(cum_neigh, 0, n_neigh, 3);
 		desc.neighbor_coordinates[s].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
 
-		desc.descriptor_norms[s](s_count) = B2_norms(i);
+		desc.descriptor_norms[s](s_count) = B2_norms( i );
 
 		//desc.descriptor_force_dots[s].segment(n_count * 3, n_neigh * 3) = B2_force_dots.segment(cum_neigh * 3, n_neigh * 3);
-		desc.descriptor_force_dots[s].AssignSegment( B2_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3);
+		desc.descriptor_force_dots[s].AssignSegment( B2_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
 
 		desc.neighbor_counts[s][s_count] = n_neigh;
 		desc.cumulative_neighbor_counts[s][s_count] = n_count;
@@ -244,9 +250,23 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 		for (int z=0;z<n_neigh;z++)
 			desc.neighbor_indices[ s ][ n_count+z ] = descriptor_indices[ cum_neigh+z ];
 
-		species_counter(s)++;
-		neighbor_counter(s) += n_neigh;
+		species_counter[s]++;
+		neighbor_counter[s] += n_neigh;
+		desc.n_neighbor_total += n_neigh;
 	}
+
+	#ifdef PK_FLARE_DEBUG_NEIGHBORS
+
+/*		pkprintf( PK_COL_WHITE, ">>> B2::compute_struc() >>>\n" );
+		for (int s=0;s<nos;s++) {
+			pkprintf( "*** Species %d: %d neighbors\n", s+1, neighbor_counter[s] );
+			for (int i = 0; i < species_counter[s]; i++)
+				pkprintf( "    entry %3d, atom %3d/%d: neighbor_count = %3d, cumulative_neighbor_count = %5d\n",
+					i+1, desc.atom_indices[s][i], noa, desc.neighbor_counts[s][i], desc.cumulative_neighbor_counts[s][i] );
+		}
+		pkprintf( PK_COL_WHITE, "<<< B2::compute_struc() <<<\n" );*/
+
+	#endif
 
 	PK_TIMER_STOP_3( FLARE_B2_compute_struc );
 
@@ -274,7 +294,7 @@ void compute_b2(
 
 	PK_TIMER_START_3( FLARE_B2_compute_b2 );
 
-	const int n_atoms = (int)single_bond_vals.GetRows();
+	const int n_atoms = single_bond_vals.GetRows();
 	const int n_neighbors = cumulative_neighbor_count[n_atoms];
 	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
@@ -283,13 +303,12 @@ void compute_b2(
 
 	// Initialize arrays.
 	B2_vals = CPKMatrixD::Zero(n_atoms, n_d);
+	B2_norms = CPKVectorD::Zero(n_atoms);
+	B2_force_dots = CPKVectorD::Zero(n_neighbors * 3);
 
 #ifndef PK_FLARE_LOWMEM
 	B2_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
 #endif
-
-	B2_norms = CPKVectorD::Zero(n_atoms);
-	B2_force_dots = CPKVectorD::Zero(n_neighbors * 3);
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int atom = 0; atom < n_atoms; atom++) {
@@ -411,8 +430,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	//cumulative_neighbor_count = Eigen::VectorXi::Zero(n_atoms + 1);
 	cumulative_neighbor_count = std::vector<int>( n_atoms + 1, 0 );
 
-	for (int i = 1; i < n_atoms + 1; i++)
+	for (int i = 1; i < n_atoms + 1; i++) {
 		cumulative_neighbor_count[i] += cumulative_neighbor_count[i - 1] + neighbor_count[i - 1];
+		//pkprintf( "@ B2::sbmc, i=%d, cum=%d\n", i, cumulative_neighbor_count[i] );
+	}
+
+	//pkprintf( "@ sbmc, %d neighbors in total.\n", cumulative_neighbor_count[n_atoms] );
 
 	// Record neighbor indices.
 	const int bond_neighbors = cumulative_neighbor_count[n_atoms];

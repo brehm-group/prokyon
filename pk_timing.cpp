@@ -96,6 +96,8 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_B2_single_bond_mul_cut );
 	ADD_TIMER( FLARE_B2_compute_b2      );
 	ADD_TIMER( FLARE_B2_compute_struc   );
+	ADD_TIMER( FLARE_B1_compute_b1      );
+	ADD_TIMER( FLARE_B1_compute_struc   );
 
 	ADD_TIMER( FLARE_calculate_radial   );
 	ADD_TIMER( FLARE_get_Y              );

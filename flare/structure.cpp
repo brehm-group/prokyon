@@ -313,6 +313,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	} // END IF non-periodic
 
+	#ifdef PK_FLARE_DEBUG_NEIGHBORS
+
+/*		pkprintf( PK_COL_WHITE, ">>> Structure::compute_neighbors() >>>\n" );
+		for (int i = 0; i < noa; i++)
+			pkprintf( "atom %3d/%d: neighbor_count = %3d, cumulative_neighbor_count = %5d\n",
+				i+1, noa, neighbor_count[i], cumulative_neighbor_count[i] );
+		pkprintf( PK_COL_WHITE, "<<< Structure::compute_neighbors() <<<\n" );*/
+
+	#endif
+	
 	PK_TIMER_STOP_2( FLARE_compute_neighbors );
 }
 

@@ -17,6 +17,8 @@ public:
 
 	std::string descriptor_name;
 
+	std::vector<double> radial_hyps;
+
 	virtual DescriptorValues compute_struc( Structure & structure ) = 0;
 
 	virtual ~Descriptor() = default;
@@ -34,6 +36,7 @@ public:
 
 	// Descriptor attributes.
 	int n_descriptors, n_types, n_atoms;
+	int n_neighbor_total;
 	double volume;
 
 	std::vector<CPKMatrixD> descriptors, neighbor_coordinates;

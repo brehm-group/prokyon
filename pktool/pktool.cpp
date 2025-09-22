@@ -186,7 +186,8 @@ int main( int argc, char *argv[] ) {
 	double t0;
 	int mode = 1;
 	bool shuffle = false;
-	double otf_thresh1 = 0.1, otf_thresh2 = 0.025;
+	//double otf_thresh1 = 0.1, otf_thresh2 = 0.025;
+	double otf_thresh1 = 100.0, otf_thresh2 = 0.025;
 	std::string restart;
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
@@ -1058,11 +1059,43 @@ int main( int argc, char *argv[] ) {
 		if (ml->m_oaKernels.size() > 1) {
 			pkprintf( "Descriptor count:\n" );
 			for (z=0;z<(int)ml->m_oaKernels.size();z++)
-				pkprintf( "  Kernel %d: %6d descriptors / (cluster*kind)\n", z+1, training[0]->GetDescriptorCount( z ) / sys->m_iNSpecies );
-			pkprintf( "\n\n" );
+				pkprintf( "  Kernel %d: %5d descriptors / cluster, %6d descriptors / (cluster*kind)\n",
+					z+1, training[0]->GetDescriptorCount( z ),
+					training[0]->GetDescriptorCount( z ) / sys->m_iNSpecies);
 		} else
-			pkprintf( "Descriptor count: %d descriptors / (cluster*kind)\n\n\n", training[0]->GetDescriptorCount( 0 ) / sys->m_iNSpecies );
+			pkprintf( "Descriptor count: %5d descriptors / cluster, %5d / (cluster*kind)\n",
+				training[0]->GetDescriptorCount( 0 ),
+				training[0]->GetDescriptorCount( 0 ) / sys->m_iNSpecies );
 
+		pkprintf( "\n" );
+
+		pkprintf( "Global cutoff %.3f Angstrom, total neighbors found: %6d (%8.3f per atom)\n",
+			((Structure*)training[0]->m_pStructure)->cutoff,
+			((Structure*)training[0]->m_pStructure)->n_neighbors,
+			(double)((Structure*)training[0]->m_pStructure)->n_neighbors / ml->m_pSystem->m_iNOA );
+
+		if (ml->m_oaKernels.size() > 1)
+			for (z=0;z<(int)ml->m_oaKernels.size();z++)
+				pkprintf( "  Kernel %d: Cutoff %.3f Angstrom, total neighbors found: %6d (%8.3f per atom)\n",
+					z+1, ((Structure*)training[0]->m_pStructure)->descriptor_calculators[z]->radial_hyps[1],
+					((Structure*)training[0]->m_pStructure)->descriptors[z].n_neighbor_total,
+					(double)((Structure*)training[0]->m_pStructure)->descriptors[z].n_neighbor_total / ml->m_pSystem->m_iNOA );
+
+#ifdef PK_FLARE_LOWMEM
+
+		pkprintf( "\n" );
+
+		pkprintf( "Size of the LOWMEM additional matrices *per structure*:\n" );
+		for (z=0;z<(int)ml->m_oaKernels.size();z++)
+			pkprintf( "  Kernel %d: single_bond_vals = %12s, single_bond_force_dervs = %12s\n",
+				z+1,
+				FormatBytes( ((Structure*)training[0]->m_pStructure)->descriptors[z].single_bond_vals.GetRows() * ((Structure*)training[0]->m_pStructure)->descriptors[z].single_bond_vals.GetCols() * 8.0 ).c_str(),
+				FormatBytes( ((Structure*)training[0]->m_pStructure)->descriptors[z].single_bond_force_dervs.GetRows() * ((Structure*)training[0]->m_pStructure)->descriptors[z].single_bond_force_dervs.GetCols() * 8.0 ).c_str()
+			);
+
+#endif
+
+		pkprintf( "\n\n" );
 
 		pkprintf( "   Step  Mode  t_Pred   t_Trn" );
 		if (ml->m_oaKernels.size() > 1) {
@@ -1106,7 +1139,7 @@ int main( int argc, char *argv[] ) {
 						if (training[z]->m_faaLoc[z2][z3] > amaxloc[z2])
 							amaxloc[z2] = training[z]->m_faaLoc[z2][z3];
 
-				if ((maxloc >= otf_thresh1) || ((added < 3) && (restart.length() == 0))) // First n frames are always DFT
+				if ((maxloc >= otf_thresh1) || ((added < 1) && (restart.length() == 0))) // First n frames are always DFT
 					dft = true;
 				else
 					dft = false;

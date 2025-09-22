@@ -161,6 +161,7 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 	desc.n_atoms = noa;
 	desc.volume = structure.volume;
 	desc.cumulative_type_count.push_back(0);
+	desc.n_neighbor_total = 0;
 
 	for (int s = 0; s < nos; s++) {
 
@@ -234,6 +235,7 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 
 		species_counter[s]++;
 		neighbor_counter[s] += n_neigh;
+		desc.n_neighbor_total += n_neigh;
 	}
 
 	return desc;

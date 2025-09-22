@@ -101,6 +101,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			// Continue if sparse environment i has no neighbors.
 			if (norm_i < empty_thresh)
 				continue;
+
 			const int ind1 = c_sparse_1 + i;
 
 			for (int j = 0; j < n_sparse_2; j++) {
@@ -111,6 +112,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// Continue if atom j has no neighbors.
 				if (norm_j < empty_thresh)
 					continue;
+
 				const int ind2 = c_sparse_2 + j;
 
 				// Energy kernel.
@@ -1128,6 +1130,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			CPKMatrixD force_dot = CPKMatrixD::Zero( env_descriptors.GetRows(), n_neighbors*3 );
 
+/*			pkprintf( ">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> s=%d, force_dot( %d x %d ), desc.single_bond_force_dervs( %d x %d)\n",
+				species,
+				force_dot.GetRows(), force_dot.GetCols(),
+				desc.single_bond_force_dervs.GetRows(), desc.single_bond_force_dervs.GetCols() );
+
+			pkprintf( "env_descriptors dimensions: (%d x %d)\n", env_descriptors.GetRows(), env_descriptors.GetCols() );
+*/
+
 PK_PRAGMA_OMP( "omp parallel for" )
 			//for (int atom = 0; atom < n_atoms; atom++) {
 			for (int cluster = 0; cluster < (int)desc.atom_indices[species].size(); cluster++) {
@@ -1169,8 +1179,21 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				int col_counter = desc.cumulative_neighbor_counts[species][cluster] * 3;
 
 				//const int force_start = str.cumulative_neighbor_count[atom] * 3;
-				const int force_start = desc.cumulative_neighbor_counts[species][cluster] * 3;
+				//const int force_start = desc.cumulative_neighbor_counts[species][cluster] * 3;
 
+				int force_start = 0;
+				for (int ts=0;ts<nos;ts++)
+					for (int ti=0;ti<(int)desc.atom_indices[ts].size();ti++)
+						if (desc.atom_indices[ts][ti] < atom)
+							force_start += desc.neighbor_counts[ts][ti] * 3;
+
+/*				if (species == 0)
+					pkprintf( "@ s=%d, atom %3d/%d, col_counter=%5d, force_start=%5d, str.n_count=%3d, cols=%5d..%5d, sbfd_rows=%5d..%5d\n",
+						species, atom+1, n_atoms, col_counter, force_start, desc.neighbor_counts[species][cluster],
+						col_counter,
+						col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2,
+						force_start, force_start + (desc.neighbor_counts[species][cluster]-1)*3 + 2 );
+*/
 
 				//for (int n = 0; n < str.neighbor_count[atom]; n++) {
 				for (int n = 0; n < desc.neighbor_counts[species][cluster]; n++) {
@@ -1215,7 +1238,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			CPKMatrixD force_dot = CPKMatrixD::Zero( env_descriptors.GetRows(), n_neighbors*3 );
 
-	PK_PRAGMA_OMP( "omp parallel for" )
+			pkprintf( ">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> s=%d, force_dot( %d x %d ), desc.single_bond_force_dervs( %d x %d)\n",
+				species,
+				force_dot.GetRows(), force_dot.GetCols(),
+				desc.single_bond_force_dervs.GetRows(), desc.single_bond_force_dervs.GetCols() );
+
+PK_PRAGMA_OMP( "omp parallel for" )
 			for (int atom = 0; atom < n_atoms; atom++) {
 
 				if (species != str.species[atom])
@@ -1228,6 +1256,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						col_counter += str.neighbor_count[atom_i] * 3;
 
 				const int force_start = str.cumulative_neighbor_count[atom] * 3;
+
+				if (species == 0)
+					pkprintf( "@ s=%d, atom %3d/%d, col_counter=%5d, force_start=%5d, str.n_count=%3d, cols=%5d..%5d, sbfd_rows=%5d..%5d\n",
+						species, atom+1, n_atoms, col_counter, force_start, str.neighbor_count[atom],
+						col_counter,
+						col_counter + (str.neighbor_count[atom]-1)*3 + 2,
+						force_start, force_start + (str.neighbor_count[atom]-1)*3 + 2 );
 
 				if (col_counter + (str.neighbor_count[atom]-1)*3 + 2 >= force_dot.GetCols()) {
 					pkprintf_err( "\nNormalizedDotProduct::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
@@ -1278,6 +1313,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				} // neighbor
 
 			} // atom
+
+			pkprintf( "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n" );
 
 			PK_TIMER_STOP_2( FLARE_KERNEL_NDP_comp_force_dot );
 

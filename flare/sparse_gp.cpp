@@ -812,7 +812,7 @@ void SparseGP::stack_Kuu() {
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = (int)Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[i].GetRows();
 
 		//Kuu.block(count, count, size, size) = Kuu_kernels[i];
 		Kuu.AssignBlock( Kuu_kernels[i], size, size, 0, 0, count, count );
@@ -834,7 +834,7 @@ void SparseGP::stack_Kuf() {
 
 	for (int i = 0; i < (int)Kuf_kernels.size(); i++) {
 
-		const int size = (int)Kuf_kernels[i].GetRows();
+		const int size = Kuf_kernels[i].GetRows();
 
 		//Kuf.block(count, 0, size, n_labels) = Kuf_kernels[i];
 		Kuf.AssignBlock( Kuf_kernels[i], size, n_labels, 0, 0, count, 0 );
@@ -927,7 +927,7 @@ void SparseGP::predict_mean( Structure & test_structure ) {
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = (int)Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[i].GetRows();
 
 #ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
@@ -1006,7 +1006,7 @@ void SparseGP::predict_SOR( Structure & test_structure ) {
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = (int)Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[i].GetRows();
 
 #ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
@@ -1098,7 +1098,7 @@ void SparseGP::predict_DTC( Structure & test_structure ) {
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = (int)Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[i].GetRows();
 
 #ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure );
@@ -1228,7 +1228,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 		for (int z=0;z<n_hyps;z++)
 			hyps_curr[z] = hyperparameters[ hyp_index + z ];
 
-		const int size = (int)Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[i].GetRows();
 
 		Kuu_grad = kernels[i]->Kuu_grad( sparse_descriptors[i], Kuu_kernels[i], hyps_curr );
 		if (!precomputed_KnK)
@@ -1378,14 +1378,14 @@ void SparseGP::compute_KnK( bool precomputed ) {
 
 			const std::vector<double> hyps_i = kernels[i]->kernel_hyperparameters;
 			assert( hyps_i.size() == 1 );
-			const int size_i = (int)Kuu_kernels[i].GetRows();
+			const int size_i = Kuu_kernels[i].GetRows();
 			int count_j = 0;
 
 			for (int j = 0; j < n_kernels; j++) {
 
 				const std::vector<double> hyps_j = kernels[j]->kernel_hyperparameters;
 				assert( hyps_j.size() == 1 );
-				const int size_j = (int)Kuu_kernels[j].GetRows();
+				const int size_j = Kuu_kernels[j].GetRows();
 
 				const double sig4 = hyps_i[0] * hyps_i[0] * hyps_j[0] * hyps_j[0];
 
@@ -1427,9 +1427,9 @@ CPKMatrixD SparseGP::compute_dKnK( int i ) {
 
 	int count_i = 0;
 	for (int r = 0; r < i; r++)
-		count_i += (int)Kuu_kernels[r].GetRows();
+		count_i += Kuu_kernels[r].GetRows();
 
-	const int size_i = (int)Kuu_kernels[i].GetRows();
+	const int size_i = Kuu_kernels[i].GetRows();
 
 	int count_j = 0;
 
@@ -1437,7 +1437,7 @@ CPKMatrixD SparseGP::compute_dKnK( int i ) {
 
 		const std::vector<double> hyps_j = kernels[j]->kernel_hyperparameters;
 		assert( hyps_j.size() == 1 );
-		const int size_j = (int)Kuu_kernels[j].GetRows();
+		const int size_j = Kuu_kernels[j].GetRows();
 
 		const double sig3 = 2.0 * hyps_i[0] * hyps_j[0] * hyps_j[0];
 		const double sig3e = sig3 / (energy_noise * energy_noise);
@@ -1527,7 +1527,7 @@ double SparseGP::compute_likelihood_gradient( const std::vector<double> & hyperp
 	for (int i = 0; i < n_kernels; i++) {
 		n_hyps = (int)kernels[i]->kernel_hyperparameters.size();
 		hyps_curr = hyperparameters.GetSegment( hyp_index, n_hyps );
-		int size = (int)Kuu_kernels[i].GetRows();
+		int size = Kuu_kernels[i].GetRows();
 
 		Kuu_grad = kernels[i]->Kuu_grad(sparse_descriptors[i], Kuu_kernels[i], hyps_curr);
 		Kuf_grad = kernels[i]->Kuf_grad(sparse_descriptors[i], training_structures,
@@ -1709,7 +1709,7 @@ void SparseGP::write_mapping_coefficients( std::string file_name, std::string co
 	kernels[kernel_index]->write_info(coeff_file);
 
 	// Write descriptor information to file.
-	int coeff_size = (int)mapping_coeffs.GetRowVector(0).GetDim();
+	int coeff_size = mapping_coeffs.GetRowVector(0).GetDim();
 	training_structures[0].descriptor_calculators[kernel_index]->write_to_file( coeff_file, coeff_size);
 
 	// Write beta vectors to file.
@@ -1780,7 +1780,7 @@ void SparseGP::write_varmap_coefficients( std::string file_name, std::string con
 	coeff_file << "\n" << kernels[kernel_index]->kernel_name << "\n";
 
 	// Write descriptor information to file.
-	int coeff_size = (int)varmap_coeffs.GetRowVector(0).GetDim();
+	int coeff_size = varmap_coeffs.GetRowVector(0).GetDim();
 	training_structures[0].descriptor_calculators[kernel_index]->write_to_file(coeff_file, coeff_size);
 
 	// Write beta vectors to file.

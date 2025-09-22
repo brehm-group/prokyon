@@ -16,7 +16,7 @@ public:
 	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_pointer;
 	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_pointer;
 	std::string radial_basis, cutoff_function;
-	std::vector<double> radial_hyps, cutoff_hyps;
+	std::vector<double> /*radial_hyps,*/ cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	B2_Simple();

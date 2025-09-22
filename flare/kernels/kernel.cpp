@@ -72,10 +72,10 @@ std::vector<CPKMatrixD> Kernel::Kuf_grad(
 			current_count += 1;
 
 		if (strucs[i].forces.GetDim() != 0)
-			current_count += (int)strucs[i].forces.GetDim();
+			current_count += strucs[i].forces.GetDim();
 
 		if (strucs[i].stresses.GetDim() != 0)
-			current_count += (int)strucs[i].stresses.GetDim();
+			current_count += strucs[i].stresses.GetDim();
 
 		label_count[i + 1] = label_count[i] + current_count;
 		n_labels += current_count;

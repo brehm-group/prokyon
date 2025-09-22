@@ -31,7 +31,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Sep 19 2025"
+#define PK_SOURCE_VERSION "Sep 22 2025"
 
 
 
@@ -45,7 +45,7 @@
 #define PK_BUILD_EIGEN
 
 // Use Hossam's low-memory implementation?
-#define PK_FLARE_LOWMEM
+//#define PK_FLARE_LOWMEM
 
 // MB 18.09.2025: Replace many Matrix-Vector products by one Matrix-Matrix product.
 // Faster, but slightly more (local) memory usage.
@@ -53,6 +53,8 @@
 
 // Support for stress tensor prediction
 //#define PK_FLARE_STRESS
+
+#define PK_FLARE_DEBUG_NEIGHBORS
 
 // Store information about the individual clusters (e.g. for export)
 #define PK_STORE_CLUSTERS
