@@ -100,6 +100,9 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_B1_compute_b1      );
 	ADD_TIMER( FLARE_B1_compute_struc   );
 	ADD_TIMER( FLARE_B1_compute_force_dot );
+	ADD_TIMER( FLARE_B2_Simple_comp_b2_simple      );
+	ADD_TIMER( FLARE_B2_Simple_compute_struc   );
+	ADD_TIMER( FLARE_B2_Simple_comp_force_dot );
 
 	ADD_TIMER( FLARE_calculate_radial   );
 	ADD_TIMER( FLARE_get_Y              );
@@ -122,13 +125,13 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_add_all_envs            );
 	ADD_TIMER( FLARE_add_uncertain_envs      );
 	ADD_TIMER( FLARE_add_random_envs         );
+	ADD_TIMER( FLARE_update_matrices_QR      );
 	ADD_TIMER( FLARE_STRUCT_constructor      );
 
 	ADD_TIMER( FLARE_KERNEL_NDP_envs_envs      );
 	ADD_TIMER( FLARE_KERNEL_NDP_envs_struc     );
 	ADD_TIMER( FLARE_KERNEL_NDP_struc_struc    );
 	ADD_TIMER( FLARE_KERNEL_NDP_self_k_struc   );
-	//ADD_TIMER( FLARE_KERNEL_NDP_comp_force_dot );
 
 	ADD_TIMER( LINALG_Mat_Mat_Mul );
 	ADD_TIMER( LINALG_Mat_Vec_Mul );
@@ -153,6 +156,12 @@ void PK_Timer_Report() {
 
 	pkprintf( PK_COL_WHITE, "\n\n>>>>>>>>> Timing Report >>>>>>>>>>>>\n\n" );
 
+	if (g_oaPKTimerSlotStack.size() != 0) {
+		pkprintf_err( PK_COL_PINK, "Warning: Timer stack is not empty.\n" );
+		for (z=0;z<(int)g_oaPKTimerSlotStack.size();z++)
+			pkprintf( "    %d.) %s\n", z+1, g_oaPKTimerSlotStack[z]->m_sName.c_str() );
+		pkprintf( "\n\n" );
+	}
 
 	#ifdef PK_TIMING_SELF_TIME
 		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX

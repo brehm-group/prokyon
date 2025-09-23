@@ -29,6 +29,8 @@
 // This file must always be the first include
 #include "pk_config.h"
 
+#include "pk_tools.h"
+
 #include <string>
 #include <vector>
 
@@ -56,6 +58,9 @@
 #define PK_TIMER_FLARE_B1_compute_b1              24
 #define PK_TIMER_FLARE_B1_compute_struc           25
 #define PK_TIMER_FLARE_B1_compute_force_dot       26
+#define PK_TIMER_FLARE_B2_Simple_comp_b2_simple   27
+#define PK_TIMER_FLARE_B2_Simple_compute_struc    28
+#define PK_TIMER_FLARE_B2_Simple_comp_force_dot   29
 
 #define PK_TIMER_FLARE_calculate_radial           30
 #define PK_TIMER_FLARE_get_Y                      31
@@ -78,7 +83,8 @@
 #define PK_TIMER_FLARE_add_all_envs               53
 #define PK_TIMER_FLARE_add_uncertain_envs         54
 #define PK_TIMER_FLARE_add_random_envs            55
-#define PK_TIMER_FLARE_STRUCT_constructor         56
+#define PK_TIMER_FLARE_update_matrices_QR         56
+#define PK_TIMER_FLARE_STRUCT_constructor         57
 
 #define PK_TIMER_FLARE_KERNEL_NDP_envs_envs       60
 #define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      61
@@ -153,6 +159,15 @@ public:
 				m_fSelfMax = t2;
 			if (t2 < m_fSelfMin)
 				m_fSelfMin = t2;
+			if (g_oaPKTimerSlotStack.size() == 0) {
+				pkprintf_err( "\nCPKTimerSlot::Stop(): Error: Stack is empty.\n\n" );
+				PKABORT;
+			}
+			if (g_oaPKTimerSlotStack.back()->m_iID != m_iID) {
+				pkprintf_err( "\nCPKTimerSlot::Stop(): Error: Stack ID mismatch, stop %s != stack %s.\n\n",
+					m_sName.c_str(), g_oaPKTimerSlotStack.back()->m_sName.c_str() );
+				PKABORT;
+			}
 			g_oaPKTimerSlotStack.pop_back();
 			if (g_oaPKTimerSlotStack.size() != 0)
 				g_oaPKTimerSlotStack.back()->m_fTempSubTime += t;

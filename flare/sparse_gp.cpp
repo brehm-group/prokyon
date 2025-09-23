@@ -44,24 +44,24 @@ SparseGP::SparseGP( std::vector<Kernel*> kernels, double energy_noise, double fo
 	// Count hyperparameters.
 	int n_hyps = 0;
 	for (int i = 0; i < (int)kernels.size(); i++)
-		n_hyps += (int)kernels[i]->kernel_hyperparameters.size();
+		n_hyps += (int)kernels[ i ]->kernel_hyperparameters.size();
 
 	// Set the kernel hyperparameters.
 	hyperparameters = std::vector<double>( n_hyps + 3, 0 );
 	std::vector<double> hyps_curr;
 	int hyp_counter = 0;
 	for (int i = 0; i < (int)kernels.size(); i++) {
-		hyps_curr = kernels[i]->kernel_hyperparameters;
+		hyps_curr = kernels[ i ]->kernel_hyperparameters;
 		for (int j = 0; j < (int)hyps_curr.size(); j++) {
-			hyperparameters[hyp_counter] = hyps_curr[j];
+			hyperparameters[ hyp_counter ] = hyps_curr[ j ];
 			hyp_counter++;
 		}
 	}
 
 	// Set the noise hyperparameters.
-	hyperparameters[n_hyps    ] = energy_noise;
-	hyperparameters[n_hyps + 1] = force_noise;
-	hyperparameters[n_hyps + 2] = stress_noise;
+	hyperparameters[ n_hyps     ] = energy_noise;
+	hyperparameters[ n_hyps + 1 ] = force_noise;
+	hyperparameters[ n_hyps + 2 ] = stress_noise;
 
 	this->energy_noise = energy_noise;
 	this->force_noise = force_noise;
@@ -84,7 +84,7 @@ void SparseGP::initialize_sparse_descriptors( const Structure & structure ) {
 
 	for (int i = 0; i < (int)structure.descriptors.size(); i++) {
 		ClusterDescriptor empty_descriptor;
-		empty_descriptor.initialize_cluster( structure.descriptors[i].n_types, structure.descriptors[i].n_descriptors );
+		empty_descriptor.initialize_cluster( structure.descriptors[ i ].n_types, structure.descriptors[ i ].n_descriptors );
 		sparse_descriptors.push_back( empty_descriptor );
 		std::vector<std::vector<int> > empty_indices;
 		sparse_indices.push_back( empty_indices ); // NOTE: the sparse_indices should be of size n_kernels
@@ -104,7 +104,7 @@ std::vector<std::vector<int> > SparseGP::sort_clusters_by_uncertainty(
 
 	for (int i = 0; i < n_kernels; i++) {
 		// Sort cluster indices by decreasing uncertainty.
-		std::vector<int> indices( variances[i].GetDim() );
+		std::vector<int> indices( variances[ i ].GetDim() );
 		iota( indices.begin(), indices.end(), 0 );
 		CPKVectorD v = variances[i];
 		stable_sort( indices.begin(), indices.end(), [&v](int i1, int i2) { return v(i1) > v(i2); } );
@@ -125,7 +125,7 @@ std::vector<std::vector<int> > SparseGP::sort_clusters_by_uncertainty( const Str
 
 	for (int i = 0; i < n_kernels; i++) {
 		// Sort cluster indices by decreasing uncertainty.
-		std::vector<int> indices( variances[i].GetDim() );
+		std::vector<int> indices( variances[ i ].GetDim() );
 		iota( indices.begin(), indices.end(), 0 );
 		CPKVectorD v = variances[i];
 		stable_sort( indices.begin(), indices.end(), [&v](int i1, int i2) { return v(i1) > v(i2); } );
@@ -149,7 +149,7 @@ std::vector<CPKVectorD> SparseGP::compute_cluster_uncertainties( const Structure
 	// Create cluster descriptors.
 	std::vector<ClusterDescriptor> cluster_descriptors;
 	for (int i = 0; i < (int)structure.descriptors.size(); i++)
-		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[i] ) );
+		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[ i ] ) );
 
 	// Compute cluster uncertainties.
 	std::vector<CPKVectorD> K_self, Q_self, variances;
@@ -158,18 +158,18 @@ std::vector<CPKVectorD> SparseGP::compute_cluster_uncertainties( const Structure
 
 	for (int i = 0; i < n_kernels; i++) {
 
-		K_self.push_back( kernels[i]->envs_envs( cluster_descriptors[i], cluster_descriptors[i], kernels[i]->kernel_hyperparameters ).GetDiagonalVector() );
+		K_self.push_back( kernels[ i ]->envs_envs( cluster_descriptors[ i ], cluster_descriptors[ i ], kernels[ i ]->kernel_hyperparameters ).GetDiagonalVector() );
 
-		sparse_kernels.push_back( kernels[i]->envs_envs( cluster_descriptors[i], sparse_descriptors[i], kernels[i]->kernel_hyperparameters ) );
+		sparse_kernels.push_back( kernels[ i ]->envs_envs( cluster_descriptors[ i ], sparse_descriptors[ i ], kernels[ i ]->kernel_hyperparameters ) );
 
-		const int n_clusters = sparse_descriptors[i].n_clusters;
+		const int n_clusters = sparse_descriptors[ i ].n_clusters;
 		const CPKMatrixD L_inverse_block = L_inv.GetBlock( sparse_count, sparse_count, n_clusters, n_clusters );
 		sparse_count += n_clusters;
 
-		const CPKMatrixD Q1 = PK_MatMatMul_NT( L_inverse_block, sparse_kernels[i] );
+		const CPKMatrixD Q1 = PK_MatMatMul_NT( L_inverse_block, sparse_kernels[ i ] );
 		Q_self.push_back( PK_MatMatMul_TN( Q1, Q1 ).GetDiagonalVector() );
 
-		variances.push_back( PK_VecDiff( K_self[i], Q_self[i] ) ); // it is sorted by clusters, not the original atomic order
+		variances.push_back( PK_VecDiff( K_self[ i ], Q_self[ i ] ) ); // it is sorted by clusters, not the original atomic order
 
 		// TODO: If the environment is empty, the assigned uncertainty should be set to zero.
 	}
@@ -179,7 +179,7 @@ std::vector<CPKVectorD> SparseGP::compute_cluster_uncertainties( const Structure
 
 
 
-void SparseGP::add_specific_environments( const Structure & structure, const std::vector<int> atoms /*, bool quick*/ ) {
+void SparseGP::add_specific_environments( const Structure & structure, const std::vector<int> atoms ) {
 
 	PK_TIMER_START_2( FLARE_add_specific_envs );
 
@@ -192,15 +192,15 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 
 		sparse_indices[i].push_back( atoms ); // for each kernel the added atoms are the same
 
-		const int n_types = structure.descriptors[i].n_types;
+		const int n_types = structure.descriptors[ i ].n_types;
 		std::vector<std::vector<int> > indices_2;
 		for (int j = 0; j < n_types; j++){
-			const int n_clusters = structure.descriptors[i].n_clusters_by_type[j];
+			const int n_clusters = structure.descriptors[ i ].n_clusters_by_type[ j ];
 			std::vector<int> indices_3;
 			for (int k = 0; k < n_clusters; k++){
-				const int atom_index_1 = structure.descriptors[i].atom_indices[j][k];
+				const int atom_index_1 = structure.descriptors[ i ].atom_indices[ j ][ k ];
 				for (int l = 0; l < (int)atoms.size(); l++) {
-					const int atom_index_2 = atoms[l];
+					const int atom_index_2 = atoms[ l ];
 					if (atom_index_1 == atom_index_2)
 						indices_3.push_back( k );
 				}
@@ -213,19 +213,17 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 	// Create cluster descriptors.
 	std::vector<ClusterDescriptor> cluster_descriptors;
 	for (int i = 0; i < n_kernels; i++)
-		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[i], indices_1[i] ) );
+		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[ i ], indices_1[ i ] ) );
 
-	//if (!quick) {
-		// Update Kuu and Kuf.
-		update_Kuu( cluster_descriptors );
-		update_Kuf( cluster_descriptors );
-		stack_Kuu();
-		stack_Kuf();
-	//}
+	// Update Kuu and Kuf.
+	update_Kuu( cluster_descriptors );
+	update_Kuf( cluster_descriptors );
+	stack_Kuu();
+	stack_Kuf();
 
 	// Store sparse environments.
 	for (int i = 0; i < n_kernels; i++)
-		sparse_descriptors[i].add_clusters_by_type( structure.descriptors[i], indices_1[i] );
+		sparse_descriptors[ i ].add_clusters_by_type( structure.descriptors[ i ], indices_1[ i ] );
 
 	PK_TIMER_STOP_2( FLARE_add_specific_envs );
 }
@@ -259,20 +257,20 @@ void SparseGP::add_uncertain_environments(
 
 	for (int i = 0; i < n_kernels; i++) {
 
-		StableSortVector( variances[i], true );
+		StableSortVector( variances[ i ], true );
 
 		// Take the first N indices.
-		int n_curr = n_added[i];
-		if ((n_curr > (int)sorted_indices[i].size()) || (n_curr == 0))
-			n_curr = (int)sorted_indices[i].size();
+		int n_curr = n_added[ i ];
+		if ((n_curr > (int)sorted_indices[ i ].size()) || (n_curr == 0))
+			n_curr = (int)sorted_indices[ i ].size();
 
 		std::vector<int> n_indices;
 
 		for (int j = 0; j < n_curr; j++) {
 			// only accept envs with variances > threshold
-			if (variances[i](j) < threshold)
+			if (variances[ i ]( j ) < threshold)
 				break;
-			n_indices.push_back( sorted_indices[i][j] );
+			n_indices.push_back( sorted_indices[ i ][ j ] );
 		}
 		n_sorted_indices.push_back( n_indices );
 	}
@@ -280,7 +278,7 @@ void SparseGP::add_uncertain_environments(
 	// Create cluster descriptors.
 	std::vector<ClusterDescriptor> cluster_descriptors;
 	for (int i = 0; i < n_kernels; i++)
-		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[i], n_sorted_indices[i] ) );
+		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[ i ], n_sorted_indices[ i ] ) );
 
 	// Update Kuu and Kuf.
 	update_Kuu( cluster_descriptors );
@@ -291,18 +289,18 @@ void SparseGP::add_uncertain_environments(
 	// Store sparse environments.
 	for (int i = 0; i < n_kernels; i++) {
 
-		sparse_descriptors[i].add_clusters( structure.descriptors[i], n_sorted_indices[i] );
+		sparse_descriptors[ i ].add_clusters( structure.descriptors[ i ], n_sorted_indices[ i ] );
 
 		// find the atom index of added sparse env
 		std::vector<int> added_indices;
-		for (int k = 0; k < (int)n_sorted_indices[i].size(); k++) {
-			const int cluster_val = n_sorted_indices[i][k];
-			for (int j = 0; j < structure.descriptors[i].n_types; j++) {
-				const int ccount = structure.descriptors[i].cumulative_type_count[j];
-				const int ccount_p1 = structure.descriptors[i].cumulative_type_count[j + 1];
+		for (int k = 0; k < (int)n_sorted_indices[ i ].size(); k++) {
+			const int cluster_val = n_sorted_indices[ i ][ k ];
+			for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {
+				const int ccount = structure.descriptors[ i ].cumulative_type_count[ j ];
+				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ j + 1 ];
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
 					const int val = cluster_val - ccount;
-					const int atom_index = structure.descriptors[i].atom_indices[j][val];
+					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ val ];
 					added_indices.push_back( atom_index );
 					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
@@ -339,19 +337,19 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 
 	for (int i = 0; i < n_kernels; i++) {
 		// Take the first N indices.
-		int n_curr = n_added[i];
-		if (n_curr > (int)sorted_indices[i].size())
-			n_curr = (int)sorted_indices[i].size();
-		std::vector<int> n_indices(n_curr);
+		int n_curr = n_added[ i ];
+		if (n_curr > (int)sorted_indices[ i ].size())
+			n_curr = (int)sorted_indices[ i ].size();
+		std::vector<int> n_indices( n_curr );
 		for (int j = 0; j < n_curr; j++)
-			n_indices[j] = sorted_indices[i][j];
+			n_indices[ j ] = sorted_indices[ i ][ j ];
 		n_sorted_indices.push_back( n_indices );
 	}
 
 	// Create cluster descriptors.
 	std::vector<ClusterDescriptor> cluster_descriptors;
 	for (int i = 0; i < n_kernels; i++)
-		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[i], n_sorted_indices[i] ) );
+		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[ i ], n_sorted_indices[ i ] ) );
 
 	// Update Kuu and Kuf.
 	update_Kuu( cluster_descriptors );
@@ -362,18 +360,18 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 	// Store sparse environments.
 	for (int i = 0; i < n_kernels; i++) {
 
-		sparse_descriptors[i].add_clusters( structure.descriptors[i], n_sorted_indices[i] );
+		sparse_descriptors[ i ].add_clusters( structure.descriptors[ i ], n_sorted_indices[ i ] );
 
 		// find the atom index of added sparse env
 		std::vector<int> added_indices;
-		for (int k = 0; k < (int)n_sorted_indices[i].size(); k++) {
-			const int cluster_val = n_sorted_indices[i][k];
-			for (int j = 0; j < structure.descriptors[i].n_types; j++) {
-				const int ccount = structure.descriptors[i].cumulative_type_count[j];
-				const int ccount_p1 = structure.descriptors[i].cumulative_type_count[j + 1];
+		for (int k = 0; k < (int)n_sorted_indices[ i ].size(); k++) {
+			const int cluster_val = n_sorted_indices[ i ][ k ];
+			for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {
+				const int ccount = structure.descriptors[ i ].cumulative_type_count[ j ];
+				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ j + 1 ];
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
 					const int val = cluster_val - ccount;
-					const int atom_index = structure.descriptors[i].atom_indices[j][val];
+					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ val ];
 					added_indices.push_back( atom_index );
 					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
@@ -381,7 +379,7 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 			}
 		}
 
-		sparse_indices[i].push_back (added_indices );
+		sparse_indices[i].push_back( added_indices );
 	}
 
 	PK_TIMER_STOP_2( FLARE_add_uncertain_envs );
@@ -401,22 +399,22 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 	std::vector<std::vector<int> > envs1;
 	for (int i = 0; i < (int)structure.descriptors.size(); i++) { // NOTE: n_kernels might be diff from descriptors number
 		std::vector<int> envs2;
-		const int n_clusters = structure.descriptors[i].n_clusters;
-		std::vector<int> clusters(n_clusters);
+		const int n_clusters = structure.descriptors[ i ].n_clusters;
+		std::vector<int> clusters( n_clusters );
 		std::iota( clusters.begin(), clusters.end(), 0 );
 		std::random_shuffle( clusters.begin(), clusters.end() );
-		int n_curr = n_added[i];
+		int n_curr = n_added[ i ];
 		if (n_curr > n_clusters)
 			n_curr = n_clusters;
 		for (int k = 0; k < n_curr; k++)
-			envs2.push_back( clusters[k] );
+			envs2.push_back( clusters[ k ] );
 		envs1.push_back( envs2 );
 	}
 
 	// Create cluster descriptors.
 	std::vector<ClusterDescriptor> cluster_descriptors;
 	for (int i = 0; i < (int)structure.descriptors.size(); i++)
-		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[i], envs1[i] ) );
+		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[ i ], envs1[ i ] ) );
 
 	// Update Kuu and Kuf.
 	update_Kuu( cluster_descriptors );
@@ -427,18 +425,18 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 	// Store sparse environments.
 	for (int i = 0; i < n_kernels; i++) {
 
-		sparse_descriptors[i].add_clusters( structure.descriptors[i], envs1[i] );
+		sparse_descriptors[ i ].add_clusters( structure.descriptors[ i ], envs1[ i ] );
 
 		// find the atom index of added sparse env
 		std::vector<int> added_indices;
-		for (int k = 0; k < (int)envs1[i].size(); k++) {
-			const int cluster_val = envs1[i][k];
-			for (int j = 0; j < structure.descriptors[i].n_types; j++) {
-				const int ccount = structure.descriptors[i].cumulative_type_count[j];
-				const int ccount_p1 = structure.descriptors[i].cumulative_type_count[j + 1];
+		for (int k = 0; k < (int)envs1[ i ].size(); k++) {
+			const int cluster_val = envs1[ i ][ k ];
+			for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {
+				const int ccount = structure.descriptors[ i ].cumulative_type_count[ j ];
+				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ j + 1 ];
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
 					const int val = cluster_val - ccount;
-					const int atom_index = structure.descriptors[i].atom_indices[j][val];
+					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ val ];
 					added_indices.push_back( atom_index );
 					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
@@ -471,7 +469,7 @@ void SparseGP::add_all_environments( const Structure & structure ) {
 	std::vector<ClusterDescriptor> cluster_descriptors;
 
 	for (int i = 0; i < (int)structure.descriptors.size(); i++) {
-		ClusterDescriptor cluster_descriptor = ClusterDescriptor( structure.descriptors[i] );
+		ClusterDescriptor cluster_descriptor = ClusterDescriptor( structure.descriptors[ i ] );
 		cluster_descriptors.push_back( cluster_descriptor );
 	}
 
@@ -487,8 +485,8 @@ void SparseGP::add_all_environments( const Structure & structure ) {
 		added_indices.push_back( j );
 
 	for (int i = 0; i < n_kernels; i++) {
-		sparse_descriptors[i].add_all_clusters( structure.descriptors[i] );
-		sparse_indices[i].push_back( added_indices );
+		sparse_descriptors[ i ].add_all_clusters( structure.descriptors[ i ] );
+		sparse_indices[ i ].push_back( added_indices );
 	}
 
 	PK_TIMER_STOP_2( FLARE_add_all_envs );
@@ -503,12 +501,12 @@ void SparseGP::update_Kuu( const std::vector<ClusterDescriptor> & cluster_descri
 	// Update Kuu matrices.
 	for (int i = 0; i < n_kernels; i++) {
 
-		const CPKMatrixD prev_block = kernels[i]->envs_envs( sparse_descriptors[i], cluster_descriptors[i], kernels[i]->kernel_hyperparameters );
-		const CPKMatrixD self_block = kernels[i]->envs_envs( cluster_descriptors[i], cluster_descriptors[i], kernels[i]->kernel_hyperparameters );
+		const CPKMatrixD prev_block = kernels[ i ]->envs_envs( sparse_descriptors[ i ], cluster_descriptors[ i ], kernels[ i ]->kernel_hyperparameters );
+		const CPKMatrixD self_block = kernels[ i ]->envs_envs( cluster_descriptors[ i ], cluster_descriptors[ i ], kernels[ i ]->kernel_hyperparameters );
 
-		const int n_sparse = sparse_descriptors[i].n_clusters;
-		const int n_envs = cluster_descriptors[i].n_clusters;
-		const int n_types = cluster_descriptors[i].n_types;
+		const int n_sparse = sparse_descriptors[ i ].n_clusters;
+		const int n_envs = cluster_descriptors[ i ].n_clusters;
+		const int n_types = cluster_descriptors[ i ].n_types;
 
 		CPKMatrixD kern_mat = CPKMatrixD::Zero( n_sparse + n_envs, n_sparse + n_envs );
 
@@ -520,13 +518,13 @@ void SparseGP::update_Kuu( const std::vector<ClusterDescriptor> & cluster_descri
 
 			int n3 = 0; // Sparse descriptor counter 2
 			int n4 = 0; // Cluster descriptor counter 2
-			const int n5 = sparse_descriptors[i].n_clusters_by_type[j];
-			const int n6 = cluster_descriptors[i].n_clusters_by_type[j];
+			const int n5 = sparse_descriptors[ i ].n_clusters_by_type[ j ];
+			const int n6 = cluster_descriptors[ i ].n_clusters_by_type[ j ];
 
 			for (int k = 0; k < n_types; k++){
 
-				const int n7 = sparse_descriptors[i].n_clusters_by_type[k];
-				const int n8 = cluster_descriptors[i].n_clusters_by_type[k];
+				const int n7 = sparse_descriptors[ i ].n_clusters_by_type[ k ];
+				const int n8 = cluster_descriptors[ i ].n_clusters_by_type[ k ];
 
 				// This can be optimized by merging the "GetBlock()" into "AssignBlock()" below...
 				const CPKMatrixD prev_vals_1 = prev_block.GetBlock( n1, n4, n5, n8 );
@@ -538,7 +536,7 @@ void SparseGP::update_Kuu( const std::vector<ClusterDescriptor> & cluster_descri
 				//kern_mat.block(n1 + n2 + n5, n3 + n4, n6, n7) = prev_vals_2.transpose();
 				//kern_mat.block(n1 + n2 + n5, n3 + n4 + n7, n6, n8) = self_vals;
 
-				kern_mat.AssignBlock( Kuu_kernels[i],          n5, n7, n1, n3, n1 + n2,      n3 + n4      );
+				kern_mat.AssignBlock( Kuu_kernels[ i ],        n5, n7, n1, n3, n1 + n2,      n3 + n4      );
 				kern_mat.AssignBlock( prev_vals_1,             n5, n8,  0,  0, n1 + n2,      n3 + n4 + n7 );
 				kern_mat.AssignBlock( prev_vals_2.Transpose(), n6, n7,  0,  0, n1 + n2 + n5, n3 + n4      );
 				kern_mat.AssignBlock( self_vals,               n6, n8,  0,  0, n1 + n2 + n5, n3 + n4 + n7 );
@@ -551,7 +549,7 @@ void SparseGP::update_Kuu( const std::vector<ClusterDescriptor> & cluster_descri
 			n2 += n6;
 		}
 
-		Kuu_kernels[i] = kern_mat;
+		Kuu_kernels[ i ] = kern_mat;
 
 		// Update sparse count.
 		this->n_sparse += n_envs;
@@ -569,9 +567,9 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 	// Compute kernels between new sparse environments and training structures.
 	for (int i = 0; i < n_kernels; i++) {
 
-		const int n_sparse = sparse_descriptors[i].n_clusters;
-		const int n_envs = cluster_descriptors[i].n_clusters;
-		const int n_types = cluster_descriptors[i].n_types;
+		const int n_sparse = sparse_descriptors[ i ].n_clusters;
+		const int n_envs = cluster_descriptors[ i ].n_clusters;
+		const int n_types = cluster_descriptors[ i ].n_types;
 
 		// Precompute indices.
 		//Eigen::ArrayXi inds = Eigen::ArrayXi::Zero( n_types + 1 );
@@ -579,10 +577,10 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 		int counter = 0;
 
 		for (int j = 0; j < n_types; j++) {
-			const int t1 = sparse_descriptors[i].n_clusters_by_type[j];
-			const int t2 = cluster_descriptors[i].n_clusters_by_type[j];
+			const int t1 = sparse_descriptors[ i ].n_clusters_by_type[ j ];
+			const int t2 = cluster_descriptors[ i ].n_clusters_by_type[ j ];
 			counter += t1 + t2;
-			inds[j + 1] = counter;
+			inds[ j + 1 ] = counter;
 		}
 
 		CPKMatrixD kern_mat = CPKMatrixD::Zero( n_sparse + n_envs, n_labels );
@@ -590,12 +588,12 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 //PK_PRAGMA_OMP( "omp parallel for" )
 		for (int j = 0; j < n_strucs; j++) {
 
-			const int n_atoms = training_structures[j].noa;
+			const int n_atoms = training_structures[ j ].noa;
 
 //#ifdef PK_FLARE_LOWMEM
 //			const CPKMatrixD envs_struc_kernels = kernels[i]->envs_struc( cluster_descriptors[i], training_structures[j].descriptors[i], kernels[i]->kernel_hyperparameters, training_structures[j]);
 //#else
-			const CPKMatrixD envs_struc_kernels = kernels[i]->envs_struc( cluster_descriptors[i], training_structures[j].descriptors[i], kernels[i]->kernel_hyperparameters);
+			const CPKMatrixD envs_struc_kernels = kernels[ i ]->envs_struc( cluster_descriptors[ i ], training_structures[ j ].descriptors[ i ], kernels[ i ]->kernel_hyperparameters);
 //#endif
 
 			int n1 = 0; // Sparse descriptor count
@@ -604,38 +602,38 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 			for (int k = 0; k < n_types; k++) {
 
 				int current_count = 0;
-				const int u_ind = inds[k];
-				const int n3 = sparse_descriptors[i].n_clusters_by_type[k];
-				const int n4 = cluster_descriptors[i].n_clusters_by_type[k];
+				const int u_ind = inds[ k ];
+				const int n3 = sparse_descriptors[i].n_clusters_by_type[ k ];
+				const int n4 = cluster_descriptors[i].n_clusters_by_type[ k ];
 
-				if (training_structures[j].energy.GetDim() != 0) {
+				if (training_structures[ j ].energy.GetDim() != 0) {
 
 					// Fix MB 23.09.2024
 					//if (n3 != 0)
 						//kern_mat.block(u_ind, label_count(j), n3, 1) = Kuf_kernels[i].block(n1, label_count(j), n3, 1);
-					kern_mat.AssignBlock( Kuf_kernels[i], n3, 1, n1, label_count[j], u_ind, label_count[j] );
+					kern_mat.AssignBlock( Kuf_kernels[ i ], n3, 1, n1, label_count[ j ], u_ind, label_count[ j ] );
 
 					// Fix MB 23.09.2024
 					//if (n4 != 0)
 						//kern_mat.block(u_ind + n3, label_count(j), n4, 1) = envs_struc_kernels.block(n2, 0, n4, 1);
-					kern_mat.AssignBlock( envs_struc_kernels, n4, 1, n2, 0, u_ind + n3, label_count[j] );
+					kern_mat.AssignBlock( envs_struc_kernels, n4, 1, n2, 0, u_ind + n3, label_count[ j ] );
 
 					current_count++;
 				}
 
-				if (training_structures[j].forces.GetDim() != 0) {
+				if (training_structures[ j ].forces.GetDim() != 0) {
 
-					const std::vector<int> atom_indices = training_atom_indices[j];
+					const std::vector<int> atom_indices = training_atom_indices[ j ];
 
 					for (int a = 0; a < (int)atom_indices.size(); a++) {  // Allow adding a subset of force labels
 
 						// Fix MB 23.09.2024
 						//if (n3 != 0) {
 						//kern_mat.block(u_ind, label_count(j) + current_count, n3, 3) = Kuf_kernels[i].block(n1, label_count(j) + current_count, n3, 3);
-						kern_mat.AssignBlock( Kuf_kernels[i], n3, 3, n1, label_count[j] + current_count, u_ind, label_count[j] + current_count );
+						kern_mat.AssignBlock( Kuf_kernels[ i ], n3, 3, n1, label_count[ j ] + current_count, u_ind, label_count[ j ] + current_count );
 
 						//kern_mat.block(u_ind + n3, label_count(j) + current_count, n4, 3) = envs_struc_kernels.block(n2, 1 + atom_indices[a] * 3, n4, 3);
-						kern_mat.AssignBlock( envs_struc_kernels, n4, 3, n2, 1 + atom_indices[a] * 3, u_ind + n3, label_count[j] + current_count );
+						kern_mat.AssignBlock( envs_struc_kernels, n4, 3, n2, 1 + atom_indices[ a ] * 3, u_ind + n3, label_count[ j ] + current_count );
 						//}
 						current_count += 3;
 					}
@@ -646,12 +644,12 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 					// Fix MB 23.09.2024
 					//if (n3 != 0)
 						//kern_mat.block(u_ind, label_count(j) + current_count, n3, 6) = Kuf_kernels[i].block(n1, label_count(j) + current_count, n3, 6);
-						kern_mat.AssignBlock( Kuf_kernels[i], n3, 6, n1, label_count[j] + current_count, u_ind, label_count[j] + current_count );
+						kern_mat.AssignBlock( Kuf_kernels[ i ], n3, 6, n1, label_count[ j ] + current_count, u_ind, label_count[ j ] + current_count );
 
 					// Fix MB 23.09.2024
 					//if (n4 != 0)
 						//kern_mat.block(u_ind + n3, label_count(j) + current_count, n4, 6) = envs_struc_kernels.block(n2, 1 + n_atoms * 3, n4, 6);
-						kern_mat.AssignBlock( envs_struc_kernels, n4, 6, n2, 1 + n_atoms * 3, u_ind + n3, label_count[j] + current_count );
+						kern_mat.AssignBlock( envs_struc_kernels, n4, 6, n2, 1 + n_atoms * 3, u_ind + n3, label_count[ j ] + current_count );
 				}
 
 				n1 += n3;
@@ -659,7 +657,7 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 			}
 		}
 
-		Kuf_kernels[i] = kern_mat;
+		Kuf_kernels[ i ] = kern_mat;
 	}
 
 	PK_TIMER_STOP_2( FLARE_update_Kuf );
@@ -669,7 +667,7 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 
 void SparseGP::add_training_structure(
 		const Structure & structure, const std::vector<int> atom_indices,
-		double rel_e_noise, double rel_f_noise, double rel_s_noise /*, bool quick*/
+		double rel_e_noise, double rel_f_noise, double rel_s_noise
 	) {
 
 	PK_TIMER_START_2( FLARE_add_training_structure );
@@ -681,7 +679,7 @@ void SparseGP::add_training_structure(
 	const int n_energy = structure.energy.GetDim();
 	int n_force = 0;
 	std::vector<int> atoms;
-	if (atom_indices[0] == -1) { // add all atoms
+	if (atom_indices[ 0 ] == -1) { // add all atoms
 		n_force = structure.forces.GetDim();
 		for (int i = 0; i < n_atoms; i++)
 			atoms.push_back( i );
@@ -696,7 +694,7 @@ void SparseGP::add_training_structure(
 	// Update labels.
 	//label_count.conservativeResize( training_structures.size() + 2 );
 	label_count.resize( training_structures.size() + 2 );
-	label_count[training_structures.size() + 1] = n_labels + n_struc_labels;
+	label_count[ training_structures.size() + 1 ] = n_labels + n_struc_labels;
 	y.ConservativeResize( n_labels + n_struc_labels );
 
 	//y.segment(n_labels, n_energy) = structure.energy;
@@ -706,7 +704,7 @@ void SparseGP::add_training_structure(
 	y.AssignSegment( structure.stresses, n_stress, 0, n_labels + n_energy + n_force );
 
 	for (int a = 0; a < (int)atoms.size(); a++)
-		y.AssignSegment( structure.forces, 3, atoms[a] * 3, n_labels + n_energy + a * 3 );
+		y.AssignSegment( structure.forces, 3, atoms[ a ] * 3, n_labels + n_energy + a * 3 );
 		//y.segment(n_labels + n_energy + a * 3, 3) = structure.forces.segment(atoms[a] * 3, 3);
 
 	// Update noise.
@@ -714,9 +712,9 @@ void SparseGP::add_training_structure(
 	//noise_vector.segment(n_labels, n_energy) = CPKVectorD::Constant(n_energy, 1 / (energy_noise * energy_noise * rel_e_noise * rel_e_noise));
 	//noise_vector.segment(n_labels + n_energy, n_force) = CPKVectorD::Constant(n_force, 1 / (force_noise * force_noise * rel_f_noise * rel_f_noise));
 	//noise_vector.segment(n_labels + n_energy + n_force, n_stress) = CPKVectorD::Constant(n_stress, 1 / (stress_noise * stress_noise * rel_s_noise * rel_s_noise));
-	noise_vector.AssignSegment( CPKVectorD::Constant(n_energy, 1.0 / (energy_noise * energy_noise * rel_e_noise * rel_e_noise)), n_energy, 0, n_labels );
-	noise_vector.AssignSegment( CPKVectorD::Constant(n_force, 1.0 / (force_noise * force_noise * rel_f_noise * rel_f_noise)), n_force, 0, n_labels + n_energy );
-	noise_vector.AssignSegment( CPKVectorD::Constant(n_stress, 1.0 / (stress_noise * stress_noise * rel_s_noise * rel_s_noise)), n_stress, 0, n_labels + n_energy + n_force );
+	noise_vector.AssignSegment( CPKVectorD::Constant( n_energy, 1.0 / (energy_noise * energy_noise * rel_e_noise * rel_e_noise) ), n_energy, 0, n_labels );
+	noise_vector.AssignSegment( CPKVectorD::Constant( n_force, 1.0 / (force_noise * force_noise * rel_f_noise * rel_f_noise) ), n_force, 0, n_labels + n_energy );
+	noise_vector.AssignSegment( CPKVectorD::Constant( n_stress, 1.0 / (stress_noise * stress_noise * rel_s_noise * rel_s_noise) ), n_stress, 0, n_labels + n_energy + n_force );
 
 	// Save "1" vector for energy, force and stress noise, for likelihood gradient calculation
 	e_noise_one.ConservativeResize( n_labels + n_struc_labels );
@@ -726,16 +724,16 @@ void SparseGP::add_training_structure(
 	//e_noise_one.segment(n_labels, n_struc_labels) = CPKVectorD::Zero(n_struc_labels);
 	//f_noise_one.segment(n_labels, n_struc_labels) = CPKVectorD::Zero(n_struc_labels);
 	//s_noise_one.segment(n_labels, n_struc_labels) = CPKVectorD::Zero(n_struc_labels);
-	e_noise_one.AssignSegment( CPKVectorD::Zero(n_struc_labels), n_struc_labels, 0, n_labels );
-	f_noise_one.AssignSegment( CPKVectorD::Zero(n_struc_labels), n_struc_labels, 0, n_labels );
-	s_noise_one.AssignSegment( CPKVectorD::Zero(n_struc_labels), n_struc_labels, 0, n_labels );
+	e_noise_one.AssignSegment( CPKVectorD::Zero( n_struc_labels ), n_struc_labels, 0, n_labels );
+	f_noise_one.AssignSegment( CPKVectorD::Zero( n_struc_labels ), n_struc_labels, 0, n_labels );
+	s_noise_one.AssignSegment( CPKVectorD::Zero( n_struc_labels ), n_struc_labels, 0, n_labels );
 
 	//e_noise_one.segment(n_labels, n_energy) = CPKVectorD::Constant(n_energy, 1 / (rel_e_noise * rel_e_noise));
 	//f_noise_one.segment(n_labels + n_energy, n_force) = CPKVectorD::Constant(n_force, 1 / (rel_f_noise * rel_f_noise));
 	//s_noise_one.segment(n_labels + n_energy + n_force, n_stress) = CPKVectorD::Constant(n_stress, 1 / (rel_s_noise * rel_s_noise));
-	e_noise_one.AssignSegment( CPKVectorD::Constant(n_energy, 1.0 / (rel_e_noise * rel_e_noise)), n_energy, 0, n_labels );
-	f_noise_one.AssignSegment( CPKVectorD::Constant(n_force, 1.0 / (rel_f_noise * rel_f_noise)), n_force, 0, n_labels + n_energy );
-	s_noise_one.AssignSegment( CPKVectorD::Constant(n_stress, 1.0 / (rel_s_noise * rel_s_noise)), n_stress, 0, n_labels + n_energy + n_force );
+	e_noise_one.AssignSegment( CPKVectorD::Constant( n_energy, 1.0 / (rel_e_noise * rel_e_noise) ), n_energy, 0, n_labels );
+	f_noise_one.AssignSegment( CPKVectorD::Constant( n_force, 1.0 / (rel_f_noise * rel_f_noise) ), n_force, 0, n_labels + n_energy );
+	s_noise_one.AssignSegment( CPKVectorD::Constant( n_stress, 1.0 / (rel_s_noise * rel_s_noise) ), n_stress, 0, n_labels + n_energy + n_force );
 
 	inv_e_noise_one.ConservativeResize( n_labels + n_struc_labels );
 	inv_f_noise_one.ConservativeResize( n_labels + n_struc_labels );
@@ -744,16 +742,16 @@ void SparseGP::add_training_structure(
 	//inv_e_noise_one.segment(n_labels, n_struc_labels) = CPKVectorD::Zero(n_struc_labels);
 	//inv_f_noise_one.segment(n_labels, n_struc_labels) = CPKVectorD::Zero(n_struc_labels);
 	//inv_s_noise_one.segment(n_labels, n_struc_labels) = CPKVectorD::Zero(n_struc_labels);
-	inv_e_noise_one.AssignSegment( CPKVectorD::Zero(n_struc_labels), n_struc_labels, 0, n_labels );
-	inv_f_noise_one.AssignSegment( CPKVectorD::Zero(n_struc_labels), n_struc_labels, 0, n_labels );
-	inv_s_noise_one.AssignSegment( CPKVectorD::Zero(n_struc_labels), n_struc_labels, 0, n_labels );
+	inv_e_noise_one.AssignSegment( CPKVectorD::Zero( n_struc_labels ), n_struc_labels, 0, n_labels );
+	inv_f_noise_one.AssignSegment( CPKVectorD::Zero( n_struc_labels ), n_struc_labels, 0, n_labels );
+	inv_s_noise_one.AssignSegment( CPKVectorD::Zero( n_struc_labels ), n_struc_labels, 0, n_labels );
 
 	//inv_e_noise_one.segment(n_labels, n_energy) = CPKVectorD::Constant(n_energy, rel_e_noise * rel_e_noise);
 	//inv_f_noise_one.segment(n_labels + n_energy, n_force) = CPKVectorD::Constant(n_force, rel_f_noise * rel_f_noise);
 	//inv_s_noise_one.segment(n_labels + n_energy + n_force, n_stress) = CPKVectorD::Constant(n_stress, rel_s_noise * rel_s_noise);
-	inv_e_noise_one.AssignSegment( CPKVectorD::Constant(n_energy, rel_e_noise * rel_e_noise), n_energy, 0, n_labels );
-	inv_f_noise_one.AssignSegment( CPKVectorD::Constant(n_force, rel_f_noise * rel_f_noise), n_force, 0, n_labels + n_energy );
-	inv_s_noise_one.AssignSegment( CPKVectorD::Constant(n_stress, rel_s_noise * rel_s_noise), n_stress, 0, n_labels + n_energy + n_force );
+	inv_e_noise_one.AssignSegment( CPKVectorD::Constant( n_energy, rel_e_noise * rel_e_noise ), n_energy, 0, n_labels );
+	inv_f_noise_one.AssignSegment( CPKVectorD::Constant( n_force, rel_f_noise * rel_f_noise ), n_force, 0, n_labels + n_energy );
+	inv_s_noise_one.AssignSegment( CPKVectorD::Constant( n_stress, rel_s_noise * rel_s_noise ), n_stress, 0, n_labels + n_energy + n_force );
 
 	// Update Kuf kernels.
 	CPKMatrixD envs_struc_kernels;
@@ -765,20 +763,20 @@ void SparseGP::add_training_structure(
 //#ifdef PK_FLARE_LOWMEM
 //		envs_struc_kernels = kernels[i]->envs_struc( sparse_descriptors[i], structure.descriptors[i], kernels[i]->kernel_hyperparameters, structure );
 //#else
-		envs_struc_kernels = kernels[i]->envs_struc( sparse_descriptors[i], structure.descriptors[i], kernels[i]->kernel_hyperparameters );
+		envs_struc_kernels = kernels[ i ]->envs_struc( sparse_descriptors[ i ], structure.descriptors[ i ], kernels[ i ]->kernel_hyperparameters );
 //#endif
 
-		Kuf_kernels[i].ConservativeResize( n_sparse, n_labels + n_struc_labels );
+		Kuf_kernels[ i ].ConservativeResize( n_sparse, n_labels + n_struc_labels );
 
 		//Kuf_kernels[i].block(0, n_labels, n_sparse, n_energy) = envs_struc_kernels.block(0, 0, n_sparse, n_energy);
-		Kuf_kernels[i].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_labels );
+		Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_labels );
 
 		//Kuf_kernels[i].block(0, n_labels + n_energy + n_force, n_sparse, n_stress) = envs_struc_kernels.block(0, 1 + n_atoms * 3, n_sparse, n_stress);
-		Kuf_kernels[i].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, n_labels + n_energy + n_force );
+		Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, n_labels + n_energy + n_force );
 
 		// Only add forces from `atoms`
 		for (int a = 0; a < (int)atoms.size(); a++)
-			Kuf_kernels[i].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atoms[a] * 3, 0, n_labels + n_energy + a * 3 ); // if n_energy=0, we can not use n_energy but 1
+			Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atoms[ a ] * 3, 0, n_labels + n_energy + a * 3 ); // if n_energy=0, we can not use n_energy but 1
 			//Kuf_kernels[i].block(0, n_labels + n_energy + a * 3, n_sparse, 3) = envs_struc_kernels.block(0, 1 + atoms[a] * 3, n_sparse, 3); // if n_energy=0, we can not use n_energy but 1
 	}
 
@@ -792,10 +790,8 @@ void SparseGP::add_training_structure(
 	training_structures.push_back( structure );
 	n_strucs++;
 
-	//if (!quick) {
-		// Update Kuf.
-		stack_Kuf();
-	//}
+	// Update Kuf.
+	stack_Kuf();
 
 	PK_TIMER_STOP_2( FLARE_add_training_structure );
 }
@@ -812,10 +808,10 @@ void SparseGP::stack_Kuu() {
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[ i ].GetRows();
 
 		//Kuu.block(count, count, size, size) = Kuu_kernels[i];
-		Kuu.AssignBlock( Kuu_kernels[i], size, size, 0, 0, count, count );
+		Kuu.AssignBlock( Kuu_kernels[ i ], size, size, 0, 0, count, count );
 		count += size;
 	}
 
@@ -834,10 +830,10 @@ void SparseGP::stack_Kuf() {
 
 	for (int i = 0; i < (int)Kuf_kernels.size(); i++) {
 
-		const int size = Kuf_kernels[i].GetRows();
+		const int size = Kuf_kernels[ i ].GetRows();
 
 		//Kuf.block(count, 0, size, n_labels) = Kuf_kernels[i];
-		Kuf.AssignBlock( Kuf_kernels[i], size, n_labels, 0, 0, count, 0 );
+		Kuf.AssignBlock( Kuf_kernels[ i ], size, n_labels, 0, 0, count, 0 );
 		count += size;
 	}
 
@@ -848,12 +844,14 @@ void SparseGP::stack_Kuf() {
 
 void SparseGP::update_matrices_QR() {
 
+	PK_TIMER_START_2( FLARE_update_matrices_QR );
+
 	// Store square root of noise vector.
 	//CPKVectorD noise_vector_sqrt = sqrt(noise_vector.array());
 	CPKVectorD noise_vector_sqrt( noise_vector.GetDim() );
 
 	for (int z=0;z<noise_vector.GetDim();z++)
-		noise_vector_sqrt(z) = sqrt( noise_vector(z) );
+		noise_vector_sqrt( z ) = sqrt( noise_vector( z ) );
 
 	// Cholesky decompose Kuu.
 	//Eigen::LLT<CPKMatrixD> chol( Kuu + Kuu_jitter * CPKMatrixD::Identity(Kuu.GetRows(), Kuu.GetCols()));
@@ -864,7 +862,7 @@ void SparseGP::update_matrices_QR() {
 	// Get the inverse of Kuu from Cholesky decomposition.
 	const CPKMatrixD Kuu_eye = CPKMatrixD::Identity( Kuu.GetRows(), Kuu.GetCols() );
 
-	PK_Cholesky_Solve( PK_MatAdd( Kuu, PK_MatScale( Kuu_jitter, CPKMatrixD::Identity(Kuu.GetRows(), Kuu.GetCols()) ) ), L, Kuu_eye, L_inv );
+	PK_Cholesky_Solve( PK_MatAdd( Kuu, PK_MatScale( Kuu_jitter, CPKMatrixD::Identity( Kuu.GetRows(), Kuu.GetCols() ) ) ), L, Kuu_eye, L_inv );
 
 	L_diag = L_inv.GetDiagonalVector();
 	Kuu_inverse = PK_MatMatMul_TN( L_inv, L_inv );
@@ -906,6 +904,8 @@ void SparseGP::update_matrices_QR() {
 
 	//Sigma = R_inv * R_inv.transpose();
 	Sigma = PK_MatMatMul_NT( R_inv, R_inv );
+
+	PK_TIMER_STOP_2( FLARE_update_matrices_QR );
 }
 
 
@@ -927,14 +927,15 @@ void SparseGP::predict_mean( Structure & test_structure ) {
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[ i ].GetRows();
 
 //#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
 //		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
 //#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters );
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters ), size, n_out, 0, 0, count, 0 );
+		kernel_mat.AssignBlock( kernels[ i ]->envs_struc( sparse_descriptors[ i ], test_structure.descriptors[ i ], kernels[ i ]->kernel_hyperparameters ),
+			size, n_out, 0, 0, count, 0 );
 //#endif
 
 		count += size;
@@ -965,14 +966,15 @@ void SparseGP::predict_local_uncertainties( Structure & test_structure ) {
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[ i ].GetRows();
 
 //#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
 //		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
 //#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters), size, n_out, 0, 0, count, 0 );
+		kernel_mat.AssignBlock( kernels[ i ]->envs_struc( sparse_descriptors[ i ], test_structure.descriptors[ i ], kernels[ i ]->kernel_hyperparameters),
+			size, n_out, 0, 0, count, 0 );
 //#endif
 
 		count += size;
@@ -1006,14 +1008,15 @@ void SparseGP::predict_SOR( Structure & test_structure ) {
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[ i ].GetRows();
 
 //#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
 //		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
 //#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters ), size, n_out, 0, 0, count, 0 );
+		kernel_mat.AssignBlock( kernels[ i ]->envs_struc( sparse_descriptors[ i ], test_structure.descriptors[ i ], kernels[ i ]->kernel_hyperparameters ),
+			size, n_out, 0, 0, count, 0 );
 //#endif
 
 		count += size;
@@ -1050,14 +1053,15 @@ void SparseGP::predict_multiple( Structure & test_structure, bool mean, bool loc
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[ i ].GetRows();
 
 //#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
 //		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
 //#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters), size, n_out, 0, 0, count, 0 );
+		kernel_mat.AssignBlock( kernels[ i ]->envs_struc( sparse_descriptors[ i ], test_structure.descriptors[ i ], kernels[ i ]->kernel_hyperparameters),
+			size, n_out, 0, 0, count, 0 );
 //#endif
 
 		count += size;
@@ -1098,14 +1102,15 @@ void SparseGP::predict_DTC( Structure & test_structure ) {
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
 
-		const int size = Kuu_kernels[i].GetRows();
+		const int size = Kuu_kernels[ i ].GetRows();
 
 //#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure );
 //		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
 //#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters );
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters ), size, n_out, 0, 0, count, 0 );
+		kernel_mat.AssignBlock( kernels[ i ]->envs_struc( sparse_descriptors[ i ], test_structure.descriptors[ i ], kernels[ i ]->kernel_hyperparameters ),
+			size, n_out, 0, 0, count, 0 );
 //#endif
 
 		count += size;
@@ -1118,7 +1123,7 @@ void SparseGP::predict_DTC( Structure & test_structure ) {
 	CPKVectorD K_self = CPKVectorD::Zero( n_out );
 
 	for (int i = 0; i < n_kernels; i++)
-		K_self = PK_VecAdd( K_self, kernels[i]->self_kernel_struc( test_structure.descriptors[i], kernels[i]->kernel_hyperparameters ) );
+		K_self = PK_VecAdd( K_self, kernels[ i ]->self_kernel_struc( test_structure.descriptors[ i ], kernels[ i ]->kernel_hyperparameters ) );
 		//K_self += kernels[i]->self_kernel_struc( test_structure.descriptors[i], kernels[i]->kernel_hyperparameters );
 
 	//Q_self = (kernel_mat.transpose() * Kuu_inverse * kernel_mat).diagonal();
@@ -1149,15 +1154,15 @@ void SparseGP::compute_likelihood_stable() {
 	// Compute complexity penalty.
 	double noise_det = 0;
 	for (int i = 0; i < noise_vector.GetDim(); i++)
-		noise_det += log( noise_vector(i) );
+		noise_det += log( noise_vector( i ) );
 
 	double Kuu_inv_det = 0;
 	for (int i = 0; i < L_diag.GetDim(); i++)
-		Kuu_inv_det -= 2.0 * log( abs(L_diag(i)) );
+		Kuu_inv_det -= 2.0 * log( abs( L_diag( i ) ) );
 
 	double sigma_inv_det = 0;
 	for (int i = 0; i < R_inv_diag.GetDim(); i++)
-		sigma_inv_det += 2.0 * log( abs(R_inv_diag(i)) );
+		sigma_inv_det += 2.0 * log( abs( R_inv_diag( i ) ) );
 
 	complexity_penalty = (1.0 / 2.0) * (noise_det + Kuu_inv_det + sigma_inv_det);
 
@@ -1214,9 +1219,9 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 	std::vector<double> hyps_curr;
 
 	int count = 0;
-	CPKVectorD complexity_grad = CPKVectorD::Zero(n_hyps_total);
-	CPKVectorD datafit_grad = CPKVectorD::Zero(n_hyps_total);
-	likelihood_gradient = CPKVectorD::Zero(n_hyps_total);
+	CPKVectorD complexity_grad = CPKVectorD::Zero( n_hyps_total );
+	CPKVectorD datafit_grad = CPKVectorD::Zero( n_hyps_total );
+	likelihood_gradient = CPKVectorD::Zero( n_hyps_total );
 
 	for (int i = 0; i < n_kernels; i++) {
 
@@ -1226,7 +1231,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 		//hyps_curr = hyperparameters.GetSegment( hyp_index, n_hyps );
 		hyps_curr = std::vector<double>( n_hyps );
 		for (int z=0;z<n_hyps;z++)
-			hyps_curr[z] = hyperparameters[ hyp_index + z ];
+			hyps_curr[ z ] = hyperparameters[ hyp_index + z ];
 
 		const int size = Kuu_kernels[i].GetRows();
 
@@ -1236,7 +1241,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 
 		//Kuu_mat.block(count, count, size, size) = Kuu_grad[0];
 		//Kuf_mat.block(count, 0, size, n_labels) = Kuf_grad[0];
-		CPKMatrixD Kuu_i = Kuu_grad[0];
+		CPKMatrixD Kuu_i = Kuu_grad[ 0 ];
 
 		for (int j = 0; j < n_hyps; j++) {
 
@@ -1248,7 +1253,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 			if (!precomputed_KnK) {
 				Kuf_grads.push_back( CPKMatrixD::Zero(n_sparse, n_labels) );
 				//Kuf_grads[hyp_index + j].block(count, 0, size, n_labels) = Kuf_grad[j + 1];
-				Kuf_grads[hyp_index + j].AssignBlock( Kuf_grad[j + 1], size, n_labels, 0, 0, count, 0 );
+				Kuf_grads[ hyp_index + j ].AssignBlock( Kuf_grad[j + 1], size, n_labels, 0, 0, count, 0 );
 			}
 
 			// Compute Pi matrix and save as an intermediate variable for derivative of complexity
@@ -1268,7 +1273,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 			// Derivative of complexity over sigma
 			// TODO: the 2nd term is not very stable numerically, because dK_noise_K is very large, and Kuu_grads is small
 			//complexity_grad(hyp_index + j) += 1./2. * (Kuu_i.inverse() * Kuu_grad[j + 1]).trace() - 1./2. * (Pi_mat * Sigma).trace();
-			complexity_grad(hyp_index + j) += 1./2. * PK_MatMatMul( Kuu_i.Inverse(), Kuu_grad[j + 1]).Trace() - 1./2. * PK_MatMatMul( Pi_mat, Sigma).Trace();
+			complexity_grad( hyp_index + j ) += 1./2. * PK_MatMatMul( Kuu_i.Inverse(), Kuu_grad[j + 1]).Trace() - 1./2. * PK_MatMatMul( Pi_mat, Sigma).Trace();
 
 			// Derivative of data_fit over sigma
 			CPKVectorD dK_alpha;
@@ -1283,12 +1288,12 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 				//dK_alpha = Kuf_grads[hyp_index + j].transpose() * alpha;
 
 			//datafit_grad(hyp_index + j) += dK_alpha.transpose() * noise_vector.cwiseProduct(y_K_alpha);
-			datafit_grad(hyp_index + j) += PK_DotP( dK_alpha, PK_VecVecCWMul( noise_vector, y_K_alpha) );
+			datafit_grad( hyp_index + j ) += PK_DotP( dK_alpha, PK_VecVecCWMul( noise_vector, y_K_alpha) );
 
 			//datafit_grad(hyp_index + j) += - 1./2. * alpha.transpose() * Kuu_grads[hyp_index + j] * alpha;
-			datafit_grad(hyp_index + j) += - 1./2. * PK_DotP( alpha, PK_MatVecMul( Kuu_grads[hyp_index + j], alpha ) );
+			datafit_grad( hyp_index + j ) += - 1./2. * PK_DotP( alpha, PK_MatVecMul( Kuu_grads[hyp_index + j], alpha ) );
 
-			likelihood_gradient(hyp_index + j) += complexity_grad(hyp_index + j) + datafit_grad(hyp_index + j);
+			likelihood_gradient( hyp_index + j ) += complexity_grad( hyp_index + j ) + datafit_grad( hyp_index + j );
 		}
 
 		count += size;
@@ -1297,28 +1302,28 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 
 	// Derivative of complexity over noise
 	const double en3 = energy_noise * energy_noise * energy_noise;
-	const double fn3 = force_noise * force_noise * force_noise;
+	const double fn3 = force_noise  * force_noise  * force_noise;
 	const double sn3 = stress_noise * stress_noise * stress_noise;
 
 	compute_KnK( precomputed_KnK );
-	complexity_grad(hyp_index + 0) = - n_energy_labels / energy_noise + PK_MatMatMul( KnK_e, Sigma ).Trace() / en3;
-	complexity_grad(hyp_index + 1) = - n_force_labels / force_noise + PK_MatMatMul( KnK_f, Sigma ).Trace() / fn3;
-	complexity_grad(hyp_index + 2) = - n_stress_labels / stress_noise + PK_MatMatMul( KnK_s, Sigma ).Trace() / sn3;
+	complexity_grad( hyp_index     ) = - n_energy_labels / energy_noise + PK_MatMatMul( KnK_e, Sigma ).Trace() / en3;
+	complexity_grad( hyp_index + 1 ) = - n_force_labels  / force_noise  + PK_MatMatMul( KnK_f, Sigma ).Trace() / fn3;
+	complexity_grad( hyp_index + 2 ) = - n_stress_labels / stress_noise + PK_MatMatMul( KnK_s, Sigma ).Trace() / sn3;
 
 	// Derivative of data_fit over noise
 	//datafit_grad(hyp_index + 0) = y_K_alpha.transpose() * e_noise_one.cwiseProduct(y_K_alpha);
-	datafit_grad(hyp_index + 0) = PK_DotP( y_K_alpha, PK_VecVecCWMul( e_noise_one, y_K_alpha ) );
-	datafit_grad(hyp_index + 0) /= en3;
+	datafit_grad( hyp_index     ) = PK_DotP( y_K_alpha, PK_VecVecCWMul( e_noise_one, y_K_alpha ) );
+	datafit_grad( hyp_index     ) /= en3;
 	//datafit_grad(hyp_index + 1) = y_K_alpha.transpose() * f_noise_one.cwiseProduct(y_K_alpha);
-	datafit_grad(hyp_index + 1) = PK_DotP( y_K_alpha, PK_VecVecCWMul( f_noise_one, y_K_alpha) );
-	datafit_grad(hyp_index + 1) /= fn3;
+	datafit_grad( hyp_index + 1 ) = PK_DotP( y_K_alpha, PK_VecVecCWMul( f_noise_one, y_K_alpha) );
+	datafit_grad( hyp_index + 1 ) /= fn3;
 	//datafit_grad(hyp_index + 2) = y_K_alpha.transpose() * s_noise_one.cwiseProduct(y_K_alpha);
-	datafit_grad(hyp_index + 2) = PK_DotP( y_K_alpha, PK_VecVecCWMul( s_noise_one, y_K_alpha) );
-	datafit_grad(hyp_index + 2) /= sn3;
+	datafit_grad( hyp_index + 2 ) = PK_DotP( y_K_alpha, PK_VecVecCWMul( s_noise_one, y_K_alpha) );
+	datafit_grad( hyp_index + 2 ) /= sn3;
 
-	likelihood_gradient(hyp_index + 0) += complexity_grad(hyp_index + 0) + datafit_grad(hyp_index + 0);
-	likelihood_gradient(hyp_index + 1) += complexity_grad(hyp_index + 1) + datafit_grad(hyp_index + 1);
-	likelihood_gradient(hyp_index + 2) += complexity_grad(hyp_index + 2) + datafit_grad(hyp_index + 2);
+	likelihood_gradient( hyp_index     ) += complexity_grad( hyp_index     ) + datafit_grad( hyp_index     );
+	likelihood_gradient( hyp_index + 1 ) += complexity_grad( hyp_index + 1 ) + datafit_grad( hyp_index + 1 );
+	likelihood_gradient( hyp_index + 2 ) += complexity_grad( hyp_index + 2 ) + datafit_grad( hyp_index + 2 );
 
 	PK_TIMER_STOP_2( FLARE_compute_lkh_grad_stable );
 
@@ -1845,11 +1850,11 @@ void SparseGP::write_L_inverse( std::string file_name, std::string contributor )
 
 	// Write the kernel power
 	// TODO: support multiple kernels
-	kernels[0]->write_info(coeff_file);
+	kernels[0]->write_info( coeff_file );
 
 	// Record the hyps
 	coeff_file << hyperparameters.size() << "\n";
-	coeff_file << std::scientific << std::setprecision(16);
+	coeff_file << std::scientific << std::setprecision( 16 );
 	for (int i = 0; i < (int)hyperparameters.size(); i++)
 		coeff_file << hyperparameters[i] << " ";
 	coeff_file << "\n";
@@ -1859,12 +1864,12 @@ void SparseGP::write_L_inverse( std::string file_name, std::string contributor )
 	for (int i = 0; i < n_kernels; i++) {
 
 		//  sparse_descriptors[i].descriptors[s];
-		training_structures[0].descriptor_calculators[i]->write_to_file(coeff_file, n_kernels);
+		training_structures[0].descriptor_calculators[i]->write_to_file( coeff_file, n_kernels );
 
-		coeff_file << std::scientific << std::setprecision(16);
+		coeff_file << std::scientific << std::setprecision( 16 );
 
 		// write the lower triangular part of L_inv_block
-		int n_clusters = sparse_descriptors[i].n_clusters;
+		const int n_clusters = sparse_descriptors[i].n_clusters;
 		CPKMatrixD L_inverse_block = L_inv.GetBlock( sparse_count, sparse_count, n_clusters, n_clusters );
 		sparse_count += n_clusters;
 
@@ -1925,8 +1930,8 @@ void SparseGP::write_sparse_descriptors( std::string file_name, std::string cont
 
 		for (int s = 0; s < n_types; s++) {
 
-			int n_clusters_by_type = sparse_descriptors[i].n_clusters_by_type[s];
-			int n_descriptors = sparse_descriptors[i].n_descriptors;
+			const int n_clusters_by_type = sparse_descriptors[i].n_clusters_by_type[s];
+			const int n_descriptors = sparse_descriptors[i].n_descriptors;
 
 			coeff_file << n_clusters_by_type << "\n";
 			for (int j = 0; j < n_clusters_by_type; j++) {

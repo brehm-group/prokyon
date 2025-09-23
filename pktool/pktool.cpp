@@ -186,8 +186,8 @@ int main( int argc, char *argv[] ) {
 	double t0;
 	int mode = 1;
 	bool shuffle = false;
-	//double otf_thresh1 = 0.05, otf_thresh2 = 0.01;
-	double otf_thresh1 = 100.0, otf_thresh2 = 0.025;
+	double otf_thresh1 = 0.05, otf_thresh2 = 0.01;
+	//double otf_thresh1 = 100.0, otf_thresh2 = 0.025;
 	std::string restart;
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
