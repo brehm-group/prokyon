@@ -80,7 +80,7 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 	#endif
 
 	// Initialize descriptor values.
-	DescriptorValues desc = DescriptorValues();
+	DescriptorValues desc = DescriptorValues( this );
 
 	// Compute single bond values.
 	CPKMatrixD single_bond_vals, force_dervs, neighbor_coords;
@@ -273,6 +273,23 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		B2_force_dots.AssignSegment( PK_MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d), B2_vals.GetRowVector(atom) ), n_atom_neighbors * 3, 0, force_start );
 	}
 }
+
+
+
+#ifdef PK_FLARE_LOWMEM  
+
+CPKMatrixD B2_Simple::compute_force_dot(
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
+		/*const Structure & str,*/ const int species
+	) {
+
+	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
+
+	pkprintf_err( "\nB2_Simple::compute_force_dot(): Error: B2_Simple descriptor is not yet adapted for LOWMEM.\n\n" );
+	PKABORT;
+}
+
+#endif
 
 
 

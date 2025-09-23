@@ -592,11 +592,11 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 
 			const int n_atoms = training_structures[j].noa;
 
-#ifdef PK_FLARE_LOWMEM
-			const CPKMatrixD envs_struc_kernels = kernels[i]->envs_struc( cluster_descriptors[i], training_structures[j].descriptors[i], kernels[i]->kernel_hyperparameters, training_structures[j]);
-#else
+//#ifdef PK_FLARE_LOWMEM
+//			const CPKMatrixD envs_struc_kernels = kernels[i]->envs_struc( cluster_descriptors[i], training_structures[j].descriptors[i], kernels[i]->kernel_hyperparameters, training_structures[j]);
+//#else
 			const CPKMatrixD envs_struc_kernels = kernels[i]->envs_struc( cluster_descriptors[i], training_structures[j].descriptors[i], kernels[i]->kernel_hyperparameters);
-#endif
+//#endif
 
 			int n1 = 0; // Sparse descriptor count
 			int n2 = 0; // Cluster descriptor count
@@ -762,11 +762,11 @@ void SparseGP::add_training_structure(
 
 		const int n_sparse = sparse_descriptors[i].n_clusters;
 
-#ifdef PK_FLARE_LOWMEM
-		envs_struc_kernels = kernels[i]->envs_struc( sparse_descriptors[i], structure.descriptors[i], kernels[i]->kernel_hyperparameters, structure );
-#else
+//#ifdef PK_FLARE_LOWMEM
+//		envs_struc_kernels = kernels[i]->envs_struc( sparse_descriptors[i], structure.descriptors[i], kernels[i]->kernel_hyperparameters, structure );
+//#else
 		envs_struc_kernels = kernels[i]->envs_struc( sparse_descriptors[i], structure.descriptors[i], kernels[i]->kernel_hyperparameters );
-#endif
+//#endif
 
 		Kuf_kernels[i].ConservativeResize( n_sparse, n_labels + n_struc_labels );
 
@@ -929,13 +929,13 @@ void SparseGP::predict_mean( Structure & test_structure ) {
 
 		const int size = Kuu_kernels[i].GetRows();
 
-#ifdef PK_FLARE_LOWMEM
+//#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
-#else
+//		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
+//#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters );
 		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters ), size, n_out, 0, 0, count, 0 );
-#endif
+//#endif
 
 		count += size;
 	}
@@ -967,13 +967,13 @@ void SparseGP::predict_local_uncertainties( Structure & test_structure ) {
 
 		const int size = Kuu_kernels[i].GetRows();
 
-#ifdef PK_FLARE_LOWMEM
+//#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
-#else
+//		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
+//#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters);
 		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters), size, n_out, 0, 0, count, 0 );
-#endif
+//#endif
 
 		count += size;
 	}
@@ -1008,13 +1008,13 @@ void SparseGP::predict_SOR( Structure & test_structure ) {
 
 		const int size = Kuu_kernels[i].GetRows();
 
-#ifdef PK_FLARE_LOWMEM
+//#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
-#else
+//		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
+//#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters);
 		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters ), size, n_out, 0, 0, count, 0 );
-#endif
+//#endif
 
 		count += size;
 	}
@@ -1052,13 +1052,13 @@ void SparseGP::predict_multiple( Structure & test_structure, bool mean, bool loc
 
 		const int size = Kuu_kernels[i].GetRows();
 
-#ifdef PK_FLARE_LOWMEM
+//#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure);
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
-#else
+//		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure), size, n_out, 0, 0, count, 0 );
+//#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters);
 		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters), size, n_out, 0, 0, count, 0 );
-#endif
+//#endif
 
 		count += size;
 	}
@@ -1100,13 +1100,13 @@ void SparseGP::predict_DTC( Structure & test_structure ) {
 
 		const int size = Kuu_kernels[i].GetRows();
 
-#ifdef PK_FLARE_LOWMEM
+//#ifdef PK_FLARE_LOWMEM
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure );
-		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
-#else
+//		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters, test_structure ), size, n_out, 0, 0, count, 0 );
+//#else
 		//kernel_mat.block(count, 0, size, n_out) = kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters );
 		kernel_mat.AssignBlock( kernels[i]->envs_struc( sparse_descriptors[i], test_structure.descriptors[i], kernels[i]->kernel_hyperparameters ), size, n_out, 0, 0, count, 0 );
-#endif
+//#endif
 
 		count += size;
 	}
@@ -1115,7 +1115,7 @@ void SparseGP::predict_DTC( Structure & test_structure ) {
 	test_structure.mean_efs = PK_MatVecMul_T( kernel_mat, alpha );
 
 	// Compute variances.
-	CPKVectorD K_self = CPKVectorD::Zero(n_out);
+	CPKVectorD K_self = CPKVectorD::Zero( n_out );
 
 	for (int i = 0; i < n_kernels; i++)
 		K_self = PK_VecAdd( K_self, kernels[i]->self_kernel_struc( test_structure.descriptors[i], kernels[i]->kernel_hyperparameters ) );

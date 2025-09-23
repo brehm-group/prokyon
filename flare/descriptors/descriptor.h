@@ -10,6 +10,12 @@ class DescriptorValues;
 
 
 
+#if defined(PK_FLARE_LOWMEM) && defined(LOWMEM_MATRIX)
+	extern int g_iLowMemMaxLocal;
+#endif
+
+
+
 class Descriptor {
 public:
 
@@ -24,6 +30,13 @@ public:
 	virtual ~Descriptor() = default;
 
 	virtual void write_to_file( std::ofstream & coeff_file, int coeff_size );
+
+#ifdef PK_FLARE_LOWMEM  
+	virtual CPKMatrixD compute_force_dot(
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
+		/*const Structure & str,*/ const int species
+	) = 0;
+#endif
 };
 
 
@@ -32,7 +45,7 @@ public:
 class DescriptorValues {
 public:
 
-	DescriptorValues();
+	DescriptorValues( Descriptor *desc );
 
 	// Descriptor attributes.
 	int n_descriptors, n_types, n_atoms;
@@ -56,6 +69,8 @@ public:
 
 	int n_clusters = 0;
 	std::vector<int> n_clusters_by_type, cumulative_type_count, n_neighbors_by_type;
+
+	Descriptor *m_pDescriptor;
 
 	double ReportMem( int depth=0 );
 };

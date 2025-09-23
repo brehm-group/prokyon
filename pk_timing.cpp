@@ -96,8 +96,10 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_B2_single_bond_mul_cut );
 	ADD_TIMER( FLARE_B2_compute_b2      );
 	ADD_TIMER( FLARE_B2_compute_struc   );
+	ADD_TIMER( FLARE_B2_compute_force_dot );
 	ADD_TIMER( FLARE_B1_compute_b1      );
 	ADD_TIMER( FLARE_B1_compute_struc   );
+	ADD_TIMER( FLARE_B1_compute_force_dot );
 
 	ADD_TIMER( FLARE_calculate_radial   );
 	ADD_TIMER( FLARE_get_Y              );
@@ -126,7 +128,7 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_KERNEL_NDP_envs_struc     );
 	ADD_TIMER( FLARE_KERNEL_NDP_struc_struc    );
 	ADD_TIMER( FLARE_KERNEL_NDP_self_k_struc   );
-	ADD_TIMER( FLARE_KERNEL_NDP_comp_force_dot );
+	//ADD_TIMER( FLARE_KERNEL_NDP_comp_force_dot );
 
 	ADD_TIMER( LINALG_Mat_Mat_Mul );
 	ADD_TIMER( LINALG_Mat_Vec_Mul );

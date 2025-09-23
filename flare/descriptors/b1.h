@@ -44,6 +44,13 @@ public:
 	DescriptorValues compute_struc( Structure & structure );
 
 	void write_to_file( std::ofstream & coeff_file, int coeff_size );
+
+#ifdef PK_FLARE_LOWMEM  
+	CPKMatrixD compute_force_dot(
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
+		/*const Structure & str,*/ const int species
+	);
+#endif
 };
 
 

@@ -108,7 +108,7 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 	PK_TIMER_START_3( FLARE_B1_compute_struc );
 
 	// Initialize descriptor values.
-	DescriptorValues desc = DescriptorValues();
+	DescriptorValues desc = DescriptorValues( this );
 
 #ifdef PK_FLARE_LOWMEM
 	desc.descriptor_settings = descriptor_settings;
@@ -118,8 +118,8 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 	CPKMatrixD single_bond_vals, force_dervs, neighbor_coords;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
-	const int nos = descriptor_settings[0];
-	const int N = descriptor_settings[1];
+	const int nos = descriptor_settings[ 0 ];
+	const int N = descriptor_settings[ 1 ];
 	const int lmax = 0;
 
 	// This function call is "imported" from b2.cpp
@@ -164,10 +164,10 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 	std::vector<int> species_count( nos, 0 );
 	std::vector<int> neighbor_count( nos, 0 );
 	for (int i = 0; i < noa; i++) {
-		const int s = structure.species[i];
-		const int n_neigh = unique_neighbor_count[i];
-		species_count[s]++;
-		neighbor_count[s] += n_neigh;
+		const int s = structure.species[ i ];
+		const int n_neigh = unique_neighbor_count[ i ];
+		species_count[ s ]++;
+		neighbor_count[ s ] += n_neigh;
 	}
 
 	// Initialize arrays.
@@ -220,11 +220,11 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 
 	for (int i = 0; i < noa; i++) {
 
-		const int s = structure.species[i];
-		const int s_count = species_counter[s];
-		const int n_neigh = unique_neighbor_count[i];
-		const int n_count = neighbor_counter[s];
-		const int cum_neigh = cumulative_neighbor_count[i];
+		const int s = structure.species[ i ];
+		const int s_count = species_counter[ s ];
+		const int n_neigh = unique_neighbor_count[ i ];
+		const int n_count = neighbor_counter[ s ];
+		const int cum_neigh = cumulative_neighbor_count[ i ];
 
 		//desc.descriptors[s].row(s_count) = B1_vals.row(i);
 		desc.descriptors[s].AssignRow( B1_vals, i, s_count );
@@ -235,23 +235,23 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 #endif
 
 		//desc.neighbor_coordinates[s].block(n_count, 0, n_neigh, 3) = neighbor_coords.block(cum_neigh, 0, n_neigh, 3);
-		desc.neighbor_coordinates[s].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
+		desc.neighbor_coordinates[ s ].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
 
-		desc.descriptor_norms[s](s_count) = B1_norms(i);
+		desc.descriptor_norms[ s ]( s_count ) = B1_norms( i );
 
 		//desc.descriptor_force_dots[s].segment(n_count * 3, n_neigh * 3) = B1_force_dots.segment(cum_neigh * 3, n_neigh * 3);
-		desc.descriptor_force_dots[s].AssignSegment( B1_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
+		desc.descriptor_force_dots[ s ].AssignSegment( B1_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
 
-		desc.neighbor_counts[s][s_count] = n_neigh;
-		desc.cumulative_neighbor_counts[s][s_count] = n_count;
-		desc.atom_indices[s][s_count] = i;
+		desc.neighbor_counts[ s ][ s_count ] = n_neigh;
+		desc.cumulative_neighbor_counts[ s ][ s_count ] = n_count;
+		desc.atom_indices[ s ][ s_count ] = i;
 
 		//desc.neighbor_indices[s].segment( n_count, n_neigh ) = descriptor_indices.segment( cum_neigh, n_neigh );
 		for (int z=0;z<n_neigh;z++)
-			desc.neighbor_indices[s][n_count+z] = descriptor_indices[cum_neigh+z];
+			desc.neighbor_indices[ s ][ n_count+z ] = descriptor_indices[ cum_neigh+z ];
 
-		species_counter[s]++;
-		neighbor_counter[s] += n_neigh;
+		species_counter[ s ]++;
+		neighbor_counter[ s ] += n_neigh;
 		desc.n_neighbor_total += n_neigh;
 	}
 
@@ -309,12 +309,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #endif
 		 
 		const int force_start = cumulative_neighbor_count[atom] * 3;
-		int counter = 0;
+		//int counter = 0;
 
 		for (int n1 = 0; n1 < n_radial; n1++) {
 
-			const int n1_l = n1 /* * n_harmonics*/;
-			B1_vals( atom, counter ) += single_bond_vals( atom, n1_l );
+			//const int n1_l = n1 /* * n_harmonics*/;
+			B1_vals( atom, n1 /*counter*/ ) += single_bond_vals( atom, n1 /*n1_l*/ );
 
 			// Store force derivatives.
 			for (int n = 0; n < n_atom_neighbors; n++) {
@@ -323,13 +323,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					//B1_force_dervs( ind, counter ) += single_bond_force_dervs( ind, n1_l );
 #ifdef PK_FLARE_LOWMEM
 					//For LOWMEM we only fleetingly store the block required to compute the force_dot vector
-					force_dervs_block( n * 3 + comp, counter ) += single_bond_force_dervs( ind, n1_l );
+					force_dervs_block( n * 3 + comp, n1 /*counter*/ ) += single_bond_force_dervs( ind, n1 /*n1_l*/ );
 #else
-					B1_force_dervs( ind, counter ) += single_bond_force_dervs( ind, n1_l );
+					B1_force_dervs( ind, n1 /*counter*/ ) += single_bond_force_dervs( ind, n1 /*n1_l*/ );
 #endif
 				}
 			}
-			counter++;
+			//counter++;
 		}
 
 		// Compute descriptor norm and force dot products.
@@ -356,6 +356,216 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	PK_TIMER_STOP_3( FLARE_B1_compute_b1 );
 }
+
+
+
+#ifdef PK_FLARE_LOWMEM  
+
+CPKMatrixD B1::compute_force_dot(
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
+		/*const Structure & str,*/ const int species
+	) {
+
+	PK_TIMER_START_2( FLARE_B1_compute_force_dot );
+
+	const int nos = desc.descriptor_settings[0];
+	//const int n_atoms = desc.n_atoms;
+	const int N = desc.descriptor_settings[1];
+	//const int lmax = desc.descriptor_settings[2];
+	const int n_neighbors = desc.n_neighbors_by_type[species];
+	const int n_radial = nos * N;
+
+	// That's only for B1
+	const int n_d = n_radial;
+	//const int n_d = desc.n_descriptors;
+
+	//pkprintf( "@ n_d = %d\n", n_d );
+
+
+
+
+	#ifdef LOWMEM_MATRIX
+
+		// MB 18.09.2025: Replace many Matrix-Vector products by one Matrix-Matrix product.
+		// Faster, but slightly more (local) memory usage.
+
+/*		FILE *a = fopen( "debug_lowmem.csv", "a+b" );
+		fprintf( a, "#######################################################\n" );
+		fprintf( a, "Part;  Dest_Row;  Dest_Col;  SBV_Row;  SBV_Col;  SBFD_Row; SBFD_Col\n" );*/
+
+		//pkprintf( "@@@@@@@@@@@@@@@@@@@@@@@\n" );
+		//pkprintf( "@ Output %d x %d = %d\n", n_d, n_neighbors*3, n_d*n_neighbors*3 );
+		//int t=0;
+
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
+
+		if (n_d*n_neighbors*3 > g_iLowMemMaxLocal)
+			g_iLowMemMaxLocal = n_d*n_neighbors*3;
+
+		//for (int atom = 0; atom < n_atoms; atom++) {
+PK_PRAGMA_OMP( "omp parallel for" )
+		for (int cluster = 0; cluster < (int)desc.atom_indices[species].size(); cluster++) {
+
+			const int atom = desc.atom_indices[species][cluster];
+
+			//if (species != str.species[atom])
+			//	continue;
+
+			const int col_counter = desc.cumulative_neighbor_counts[species][cluster] * 3;
+
+			int force_start = 0;
+			for (int ts=0;ts<nos;ts++)
+				for (int ti=0;ti<(int)desc.atom_indices[ts].size();ti++)
+					if (desc.atom_indices[ts][ti] < atom)
+						force_start += desc.neighbor_counts[ts][ti] * 3;
+
+			if (col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2 >= descriptor_force_dervs.GetCols()) {
+				pkprintf_err( "\nB1::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+					col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2, descriptor_force_dervs.GetCols() );
+				pkprintf( "species = %d\n", species );
+				pkprintf( "atom = %d\n", atom );
+				pkprintf( "col_counter = %d\n", col_counter );
+				pkprintf( "env_descriptors dimensions: (%d x %d)\n", env_descriptors.GetRows(), env_descriptors.GetCols() );
+				pkprintf( "force_dot dimensions: (%d x %d)\n", env_descriptors.GetRows(), n_neighbors*3 );
+				pkprintf( "descriptor_force_dervs dimension: (%d x %d)\n", descriptor_force_dervs.GetRows(), descriptor_force_dervs.GetCols() );
+				PKABORT;
+			}
+
+
+			//for (int n = 0; n < str.neighbor_count[atom]; n++) {
+			for (int n = 0; n < desc.neighbor_counts[species][cluster]; n++) {
+
+				for (int comp = 0; comp < 3; comp++) {
+
+					const int ind = force_start + n * 3 + comp;  // row of force_dervs
+					//int counter = 0;  // descriptor, column of force_dervs
+
+					for (int n1 = 0; n1 < n_radial; n1++)
+						descriptor_force_dervs( n1, col_counter + n * 3 + comp ) =
+							desc.single_bond_force_dervs( ind, n1 );
+						//descriptor_force_dervs( n1, col_counter + n * 3 + comp ) +=
+						//	desc.single_bond_force_dervs( ind, n1 );
+
+				} // force component
+
+			} // neighbor
+
+		} // atom
+
+/*		pkprintf( "@ n_d = %d, n_neighbors = %d\n", n_d, n_neighbors );
+		pkprintf( "@ Matrix product: ( %d x %d ) * ( %d x %d )\n",
+			env_descriptors.GetRows(), env_descriptors.GetCols(),
+			descriptor_force_dervs.GetRows(), descriptor_force_dervs.GetCols() );*/
+
+		const CPKMatrixD force_dot = PK_MatMatMul( env_descriptors, descriptor_force_dervs );
+
+		PK_TIMER_STOP_2( FLARE_B1_compute_force_dot );
+
+		//pkprintf( "@ Did %d operations\n", t );
+
+		//fclose( a );
+
+		return force_dot;
+
+	#else // not LOWMEM_MATRIX *********************************************************************************************************
+
+
+		CPKMatrixD force_dot = CPKMatrixD::Zero( env_descriptors.GetRows(), n_neighbors*3 );
+
+/*		pkprintf( ">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> s=%d, force_dot( %d x %d ), desc.single_bond_force_dervs( %d x %d)\n",
+			species,
+			force_dot.GetRows(), force_dot.GetCols(),
+			desc.single_bond_force_dervs.GetRows(), desc.single_bond_force_dervs.GetCols() );
+
+		pkprintf( "env_descriptors dimensions: (%d x %d)\n", env_descriptors.GetRows(), env_descriptors.GetCols() );
+*/
+
+PK_PRAGMA_OMP( "omp parallel for" )
+		//for (int atom = 0; atom < n_atoms; atom++) {
+		for (int cluster = 0; cluster < (int)desc.atom_indices[species].size(); cluster++) {
+
+			const int atom = desc.atom_indices[species][cluster];
+
+			//if (species != str.species[atom])
+			//	continue;
+
+			// Find cluster ID
+			//int cluster_id = -1;
+			//for (int i=0;i<(int)desc.atom_indices[species].size();i++) {
+			//	if (desc.atom_indices[species][i] == atom) {
+			//		cluster_id = i;
+			//		break;
+			//	}
+			//}
+
+			//if (cluster_id == -1) {
+			//	pkprintf_err( "Cluster for species %d atom %d not found.\n", species+1, atom+1 );
+			//	PKABORT;
+			//}
+
+			//int col_counter = 0;
+			//for (int atom_i=0; atom_i < atom; atom_i++) {
+			//	if (str.species[atom_i] == species) {
+			//		int tcid = -1;
+			//		for (int i=0;i<(int)desc.atom_indices[species].size();i++) {
+			//			if (desc.atom_indices[species][i] == atom_i) {
+			//				tcid = i;
+			//				break;
+			//			}
+			//		}
+			//		//col_counter += str.neighbor_count[atom_i] * 3;
+			//		col_counter += desc.neighbor_counts[species][tcid] * 3;
+			//	}
+			//}
+
+			int col_counter = desc.cumulative_neighbor_counts[species][cluster] * 3;
+
+			//const int force_start = str.cumulative_neighbor_count[atom] * 3;
+			//const int force_start = desc.cumulative_neighbor_counts[species][cluster] * 3;
+
+			int force_start = 0;
+			for (int ts=0;ts<nos;ts++)
+				for (int ti=0;ti<(int)desc.atom_indices[ts].size();ti++)
+					if (desc.atom_indices[ts][ti] < atom)
+						force_start += desc.neighbor_counts[ts][ti] * 3;
+
+/*			if (species == 0)
+				pkprintf( "@ s=%d, atom %3d/%d, col_counter=%5d, force_start=%5d, str.n_count=%3d, cols=%5d..%5d, sbfd_rows=%5d..%5d\n",
+					species, atom+1, n_atoms, col_counter, force_start, desc.neighbor_counts[species][cluster],
+					col_counter,
+					col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2,
+					force_start, force_start + (desc.neighbor_counts[species][cluster]-1)*3 + 2 );
+*/
+
+			//for (int n = 0; n < str.neighbor_count[atom]; n++) {
+			for (int n = 0; n < desc.neighbor_counts[species][cluster]; n++) {
+
+				for (int comp = 0; comp < 3; comp++) {
+
+					const int ind = force_start + n * 3 + comp;  // row of force_dervs
+					//int counter = 0;  // descriptor, column of force_dervs
+					CPKVectorD descriptor_force_dervs_row( n_d );
+
+					for (int n1 = 0; n1 < n_radial; n1++)
+						descriptor_force_dervs_row( n1 ) = desc.single_bond_force_dervs( ind, n1 );
+
+					force_dot.AssignColumn( PK_MatVecMul( env_descriptors, descriptor_force_dervs_row ), col_counter + n * 3 + comp );
+
+				} // force component
+
+			} // neighbor
+
+		} // atom
+
+		PK_TIMER_STOP_2( FLARE_B1_compute_force_dot );
+
+		return force_dot;
+
+
+	#endif
+}
+
+#endif
 
 
 

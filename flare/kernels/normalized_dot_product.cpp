@@ -152,11 +152,11 @@ std::vector<CPKMatrixD> NormalizedDotProduct::envs_struc_grad( const ClusterDesc
 
 	std::vector<CPKMatrixD> grad_mats;
 
-#ifdef PK_FLARE_LOWMEM
-	CPKMatrixD kern = envs_struc( envs, struc, hyps, str );
-#else
+//#ifdef PK_FLARE_LOWMEM
+//	CPKMatrixD kern = envs_struc( envs, struc, hyps, str );
+//#else
 	CPKMatrixD kern = envs_struc( envs, struc, hyps );
-#endif
+//#endif
 
 	CPKMatrixD grad = PK_MatScale( 2.0 / hyps[0], kern );
 	grad_mats.push_back( kern );
@@ -169,9 +169,9 @@ std::vector<CPKMatrixD> NormalizedDotProduct::envs_struc_grad( const ClusterDesc
 
 CPKMatrixD NormalizedDotProduct::envs_struc(
 		const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps
-#ifdef PK_FLARE_LOWMEM
+/*#ifdef PK_FLARE_LOWMEM
 		, const Structure & str
-#endif
+#endif*/
 	) {
 
 	PK_TIMER_START_2( FLARE_KERNEL_NDP_envs_struc );
@@ -212,7 +212,7 @@ CPKMatrixD NormalizedDotProduct::envs_struc(
 			//	s, envs.descriptors[s].GetRows(), envs.descriptors[s].GetCols() );
 
 #ifdef PK_FLARE_LOWMEM
-			force_dot = compute_force_dot( envs.descriptors[s], struc, str, s );
+			force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[s], struc, /*str,*/ s );
 #else
 			//pkprintf( "@ struc.descriptor_force_dervs[s]=(%dx%d)\n",
 			//	struc.descriptor_force_dervs[s].GetRows(), struc.descriptor_force_dervs[s].GetCols() );
@@ -975,7 +975,7 @@ void NormalizedDotProduct::write_info( std::ofstream & coeff_file ) {
 
 
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef XXX // PK_FLARE_LOWMEM
 
 
 
@@ -994,13 +994,18 @@ CPKMatrixD NormalizedDotProduct::compute_force_dot(
 	PK_TIMER_START_2( FLARE_KERNEL_NDP_comp_force_dot );
 
 	const int nos = desc.descriptor_settings[0];
-	const int n_atoms = desc.n_atoms;
+	//const int n_atoms = desc.n_atoms;
 	const int N = desc.descriptor_settings[1];
 	const int lmax = desc.descriptor_settings[2];
 	const int n_neighbors = desc.n_neighbors_by_type[species];
 	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
-	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
+
+	// Error: That's only for B2!
+	//const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
+	const int n_d = desc.n_descriptors;
+
+	pkprintf( "@ n_d = %d\n", n_d );
 
 	//pkprintf( "@ descriptor_settings %d %d %d, n_d %d, n_neigh %d\n",
 	//	desc.descriptor_settings[0], desc.descriptor_settings[1], desc.descriptor_settings[2],
@@ -1038,20 +1043,43 @@ CPKMatrixD NormalizedDotProduct::compute_force_dot(
 			g_iLowMemMaxLocal = n_d*n_neighbors*3;
 
 PK_PRAGMA_OMP( "omp parallel for" )
-		for (int atom = 0; atom < n_atoms; atom++) {
+		//for (int atom = 0; atom < n_atoms; atom++) {
+		for (int cluster = 0; cluster < (int)desc.atom_indices[species].size(); cluster++) {
+
+			const int atom = desc.atom_indices[species][cluster];
 
 			if (species != str.species[atom])
 				continue;
 
-			int col_counter = 0;
+			//int col_counter = 0;
+			//for (int atom_i=0; atom_i < atom; atom_i++)
+			//	if (str.species[atom_i] == species)
+			//		col_counter += str.neighbor_count[atom_i] * 3;
 
-			for (int atom_i=0; atom_i < atom; atom_i++)
-				if (str.species[atom_i] == species)
-					col_counter += str.neighbor_count[atom_i] * 3;
+			int col_counter = desc.cumulative_neighbor_counts[species][cluster] * 3;
 
-			const int force_start = str.cumulative_neighbor_count[atom] * 3;
+			//const int force_start = str.cumulative_neighbor_count[atom] * 3;
+			int force_start = 0;
+			for (int ts=0;ts<nos;ts++)
+				for (int ti=0;ti<(int)desc.atom_indices[ts].size();ti++)
+					if (desc.atom_indices[ts][ti] < atom)
+						force_start += desc.neighbor_counts[ts][ti] * 3;
 
-			for (int n = 0; n < str.neighbor_count[atom]; n++) {
+			if (col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2 >= descriptor_force_dervs.GetCols()) {
+				pkprintf_err( "\nNormalizedDotProduct::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+					col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2, descriptor_force_dervs.GetCols() );
+				pkprintf( "species = %d\n", species );
+				pkprintf( "atom = %d\n", atom );
+				pkprintf( "col_counter = %d\n", col_counter );
+				pkprintf( "env_descriptors dimensions: (%d x %d)\n", env_descriptors.GetRows(), env_descriptors.GetCols() );
+				pkprintf( "force_dot dimensions: (%d x %d)\n", env_descriptors.GetRows(), n_neighbors*3 );
+				pkprintf( "descriptor_force_dervs dimension: (%d x %d)\n", descriptor_force_dervs.GetRows(), descriptor_force_dervs.GetCols() );
+				PKABORT;
+			}
+
+
+			//for (int n = 0; n < str.neighbor_count[atom]; n++) {
+			for (int n = 0; n < desc.neighbor_counts[species][cluster]; n++) {
 
 				for (int comp = 0; comp < 3; comp++) {
 
@@ -1112,6 +1140,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		} // atom
 
+		pkprintf( "@ n_d = %d, n_neighbors = %d\n", n_d, n_neighbors );
+		pkprintf( "@ Matrix product: ( %d x %d ) * ( %d x %d )\n",
+			env_descriptors.GetRows(), env_descriptors.GetCols(),
+			descriptor_force_dervs.GetRows(), descriptor_force_dervs.GetCols() );
+
 		const CPKMatrixD force_dot = PK_MatMatMul( env_descriptors, descriptor_force_dervs );
 
 		PK_TIMER_STOP_2( FLARE_KERNEL_NDP_comp_force_dot );
@@ -1124,7 +1157,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	#else // not LOWMEM_MATRIX *********************************************************************************************************
 
-		//#define MB_NEXT_TRY
+		#define MB_NEXT_TRY
 
 		#ifdef MB_NEXT_TRY
 
@@ -1236,12 +1269,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			// Hossam's original LOWMEM implementation
 
+			const int n_atoms = desc.n_atoms;
+
 			CPKMatrixD force_dot = CPKMatrixD::Zero( env_descriptors.GetRows(), n_neighbors*3 );
 
-			pkprintf( ">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> s=%d, force_dot( %d x %d ), desc.single_bond_force_dervs( %d x %d)\n",
+/*			pkprintf( ">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> s=%d, force_dot( %d x %d ), desc.single_bond_force_dervs( %d x %d)\n",
 				species,
 				force_dot.GetRows(), force_dot.GetCols(),
 				desc.single_bond_force_dervs.GetRows(), desc.single_bond_force_dervs.GetCols() );
+*/
 
 PK_PRAGMA_OMP( "omp parallel for" )
 			for (int atom = 0; atom < n_atoms; atom++) {
@@ -1257,12 +1293,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				const int force_start = str.cumulative_neighbor_count[atom] * 3;
 
-				if (species == 0)
+/*				if (species == 0)
 					pkprintf( "@ s=%d, atom %3d/%d, col_counter=%5d, force_start=%5d, str.n_count=%3d, cols=%5d..%5d, sbfd_rows=%5d..%5d\n",
 						species, atom+1, n_atoms, col_counter, force_start, str.neighbor_count[atom],
 						col_counter,
 						col_counter + (str.neighbor_count[atom]-1)*3 + 2,
 						force_start, force_start + (str.neighbor_count[atom]-1)*3 + 2 );
+*/
 
 				if (col_counter + (str.neighbor_count[atom]-1)*3 + 2 >= force_dot.GetCols()) {
 					pkprintf_err( "\nNormalizedDotProduct::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
@@ -1314,7 +1351,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			} // atom
 
-			pkprintf( "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n" );
+			//pkprintf( "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n" );
 
 			PK_TIMER_STOP_2( FLARE_KERNEL_NDP_comp_force_dot );
 

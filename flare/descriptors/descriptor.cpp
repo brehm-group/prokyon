@@ -22,6 +22,13 @@
 
 
 
+#ifdef LOWMEM_MATRIX
+	int g_iLowMemMaxLocal = 0;
+#endif
+
+
+
+
 Descriptor::Descriptor() {
 }
 
@@ -37,7 +44,7 @@ void Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 
 
-DescriptorValues::DescriptorValues() {
+DescriptorValues::DescriptorValues( Descriptor *desc ) : m_pDescriptor(desc) {
 }
 
 

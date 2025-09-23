@@ -113,7 +113,7 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 	#endif
 
 	// Initialize descriptor values.
-	DescriptorValues desc = DescriptorValues();
+	DescriptorValues desc = DescriptorValues( this );
 
 	// Compute single bond values.
 	Eigen::MatrixXcd single_bond_vals, force_dervs;
@@ -527,6 +527,23 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 	}
 }
+
+
+
+#ifdef PK_FLARE_LOWMEM  
+
+CPKMatrixD B3::compute_force_dot(
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
+		/*const Structure & str,*/ const int species
+	) {
+
+	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
+
+	pkprintf_err( "\nB3::compute_force_dot(): Error: B3 descriptor is not yet adapted for LOWMEM.\n\n" );
+	PKABORT;
+}
+
+#endif
 
 
 

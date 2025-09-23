@@ -186,7 +186,7 @@ int main( int argc, char *argv[] ) {
 	double t0;
 	int mode = 1;
 	bool shuffle = false;
-	//double otf_thresh1 = 0.1, otf_thresh2 = 0.025;
+	//double otf_thresh1 = 0.05, otf_thresh2 = 0.01;
 	double otf_thresh1 = 100.0, otf_thresh2 = 0.025;
 	std::string restart;
 	std::string postrj, frctrj;
@@ -677,10 +677,16 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Force noise:            %f kJ mol^-1 Angstrom^-1\n", noise_f );
 	pkprintf( "  LowMem status:          " );
 	#ifdef PK_FLARE_LOWMEM
-		pkprintf( PK_COL_GREEN, "ON\n" );
+		pkprintf( PK_COL_GREEN, "ON" );
 	#else
-		pkprintf( PK_COL_RED, "OFF\n" );
+		pkprintf( PK_COL_RED, "OFF" );
 	#endif
+	#ifdef LOWMEM_MATRIX
+		pkprintf( " (Matrix)" );
+	#else
+		pkprintf( " (Vector)" );
+	#endif
+	pkprintf( "\n" );
 
 	pkprintf( "\n" );
 
@@ -1081,6 +1087,7 @@ int main( int argc, char *argv[] ) {
 					((Structure*)training[0]->m_pStructure)->descriptors[z].n_neighbor_total,
 					(double)((Structure*)training[0]->m_pStructure)->descriptors[z].n_neighbor_total / ml->m_pSystem->m_iNOA );
 
+/*
 #ifdef PK_FLARE_LOWMEM
 
 		pkprintf( "\n" );
@@ -1094,6 +1101,7 @@ int main( int argc, char *argv[] ) {
 			);
 
 #endif
+*/
 
 		pkprintf( "\n\n" );
 

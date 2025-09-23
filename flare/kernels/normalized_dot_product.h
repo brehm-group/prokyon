@@ -11,12 +11,6 @@ class DescriptorValues;
 class ClusterDescriptor;
 
 
-#if defined(PK_FLARE_LOWMEM) && defined(LOWMEM_MATRIX)
-	extern int g_iLowMemMaxLocal;
-#endif
-
-
-
 class NormalizedDotProduct : public Kernel {
 public:
 
@@ -32,16 +26,16 @@ public:
 
 	CPKMatrixD envs_struc(
 		const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps
-#ifdef PK_FLARE_LOWMEM  
+/*#ifdef PK_FLARE_LOWMEM  
 		, const Structure & str
-#endif
+#endif*/
 	);
 
 	std::vector<CPKMatrixD> envs_struc_grad( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps, const Structure & str );
 
 	CPKVectorD self_kernel_struc( const DescriptorValues & struc, const std::vector<double> & hyps );
   
-#ifdef PK_FLARE_LOWMEM  
+#ifdef XXX // PK_FLARE_LOWMEM  
 	CPKMatrixD compute_force_dot( const CPKMatrixD & descriptors, const DescriptorValues & struc, const Structure & str, const int species );
 #endif
 

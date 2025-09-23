@@ -52,8 +52,10 @@
 #define PK_TIMER_FLARE_B2_single_bond_mul_cut     20
 #define PK_TIMER_FLARE_B2_compute_b2              21
 #define PK_TIMER_FLARE_B2_compute_struc           22
-#define PK_TIMER_FLARE_B1_compute_b1              23
-#define PK_TIMER_FLARE_B1_compute_struc           24
+#define PK_TIMER_FLARE_B2_compute_force_dot       23
+#define PK_TIMER_FLARE_B1_compute_b1              24
+#define PK_TIMER_FLARE_B1_compute_struc           25
+#define PK_TIMER_FLARE_B1_compute_force_dot       26
 
 #define PK_TIMER_FLARE_calculate_radial           30
 #define PK_TIMER_FLARE_get_Y                      31
@@ -82,7 +84,6 @@
 #define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      61
 #define PK_TIMER_FLARE_KERNEL_NDP_struc_struc     62
 #define PK_TIMER_FLARE_KERNEL_NDP_self_k_struc    63
-#define PK_TIMER_FLARE_KERNEL_NDP_comp_force_dot  64
 
 #define PK_TIMER_LINALG_Mat_Mat_Mul               70
 #define PK_TIMER_LINALG_Mat_Vec_Mul               71
