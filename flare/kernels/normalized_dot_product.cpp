@@ -83,9 +83,9 @@ CPKMatrixD NormalizedDotProduct::envs_envs( const ClusterDescriptor & envs1, con
 		// Compute dot products. (Should be done in parallel with MKL.)
 
 		// Fix MB 23.09.2024
-		CPKMatrixD dot_vals;
-		if ((envs1.descriptors[ s ].GetRows() != 0) && (envs1.descriptors[ s ].GetCols() != 0))
-			dot_vals = PK_MatMatMul_NT( envs1.descriptors[ s ], envs2.descriptors[ s ] );
+		//CPKMatrixD dot_vals;
+		//if ((envs1.descriptors[ s ].GetRows() != 0) && (envs1.descriptors[ s ].GetCols() != 0))
+		const CPKMatrixD dot_vals = PK_MatMatMul_NT( envs1.descriptors[ s ], envs2.descriptors[ s ] );
 
 		// Compute kernels.
 		const int n_sparse_1 = envs1.n_clusters_by_type[ s ];
@@ -107,21 +107,22 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			for (int j = 0; j < n_sparse_2; j++) {
 
 				const double norm_j = envs2.descriptor_norms[ s ]( j );
-				const double norm_ij = norm_i * norm_j;
 
 				// Continue if atom j has no neighbors.
 				if (norm_j < empty_thresh)
 					continue;
 
-				const int ind2 = c_sparse_2 + j;
+				const double norm_ij = norm_i * norm_j;
+
+				//const int ind2 = c_sparse_2 + j;
 
 				// Energy kernel.
 				const double norm_dot = dot_vals( i, j ) / norm_ij;
 
 				#ifdef KERNEL_POWER_HARDCODED_2
-					kern_mat( ind1, ind2 ) += sig_sq * norm_dot * norm_dot;
+					kern_mat( ind1, c_sparse_2 + j ) += sig_sq * norm_dot * norm_dot;
 				#else
-					kern_mat( ind1, ind2 ) += sig_sq * pow( norm_dot, power );
+					kern_mat( ind1, c_sparse_2 + j ) += sig_sq * pow( norm_dot, power );
 				#endif
 			}
 		}
@@ -197,23 +198,23 @@ CPKMatrixD NormalizedDotProduct::envs_struc(
 	for (int s = 0; s < n_types; s++) {
 
 		// Compute dot products. (Should be done in parallel with MKL.)
-		CPKMatrixD dot_vals;
-		CPKMatrixD force_dot;
+		//CPKMatrixD dot_vals;
+		//CPKMatrixD force_dot;
 
 		// Fix MB 23.09.2024
-		if ((envs.descriptors[ s ].GetRows() != 0) && (envs.descriptors[ s ].GetCols() != 0)) {
+		//if ((envs.descriptors[ s ].GetRows() != 0) && (envs.descriptors[ s ].GetCols() != 0)) {
 
-			dot_vals = PK_MatMatMul_NT( envs.descriptors[ s ], struc.descriptors[ s ] );
+		const CPKMatrixD dot_vals = PK_MatMatMul_NT( envs.descriptors[ s ], struc.descriptors[ s ] );
 
-			//pkprintf( "@ s=%d, envs.descriptors[s]=(%dx%d)\n",
-			//	s, envs.descriptors[s].GetRows(), envs.descriptors[s].GetCols() );
+		//pkprintf( "@ s=%d, envs.descriptors[s]=(%dx%d)\n",
+		//	s, envs.descriptors[s].GetRows(), envs.descriptors[s].GetCols() );
 
 #ifdef PK_FLARE_LOWMEM
-			force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[ s ], struc, /*str,*/ s );
+		const CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[ s ], struc, /*str,*/ s );
 #else
-			force_dot = PK_MatMatMul_NT( envs.descriptors[ s ], struc.descriptor_force_dervs[ s ] );
+		const CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[ s ], struc.descriptor_force_dervs[ s ] );
 #endif
-		}
+		//}
 
 		const CPKVectorD struc_force_dot = struc.descriptor_force_dots[ s ];
 
@@ -236,12 +237,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			for (int j = 0; j < n_struc; j++) {
 
 				const double norm_j = struc.descriptor_norms[ s ]( j );
-				const double norm_ij = norm_i * norm_j;
-				const double norm_ij3 = norm_ij * norm_j * norm_j;
 
 				// Continue if atom j has no neighbors.
 				if (norm_j < empty_thresh)
 					continue;
+
+				const double norm_ij = norm_i * norm_j;
+				const double norm_ij3 = norm_ij * norm_j * norm_j;
 
 				// Energy kernel.
 				const double norm_dot = dot_vals( i, j ) / norm_ij;
@@ -256,15 +258,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				#endif
 
 				const double sigsq_dval = sig_sq * dval;
-
-				// Force kernel.
 				const int n_neigh = struc.neighbor_counts[ s ][ j ];
 				const int c_neigh = struc.cumulative_neighbor_counts[ s ][ j ];
-				const int atom_index = struc.atom_indices[ s ][ j ];
+				const int atom_index_3 = 3 * struc.atom_indices[ s ][ j ];
 
 				for (int k = 0; k < n_neigh; k++) {
 
-					const int neighbor_index = struc.neighbor_indices[ s ][ c_neigh + k ];
+					const int neighbor_index_3 = 3 * struc.neighbor_indices[ s ][ c_neigh + k ];
+					const int ind3 = 3 * (c_neigh + k);
 
 					#ifdef PK_FLARE_STRESS
 						int stress_counter = 0;
@@ -272,16 +273,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 					for (int comp = 0; comp < 3; comp++) {
 
-						const int ind = c_neigh + k;
-						const int force_index = 3 * ind + comp;
+						const int force_index = ind3 + comp;
 						const double f1 = force_dot( i, force_index ) / norm_ij;
 						//const double f2 = dot_vals( i, j ) * struc_force_dot( force_index ) / norm_ij3;
 						const double f2 = struc_force_dot( force_index ) * norm_dot_ij3;
 						const double f3 = f1 - f2;
 						const double force_kern_val = sigsq_dval * f3;
-
-						kern_mat( sparse_index, 1 + 3 * neighbor_index + comp ) -= force_kern_val;
-						kern_mat( sparse_index, 1 + 3 * atom_index     + comp ) += force_kern_val;
+						
+						kern_mat( sparse_index, 1 + neighbor_index_3 + comp ) -= force_kern_val;
+						kern_mat( sparse_index, 1 + atom_index_3     + comp ) += force_kern_val;
 
 						#ifdef PK_FLARE_STRESS
 							for (int comp2 = comp; comp2 < 3; comp2++) {

@@ -811,40 +811,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int comp = 0; comp < 3; comp++) {
 
 					const int ind = force_start + n * 3 + comp;  // row of force_dervs
+					const int tcol = col_counter + n * 3 + comp;
 					int counter = 0;  // descriptor, column of force_dervs
 
 					// References to equations from Drautz PRB 99 014104 2019
 					for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42, giving n_d ~ n_radial**2 * lmax+1
 						for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
 							for (int l = 0; l < (lmax + 1); l++) {
+								int n1_l = n1 * n_harmonics + l * l;
+								int n2_l = n2 * n_harmonics + l * l;
 								for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
-									const int n1_l = n1 * n_harmonics + l * l + m;
-									const int n2_l = n2 * n_harmonics + l * l + m;
-									descriptor_force_dervs( counter, col_counter + n * 3 + comp ) +=
-										desc.single_bond_vals( atom, n1_l ) * desc.single_bond_force_dervs( ind, n2_l ) +
-										desc.single_bond_vals( atom, n2_l ) * desc.single_bond_force_dervs( ind, n1_l );
-								} // descriptor
-								counter++;
-							} // l
-						} // n2
-					} // n1
-
-
-/*					// This was a simple attempt for optimization by MB, but it was not faster at all with g++ "-Ofast"...
-
-					const int tcol = col_counter + n * 3 + comp;
-
-					// References to equations from Drautz PRB 99 014104 2019
-					for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42, giving n_d ~ n_radial**2 * lmax+1
-						const int n1_tmp = n1 * n_harmonics;
-						for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
-							const int n2_tmp = n2 * n_harmonics;
-							for (int l = 0; l < (lmax + 1); l++) {
-								const int lsq = l * l;
-								int n1_l = n1_tmp + lsq;
-								int n2_l = n2_tmp + lsq;
-								for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
-									descriptor_force_dervs( counter, tcol ) +=
+									//const int n1_l = n1 * n_harmonics + l * l + m;
+									//const int n2_l = n2 * n_harmonics + l * l + m;
+									descriptor_force_dervs( counter, tcol /*col_counter + n * 3 + comp*/ ) +=
 										desc.single_bond_vals( atom, n1_l ) * desc.single_bond_force_dervs( ind, n2_l ) +
 										desc.single_bond_vals( atom, n2_l ) * desc.single_bond_force_dervs( ind, n1_l );
 									n1_l++;
@@ -854,7 +833,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							} // l
 						} // n2
 					} // n1
-*/
 
 				} // force component
 

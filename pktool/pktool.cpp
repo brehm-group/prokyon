@@ -1135,6 +1135,8 @@ int main( int argc, char *argv[] ) {
 
 				t_pred = PKGetTime() - t;
 
+				training[z]->CalcForceDeviation( mae, rmse, max );
+
 				maxloc = 0;
 				for (z2=0;z2<sys->m_iNOA;z2++)
 					if (training[z]->m_faLoc[z2] > maxloc)
@@ -1190,7 +1192,14 @@ int main( int argc, char *argv[] ) {
 						pkprintf( "  %6s", "" );
 				}
 
-				pkprintf( "  %9s  %9s  %9s", "", "", "" );
+				if (t_pred != 0)
+					pkprintf( "  %9.3f  %9.3f  %9.3f",
+						mae,
+						rmse,
+						max
+					);
+				else
+					pkprintf( "  %9s  %9s  %9s", "", "", "" );
 
 				/*******************************************************/
 
@@ -1213,8 +1222,6 @@ int main( int argc, char *argv[] ) {
 				added++;
 
 			} else {
-
-				training[z]->CalcForceDeviation( mae, rmse, max );
 
 				pkprintf( "  %5d  %-4s  %6.2f  %6s",
 					z+1,

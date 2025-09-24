@@ -407,21 +407,34 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				PKABORT;
 			}
 
+			descriptor_force_dervs.AssignBlock_T( desc.single_bond_force_dervs,
+				desc.neighbor_counts[ species ][ cluster ]*3, n_radial,
+				force_start, 0,
+				0, col_counter );
 
+/*
 			//for (int n = 0; n < str.neighbor_count[atom]; n++) {
 			for (int n = 0; n < desc.neighbor_counts[ species ][ cluster ]; n++) {
 
+				//int ind = force_start + n * 3;
+
 				for (int comp = 0; comp < 3; comp++) {
 
-					const int ind = force_start + n * 3 + comp;  // row of force_dervs
+					//const int ind = force_start + n * 3 + comp;  // row of force_dervs
 
 					for (int n1 = 0; n1 < n_radial; n1++)
-						descriptor_force_dervs( n1, col_counter + n * 3 + comp ) =
-							desc.single_bond_force_dervs( ind, n1 );
+						descriptor_force_dervs( n1, col_counter ) =
+							desc.single_bond_force_dervs( force_start, n1 );
+						//descriptor_force_dervs( n1, col_counter + n * 3 + comp ) =
+						//	desc.single_bond_force_dervs( ind, n1 );
 
+					//ind++;
+					col_counter++;
+					force_start++;
 				} // force component
 
 			} // neighbor
+*/
 
 		} // atom
 

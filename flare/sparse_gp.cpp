@@ -1188,7 +1188,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 	//data_fit = -(1. / 2.) * y.transpose() * noise_vector.cwiseProduct(y_K_alpha);
 	//data_fit = -(1. / 2.) * PK_MatVecMul( y.Transpose(), PK_VecVecCWMul( noise_vector, y_K_alpha ) )( 0 );
 	data_fit = -(1.0 / 2.0) * PK_DotP( y, PK_VecVecCWMul( noise_vector, y_K_alpha ) );
-	constant_term = -(1.0 / 2.0) * n_labels * log(2 * M_PI);
+	constant_term = -(1.0 / 2.0) * n_labels * log( 2.0 * M_PI );
 
 	// Compute complexity penalty.
 	double noise_det = 0;
@@ -1200,8 +1200,8 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 	double sigma_inv_det = 0;
 //PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < L_diag.GetDim(); i++) {
-		Kuu_inv_det -= 2.0 * log( abs(L_diag(i)) );
-		sigma_inv_det += 2.0 * log( abs(R_inv_diag(i)) );
+		Kuu_inv_det -= 2.0 * log( abs( L_diag( i ) ) );
+		sigma_inv_det += 2.0 * log( abs( R_inv_diag( i ) ) );
 	}
 
 	complexity_penalty = (1. / 2.) * (noise_det + Kuu_inv_det + sigma_inv_det);
@@ -1235,9 +1235,9 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 
 		const int size = Kuu_kernels[i].GetRows();
 
-		Kuu_grad = kernels[i]->Kuu_grad( sparse_descriptors[i], Kuu_kernels[i], hyps_curr );
+		Kuu_grad = kernels[i]->Kuu_grad( sparse_descriptors[ i ], Kuu_kernels[ i ], hyps_curr );
 		if (!precomputed_KnK)
-			Kuf_grad = kernels[i]->Kuf_grad( sparse_descriptors[i], training_structures, i, Kuf_kernels[i], hyps_curr );
+			Kuf_grad = kernels[ i ]->Kuf_grad( sparse_descriptors[ i ], training_structures, i, Kuf_kernels[ i ], hyps_curr );
 
 		//Kuu_mat.block(count, count, size, size) = Kuu_grad[0];
 		//Kuf_mat.block(count, 0, size, n_labels) = Kuf_grad[0];
@@ -1248,12 +1248,12 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 			Kuu_grads.push_back( CPKMatrixD::Zero(n_sparse, n_sparse) );
 
 			//Kuu_grads[hyp_index + j].block(count, count, size, size) = Kuu_grad[j + 1];
-			Kuu_grads[hyp_index + j].AssignBlock( Kuu_grad[j + 1], size, size, 0, 0, count, count );
+			Kuu_grads[ hyp_index + j ].AssignBlock( Kuu_grad[ j + 1 ], size, size, 0, 0, count, count );
 
 			if (!precomputed_KnK) {
 				Kuf_grads.push_back( CPKMatrixD::Zero(n_sparse, n_labels) );
 				//Kuf_grads[hyp_index + j].block(count, 0, size, n_labels) = Kuf_grad[j + 1];
-				Kuf_grads[ hyp_index + j ].AssignBlock( Kuf_grad[j + 1], size, n_labels, 0, 0, count, 0 );
+				Kuf_grads[ hyp_index + j ].AssignBlock( Kuf_grad[ j + 1 ], size, n_labels, 0, 0, count, 0 );
 			}
 
 			// Compute Pi matrix and save as an intermediate variable for derivative of complexity
@@ -1264,34 +1264,34 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 				//CPKMatrixD noise_diag = noise_vector.asDiagonal();
 				const CPKMatrixD noise_diag = noise_vector.ToDiagonalMatrix();
 				//dK_noise_K = Kuf_grads[hyp_index + j] * noise_diag * Kuf.transpose();
-				dK_noise_K = PK_MatMatMatMul_NNT( Kuf_grads[hyp_index + j], noise_diag, Kuf );
+				dK_noise_K = PK_MatMatMatMul_NNT( Kuf_grads[ hyp_index + j ], noise_diag, Kuf );
 			}
 
 			//CPKMatrixD Pi_mat = dK_noise_K + dK_noise_K.transpose() + Kuu_grads[hyp_index + j];
-			const CPKMatrixD Pi_mat = PK_MatAdd( dK_noise_K, PK_MatAdd( dK_noise_K.Transpose(), Kuu_grads[hyp_index + j] ) );
+			const CPKMatrixD Pi_mat = PK_MatAdd( dK_noise_K, PK_MatAdd( dK_noise_K.Transpose(), Kuu_grads[ hyp_index + j ] ) );
 
 			// Derivative of complexity over sigma
 			// TODO: the 2nd term is not very stable numerically, because dK_noise_K is very large, and Kuu_grads is small
 			//complexity_grad(hyp_index + j) += 1./2. * (Kuu_i.inverse() * Kuu_grad[j + 1]).trace() - 1./2. * (Pi_mat * Sigma).trace();
-			complexity_grad( hyp_index + j ) += 1./2. * PK_MatMatMul( Kuu_i.Inverse(), Kuu_grad[j + 1]).Trace() - 1./2. * PK_MatMatMul( Pi_mat, Sigma).Trace();
+			complexity_grad( hyp_index + j ) += 1.0/2.0 * PK_MatMatMul( Kuu_i.Inverse(), Kuu_grad[ j + 1 ]).Trace() - 1./2. * PK_MatMatMul( Pi_mat, Sigma).Trace();
 
 			// Derivative of data_fit over sigma
 			CPKVectorD dK_alpha;
 			if (precomputed_KnK) {
-				CPKMatrixD dKuf = CPKMatrixD::Zero(n_sparse, n_labels);
+				CPKMatrixD dKuf = CPKMatrixD::Zero( n_sparse, n_labels );
 				//dKuf.block(count, 0, size, n_labels) = Kuf.block(count, 0, size, n_labels);
 				dKuf.AssignBlock( Kuf, size, n_labels, count, 0, count, 0 );
 				//dK_alpha = (2. / hyps_curr(j)) * dKuf.transpose() * alpha;
-				dK_alpha = PK_VecScale( (2. / hyps_curr[j]), PK_MatVecMul_T( dKuf, alpha ) );
+				dK_alpha = PK_VecScale( (2.0 / hyps_curr[ j ]), PK_MatVecMul_T( dKuf, alpha ) );
 			} else
-				dK_alpha = PK_MatVecMul_T( Kuf_grads[hyp_index + j], alpha );
+				dK_alpha = PK_MatVecMul_T( Kuf_grads[ hyp_index + j ], alpha );
 				//dK_alpha = Kuf_grads[hyp_index + j].transpose() * alpha;
 
 			//datafit_grad(hyp_index + j) += dK_alpha.transpose() * noise_vector.cwiseProduct(y_K_alpha);
 			datafit_grad( hyp_index + j ) += PK_DotP( dK_alpha, PK_VecVecCWMul( noise_vector, y_K_alpha) );
 
 			//datafit_grad(hyp_index + j) += - 1./2. * alpha.transpose() * Kuu_grads[hyp_index + j] * alpha;
-			datafit_grad( hyp_index + j ) += - 1./2. * PK_DotP( alpha, PK_MatVecMul( Kuu_grads[hyp_index + j], alpha ) );
+			datafit_grad( hyp_index + j ) += - 1.0/2.0 * PK_DotP( alpha, PK_MatVecMul( Kuu_grads[ hyp_index + j] , alpha ) );
 
 			likelihood_gradient( hyp_index + j ) += complexity_grad( hyp_index + j ) + datafit_grad( hyp_index + j );
 		}
@@ -1311,7 +1311,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 	complexity_grad( hyp_index + 2 ) = - n_stress_labels / stress_noise + PK_MatMatMul( KnK_s, Sigma ).Trace() / sn3;
 
 	// Derivative of data_fit over noise
-	//datafit_grad(hyp_index + 0) = y_K_alpha.transpose() * e_noise_one.cwiseProduct(y_K_alpha);
+	//datafit_grad(hyp_index    ) = y_K_alpha.transpose() * e_noise_one.cwiseProduct(y_K_alpha);
 	datafit_grad( hyp_index     ) = PK_DotP( y_K_alpha, PK_VecVecCWMul( e_noise_one, y_K_alpha ) );
 	datafit_grad( hyp_index     ) /= en3;
 	//datafit_grad(hyp_index + 1) = y_K_alpha.transpose() * f_noise_one.cwiseProduct(y_K_alpha);
@@ -1346,22 +1346,22 @@ void SparseGP::precompute_KnK() {
 
 	for (int i = 0; i < n_kernels; i++) {
 
-		const std::vector<double> hyps_i = kernels[i]->kernel_hyperparameters;
+		const std::vector<double> hyps_i = kernels[ i ]->kernel_hyperparameters;
 		assert( hyps_i.size() == 1 );
 
 		for (int j = 0; j < n_kernels; j++) {
 
-			const std::vector<double> hyps_j = kernels[j]->kernel_hyperparameters;
+			const std::vector<double> hyps_j = kernels[ j ]->kernel_hyperparameters;
 			assert( hyps_j.size() == 1 );
 
-			const double sig4 = hyps_i[0] * hyps_i[0] * hyps_j[0] * hyps_j[0];
+			const double sig4 = hyps_i[ 0 ] * hyps_i[ 0 ] * hyps_j[ 0 ] * hyps_j[ 0 ];
 
 			//Kuf_e_noise_Kfu.push_back(Kuf_kernels[i] * e_noise_one.asDiagonal() * Kuf_kernels[j].transpose() / sig4);
 			//Kuf_f_noise_Kfu.push_back(Kuf_kernels[i] * f_noise_one.asDiagonal() * Kuf_kernels[j].transpose() / sig4);
 			//Kuf_s_noise_Kfu.push_back(Kuf_kernels[i] * s_noise_one.asDiagonal() * Kuf_kernels[j].transpose() / sig4);
-			Kuf_e_noise_Kfu.push_back( PK_MatScale( 1.0/sig4, PK_MatMatMatMul_NNT( Kuf_kernels[i], e_noise_one.ToDiagonalMatrix(), Kuf_kernels[j] ) ) );
-			Kuf_f_noise_Kfu.push_back( PK_MatScale( 1.0/sig4, PK_MatMatMatMul_NNT( Kuf_kernels[i], f_noise_one.ToDiagonalMatrix(), Kuf_kernels[j] ) ) );
-			Kuf_s_noise_Kfu.push_back( PK_MatScale( 1.0/sig4, PK_MatMatMatMul_NNT( Kuf_kernels[i], s_noise_one.ToDiagonalMatrix(), Kuf_kernels[j] ) ) );
+			Kuf_e_noise_Kfu.push_back( PK_MatScale( 1.0/sig4, PK_MatMatMatMul_NNT( Kuf_kernels[ i ], e_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
+			Kuf_f_noise_Kfu.push_back( PK_MatScale( 1.0/sig4, PK_MatMatMatMul_NNT( Kuf_kernels[ i ], f_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
+			Kuf_s_noise_Kfu.push_back( PK_MatScale( 1.0/sig4, PK_MatMatMatMul_NNT( Kuf_kernels[ i ], s_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
 		}
 	}
 }
@@ -1381,25 +1381,25 @@ void SparseGP::compute_KnK( bool precomputed ) {
 
 		for (int i = 0; i < n_kernels; i++) {
 
-			const std::vector<double> hyps_i = kernels[i]->kernel_hyperparameters;
+			const std::vector<double> hyps_i = kernels[ i ]->kernel_hyperparameters;
 			assert( hyps_i.size() == 1 );
-			const int size_i = Kuu_kernels[i].GetRows();
+			const int size_i = Kuu_kernels[ i ].GetRows();
 			int count_j = 0;
 
 			for (int j = 0; j < n_kernels; j++) {
 
-				const std::vector<double> hyps_j = kernels[j]->kernel_hyperparameters;
+				const std::vector<double> hyps_j = kernels[ j ]->kernel_hyperparameters;
 				assert( hyps_j.size() == 1 );
-				const int size_j = Kuu_kernels[j].GetRows();
+				const int size_j = Kuu_kernels[ j ].GetRows();
 
-				const double sig4 = hyps_i[0] * hyps_i[0] * hyps_j[0] * hyps_j[0];
+				const double sig4 = hyps_i[ 0 ] * hyps_i[ 0 ] * hyps_j[ 0 ] * hyps_j[ 0 ];
 
 				//KnK_e.block(count_i, count_j, size_i, size_j) += Kuf_e_noise_Kfu[count_ij] * sig4;
 				//KnK_f.block(count_i, count_j, size_i, size_j) += Kuf_f_noise_Kfu[count_ij] * sig4;
 				//KnK_s.block(count_i, count_j, size_i, size_j) += Kuf_s_noise_Kfu[count_ij] * sig4;
-				KnK_e.AssignBlock( PK_MatScale( sig4, Kuf_e_noise_Kfu[count_ij] ), size_i, size_j, 0, 0, count_i, count_j );
-				KnK_f.AssignBlock( PK_MatScale( sig4, Kuf_f_noise_Kfu[count_ij] ), size_i, size_j, 0, 0, count_i, count_j );
-				KnK_s.AssignBlock( PK_MatScale( sig4, Kuf_s_noise_Kfu[count_ij] ), size_i, size_j, 0, 0, count_i, count_j );
+				KnK_e.AssignBlock( PK_MatScale( sig4, Kuf_e_noise_Kfu[ count_ij ] ), size_i, size_j, 0, 0, count_i, count_j );
+				KnK_f.AssignBlock( PK_MatScale( sig4, Kuf_f_noise_Kfu[ count_ij ] ), size_i, size_j, 0, 0, count_i, count_j );
+				KnK_s.AssignBlock( PK_MatScale( sig4, Kuf_s_noise_Kfu[ count_ij ] ), size_i, size_j, 0, 0, count_i, count_j );
 
 				count_ij += 1;
 				count_j += size_j;
@@ -1427,24 +1427,24 @@ CPKMatrixD SparseGP::compute_dKnK( int i ) {
 	CPKMatrixD dKnK = CPKMatrixD::Zero( n_sparse, n_sparse );
 
 	int count_ij = i * n_kernels;
-	std::vector<double> hyps_i = kernels[i]->kernel_hyperparameters;
+	std::vector<double> hyps_i = kernels[ i ]->kernel_hyperparameters;
 	assert( hyps_i.size() == 1 );
 
 	int count_i = 0;
 	for (int r = 0; r < i; r++)
-		count_i += Kuu_kernels[r].GetRows();
+		count_i += Kuu_kernels[ r ].GetRows();
 
-	const int size_i = Kuu_kernels[i].GetRows();
+	const int size_i = Kuu_kernels[ i ].GetRows();
 
 	int count_j = 0;
 
 	for (int j = 0; j < n_kernels; j++) {
 
-		const std::vector<double> hyps_j = kernels[j]->kernel_hyperparameters;
+		const std::vector<double> hyps_j = kernels[ j ]->kernel_hyperparameters;
 		assert( hyps_j.size() == 1 );
-		const int size_j = Kuu_kernels[j].GetRows();
+		const int size_j = Kuu_kernels[ j ].GetRows();
 
-		const double sig3 = 2.0 * hyps_i[0] * hyps_j[0] * hyps_j[0];
+		const double sig3 = 2.0 * hyps_i[ 0 ] * hyps_j[ 0 ] * hyps_j[ 0 ];
 		const double sig3e = sig3 / (energy_noise * energy_noise);
 		const double sig3f = sig3 / (force_noise * force_noise);
 		const double sig3s = sig3 / (stress_noise * stress_noise);
@@ -1452,9 +1452,9 @@ CPKMatrixD SparseGP::compute_dKnK( int i ) {
 		//dKnK.block(count_i, count_j, size_i, size_j) += Kuf_e_noise_Kfu[count_ij] * sig3e;
 		//dKnK.block(count_i, count_j, size_i, size_j) += Kuf_f_noise_Kfu[count_ij] * sig3f;
 		//dKnK.block(count_i, count_j, size_i, size_j) += Kuf_s_noise_Kfu[count_ij] * sig3s;
-		dKnK.AssignBlock( PK_MatScale( sig3e, Kuf_e_noise_Kfu[count_ij] ), size_i, size_j, 0, 0, count_i, count_j );
-		dKnK.AssignBlock( PK_MatScale( sig3f, Kuf_f_noise_Kfu[count_ij] ), size_i, size_j, 0, 0, count_i, count_j );
-		dKnK.AssignBlock( PK_MatScale( sig3s, Kuf_s_noise_Kfu[count_ij] ), size_i, size_j, 0, 0, count_i, count_j );
+		dKnK.AssignBlock( PK_MatScale( sig3e, Kuf_e_noise_Kfu[ count_ij ] ), size_i, size_j, 0, 0, count_i, count_j );
+		dKnK.AssignBlock( PK_MatScale( sig3f, Kuf_f_noise_Kfu[ count_ij ] ), size_i, size_j, 0, 0, count_i, count_j );
+		dKnK.AssignBlock( PK_MatScale( sig3s, Kuf_s_noise_Kfu[ count_ij ] ), size_i, size_j, 0, 0, count_i, count_j );
 
 		count_ij++;
 		count_j += size_j;
@@ -1656,19 +1656,19 @@ void SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 
 	for (int i = 0; i < n_kernels; i++) {
 
-		n_hyps = (int)kernels[i]->kernel_hyperparameters.size();
+		n_hyps = (int)kernels[ i ]->kernel_hyperparameters.size();
 		//new_hyps = hyps.GetSegment( hyp_index, n_hyps );
 		new_hyps = std::vector<double>( n_hyps );
 		for (int z=0;z<n_hyps;z++)
-			new_hyps[z] = hyps[ hyp_index + z ];
+			new_hyps[ z ] = hyps[ hyp_index + z ];
 
-		Kuu_grad = kernels[i]->Kuu_grad( sparse_descriptors[i], Kuu_kernels[i], new_hyps );
-		Kuf_grad = kernels[i]->Kuf_grad( sparse_descriptors[i], training_structures, i, Kuf_kernels[i], new_hyps );
+		Kuu_grad = kernels[ i ]->Kuu_grad( sparse_descriptors[ i ], Kuu_kernels[ i ], new_hyps );
+		Kuf_grad = kernels[ i ]->Kuf_grad( sparse_descriptors[ i ], training_structures, i, Kuf_kernels[ i ], new_hyps );
 
-		Kuu_kernels[i] = Kuu_grad[0];
-		Kuf_kernels[i] = Kuf_grad[0];
+		Kuu_kernels[ i ] = Kuu_grad[ 0 ];
+		Kuf_kernels[ i ] = Kuf_grad[ 0 ];
 
-		kernels[i]->set_hyperparameters( new_hyps );
+		kernels[ i ]->set_hyperparameters( new_hyps );
 		hyp_index += n_hyps;
 	}
 
@@ -1676,9 +1676,9 @@ void SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 	stack_Kuf();
 
 	hyperparameters = hyps;
-	energy_noise = hyps[hyp_index];
-	force_noise = hyps[hyp_index + 1];
-	stress_noise = hyps[hyp_index + 2];
+	energy_noise    = hyps[ hyp_index     ];
+	force_noise     = hyps[ hyp_index + 1 ];
+	stress_noise    = hyps[ hyp_index + 2 ];
 
 	noise_vector = PK_VecAdd(
 			PK_VecScale( 1.0 / (energy_noise * energy_noise), e_noise_one ),
