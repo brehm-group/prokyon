@@ -58,9 +58,6 @@ std::vector<CPKMatrixD> Kernel::Kuf_grad(
 
 	// Count labels.
 	int n_strucs = (int)strucs.size();
-
-	//CPKVectorD label_count = CPKVectorD::Zero(n_strucs + 1);
-	//Eigen::VectorXi label_count = Eigen::VectorXi::Zero( n_strucs + 1 ); // Fix MB 11.09.2025
 	std::vector<int> label_count( n_strucs + 1, 0  );
 
 	int n_labels = 0;
@@ -97,21 +94,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			int current_count = 0;
 
 			if (strucs[i].energy.GetDim() != 0) {
-				//Kuf_grad[j].Block(0, label_count(i), n_sparse, 1) = envs_struc[j].Block(0, 0, n_sparse, 1);
 				Kuf_grad[j].AssignBlock( envs_struc[j], n_sparse, 1, 0, 0, 0, label_count[i] );
 				current_count += 1;
 			}
 
 			if (strucs[i].forces.GetDim() != 0) {
-				//Kuf_grad[j].Block(0, label_count(i) + current_count, n_sparse, n_atoms * 3) = envs_struc[j].Block(0, 1, n_sparse, n_atoms * 3);
 				Kuf_grad[j].AssignBlock( envs_struc[j], n_sparse, n_atoms * 3, 0, 1, 0, label_count[i] + current_count );
 				current_count += n_atoms * 3;
 			}
 
-			if (strucs[i].stresses.GetDim() != 0) {
-				//Kuf_grad[j].Block(0, label_count(i) + current_count, n_sparse, 6) = envs_struc[j].Block(0, 1 + n_atoms * 3, n_sparse, 6);
+			if (strucs[i].stresses.GetDim() != 0)
 				Kuf_grad[j].AssignBlock( envs_struc[j], n_sparse, 6, 0, 1 + n_atoms * 3, 0, label_count[i] + current_count );
-			}
 		}
 	}
 

@@ -117,10 +117,6 @@ public:
 	void compute_neighbors();
 
 	void compute_descriptors();
-
-
-	double ReportMem( int depth=0 );
-
 };
 
 #endif

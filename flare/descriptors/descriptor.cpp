@@ -18,8 +18,6 @@
 #include <cmath>
 #include <iostream>
 
-#include "../debugprint.h"
-
 
 
 #ifdef LOWMEM_MATRIX
@@ -139,7 +137,6 @@ void ClusterDescriptor::add_clusters_by_type( const DescriptorValues & structure
 	// Update descriptors.
 	for (int s = 0; s < n_types; s++) {
 		for (int i = 0; i < (int)clusters[s].size(); i++) {
-			//descriptors[s].row(n_clusters_by_type[s] + i) = structure.descriptors[s].row(clusters[s][i]);
 			descriptors[s].AssignRow( structure.descriptors[s], clusters[s][i], n_clusters_by_type[s] + i );
 			descriptor_norms[s](n_clusters_by_type[s] + i) = structure.descriptor_norms[s](clusters[s][i]);
 			cutoff_values[s](n_clusters_by_type[s] + i) = structure.cutoff_values[s](clusters[s][i]);
@@ -171,7 +168,6 @@ void ClusterDescriptor::add_all_clusters( const DescriptorValues & structure ) {
 	// Update descriptors.
 	for (int s = 0; s < n_types; s++) {
 		for (int i = 0; i < structure.n_clusters_by_type[s]; i++) {
-			//descriptors[s].row(n_clusters_by_type[s] + i) = structure.descriptors[s].row(i);
 			descriptors[s].AssignRow( structure.descriptors[s], i, n_clusters_by_type[s] + i );
 			descriptor_norms[s](n_clusters_by_type[s] + i) = structure.descriptor_norms[s](i);
 			cutoff_values[s](n_clusters_by_type[s] + i) = structure.cutoff_values[s](i);
@@ -186,75 +182,6 @@ void ClusterDescriptor::add_all_clusters( const DescriptorValues & structure ) {
 			cumulative_type_count[s] = cumulative_type_count[s - 1] + n_clusters_by_type[s - 1];
 	}
 }
-
-
-
-double DescriptorValues::ReportMem( int depth ) {
-
-	double ret = 0.0;
-	int z;
-
-	if (depth >= 0) {
-		for (z=0;z<depth;z++)
-			pkprintf( "    " );
-		pkprintf( ">>> DescriptorValues >>>\n" );
-	}
-
-	ret += ReportMemVar( descriptors, "descriptors", (depth>=0)?(depth+1):(-1) );
-#ifndef PK_FLARE_LOWMEM
-	ret += ReportMemVar( descriptor_force_dervs, "descriptor_force_dervs", (depth>=0)?(depth+1):(-1) );
-#endif
-	ret += ReportMemVar( neighbor_coordinates, "neighbor_coordinates", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( descriptor_norms, "descriptor_norms", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( descriptor_force_dots, "descriptor_force_dots", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( cutoff_values, "cutoff_values", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( cutoff_dervs, "cutoff_dervs", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( neighbor_counts, "neighbor_counts", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( cumulative_neighbor_counts, "cumulative_neighbor_counts", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( atom_indices, "atom_indices", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( neighbor_indices, "neighbor_indices", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( n_clusters_by_type, "n_clusters_by_type", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( cumulative_type_count, "cumulative_type_count", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( n_neighbors_by_type, "n_neighbors_by_type", (depth>=0)?(depth+1):(-1) );
-
-	if (depth >= 0) {
-		for (z=0;z<depth;z++)
-			pkprintf( "    " );
-		pkprintf( "<<< DescriptorValues <<< Total %s\n", FormatBytes_MB(ret).c_str() );
-	}
-
-	return ret;
-}
-
-
-
-double ClusterDescriptor::ReportMem( int depth ) {
-
-	double ret = 0.0;
-	int z;
-
-	if (depth >= 0) {
-		for (z=0;z<depth;z++)
-			pkprintf( "    " );
-		pkprintf( ">>> ClusterDescriptor >>>\n" );
-	}
-
-	ret += ReportMemVar( descriptors, "descriptors", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( descriptor_norms, "descriptor_norms", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( cutoff_values, "cutoff_values", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( n_clusters_by_type, "n_clusters_by_type", (depth>=0)?(depth+1):(-1) );
-	ret += ReportMemVar( cumulative_type_count, "cumulative_type_count", (depth>=0)?(depth+1):(-1) );
-
-	if (depth >= 0) {
-		for (z=0;z<depth;z++)
-			pkprintf( "    " );
-		pkprintf( "<<< ClusterDescriptor <<< Total %s\n", FormatBytes_MB(ret).c_str() );
-	}
-
-	return ret;
-}
-
-
 
 
 

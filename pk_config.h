@@ -54,8 +54,6 @@
 // Support for stress tensor prediction
 //#define PK_FLARE_STRESS
 
-#define PK_FLARE_DEBUG_NEIGHBORS
-
 // Store information about the individual clusters (e.g. for export)
 #define PK_STORE_CLUSTERS
 

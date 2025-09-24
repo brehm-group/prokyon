@@ -33,8 +33,7 @@ public:
 
 #ifdef PK_FLARE_LOWMEM  
 	virtual CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
-		/*const Structure & str,*/ const int species
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) = 0;
 #endif
 };
@@ -71,8 +70,6 @@ public:
 	std::vector<int> n_clusters_by_type, cumulative_type_count, n_neighbors_by_type;
 
 	Descriptor *m_pDescriptor;
-
-	double ReportMem( int depth=0 );
 };
 
 
@@ -106,8 +103,6 @@ public:
 	void add_clusters( const DescriptorValues & structure, const std::vector<int> & clusters );
 
 	void add_all_clusters( const DescriptorValues & structure );
-
-	double ReportMem( int depth=0 );
 };
 
 

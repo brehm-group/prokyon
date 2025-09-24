@@ -988,8 +988,6 @@ int main( int argc, char *argv[] ) {
 
 					pkprintf( "Done.\n" );
 				}*/
-
-				//ml->m_pSGPModel->ReportMem();
 			}
 		}
 

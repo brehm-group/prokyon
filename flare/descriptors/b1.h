@@ -16,7 +16,7 @@ public:
 	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_pointer;
 	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_pointer;
 	std::string radial_basis, cutoff_function;
-	std::vector<double> /*radial_hyps,*/ cutoff_hyps;
+	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 	int K = 1; // Body order
 	CPKMatrixD cutoffs;
@@ -47,8 +47,7 @@ public:
 
 #ifdef PK_FLARE_LOWMEM  
 	CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
-		/*const Structure & str,*/ const int species
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	);
 #endif
 };

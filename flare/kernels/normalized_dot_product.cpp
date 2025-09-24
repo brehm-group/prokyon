@@ -23,8 +23,6 @@
 #include <cstdlib>
 #include <numeric>
 
-#include "../debugprint.h"
-
 
 
 #define KERNEL_POWER_HARDCODED_2
@@ -77,14 +75,13 @@ CPKMatrixD NormalizedDotProduct::envs_envs( const ClusterDescriptor & envs1, con
 
 	for (int s = 0; s < envs1.n_types; s++) {
 
+		if ((envs1.descriptors[ s ].GetRows() == 0) || (envs1.descriptors[ s ].GetCols() == 0) ||
+			(envs2.descriptors[ s ].GetRows() == 0) || (envs2.descriptors[ s ].GetCols() == 0))
+			continue;
+
 		// Why not do envs1.descriptors[s] / envs1.descriptor_norms[s]
 		// and then multiply them to get norm_dot matrix directly??
 
-		// Compute dot products. (Should be done in parallel with MKL.)
-
-		// Fix MB 23.09.2024
-		//CPKMatrixD dot_vals;
-		//if ((envs1.descriptors[ s ].GetRows() != 0) && (envs1.descriptors[ s ].GetCols() != 0))
 		const CPKMatrixD dot_vals = PK_MatMatMul_NT( envs1.descriptors[ s ], envs2.descriptors[ s ] );
 
 		// Compute kernels.
@@ -113,8 +110,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					continue;
 
 				const double norm_ij = norm_i * norm_j;
-
-				//const int ind2 = c_sparse_2 + j;
 
 				// Energy kernel.
 				const double norm_dot = dot_vals( i, j ) / norm_ij;
@@ -153,12 +148,7 @@ std::vector<CPKMatrixD> NormalizedDotProduct::envs_struc_grad( const ClusterDesc
 
 	std::vector<CPKMatrixD> grad_mats;
 
-//#ifdef PK_FLARE_LOWMEM
-//	CPKMatrixD kern = envs_struc( envs, struc, hyps, str );
-//#else
 	CPKMatrixD kern = envs_struc( envs, struc, hyps );
-//#endif
-
 	CPKMatrixD grad = PK_MatScale( 2.0 / hyps[ 0 ], kern );
 	grad_mats.push_back( kern );
 	grad_mats.push_back( grad );
@@ -185,9 +175,6 @@ CPKMatrixD NormalizedDotProduct::envs_struc(
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( envs.n_clusters, 1 + struc.n_atoms * 3 + 6 );
 
-	//if (envs.n_clusters == 0)
-	//    return kern_mat;
-
 	const int n_types = envs.n_types;
 	const double empty_thresh = 1.0e-8;
 
@@ -197,24 +184,16 @@ CPKMatrixD NormalizedDotProduct::envs_struc(
 
 	for (int s = 0; s < n_types; s++) {
 
-		// Compute dot products. (Should be done in parallel with MKL.)
-		//CPKMatrixD dot_vals;
-		//CPKMatrixD force_dot;
-
-		// Fix MB 23.09.2024
-		//if ((envs.descriptors[ s ].GetRows() != 0) && (envs.descriptors[ s ].GetCols() != 0)) {
+		if ((envs.descriptors[ s ].GetRows() == 0) || (envs.descriptors[ s ].GetCols() == 0))
+			continue;
 
 		const CPKMatrixD dot_vals = PK_MatMatMul_NT( envs.descriptors[ s ], struc.descriptors[ s ] );
 
-		//pkprintf( "@ s=%d, envs.descriptors[s]=(%dx%d)\n",
-		//	s, envs.descriptors[s].GetRows(), envs.descriptors[s].GetCols() );
-
 #ifdef PK_FLARE_LOWMEM
-		const CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[ s ], struc, /*str,*/ s );
+		const CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[ s ], struc, s );
 #else
 		const CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[ s ], struc.descriptor_force_dervs[ s ] );
 #endif
-		//}
 
 		const CPKVectorD struc_force_dot = struc.descriptor_force_dots[ s ];
 
@@ -260,12 +239,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				const double sigsq_dval = sig_sq * dval;
 				const int n_neigh = struc.neighbor_counts[ s ][ j ];
 				const int c_neigh = struc.cumulative_neighbor_counts[ s ][ j ];
-				const int atom_index_3 = 3 * struc.atom_indices[ s ][ j ];
 
 				for (int k = 0; k < n_neigh; k++) {
 
-					const int neighbor_index_3 = 3 * struc.neighbor_indices[ s ][ c_neigh + k ];
-					const int ind3 = 3 * (c_neigh + k);
+					/*const*/ int atom_index_3     = 1 + 3 * struc.atom_indices[ s ][ j ];
+					/*const*/ int neighbor_index_3 = 1 + 3 * struc.neighbor_indices[ s ][ c_neigh + k ];
+					/*const*/ int ind3 = 3 * (c_neigh + k);
 
 					#ifdef PK_FLARE_STRESS
 						int stress_counter = 0;
@@ -273,15 +252,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 					for (int comp = 0; comp < 3; comp++) {
 
-						const int force_index = ind3 + comp;
-						const double f1 = force_dot( i, force_index ) / norm_ij;
-						//const double f2 = dot_vals( i, j ) * struc_force_dot( force_index ) / norm_ij3;
-						const double f2 = struc_force_dot( force_index ) * norm_dot_ij3;
+						//const int force_index = ind3 + comp;
+						const double f1 = force_dot( i, ind3 /*force_index*/ ) / norm_ij;
+						const double f2 = struc_force_dot( ind3 /*force_index*/ ) * norm_dot_ij3;
 						const double f3 = f1 - f2;
 						const double force_kern_val = sigsq_dval * f3;
 						
-						kern_mat( sparse_index, 1 + neighbor_index_3 + comp ) -= force_kern_val;
-						kern_mat( sparse_index, 1 + atom_index_3     + comp ) += force_kern_val;
+						kern_mat( sparse_index, neighbor_index_3 /*+ comp + 1*/ ) -= force_kern_val;
+						kern_mat( sparse_index, atom_index_3 /*+ comp + 1*/ ) += force_kern_val;
 
 						#ifdef PK_FLARE_STRESS
 							for (int comp2 = comp; comp2 < 3; comp2++) {
@@ -290,6 +268,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								stress_counter++;
 							}
 						#endif
+
+						ind3++;
+						neighbor_index_3++;
+						atom_index_3++;
 					}
 				}
 			}
@@ -784,7 +766,6 @@ CPKMatrixD NormalizedDotProduct::compute_map_coeff_pow1( const SparseGP & gp_mod
 	int p_size = gp_model.sparse_descriptors[ kernel_index ].n_descriptors;
 	int beta_size = p_size;
 	int n_species = gp_model.sparse_descriptors[ kernel_index ].n_types;
-	//int n_sparse = gp_model.sparse_descriptors[kernel_index].n_clusters;
 	CPKMatrixD mapping_coeffs = CPKMatrixD::Zero( n_species, beta_size );
 	double empty_thresh = 1.0e-8;
 
@@ -832,7 +813,6 @@ CPKMatrixD NormalizedDotProduct::compute_map_coeff_pow2( const SparseGP & gp_mod
 	int p_size = gp_model.sparse_descriptors[ kernel_index ].n_descriptors;
 	int beta_size = p_size * (p_size + 1) / 2;
 	int n_species = gp_model.sparse_descriptors[ kernel_index ].n_types;
-	//int n_sparse = gp_model.sparse_descriptors[kernel_index].n_clusters;
 	CPKMatrixD mapping_coeffs = CPKMatrixD::Zero( n_species, beta_size );
 	double empty_thresh = 1.0e-8;
 
@@ -904,20 +884,10 @@ CPKMatrixD NormalizedDotProduct::compute_varmap_coefficients( const SparseGP & g
 
 	// Initialize beta vector.
 	int p_size = gp_model.sparse_descriptors[ kernel_index ].n_descriptors;
-	//int beta_size = p_size * (p_size + 1) / 2;
 	int n_species = gp_model.sparse_descriptors[ kernel_index ].n_types;
-	//int n_sparse = gp_model.sparse_descriptors[kernel_index].n_clusters;
 	mapping_coeffs = CPKMatrixD::Zero( n_species, p_size * p_size ); // can be reduced by symmetry
 
-	//double jitter_root = pow(gp_model.Kuu_jitter, 0.5);
 	double jitter_root = sqrt( gp_model.Kuu_jitter );
-
-	// Get alpha index.
-
-	// MB: variable set but never used...
-	//int alpha_ind = 0;
-	//for (int i = 0; i < kernel_index; i++)
-	//	alpha_ind += gp_model.sparse_descriptors[i].n_clusters;
 
 	// Loop over types.
 	for (int s = 0; s < n_species; s++) {

@@ -46,8 +46,6 @@ public:
 
 	std::vector<unsigned int> m_iaEnvsAdded;
 
-	//CPKMatrixD varmap_coeffs; // for debugging. TODO: remove this line 
-
 
 	// Constructors.
 	SparseGP();
@@ -58,7 +56,7 @@ public:
 
 	void add_all_environments( const Structure & structure );
 
-	void add_specific_environments( const Structure & structure, const std::vector<int> atoms /*, bool quick = false*/ );
+	void add_specific_environments( const Structure & structure, const std::vector<int> atoms );
 
 	void add_random_environments( const Structure & structure, const std::vector<int> & n_added );
   
@@ -74,7 +72,7 @@ public:
 
 	void add_training_structure(
 		const Structure & structure, const std::vector<int> atom_indices = {-1}, double rel_e_noise = 1,
-		double rel_f_noise = 1, double rel_s_noise = 1 /*, bool quick = false*/
+		double rel_f_noise = 1, double rel_s_noise = 1
 	);
 
 	void update_Kuu( const std::vector<ClusterDescriptor> & cluster_descriptors );
@@ -120,8 +118,6 @@ public:
 	void write_sparse_descriptors( std::string file_name, std::string contributor );
 
 	void write_L_inverse( std::string file_name, std::string contributor );
-
-	double ReportMem( int depth=0 );
 };
 
 

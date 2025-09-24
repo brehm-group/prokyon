@@ -15,7 +15,7 @@ public:
 	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_pointer;
 	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_pointer;
 	std::string radial_basis, cutoff_function;
-	std::vector<double> /*radial_hyps,*/ cutoff_hyps;
+	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	std::string descriptor_name = "B2";
@@ -53,8 +53,7 @@ public:
 
 #ifdef PK_FLARE_LOWMEM  
 	CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
-		/*const Structure & str,*/ const int species
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	);
 #endif
 };
@@ -87,7 +86,7 @@ void single_bond_multiple_cutoffs(
 	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_function,
 	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
 	int nos, int N, int lmax, const std::vector<double> & radial_hyps,
-	const std::vector<double> & cutoff_hyps, /*const*/ Structure & structure,
+	const std::vector<double> & cutoff_hyps, Structure & structure,
 	const CPKMatrixD & cutoffs
 );
 
