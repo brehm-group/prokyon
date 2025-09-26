@@ -84,25 +84,41 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 #endif
 
 	// Compute single bond values.
-	CPKMatrixD single_bond_vals, force_dervs, neighbor_coords;
+	CPKMatrixD neighbor_coords;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	const int nos  = descriptor_settings[ 0 ];
 	const int N    = descriptor_settings[ 1 ];
 	const int lmax = descriptor_settings[ 2 ];
 
-	compute_single_bond(
-		single_bond_vals, force_dervs, neighbor_coords,
-		unique_neighbor_count, cumulative_neighbor_count,
-		descriptor_indices, radial_pointer,
-		cutoff_pointer, nos, N, lmax, radial_hyps,
-		cutoff_hyps, structure
-	);
+	#ifdef PK_FLARE_LOWMEM
 
-#ifdef PK_FLARE_LOWMEM
-	desc.single_bond_vals = single_bond_vals;
-	desc.single_bond_force_dervs = force_dervs;
-#endif
+		compute_single_bond(
+			desc.single_bond_vals, desc.single_bond_force_dervs, neighbor_coords,
+			unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, radial_pointer,
+			cutoff_pointer, nos, N, lmax, radial_hyps,
+			cutoff_hyps, structure
+		);
+
+	#else
+
+		CPKMatrixD single_bond_vals, force_dervs;
+
+		compute_single_bond(
+			single_bond_vals, force_dervs, neighbor_coords,
+			unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, radial_pointer,
+			cutoff_pointer, nos, N, lmax, radial_hyps,
+			cutoff_hyps, structure
+		);
+
+	#endif
+
+//#ifdef PK_FLARE_LOWMEM
+//	desc.single_bond_vals = single_bond_vals;
+//	desc.single_bond_force_dervs = force_dervs;
+//#endif
 
 	// Compute descriptor values.
 	CPKMatrixD B2_vals, B2_force_dervs;
@@ -153,13 +169,13 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 		desc.n_clusters += n_s;
 		desc.n_neighbors_by_type.push_back( n_neigh );
 
-		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d ) );
+		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 #ifndef PK_FLARE_LOWMEM
-		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( n_neigh * 3, n_d ) );
+		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 #endif
 
-		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3 ) );
+		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
 		desc.cutoff_values.push_back( CPKVectorD::Ones( n_s ) );
 		desc.cutoff_dervs.push_back( CPKVectorD::Zero( n_neigh * 3 ) );
@@ -274,7 +290,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						for (int comp = 0; comp < 3; comp++) {
 							const int ind = force_start + n * 3 + comp;
 #ifdef PK_FLARE_LOWMEM
-							//For LOWMEM we only fleetingly store the block required to compute the force_dot vector
+							// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
 							force_dervs_block( n * 3 + comp, counter ) +=
 								2 * single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n1_l );
 #else

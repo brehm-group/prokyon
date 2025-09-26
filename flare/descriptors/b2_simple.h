@@ -4,6 +4,7 @@
 #include "descriptor.h"
 #include <string>
 #include <vector>
+#include <functional>
 #include "../../pk_linalg.h"
 
 class Structure;

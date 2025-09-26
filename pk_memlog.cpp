@@ -47,6 +47,16 @@ const char *GetSourceVersion_pk_memlog() {
 
 std::vector<CPKMemLogSlot*> g_oaPKMemLogSlots;
 
+PK_INT_TYPE g_iPKMemlogTotal = 0;
+PK_INT_TYPE g_iPKMemlogTotalMax = 0;
+
+
+
+#if defined(PK_USE_OMP) && defined(_OPENMP)
+	omp_lock_t g_pPKMemlogOMPLock;
+#endif
+
+
 
 
 void AddMemLogSlot( const char *name, int id ) {
@@ -73,8 +83,33 @@ void AddMemLogSlot( const char *name, int id ) {
 void PK_MemLog_Init() {
 
 	ADD_MEMLOG( OTHER );
-	ADD_MEMLOG( MATRIX_OTHER );
-	ADD_MEMLOG( MATRIX_descriptor_force_dervs );
+
+	ADD_MEMLOG( MAT_OTHER );
+
+	ADD_MEMLOG( VEC_OTHER );
+
+	ADD_MEMLOG( MAT_SGP_Kuu_kernels );
+	ADD_MEMLOG( MAT_SGP_Kuf_kernels );
+	ADD_MEMLOG( MAT_SGP_Kuu );
+	ADD_MEMLOG( MAT_SGP_Kuf );
+	ADD_MEMLOG( MAT_SGP_Kuu_inverse );
+	ADD_MEMLOG( MAT_SGP_R_inv );
+	ADD_MEMLOG( MAT_SGP_L_inv );
+	ADD_MEMLOG( MAT_SGP_Sigma );
+
+	ADD_MEMLOG( MAT_DESCVALS_single_bond_vals      );
+	ADD_MEMLOG( MAT_DESCVALS_single_bond_frc_dervs );
+	ADD_MEMLOG( MAT_DESCVALS_descriptors );
+	ADD_MEMLOG( MAT_DESCVALS_neighbor_coordinates );
+	ADD_MEMLOG( MAT_DESCVALS_desc_force_dervs );
+
+	ADD_MEMLOG( MAT_CLDESC_descriptors );
+
+	ADD_MEMLOG( MAT_STRUCTURE_relative_positions );
+
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		omp_init_lock( &g_pPKMemlogOMPLock );
+	#endif
 }
 
 
@@ -82,16 +117,62 @@ void PK_MemLog_Init() {
 void PK_MemLog_Report() {
 
 	int z;
+	bool nl=false;
 
 
-	pkprintf( "\n>>> MemLog Report >>>\n\n" );
+	pkprintf( PK_COL_WHITE, "\n\n>>> Memory Report >>>\n\n" );
+
+	pkprintf( "  Name                                     | Count |  Cumu |        CurrSize         |         MaxSize\n" );
+	pkprintf( " ------------------------------------------|-------|-------|-------------------------|-----------------\n" );
 
 	for (z=0;z<(int)g_oaPKMemLogSlots.size();z++) {
-		pkprintf( "%d  \"%s\"  %d  " PK_PF_I "\n", z, g_oaPKMemLogSlots[z]->m_sName.c_str(),
-			g_oaPKMemLogSlots[z]->m_iCounter, g_oaPKMemLogSlots[z]->m_iCurrentSize );
+
+		if (g_oaPKMemLogSlots[z] == NULL) {
+			nl = true;
+			continue;
+		}
+
+		if (g_oaPKMemLogSlots[z]->m_iCumulativeCounter == 0)
+			continue;
+
+		if (nl) {
+			pkprintf( "  %-40s | %5s | %5s | %11s             | %11s    \n", "", "", "", "", "" );
+			nl = false;
+		}
+
+		PK_CONSOLE_COLOR col;
+		if (((double)g_oaPKMemLogSlots[z]->m_iCurrentSize/g_iPKMemlogTotal >= 0.1) ||
+			((double)g_oaPKMemLogSlots[z]->m_iMaxSize/g_iPKMemlogTotalMax >= 0.1))
+			col = PK_COL_RED;
+		else if (((double)g_oaPKMemLogSlots[z]->m_iCurrentSize/g_iPKMemlogTotal >= 0.01) ||
+			((double)g_oaPKMemLogSlots[z]->m_iMaxSize/g_iPKMemlogTotalMax >= 0.01))
+			col = PK_COL_YELLOW;
+		else
+			col = PK_COL_NORMAL;
+
+		pkprintf( col, "  %-40s", g_oaPKMemLogSlots[z]->m_sName.c_str() );
+		pkprintf( " | " );
+		pkprintf( col, "%5d", g_oaPKMemLogSlots[z]->m_iCounter );
+		pkprintf( " | " );
+		pkprintf( col, "%5d", g_oaPKMemLogSlots[z]->m_iCumulativeCounter );
+		pkprintf( " | " );
+		pkprintf( col, "%11.3f MiB =%5.1f%%",
+			(double)g_oaPKMemLogSlots[z]->m_iCurrentSize/1024.0/1024.0,
+			(double)g_oaPKMemLogSlots[z]->m_iCurrentSize/g_iPKMemlogTotal*100.0
+		);
+		pkprintf( " | " );
+		pkprintf( col, "%11.3f MiB", (double)g_oaPKMemLogSlots[z]->m_iMaxSize/1024.0/1024.0 );
+		pkprintf( "\n" );
 	}
 
-	pkprintf( "\n<<< MemLog Report <<<\n\n" );
+	pkprintf( " ------------------------------------------|-------|-------|-------------------------|-----------------\n" );
+	pkprintf( "  Name                                     | Count |  Cumu |        CurrSize         |         MaxSize\n" );
+
+	pkprintf( "\n\n" );
+	pkprintf( "  Current allocation: %11s\n", FormatBytes( (double)g_iPKMemlogTotal ).c_str() );
+	pkprintf( "  Maximum allocation: %11s\n", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
+
+	pkprintf( PK_COL_WHITE, "\n<<< Memory Report <<<\n\n" );
 }
 
 
@@ -102,17 +183,25 @@ void PK_MemLog_Report() {
 
 void MemLog_Test() {
 
-/*
+	PK_MemLog_Report();
+
 	std::vector<CPKMatrixD> matarr;
 
+	PK_MemLog_Report();
+
 	for (int z=0;z<4;z++)
-		matarr.push_back( CPKMatrixD::Zero( 23, 42, (CPKMemLogID)PK_MEMLOG_MATRIX_OTHER ) );
+		matarr.push_back( CPKMatrixD::Zero( 23, 42 ) );
+
+	PK_MemLog_Report();
+
+	for (int z=0;z<4;z++)
+		matarr.push_back( CPKMatrixD::Zero( 23, 42, (CPKMemLogID)PK_MEMLOG_MAT_OTHER ) );
 
 	PK_MemLog_Report();
 
 	matarr.clear();
 
-	PK_MemLog_Report();*/
+	PK_MemLog_Report();
 }
 
 

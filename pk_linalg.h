@@ -31,11 +31,10 @@
 
 
 
+#include "pk_linalg_eigen_ni.h"
 
-#include "pk_linalg_eigen.h"
-
-typedef CPKVectorD_Eigen CPKVectorD;
-typedef CPKMatrixD_Eigen CPKMatrixD;
+typedef CPKVectorD_Eigen_NI CPKVectorD;
+typedef CPKMatrixD_Eigen_NI CPKMatrixD;
 
 
 

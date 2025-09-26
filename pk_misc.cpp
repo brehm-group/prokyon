@@ -109,7 +109,9 @@ void InitProkyon( int argc, char *argv[] ) {
 
 	PK_Timer_Init();
 
-	PK_MemLog_Init();
+	#ifdef PK_MEMLOG
+		PK_MemLog_Init();
+	#endif
 
 	//MemLog_Test();
 	//exit(0);
@@ -227,6 +229,20 @@ void WriteHeader( int argc, char *argv[] ) {
 	pkprintf( "%s %s", __DATE__, __TIME__ );
 	pkprintf( ".\n" );
 
+	pkprintf( PK_COL_WHITE, "  * " );
+	pkprintf( "Timelog: " );
+	#ifdef PK_TIMING_LEVEL
+		pkprintf( PK_COL_GREEN, "ON" );
+	#else
+		pkprintf( PK_COL_RED, "OFF" );
+	#endif
+	pkprintf( ",  Memlog: " );
+	#ifdef PK_MEMLOG
+		pkprintf( PK_COL_GREEN, "ON" );
+	#else
+		pkprintf( PK_COL_RED, "OFF" );
+	#endif
+	pkprintf( "\n" );
 
 	//>>>>>>>>>>>>>>>  Features >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 	tsa.clear();

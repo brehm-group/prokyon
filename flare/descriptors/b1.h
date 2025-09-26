@@ -4,6 +4,7 @@
 #include "descriptor.h"
 #include <string>
 #include <vector>
+#include <functional>
 #include "../../pk_linalg.h"
 
 class Structure;
@@ -18,7 +19,7 @@ public:
 	std::string radial_basis, cutoff_function;
 	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
-	int K = 1; // Body order
+	//const int K = 1; // Body order
 	CPKMatrixD cutoffs;
 
 	std::string descriptor_name = "B1";

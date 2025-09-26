@@ -59,15 +59,21 @@ SparseGP::SparseGP( std::vector<Kernel*> kernels, double energy_noise, double fo
 	hyperparameters[ n_hyps + 2 ] = stress_noise;
 
 	this->energy_noise = energy_noise;
-	this->force_noise = force_noise;
+	this->force_noise  = force_noise;
 	this->stress_noise = stress_noise;
 
 	// Initialize kernel lists.
-	CPKMatrixD empty_matrix;
 	for (int i = 0; i < (int)kernels.size(); i++) {
-		Kuu_kernels.push_back( empty_matrix );
-		Kuf_kernels.push_back( empty_matrix );
+		Kuu_kernels.push_back( CPKMatrixD( (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_kernels ) );
+		Kuf_kernels.push_back( CPKMatrixD( (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuf_kernels ) );
 	}
+
+	Kuu.SetID( PK_MEMLOG_MAT_SGP_Kuu );
+	Kuf.SetID( PK_MEMLOG_MAT_SGP_Kuf );
+	Kuu_inverse.SetID( PK_MEMLOG_MAT_SGP_Kuu_inverse );
+	R_inv.SetID( PK_MEMLOG_MAT_SGP_R_inv );
+	L_inv.SetID( PK_MEMLOG_MAT_SGP_L_inv );
+	Sigma.SetID( PK_MEMLOG_MAT_SGP_Sigma );
 }
 
 
@@ -575,8 +581,8 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 //PK_PRAGMA_OMP( "omp parallel for" )
 		for (int j = 0; j < n_strucs; j++) {
 
-			const int n_atoms = training_structures[ j ].noa;
-			const CPKMatrixD envs_struc_kernels = kernels[ i ]->envs_struc( cluster_descriptors[ i ], training_structures[ j ].descriptors[ i ], kernels[ i ]->kernel_hyperparameters);
+			const int n_atoms = training_structures[ j ]->noa;
+			const CPKMatrixD envs_struc_kernels = kernels[ i ]->envs_struc( cluster_descriptors[ i ], training_structures[ j ]->descriptors[ i ], kernels[ i ]->kernel_hyperparameters);
 
 			int n1 = 0; // Sparse descriptor count
 			int n2 = 0; // Cluster descriptor count
@@ -588,13 +594,13 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 				const int n3 = sparse_descriptors[i].n_clusters_by_type[ k ];
 				const int n4 = cluster_descriptors[i].n_clusters_by_type[ k ];
 
-				if (training_structures[ j ].energy.GetDim() != 0) {
+				if (training_structures[ j ]->energy.GetDim() != 0) {
 					kern_mat.AssignBlock( Kuf_kernels[ i ], n3, 1, n1, label_count[ j ], u_ind, label_count[ j ] );
 					kern_mat.AssignBlock( envs_struc_kernels, n4, 1, n2, 0, u_ind + n3, label_count[ j ] );
 					current_count++;
 				}
 
-				if (training_structures[ j ].forces.GetDim() != 0) {
+				if (training_structures[ j ]->forces.GetDim() != 0) {
 
 					const std::vector<int> atom_indices = training_atom_indices[ j ];
 
@@ -605,7 +611,7 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 					}
 				}
 
-				if (training_structures[j].stresses.GetDim() != 0) {
+				if (training_structures[j]->stresses.GetDim() != 0) {
 					kern_mat.AssignBlock( Kuf_kernels[ i ], n3, 6, n1, label_count[ j ] + current_count, u_ind, label_count[ j ] + current_count );
 					kern_mat.AssignBlock( envs_struc_kernels, n4, 6, n2, 1 + n_atoms * 3, u_ind + n3, label_count[ j ] + current_count );
 				}
@@ -715,7 +721,7 @@ void SparseGP::add_training_structure(
 	n_labels += n_struc_labels;
 
 	// Store training structure.
-	training_structures.push_back( structure );
+	training_structures.push_back( &structure );
 	n_strucs++;
 
 	// Update Kuf.
@@ -731,7 +737,7 @@ void SparseGP::stack_Kuu() {
 	PK_TIMER_START_2( FLARE_stack_Kuu );
 
 	// Update Kuu.
-	Kuu = CPKMatrixD::Zero( n_sparse, n_sparse );
+	Kuu = CPKMatrixD::Zero( n_sparse, n_sparse /*, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu */ );
 	int count = 0;
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
@@ -752,7 +758,7 @@ void SparseGP::stack_Kuf() {
 	PK_TIMER_START_2( FLARE_stack_Kuf );
 
 	// Update Kuf kernels.
-	Kuf = CPKMatrixD::Zero( n_sparse, n_labels );
+	Kuf = CPKMatrixD::Zero( n_sparse, n_labels /*, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuf */ );
 	int count = 0;
 
 	for (int i = 0; i < (int)Kuf_kernels.size(); i++) {
@@ -1543,7 +1549,7 @@ void SparseGP::write_mapping_coefficients( std::string file_name, std::string co
 
 	// Write descriptor information to file.
 	int coeff_size = mapping_coeffs.GetRowVector(0).GetDim();
-	training_structures[0].descriptor_calculators[kernel_index]->write_to_file( coeff_file, coeff_size);
+	training_structures[0]->descriptor_calculators[kernel_index]->write_to_file( coeff_file, coeff_size);
 
 	// Write beta vectors to file.
 	coeff_file << std::scientific << std::setprecision(16);
@@ -1614,7 +1620,7 @@ void SparseGP::write_varmap_coefficients( std::string file_name, std::string con
 
 	// Write descriptor information to file.
 	int coeff_size = varmap_coeffs.GetRowVector(0).GetDim();
-	training_structures[0].descriptor_calculators[kernel_index]->write_to_file(coeff_file, coeff_size);
+	training_structures[0]->descriptor_calculators[kernel_index]->write_to_file(coeff_file, coeff_size);
 
 	// Write beta vectors to file.
 	coeff_file << std::scientific << std::setprecision(16);
@@ -1692,7 +1698,7 @@ void SparseGP::write_L_inverse( std::string file_name, std::string contributor )
 	for (int i = 0; i < n_kernels; i++) {
 
 		//  sparse_descriptors[i].descriptors[s];
-		training_structures[0].descriptor_calculators[i]->write_to_file( coeff_file, n_kernels );
+		training_structures[0]->descriptor_calculators[i]->write_to_file( coeff_file, n_kernels );
 
 		coeff_file << std::scientific << std::setprecision( 16 );
 

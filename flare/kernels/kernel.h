@@ -28,20 +28,11 @@ public:
 
 	virtual std::vector<CPKMatrixD> envs_envs_grad( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps ) = 0;
 
-//#ifdef PK_FLARE_LOWMEM
-//	virtual CPKMatrixD envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps, const Structure & str ) = 0;
-//#else
 	virtual CPKMatrixD envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps ) = 0;
-//#endif
 
 	virtual std::vector<CPKMatrixD> envs_struc_grad( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps, const Structure & str ) = 0;
 
 	virtual CPKVectorD self_kernel_struc( const DescriptorValues & struc, const std::vector<double> & hyps ) = 0;
-
-//#ifdef PK_FLARE_LOWMEM  
-//	virtual CPKMatrixD compute_force_dot( const CPKMatrixD & descriptors, const DescriptorValues & struc, const Structure & str, const int species ) = 0;
-//#endif
-
 
 #ifdef UNUSED_CODE
 	virtual CPKMatrixD struc_struc( const DescriptorValues & struc1, const DescriptorValues & struc2, const std::vector<double> & hyps ) = 0;
@@ -55,7 +46,7 @@ public:
 
 	virtual std::vector<CPKMatrixD> Kuu_grad( const ClusterDescriptor & envs, const CPKMatrixD & Kuu, const std::vector<double> & hyps );
 
-	virtual std::vector<CPKMatrixD> Kuf_grad( const ClusterDescriptor & envs, const std::vector<Structure> & strucs, int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & hyps );
+	virtual std::vector<CPKMatrixD> Kuf_grad( const ClusterDescriptor & envs, const std::vector<const Structure*> & strucs, int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & hyps );
 
 	virtual void set_hyperparameters( std::vector<double> hyps ) = 0;
 

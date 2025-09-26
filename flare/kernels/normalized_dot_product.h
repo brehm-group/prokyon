@@ -45,7 +45,7 @@ public:
 	);
 
 	std::vector<CPKMatrixD> Kuf_grad(
-		const ClusterDescriptor & envs, const std::vector<Structure> & strucs, int kernel_index,
+		const ClusterDescriptor & envs, const std::vector<const Structure*> & strucs, int kernel_index,
 		const CPKMatrixD & Kuf, const std::vector<double> & new_hyps
 	);
 

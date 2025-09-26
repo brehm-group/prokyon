@@ -18,24 +18,23 @@
 #include "../pk_math.h"
 
 
-//static const double Pi = 3.14159265358979323846;
+static const double two_pi = 2.0 * Pi;
 
-static const double two_pi = 2. * Pi;
-static const double c1 = sqrt(3 / Pi);
-static const double c2 = sqrt(15 / Pi);
-static const double c3 = sqrt(35 / two_pi);
-static const double c4 = sqrt(5 / Pi);
-static const double c5 = sqrt(105 / Pi);
-static const double c6 = sqrt(21 / two_pi);
-static const double c7 = sqrt(7 / Pi);
-static const double c8 = sqrt(5 / two_pi);
-static const double c9 = sqrt(35 / Pi);
-static const double c10 = sqrt(77 / two_pi);
-static const double c11 = sqrt(385 / Pi);
-static const double c12 = sqrt(385 / two_pi);
+static const double c1  = sqrt(   3.0 / Pi );
+static const double c2  = sqrt(  15.0 / Pi );
+static const double c3  = sqrt(  35.0 / two_pi );
+static const double c4  = sqrt(   5.0 / Pi );
+static const double c5  = sqrt( 105.0 / Pi );
+static const double c6  = sqrt(  21.0 / two_pi );
+static const double c7  = sqrt(   7.0 / Pi );
+static const double c8  = sqrt(   5.0 / two_pi );
+static const double c9  = sqrt(  35.0 / Pi );
+static const double c10 = sqrt(  77.0 / two_pi );
+static const double c11 = sqrt( 385.0 / Pi );
+static const double c12 = sqrt( 385.0 / two_pi );
 
-static const std::complex<double> cc1 = std::complex<double>(0, 1);
-static const std::complex<double> cc2 = std::complex<double>(0, -1);
+static const std::complex<double> cc1 = std::complex<double>( 0,  1.0 );
+static const std::complex<double> cc2 = std::complex<double>( 0, -1.0 );
 
 
 

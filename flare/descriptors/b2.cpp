@@ -111,7 +111,6 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 	desc.descriptor_settings = descriptor_settings;
 #endif
 
-	CPKMatrixD single_bond_vals, force_dervs;
 
 	CPKMatrixD neighbor_coords;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
@@ -120,6 +119,19 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 	const int N    = descriptor_settings[ 1 ];
 	const int lmax = descriptor_settings[ 2 ];
 
+#ifdef PK_FLARE_LOWMEM
+
+	single_bond_multiple_cutoffs(
+		desc.single_bond_vals, desc.single_bond_force_dervs, neighbor_coords, unique_neighbor_count,
+		cumulative_neighbor_count, descriptor_indices, radial_pointer,
+		cutoff_pointer, nos, N, lmax, radial_hyps, cutoff_hyps, structure,
+		cutoffs
+	);
+
+#else
+
+	CPKMatrixD single_bond_vals, force_dervs;
+
 	single_bond_multiple_cutoffs(
 		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
 		cumulative_neighbor_count, descriptor_indices, radial_pointer,
@@ -127,9 +139,6 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 		cutoffs
 	);
 
-#ifdef PK_FLARE_LOWMEM
-	desc.single_bond_vals = single_bond_vals;
-	desc.single_bond_force_dervs = force_dervs;
 #endif
 
 	// Compute descriptor values.
@@ -180,13 +189,13 @@ DescriptorValues B2::compute_struc( Structure & structure ) {
 		desc.cumulative_type_count.push_back( desc.cumulative_type_count[ s ] + n_s );
 		desc.n_clusters += n_s;
 		desc.n_neighbors_by_type.push_back( n_neigh );
-		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d ) );
+		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 #ifndef PK_FLARE_LOWMEM
-		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero(n_neigh * 3, n_d) );
+		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 #endif
 
-		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3 ) );
+		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
 		desc.cutoff_values.push_back( CPKVectorD::Ones( n_s ) );
 		desc.cutoff_dervs.push_back( CPKVectorD::Zero( n_neigh * 3 ) );
@@ -303,7 +312,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 								const int ind = force_start + n * 3 + comp;
 #ifdef PK_FLARE_LOWMEM
-								//For LOWMEM we only fleetingly store the block required to compute the force_dot vector
+								// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
 								force_dervs_block( n * 3 + comp, counter ) +=
 									single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) +
 									single_bond_vals( atom, n2_l ) * single_bond_force_dervs( ind, n1_l );
@@ -321,7 +330,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		} // n1
 
 		// Compute descriptor norm and force dot products.
-		B2_norms(atom) = sqrt( PK_DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
+		B2_norms( atom ) = sqrt( PK_DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
 
 		if (n_atom_neighbors > 0) {
 
@@ -329,10 +338,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			B2_force_dots.AssignSegment( PK_MatVecMul( force_dervs_block, B2_vals.GetRowVector( atom ) ),
 				n_atom_neighbors * 3, 0, force_start );
 #else
-			B2_force_dots.AssignSegment( PK_MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d), B2_vals.GetRowVector( atom ) ),
+			B2_force_dots.AssignSegment( PK_MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B2_vals.GetRowVector( atom ) ),
 				n_atom_neighbors * 3, 0, force_start );
 #endif
 		}
+
 	} // atom
 
 	PK_TIMER_STOP_3( FLARE_B2_compute_b2 );
@@ -500,7 +510,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			neighbor_index++;
 		}
 	}
-
 
 	#ifdef PK_STORE_CLUSTERS
 

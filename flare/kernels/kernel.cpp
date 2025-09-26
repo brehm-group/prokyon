@@ -47,7 +47,7 @@ std::vector<CPKMatrixD> Kernel::Kuu_grad( const ClusterDescriptor & envs, const 
 
 
 std::vector<CPKMatrixD> Kernel::Kuf_grad(
-		const ClusterDescriptor & envs, const std::vector<Structure> & strucs,
+		const ClusterDescriptor & envs, const std::vector<const Structure*> & strucs,
 		int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & hyps
 	) {
 
@@ -65,16 +65,16 @@ std::vector<CPKMatrixD> Kernel::Kuf_grad(
 	for (int i = 0; i < n_strucs; i++) {
 
 		int current_count = 0;
-		if (strucs[i].energy.GetDim() != 0)
+		if (strucs[ i ]->energy.GetDim() != 0)
 			current_count += 1;
 
-		if (strucs[i].forces.GetDim() != 0)
-			current_count += strucs[i].forces.GetDim();
+		if (strucs[ i ]->forces.GetDim() != 0)
+			current_count += strucs[ i ]->forces.GetDim();
 
-		if (strucs[i].stresses.GetDim() != 0)
-			current_count += strucs[i].stresses.GetDim();
+		if (strucs[ i ]->stresses.GetDim() != 0)
+			current_count += strucs[ i ]->stresses.GetDim();
 
-		label_count[i + 1] = label_count[i] + current_count;
+		label_count[ i + 1 ] = label_count[ i ] + current_count;
 		n_labels += current_count;
 	}
 
@@ -86,25 +86,25 @@ std::vector<CPKMatrixD> Kernel::Kuf_grad(
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < (int)strucs.size(); i++) {
 
-		std::vector<CPKMatrixD> envs_struc = envs_struc_grad( envs, strucs[i].descriptors[kernel_index], hyps, strucs[i] );
-		int n_atoms = strucs[i].noa;
+		std::vector<CPKMatrixD> envs_struc = envs_struc_grad( envs, strucs[ i ]->descriptors[ kernel_index ], hyps, *strucs[ i ] );
+		int n_atoms = strucs[ i ]->noa;
 
 		for (int j = 0; j < n_hyps + 1; j++) {
 
 			int current_count = 0;
 
-			if (strucs[i].energy.GetDim() != 0) {
-				Kuf_grad[j].AssignBlock( envs_struc[j], n_sparse, 1, 0, 0, 0, label_count[i] );
-				current_count += 1;
+			if (strucs[ i ]->energy.GetDim() != 0) {
+				Kuf_grad[j].AssignBlock( envs_struc[ j ], n_sparse, 1, 0, 0, 0, label_count[ i ] );
+				current_count++;
 			}
 
-			if (strucs[i].forces.GetDim() != 0) {
-				Kuf_grad[j].AssignBlock( envs_struc[j], n_sparse, n_atoms * 3, 0, 1, 0, label_count[i] + current_count );
+			if (strucs[i]->forces.GetDim() != 0) {
+				Kuf_grad[j].AssignBlock( envs_struc[ j ], n_sparse, n_atoms * 3, 0, 1, 0, label_count[ i ] + current_count );
 				current_count += n_atoms * 3;
 			}
 
-			if (strucs[i].stresses.GetDim() != 0)
-				Kuf_grad[j].AssignBlock( envs_struc[j], n_sparse, 6, 0, 1 + n_atoms * 3, 0, label_count[i] + current_count );
+			if (strucs[ i ]->stresses.GetDim() != 0)
+				Kuf_grad[ j ].AssignBlock( envs_struc[ j ], n_sparse, 6, 0, 1 + n_atoms * 3, 0, label_count[ i ] + current_count );
 		}
 	}
 

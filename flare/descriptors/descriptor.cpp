@@ -42,7 +42,12 @@ void Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 
 
-DescriptorValues::DescriptorValues( Descriptor *desc ) : m_pDescriptor(desc) {
+DescriptorValues::DescriptorValues( Descriptor *desc ) :
+	#ifdef PK_FLARE_LOWMEM
+		single_bond_vals( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
+		single_bond_force_dervs( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
+	#endif
+	m_pDescriptor(desc) {
 }
 
 
@@ -81,12 +86,10 @@ void ClusterDescriptor::initialize_cluster( int n_types, int n_descriptors ) {
 	this->n_types = n_types;
 	this->n_descriptors = n_descriptors;
 
-	CPKMatrixD empty_mat;
-	CPKVectorD empty_vec;
 	for (int s = 0; s < n_types; s++) {
-		descriptors.push_back( empty_mat );
-		descriptor_norms.push_back( empty_vec );
-		cutoff_values.push_back( empty_vec );
+		descriptors.push_back( CPKMatrixD( (CPKMemLogID)PK_MEMLOG_MAT_CLDESC_descriptors ) );
+		descriptor_norms.push_back( CPKVectorD() );
+		cutoff_values.push_back( CPKVectorD() );
 		n_clusters_by_type.push_back( 0 );
 		cumulative_type_count.push_back( 0 );
 	}
@@ -100,11 +103,11 @@ void ClusterDescriptor::add_clusters( const DescriptorValues & structure, const 
 	std::vector<std::vector<int> > clusters_by_type( structure.n_types );
 
 	for (int i = 0; i < (int)clusters.size(); i++) {
-		int cluster_val = clusters[i];
+		int cluster_val = clusters[ i ];
 		int type, val;
 		for (int j = 0; j < structure.n_types; j++) {
-			int ccount = structure.cumulative_type_count[j];
-			int ccount_p1 = structure.cumulative_type_count[j + 1];
+			int ccount = structure.cumulative_type_count[ j ];
+			int ccount_p1 = structure.cumulative_type_count[ j + 1 ];
 			if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
 				type = j;
 				val = cluster_val - ccount;
@@ -114,7 +117,7 @@ void ClusterDescriptor::add_clusters( const DescriptorValues & structure, const 
 		pkprintf_err( "\nClusterDescriptor::add_clusters(): Error: Type not found.\n\n" );
 		PKABORT;
 _found:
-		clusters_by_type[type].push_back( val );
+		clusters_by_type[ type ].push_back( val );
 	}
 
 	// Add clusters.
@@ -129,26 +132,26 @@ void ClusterDescriptor::add_clusters_by_type( const DescriptorValues & structure
 
 	// Resize descriptor matrices.
 	for (int s = 0; s < n_types; s++) {
-		descriptors[s].ConservativeResize( n_clusters_by_type[s] + (int)clusters[s].size(), n_descriptors );
-		descriptor_norms[s].ConservativeResize( n_clusters_by_type[s] + (int)clusters[s].size() );
-		cutoff_values[s].ConservativeResize( n_clusters_by_type[s] + (int)clusters[s].size() );
+		descriptors     [ s ].ConservativeResize( n_clusters_by_type[ s ] + (int)clusters[ s ].size(), n_descriptors );
+		descriptor_norms[ s ].ConservativeResize( n_clusters_by_type[ s ] + (int)clusters[ s ].size() );
+		cutoff_values   [ s ].ConservativeResize( n_clusters_by_type[ s ] + (int)clusters[ s ].size() );
 	}
 
 	// Update descriptors.
 	for (int s = 0; s < n_types; s++) {
-		for (int i = 0; i < (int)clusters[s].size(); i++) {
-			descriptors[s].AssignRow( structure.descriptors[s], clusters[s][i], n_clusters_by_type[s] + i );
-			descriptor_norms[s](n_clusters_by_type[s] + i) = structure.descriptor_norms[s](clusters[s][i]);
-			cutoff_values[s](n_clusters_by_type[s] + i) = structure.cutoff_values[s](clusters[s][i]);
+		for (int i = 0; i < (int)clusters[ s ].size(); i++) {
+			descriptors[ s ].AssignRow( structure.descriptors[ s ], clusters[ s ][ i ], n_clusters_by_type[ s ] + i );
+			descriptor_norms[ s ]( n_clusters_by_type[ s ] + i ) = structure.descriptor_norms[ s ]( clusters[ s ][ i ] );
+			cutoff_values   [ s ]( n_clusters_by_type[ s ] + i ) = structure.cutoff_values   [ s ]( clusters[ s ][ i ] );
 		}
 	}
 
 	// Update type counts.
 	for (int s = 0; s < n_types; s++) {
-		n_clusters_by_type[s] += (int)clusters[s].size();
-		n_clusters += (int)clusters[s].size();
+		n_clusters_by_type[ s ] += (int)clusters[ s ].size();
+		n_clusters              += (int)clusters[ s ].size();
 		if (s > 0)
-			cumulative_type_count[s] = cumulative_type_count[s - 1] + n_clusters_by_type[s - 1];
+			cumulative_type_count[ s ] = cumulative_type_count[ s - 1 ] + n_clusters_by_type[ s - 1 ];
 	}
 }
 
@@ -160,26 +163,26 @@ void ClusterDescriptor::add_all_clusters( const DescriptorValues & structure ) {
 
 	// Resize descriptor matrices.
 	for (int s = 0; s < n_types; s++) {
-		descriptors[s].ConservativeResize( n_clusters_by_type[s] + structure.n_clusters_by_type[s], n_descriptors );
-		descriptor_norms[s].ConservativeResize( n_clusters_by_type[s] + structure.n_clusters_by_type[s] );
-		cutoff_values[s].ConservativeResize( n_clusters_by_type[s] + structure.n_clusters_by_type[s] );
+		descriptors     [ s ].ConservativeResize( n_clusters_by_type[ s ] + structure.n_clusters_by_type[ s ], n_descriptors );
+		descriptor_norms[ s ].ConservativeResize( n_clusters_by_type[ s ] + structure.n_clusters_by_type[ s ] );
+		cutoff_values   [ s ].ConservativeResize( n_clusters_by_type[ s ] + structure.n_clusters_by_type[ s ] );
 	}
 
 	// Update descriptors.
 	for (int s = 0; s < n_types; s++) {
-		for (int i = 0; i < structure.n_clusters_by_type[s]; i++) {
-			descriptors[s].AssignRow( structure.descriptors[s], i, n_clusters_by_type[s] + i );
-			descriptor_norms[s](n_clusters_by_type[s] + i) = structure.descriptor_norms[s](i);
-			cutoff_values[s](n_clusters_by_type[s] + i) = structure.cutoff_values[s](i);
+		for (int i = 0; i < structure.n_clusters_by_type[ s ]; i++) {
+			descriptors[ s ].AssignRow( structure.descriptors[ s ], i, n_clusters_by_type[ s ] + i );
+			descriptor_norms[ s ]( n_clusters_by_type[ s ] + i ) = structure.descriptor_norms[ s ]( i );
+			cutoff_values   [ s ]( n_clusters_by_type[ s ] + i ) = structure.cutoff_values   [ s ]( i );
 		}
 	}
 
 	// Update type counts.
 	for (int s = 0; s < n_types; s++) {
-		n_clusters_by_type[s] += structure.n_clusters_by_type[s];
-		n_clusters += structure.n_clusters_by_type[s];
+		n_clusters_by_type[ s ] += structure.n_clusters_by_type[ s ];
+		n_clusters += structure.n_clusters_by_type[ s ];
 		if (s > 0)
-			cumulative_type_count[s] = cumulative_type_count[s - 1] + n_clusters_by_type[s - 1];
+			cumulative_type_count[ s ] = cumulative_type_count[ s - 1 ] + n_clusters_by_type[ s - 1 ];
 	}
 }
 

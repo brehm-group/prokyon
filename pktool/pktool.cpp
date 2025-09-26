@@ -29,6 +29,7 @@
 
 
 // -postrj Test/first_1k-pos_resampled.xyz -frctrj Test/first_1k-frc_resampled.xyz -cell 15.64 -nsteps 20
+// -postrj Test/si64-pos.xyz -frctrj Test/si64-frc.xyz -cell 10.86 -nsteps 1 -mode 3 -kernel ndp -descriptor b1 -cutoff 7.0 -nbas_rad 64
 
 
 #ifdef PK_BUILD_PKTOOL
@@ -187,7 +188,6 @@ int main( int argc, char *argv[] ) {
 	int mode = 1;
 	bool shuffle = false;
 	double otf_thresh1 = 0.05, otf_thresh2 = 0.01;
-	//double otf_thresh1 = 100.0, otf_thresh2 = 0.025;
 	std::string restart;
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
@@ -616,14 +616,14 @@ int main( int argc, char *argv[] ) {
 				kernellist.back().second.push_back( kernel_sig );
 				kernellist.back().second.push_back( kernel_pow );
 			} else {
-				pkprintf_err( "Error: Invalid kernel name \"%s\".\n\n", argv[z+1] );
+				pkprintf_err( "Error: Invalid kernel name \"%s\".\n\n", argv[ z+1 ] );
 				return -1;
 			}
 			z += 2;
 			continue;
 		}
 
-		pkprintf_err( "Error: Unrecognized option \"%s\".\n\n", argv[z] );
+		pkprintf_err( "Error: Unrecognized option \"%s\".\n\n", argv[ z ] );
 		PrintCmdLineHelp();
 		return -1;
 	}
@@ -678,13 +678,13 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  LowMem status:          " );
 	#ifdef PK_FLARE_LOWMEM
 		pkprintf( PK_COL_GREEN, "ON" );
+		#ifdef LOWMEM_MATRIX
+			pkprintf( " (Matrix)" );
+		#else
+			pkprintf( " (Vector)" );
+		#endif
 	#else
 		pkprintf( PK_COL_RED, "OFF" );
-	#endif
-	#ifdef LOWMEM_MATRIX
-		pkprintf( " (Matrix)" );
-	#else
-		pkprintf( " (Vector)" );
 	#endif
 	pkprintf( "\n" );
 
@@ -703,28 +703,28 @@ int main( int argc, char *argv[] ) {
 			pkprintf( "  Kernel %d/" PK_PF_ST ":\n", z+1, kernellist.size() );
 
 			pkprintf( "    Kernel:               " );
-			if (kernellist[z].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
+			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
 				pkprintf( "NORMALIZED_DOT_PRODUCT" );
 			pkprintf( "\n" );
 
-			pkprintf( "    Kernel Sigma:         %f\n", kernellist[z].second[0] );
-			pkprintf( "    Kernel exponent:      %f\n", kernellist[z].second[1] );
+			pkprintf( "    Kernel Sigma:         %f\n", kernellist[ z ].second[ 0 ] );
+			pkprintf( "    Kernel exponent:      %f\n", kernellist[ z ].second[ 1 ] );
 
 			pkprintf( "    Descriptor set:       " );
-			if (descriptorlist[z].first == FLARE_DESCRIPTOR_B1)
+			if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B1)
 				pkprintf( "B1" );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2)
+			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B2)
 				pkprintf( "B2" );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_SIMPLE)
+			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B2_SIMPLE)
 				pkprintf( "B2_SIMPLE" );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B3)
+			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B3)
 				pkprintf( "B3" );
 			pkprintf( "\n" );
 
-			pkprintf( "    Cutoff radius:        %f Angstrom\n", descriptorlist[z].second[0] );
-			pkprintf( "    Radial basis fncts:   %.0f\n", descriptorlist[z].second[1] );
+			pkprintf( "    Cutoff radius:        %f Angstrom\n", descriptorlist[ z ].second[ 0 ] );
+			pkprintf( "    Radial basis fncts:   %.0f\n", descriptorlist[ z ].second[ 1 ] );
 			if (descriptorlist[z].second.size() >= 3)
-				pkprintf( "    Angular L_max:        %.0f\n", descriptorlist[z].second[2] );
+				pkprintf( "    Angular L_max:        %.0f\n", descriptorlist[ z ].second[ 2 ] );
 			pkprintf( "\n" );
 		}
 		
@@ -749,7 +749,7 @@ int main( int argc, char *argv[] ) {
 		pkprintf( "\n" );
 		pkprintf( "  Custom cutoff:          %s", custom_cutoff.c_str() );
 		for (z=0;z<(int)custom_cutoff_hyps.size();z++)
-			pkprintf( " %f", custom_cutoff_hyps[z] );
+			pkprintf( " %f", custom_cutoff_hyps[ z ] );
 		pkprintf( "\n" );
 	}
 
@@ -757,7 +757,7 @@ int main( int argc, char *argv[] ) {
 		pkprintf( "\n" );
 		pkprintf( "  Custom radial:          %s", custom_radial.c_str() );
 		for (z=0;z<(int)custom_radial_hyps.size();z++)
-			pkprintf( " %f", custom_radial_hyps[z] );
+			pkprintf( " %f", custom_radial_hyps[ z ] );
 		pkprintf( "\n" );
 	}
 
@@ -804,7 +804,7 @@ int main( int argc, char *argv[] ) {
 	}
 
 	for (z=0;z<(int)sys->m_oaSnapshots.size();z++)
-		sys->m_oaSnapshots[z]->m_iID = z;
+		sys->m_oaSnapshots[ z ]->m_iID = z;
 
 	if ((mode == 1) || (mode == 2)) {
 
@@ -814,15 +814,15 @@ int main( int argc, char *argv[] ) {
 		}
 
 		for (z=0;z<(int)sys->m_oaSnapshots.size()-TEST;z++)
-			training.push_back( sys->m_oaSnapshots[z] );
+			training.push_back( sys->m_oaSnapshots[ z ] );
 
 		for (;z<(int)sys->m_oaSnapshots.size();z++)
-			validation.push_back( sys->m_oaSnapshots[z] );
+			validation.push_back( sys->m_oaSnapshots[ z ] );
 
 	} else {
 
 		for (z=0;z<(int)sys->m_oaSnapshots.size();z++)
-			training.push_back( sys->m_oaSnapshots[z] );
+			training.push_back( sys->m_oaSnapshots[ z ] );
 	}
 
 	pkprintf( "\n" );
@@ -847,19 +847,19 @@ int main( int argc, char *argv[] ) {
 
 		for (z=0;z<(int)kernellist.size();z++) {
 
-			if (kernellist[z].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
+			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
 				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
 			else
 				PKABORT;
 
-			if (descriptorlist[z].first == FLARE_DESCRIPTOR_B1)
-				ml->AddDescriptor_B1( descriptorlist[z].second[0], (int)descriptorlist[z].second[1] );
+			if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B1)
+				ml->AddDescriptor_B1( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ] );
 			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2)
-				ml->AddDescriptor_B2( descriptorlist[z].second[0], (int)descriptorlist[z].second[1], (int)descriptorlist[z].second[2] );
+				ml->AddDescriptor_B2( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
 			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_SIMPLE)
-				ml->AddDescriptor_B2_Simple( descriptorlist[z].second[0], (int)descriptorlist[z].second[1], (int)descriptorlist[z].second[2] );
+				ml->AddDescriptor_B2_Simple( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
 			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B3)
-				ml->AddDescriptor_B3( descriptorlist[z].second[0], (int)descriptorlist[z].second[1], (int)descriptorlist[z].second[2] );
+				ml->AddDescriptor_B3( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
 			else
 				PKABORT;
 		}
@@ -1058,32 +1058,32 @@ int main( int argc, char *argv[] ) {
 
 		pkprintf( "Computing descriptors of first structure...\n\n" );
 
-		ml->PrepareStructure( training[0] );
+		ml->PrepareStructure( training[ 0 ] );
 
 		if (ml->m_oaKernels.size() > 1) {
 			pkprintf( "Descriptor count:\n" );
 			for (z=0;z<(int)ml->m_oaKernels.size();z++)
 				pkprintf( "  Kernel %d: %5d descriptors / cluster, %6d descriptors / (cluster*kind)\n",
-					z+1, training[0]->GetDescriptorCount( z ),
-					training[0]->GetDescriptorCount( z ) / sys->m_iNSpecies);
+					z+1, training[ 0 ]->GetDescriptorCount( z ),
+					training[ 0 ]->GetDescriptorCount( z ) / sys->m_iNSpecies );
 		} else
 			pkprintf( "Descriptor count: %5d descriptors / cluster, %5d / (cluster*kind)\n",
-				training[0]->GetDescriptorCount( 0 ),
-				training[0]->GetDescriptorCount( 0 ) / sys->m_iNSpecies );
+				training[ 0 ]->GetDescriptorCount( 0 ),
+				training[ 0 ]->GetDescriptorCount( 0 ) / sys->m_iNSpecies );
 
 		pkprintf( "\n" );
 
 		pkprintf( "Global cutoff %.3f Angstrom, total neighbors found: %6d (%8.3f per atom)\n",
-			((Structure*)training[0]->m_pStructure)->cutoff,
-			((Structure*)training[0]->m_pStructure)->n_neighbors,
-			(double)((Structure*)training[0]->m_pStructure)->n_neighbors / ml->m_pSystem->m_iNOA );
+			((Structure*)training[ 0 ]->m_pStructure)->cutoff,
+			((Structure*)training[ 0 ]->m_pStructure)->n_neighbors,
+			(double)((Structure*)training[ 0 ]->m_pStructure)->n_neighbors / ml->m_pSystem->m_iNOA );
 
 		if (ml->m_oaKernels.size() > 1)
 			for (z=0;z<(int)ml->m_oaKernels.size();z++)
 				pkprintf( "  Kernel %d: Cutoff %.3f Angstrom, total neighbors found: %6d (%8.3f per atom)\n",
-					z+1, ((Structure*)training[0]->m_pStructure)->descriptor_calculators[z]->radial_hyps[1],
-					((Structure*)training[0]->m_pStructure)->descriptors[z].n_neighbor_total,
-					(double)((Structure*)training[0]->m_pStructure)->descriptors[z].n_neighbor_total / ml->m_pSystem->m_iNOA );
+					z+1, ((Structure*)training[ 0 ]->m_pStructure)->descriptor_calculators[ z ]->radial_hyps[ 1 ],
+					((Structure*)training[ 0 ]->m_pStructure)->descriptors[ z ].n_neighbor_total,
+					(double)((Structure*)training[ 0 ]->m_pStructure)->descriptors[z].n_neighbor_total / ml->m_pSystem->m_iNOA );
 
 /*
 #ifdef PK_FLARE_LOWMEM
@@ -1110,12 +1110,16 @@ int main( int argc, char *argv[] ) {
 		} else
 			pkprintf( "   Local" );
 
+		pkprintf( "        MAE       RMSE        Max" );
+		#ifdef PK_MEMLOG
+			pkprintf( "       Memory" );
+		#endif
 		if (ml->m_oaKernels.size() > 1)
-			pkprintf( "        MAE       RMSE        Max    Environments per kernel\n" );
+			pkprintf( "    Environments per kernel\n" );
 		else
-			pkprintf( "        MAE       RMSE        Max    Environments\n" );
+			pkprintf( "    Environments\n" );
 
-		pkprintf( " --------------------------------------------------------------------------------------------------" );
+		pkprintf( " ------------------------------------------------------------------------------------------------------" );
 		for (z=1;z<(int)ml->m_oaKernels.size();z++)
 			pkprintf( "--------" );
 		pkprintf( "\n" );
@@ -1129,23 +1133,23 @@ int main( int argc, char *argv[] ) {
 
 				t = PKGetTime();
 
-				ml->PredictStructure( training[z], true, true, false, false );
+				ml->PredictStructure( training[ z ], true, true, false, false );
 
 				t_pred = PKGetTime() - t;
 
-				training[z]->CalcForceDeviation( mae, rmse, max );
+				training[ z ]->CalcForceDeviation( mae, rmse, max );
 
 				maxloc = 0;
 				for (z2=0;z2<sys->m_iNOA;z2++)
-					if (training[z]->m_faLoc[z2] > maxloc)
-						maxloc = training[z]->m_faLoc[z2];
+					if (training[ z ]->m_faLoc[ z2 ] > maxloc)
+						maxloc = training[ z ]->m_faLoc[ z2 ];
 
 				for (z2=0;z2<(int)ml->m_oaKernels.size();z2++)
-					amaxloc[z2] = 0;
+					amaxloc[ z2 ] = 0;
 				for (z2=0;z2<(int)ml->m_oaKernels.size();z2++)
 					for (z3=0;z3<sys->m_iNOA;z3++)
-						if (training[z]->m_faaLoc[z2][z3] > amaxloc[z2])
-							amaxloc[z2] = training[z]->m_faaLoc[z2][z3];
+						if (training[ z ]->m_faaLoc[ z2 ][ z3 ] > amaxloc[ z2 ])
+							amaxloc[ z2 ] = training[ z ]->m_faaLoc[z2][ z3 ];
 
 				if ((maxloc >= otf_thresh1) || ((added < 1) && (restart.length() == 0))) // First n frames are always DFT
 					dft = true;
@@ -1159,16 +1163,16 @@ int main( int argc, char *argv[] ) {
 				dft = true;
 			}
 
-			training[z]->WritePDB( "local_unc.pdb" );
+			training[ z ]->WritePDB( "local_unc.pdb" );
 
 			if (dft) {
 
 				t = PKGetTime();
 
 				if (added > 0)
-					ml->AddTrainingStructure( training[z], 0, otf_thresh2 );
+					ml->AddTrainingStructure( training[ z ], 0, otf_thresh2 );
 				else
-					ml->AddTrainingStructure( training[z], 0, 0 );
+					ml->AddTrainingStructure( training[ z ], 0, 0 );
 
 				ml->UpdateModel();
 
@@ -1185,7 +1189,7 @@ int main( int argc, char *argv[] ) {
 
 				for (z2=0;z2<(int)ml->m_oaKernels.size();z2++) {
 					if (t_pred != 0)
-						pkprintf( "  %6.4f", amaxloc[z2] );
+						pkprintf( "  %6.4f", amaxloc[ z2 ] );
 					else
 						pkprintf( "  %6s", "" );
 				}
@@ -1198,6 +1202,10 @@ int main( int argc, char *argv[] ) {
 					);
 				else
 					pkprintf( "  %9s  %9s  %9s", "", "", "" );
+
+				#ifdef PK_MEMLOG
+					pkprintf( "  %11s", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
+				#endif
 
 				/*******************************************************/
 
@@ -1213,13 +1221,13 @@ int main( int argc, char *argv[] ) {
 					for (z3=0;z3<ml->m_pSystem->m_iNSpecies;z3++) {
 						if (z3 != 0)
 							pkprintf( ", " );
-						pkprintf( "%s%4d", ml->m_pSystem->m_saTypes[z3].c_str(), iaenvs[z3] );
+						pkprintf( "%s%4d", ml->m_pSystem->m_saTypes[ z3 ].c_str(), iaenvs[ z3 ] );
 					}
 				}
 
 				added++;
 
-			} else {
+			} else { // Not DFT
 
 				pkprintf( "  %5d  %-4s  %6.2f  %6s",
 					z+1,
@@ -1229,7 +1237,7 @@ int main( int argc, char *argv[] ) {
 				);
 
 				for (z2=0;z2<(int)ml->m_oaKernels.size();z2++)
-					pkprintf( "  %6.4f", amaxloc[z2] );
+					pkprintf( "  %6.4f", amaxloc[ z2 ] );
 
 				pkprintf( "  %9.3f  %9.3f  %9.3f",
 					mae,
@@ -1237,7 +1245,11 @@ int main( int argc, char *argv[] ) {
 					max
 				);
 
-				training[z]->FreeData();
+				#ifdef PK_MEMLOG
+					pkprintf( "  %8s", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
+				#endif
+
+				training[ z ]->FreeData();
 			}
 
 			pkprintf( "\n" );
@@ -1250,6 +1262,10 @@ int main( int argc, char *argv[] ) {
 		pkprintf_err( "\nError: Unknown mode %d.\n\n", mode );
 		PKABORT;
 	}
+
+	#ifdef PK_MEMLOG
+		PK_MemLog_Report();
+	#endif
 
 	delete ml;
 	delete sys;

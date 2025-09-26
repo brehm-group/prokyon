@@ -43,7 +43,7 @@ public:
 	// reconstructs the covariance matrices from scratch.
 	std::vector<CPKMatrixD> Kuu_grad( const ClusterDescriptor & envs, const CPKMatrixD & Kuu, const std::vector<double> & new_hyps );
 
-	std::vector<CPKMatrixD> Kuf_grad( const ClusterDescriptor & envs, const std::vector<Structure> & strucs, int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & new_hyps );
+	std::vector<CPKMatrixD> Kuf_grad( const ClusterDescriptor & envs, const std::vector<const Structure*> & strucs, int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & new_hyps );
 
 	void set_hyperparameters( std::vector<double> new_hyps );
 

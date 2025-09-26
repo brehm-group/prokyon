@@ -58,6 +58,9 @@ const char *GetSourceVersion_ml() {
 #include "../flare/sparse_gp.h"
 
 #include <random>
+#include <algorithm>
+#include <assert.h>
+#include <time.h>
 
 
 
@@ -579,17 +582,17 @@ void CSystem::SetCell_Cubic( double f ) {
 
 	m_bPeriodic = true;
 
-	m_mCell(0,0) = f;
-	m_mCell(0,1) = 0.0;
-	m_mCell(0,2) = 0.0;
-
-	m_mCell(1,0) = 0.0;
-	m_mCell(1,1) = f;
-	m_mCell(1,2) = 0.0;
-
-	m_mCell(2,0) = 0.0;
-	m_mCell(2,1) = 0.0;
-	m_mCell(2,2) = f;
+	m_mCell( 0, 0 ) = f;
+	m_mCell( 0, 1 ) = 0.0;
+	m_mCell( 0, 2 ) = 0.0;
+			      
+	m_mCell( 1, 0 ) = 0.0;
+	m_mCell( 1, 1 ) = f;
+	m_mCell( 1, 2 ) = 0.0;
+			      
+	m_mCell( 2, 0 ) = 0.0;
+	m_mCell( 2, 1 ) = 0.0;
+	m_mCell( 2, 2 ) = f;
 
 	m_mCellInverse = m_mCell;
 	m_mCellInverse.Invert();
@@ -600,7 +603,7 @@ void CSystem::SetCell_Cubic( double f ) {
 CSystem::~CSystem() {
 
 	for (int i=0;i<(int)m_oaSnapshots.size();i++)
-		delete m_oaSnapshots[i];
+		delete m_oaSnapshots[ i ];
 }
 
 
@@ -619,17 +622,17 @@ CPKVector3 CSystem::WrapVector( CPKVector3 v ) {
 		int n;
 		CPKVector3 coord = m_mCellInverse * v;
 
-		n = PeriodicImage1D( coord[0], -0.5, 0.5 );
+		n = PeriodicImage1D( coord[ 0 ], -0.5, 0.5 );
+		if (n != 0)				      
+			coord[ 0 ] -= n;		      
+								      
+		n = PeriodicImage1D( coord[ 1 ], -0.5, 0.5 );
+		if (n != 0)				      
+			coord[ 1 ] -= n;		      
+								      
+		n = PeriodicImage1D( coord[ 2 ], -0.5, 0.5 );
 		if (n != 0)
-			coord[0] -= n;
-
-		n = PeriodicImage1D( coord[1], -0.5, 0.5 );
-		if (n != 0)
-			coord[1] -= n;
-
-		n = PeriodicImage1D( coord[2], -0.5, 0.5 );
-		if (n != 0)
-			coord[2] -= n;
+			coord[ 2 ] -= n;
 
 		return m_mCell * coord;
 
@@ -722,7 +725,11 @@ void CMLModel::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
 
 void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 
-	std::vector<double> radial_hyps;
+	UNUSED(cutoff); UNUSED(n_rad); UNUSED(l_max);
+
+	PKABORT;
+
+/*	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
@@ -742,7 +749,7 @@ void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
-	) );
+	) );*/
 }
 
 
@@ -827,7 +834,7 @@ CMLModel::~CMLModel() {
 	int i;
 
 	for (i=0;i<(int)m_oaKernels.size();i++)
-		delete m_oaKernels[i];
+		delete m_oaKernels[ i ];
 
 	if (m_pSGPModel != NULL)
 		delete m_pSGPModel;
@@ -837,7 +844,7 @@ CMLModel::~CMLModel() {
 	//	delete m_oaTrainingStructures[i];
   
 	for (i=0;i<(int)m_oaDescriptors.size();i++)
-		delete m_oaDescriptors[i];
+		delete m_oaDescriptors[ i ];
 }
 
 
@@ -861,10 +868,10 @@ void CMLModel::WriteRestartData( const CSnapshot *snap ) {
 
 	for (z=0;z<m_pSystem->m_iNOA;z++)
 		fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %d\n",
-			m_pSystem->m_saLabels[z].c_str(),
-			snap->m_vaPositions[z][0], snap->m_vaPositions[z][1], snap->m_vaPositions[z][2],
-			snap->m_vaDFTForces[z][0], snap->m_vaDFTForces[z][1], snap->m_vaDFTForces[z][2],
-			snap->m_iaEnvsAdded[z]
+			m_pSystem->m_saLabels[ z ].c_str(),
+			snap->m_vaPositions[ z ][ 0 ], snap->m_vaPositions[ z ][ 1 ], snap->m_vaPositions[ z ][ 2 ],
+			snap->m_vaDFTForces[ z ][ 0 ], snap->m_vaDFTForces[ z ][ 1 ], snap->m_vaDFTForces[ z ][ 2 ],
+			snap->m_iaEnvsAdded[ z ]
 		);
 
 	fclose( a );
@@ -894,34 +901,36 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s ) {
 	for (z0=0;z0<(int)str->m_iaaaClusters.size();z0++) {
 
 		ti = 0;
-		for (z=0;z<(int)str->m_iaaaClusters[z0].size();z++)
-			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[z0][z][0] ] > 1)
+		for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++)
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] > 1)
 				ti++;
 
 		ti2 = 0;
-		for (z=0;z<(int)str->m_iaaaClusters[z0].size();z++) {
+		for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++) {
 
-			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[z0][z][0] ] < 2)
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] < 2)
 				continue;
 
-			fprintf( a, "%d\n", (int)str->m_iaaaClusters[z0][z].size() );
+			fprintf( a, "%d\n", (int)str->m_iaaaClusters[ z0 ][ z ].size() );
 
 			fprintf( a, "# Frame %d, Kernel %d / " PK_PF_ST ", Cluster %d / %d, Central atom %s, ID %d, Forces in CP2k units\n",
 				snap->m_iID+1,
 				z0+1, str->m_iaaaClusters.size(),
 				ti2+1, ti,
-				m_pSystem->m_saLabels[ str->m_iaaaClusters[z0][z][0] ].c_str(),
-				str->m_iaaaClusters[z0][z][0]+1
+				m_pSystem->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ].c_str(),
+				str->m_iaaaClusters[ z0 ][ z ][ 0 ]+1
 			);
 
-			for (int z2=0;z2<(int)str->m_iaaaClusters[z0][z].size();z2++) {
-				const CPKVector3 tv = m_pSystem->WrapVector( snap->m_vaPositions[ str->m_iaaaClusters[z0][z][z2] ] - snap->m_vaPositions[ str->m_iaaaClusters[z0][z][0] ] );
+			for (int z2=0;z2<(int)str->m_iaaaClusters[ z0 ][ z ].size();z2++) {
+				const CPKVector3 tv = m_pSystem->WrapVector(
+					snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ] -
+					snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] );
 				fprintf( a, "%2s  %13.9f  %13.9f  %13.9f  %12.9f  %12.9f  %12.9f\n",
-					m_pSystem->m_saLabels[ str->m_iaaaClusters[z0][z][z2] ].c_str(),
-					tv[0], tv[1], tv[2],
-					snap->m_vaDFTForces[ str->m_iaaaClusters[z0][z][z2] ][0] / m_pSystem->m_fForceUnit,
-					snap->m_vaDFTForces[ str->m_iaaaClusters[z0][z][z2] ][1] / m_pSystem->m_fForceUnit,
-					snap->m_vaDFTForces[ str->m_iaaaClusters[z0][z][z2] ][2] / m_pSystem->m_fForceUnit
+					m_pSystem->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ].c_str(),
+					tv[ 0 ], tv[ 1 ], tv[ 2 ],
+					snap->m_vaDFTForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 0 ] / m_pSystem->m_fForceUnit,
+					snap->m_vaDFTForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 1 ] / m_pSystem->m_fForceUnit,
+					snap->m_vaDFTForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 2 ] / m_pSystem->m_fForceUnit
 				);
 			}
 
@@ -993,12 +1002,12 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 		// Mark all atoms which are part of some cluster
 
 		if (str->m_iaaaClusters.size() > 0) {
-			for (z=0;z<(int)str->m_iaaaClusters[0].size();z++) {
-				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][0] ] < 2)
+			for (z=0;z<(int)str->m_iaaaClusters[ 0 ].size();z++) {
+				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2)
 					continue;
-				for (int z2=0;z2<(int)str->m_iaaaClusters[0][z].size();z2++)
-					if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][z2] ] == 0)
-						snap->m_iaEnvsAdded[ str->m_iaaaClusters[0][z][z2] ] = 1;
+				for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++)
+					if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
+						snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
 			}
 
 			// Export clusters to Pseudo-XYZ file
@@ -1047,9 +1056,8 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 	PK_TIMER_START_1( FLARE_ML_PredictStructure );
 
 	int z, z2;
-
-
 	Structure *str;
+
 
 	if (snap->m_pStructure == NULL) {
 
@@ -1074,20 +1082,18 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 	} else
 		str = (Structure*)snap->m_pStructure;
 
-
 	m_pSGPModel->predict_multiple( *str, mean, local, sor );
-
 
 	if (mean) {
 
 		snap->m_vaMLForces.resize( m_pSystem->m_iNOA );
 
-		snap->m_fMLEnergy = str->mean_efs(0);
+		snap->m_fMLEnergy = str->mean_efs( 0 );
 
 		for (z=0;z<m_pSystem->m_iNOA;z++) {
-			snap->m_vaMLForces[z][0] = str->mean_efs(z*3+1);
-			snap->m_vaMLForces[z][1] = str->mean_efs(z*3+2);
-			snap->m_vaMLForces[z][2] = str->mean_efs(z*3+3);
+			snap->m_vaMLForces[ z ][ 0 ] = str->mean_efs( z*3+1 );
+			snap->m_vaMLForces[ z ][ 1 ] = str->mean_efs( z*3+2 );
+			snap->m_vaMLForces[ z ][ 2 ] = str->mean_efs( z*3+3 );
 		}
 	}
 
@@ -1097,22 +1103,22 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 		snap->m_faLoc.resize( m_pSystem->m_iNOA );
 		snap->m_faaLoc.resize( str->local_uncertainties.size() );
 		for (z=0;z<(int)str->local_uncertainties.size();z++)
-			snap->m_faaLoc[z].resize( m_pSystem->m_iNOA );
+			snap->m_faaLoc[ z ].resize( m_pSystem->m_iNOA );
 
 		// These seem to exist only once per atom (not per Cartesian direction), and it starts at index 0 (no total energy)...
 
 		for (z=0;z<m_pSystem->m_iNOA;z++) {
-			snap->m_faLoc[z] = 0;
+			snap->m_faLoc[ z ] = 0;
 			for (z2=0;z2<(int)str->local_uncertainties.size();z2++)
-				snap->m_faaLoc[z2][z] = 0;
+				snap->m_faaLoc[ z2 ][ z ] = 0;
 		}
 
 		for (z=0;z<m_pSystem->m_iNOA;z++) {
 			for (z2=0;z2<(int)str->local_uncertainties.size();z2++) {
-				if (str->local_uncertainties[z2](z) > snap->m_faLoc[z])
-					snap->m_faLoc[z] = str->local_uncertainties[z2](z);
-				if (str->local_uncertainties[z2](z) > snap->m_faaLoc[z2][z])
-					snap->m_faaLoc[z2][z] = str->local_uncertainties[z2](z);
+				if (str->local_uncertainties[ z2 ]( z ) > snap->m_faLoc[ z ])
+					snap->m_faLoc[ z ] = str->local_uncertainties[ z2 ]( z );
+				if (str->local_uncertainties[ z2 ]( z ) > snap->m_faaLoc[ z2 ][ z ])
+					snap->m_faaLoc[ z2 ][ z ] = str->local_uncertainties[ z2 ]( z );
 			}
 		}
 	}
@@ -1123,7 +1129,7 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 		snap->m_faSOR.resize( m_pSystem->m_iNOA );
 
 		for (z=0;z<m_pSystem->m_iNOA;z++)
-			snap->m_faSOR[z] = sqrt( SQR(str->variance_efs(z*3+1)) + SQR(str->variance_efs(z*3+2)) + SQR(str->variance_efs(z*3+3)) );
+			snap->m_faSOR[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) );
 	}
 
 
@@ -1136,12 +1142,12 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 			m_pSGPModel->predict_DTC( *str ); 
 
 			for (z=0;z<m_pSystem->m_iNOA;z++)
-				snap->m_faDTC[z] = sqrt( SQR(str->variance_efs(z*3+1)) + SQR(str->variance_efs(z*3+2)) + SQR(str->variance_efs(z*3+3)) );
+				snap->m_faDTC[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) );
 
 		#else // DTC is not yet adapted to LOWMEM...
 
 			for (z=0;z<m_pSystem->m_iNOA;z++)
-				snap->m_faDTC[z] = 0;
+				snap->m_faDTC[ z ] = 0;
 
 		#endif
 	}
@@ -1169,8 +1175,8 @@ int CMLModel::GetNumEnvironments() const {
 	nenv = 0;
 
 	for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++)
-		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[z].size();z2++)
-			nenv += (int)m_pSGPModel->sparse_indices[z][z2].size();
+		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++)
+			nenv += (int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();
 
 	return nenv;
 }
@@ -1183,22 +1189,22 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 
 	res.resize( m_pSystem->m_iNSpecies );
 	for (z=0;z<m_pSystem->m_iNSpecies;z++)
-		res[z] = 0;
+		res[ z ] = 0;
 
 	if (kernel == -1) {
 		for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
-			for (z2=0;z2<(int)m_pSGPModel->sparse_indices[z].size();z2++) {
-				for (z3=0;z3<(int)m_pSGPModel->sparse_indices[z][z2].size();z3++) {
-					idx = m_pSGPModel->sparse_indices[z][z2][z3];
-					res[ m_pSystem->m_iaType[idx] ]++;
+			for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++) {
+				for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();z3++) {
+					idx = m_pSGPModel->sparse_indices[ z ][ z2 ][ z3 ];
+					res[ m_pSystem->m_iaType[ idx ] ]++;
 				}
 			}
 		}
 	} else {
-		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[kernel].size();z2++) {
-			for (z3=0;z3<(int)m_pSGPModel->sparse_indices[kernel][z2].size();z3++) {
-				idx = m_pSGPModel->sparse_indices[kernel][z2][z3];
-				res[ m_pSystem->m_iaType[idx] ]++;
+		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ kernel ].size();z2++) {
+			for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ kernel ][ z2 ].size();z3++) {
+				idx = m_pSGPModel->sparse_indices[ kernel ][ z2 ][ z3 ];
+				res[ m_pSystem->m_iaType[ idx ] ]++;
 			}
 		}
 	}
@@ -1351,7 +1357,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		str->forces.Resize( 3*m_pSystem->m_iNOA );
 		for (z2=0;z2<3*m_pSystem->m_iNOA;z2++)
-			str->forces(z2) = snap->m_vaDFTForces[z2/3][z2%3];
+			str->forces(z2) = snap->m_vaDFTForces[ z2/3 ][ z2%3 ];
 
 		if (snap->m_bHaveEnergy) {
 			str->energy.Resize( 1 );
@@ -1362,7 +1368,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		t2 = PKGetTime();
 
-		m_pSGPModel->add_training_structure( *str /*, {-1}, 1.0, 1.0, 1.0, !last*/ );
+		m_pSGPModel->add_training_structure( *str /*, {-1}, 1.0, 1.0, 1.0*/ );
 
 		pkprintf( "  %7.3f", PKGetTime()-t2 );
 
@@ -1375,7 +1381,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		t2 = PKGetTime();
 
-		m_pSGPModel->add_specific_environments( *str, iaenvs /*, !last*/ );
+		m_pSGPModel->add_specific_environments( *str, iaenvs );
 
 		pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
 

@@ -10,6 +10,11 @@
 #ifdef PK_MODEL_FLARE
 
 
+
+#ifdef XXX
+
+
+
 #include "b3.h"
 #include "../cutoffs.h"
 #include "descriptor.h"
@@ -22,6 +27,7 @@
 #include <iostream>
 
 #include "../../pk_tools.h"
+
 
 
 
@@ -44,15 +50,16 @@ B3::B3(
 	this->cutoff_hyps = cutoff_hyps;
 	this->descriptor_settings = descriptor_settings;
 
-	wigner3j_coeffs = compute_coeffs(descriptor_settings[2]);
+	wigner3j_coeffs = compute_coeffs( descriptor_settings[ 2 ] );
 
-	set_radial_basis(radial_basis, this->radial_pointer);
-	set_cutoff(cutoff_function, this->cutoff_pointer);
+	set_radial_basis( radial_basis, this->radial_pointer );
+	set_cutoff( cutoff_function, this->cutoff_pointer );
 
 	// Create cutoff matrix.
-	const int n_species = descriptor_settings[0];
-	const double cutoff_val = radial_hyps[1];
-	cutoffs = CPKMatrixD::Constant(n_species, n_species, cutoff_val);
+	const int n_species = descriptor_settings[ 0 ];
+	const double cutoff_val = radial_hyps[ 1 ];
+
+	cutoffs = CPKMatrixD::Constant( n_species, n_species, cutoff_val );
 }
 
 
@@ -71,8 +78,8 @@ B3::B3(
 	this->cutoff_hyps = cutoff_hyps;
 	this->descriptor_settings = descriptor_settings;
 
-	set_radial_basis(radial_basis, this->radial_pointer);
-	set_cutoff(cutoff_function, this->cutoff_pointer);
+	set_radial_basis( radial_basis, this->radial_pointer );
+	set_cutoff( cutoff_function, this->cutoff_pointer );
 
 	// Assign cutoff matrix.
 	this->cutoffs = cutoffs;
@@ -120,9 +127,9 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 	CPKMatrixD neighbor_coords;
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
-	const int nos = descriptor_settings[0];
-	const int N = descriptor_settings[1];
-	const int lmax = descriptor_settings[2];
+	const int nos  = descriptor_settings[ 0 ];
+	const int N    = descriptor_settings[ 1 ];
+	const int lmax = descriptor_settings[ 2 ];
 
 	complex_single_bond_multiple_cutoffs(
 		single_bond_vals, force_dervs, neighbor_coords,
@@ -143,15 +150,13 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 
 	// Gather species information.
 	const int noa = structure.noa;
-	//Eigen::VectorXi species_count = Eigen::VectorXi::Zero(nos);
-	//Eigen::VectorXi neighbor_count = Eigen::VectorXi::Zero(nos);
 	std::vector<int> species_count( nos, 0 );
 	std::vector<int> neighbor_count( nos, 0 );
 	for (int i = 0; i < noa; i++) {
-		const int s = structure.species[i];
-		const int n_neigh = unique_neighbor_count[i];
-		species_count[s]++;
-		neighbor_count[s] += n_neigh;
+		const int s = structure.species[ i ];
+		const int n_neigh = unique_neighbor_count[ i ];
+		species_count[ s ]++;
+		neighbor_count[ s ] += n_neigh;
 	}
 
 	// Initialize arrays.
@@ -160,35 +165,33 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 	desc.n_types = nos;
 	desc.n_atoms = noa;
 	desc.volume = structure.volume;
-	desc.cumulative_type_count.push_back(0);
+	desc.cumulative_type_count.push_back( 0 );
 	desc.n_neighbor_total = 0;
 
 	for (int s = 0; s < nos; s++) {
 
-		const int n_s = species_count[s];
-		const int n_neigh = neighbor_count[s];
+		const int n_s = species_count[ s ];
+		const int n_neigh = neighbor_count[ s ];
 
 		// Record species and neighbor count.
-		desc.n_clusters_by_type.push_back(n_s);
+		desc.n_clusters_by_type.push_back( n_s );
 		desc.cumulative_type_count.push_back(desc.cumulative_type_count[s] + n_s);
 		desc.n_clusters += n_s;
-		desc.n_neighbors_by_type.push_back(n_neigh);
+		desc.n_neighbors_by_type.push_back( n_neigh );
 
-		desc.descriptors.push_back(CPKMatrixD::Zero(n_s, n_d));
+		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+
 #ifndef PK_FLARE_LOWMEM
-		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero(n_neigh * 3, n_d));
+		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 #endif
-		desc.neighbor_coordinates.push_back(CPKMatrixD::Zero(n_neigh, 3));
 
-		desc.cutoff_values.push_back(CPKVectorD::Ones(n_s));
-		desc.cutoff_dervs.push_back(CPKVectorD::Zero(n_neigh * 3));
-		desc.descriptor_norms.push_back(CPKVectorD::Zero(n_s));
-		desc.descriptor_force_dots.push_back(CPKVectorD::Zero(n_neigh * 3));
+		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
-		//desc.neighbor_counts.push_back(Eigen::VectorXi::Zero(n_s));
-		//desc.cumulative_neighbor_counts.push_back(Eigen::VectorXi::Zero(n_s));
-		//desc.atom_indices.push_back(Eigen::VectorXi::Zero(n_s));
-		//desc.neighbor_indices.push_back(Eigen::VectorXi::Zero(n_neigh));
+		desc.cutoff_values.push_back( CPKVectorD::Ones( n_s ) );
+		desc.cutoff_dervs.push_back( CPKVectorD::Zero( n_neigh * 3 ) );
+		desc.descriptor_norms.push_back( CPKVectorD::Zero( n_s ) );
+		desc.descriptor_force_dots.push_back( CPKVectorD::Zero( n_neigh * 3 ) );
+
 		desc.neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
 		desc.cumulative_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
 		desc.atom_indices.push_back( std::vector<int>( n_s, 0 ) );
@@ -196,8 +199,6 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 	}
 
 	// Assign to structure.
-	//Eigen::VectorXi species_counter = Eigen::VectorXi::Zero(nos);
-	//Eigen::VectorXi neighbor_counter = Eigen::VectorXi::Zero(nos);
 	std::vector<int> species_counter( nos, 0 );
 	std::vector<int> neighbor_counter( nos, 0 );
 
@@ -298,11 +299,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int n3 = n2; n3 < n_radial; n3++) {
 					for (int l1 = 0; l1 < (lmax + 1); l1++) {
 
-						const int ind_1 = (int)std::pow(lmax + 1, 4) * l1 * l1;
+						const int ind_1 = (int)std::pow( lmax + 1, 4 ) * l1 * l1;
 
 						for (int l2 = 0; l2 < (lmax + 1); l2++) {
 
-							const int ind_2 = ind_1 + (int)std::pow(lmax + 1, 2) * l2 * l2 * (2 * l1 + 1);
+							const int ind_2 = ind_1 + (int)std::pow( lmax + 1, 2 ) * l2 * l2 * (2 * l1 + 1);
 
 							for (int l3 = 0; l3 < (lmax + 1); l3++) {
 
@@ -330,17 +331,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 											const int m_index = ind_5 + m3;
 
-											B3_vals(atom, counter) += real(single_bond_vals(atom, n1_l) * single_bond_vals(atom, n2_l) * single_bond_vals(atom, n3_l) * wigner3j_coeffs(m_index) );
+											B3_vals(atom, counter) += real( single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) * wigner3j_coeffs( m_index ) );
 
 											// Store force derivatives.
 											for (int n = 0; n < n_atom_neighbors; n++) {
 												for (int comp = 0; comp < 3; comp++) {
 													const int ind = force_start + n * 3 + comp;
-													B3_force_dervs(ind, counter) +=
-															real(wigner3j_coeffs(m_index) *
- 																	(single_bond_force_dervs(ind, n1_l) * single_bond_vals(atom, n2_l) * single_bond_vals(atom, n3_l) +
-																		single_bond_vals(atom, n1_l) * single_bond_force_dervs(ind, n2_l) * single_bond_vals(atom, n3_l) +
-																		single_bond_vals(atom, n1_l) * single_bond_vals(atom, n2_l) * single_bond_force_dervs(ind, n3_l) ) );
+													B3_force_dervs( ind, counter ) +=
+															real( wigner3j_coeffs( m_index ) *
+ 																	(single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
+																		single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) * single_bond_vals( atom, n3_l ) +
+																		single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_force_dervs( ind, n3_l ) ) );
 												}
 											}
 										}
@@ -358,10 +359,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		// Compute descriptor norm and force dot products.
 		
 		//B3_norms(atom) = sqrt(B3_vals.row(atom).dot(B3_vals.row(atom)));
-		B3_norms(atom) = sqrt( PK_DotP( B3_vals.GetRowVector(atom), B3_vals.GetRowVector(atom) ) );
+		B3_norms( atom ) = sqrt( PK_DotP( B3_vals.GetRowVector( atom ), B3_vals.GetRowVector( atom ) ) );
 
-		//B3_force_dots.segment(force_start, n_atom_neighbors * 3) = B3_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d) * B3_vals.row(atom).transpose();
-		B3_force_dots.AssignSegment( PK_MatVecMul( B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d), B3_vals.GetRowVector(atom) ), n_atom_neighbors * 3, 0, force_start );
+		//B3_force_dots.segment(force_start, n_atom_neighbors * 3) = B3_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d ) * B3_vals.row(atom).transpose();
+		B3_force_dots.AssignSegment( PK_MatVecMul( B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B3_vals.GetRowVector(atom) ),
+			n_atom_neighbors * 3, 0, force_start );
 	}
 }
 
@@ -384,50 +386,46 @@ void complex_single_bond_multiple_cutoffs(
 	const int n_neighbors = structure.n_neighbors;
 
 	// Count atoms inside the descriptor cutoff.
-	//neighbor_count = Eigen::VectorXi::Zero(n_atoms);
-	//Eigen::VectorXi store_neighbors = Eigen::VectorXi::Zero(n_neighbors);
 	neighbor_count = std::vector<int>( n_atoms, 0 );
 	std::vector<int> store_neighbors( n_neighbors, 0 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
-		const int i_neighbors = structure.neighbor_count[i];
-		const int rel_index = structure.cumulative_neighbor_count[i];
-		const int central_species = structure.species[i];
+		const int i_neighbors = structure.neighbor_count[ i ];
+		const int rel_index = structure.cumulative_neighbor_count[ i ];
+		const int central_species = structure.species[ i ];
 		for (int j = 0; j < i_neighbors; j++) {
-			const int current_count = neighbor_count[i];
+			const int current_count = neighbor_count[ i ];
 			const int neigh_index = rel_index + j;
-			const int neighbor_species = structure.neighbor_species[neigh_index];
-			const double rcut = cutoffs(central_species, neighbor_species);
-			const double r = structure.relative_positions(neigh_index, 0);
+			const int neighbor_species = structure.neighbor_species[ neigh_index ];
+			const double rcut = cutoffs( central_species, neighbor_species );
+			const double r = structure.relative_positions( neigh_index, 0 );
 			// Check that atom is within descriptor cutoff.
 			if (r <= rcut) {
-				const int struc_index = structure.structure_indices[neigh_index];
+				const int struc_index = structure.structure_indices[ neigh_index ];
 				// Update neighbor list.
-				store_neighbors[rel_index + current_count] = struc_index;
-				neighbor_count[i]++;
+				store_neighbors[ rel_index + current_count ] = struc_index;
+				neighbor_count[ i ]++;
 			}
 		}
 	}
 
 	// Count cumulative number of unique neighbors.
-	//cumulative_neighbor_count = Eigen::VectorXi::Zero(n_atoms + 1);
 	cumulative_neighbor_count = std::vector<int>( n_atoms + 1, 0 );
 	for (int i = 1; i < n_atoms + 1; i++)
-		cumulative_neighbor_count[i] += cumulative_neighbor_count[i - 1] + neighbor_count[i - 1];
+		cumulative_neighbor_count[ i ] += cumulative_neighbor_count[ i - 1 ] + neighbor_count[ i - 1 ];
 
 	// Record neighbor indices.
-	const int bond_neighbors = cumulative_neighbor_count[n_atoms];
-	//neighbor_indices = Eigen::VectorXi::Zero(bond_neighbors);
+	const int bond_neighbors = cumulative_neighbor_count[ n_atoms ];
 	neighbor_indices = std::vector<int>( bond_neighbors, 0 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
-		const int i_neighbors = neighbor_count[i];
-		const int ind1 = cumulative_neighbor_count[i];
-		const int ind2 = structure.cumulative_neighbor_count[i];
+		const int i_neighbors = neighbor_count[ i ];
+		const int ind1 = cumulative_neighbor_count[ i ];
+		const int ind2 = structure.cumulative_neighbor_count[ i ];
 		for (int j = 0; j < i_neighbors; j++)
-			neighbor_indices[ind1 + j] = store_neighbors[ind2 + j];
+			neighbor_indices[ ind1 + j ] = store_neighbors[ ind2 + j ];
 	}
 
 	// Initialize single bond arrays.
@@ -435,23 +433,23 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	const int no_bond_vals = N * number_of_harmonics;
 	const int single_bond_size = no_bond_vals * nos;
 
-	single_bond_vals = Eigen::MatrixXcd::Zero(n_atoms, single_bond_size);
-	force_dervs = Eigen::MatrixXcd::Zero(bond_neighbors * 3, single_bond_size);
-	neighbor_coordinates = CPKMatrixD::Zero(bond_neighbors, 3);
+	single_bond_vals = Eigen::MatrixXcd::Zero( n_atoms, single_bond_size );
+	force_dervs = Eigen::MatrixXcd::Zero( bond_neighbors * 3, single_bond_size );
+	neighbor_coordinates = CPKMatrixD::Zero( bond_neighbors, 3 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
 
-		const int i_neighbors = structure.neighbor_count[i];
-		const int rel_index = structure.cumulative_neighbor_count[i];
-		int neighbor_index = cumulative_neighbor_count[i];
-		const int central_species = structure.species[i];
+		const int i_neighbors = structure.neighbor_count[ i ];
+		const int rel_index = structure.cumulative_neighbor_count[ i ];
+		int neighbor_index = cumulative_neighbor_count[ i ];
+		const int central_species = structure.species[ i ];
 
 		// Initialize radial hyperparameters.
 		std::vector<double> new_radial_hyps = radial_hyps;
 
 		// Initialize radial and spherical harmonic vectors.
-		std::vector<double> g = std::vector<double>( N, 0 );
+		std::vector<double> g  = std::vector<double>( N, 0 );
 		std::vector<double> gx = std::vector<double>( N, 0 );
 		std::vector<double> gy = std::vector<double>( N, 0 );
 		std::vector<double> gz = std::vector<double>( N, 0 );
@@ -466,28 +464,29 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int j = 0; j < i_neighbors; j++) {
 
 			const int neigh_index = rel_index + j;
-			const int neighbor_species = structure.neighbor_species[neigh_index];
-			const double rcut = cutoffs(central_species, neighbor_species);
-			const double r = structure.relative_positions(neigh_index, 0);
+			const int neighbor_species = structure.neighbor_species[ neigh_index ];
+			const double rcut = cutoffs( central_species, neighbor_species );
+			const double r = structure.relative_positions( neigh_index, 0 );
 
 			if (r > rcut)
 				continue; // Skip if outside cutoff.
 
-			const double x = structure.relative_positions(neigh_index, 1);
-			const double y = structure.relative_positions(neigh_index, 2);
-			const double z = structure.relative_positions(neigh_index, 3);
-			const int s = structure.neighbor_species[neigh_index];
+			const double x = structure.relative_positions( neigh_index, 1 );
+			const double y = structure.relative_positions( neigh_index, 2 );
+			const double z = structure.relative_positions( neigh_index, 3 );
+			const int s = structure.neighbor_species[ neigh_index ];
 
 			// Reset the endpoint of the radial basis set.
-			new_radial_hyps[1] = rcut;
+			new_radial_hyps[ 1 ] = rcut;
 
 			// Store neighbor coordinates.
-			neighbor_coordinates(neighbor_index, 0) = x;
-			neighbor_coordinates(neighbor_index, 1) = y;
-			neighbor_coordinates(neighbor_index, 2) = z;
+			neighbor_coordinates( neighbor_index, 0 ) = x;
+			neighbor_coordinates( neighbor_index, 1 ) = y;
+			neighbor_coordinates( neighbor_index, 2 ) = z;
 
 			// Compute radial basis values and spherical harmonics.
-			calculate_radial( g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r, rcut, N, new_radial_hyps, cutoff_hyps );
+			calculate_radial( g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r,
+				rcut, N, new_radial_hyps, cutoff_hyps );
 
 			get_complex_Y( h, hx, hy, hz, x, y, z, lmax );
 
@@ -497,28 +496,28 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			for (int radial_counter = 0; radial_counter < N; radial_counter++) {
 
 				// Retrieve radial values.
-				const double g_val = g[radial_counter];
-				const double gx_val = gx[radial_counter];
-				const double gy_val = gy[radial_counter];
-				const double gz_val = gz[radial_counter];
+				const double g_val  = g [ radial_counter ];
+				const double gx_val = gx[ radial_counter ];
+				const double gy_val = gy[ radial_counter ];
+				const double gz_val = gz[ radial_counter ];
 
 				for (int angular_counter = 0; angular_counter < number_of_harmonics; angular_counter++) {
 
 					// Compute single bond value.
-					const std::complex<double> h_val = h(angular_counter);
+					const std::complex<double> h_val = h( angular_counter );
 					const std::complex<double> bond = g_val * h_val;
 
 					// Calculate derivatives with the product rule.
-					const std::complex<double> bond_x = gx_val * h_val + g_val * hx(angular_counter);
-					const std::complex<double> bond_y = gy_val * h_val + g_val * hy(angular_counter);
-					const std::complex<double> bond_z = gz_val * h_val + g_val * hz(angular_counter);
+					const std::complex<double> bond_x = gx_val * h_val + g_val * hx( angular_counter );
+					const std::complex<double> bond_y = gy_val * h_val + g_val * hy( angular_counter );
+					const std::complex<double> bond_z = gz_val * h_val + g_val * hz( angular_counter );
 
 					// Update single bond arrays.
-					single_bond_vals(i, descriptor_counter) += bond;
+					single_bond_vals( i, descriptor_counter ) += bond;
 
-					force_dervs(neighbor_index * 3, descriptor_counter) += bond_x;
-					force_dervs(neighbor_index * 3 + 1, descriptor_counter) += bond_y;
-					force_dervs(neighbor_index * 3 + 2, descriptor_counter) += bond_z;
+					force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
+					force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
+					force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
 
 					descriptor_counter++;
 				}
@@ -533,8 +532,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef PK_FLARE_LOWMEM  
 
 CPKMatrixD B3::compute_force_dot(
-		const CPKMatrixD & env_descriptors, const DescriptorValues & desc,
-		/*const Structure & str,*/ const int species
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) {
 
 	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
@@ -542,6 +540,10 @@ CPKMatrixD B3::compute_force_dot(
 	pkprintf_err( "\nB3::compute_force_dot(): Error: B3 descriptor is not yet adapted for LOWMEM.\n\n" );
 	PKABORT;
 }
+
+#endif
+
+
 
 #endif
 

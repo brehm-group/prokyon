@@ -1,6 +1,7 @@
 #ifndef STRUCTURE_H
 #define STRUCTURE_H
 
+
 #include "descriptors/descriptor.h"
 #include <vector>
 #include "../pk_linalg.h"
@@ -36,13 +37,11 @@ public:
 	/** @name The periodic box
 	*/
 	///@{
-	//CPKMatrixD cell, cell_transpose, cell_transpose_inverse, cell_dot, cell_dot_inverse;
-	CPKMatrix3 cell, cell_inverse; //cell_transpose, cell_transpose_inverse, cell_dot, cell_dot_inverse;
+	CPKMatrix3 cell, cell_inverse;
 	///@}
 
 	/** @name Atom coordinates */
 	///@{
-	//CPKMatrixD positions, wrapped_positions, relative_positions;
 	std::vector<CPKVector3> positions, wrapped_positions;
 	CPKMatrixD relative_positions;
 	///@}
@@ -80,7 +79,7 @@ public:
 	///@}
 
 	#ifdef PK_STORE_CLUSTERS
-		// Added by MB. Indexing: Var[ Kernel ][ ClusterNo ]< CentralAtomID, Arr[AtomIDs] >
+		// Added by MB. Indexing: Var[ Kernel ][ ClusterNo ][ AtomIDs ]
 		std::vector<std::vector<std::vector<int> > > m_iaaaClusters;
 	#endif
 
@@ -100,23 +99,26 @@ public:
 	species in the system.
 	@param positions Nx3 array of atomic coordinates.
 	*/
-	//Structure( const CPKMatrixD & cell, const std::vector<int> & species, const CPKMatrixD & positions );
 	Structure( const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions );
 
-	//Structure( const CPKMatrixD & cell, const std::vector<int> & species, const CPKMatrixD & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
 	Structure( const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
 	
 	Structure( const std::vector<int> & species, const std::vector<CPKVector3> & positions );
 
 	Structure( const std::vector<int> & species, const std::vector<CPKVector3> & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
 
-	std::vector<CPKVector3> wrap_positions();
 
-	double get_single_sweep_cutoff();
+	std::vector<CPKVector3> wrap_positions() const;
+
+	double get_single_sweep_cutoff() const;
 
 	void compute_neighbors();
 
 	void compute_descriptors();
 };
 
+
+
 #endif
+
+

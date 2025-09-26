@@ -29,7 +29,7 @@ public:
 
 	// Training and sparse points.
 	std::vector<ClusterDescriptor> sparse_descriptors;
-	std::vector<Structure> training_structures;
+	std::vector<const Structure*> training_structures;
 	std::vector<std::vector<std::vector<int> > > sparse_indices;
 	std::vector<std::vector<int> > training_atom_indices;
 

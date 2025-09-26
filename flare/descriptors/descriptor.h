@@ -63,7 +63,7 @@ public:
 	std::vector<CPKMatrixD> descriptor_force_dervs;
 #endif
   
-	//neighbor_counts: a vector on integers for each chemical species
+	// neighbor_counts: a vector on integers for each chemical species
 	std::vector<std::vector<int> > neighbor_counts, cumulative_neighbor_counts, atom_indices, neighbor_indices;
 
 	int n_clusters = 0;

@@ -16,20 +16,18 @@
 
 #include "../pk_math.h"
 
-//#define Pi 3.14159265358979323846
-
 
 
 void fourier(
-		std::vector<double> &basis_vals, std::vector<double> &basis_derivs,
+		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[0];
-	double r2 = radial_hyps[1];
-	double c = 1 / (r2 - r1);
+	double r1 = radial_hyps[ 0 ];
+	double r2 = radial_hyps[ 1 ];
+	double c = 1.0 / (r2 - r1);
 	double x = (r - r1) * c;
-	double fourier_factor = radial_hyps[2];
+	double fourier_factor = radial_hyps[ 2 ];
 
 	// If r is ouside the support of the radial basis set, return.
 	if ((r < r1) || (r > r2)) {
@@ -61,13 +59,13 @@ void fourier(
 
 
 void fourier_quarter(
-		std::vector<double> &basis_vals, std::vector<double> &basis_derivs,
+		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[0];
-	double r2 = radial_hyps[1];
-	double c = 1 / (r2 - r1);
+	double r1 = radial_hyps[ 0 ];
+	double r2 = radial_hyps[ 1 ];
+	double c = 1.0 / (r2 - r1);
 	double x = (r - r1) * c;
 
 	// If r is ouside the support of the radial basis set, return.
@@ -100,7 +98,7 @@ void fourier_quarter(
 
 
 void fourier_half(
-		std::vector<double> &basis_vals, std::vector<double> &basis_derivs,
+		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 

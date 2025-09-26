@@ -710,7 +710,7 @@ std::vector<CPKMatrixD> NormalizedDotProduct::Kuu_grad(
 
 
 std::vector<CPKMatrixD> NormalizedDotProduct::Kuf_grad(
-		const ClusterDescriptor & envs, const std::vector<Structure> & strucs,
+		const ClusterDescriptor & envs, const std::vector<const Structure*> & strucs,
 		int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & new_hyps
 	) {
 
@@ -769,6 +769,7 @@ CPKMatrixD NormalizedDotProduct::compute_map_coeff_pow1( const SparseGP & gp_mod
 	CPKMatrixD mapping_coeffs = CPKMatrixD::Zero( n_species, beta_size );
 	double empty_thresh = 1.0e-8;
 
+
 	// Get alpha index.
 	int alpha_ind = 0;
 	for (int i = 0; i < kernel_index; i++)
@@ -815,6 +816,7 @@ CPKMatrixD NormalizedDotProduct::compute_map_coeff_pow2( const SparseGP & gp_mod
 	int n_species = gp_model.sparse_descriptors[ kernel_index ].n_types;
 	CPKMatrixD mapping_coeffs = CPKMatrixD::Zero( n_species, beta_size );
 	double empty_thresh = 1.0e-8;
+
 
 	// Get alpha index.
 	int alpha_ind = 0;

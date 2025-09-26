@@ -52,19 +52,19 @@ DotProduct::DotProduct( double sigma, double power ) {
 CPKMatrixD DotProduct::envs_envs( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	// Set square of the signal variance.
-	double sig_sq = hyps[0] * hyps[0];
+	double sig_sq = hyps[ 0 ] * hyps[ 0 ];
 
 	// Check types.
 	int n_types_1 = envs1.n_types;
 	int n_types_2 = envs2.n_types;
-	assert(n_types_1 == n_types_2);
+	assert( n_types_1 == n_types_2 );
 
 	// Check descriptor size.
 	int n_descriptors_1 = envs1.n_descriptors;
 	int n_descriptors_2 = envs2.n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	assert( n_descriptors_1 == n_descriptors_2 );
 
-	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
+	CPKMatrixD kern_mat = CPKMatrixD::Zero( envs1.n_clusters, envs2.n_clusters );
 	int n_types = n_types_1;
 	double empty_thresh = 1.0e-8;
 
@@ -624,7 +624,7 @@ std::vector<CPKMatrixD> DotProduct::Kuu_grad( const ClusterDescriptor & envs, co
 
 
 
-std::vector<CPKMatrixD> DotProduct::Kuf_grad( const ClusterDescriptor & envs, const std::vector<Structure> & strucs, int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & new_hyps ) {
+std::vector<CPKMatrixD> DotProduct::Kuf_grad( const ClusterDescriptor & envs, const std::vector<const Structure*> & strucs, int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & new_hyps ) {
 
 	UNUSED(strucs); UNUSED(kernel_index); UNUSED(envs);
 

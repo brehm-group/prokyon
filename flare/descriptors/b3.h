@@ -4,11 +4,14 @@
 #include "descriptor.h"
 #include <string>
 #include <vector>
+#include <functional>
 #include "../../pk_linalg.h"
 
 
 class Structure;
 
+
+#ifdef XXX
 
 
 class B3 : public Descriptor {
@@ -82,6 +85,8 @@ void complex_single_bond_multiple_cutoffs(
 	const CPKMatrixD & cutoffs
 );
 
+
+#endif
 
 
 #endif
