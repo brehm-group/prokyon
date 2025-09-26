@@ -1246,7 +1246,7 @@ int main( int argc, char *argv[] ) {
 				);
 
 				#ifdef PK_MEMLOG
-					pkprintf( "  %8s", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
+					pkprintf( "  %11s", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
 				#endif
 
 				training[ z ]->FreeData();

@@ -307,7 +307,7 @@ void SparseGP::add_uncertain_environments(
 			}
 		}
 
-		sparse_indices[i].push_back( added_indices );
+		sparse_indices[ i ].push_back( added_indices );
 	}
 
 	PK_TIMER_STOP_2( FLARE_add_uncertain_envs );
@@ -378,7 +378,7 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 			}
 		}
 
-		sparse_indices[i].push_back( added_indices );
+		sparse_indices[ i ].push_back( added_indices );
 	}
 
 	PK_TIMER_STOP_2( FLARE_add_uncertain_envs );
@@ -443,7 +443,7 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 			}
 		}
 
-		sparse_indices[i].push_back( added_indices );
+		sparse_indices[ i ].push_back( added_indices );
 	}
 
 	PK_TIMER_STOP_2( FLARE_add_random_envs );
@@ -737,7 +737,7 @@ void SparseGP::stack_Kuu() {
 	PK_TIMER_START_2( FLARE_stack_Kuu );
 
 	// Update Kuu.
-	Kuu = CPKMatrixD::Zero( n_sparse, n_sparse /*, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu */ );
+	Kuu = CPKMatrixD::Zero( n_sparse, n_sparse );
 	int count = 0;
 
 	for (int i = 0; i < (int)Kuu_kernels.size(); i++) {
@@ -758,7 +758,7 @@ void SparseGP::stack_Kuf() {
 	PK_TIMER_START_2( FLARE_stack_Kuf );
 
 	// Update Kuf kernels.
-	Kuf = CPKMatrixD::Zero( n_sparse, n_labels /*, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuf */ );
+	Kuf = CPKMatrixD::Zero( n_sparse, n_labels );
 	int count = 0;
 
 	for (int i = 0; i < (int)Kuf_kernels.size(); i++) {
@@ -1528,17 +1528,17 @@ void SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 void SparseGP::write_mapping_coefficients( std::string file_name, std::string contributor, int kernel_index ) {
 
 	// Compute mapping coefficients.
-	CPKMatrixD mapping_coeffs = kernels[kernel_index]->compute_mapping_coefficients( *this, kernel_index );
+	CPKMatrixD mapping_coeffs = kernels[ kernel_index ]->compute_mapping_coefficients( *this, kernel_index );
 
 	// Make beta file.
 	std::ofstream coeff_file;
 	coeff_file.open( file_name );
 
 	// Record the date.
-	time_t now = std::time(0);
-	std::string t(ctime(&now));
+	time_t now = std::time( 0 );
+	std::string t( ctime( &now ) );
 	coeff_file << "DATE: ";
-	coeff_file << t.substr(0, t.length() - 1) << " ";
+	coeff_file << t.substr( 0, t.length() - 1 ) << " ";
 
 	// Record the contributor.
 	coeff_file << "CONTRIBUTOR: ";
@@ -1548,8 +1548,8 @@ void SparseGP::write_mapping_coefficients( std::string file_name, std::string co
 	kernels[kernel_index]->write_info(coeff_file);
 
 	// Write descriptor information to file.
-	int coeff_size = mapping_coeffs.GetRowVector(0).GetDim();
-	training_structures[0]->descriptor_calculators[kernel_index]->write_to_file( coeff_file, coeff_size);
+	int coeff_size = mapping_coeffs.GetRowVector( 0 ).GetDim();
+	training_structures[ 0 ]->descriptor_calculators[ kernel_index ]->write_to_file( coeff_file, coeff_size );
 
 	// Write beta vectors to file.
 	coeff_file << std::scientific << std::setprecision(16);
@@ -1565,7 +1565,7 @@ void SparseGP::write_mapping_coefficients( std::string file_name, std::string co
 			coeff_file << "\n";
 
 		for (int j = 0; j < coeff_vals.GetDim(); j++) {
-			double coeff_val = coeff_vals(j);
+			double coeff_val = coeff_vals( j );
 
 			// Pad with 2 spaces if positive, 1 if negative.
 			if (coeff_val > 0)
@@ -1573,7 +1573,7 @@ void SparseGP::write_mapping_coefficients( std::string file_name, std::string co
 			else
 				coeff_file << " ";
 
-			coeff_file << coeff_vals(j);
+			coeff_file << coeff_vals( j );
 			count++;
 
 			// New line if 5 numbers have been added.
