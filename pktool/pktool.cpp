@@ -1221,7 +1221,7 @@ int main( int argc, char *argv[] ) {
 					for (z3=0;z3<ml->m_pSystem->m_iNSpecies;z3++) {
 						if (z3 != 0)
 							pkprintf( ", " );
-						pkprintf( "%s%4d", ml->m_pSystem->m_saTypes[ z3 ].c_str(), iaenvs[ z3 ] );
+						pkprintf( "%s%5d", ml->m_pSystem->m_saTypes[ z3 ].c_str(), iaenvs[ z3 ] );
 					}
 				}
 

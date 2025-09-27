@@ -856,14 +856,23 @@ void CMLModel::WriteRestartData( const CSnapshot *snap ) {
 	FILE *a;
 	int z;
 
-	a = fopen( "prokyon_restart.dat", "a+b" );
+	a = fopen( "prokyon_restart.xyz", "a+b" );
 
 	fprintf( a, "%d\n", m_pSystem->m_iNOA );
-	fprintf( a, "# Prokyon Restart" );
+	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
+		m_pSystem->m_mCell[0], m_pSystem->m_mCell[1], m_pSystem->m_mCell[2],
+    	m_pSystem->m_mCell[3], m_pSystem->m_mCell[4], m_pSystem->m_mCell[5],
+    	m_pSystem->m_mCell[6], m_pSystem->m_mCell[7], m_pSystem->m_mCell[8]
+	);
+	if (m_pSystem->m_bPeriodic)
+		fprintf( a, " pbc=\"T T T\"" );
+	else
+		fprintf( a, " pbc=\"F F F\"" );
+	fprintf( a, " Properties=species:S:1:pos:R:3:forces:R:3:pk_atom_type:I:1" );
 	if (snap->m_iID != -1)
-		fprintf( a, " / Frame = %d", snap->m_iID+1 );
+		fprintf( a, " frame_index=%d", snap->m_iID+1 );
 	if (snap->m_bHaveEnergy)
-		fprintf( a, " / E = %.12f", snap->m_fDFTEnergy_Original );
+		fprintf( a, " energy=%.12f", snap->m_fDFTEnergy_Original );
 	fprintf( a, "\n" );
 
 	for (z=0;z<m_pSystem->m_iNOA;z++)
@@ -1229,7 +1238,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 	pkprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
 
-	if (strcmp_nocase( fname, "prokyon_restart.dat" ) == 0) {
+	if (strcmp_nocase( fname, "prokyon_restart.xyz" ) == 0) {
 		pkprintf( "Input and output restart file name is identical, will append this file...\n\n" );
 		copy_restart_data = false;
 	} else {
