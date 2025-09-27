@@ -1,7 +1,8 @@
 #ifndef Y_GRAD_H
 #define Y_GRAD_H
 
-#include "../contrib/Eigen/Dense"
+
+#include "../pk_linalg.h"
 #include <vector>
 
 
@@ -16,8 +17,8 @@ void get_Y(
 
 
 void get_complex_Y(
-	Eigen::VectorXcd & Y, Eigen::VectorXcd & Yx,
-	Eigen::VectorXcd & Yy, Eigen::VectorXcd & Yz, const double x,
+	CPKVectorC & Y, CPKVectorC & Yx,
+	CPKVectorC & Yy, CPKVectorC & Yz, const double x,
 	const double y, const double z, const int l
 );
 

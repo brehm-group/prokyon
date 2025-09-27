@@ -40,7 +40,7 @@ SquaredExponential::SquaredExponential( double sigma, double ls ) {
 	kernel_name = "SquaredExponential";
 
 	// Set kernel hyperparameters.
-	std::vector<double> hyps(2);
+	std::vector<double> hyps( 2 );
 	hyps[0] = sigma;
 	hyps[1] = ls;
 	kernel_hyperparameters = hyps;
@@ -50,8 +50,8 @@ SquaredExponential::SquaredExponential( double sigma, double ls ) {
 
 CPKMatrixD SquaredExponential::envs_envs( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
-	double sig2 = hyps[0] * hyps[0];
-	double ls2 = hyps[1] * hyps[1];
+	double sig2 = hyps[ 0 ] * hyps[ 0 ];
+	double ls2 = hyps[ 1 ] * hyps[ 1 ];
 
 	// Check types.
 	int n_types_1 = envs1.n_types;

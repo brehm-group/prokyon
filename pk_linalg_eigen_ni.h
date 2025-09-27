@@ -29,10 +29,10 @@
 // This file must always be the first include
 #include "pk_config.h"
 
+#include <complex>
+
 #include "pk_memlog.h"
 #include "pk_timing.h"
-
-
 
 
 
@@ -106,6 +106,53 @@ public:
 
 private:
 	/* Eigen::VectorXd* */ void *m_pVector;
+	#ifdef PK_MEMLOG
+		int m_iMemLogID;
+	#endif
+};
+
+
+
+
+class CPKVectorC_Eigen_NI {
+public:
+
+	CPKVectorC_Eigen_NI();
+
+	CPKVectorC_Eigen_NI( const CPKVectorC_Eigen_NI & vec );
+
+	#ifdef PK_MEMLOG
+		CPKVectorC_Eigen_NI( CPKMemLogID id );
+	#endif
+
+	CPKVectorC_Eigen_NI( int n );
+
+	#ifdef PK_MEMLOG
+		CPKVectorC_Eigen_NI( int n, CPKMemLogID id );
+	#endif
+
+	~CPKVectorC_Eigen_NI();
+
+	CPKVectorC_Eigen_NI & operator = ( const CPKVectorC_Eigen_NI & vec );
+
+	CPKVectorC_Eigen_NI( CPKVectorC_Eigen_NI && ) noexcept;
+
+	CPKVectorC_Eigen_NI & operator = ( CPKVectorC_Eigen_NI && vec ) noexcept;
+
+	void SetID( int id );
+
+	void Resize( int n );
+
+	std::complex<double> & operator () ( int n );
+
+	std::complex<double> operator () ( int n ) const;
+
+	int GetDim() const;
+
+	static CPKVectorC_Eigen_NI Zero( int n );
+
+private:
+	/* Eigen::VectorXcd* */ void *m_pVector;
 	#ifdef PK_MEMLOG
 		int m_iMemLogID;
 	#endif
@@ -229,6 +276,63 @@ private:
 
 
 
+
+class CPKMatrixC_Eigen_NI {
+public:
+
+	CPKMatrixC_Eigen_NI();
+
+	CPKMatrixC_Eigen_NI( CPKMemLogID id );
+
+	CPKMatrixC_Eigen_NI( const CPKMatrixC_Eigen_NI & mat );
+
+	#ifdef PK_MEMLOG
+		CPKMatrixC_Eigen_NI( const CPKMatrixC_Eigen_NI & mat, CPKMemLogID id );
+	#endif
+
+	CPKMatrixC_Eigen_NI( int r, int c );
+
+	#ifdef PK_MEMLOG
+		CPKMatrixC_Eigen_NI( int r, int c, CPKMemLogID id );
+	#endif
+
+	~CPKMatrixC_Eigen_NI();
+
+	CPKMatrixC_Eigen_NI & operator = ( const CPKMatrixC_Eigen_NI & mat );
+
+	CPKMatrixC_Eigen_NI( CPKMatrixC_Eigen_NI && ) noexcept;
+
+	CPKMatrixC_Eigen_NI & operator = ( CPKMatrixC_Eigen_NI && vec ) noexcept;
+
+	void SetID( int id );
+
+	void Resize( int r, int c );
+
+	std::complex<double> & operator () ( int r, int c );
+
+	std::complex<double> operator () ( int r, int c ) const;
+
+	int GetRows() const;
+
+	int GetCols() const;
+
+	static CPKMatrixC_Eigen_NI Zero( int r, int c );
+
+	static CPKMatrixC_Eigen_NI Zero( int r, int c, CPKMemLogID id );
+
+
+private:
+	/* Eigen::MatrixXcd* */ void *m_pMatrix;
+	#ifdef PK_MEMLOG
+		int m_iMemLogID;
+	#endif
+};
+
+
+
+
+
+
 CPKMatrixD_Eigen_NI PK_MatMatMul( const CPKMatrixD_Eigen_NI & m1, const CPKMatrixD_Eigen_NI & m2 );
 
 CPKMatrixD_Eigen_NI PK_MatMatMul_NT( const CPKMatrixD_Eigen_NI & m1, const CPKMatrixD_Eigen_NI & m2 );
@@ -274,6 +378,32 @@ void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI & A, const CPKMatrixD_Eigen_NI & Kuu,
 void PK_Cholesky_Solve( const CPKMatrixD_Eigen_NI & A, CPKMatrixD_Eigen_NI & L, const CPKMatrixD_Eigen_NI & in, CPKMatrixD_Eigen_NI & out );
 
 void StableSortVector( CPKVectorD_Eigen_NI & vec, bool reverse );
+
+
+
+
+class CPKTrackUsage_Matrix {
+public:
+
+	CPKTrackUsage_Matrix( int r, int c ) : m_iaUsage( r*c, 0 ), m_iRows( r ), m_iCols( c ) {
+	}
+
+
+	void Touch_Read( int r, int c ) {
+		m_iaUsage[ r*m_iCols + c ] = 1;
+	}
+
+
+	void Report();
+
+
+private:
+	std::vector<unsigned char> m_iaUsage;
+	int m_iRows;
+	int m_iCols;
+};
+
+
 
 
 #endif

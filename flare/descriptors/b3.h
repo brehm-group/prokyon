@@ -11,8 +11,6 @@
 class Structure;
 
 
-#ifdef XXX
-
 
 class B3 : public Descriptor {
 public:
@@ -62,8 +60,8 @@ public:
 void compute_B3(
 	CPKMatrixD & B3_vals, CPKMatrixD & B3_force_dervs,
 	CPKVectorD & B3_norms, CPKVectorD & B3_force_dots,
-	const Eigen::MatrixXcd & single_bond_vals,
-	const Eigen::MatrixXcd & single_bond_force_dervs,
+	const CPKMatrixC & single_bond_vals,
+	const CPKMatrixC & single_bond_force_dervs,
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
@@ -73,7 +71,7 @@ void compute_B3(
 
 
 void complex_single_bond_multiple_cutoffs(
-	Eigen::MatrixXcd & single_bond_vals, Eigen::MatrixXcd & force_dervs,
+	CPKMatrixC & single_bond_vals, CPKMatrixC & force_dervs,
 	CPKMatrixD & neighbor_coordinates,
 	std::vector<int> & neighbor_count,
 	std::vector<int> & cumulative_neighbor_count,
@@ -86,7 +84,7 @@ void complex_single_bond_multiple_cutoffs(
 );
 
 
+
 #endif
 
 
-#endif

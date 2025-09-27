@@ -725,11 +725,7 @@ void CMLModel::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
 
 void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 
-	UNUSED(cutoff); UNUSED(n_rad); UNUSED(l_max);
-
-	PKABORT;
-
-/*	std::vector<double> radial_hyps;
+	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
@@ -749,7 +745,7 @@ void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
-	) );*/
+	) );
 }
 
 
@@ -856,7 +852,7 @@ void CMLModel::WriteRestartData( const CSnapshot *snap ) {
 	FILE *a;
 	int z;
 
-	a = fopen( "prokyon_restart.xyz", "a+b" );
+	a = fopen( "prokyon.restart", "a+b" );
 
 	fprintf( a, "%d\n", m_pSystem->m_iNOA );
 	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
@@ -1238,7 +1234,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 	pkprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
 
-	if (strcmp_nocase( fname, "prokyon_restart.xyz" ) == 0) {
+	if (strcmp_nocase( fname, "prokyon.restart" ) == 0) {
 		pkprintf( "Input and output restart file name is identical, will append this file...\n\n" );
 		copy_restart_data = false;
 	} else {
@@ -1385,7 +1381,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		iaenvs.clear();
 		for (z2=0;z2<m_pSystem->m_iNOA;z2++)
-			if (snap->m_iaEnvsAdded[z2] != 0)
+			if (snap->m_iaEnvsAdded[z2] > 1)
 				iaenvs.push_back( z2 );
 
 		t2 = PKGetTime();
@@ -1428,6 +1424,59 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
 
 	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
+}
+
+
+
+void CMLModel::Optimize_Hyperparameters() {
+
+	int z;
+
+	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Optimization >>>>>>\n\n" );
+
+	pkprintf( "Current values:\n" );
+	for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
+		pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->hyperparameters[ z ] );
+
+	m_pSGPModel->compute_likelihood_stable();
+
+	pkprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
+
+	m_pSGPModel->compute_likelihood_gradient_stable( false );
+
+	pkprintf( "Log likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
+
+	pkprintf( "\n" );
+
+	pkprintf( "Gradient:\n" );
+	for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
+		pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );
+
+	std::vector<double> local_hyps = m_pSGPModel->hyperparameters;
+
+	local_hyps[ 0 ] = 2.7;
+	local_hyps[ 1 ] = 220.0;
+	local_hyps[ 2 ] = 4.0;
+
+	m_pSGPModel->set_hyperparameters( local_hyps );
+
+	/*************************************************************/
+
+	pkprintf( "\nNew values:\n" );
+	for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
+		pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->hyperparameters[ z ] );
+
+	m_pSGPModel->compute_likelihood_gradient_stable( false );
+
+	pkprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
+
+	pkprintf( "\n" );
+
+	pkprintf( "Gradient:\n" );
+	for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
+		pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );
+
+	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Optimization <<<<<<\n\n\n" );
 }
 
 

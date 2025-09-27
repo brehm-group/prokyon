@@ -195,7 +195,7 @@ CPKMatrixD NormalizedDotProduct::envs_struc(
 		const CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[ s ], struc.descriptor_force_dervs[ s ] );
 #endif
 
-		const CPKVectorD struc_force_dot = struc.descriptor_force_dots[ s ];
+		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[ s ];
 
 		// Compute kernels. Can parallelize over environments.
 		const int n_sparse = envs.n_clusters_by_type[ s ];

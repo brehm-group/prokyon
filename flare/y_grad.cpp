@@ -39,7 +39,7 @@ static const std::complex<double> cc2 = std::complex<double>( 0, -1.0 );
 
 
 void get_complex_Y(
-		Eigen::VectorXcd & Y, Eigen::VectorXcd & Yx, Eigen::VectorXcd & Yy, Eigen::VectorXcd & Yz,
+		CPKVectorC & Y, CPKVectorC & Yx, CPKVectorC & Yy, CPKVectorC & Yz,
 		const double x, const double y, const double z, const int l
 	) {
 
@@ -67,10 +67,10 @@ void get_complex_Y(
 	const std::complex<double> xmiy3 = xmiy2 * xmiy;
 	const std::complex<double> xpiy3 = xpiy2 * xpiy;
 
-	Y = Eigen::VectorXcd::Zero((l + 1) * (l + 1));
-	Yx = Eigen::VectorXcd::Zero((l + 1) * (l + 1));
-	Yy = Eigen::VectorXcd::Zero((l + 1) * (l + 1));
-	Yz = Eigen::VectorXcd::Zero((l + 1) * (l + 1));
+	Y = CPKVectorC::Zero((l + 1) * (l + 1));
+	Yx = CPKVectorC::Zero((l + 1) * (l + 1));
+	Yy = CPKVectorC::Zero((l + 1) * (l + 1));
+	Yz = CPKVectorC::Zero((l + 1) * (l + 1));
 
 	Y(counter) = 1 / (2. * sqrt(Pi));
 	Yx(counter) = 0;

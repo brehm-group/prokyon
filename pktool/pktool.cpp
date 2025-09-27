@@ -28,7 +28,7 @@
 
 
 
-// -postrj Test/first_1k-pos_resampled.xyz -frctrj Test/first_1k-frc_resampled.xyz -cell 15.64 -nsteps 20
+// -postrj Test/first_1k-pos_resampled.xyz -frctrj Test/first_1k-frc_resampled.xyz -cell 15.64 -nsteps 10 -mode 3
 // -postrj Test/si64-pos.xyz -frctrj Test/si64-frc.xyz -cell 10.86 -nsteps 1 -mode 3 -kernel ndp -descriptor b1 -cutoff 7.0 -nbas_rad 64
 
 
@@ -1254,6 +1254,10 @@ int main( int argc, char *argv[] ) {
 
 			pkprintf( "\n" );
 		}
+
+		//pkprintf( "\nLoop done. Hyperparameter optimization...\n\n" );
+
+		//ml->Optimize_Hyperparameters();
 
 	/**************************************************************************************************************************/
 	} else {

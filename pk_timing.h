@@ -55,48 +55,54 @@
 #define PK_TIMER_FLARE_B2_compute_b2              21
 #define PK_TIMER_FLARE_B2_compute_struc           22
 #define PK_TIMER_FLARE_B2_compute_force_dot       23
+
 #define PK_TIMER_FLARE_B1_compute_b1              24
 #define PK_TIMER_FLARE_B1_compute_struc           25
 #define PK_TIMER_FLARE_B1_compute_force_dot       26
+
 #define PK_TIMER_FLARE_B2_Simple_comp_b2_simple   27
 #define PK_TIMER_FLARE_B2_Simple_compute_struc    28
 #define PK_TIMER_FLARE_B2_Simple_comp_force_dot   29
 
-#define PK_TIMER_FLARE_calculate_radial           30
-#define PK_TIMER_FLARE_get_Y                      31
-#define PK_TIMER_FLARE_get_complex_Y              32
-#define PK_TIMER_FLARE_compute_neighbors          33
+#define PK_TIMER_FLARE_B3_single_bond_mul_cut     30
+#define PK_TIMER_FLARE_B3_compute_b3              31
+#define PK_TIMER_FLARE_B3_compute_struc           32
 
-#define PK_TIMER_FLARE_predict_mean               40
-#define PK_TIMER_FLARE_predict_local_uncert       41
-#define PK_TIMER_FLARE_predict_SOR                42
-#define PK_TIMER_FLARE_predict_multiple           43
-#define PK_TIMER_FLARE_predict_DTC                44
-#define PK_TIMER_FLARE_compute_lkh_stable         45
-#define PK_TIMER_FLARE_compute_lkh_grad_stable    46
-#define PK_TIMER_FLARE_update_Kuu                 47
-#define PK_TIMER_FLARE_update_Kuf                 48
-#define PK_TIMER_FLARE_add_training_structure     49
-#define PK_TIMER_FLARE_stack_Kuu                  50
-#define PK_TIMER_FLARE_stack_Kuf                  51
-#define PK_TIMER_FLARE_add_specific_envs          52
-#define PK_TIMER_FLARE_add_all_envs               53
-#define PK_TIMER_FLARE_add_uncertain_envs         54
-#define PK_TIMER_FLARE_add_random_envs            55
-#define PK_TIMER_FLARE_update_matrices_QR         56
-#define PK_TIMER_FLARE_STRUCT_constructor         57
+#define PK_TIMER_FLARE_calculate_radial           40
+#define PK_TIMER_FLARE_get_Y                      41
+#define PK_TIMER_FLARE_get_complex_Y              42
+#define PK_TIMER_FLARE_compute_neighbors          43
 
-#define PK_TIMER_FLARE_KERNEL_NDP_envs_envs       60
-#define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      61
-#define PK_TIMER_FLARE_KERNEL_NDP_struc_struc     62
-#define PK_TIMER_FLARE_KERNEL_NDP_self_k_struc    63
+#define PK_TIMER_FLARE_predict_mean               50
+#define PK_TIMER_FLARE_predict_local_uncert       51
+#define PK_TIMER_FLARE_predict_SOR                52
+#define PK_TIMER_FLARE_predict_multiple           53
+#define PK_TIMER_FLARE_predict_DTC                54
+#define PK_TIMER_FLARE_compute_lkh_stable         55
+#define PK_TIMER_FLARE_compute_lkh_grad_stable    56
+#define PK_TIMER_FLARE_update_Kuu                 57
+#define PK_TIMER_FLARE_update_Kuf                 58
+#define PK_TIMER_FLARE_add_training_structure     59
+#define PK_TIMER_FLARE_stack_Kuu                  60
+#define PK_TIMER_FLARE_stack_Kuf                  61
+#define PK_TIMER_FLARE_add_specific_envs          62
+#define PK_TIMER_FLARE_add_all_envs               63
+#define PK_TIMER_FLARE_add_uncertain_envs         64
+#define PK_TIMER_FLARE_add_random_envs            65
+#define PK_TIMER_FLARE_update_matrices_QR         66
+#define PK_TIMER_FLARE_STRUCT_constructor         67
 
-#define PK_TIMER_LINALG_Mat_Mat_Mul               70
-#define PK_TIMER_LINALG_Mat_Vec_Mul               71
-#define PK_TIMER_LINALG_DotP                      72
-#define PK_TIMER_LINALG_AssignBlock               73
-#define PK_TIMER_LINALG_QR                        74
-#define PK_TIMER_LINALG_Cholesky                  75
+#define PK_TIMER_FLARE_KERNEL_NDP_envs_envs       80
+#define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      81
+#define PK_TIMER_FLARE_KERNEL_NDP_struc_struc     82
+#define PK_TIMER_FLARE_KERNEL_NDP_self_k_struc    83
+
+#define PK_TIMER_LINALG_Mat_Mat_Mul               90
+#define PK_TIMER_LINALG_Mat_Vec_Mul               91
+#define PK_TIMER_LINALG_DotP                      92
+#define PK_TIMER_LINALG_AssignBlock               93
+#define PK_TIMER_LINALG_QR                        94
+#define PK_TIMER_LINALG_Cholesky                  95
 
 // End for the individual timers
 

@@ -719,6 +719,8 @@ CPKMatrixD B2::compute_force_dot(
 
 		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
 
+		//CPKTrackUsage_Matrix usage( desc.single_bond_force_dervs.GetRows(), desc.single_bond_force_dervs.GetCols() );
+
 		if (n_d*n_neighbors*3 > g_iLowMemMaxLocal)
 			g_iLowMemMaxLocal = n_d*n_neighbors*3;
 
@@ -758,6 +760,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									descriptor_force_dervs( counter, tcol ) +=
 										desc.single_bond_vals( atom, n1_l ) * desc.single_bond_force_dervs( ind, n2_l ) +
 										desc.single_bond_vals( atom, n2_l ) * desc.single_bond_force_dervs( ind, n1_l );
+									//usage.Touch_Read( ind, n2_l );
+									//usage.Touch_Read( ind, n1_l );
 									n1_l++;
 									n2_l++;
 								} // descriptor
@@ -773,6 +777,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		} // atom
 
 		const CPKMatrixD force_dot = PK_MatMatMul( env_descriptors, descriptor_force_dervs );
+
+		//usage.Report();
 
 		PK_TIMER_STOP_2( FLARE_B2_compute_force_dot );
 

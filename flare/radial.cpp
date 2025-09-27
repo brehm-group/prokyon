@@ -38,19 +38,19 @@ void fourier(
 	int sin_count = 1;
 	for (int n = 0; n < N; n++) {
 		if (n == 0){
-			basis_vals[n] = 1;
-			basis_derivs[n] = 0;
+			basis_vals[ n ] = 1;
+			basis_derivs[ n ] = 0;
 		}
 		else if ((n % 2) == 1){
 			double c2 = (Pi * fourier_factor) * cos_count;
-			basis_vals[n] = cos(c2 * x);
-			basis_derivs[n] = -sin(c2 * x) * c2 * c;
+			basis_vals[ n ] = cos( c2 * x );
+			basis_derivs[ n ] = -sin( c2 * x ) * c2 * c;
 			cos_count ++;
 		}
 		else if ((n % 2) == 0){
 			double c2 = (Pi * fourier_factor) * sin_count;
-			basis_vals[n] = sin(c2 * x);
-			basis_derivs[n] = cos(c2 * x) * c2 * c;
+			basis_vals[ n ] = sin( c2 * x );
+			basis_derivs[ n ] = cos( c2 * x ) * c2 * c;
 			sin_count ++;
 		}
 	}
@@ -77,19 +77,19 @@ void fourier_quarter(
 	int sin_count = 1;
 	for (int n = 0; n < N; n++) {
 		if (n == 0){
-			basis_vals[n] = 1;
-			basis_derivs[n] = 0;
+			basis_vals[ n ] = 1;
+			basis_derivs[ n ] = 0;
 		}
 		else if ((n % 2) == 1){
 			double c2 = (Pi / 2) * cos_count;
-			basis_vals[n] = cos(c2 * x);
-			basis_derivs[n] = -sin(c2 * x) * c2 * c;
+			basis_vals[ n ] = cos( c2 * x );
+			basis_derivs[ n ] = -sin( c2 * x ) * c2 * c;
 			cos_count ++;
 		}
 		else if ((n % 2) == 0){
 			double c2 = (Pi / 2) * sin_count;
-			basis_vals[n] = sin(c2 * x);
-			basis_derivs[n] = cos(c2 * x) * c2 * c;
+			basis_vals[ n ] = sin( c2 * x );
+			basis_derivs[ n ] = cos( c2 * x ) * c2 * c;
 			sin_count ++;
 		}
 	}
@@ -102,9 +102,9 @@ void fourier_half(
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[0];
-	double r2 = radial_hyps[1];
-	double c = 1 / (r2 - r1);
+	double r1 = radial_hyps[ 0 ];
+	double r2 = radial_hyps[ 1 ];
+	double c = 1.0 / (r2 - r1);
 	double x = (r - r1) * c;
 
 	// If r is ouside the support of the radial basis set, return.
@@ -115,20 +115,20 @@ void fourier_half(
 	int cos_count = 1;
 	int sin_count = 1;
 	for (int n = 0; n < N; n++) {
-		if (n == 0){
-			basis_vals[n] = 1;
-			basis_derivs[n] = 0;
+		if (n == 0) {
+			basis_vals[ n ] = 1;
+			basis_derivs[ n ] = 0;
 		}
-		else if ((n % 2) == 1){
+		else if ((n % 2) == 1) {
 			double c2 = Pi * cos_count;
-			basis_vals[n] = cos(c2 * x);
-			basis_derivs[n] = -sin(c2 * x) * c2 * c;
+			basis_vals[ n ] = cos( c2 * x );
+			basis_derivs[ n ] = -sin( c2 * x ) * c2 * c;
 			cos_count ++;
 		}
-		else if ((n % 2) == 0){
+		else if ((n % 2) == 0) {
 			double c2 = Pi * sin_count;
-			basis_vals[n] = sin(c2 * x);
-			basis_derivs[n] = cos(c2 * x) * c2 * c;
+			basis_vals[ n ] = sin( c2 * x );
+			basis_derivs[ n ] = cos( c2 * x ) * c2 * c;
 			sin_count ++;
 		}
 	}
@@ -137,14 +137,14 @@ void fourier_half(
 
 
 void bessel(
-		std::vector<double> &basis_vals, std::vector<double> &basis_derivs,
+		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[0];
-	double r2 = radial_hyps[1];
+	double r1 = radial_hyps[ 0 ];
+	double r2 = radial_hyps[ 1 ];
 	double c = r2 - r1;
-	double c1 = sqrt(2 / c);
+	double c1 = sqrt( 2.0 / c );
 	double d = r - r1;
 
 	// If r is ouside the support of the radial basis set, return.
@@ -156,42 +156,42 @@ void bessel(
 		double c2 = Pi * (n + 1) * d;
 		double c3 = c2 / c;
 		double c4 = c * d * d;
-		basis_vals[n] = c1 * sin(c3) / d;
-		basis_derivs[n] = c1 * (c2 * cos(c3) - c * sin(c3)) / c4;
+		basis_vals[ n ] = c1 * sin( c3 ) / d;
+		basis_derivs[ n ] = c1 * (c2 * cos( c3 ) - c * sin( c3 )) / c4;
 	}
 }
 
 
 
 void chebyshev(
-		std::vector<double> &basis_vals, std::vector<double> &basis_derivs,
+		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[0];
-	double r2 = radial_hyps[1];
+	double r1 = radial_hyps[ 0 ];
+	double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
 	if ((r < r1) || (r > r2)) {
 		return;
 	}
 
-	double c = 1 / (r2 - r1);
+	double c = 1.0 / (r2 - r1);
 	double x = (r - r1) * c;
 
 	for (int n = 0; n < N; n++) {
 		if (n == 0) {
-			basis_vals[n] = 1;
-			basis_derivs[n] = 0;
+			basis_vals[ n ] = 1;
+			basis_derivs[ n ] = 0;
 		} else if (n == 1) {
-			basis_vals[n] = x;
-			basis_derivs[n] = c;
+			basis_vals[ n ] = x;
+			basis_derivs[ n ] = c;
 		}
 		// TODO: Check if using Chebyshev polynomials of the second kind improves
 		// the derivative.
 		else {
-			basis_vals[n] = 2 * x * basis_vals[n - 1] - basis_vals[n - 2];
-			basis_derivs[n] = 2 * basis_vals[n - 1] * c + 2 * x * basis_derivs[n - 1] - basis_derivs[n - 2];
+			basis_vals[ n ] = 2.0 * x * basis_vals[ n - 1 ] - basis_vals[ n - 2 ];
+			basis_derivs[ n ] = 2.0 * basis_vals[ n - 1 ] * c + 2.0 * x * basis_derivs[ n - 1 ] - basis_derivs[ n - 2 ];
 		}
 	}
 }
@@ -199,44 +199,44 @@ void chebyshev(
 
 
 void positive_chebyshev(
-		std::vector<double> &basis_vals, std::vector<double> &basis_derivs,
+		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[0];
-	double r2 = radial_hyps[1];
+	double r1 = radial_hyps[ 0 ];
+	double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
 	if ((r < r1) || (r > r2)) {
 		return;
 	}
 
-	std::vector<double> cheby_vals = std::vector<double>(N, 0);
-	std::vector<double> cheby_derivs = std::vector<double>(N, 0);
+	std::vector<double> cheby_vals = std::vector<double>( N, 0 );
+	std::vector<double> cheby_derivs = std::vector<double>( N, 0 );
 
-	double c = 1 / (r2 - r1);
+	double c = 1.0 / (r2 - r1);
 	double x = (r - r1) * c;
-	double half = 1. / 2.;
+	double half = 1. / 2.0;
 
 	for (int n = 0; n < N; n++) {
 		if (n == 0) {
-			cheby_vals[n] = 1;
-			cheby_derivs[n] = 0;
+			cheby_vals[ n ] = 1.0;
+			cheby_derivs[ n ] = 0;
 
-			basis_vals[n] = 1;
-			basis_derivs[n] = 0;
+			basis_vals[ n ] = 1.0;
+			basis_derivs[ n ] = 0;
 		} else if (n == 1) {
-			cheby_vals[n] = x;
-			cheby_derivs[n] = c;
+			cheby_vals[ n ] = x;
+			cheby_derivs[ n ] = c;
 
-			basis_vals[n] = half * (1 - x);
-			basis_derivs[n] = -half * c;
+			basis_vals[ n ] = half * (1.0 - x);
+			basis_derivs[ n ] = -half * c;
 		} else {
-			cheby_vals[n] = 2 * x * basis_vals[n - 1] - basis_vals[n - 2];
-			cheby_derivs[n] = 2 * basis_vals[n - 1] * c + 2 * x * basis_derivs[n - 1] - basis_derivs[n - 2];
+			cheby_vals[ n ] = 2.0 * x * basis_vals[ n - 1 ] - basis_vals[ n - 2 ];
+			cheby_derivs[ n ] = 2.0 * basis_vals[ n - 1 ] * c + 2.0 * x * basis_derivs[ n - 1 ] - basis_derivs[ n - 2 ];
 
-			basis_vals[n] = half * (1 - cheby_vals[n]);
-			basis_derivs[n] = -half * cheby_derivs[n];
+			basis_vals[ n ] = half * (1.0 - cheby_vals[ n ]);
+			basis_derivs[ n ] = -half * cheby_derivs[ n ];
 		}
 	}
 }
@@ -244,49 +244,49 @@ void positive_chebyshev(
 
 
 void weighted_chebyshev(
-		std::vector<double> &basis_vals, std::vector<double> &basis_derivs,
+		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[0];
-	double r2 = radial_hyps[1];
-	double lambda = radial_hyps[2];
+	double r1 = radial_hyps[ 0 ];
+	double r2 = radial_hyps[ 1 ];
+	double lambda = radial_hyps[ 2 ];
 
 	// If r is ouside the support of the radial basis set, return.
 	if ((r < r1) || (r > r2)) {
 		return;
 	}
 
-	double c = 1 / (r2 - r1);
+	double c = 1.0 / (r2 - r1);
 	double x = (r - r1) * c;
-	double exp_const = exp(-lambda * (x - 1));
-	double lambda_const = exp(lambda) - 1;
-	double x_weighted = 1 - 2 * (exp_const - 1) / lambda_const;
-	double dx_dr = 2 * c * lambda * exp_const / lambda_const;
+	double exp_const = exp( -lambda * (x - 1.0) );
+	double lambda_const = exp( lambda ) - 1.0;
+	double x_weighted = 1.0 - 2.0 * (exp_const - 1.0) / lambda_const;
+	double dx_dr = 2.0 * c * lambda * exp_const / lambda_const;
 	//double half = 1. / 2.;
 
-	std::vector<double> cheby_vals = std::vector<double>(N, 0);
-	std::vector<double> cheby_derivs = std::vector<double>(N, 0);
+	std::vector<double> cheby_vals = std::vector<double>( N, 0 );
+	std::vector<double> cheby_derivs = std::vector<double>( N, 0 );
 
 	for (int n = 0; n < N; n++) {
 		if (n == 0) {
-			cheby_vals[n] = 1;
-			cheby_derivs[n] = 0;
+			cheby_vals[ n ] = 1.0;
+			cheby_derivs[ n ] = 0;
 
-			basis_vals[n] = 1;
-			basis_derivs[n] = 0;
+			basis_vals[ n ] = 1.0;
+			basis_derivs[ n ] = 0;
 		} else if (n == 1) {
-			cheby_vals[n] = x_weighted;
-			cheby_derivs[n] = 1;
+			cheby_vals[ n ] = x_weighted;
+			cheby_derivs[ n ] = 1.0;
 
-			basis_vals[n] = cheby_vals[n];
-			basis_derivs[n] = cheby_derivs[n] * dx_dr;
+			basis_vals[ n ] = cheby_vals[ n ];
+			basis_derivs[ n ] = cheby_derivs[ n ] * dx_dr;
 		} else {
-			cheby_vals[n] = 2 * x_weighted * cheby_vals[n - 1] - cheby_vals[n - 2];
-			cheby_derivs[n] = 2 * cheby_vals[n - 1] + 2 * x_weighted * cheby_derivs[n - 1] - cheby_derivs[n - 2];
+			cheby_vals[ n ] = 2.0 * x_weighted * cheby_vals[ n - 1 ] - cheby_vals[ n - 2 ];
+			cheby_derivs[ n ] = 2.0 * cheby_vals[ n - 1 ] + 2 * x_weighted * cheby_derivs[ n - 1 ] - cheby_derivs[ n - 2 ];
 
-			basis_vals[n] = cheby_vals[n];
-			basis_derivs[n] = cheby_derivs[n] * dx_dr;
+			basis_vals[ n ] = cheby_vals[ n ];
+			basis_derivs[ n ] = cheby_derivs[ n ] * dx_dr;
 		}
 	}
 }

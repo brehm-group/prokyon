@@ -582,7 +582,8 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 		for (int j = 0; j < n_strucs; j++) {
 
 			const int n_atoms = training_structures[ j ]->noa;
-			const CPKMatrixD envs_struc_kernels = kernels[ i ]->envs_struc( cluster_descriptors[ i ], training_structures[ j ]->descriptors[ i ], kernels[ i ]->kernel_hyperparameters);
+			const CPKMatrixD envs_struc_kernels = kernels[ i ]->envs_struc( cluster_descriptors[ i ],
+				training_structures[ j ]->descriptors[ i ], kernels[ i ]->kernel_hyperparameters );
 
 			int n1 = 0; // Sparse descriptor count
 			int n2 = 0; // Cluster descriptor count
@@ -669,7 +670,7 @@ void SparseGP::add_training_structure(
 	// Update noise.
 	noise_vector.ConservativeResize( n_labels + n_struc_labels );
 	noise_vector.AssignSegment( CPKVectorD::Constant( n_energy, 1.0 / (energy_noise * energy_noise * rel_e_noise * rel_e_noise) ), n_energy, 0, n_labels );
-	noise_vector.AssignSegment( CPKVectorD::Constant( n_force, 1.0 / (force_noise * force_noise * rel_f_noise * rel_f_noise) ), n_force, 0, n_labels + n_energy );
+	noise_vector.AssignSegment( CPKVectorD::Constant( n_force,  1.0 / (force_noise  * force_noise * rel_f_noise * rel_f_noise) ),  n_force, 0, n_labels + n_energy );
 	noise_vector.AssignSegment( CPKVectorD::Constant( n_stress, 1.0 / (stress_noise * stress_noise * rel_s_noise * rel_s_noise) ), n_stress, 0, n_labels + n_energy + n_force );
 
 	// Save "1" vector for energy, force and stress noise, for likelihood gradient calculation
@@ -682,7 +683,7 @@ void SparseGP::add_training_structure(
 	s_noise_one.AssignSegment( CPKVectorD::Zero( n_struc_labels ), n_struc_labels, 0, n_labels );
 
 	e_noise_one.AssignSegment( CPKVectorD::Constant( n_energy, 1.0 / (rel_e_noise * rel_e_noise) ), n_energy, 0, n_labels );
-	f_noise_one.AssignSegment( CPKVectorD::Constant( n_force, 1.0 / (rel_f_noise * rel_f_noise) ), n_force, 0, n_labels + n_energy );
+	f_noise_one.AssignSegment( CPKVectorD::Constant( n_force,  1.0 / (rel_f_noise * rel_f_noise) ), n_force,  0, n_labels + n_energy );
 	s_noise_one.AssignSegment( CPKVectorD::Constant( n_stress, 1.0 / (rel_s_noise * rel_s_noise) ), n_stress, 0, n_labels + n_energy + n_force );
 
 	inv_e_noise_one.ConservativeResize( n_labels + n_struc_labels );
@@ -694,7 +695,7 @@ void SparseGP::add_training_structure(
 	inv_s_noise_one.AssignSegment( CPKVectorD::Zero( n_struc_labels ), n_struc_labels, 0, n_labels );
 
 	inv_e_noise_one.AssignSegment( CPKVectorD::Constant( n_energy, rel_e_noise * rel_e_noise ), n_energy, 0, n_labels );
-	inv_f_noise_one.AssignSegment( CPKVectorD::Constant( n_force, rel_f_noise * rel_f_noise ), n_force, 0, n_labels + n_energy );
+	inv_f_noise_one.AssignSegment( CPKVectorD::Constant( n_force,  rel_f_noise * rel_f_noise ), n_force,  0, n_labels + n_energy );
 	inv_s_noise_one.AssignSegment( CPKVectorD::Constant( n_stress, rel_s_noise * rel_s_noise ), n_stress, 0, n_labels + n_energy + n_force );
 
 	// Update Kuf kernels.
@@ -703,7 +704,8 @@ void SparseGP::add_training_structure(
 	for (int i = 0; i < n_kernels; i++) {
 
 		const int n_sparse = sparse_descriptors[i].n_clusters;
-		envs_struc_kernels = kernels[ i ]->envs_struc( sparse_descriptors[ i ], structure.descriptors[ i ], kernels[ i ]->kernel_hyperparameters );
+		envs_struc_kernels = kernels[ i ]->envs_struc( sparse_descriptors[ i ], structure.descriptors[ i ],
+			kernels[ i ]->kernel_hyperparameters );
 
 		Kuf_kernels[ i ].ConservativeResize( n_sparse, n_labels + n_struc_labels );
 		Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_labels );
@@ -711,7 +713,8 @@ void SparseGP::add_training_structure(
 
 		// Only add forces from `atoms`
 		for (int a = 0; a < (int)atoms.size(); a++)
-			Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atoms[ a ] * 3, 0, n_labels + n_energy + a * 3 ); // if n_energy=0, we can not use n_energy but 1
+			Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3,
+				0, 1 + atoms[ a ] * 3, 0, n_labels + n_energy + a * 3 ); // if n_energy=0, we can not use n_energy but 1
 	}
 
 	// Update label count.
@@ -1043,8 +1046,8 @@ void SparseGP::compute_likelihood_stable() {
 
 	complexity_penalty = (1.0 / 2.0) * (noise_det + Kuu_inv_det + sigma_inv_det);
 
-	pkprintf( "like comp data %f %f\n", complexity_penalty, data_fit );
-	pkprintf( "noise_det Kuu_inv_det sigma_inv_det %f %f %f\n", noise_det, Kuu_inv_det, sigma_inv_det );
+	//pkprintf( "like comp data %f %f\n", complexity_penalty, data_fit );
+	//pkprintf( "noise_det Kuu_inv_det sigma_inv_det %f %f %f\n", noise_det, Kuu_inv_det, sigma_inv_det );
 
 	log_marginal_likelihood = complexity_penalty + data_fit + constant_term;
 
@@ -1486,8 +1489,8 @@ void SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 	// Reset Kuu and Kuf matrices.
 	int n_hyps, hyp_index = 0;
 	std::vector<double> new_hyps;
-
 	std::vector<CPKMatrixD> Kuu_grad, Kuf_grad;
+
 
 	for (int i = 0; i < n_kernels; i++) {
 

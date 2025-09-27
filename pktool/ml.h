@@ -189,6 +189,8 @@ public:
 
 	void ExportClusters( const CSnapshot *snap, const char *s );
 
+	void Optimize_Hyperparameters();
+
 
 	SparseGP *m_pSGPModel;
 	//Structure *m_pCurrentStruct;
