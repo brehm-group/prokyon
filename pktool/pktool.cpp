@@ -121,6 +121,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -nstride <integer>    Use every n-th frame from the input trajectory (default: 1 = all)\n" );
 	pkprintf( "  -test <integer>       How many frames to use for validation (default: 10)\n" );
 	pkprintf( "  -shuffle <integer>    Randomly shuffle the input frames (1 or 0, default: 0 = no)\n" );
+	pkprintf( "  -energy <integer>     Train and predict also total energy (1 or 0, default: 1 = yes)\n" );
 	pkprintf( "  -mode <integer>       Operating mode (1=old, 2=testotf, 3=rehearsal; default is 1)\n" );
 	pkprintf( "  -restart <string>     Reads the specified restart file for already learned environments\n" );
 	pkprintf( "  -noise_e <real>       Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
@@ -137,7 +138,7 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -descriptor <string>  Add a new descriptor set. Available: { b1, b2, b2_simple, b3 }\n" );
+	pkprintf( "  -descriptor <string>  Add a new descriptor set. Available: { b1, b2, b2_simple, b2_norm, b3, 2body, 3body, 3body_w, 4body }\n" );
 	pkprintf( "  -nbas_rad <integer>   Number of radial basis functions to use (default: 12)\n" );
 	pkprintf( "  -nbas_ang <integer>   Specify the L_max for the angular basis (default: 3)\n" );
 	pkprintf( "  -cutoff <real>        Specify the cutoff radius in Angstrom (default: 3.7)\n" );
@@ -187,6 +188,7 @@ int main( int argc, char *argv[] ) {
 	double t0;
 	int mode = 1;
 	bool shuffle = false;
+	bool energy = true;
 	double otf_thresh1 = 0.05, otf_thresh2 = 0.01;
 	std::string restart;
 	std::string postrj, frctrj;
@@ -512,6 +514,16 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
+		if (strcmp( argv[z], "-energy" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			energy = (atoi( argv[z+1] ) != 0);
+			z += 2;
+			continue;
+		}
+
 		if (strcmp( argv[z], "-otf_thresh1" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
@@ -591,11 +603,28 @@ int main( int argc, char *argv[] ) {
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
+			} else if (strcmp_nocase( argv[z+1], "B2_NORM" ) == 0) {
+				descriptorlist.back().first = FLARE_DESCRIPTOR_B2_NORM;
+				descriptorlist.back().second.push_back( cutoff );
+				descriptorlist.back().second.push_back( nbas_rad );
+				descriptorlist.back().second.push_back( nbas_ang );
 			} else if (strcmp_nocase( argv[z+1], "B3" ) == 0) {
 				descriptorlist.back().first = FLARE_DESCRIPTOR_B3;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
+			} else if (strcmp_nocase( argv[z+1], "2BODY" ) == 0) {
+				descriptorlist.back().first = FLARE_DESCRIPTOR_TWOBODY;
+				descriptorlist.back().second.push_back( cutoff );
+			} else if (strcmp_nocase( argv[z+1], "3BODY" ) == 0) {
+				descriptorlist.back().first = FLARE_DESCRIPTOR_THREEBODY;
+				descriptorlist.back().second.push_back( cutoff );
+			} else if (strcmp_nocase( argv[z+1], "3BODY_W" ) == 0) {
+				descriptorlist.back().first = FLARE_DESCRIPTOR_THREEBODY_WIDE;
+				descriptorlist.back().second.push_back( cutoff );
+			} else if (strcmp_nocase( argv[z+1], "4BODY" ) == 0) {
+				descriptorlist.back().first = FLARE_DESCRIPTOR_FOURBODY;
+				descriptorlist.back().second.push_back( cutoff );
 			} else {
 				pkprintf_err( "Error: Invalid descriptor name \"%s\".\n\n", argv[z+1] );
 				return -1;
@@ -650,6 +679,9 @@ int main( int argc, char *argv[] ) {
 	if (cell <= 0)
 		pkprintf_err( PK_COL_PINK, "Warning: You did not specify a cell vector, assuming non-periodic system.\n\n" );
 
+	//if (!energy)
+	//	noise_e = 0;
+
 
 	pkprintf( PK_COL_WHITE, "  ---------------------------------------------------\n" );
 	pkprintf( PK_COL_WHITE, "  Parameter overview:\n" );
@@ -665,6 +697,7 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Stride:                 %d\n", nstride );
 	pkprintf( "  Validation frames:      %d\n", TEST );
 	pkprintf( "  Random shuffle:         %d\n", shuffle?1:0 );
+	pkprintf( "  Train energy:           %d\n", energy?1:0 );
 	pkprintf( "  Mode:                   %d\n", mode );
 	pkprintf( "  Restart:                %s\n", (restart.length()!=0)?restart.c_str():"OFF" );
 #if defined(PK_USE_OMP) && defined(_OPENMP)
@@ -717,13 +750,24 @@ int main( int argc, char *argv[] ) {
 				pkprintf( "B2" );
 			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B2_SIMPLE)
 				pkprintf( "B2_SIMPLE" );
+			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B2_NORM)
+				pkprintf( "B2_NORM" );
 			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B3)
 				pkprintf( "B3" );
+			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_TWOBODY)
+				pkprintf( "2BODY" );
+			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_THREEBODY)
+				pkprintf( "3BODY" );
+			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_THREEBODY)
+				pkprintf( "3BODY_W" );
+			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_FOURBODY)
+				pkprintf( "4BODY" );
 			pkprintf( "\n" );
 
 			pkprintf( "    Cutoff radius:        %f Angstrom\n", descriptorlist[ z ].second[ 0 ] );
-			pkprintf( "    Radial basis fncts:   %.0f\n", descriptorlist[ z ].second[ 1 ] );
-			if (descriptorlist[z].second.size() >= 3)
+			if (descriptorlist[ z ].second.size() >= 2)
+				pkprintf( "    Radial basis fncts:   %.0f\n", descriptorlist[ z ].second[ 1 ] );
+			if (descriptorlist[ z ].second.size() >= 3)
 				pkprintf( "    Angular L_max:        %.0f\n", descriptorlist[ z ].second[ 2 ] );
 			pkprintf( "\n" );
 		}
@@ -790,7 +834,7 @@ int main( int argc, char *argv[] ) {
 	sys->ReadTrajectory(
 		postrj.c_str(),
 		frctrj.c_str(),
-		true,    // Energy
+		energy,   // Energy
 		0,        // Start
 		nsteps,   // Steps
 		nstride   // Stride
@@ -830,6 +874,8 @@ int main( int argc, char *argv[] ) {
 
 	ml = new CMLModel( sys );
 
+	ml->m_bEnergy = energy;
+
 	ml->SetNoise(
 		noise_e * sys->m_iNOA, // Energy noise (in kJ/mol, so about 5 meV/atom)
 		noise_f,               // Force noise (in kJ/mol/A, so about 5 meV/A)
@@ -858,8 +904,18 @@ int main( int argc, char *argv[] ) {
 				ml->AddDescriptor_B2( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
 			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_SIMPLE)
 				ml->AddDescriptor_B2_Simple( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_NORM)
+				ml->AddDescriptor_B2_Norm( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
 			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B3)
 				ml->AddDescriptor_B3( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_TWOBODY)
+				ml->AddDescriptor_TwoBody( descriptorlist[ z ].second[ 0 ] );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_THREEBODY)
+				ml->AddDescriptor_ThreeBody( descriptorlist[ z ].second[ 0 ] );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_THREEBODY_WIDE)
+				ml->AddDescriptor_ThreeBody_Wide( descriptorlist[ z ].second[ 0 ] );
+			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_FOURBODY)
+				ml->AddDescriptor_FourBody( descriptorlist[ z ].second[ 0 ] );
 			else
 				PKABORT;
 		}
@@ -1256,8 +1312,7 @@ int main( int argc, char *argv[] ) {
 		}
 
 		//pkprintf( "\nLoop done. Hyperparameter optimization...\n\n" );
-
-		//ml->Optimize_Hyperparameters();
+		//ml->Optimize_Hyperparameters( training[ 0 ] );
 
 	/**************************************************************************************************************************/
 	} else {

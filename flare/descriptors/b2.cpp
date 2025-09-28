@@ -45,7 +45,7 @@ B2::B2(
 	set_cutoff( cutoff_function, this->cutoff_pointer );
 
 	// Create cutoff matrix.
-	const int n_species = descriptor_settings[ 0] ;
+	const int n_species = descriptor_settings[ 0 ];
 	const double cutoff_val = radial_hyps[ 1 ];
 	cutoffs = CPKMatrixD::Constant( n_species, n_species, cutoff_val );
 }

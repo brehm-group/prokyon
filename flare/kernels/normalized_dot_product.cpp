@@ -312,8 +312,8 @@ CPKMatrixD NormalizedDotProduct::struc_struc( const DescriptorValues & struc1, c
 	assert(n_descriptors_1 == n_descriptors_2);
 
 	#ifdef PK_FLARE_STRESS
-		double vol_inv_1 = 1 / struc1.volume;
-		double vol_inv_2 = 1 / struc2.volume;
+		double vol_inv_1 = 1.0 / struc1.volume;
+		double vol_inv_2 = 1.0 / struc2.volume;
 		std::vector<int> stress_inds{0, 3, 5};
 	#endif
 

@@ -797,7 +797,7 @@ void QR_back_solve( double **mat, double *rhs, int rows, int cols, double *sol, 
 
 	/* Find the first non-zero row from the bottom and start solving from here. */
 	for (i = rows - 1; i >= 0; i--)
-		if (fabs(mat[i][p[cols - 1]]) > 1e-7) {
+		if (fabs(mat[i][p[cols - 1]]) > 1.0e-7) {
 			bottom = i;
 			break;
 		}
@@ -810,7 +810,7 @@ void QR_back_solve( double **mat, double *rhs, int rows, int cols, double *sol, 
 			if (j > i)
 				sum += sol[p[j]]*mat[i][p[j]];
 
-		if (mat[i][p[i]] > 1e-7)
+		if (mat[i][p[i]] > 1.0e-7)
 			sol[p[i]] = (rhs[i] - sum)/mat[i][p[i]];
 		else
 			sol[p[i]] = 0.0;
@@ -959,7 +959,7 @@ int QR_get_next_col( double **mat, int rows, int cols, int row_pos, int *p ) {
 	}
 
 	// Find the maximum location.
-	max = 1e-7;
+	max = 1.0e-7;
 	for (i = 0; i < cols; i++)
 		if (col_norms[i] > max) {
 			max = col_norms[i];

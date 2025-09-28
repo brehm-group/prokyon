@@ -160,8 +160,15 @@ void CPKVectorD_Eigen_NI::SetID( int id ) {
 
 void CPKVectorD_Eigen_NI::Resize( int n ) {
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
-	*(Eigen::VectorXd*)m_pVector = Eigen::VectorXd( n );
+	//*(Eigen::VectorXd*)m_pVector = Eigen::VectorXd( n );
+	((Eigen::VectorXd*)m_pVector)->resize( n );
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
+}
+
+
+void CPKVectorD_Eigen_NI::Clear() {
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
+	((Eigen::VectorXd*)m_pVector)->resize( 0 );
 }
 
 
@@ -533,6 +540,11 @@ void CPKMatrixD_Eigen_NI::AssignBlock_Scale( const CPKMatrixD_Eigen_NI & src, do
 
 void CPKMatrixD_Eigen_NI::AssignRow( const CPKMatrixD_Eigen_NI & src, int src_r, int dst_r ) {
 	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ) = ((Eigen::MatrixXd*)src.m_pMatrix)->row( src_r );
+}
+
+
+void CPKMatrixD_Eigen_NI::AssignRow_Scale( const CPKMatrixD_Eigen_NI & src, double scale, int src_r, int dst_r ) {
+	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ) = scale * ((Eigen::MatrixXd*)src.m_pMatrix)->row( src_r );
 }
 
 

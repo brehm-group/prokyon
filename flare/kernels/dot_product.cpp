@@ -159,8 +159,8 @@ CPKMatrixD DotProduct::envs_struc( const ClusterDescriptor & envs, const Descrip
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs.n_clusters, 1 + struc.n_atoms * 3 + 6);
 	int n_types = envs.n_types;
-	double vol_inv = 1 / struc.volume;
-	double empty_thresh = 1e-8;
+	double vol_inv = 1.0 / struc.volume;
+	double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types; s++) {
 
@@ -263,10 +263,10 @@ CPKMatrixD DotProduct::struc_struc( const DescriptorValues & struc1, const Descr
 	int n_descriptors_2 = struc2.n_descriptors;
 	assert(n_descriptors_1 == n_descriptors_2);
 
-	double vol_inv_1 = 1 / struc1.volume;
-	double vol_inv_2 = 1 / struc2.volume;
+	double vol_inv_1 = 1.0 / struc1.volume;
+	double vol_inv_2 = 1.0 / struc2.volume;
 
-	double empty_thresh = 1e-8;
+	double empty_thresh = 1.0e-8;
 	std::vector<int> stress_inds{0, 3, 5};
 
 	for (int s = 0; s < n_types_1; s++) {
@@ -472,9 +472,9 @@ CPKVectorD DotProduct::self_kernel_struc( const DescriptorValues & struc, const 
 	CPKVectorD kernel_vector = CPKVectorD::Zero(n_elements);
 
 	int n_types = struc.n_types;
-	double vol_inv = 1 / struc.volume;
+	double vol_inv = 1.0 / struc.volume;
 	double vol_inv_sq = vol_inv * vol_inv;
-	double empty_thresh = 1e-8;
+	double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types; s++) {
 
@@ -682,7 +682,7 @@ CPKMatrixD DotProduct::compute_map_coeff_pow1( const SparseGP & gp_model, int ke
 	int n_species = gp_model.sparse_descriptors[kernel_index].n_types;
 	//int n_sparse = gp_model.sparse_descriptors[kernel_index].n_clusters;
 	CPKMatrixD mapping_coeffs = CPKMatrixD::Zero(n_species, beta_size);
-	double empty_thresh = 1e-8;
+	double empty_thresh = 1.0e-8;
 
 	// Get alpha index.
 	int alpha_ind = 0;
@@ -730,7 +730,7 @@ CPKMatrixD DotProduct::compute_map_coeff_pow2( const SparseGP &gp_model, int ker
 	int n_species = gp_model.sparse_descriptors[kernel_index].n_types;
 	//int n_sparse = gp_model.sparse_descriptors[kernel_index].n_clusters;
 	CPKMatrixD mapping_coeffs = CPKMatrixD::Zero(n_species, beta_size);
-	double empty_thresh = 1e-8;
+	double empty_thresh = 1.0e-8;
 
 	// Get alpha index.
 	int alpha_ind = 0;
@@ -795,7 +795,7 @@ CPKMatrixD DotProduct::compute_varmap_coefficients( const SparseGP & gp_model, i
 		PKABORT;
 	}
 
-	//double empty_thresh = 1e-8;
+	//double empty_thresh = 1.0e-8;
 
 	// Initialize beta vector.
 	int p_size = gp_model.sparse_descriptors[kernel_index].n_descriptors;

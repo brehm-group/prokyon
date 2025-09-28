@@ -84,6 +84,8 @@ public:
 
 	void Resize( int n );
 
+	void Clear();
+
 	double & operator () ( int n );
 
 	double operator () ( int n ) const;
@@ -223,6 +225,8 @@ public:
 	void AssignBlock_Scale( const CPKMatrixD_Eigen_NI & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
 
 	void AssignRow( const CPKMatrixD_Eigen_NI & src, int src_r, int dst_r );
+
+	void AssignRow_Scale( const CPKMatrixD_Eigen_NI & src, double scale, int src_r, int dst_r );
 
 	void AssignColumn( const CPKVectorD_Eigen_NI & src, int dst_c );
 

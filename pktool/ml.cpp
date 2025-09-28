@@ -53,7 +53,12 @@ const char *GetSourceVersion_ml() {
 #include "../flare/descriptors/b1.h"
 #include "../flare/descriptors/b2.h"
 #include "../flare/descriptors/b2_simple.h"
+#include "../flare/descriptors/b2_norm.h"
 #include "../flare/descriptors/b3.h"
+#include "../flare/descriptors/two_body.h"
+#include "../flare/descriptors/three_body.h"
+#include "../flare/descriptors/three_body_wide.h"
+#include "../flare/descriptors/four_body.h"
 #include "../flare/kernels/normalized_dot_product.h"
 #include "../flare/sparse_gp.h"
 
@@ -213,11 +218,11 @@ void CSnapshot::CalcForceDeviation( double & mae, double & rmse, double & max ) 
 	max = 0;
 
 	for (z=0;z<m_pSystem->m_iNOA*3;z++) {
-		tf = m_vaMLForces[z/3][z%3] - m_vaDFTForces[z/3][z%3];
+		tf = m_vaMLForces[ z/3 ][ z%3 ] - m_vaDFTForces[ z/3 ][ z%3 ];
 		mae += fabs( tf );
 		rmse += tf * tf;
-		if (fabs(tf) > max)
-			max = fabs(tf);
+		if (fabs( tf ) > max)
+			max = fabs( tf );
 	}
 
 	mae /= (double)(m_pSystem->m_iNOA*3);
@@ -615,7 +620,7 @@ static int PeriodicImage1D( double val, double mi, double ma ) {
 
 
 
-CPKVector3 CSystem::WrapVector( CPKVector3 v ) {
+CPKVector3 CSystem::WrapVector( CPKVector3 v ) const {
 
 	if (m_bPeriodic) {
 
@@ -723,6 +728,33 @@ void CMLModel::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
 
 
 
+void CMLModel::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_oaDescriptors.push_back( new B2_Norm(
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
+}
+
+
+
 void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
@@ -745,6 +777,74 @@ void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
+	) );
+}
+
+
+
+void CMLModel::AddDescriptor_TwoBody( double cutoff ) {
+
+	std::vector<double> cutoff_hyps;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	m_oaDescriptors.push_back( new TwoBody(
+		cutoff,
+		m_pSystem->m_iNSpecies,
+		"quadratic", // Cutoff function
+		cutoff_hyps
+	) );
+}
+
+
+
+void CMLModel::AddDescriptor_ThreeBody( double cutoff ) {
+
+	std::vector<double> cutoff_hyps;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	m_oaDescriptors.push_back( new ThreeBody(
+		cutoff,
+		m_pSystem->m_iNSpecies,
+		"quadratic", // Cutoff function
+		cutoff_hyps
+	) );
+}
+
+
+
+void CMLModel::AddDescriptor_ThreeBody_Wide( double cutoff ) {
+
+	std::vector<double> cutoff_hyps;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	m_oaDescriptors.push_back( new ThreeBodyWide(
+		cutoff,
+		m_pSystem->m_iNSpecies,
+		"quadratic", // Cutoff function
+		cutoff_hyps
+	) );
+}
+
+
+
+void CMLModel::AddDescriptor_FourBody( double cutoff ) {
+
+	std::vector<double> cutoff_hyps;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	m_oaDescriptors.push_back( new FourBody(
+		cutoff,
+		m_pSystem->m_iNSpecies,
+		"quadratic", // Cutoff function
+		cutoff_hyps
 	) );
 }
 
@@ -985,10 +1085,11 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 	for (z=0;z<3*m_pSystem->m_iNOA;z++)
 		str->forces(z) = snap->m_vaDFTForces[ z/3 ][ z%3 ];
 
-	if (snap->m_bHaveEnergy) {
+	if (m_bEnergy && snap->m_bHaveEnergy) {
 		str->energy.Resize( 1 );
 		str->energy( 0 ) = snap->m_fDFTEnergy;
-	}
+	} else
+		str->energy.Clear();
 
 	m_oaTrainingStructures.push_back( snap );
 
@@ -1093,7 +1194,8 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 		snap->m_vaMLForces.resize( m_pSystem->m_iNOA );
 
-		snap->m_fMLEnergy = str->mean_efs( 0 );
+		if (m_bEnergy)
+			snap->m_fMLEnergy = str->mean_efs( 0 );
 
 		for (z=0;z<m_pSystem->m_iNOA;z++) {
 			snap->m_vaMLForces[ z ][ 0 ] = str->mean_efs( z*3+1 );
@@ -1428,9 +1530,10 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 
 
-void CMLModel::Optimize_Hyperparameters() {
+void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 
-	int z;
+	int z, z2;
+
 
 	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Optimization >>>>>>\n\n" );
 
@@ -1454,27 +1557,72 @@ void CMLModel::Optimize_Hyperparameters() {
 
 	std::vector<double> local_hyps = m_pSGPModel->hyperparameters;
 
-	local_hyps[ 0 ] = 2.7;
-	local_hyps[ 1 ] = 220.0;
-	local_hyps[ 2 ] = 4.0;
-
-	m_pSGPModel->set_hyperparameters( local_hyps );
 
 	/*************************************************************/
 
-	pkprintf( "\nNew values:\n" );
-	for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
-		pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->hyperparameters[ z ] );
+	//local_hyps[ 0 ] = 2.7;
+	//local_hyps[ 1 ] = 220.0;
+	//local_hyps[ 2 ] = 4.0;
 
-	m_pSGPModel->compute_likelihood_gradient_stable( false );
+	pkprintf( "-------------------------------------------------------------------------\n" );
 
-	pkprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
+	const int steps = 20;
+	const double fn_min = 0.1;
+	const double fn_max = 10.0;
+	double factor = pow( fn_max / fn_min, 1.0 / (steps-1) );
+	double fn = fn_min;
+	double mae, rmse, max;
 
-	pkprintf( "\n" );
+	for (z=0;z<steps;z++) {
 
-	pkprintf( "Gradient:\n" );
-	for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
-		pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );
+		local_hyps[ 2 ] = fn;
+
+		m_pSGPModel->set_hyperparameters( local_hyps );
+
+		//pkprintf( "\nNew values:\n" );
+		//for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
+		//	pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->hyperparameters[ z ] );
+
+		//pkprintf( "A\n" );
+
+		if (snap != NULL) {
+
+			m_pSGPModel->predict_multiple( *(Structure*)snap->m_pStructure, true, false, false );
+
+			snap->m_vaMLForces.resize( m_pSystem->m_iNOA );
+
+			for (z2=0;z2<m_pSystem->m_iNOA;z2++) {
+				snap->m_vaMLForces[ z2 ][ 0 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+1 );
+				snap->m_vaMLForces[ z2 ][ 1 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+2 );
+				snap->m_vaMLForces[ z2 ][ 2 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+3 );
+			}
+
+			//pkprintf( "B\n" );
+
+			snap->CalcForceDeviation( mae, rmse, max );
+		}
+
+		//pkprintf( "C\n" );
+
+		m_pSGPModel->compute_likelihood_gradient_stable( false );
+
+	/*	pkprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
+
+		pkprintf( "\n" );
+
+		pkprintf( "Gradient:\n" );
+		for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
+			pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );*/
+
+		pkprintf( "%10.6f  %20.6f  %20.6f", fn, m_pSGPModel->log_marginal_likelihood, m_pSGPModel->likelihood_gradient( 2 ) );
+
+		if (snap != NULL)
+			pkprintf( "  %9.3f  %9.3f  %9.3f", mae, rmse, max );
+
+		pkprintf( "\n" );
+
+		fn *= factor;
+	}
 
 	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Optimization <<<<<<\n\n\n" );
 }

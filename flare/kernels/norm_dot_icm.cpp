@@ -74,7 +74,7 @@ CPKMatrixD NormalizedDotProduct_ICM::envs_envs( const ClusterDescriptor & envs1,
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
 	int n_types = n_types_1;
-	double empty_thresh = 1e-8;
+	double empty_thresh = 1.0e-8;
 
 	for (int s1 = 0; s1 < n_types; s1++) {
 
@@ -200,8 +200,8 @@ std::vector<CPKMatrixD> NormalizedDotProduct_ICM::envs_struc_grad( const Cluster
 		icm_mats.push_back(init_mat);
 
 	int n_types = envs.n_types;
-	double vol_inv = 1 / struc.volume;
-	double empty_thresh = 1e-8;
+	double vol_inv = 1.0 / struc.volume;
+	double empty_thresh = 1.0e-8;
 
 	for (int s1 = 0; s1 < n_types; s1++) {
 
@@ -324,8 +324,8 @@ CPKMatrixD NormalizedDotProduct_ICM::envs_struc( const ClusterDescriptor & envs,
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs.n_clusters, 1 + struc.n_atoms * 3 + 6);
 	int n_types = envs.n_types;
-	double vol_inv = 1 / struc.volume;
-	double empty_thresh = 1e-8;
+	double vol_inv = 1.0 / struc.volume;
+	double empty_thresh = 1.0e-8;
 
 	for (int s1 = 0; s1 < n_types; s1++) {
 
@@ -432,10 +432,10 @@ CPKMatrixD NormalizedDotProduct_ICM::struc_struc( const DescriptorValues & struc
 	int n_descriptors_2 = struc2.n_descriptors;
 	assert(n_descriptors_1 == n_descriptors_2);
 
-	double vol_inv_1 = 1 / struc1.volume;
-	double vol_inv_2 = 1 / struc2.volume;
+	double vol_inv_1 = 1.0 / struc1.volume;
+	double vol_inv_2 = 1.0 / struc2.volume;
 
-	double empty_thresh = 1e-8;
+	double empty_thresh = 1.0e-8;
 	std::vector<int> stress_inds{0, 3, 5};
 
 	for (int s1 = 0; s1 < n_types_1; s1++) {

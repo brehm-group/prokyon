@@ -37,17 +37,17 @@ void fourier(
 	int cos_count = 1;
 	int sin_count = 1;
 	for (int n = 0; n < N; n++) {
-		if (n == 0){
+		if (n == 0) {
 			basis_vals[ n ] = 1;
 			basis_derivs[ n ] = 0;
 		}
-		else if ((n % 2) == 1){
+		else if ((n % 2) == 1) {
 			double c2 = (Pi * fourier_factor) * cos_count;
 			basis_vals[ n ] = cos( c2 * x );
 			basis_derivs[ n ] = -sin( c2 * x ) * c2 * c;
 			cos_count ++;
 		}
-		else if ((n % 2) == 0){
+		else if ((n % 2) == 0) {
 			double c2 = (Pi * fourier_factor) * sin_count;
 			basis_vals[ n ] = sin( c2 * x );
 			basis_derivs[ n ] = cos( c2 * x ) * c2 * c;
@@ -76,17 +76,17 @@ void fourier_quarter(
 	int cos_count = 1;
 	int sin_count = 1;
 	for (int n = 0; n < N; n++) {
-		if (n == 0){
+		if (n == 0) {
 			basis_vals[ n ] = 1;
 			basis_derivs[ n ] = 0;
 		}
-		else if ((n % 2) == 1){
+		else if ((n % 2) == 1) {
 			double c2 = (Pi / 2) * cos_count;
 			basis_vals[ n ] = cos( c2 * x );
 			basis_derivs[ n ] = -sin( c2 * x ) * c2 * c;
 			cos_count ++;
 		}
-		else if ((n % 2) == 0){
+		else if ((n % 2) == 0) {
 			double c2 = (Pi / 2) * sin_count;
 			basis_vals[ n ] = sin( c2 * x );
 			basis_derivs[ n ] = cos( c2 * x ) * c2 * c;
@@ -216,7 +216,7 @@ void positive_chebyshev(
 
 	double c = 1.0 / (r2 - r1);
 	double x = (r - r1) * c;
-	double half = 1. / 2.0;
+	double half = 1.0 / 2.0;
 
 	for (int n = 0; n < N; n++) {
 		if (n == 0) {
@@ -263,7 +263,7 @@ void weighted_chebyshev(
 	double lambda_const = exp( lambda ) - 1.0;
 	double x_weighted = 1.0 - 2.0 * (exp_const - 1.0) / lambda_const;
 	double dx_dr = 2.0 * c * lambda * exp_const / lambda_const;
-	//double half = 1. / 2.;
+	//double half = 1.0 / 2.0;
 
 	std::vector<double> cheby_vals = std::vector<double>( N, 0 );
 	std::vector<double> cheby_derivs = std::vector<double>( N, 0 );
@@ -294,29 +294,29 @@ void weighted_chebyshev(
 
 
 void weighted_positive_chebyshev(
-		std::vector<double> &basis_vals, std::vector<double> &basis_derivs,
+		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[0];
-	double r2 = radial_hyps[1];
-	double lambda = radial_hyps[2];
+	double r1 = radial_hyps[ 0 ];
+	double r2 = radial_hyps[ 1 ];
+	double lambda = radial_hyps[ 2 ];
 
 	// If r is ouside the support of the radial basis set, return.
 	if ((r < r1) || (r > r2)) {
 		return;
 	}
 
-	double c = 1 / (r2 - r1);
+	double c = 1.0 / (r2 - r1);
 	double x = (r - r1) * c;
-	double exp_const = exp(-lambda * (x - 1));
-	double lambda_const = exp(lambda) - 1;
-	double x_weighted = 1 - 2 * (exp_const - 1) / lambda_const;
-	double dx_dr = 2 * c * lambda * exp_const / lambda_const;
-	double half = 1. / 2.;
+	double exp_const = exp( -lambda * (x - 1) );
+	double lambda_const = exp( lambda ) - 1;
+	double x_weighted = 1.0 - 2.0 * (exp_const - 1) / lambda_const;
+	double dx_dr = 2.0 * c * lambda * exp_const / lambda_const;
+	double half = 1.0 / 2.0;
 
-	std::vector<double> cheby_vals = std::vector<double>(N, 0);
-	std::vector<double> cheby_derivs = std::vector<double>(N, 0);
+	std::vector<double> cheby_vals = std::vector<double>( N, 0 );
+	std::vector<double> cheby_derivs = std::vector<double>( N, 0 );
 
 	for (int n = 0; n < N; n++) {
 		if (n == 0) {
@@ -344,21 +344,21 @@ void weighted_positive_chebyshev(
 
 
 void equispaced_gaussians(
-		std::vector<double> &basis_vals, std::vector<double> &basis_derivs,
+		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
 	// Define Gaussian hyperparameters (width and locations of first and final
 	// gaussians)
-	double sigma = radial_hyps[0];
-	double first_gauss = radial_hyps[1];
-	double final_gauss = radial_hyps[2];
+	double sigma = radial_hyps[ 0 ];
+	double first_gauss = radial_hyps[ 1 ];
+	double final_gauss = radial_hyps[ 2 ];
 	double gauss_sep = final_gauss - first_gauss;
 
 	// Calculate equispaced Gaussians and their gradients.
-	double norm_factor = 1 / (sigma * sqrt(2 * Pi));
-	double sig2 = 1 / (sigma * sigma);
-	double half_sig2 = sig2 / 2;
+	double norm_factor = 1.0 / (sigma * sqrt( 2.0 * Pi ));
+	double sig2 = 1.0 / (sigma * sigma);
+	double half_sig2 = sig2 / 2.0;
 
 	double mean_val;
 	double exp_arg;
@@ -370,9 +370,9 @@ void equispaced_gaussians(
 		mean_val = first_gauss + (n * gauss_sep / (N - 1));
 		mean_diff = r - mean_val;
 		exp_arg = -half_sig2 * mean_diff * mean_diff;
-		gn_val = norm_factor * exp(exp_arg);
-		basis_vals[n] = gn_val;
-		basis_derivs[n] = -sig2 * gn_val * mean_diff;
+		gn_val = norm_factor * exp( exp_arg );
+		basis_vals[ n ] = gn_val;
+		basis_derivs[ n ] = -sig2 * gn_val * mean_diff;
 	}
 }
 

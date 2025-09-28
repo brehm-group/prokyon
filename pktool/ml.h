@@ -35,7 +35,12 @@ bool SkipXYZ( FILE *f );
 #define FLARE_DESCRIPTOR_B1 1
 #define FLARE_DESCRIPTOR_B2 2
 #define FLARE_DESCRIPTOR_B2_SIMPLE 3
-#define FLARE_DESCRIPTOR_B3 4
+#define FLARE_DESCRIPTOR_B2_NORM 4
+#define FLARE_DESCRIPTOR_B3 5
+#define FLARE_DESCRIPTOR_TWOBODY 6
+#define FLARE_DESCRIPTOR_THREEBODY 7
+#define FLARE_DESCRIPTOR_THREEBODY_WIDE 8
+#define FLARE_DESCRIPTOR_FOURBODY 9
 
 
 
@@ -109,7 +114,7 @@ public:
 
 	void SetCell_Cubic( double f );
 
-	CPKVector3 WrapVector( CPKVector3 v );
+	CPKVector3 WrapVector( CPKVector3 v ) const;
 
 
 	std::vector<CSnapshot*> m_oaSnapshots;
@@ -139,7 +144,7 @@ public:
 class CMLModel {
 public:
 
-	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), /*m_pCurrentStruct(NULL), m_pCurrentSnapshot(NULL),*/ m_pSystem(sys), m_fMaxCutoff(0) {
+	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), m_pSystem(sys), m_fMaxCutoff(0), m_bEnergy(false) {
 	}
 
 	~CMLModel();
@@ -165,7 +170,17 @@ public:
 
 	void AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max );
 
+	void AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max );
+
 	void AddDescriptor_B3( double cutoff, int n_rad, int l_max );
+
+	void AddDescriptor_TwoBody( double cutoff );
+
+	void AddDescriptor_ThreeBody( double cutoff );
+
+	void AddDescriptor_ThreeBody_Wide( double cutoff );
+
+	void AddDescriptor_FourBody( double cutoff );
 
 	void AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std::string custom_cut, std::vector<double> custom_cut_hyps, std::string custom_rad, std::vector<double> custom_rad_hyps );
 
@@ -189,12 +204,10 @@ public:
 
 	void ExportClusters( const CSnapshot *snap, const char *s );
 
-	void Optimize_Hyperparameters();
+	void Optimize_Hyperparameters( CSnapshot *snap );
 
 
 	SparseGP *m_pSGPModel;
-	//Structure *m_pCurrentStruct;
-	//CSnapshot *m_pCurrentSnapshot;
 	CSystem *m_pSystem;
 
 	double m_fMaxCutoff;
@@ -202,15 +215,13 @@ public:
 	std::vector<Descriptor*> m_oaDescriptors;
 	std::vector<Kernel*> m_oaKernels;
 
-	//std::vector<std::pair<CSnapshot*,Structure*> > m_oaTrainingStructures;
 	std::vector<CSnapshot*> m_oaTrainingStructures;
-
-	//int m_iKernelPower;
-	//double m_fKernelSigma;
 
 	double m_fNoiseEnergy;
 	double m_fNoiseForce;
 	double m_fNoiseStress;
+
+	bool m_bEnergy;
 
 	std::vector<std::pair<int,std::vector<double> > > m_oaKernelList;
 };

@@ -195,7 +195,7 @@ CPKMatrixD SquaredExponential::envs_struc( const ClusterDescriptor & envs, const
 	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs.n_clusters, 1 + struc.n_atoms * 3 + 6);
 
 	int n_types = envs.n_types;
-	double vol_inv = 1 / struc.volume;
+	double vol_inv = 1.0 / struc.volume;
 
 	for (int s = 0; s < n_types; s++) {
 
@@ -294,7 +294,7 @@ std::vector<CPKMatrixD> SquaredExponential::envs_struc_grad( const ClusterDescri
 	CPKMatrixD ls_mat = CPKMatrixD::Zero(envs.n_clusters, 1 + struc.n_atoms * 3 + 6);
 
 	int n_types = envs.n_types;
-	double vol_inv = 1 / struc.volume;
+	double vol_inv = 1.0 / struc.volume;
 
 	for (int s = 0; s < n_types; s++) {
 
@@ -409,11 +409,11 @@ CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, con
 	int n_descriptors_2 = struc2.n_descriptors;
 	assert(n_descriptors_1 == n_descriptors_2);
 
-	double vol_inv_1 = 1 / struc1.volume;
-	double vol_inv_2 = 1 / struc2.volume;
+	double vol_inv_1 = 1.0 / struc1.volume;
+	double vol_inv_2 = 1.0 / struc2.volume;
 
 	std::vector<int> stress_inds{0, 3, 5};
-	double empty_thresh = 1e-8;
+	double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types_1; s++) {
 

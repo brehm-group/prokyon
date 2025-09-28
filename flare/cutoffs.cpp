@@ -115,7 +115,7 @@ void hard_cutoff( std::vector<double> & rcut_vals, double r, double rcut, std::v
 void set_cutoff(
 		const std::string & cutoff_function,
 		std::function<void(std::vector<double> &, double, double, std::vector<double>)> & cutoff_pointer
-	){
+	) {
 
 	// Set the cutoff function.
 	if (cutoff_function == "quadratic") {

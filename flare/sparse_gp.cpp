@@ -195,10 +195,10 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 
 		const int n_types = structure.descriptors[ i ].n_types;
 		std::vector<std::vector<int> > indices_2;
-		for (int j = 0; j < n_types; j++){
+		for (int j = 0; j < n_types; j++) {
 			const int n_clusters = structure.descriptors[ i ].n_clusters_by_type[ j ];
 			std::vector<int> indices_3;
-			for (int k = 0; k < n_clusters; k++){
+			for (int k = 0; k < n_clusters; k++) {
 				const int atom_index_1 = structure.descriptors[ i ].atom_indices[ j ][ k ];
 				for (int l = 0; l < (int)atoms.size(); l++) {
 					const int atom_index_2 = atoms[ l ];
@@ -520,7 +520,7 @@ void SparseGP::update_Kuu( const std::vector<ClusterDescriptor> & cluster_descri
 			const int n5 = sparse_descriptors[ i ].n_clusters_by_type[ j ];
 			const int n6 = cluster_descriptors[ i ].n_clusters_by_type[ j ];
 
-			for (int k = 0; k < n_types; k++){
+			for (int k = 0; k < n_types; k++) {
 
 				const int n7 = sparse_descriptors[ i ].n_clusters_by_type[ k ];
 				const int n8 = cluster_descriptors[ i ].n_clusters_by_type[ k ];
@@ -1080,7 +1080,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 		sigma_inv_det += 2.0 * log( abs( R_inv_diag( i ) ) );
 	}
 
-	complexity_penalty = (1. / 2.) * (noise_det + Kuu_inv_det + sigma_inv_det);
+	complexity_penalty = (1.0 / 2.0) * (noise_det + Kuu_inv_det + sigma_inv_det);
 	log_marginal_likelihood = complexity_penalty + data_fit + constant_term;
 
 	// Compute Kuu and Kuf matrices and gradients.
@@ -1136,7 +1136,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 
 			// Derivative of complexity over sigma
 			// TODO: the 2nd term is not very stable numerically, because dK_noise_K is very large, and Kuu_grads is small
-			complexity_grad( hyp_index + j ) += 1.0/2.0 * PK_MatMatMul( Kuu_i.Inverse(), Kuu_grad[ j + 1 ]).Trace() - 1./2. * PK_MatMatMul( Pi_mat, Sigma).Trace();
+			complexity_grad( hyp_index + j ) += 1.0/2.0 * PK_MatMatMul( Kuu_i.Inverse(), Kuu_grad[ j + 1 ] ).Trace() - 1.0/2.0 * PK_MatMatMul( Pi_mat, Sigma ).Trace();
 
 			// Derivative of data_fit over sigma
 			CPKVectorD dK_alpha;
@@ -1314,7 +1314,7 @@ void SparseGP::compute_likelihood() {
 	}
 
 	// Construct noise vector.
-	//CPKVectorD noise = 1 / noise_vector.array();
+	//CPKVectorD noise = 1.0 / noise_vector.array();
 	CPKVectorD noise( noise_vector.GetDim() );
 	for (int z=0;z<noise_vector.GetDim();z++)
 			noise(z) = 1.0 / noise_vector(z);
@@ -1463,8 +1463,8 @@ double SparseGP::compute_likelihood_gradient( const std::vector<double> & hyperp
 
 	// Compute log marginal likelihood.
 	CPKVectorD Q_inv_y = PK_MatVecMul( Qff_inverse, y );
-	//data_fit = -(1. / 2.) * PK_MatVecMul( y.Transpose(), Q_inv_y )( 0 );
-	data_fit = -(1. / 2.) * PK_DotP( y, Q_inv_y );
+	//data_fit = -(1.0 / 2.0) * PK_MatVecMul( y.Transpose(), Q_inv_y )( 0 );
+	data_fit = -(1.0 / 2.0) * PK_DotP( y, Q_inv_y );
 	constant_term = -n_labels * log(2 * M_PI) / 2;
 	log_marginal_likelihood = complexity_penalty + data_fit + constant_term;
 
@@ -1476,7 +1476,7 @@ double SparseGP::compute_likelihood_gradient( const std::vector<double> & hyperp
 		double complexity_grad = - Qff_inv_grad.Trace();
 		//double datafit_grad = PK_MatVecMul( y.Transpose(), PK_MatVecMul( Qff_inv_grad, Q_inv_y ) )( 0 );
 		double datafit_grad = PK_DotP( y, PK_MatVecMul( Qff_inv_grad, Q_inv_y ) );
-		likelihood_gradient(i) = (complexity_grad + datafit_grad) / 2.;
+		likelihood_gradient(i) = (complexity_grad + datafit_grad) / 2.0;
 	}
 
 	return log_marginal_likelihood;*/
