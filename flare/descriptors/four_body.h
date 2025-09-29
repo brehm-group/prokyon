@@ -27,6 +27,12 @@ public:
     FourBody( double cutoff, int n_species, const std::string & cutoff_name, const std::vector<double> & cutoff_hyps );
 
     DescriptorValues compute_struc( Structure & structure );
+
+#ifdef PK_FLARE_LOWMEM  
+	CPKMatrixD compute_force_dot(
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
+	);
+#endif
 };
 
 

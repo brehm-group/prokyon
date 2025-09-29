@@ -267,6 +267,22 @@ void compute_b2_norm(
 
 
 
+#ifdef PK_FLARE_LOWMEM  
+
+CPKMatrixD B2_Norm::compute_force_dot(
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
+	) {
+
+	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
+
+	pkprintf_err( "\nB2_Norm::compute_force_dot(): Error: B2_Norm descriptor is not yet adapted for LOWMEM.\n\n" );
+	PKABORT;
+}
+
+#endif
+
+
+
 // END  #ifdef PK_BUILD_xxx
 #endif
 

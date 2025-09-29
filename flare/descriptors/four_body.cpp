@@ -328,6 +328,22 @@ DescriptorValues FourBody::compute_struc( Structure & structure ) {
 
 
 
+#ifdef PK_FLARE_LOWMEM  
+
+CPKMatrixD FourBody::compute_force_dot(
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
+	) {
+
+	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
+
+	pkprintf_err( "\nFourBody::compute_force_dot(): Error: FourBody descriptor is not yet adapted for LOWMEM.\n\n" );
+	PKABORT;
+}
+
+#endif
+
+
+
 // END  #ifdef PK_BUILD_xxx
 #endif
 

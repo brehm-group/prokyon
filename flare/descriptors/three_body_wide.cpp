@@ -259,6 +259,22 @@ DescriptorValues ThreeBodyWide::compute_struc( Structure & structure ) {
 
 
 
+#ifdef PK_FLARE_LOWMEM  
+
+CPKMatrixD ThreeBodyWide::compute_force_dot(
+		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
+	) {
+
+	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
+
+	pkprintf_err( "\nThreeBodyWide::compute_force_dot(): Error: ThreeBodyWide descriptor is not yet adapted for LOWMEM.\n\n" );
+	PKABORT;
+}
+
+#endif
+
+
+
 // END  #ifdef PK_BUILD_xxx
 #endif
 

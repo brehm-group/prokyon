@@ -1046,6 +1046,9 @@ void SparseGP::compute_likelihood_stable() {
 
 	complexity_penalty = (1.0 / 2.0) * (noise_det + Kuu_inv_det + sigma_inv_det);
 
+	pkprintf( "@ compute_likelihood_stable() Components: %f  %f  %f\n",
+		complexity_penalty, data_fit, constant_term );
+
 	//pkprintf( "like comp data %f %f\n", complexity_penalty, data_fit );
 	//pkprintf( "noise_det Kuu_inv_det sigma_inv_det %f %f %f\n", noise_det, Kuu_inv_det, sigma_inv_det );
 

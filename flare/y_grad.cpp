@@ -38,327 +38,6 @@ static const std::complex<double> cc2 = std::complex<double>( 0, -1.0 );
 
 
 
-void get_complex_Y(
-		CPKVectorC & Y, CPKVectorC & Yx, CPKVectorC & Yy, CPKVectorC & Yz,
-		const double x, const double y, const double z, const int l
-	) {
-
-	PK_TIMER_START_3( FLARE_get_complex_Y );
-
-	unsigned int counter = 0;
-
-	const double r2 = x * x + y * y + z * z;
-	const double r2s = sqrt(r2);
-	const double r3 = pow(r2, 1.5);
-	const double r4 = r2 * r2;
-	const double r5 = pow(r2, 2.5);
-	const double r6 = r3 * r3;
-	const double r7 = pow(r2, 3.5);
-	const double r8 = r4 * r4;
-	const double x2 = x * x;
-	const double y2 = y * y;
-	const double z2 = z * z;
-	const double x2py21 = x2 + y2;
-
-	const std::complex<double> xmiy = x - cc1 * y;
-	const std::complex<double> xpiy = x + cc1 * y;
-	const std::complex<double> xmiy2 = xmiy * xmiy;
-	const std::complex<double> xpiy2 = xpiy * xpiy;
-	const std::complex<double> xmiy3 = xmiy2 * xmiy;
-	const std::complex<double> xpiy3 = xpiy2 * xpiy;
-
-	Y  = CPKVectorC::Zero( (l + 1) * (l + 1) );
-	Yx = CPKVectorC::Zero( (l + 1) * (l + 1) );
-	Yy = CPKVectorC::Zero( (l + 1) * (l + 1) );
-	Yz = CPKVectorC::Zero( (l + 1) * (l + 1) );
-
-	Y(  counter ) = 1.0 / (2.0 * sqrt(Pi));
-	Yx( counter ) = 0;
-	Yy( counter ) = 0;
-	Yz( counter ) = 0;
-	counter++;
-
-	if (l == 0) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
-		return;
-	}
-
-	Y(  counter ) = (sqrt(3 / two_pi) * xmiy) / (2.0 * r2s);
-	Yx( counter ) = (sqrt(3 / two_pi) * (cc1 * x * y + y2 + z2)) / (2. * r3);
-	Yy( counter ) = (std::complex<double>(0, -0.5) * sqrt(3 / two_pi) * (x2 - cc1 * x * y + z2)) / r3;
-	Yz( counter ) = -(sqrt(3 / two_pi) * xmiy * z) / (2. * r3);
-	counter++;
-	Y(  counter ) = (c1 * z) / (2. * r2s);
-	Yx( counter ) = -(c1 * x * z) / (2. * r3);
-	Yy( counter ) = -(c1 * y * z) / (2. * r3);
-	Yz( counter ) = (c1 * x2py21) / (2. * r3);
-	counter++;
-	Y(  counter ) = -(sqrt(3 / two_pi) * xpiy) / (2. * r2s);
-	Yx( counter ) = (std::complex<double>(0, 0.5) * sqrt(3 / two_pi) * (x * y + cc1 * (y2 + z2))) / r3;
-	Yy( counter ) = (std::complex<double>(0, -0.5) * sqrt(3 / two_pi) * (x2 + cc1 * x * y + z2)) / r3;
-	Yz( counter ) = (sqrt(3 / two_pi) * xpiy * z) / (2. * r3);
-	counter++;
-
-	if (l == 1) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
-		return;
-	}
-
-	Y(  counter ) = (sqrt(15 / two_pi) * xmiy2) / (4. * (r2));
-	Yx( counter ) = (sqrt(15 / two_pi) * xmiy * (cc1 * x * y + y2 + z2)) / (2. * r4);
-	Yy( counter ) = (std::complex<double>(0, -0.5) * sqrt(15 / two_pi) * xmiy * (x2 - cc1 * x * y + z2)) / r4;
-	Yz( counter ) = -(sqrt(15 / two_pi) * xmiy2 * z) / (2. * r4);
-	counter++;
-	Y(  counter ) = (sqrt(15 / two_pi) * xmiy * z) / (2. * (r2));
-	Yx( counter ) = (sqrt(15 / two_pi) * z * (-xmiy2 + z2)) / (2. * r4);
-	Yy( counter ) = (std::complex<double>(0, -0.5) * sqrt(15 / two_pi) * z * (xmiy2 + z2)) / r4;
-	Yz( counter ) = (sqrt(15 / two_pi) * xmiy * (x2 + y2 - z2)) / (2. * r4);
-	counter++;
-	Y(  counter ) = -(sqrt(5 / Pi) * (x2 + y2 - 2. * z2)) / (4. * (r2));
-	Yx( counter ) = (-3. * sqrt(5 / Pi) * x * z2) / (2. * r4);
-	Yy( counter ) = (-3. * sqrt(5 / Pi) * y * z2) / (2. * r4);
-	Yz( counter ) = (3. * sqrt(5 / Pi) * x2py21 * z) / (2. * r4);
-	counter++;
-	Y(  counter ) = -(sqrt(15 / two_pi) * xpiy * z) / (2. * (r2));
-	Yx( counter ) = -(sqrt(15 / two_pi) * z * (-xpiy2 + z2)) / (2. * r4);
-	Yy( counter ) = (sqrt(15 / two_pi) * (x + cc1 * (y - z)) * z * (cc2 * x + y + z)) / (2. * r4);
-	Yz( counter ) = -(sqrt(15 / two_pi) * xpiy * (x2 + y2 - z2)) / (2. * r4);
-	counter++;
-	Y(  counter ) = (sqrt(15 / two_pi) * xpiy2) / (4. * (r2));
-	Yx( counter ) = (sqrt(15 / two_pi) * xpiy * (cc2 * x * y + y2 + z2)) / (2. * r4);
-	Yy( counter ) = (std::complex<double>(0, 0.5) * sqrt(15 / two_pi) * xpiy * (x2 + cc1 * x * y + z2)) / r4;
-	Yz( counter ) = -(sqrt(15 / two_pi) * xpiy2 * z) / (2. * r4);
-	counter++;
-
-	if (l == 2) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
-		return;
-	}
-
-	Y(  counter ) = (sqrt(35 / Pi) * xmiy3) / (8. * r3);
-	Yx( counter ) = (3. * sqrt(35 / Pi) * xmiy2 * (cc1 * x * y + y2 + z2)) / (8. * r5);
-	Yy( counter ) = (std::complex<double>(0, -0.375) * sqrt(35 / Pi) * xmiy2 * (x2 - cc1 * x * y + z2)) / r5;
-	Yz( counter ) = (-3. * sqrt(35 / Pi) * xmiy3 * z) / (8. * r5);
-	counter++;
-	Y(  counter ) = (sqrt(105 / two_pi) * xmiy2 * z) / (4. * r3);
-	Yx( counter ) = -(sqrt(105 / two_pi) * xmiy * z * (x2 - std::complex<double>(0, 3) * x * y - 2. * (y2 + z2))) / (4. * r5);
-	Yy( counter ) = (std::complex<double>(0, -0.25) * sqrt(105 / two_pi) * xmiy * z * (2. * x2 - std::complex<double>(0, 3) * x * y - y2 + 2. * z2)) / r5;
-	Yz( counter ) = (sqrt(105 / two_pi) * xmiy2 * (x2 + y2 - 2. * z2)) / (4. * r5);
-	counter++;
-	Y(  counter ) = -(sqrt(21 / Pi) * xmiy * (x2 + y2 - 4. * z2)) / (8. * r3);
-	Yx( counter ) = (sqrt(21 / Pi) * (xmiy2 * y * (cc2 * x + y) + (-11 * x2 + std::complex<double>(0, 14) * x * y + 3. * y2) * z2 + 4. * pow(z, 4))) / (8. * r5);
-	Yy( counter ) = (std::complex<double>(0, 0.125) * sqrt(21 / Pi) * (x * xmiy2 * xpiy + (-3. * x2 + std::complex<double>(0, 14) * x * y + 11 * y2) * z2 - 4. * pow(z, 4))) / r5;
-	Yz( counter ) = (sqrt(21 / Pi) * xmiy * z * (11 * x2py21 - 4. * z2)) / (8. * r5);
-	counter++;
-	Y(  counter ) = (sqrt(7 / Pi) * z * (-3. * x2py21 + 2. * z2)) / (4. * r3);
-	Yx( counter ) = (3. * sqrt(7 / Pi) * x * z * (x2 + y2 - 4. * z2)) / (4. * r5);
-	Yy( counter ) = (3. * sqrt(7 / Pi) * y * z * (x2 + y2 - 4. * z2)) / (4. * r5);
-	Yz( counter ) = (-3. * sqrt(7 / Pi) * x2py21 * (x2 + y2 - 4. * z2)) / (4. * r5);
-	counter++;
-	Y(  counter ) = (sqrt(21 / Pi) * xpiy * (x2 + y2 - 4. * z2)) / (8. * r3);
-	Yx( counter ) = (sqrt(21 / Pi) * (cc2 * xmiy * xpiy2 * y + xpiy * (11 * x + std::complex<double>(0, 3) * y) * z2 - 4. * pow(z, 4))) / (8. * r5);
-	Yy( counter ) = (std::complex<double>(0, 0.125) * sqrt(21 / Pi) * (x * xmiy * xpiy2 - xpiy * (3. * x + std::complex<double>(0, 11) * y) * z2 - 4. * pow(z, 4))) / r5;
-	Yz( counter ) = -(sqrt(21 / Pi) * xpiy * z * (11 * x2py21 - 4. * z2)) / (8. * r5);
-	counter++;
-	Y(  counter ) = (sqrt(105 / two_pi) * xpiy2 * z) / (4. * r3);
-	Yx( counter ) = -(sqrt(105 / two_pi) * xpiy * z * (x2 + std::complex<double>(0, 3) * x * y - 2. * (y2 + z2))) / (4. * r5);
-	Yy( counter ) = (std::complex<double>(0, 0.25) * sqrt(105 / two_pi) * xpiy * z * (2. * x2 + std::complex<double>(0, 3) * x * y - y2 + 2. * z2)) / r5;
-	Yz( counter ) = (sqrt(105 / two_pi) * xpiy2 * (x2 + y2 - 2. * z2)) / (4. * r5);
-	counter++;
-	Y(  counter ) = -(sqrt(35 / Pi) * xpiy3) / (8. * r3);
-	Yx( counter ) = (std::complex<double>(0, 0.375) * sqrt(35 / Pi) * xpiy2 * (x * y + cc1 * (y2 + z2))) / r5;
-	Yy( counter ) = (std::complex<double>(0, -0.375) * sqrt(35 / Pi) * xpiy2 * (x2 + cc1 * x * y + z2)) / r5;
-	Yz( counter ) = (3. * sqrt(35 / Pi) * xpiy3 * z) / (8. * r5);
-	counter++;
-
-	if (l == 3) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
-		return;
-	}
-
-	Y(  counter ) = (3. * sqrt(35 / two_pi) * pow(x - cc1 * y, 4)) / (16. * r4);
-	Yx( counter ) = (3. * sqrt(35 / two_pi) * xmiy3 * (cc1 * x * y + y2 + z2)) / (4. * r6);
-	Yy( counter ) = (std::complex<double>(0, -0.75) * sqrt(35 / two_pi) * xmiy3 * (x2 - cc1 * x * y + z2)) / r6;
-	Yz( counter ) = (-3. * sqrt(35 / two_pi) * pow(x - cc1 * y, 4) * z) / (4. * r6);
-	counter++;
-	Y(  counter ) = (3. * sqrt(35 / Pi) * xmiy3 * z) / (8. * r4);
-	Yx( counter ) = (-3. * sqrt(35 / Pi) * xmiy2 * z * (x2 - std::complex<double>(0, 4) * x * y - 3. * (y2 + z2))) / (8. * r6);
-	Yy( counter ) = (std::complex<double>(0, -0.375) * sqrt(35 / Pi) * xmiy2 * z * (3. * x2 - std::complex<double>(0, 4) * x * y - y2 + 3. * z2)) / r6;
-	Yz( counter ) = (3. * sqrt(35 / Pi) * xmiy3 * (x2 + y2 - 3. * z2)) / (8. * r6);
-	counter++;
-	Y(  counter ) = (-3. * sqrt(5 / two_pi) * xmiy2 * (x2 + y2 - 6 * z2)) / (8. * r4);
-	Yx( counter ) = (3. * sqrt(5 / two_pi) * xmiy * (xmiy2 * y * (cc2 * x + y) + (-8 * x2 + std::complex<double>(0, 13) * x * y + 5. * y2) * z2 + 6 * pow(z, 4))) / (4. * r6);
-	Yy( counter ) = (3. * sqrt(5 / two_pi) * (cc1 * x + y) * (x * xmiy2 * xpiy + (-5. * x2 + std::complex<double>(0, 13) * x * y + 8 * y2) * z2 - 6 * pow(z, 4))) / (4. * r6);
-	Yz( counter ) = (3. * sqrt(5 / two_pi) * xmiy2 * z * (4. * x2py21 - 3. * z2)) / (2. * r6);
-	counter++;
-	Y(  counter ) = (-3. * sqrt(5 / Pi) * xmiy * z * (3. * x2py21 - 4. * z2)) / (8. * r4);
-	Yx( counter ) = (3. * sqrt(5 / Pi) * z * (3. * xmiy3 * xpiy + (-21 * x2 + std::complex<double>(0, 22) * x * y + y2) * z2 + 4. * pow(z, 4))) / (8. * r6);
-	Yy( counter ) = (3. * sqrt(5 / Pi) * z * (-3. * xpiy * pow(cc1 * x + y, 3) - cc1 * xmiy * (x - std::complex<double>(0, 21) * y) * z2 - std::complex<double>(0, 4) * pow(z, 4))) / (8. * r6);
-	Yz( counter ) = (-3. * sqrt(5 / Pi) * xmiy * (3. * pow(x2 + y2, 2) - 21 * x2py21 * z2 + 4. * pow(z, 4))) / (8. * r6);
-	counter++;
-	Y(  counter ) = (9 * pow(x2 + y2, 2) - 72. * x2py21 * z2 + 24. * pow(z, 4)) / (16. * sqrt(Pi) * r4);
-	Yx( counter ) = (15. * x * z2 * (3. * x2py21 - 4. * z2)) / (4. * sqrt(Pi) * r6);
-	Yy( counter ) = (15. * y * z2 * (3. * x2py21 - 4. * z2)) / (4. * sqrt(Pi) * r6);
-	Yz( counter ) = (15. * x2py21 * z * (-3. * x2py21 + 4. * z2)) / (4. * sqrt(Pi) * r6);
-	counter++;
-	Y(  counter ) = (3. * sqrt(5 / Pi) * xpiy * z * (3. * x2py21 - 4. * z2)) / (8. * r4);
-	Yx( counter ) = (-3. * sqrt(5 / Pi) * z * (3. * xmiy * xpiy3 - xpiy * (21 * x + cc1 * y) * z2 + 4. * pow(z, 4))) / (8. * r6);
-	Yy( counter ) = (std::complex<double>(0, 0.375) * sqrt(5 / Pi) * z * (3. * xmiy * xpiy3 - xpiy * (x + std::complex<double>(0, 21) * y) * z2 - 4. * pow(z, 4))) / r6;
-	Yz( counter ) = (3. * sqrt(5 / Pi) * xpiy * (3. * pow(x2 + y2, 2) - 21 * x2py21 * z2 + 4. * pow(z, 4))) / (8. * r6);
-	counter++;
-	Y(  counter ) = (-3. * sqrt(5 / two_pi) * xpiy2 * (x2 + y2 - 6 * z2)) / (8. * r4);
-	Yx( counter ) = (3. * sqrt(5 / two_pi) * xpiy * (xpiy2 * y * (cc1 * x + y) - xpiy * (8 * x + std::complex<double>(0, 5) * y) * z2 + 6 * pow(z, 4))) / (4. * r6);
-	Yy( counter ) = (3. * sqrt(5 / two_pi) * (cc2 * x + y) * (x * xmiy * xpiy2 - xpiy * (5. * x + std::complex<double>(0, 8) * y) * z2 - 6 * pow(z, 4))) / (4. * r6);
-	Yz( counter ) = (3. * sqrt(5 / two_pi) * xpiy2 * z * (4. * x2py21 - 3. * z2)) / (2. * r6);
-	counter++;
-	Y(  counter ) = (-3. * sqrt(35 / Pi) * xpiy3 * z) / (8. * r4);
-	Yx( counter ) = (3. * sqrt(35 / Pi) * xpiy2 * z * (x2 + std::complex<double>(0, 4) * x * y - 3. * (y2 + z2))) / (8. * r6);
-	Yy( counter ) = (std::complex<double>(0, -0.375) * sqrt(35 / Pi) * xpiy2 * z * (3. * x2 + std::complex<double>(0, 4) * x * y - y2 + 3. * z2)) / r6;
-	Yz( counter ) = (-3. * sqrt(35 / Pi) * xpiy3 * (x2 + y2 - 3. * z2)) / (8. * r6);
-	counter++;
-	Y(  counter ) = (3. * sqrt(35 / two_pi) * pow(x + cc1 * y, 4)) / (16. * r4);
-	Yx( counter ) = (3. * sqrt(35 / two_pi) * xpiy3 * (cc2 * x * y + y2 + z2)) / (4. * r6);
-	Yy( counter ) = (std::complex<double>(0, 0.75) * sqrt(35 / two_pi) * xpiy3 * (x2 + cc1 * x * y + z2)) / r6;
-	Yz( counter ) = (-3. * sqrt(35 / two_pi) * pow(x + cc1 * y, 4) * z) / (4. * r6);
-	counter++;
-
-	if (l == 4) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
-		return;
-	}
-	
-	Y(  counter ) = (3. * sqrt(77 / Pi) * pow(x - cc1 * y, 5)) / (32. * r5);
-	Yx( counter ) = (15. * sqrt(77 / Pi) * pow(x - cc1 * y, 4) * (cc1 * x * y + y2 + z2)) / (32. * r7);
-	Yy( counter ) = (std::complex<double>(0, -0.46875) * sqrt(77 / Pi) * pow(x - cc1 * y, 4) * (x2 - cc1 * x * y + z2)) / r7;
-	Yz( counter ) = (-15. * sqrt(77 / Pi) * pow(x - cc1 * y, 5) * z) / (32. * r7);
-	counter++;
-	Y(  counter ) = (3. * sqrt(385 / two_pi) * pow(x - cc1 * y, 4) * z) / (16. * r5);
-	Yx( counter ) = (-3. * sqrt(385 / two_pi) * xmiy3 * z * (x2 - std::complex<double>(0, 5) * x * y - 4. * (y2 + z2))) / (16. * r7);
-	Yy( counter ) = (std::complex<double>(0, -0.1875) * sqrt(385 / two_pi) * xmiy3 * z * (4. * x2 - std::complex<double>(0, 5) * x * y - y2 + 4. * z2)) / r7;
-	Yz( counter ) = (3. * sqrt(385 / two_pi) * pow(x - cc1 * y, 4) * (x2 + y2 - 4. * z2)) / (16. * r7);
-	counter++;
-	Y(  counter ) = -(sqrt(385 / Pi) * xmiy3 * (x2 + y2 - 8 * z2)) / (32. * r5);
-	Yx( counter ) = (3. * sqrt(385 / Pi) * xmiy2 * (xmiy2 * y * (cc2 * x + y) - 7. * xmiy2 * z2 + 8 * pow(z, 4))) / (32. * r7);
-	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(385 / Pi) * xmiy2 * (x * xmiy2 * xpiy - 7. * xmiy2 * z2 - 8 * pow(z, 4))) / r7;
-	Yz( counter ) = (3. * sqrt(385 / Pi) * xmiy3 * z * (7. * x2py21 - 8 * z2)) / (32. * r7);
-	counter++;
-	Y(  counter ) = -(sqrt(1155 / two_pi) * xmiy2 * z * (x2 + y2 - 2. * z2)) / (8. * r5);
-	Yx( counter ) = (sqrt(1155 / two_pi) * xmiy * z * (xmiy2 * xpiy * (x - std::complex<double>(0, 2) * y) + 2. * (-5. * x2 + std::complex<double>(0, 6) * x * y + y2) * z2 + 4. * pow(z, 4))) / (8. * r7);
-	Yy( counter ) = (sqrt(1155 / two_pi) * (cc1 * x + y) * z * (xmiy2 * (2. * x2 + cc1 * x * y + y2) - 2. * xmiy * (x - std::complex<double>(0, 5) * y) * z2 - 4. * pow(z, 4))) / (8. * r7);
-	Yz( counter ) = -(sqrt(1155 / two_pi) * xmiy2 * (pow(x2 + y2, 2) - 10 * x2py21 * z2 + 4. * pow(z, 4))) / (8. * r7);
-	counter++;
-	Y(  counter ) = (sqrt(165 / two_pi) * xmiy * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r5);
-	Yx( counter ) = (sqrt(165 / two_pi) * (-(xpiy2 * y * pow(cc1 * x + y, 3)) + xmiy2 * xpiy * (29 * x - std::complex<double>(0, 11) * y) * z2 - 4. * xmiy * (17. * x + cc1 * y) * pow(z, 4) + 8 * pow(z, 6))) / (16. * r7);
-	Yy( counter ) = (std::complex<double>(0, -0.0625) * sqrt(165 / two_pi) * (x * xmiy3 * xpiy2 - xmiy2 * xpiy * (11 * x - std::complex<double>(0, 29) * y) * z2 - 4. * xmiy * (x + std::complex<double>(0, 17) * y) * pow(z, 4) + 8 * pow(z, 6))) / r7;
-	Yz( counter ) = -(sqrt(165 / two_pi) * xmiy * z * (29 * pow(x2 + y2, 2) - 68 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
-	counter++;
-	Y(  counter ) = (sqrt(11 / Pi) * z * (15. * pow(x2 + y2, 2) - 40 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r5);
-	Yx( counter ) = (-15. * sqrt(11 / Pi) * x * z * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
-	Yy( counter ) = (-15. * sqrt(11 / Pi) * y * z * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
-	Yz( counter ) = (15. * sqrt(11 / Pi) * x2py21 * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
-	counter++;
-	Y(  counter ) = -(sqrt(165 / two_pi) * xpiy * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r5);
-	Yx( counter ) = (sqrt(165 / two_pi) * (cc1 * xmiy2 * xpiy3 * y - xmiy * xpiy2 * (29 * x + std::complex<double>(0, 11) * y) * z2 + 4. * (17. * x2 + std::complex<double>(0, 16) * x * y + y2) * pow(z, 4) - 8 * pow(z, 6))) / (16. * r7);
-	Yy( counter ) = (std::complex<double>(0, -0.0625) * sqrt(165 / two_pi) * (x * xmiy2 * xpiy3 - xmiy * xpiy2 * (11 * x + std::complex<double>(0, 29) * y) * z2 - 4. * xpiy * (x - std::complex<double>(0, 17) * y) * pow(z, 4) + 8 * pow(z, 6))) / r7;
-	Yz( counter ) = (sqrt(165 / two_pi) * xpiy * z * (29 * pow(x2 + y2, 2) - 68 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
-	counter++;
-	Y(  counter ) = -(sqrt(1155 / two_pi) * xpiy2 * z * (x2 + y2 - 2. * z2)) / (8. * r5);
-	Yx( counter ) = (sqrt(1155 / two_pi) * xpiy * z * (xmiy * xpiy2 * (x + std::complex<double>(0, 2) * y) - 2. * xpiy * (5. * x + cc1 * y) * z2 + 4. * pow(z, 4))) / (8. * r7);
-	Yy( counter ) = (sqrt(1155 / two_pi) * (cc2 * x + y) * z * (xpiy2 * (2. * x2 - cc1 * x * y + y2) - 2. * xpiy * (x + std::complex<double>(0, 5) * y) * z2 - 4. * pow(z, 4))) / (8. * r7);
-	Yz( counter ) = -(sqrt(1155 / two_pi) * xpiy2 * (pow(x2 + y2, 2) - 10 * x2py21 * z2 + 4. * pow(z, 4))) / (8. * r7);
-	counter++;
-	Y(  counter ) = (sqrt(385 / Pi) * xpiy3 * (x2 + y2 - 8 * z2)) / (32. * r5);
-	Yx( counter ) = (3. * sqrt(385 / Pi) * xpiy2 * (cc2 * xmiy * xpiy2 * y + 7. * xpiy2 * z2 - 8 * pow(z, 4))) / (32. * r7);
-	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(385 / Pi) * xpiy2 * (x * xmiy * xpiy2 - 7. * xpiy2 * z2 - 8 * pow(z, 4))) / r7;
-	Yz( counter ) = (-3. * sqrt(385 / Pi) * xpiy3 * z * (7. * x2py21 - 8 * z2)) / (32. * r7);
-	counter++;
-	Y(  counter ) = (3. * sqrt(385 / two_pi) * pow(x + cc1 * y, 4) * z) / (16. * r5);
-	Yx( counter ) = (-3. * sqrt(385 / two_pi) * xpiy3 * z * (x2 + std::complex<double>(0, 5) * x * y - 4. * (y2 + z2))) / (16. * r7);
-	Yy( counter ) = (std::complex<double>(0, 0.1875) * sqrt(385 / two_pi) * xpiy3 * z * (4. * x2 + std::complex<double>(0, 5) * x * y - y2 + 4. * z2)) / r7;
-	Yz( counter ) = (3. * sqrt(385 / two_pi) * pow(x + cc1 * y, 4) * (x2 + y2 - 4. * z2)) / (16. * r7);
-	counter++;
-	Y(  counter ) = (-3. * sqrt(77 / Pi) * pow(x + cc1 * y, 5)) / (32. * r5);
-	Yx( counter ) = (std::complex<double>(0, 0.46875) * sqrt(77 / Pi) * pow(x + cc1 * y, 4) * (x * y + cc1 * (y2 + z2))) / r7;
-	Yy( counter ) = (std::complex<double>(0, -0.46875) * sqrt(77 / Pi) * pow(x + cc1 * y, 4) * (x2 + cc1 * x * y + z2)) / r7;
-	Yz( counter ) = (15. * sqrt(77 / Pi) * pow(x + cc1 * y, 5) * z) / (32. * r7);
-	counter++;
-
-	if (l == 5) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
-		return;
-	}
-	
-	Y(  counter ) = (sqrt(3003 / Pi) * pow(x - cc1 * y, 6)) / (64. * r6);
-	Yx( counter ) = (3. * sqrt(3003 / Pi) * pow(x - cc1 * y, 5) * (cc1 * x * y + y2 + z2)) / (32. * r8);
-	Yy( counter ) = (std::complex<double>(0, -0.09375) * sqrt(3003 / Pi) * pow(x - cc1 * y, 5) * (x2 - cc1 * x * y + z2)) / r8;
-	Yz( counter ) = (-3. * sqrt(3003 / Pi) * pow(x - cc1 * y, 6) * z) / (32. * r8);
-	counter++;
-	Y(  counter ) = (3. * sqrt(1001 / Pi) * pow(x - cc1 * y, 5) * z) / (32. * r6);
-	Yx( counter ) = (-3. * sqrt(1001 / Pi) * pow(x - cc1 * y, 4) * z * (x2 - std::complex<double>(0, 6) * x * y - 5. * (y2 + z2))) / (32. * r8);
-	Yy( counter ) = (std::complex<double>(0, -0.09375) * sqrt(1001 / Pi) * pow(x - cc1 * y, 4) * z * (5. * x2 - std::complex<double>(0, 6) * x * y - y2 + 5. * z2)) / r8;
-	Yz( counter ) = (3. * sqrt(1001 / Pi) * pow(x - cc1 * y, 5) * (x2 + y2 - 5. * z2)) / (32. * r8);
-	counter++;
-	Y(  counter ) = (-3. * sqrt(91 / two_pi) * pow(x - cc1 * y, 4) * (x2 + y2 - 10 * z2)) / (32. * r6);
-	Yx( counter ) = (3. * sqrt(91 / two_pi) * xmiy3 * (2. * xmiy2 * y * (cc2 * x + y) + (-13. * x2 + std::complex<double>(0, 31) * x * y + 18 * y2) * z2 + 20 * pow(z, 4))) / (16. * r8);
-	Yy( counter ) = (-3. * sqrt(91 / two_pi) * pow(cc1 * x + y, 3) * (2. * x * xmiy2 * xpiy + (-18 * x2 + std::complex<double>(0, 31) * x * y + 13. * y2) * z2 - 20 * pow(z, 4))) / (16. * r8);
-	Yz( counter ) = (3. * sqrt(91 / two_pi) * pow(x - cc1 * y, 4) * z * (13. * x2py21 - 20 * z2)) / (16. * r8);
-	counter++;
-	Y(  counter ) = -(sqrt(1365 / Pi) * xmiy3 * z * (3. * x2py21 - 8 * z2)) / (32. * r6);
-	Yx( counter ) = (3. * sqrt(1365 / Pi) * xmiy2 * z * (xmiy2 * xpiy * (x - std::complex<double>(0, 3) * y) + (-13. * x2 + std::complex<double>(0, 18) * x * y + 5. * y2) * z2 + 8 * pow(z, 4))) / (32. * r8);
-	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(1365 / Pi) * xmiy2 * z * (xmiy2 * (3. * x2 + std::complex<double>(0, 2) * x * y + y2) + (-5. * x2 + std::complex<double>(0, 18) * x * y + 13. * y2) * z2 - 8 * pow(z, 4))) / r8;
-	Yz( counter ) = (-3. * sqrt(1365 / Pi) * xmiy3 * (pow(x2 + y2, 2) - 13. * x2py21 * z2 + 8 * pow(z, 4))) / (32. * r8);
-	counter++;
-	Y(  counter ) = (sqrt(1365 / Pi) * xmiy2 * (pow(x2 + y2, 2) - 16 * x2py21 * z2 + 16 * pow(z, 4))) / (64. * r6);
-	Yx( counter ) = (sqrt(1365 / Pi) * xmiy * (-(xpiy2 * y * pow(cc1 * x + y, 3)) + xmiy2 * (19 * x2 + std::complex<double>(0, 4) * x * y + 15. * y2) * z2 - 64. * x * xmiy * pow(z, 4) + 16 * pow(z, 6))) / (32. * r8);
-	Yy( counter ) = (sqrt(1365 / Pi) * xmiy * (cc2 * x * xmiy3 * xpiy2 + xmiy2 * xpiy * (std::complex<double>(0, 15) * x + 19 * y) * z2 - 64. * xmiy * y * pow(z, 4) - std::complex<double>(0, 16) * pow(z, 6))) / (32. * r8);
-	Yz( counter ) = -(sqrt(1365 / Pi) * xmiy2 * z * (19 * pow(x2 + y2, 2) - 64. * x2py21 * z2 + 16 * pow(z, 4))) / (32. * r8);
-	counter++;
-	Y(  counter ) = (sqrt(273 / two_pi) * xmiy * z * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r6);
-	Yx( counter ) = (sqrt(273 / two_pi) * z * (-5. * pow(x - cc1 * y, 4) * xpiy2 + 5. * xmiy2 * xpiy * (17. * x - std::complex<double>(0, 3) * y) * z2 - 4. * xmiy * (25. * x + std::complex<double>(0, 3) * y) * pow(z, 4) + 8 * pow(z, 6))) / (16. * r8);
-	Yy( counter ) = (std::complex<double>(0, -0.0625) * sqrt(273 / two_pi) * z * (5. * pow(x - cc1 * y, 4) * xpiy2 - 5. * xmiy2 * xpiy * (3. * x - std::complex<double>(0, 17) * y) * z2 - 4. * xmiy * (3. * x + std::complex<double>(0, 25) * y) * pow(z, 4) + 8 * pow(z, 6))) / r8;
-	Yz( counter ) = (sqrt(273 / two_pi) * xmiy * (5. * pow(x2 + y2, 3) - 85. * pow(x2 + y2, 2) * z2 + 100 * x2py21 * pow(z, 4) - 8 * pow(z, 6))) / (16. * r8);
-	counter++;
-	Y(  counter ) = (sqrt(13 / Pi) * (-5. * pow(x2 + y2, 3) + 90 * pow(x2 + y2, 2) * z2 - 120 * x2py21 * pow(z, 4) + 16 * pow(z, 6))) / (32. * r6);
-	Yx( counter ) = (-21 * sqrt(13 / Pi) * x * z2 * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r8);
-	Yy( counter ) = (-21 * sqrt(13 / Pi) * y * z2 * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r8);
-	Yz( counter ) = (21 * sqrt(13 / Pi) * x2py21 * z * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r8);
-	counter++;
-	Y(  counter ) = -(sqrt(273 / two_pi) * xpiy * z * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r6);
-	Yx( counter ) = (sqrt(273 / two_pi) * z * (5. * xmiy2 * pow(x + cc1 * y, 4) - 5. * xmiy * xpiy2 * (17. * x + std::complex<double>(0, 3) * y) * z2 + 4. * xpiy * (25. * x - std::complex<double>(0, 3) * y) * pow(z, 4) - 8 * pow(z, 6))) / (16. * r8);
-	Yy( counter ) = (std::complex<double>(0, -0.0625) * sqrt(273 / two_pi) * z * (5. * xmiy2 * pow(x + cc1 * y, 4) - 5. * xmiy * xpiy2 * (3. * x + std::complex<double>(0, 17) * y) * z2 - 4. * xpiy * (3. * x - std::complex<double>(0, 25) * y) * pow(z, 4) + 8 * pow(z, 6))) / r8;
-	Yz( counter ) = -(sqrt(273 / two_pi) * xpiy * (5. * pow(x2 + y2, 3) - 85. * pow(x2 + y2, 2) * z2 + 100 * x2py21 * pow(z, 4) - 8 * pow(z, 6))) / (16. * r8);
-	counter++;
-	Y(  counter ) = (sqrt(1365 / Pi) * xpiy2 * (pow(x2 + y2, 2) - 16 * x2py21 * z2 + 16 * pow(z, 4))) / (64. * r6);
-	Yx( counter ) = (sqrt(1365 / Pi) * xpiy * (pow(cc1 * x - y, 3) * xmiy2 * y + xmiy * xpiy2 * (19 * x + std::complex<double>(0, 15) * y) * z2 - 64. * x * xpiy * pow(z, 4) + 16 * pow(z, 6))) / (32. * r8);
-	Yy( counter ) = (sqrt(1365 / Pi) * xpiy * (cc1 * x * xmiy2 * xpiy3 + xmiy * xpiy2 * (std::complex<double>(0, -15) * x + 19 * y) * z2 - 64. * xpiy * y * pow(z, 4) + std::complex<double>(0, 16) * pow(z, 6))) / (32. * r8);
-	Yz( counter ) = -(sqrt(1365 / Pi) * xpiy2 * z * (19 * pow(x2 + y2, 2) - 64. * x2py21 * z2 + 16 * pow(z, 4))) / (32. * r8);
-	counter++;
-	Y(  counter ) = (sqrt(1365 / Pi) * xpiy3 * z * (3. * x2py21 - 8 * z2)) / (32. * r6);
-	Yx( counter ) = (-3. * sqrt(1365 / Pi) * xpiy2 * z * (xmiy * xpiy2 * (x + std::complex<double>(0, 3) * y) - xpiy * (13. * x + std::complex<double>(0, 5) * y) * z2 + 8 * pow(z, 4))) / (32. * r8);
-	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(1365 / Pi) * xpiy2 * z * (xpiy2 * (3. * x2 - std::complex<double>(0, 2) * x * y + y2) - xpiy * (5. * x + std::complex<double>(0, 13) * y) * z2 - 8 * pow(z, 4))) / r8;
-	Yz( counter ) = (3. * sqrt(1365 / Pi) * xpiy3 * (pow(x2 + y2, 2) - 13. * x2py21 * z2 + 8 * pow(z, 4))) / (32. * r8);
-	counter++;
-	Y(  counter ) = (-3. * sqrt(91 / two_pi) * pow(x + cc1 * y, 4) * (x2 + y2 - 10 * z2)) / (32. * r6);
-	Yx( counter ) = (3. * sqrt(91 / two_pi) * xpiy3 * (2. * xpiy2 * y * (cc1 * x + y) - xpiy * (13. * x + std::complex<double>(0, 18) * y) * z2 + 20 * pow(z, 4))) / (16. * r8);
-	Yy( counter ) = (3. * sqrt(91 / two_pi) * pow(cc1 * x - y, 3) * (2. * x * xmiy * xpiy2 - xpiy * (18 * x + std::complex<double>(0, 13) * y) * z2 - 20 * pow(z, 4))) / (16. * r8);
-	Yz( counter ) = (3. * sqrt(91 / two_pi) * pow(x + cc1 * y, 4) * z * (13. * x2py21 - 20 * z2)) / (16. * r8);
-	counter++;
-	Y(  counter ) = (-3. * sqrt(1001 / Pi) * pow(x + cc1 * y, 5) * z) / (32. * r6);
-	Yx( counter ) = (3. * sqrt(1001 / Pi) * pow(x + cc1 * y, 4) * z * (x2 + std::complex<double>(0, 6) * x * y - 5. * (y2 + z2))) / (32. * r8);
-	Yy( counter ) = (3. * sqrt(1001 / Pi) * pow(x + cc1 * y, 4) * z * (xpiy * (std::complex<double>(0, -5) * x + y) - std::complex<double>(0, 5) * z2)) / (32. * r8);
-	Yz( counter ) = (-3. * sqrt(1001 / Pi) * pow(x + cc1 * y, 5) * (x2 + y2 - 5. * z2)) / (32. * r8);
-	counter++;
-	Y(  counter ) = (sqrt(3003 / Pi) * pow(x + cc1 * y, 6)) / (64. * r6);
-	Yx( counter ) = (3. * sqrt(3003 / Pi) * pow(x + cc1 * y, 5) * (cc2 * x * y + y2 + z2)) / (32. * r8);
-	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(3003 / Pi) * pow(x + cc1 * y, 5) * (x2 + cc1 * x * y + z2)) / r8;
-	Yz( counter ) = (-3. * sqrt(3003 / Pi) * pow(x + cc1 * y, 6) * z) / (32. * r8);
-	counter++;
-
-	PK_TIMER_STOP_3( FLARE_get_complex_Y );
-}
-
-
-
 
 void get_Y(
 		std::vector<double> & Y, std::vector<double> & Yx, std::vector<double> & Yy, std::vector<double> & Yz,
@@ -368,41 +47,6 @@ void get_Y(
 	PK_TIMER_START_3( FLARE_get_Y );
 
 	unsigned int counter = 0;
-
-	const double r2 = x * x + y * y + z * z;
-	const double r2s = sqrt( r2 );
-	const double r3 = pow( r2, 1.5 );
-	const double r4 = r2 * r2;
-	const double r5 = pow( r2, 2.5 );
-	const double r6 = r3 * r3;
-	const double r7 = pow( r2, 3.5 );
-	const double r8 = r4 * r4;
-	const double r9 = r4 * r5;
-	const double r10 = r5 * r5;
-	const double r11 = r5 * r6;
-	const double r12 = r6 * r6;
-	const double x2 = x * x;
-	const double y2 = y * y;
-	const double z2 = z * z;
-	const double x3 = x * x * x;
-	const double y3 = y * y * y;
-	const double x4 = x2 * x2;
-	const double y4 = y2 * y2;
-	const double z4 = z2 * z2;
-	const double x5 = x4 * x;
-	const double y5 = y4 * y;
-	const double x6 = x3 * x3;
-	const double y6 = y3 * y3;
-	const double z6 = z2 * z2 * z2;
-	const double x8 = pow( x, 8 );
-	const double y8 = pow( y, 8 );
-	const double z8 = pow( z, 8 );
-	const double x2py21 = x2 + y2;
-	const double x2py2 = pow( x2 + y2, 2 );
-	const double x2py3 = pow( x2 + y2, 3 );
-	const double x2py4 = x2py2 * x2py2;
-	//const double xy = x * y;
-	const double xy2 = x * y2;
 
 	{ // l_counter == 0
 
@@ -417,6 +61,25 @@ void get_Y(
 		PK_TIMER_STOP_3( FLARE_get_Y );
 		return;
 	}
+
+
+	// Constants only up to L_max = 3
+	const double r2 = x * x + y * y + z * z;
+	const double r2s = sqrt( r2 );
+	const double r3 = pow( r2, 1.5 );
+	const double r4 = r2 * r2;
+	const double r5 = pow( r2, 2.5 );
+	const double x2 = x * x;
+	const double y2 = y * y;
+	const double z2 = z * z;
+	const double x3 = x * x * x;
+	const double y3 = y * y * y;
+	const double x4 = x2 * x2;
+	const double y4 = y2 * y2;
+	const double z4 = z2 * z2;
+	const double x2py21 = x2 + y2;
+	const double xy2 = x * y2;
+
 
 	{ // l_counter == 1
 
@@ -531,6 +194,31 @@ void get_Y(
 		PK_TIMER_STOP_3( FLARE_get_Y );
 		return;
 	}
+
+
+	// Remaining constants for L_max > 3
+	const double r6 = r3 * r3;
+	const double r7 = pow( r2, 3.5 );
+	const double r8 = r4 * r4;
+	const double r9 = r4 * r5;
+	const double r10 = r5 * r5;
+	const double r11 = r5 * r6;
+	const double r12 = r6 * r6;
+
+	const double x5 = x4 * x;
+	const double y5 = y4 * y;
+	const double x6 = x3 * x3;
+	const double y6 = y3 * y3;
+	const double z6 = z2 * z2 * z2;
+	const double x8 = pow( x, 8 );
+	const double y8 = pow( y, 8 );
+	const double z8 = pow( z, 8 );
+
+	const double x2py2 = pow( x2 + y2, 2 );
+	const double x2py3 = pow( x2 + y2, 3 );
+	const double x2py4 = x2py2 * x2py2;
+	//const double xy = x * y;
+
 
 	{ // l_counter == 4
 
@@ -1215,6 +903,329 @@ void get_Y(
 
 	PK_TIMER_STOP_3( FLARE_get_Y );
 }
+
+
+
+
+void get_complex_Y(
+		CPKVectorC & Y, CPKVectorC & Yx, CPKVectorC & Yy, CPKVectorC & Yz,
+		const double x, const double y, const double z, const int l
+	) {
+
+	PK_TIMER_START_3( FLARE_get_complex_Y );
+
+	unsigned int counter = 0;
+
+	const double r2 = x * x + y * y + z * z;
+	const double r2s = sqrt(r2);
+	const double r3 = pow(r2, 1.5);
+	const double r4 = r2 * r2;
+	const double r5 = pow(r2, 2.5);
+	const double r6 = r3 * r3;
+	const double r7 = pow(r2, 3.5);
+	const double r8 = r4 * r4;
+	const double x2 = x * x;
+	const double y2 = y * y;
+	const double z2 = z * z;
+	const double x2py21 = x2 + y2;
+
+	const std::complex<double> xmiy = x - cc1 * y;
+	const std::complex<double> xpiy = x + cc1 * y;
+	const std::complex<double> xmiy2 = xmiy * xmiy;
+	const std::complex<double> xpiy2 = xpiy * xpiy;
+	const std::complex<double> xmiy3 = xmiy2 * xmiy;
+	const std::complex<double> xpiy3 = xpiy2 * xpiy;
+
+	Y  = CPKVectorC::Zero( (l + 1) * (l + 1) );
+	Yx = CPKVectorC::Zero( (l + 1) * (l + 1) );
+	Yy = CPKVectorC::Zero( (l + 1) * (l + 1) );
+	Yz = CPKVectorC::Zero( (l + 1) * (l + 1) );
+
+	Y(  counter ) = 1.0 / (2.0 * sqrt(Pi));
+	Yx( counter ) = 0;
+	Yy( counter ) = 0;
+	Yz( counter ) = 0;
+	counter++;
+
+	if (l == 0) {
+		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		return;
+	}
+
+	Y(  counter ) = (sqrt(3 / two_pi) * xmiy) / (2.0 * r2s);
+	Yx( counter ) = (sqrt(3 / two_pi) * (cc1 * x * y + y2 + z2)) / (2. * r3);
+	Yy( counter ) = (std::complex<double>(0, -0.5) * sqrt(3 / two_pi) * (x2 - cc1 * x * y + z2)) / r3;
+	Yz( counter ) = -(sqrt(3 / two_pi) * xmiy * z) / (2. * r3);
+	counter++;
+	Y(  counter ) = (c1 * z) / (2. * r2s);
+	Yx( counter ) = -(c1 * x * z) / (2. * r3);
+	Yy( counter ) = -(c1 * y * z) / (2. * r3);
+	Yz( counter ) = (c1 * x2py21) / (2. * r3);
+	counter++;
+	Y(  counter ) = -(sqrt(3 / two_pi) * xpiy) / (2. * r2s);
+	Yx( counter ) = (std::complex<double>(0, 0.5) * sqrt(3 / two_pi) * (x * y + cc1 * (y2 + z2))) / r3;
+	Yy( counter ) = (std::complex<double>(0, -0.5) * sqrt(3 / two_pi) * (x2 + cc1 * x * y + z2)) / r3;
+	Yz( counter ) = (sqrt(3 / two_pi) * xpiy * z) / (2. * r3);
+	counter++;
+
+	if (l == 1) {
+		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		return;
+	}
+
+	Y(  counter ) = (sqrt(15 / two_pi) * xmiy2) / (4. * (r2));
+	Yx( counter ) = (sqrt(15 / two_pi) * xmiy * (cc1 * x * y + y2 + z2)) / (2. * r4);
+	Yy( counter ) = (std::complex<double>(0, -0.5) * sqrt(15 / two_pi) * xmiy * (x2 - cc1 * x * y + z2)) / r4;
+	Yz( counter ) = -(sqrt(15 / two_pi) * xmiy2 * z) / (2. * r4);
+	counter++;
+	Y(  counter ) = (sqrt(15 / two_pi) * xmiy * z) / (2. * (r2));
+	Yx( counter ) = (sqrt(15 / two_pi) * z * (-xmiy2 + z2)) / (2. * r4);
+	Yy( counter ) = (std::complex<double>(0, -0.5) * sqrt(15 / two_pi) * z * (xmiy2 + z2)) / r4;
+	Yz( counter ) = (sqrt(15 / two_pi) * xmiy * (x2 + y2 - z2)) / (2. * r4);
+	counter++;
+	Y(  counter ) = -(sqrt(5 / Pi) * (x2 + y2 - 2. * z2)) / (4. * (r2));
+	Yx( counter ) = (-3. * sqrt(5 / Pi) * x * z2) / (2. * r4);
+	Yy( counter ) = (-3. * sqrt(5 / Pi) * y * z2) / (2. * r4);
+	Yz( counter ) = (3. * sqrt(5 / Pi) * x2py21 * z) / (2. * r4);
+	counter++;
+	Y(  counter ) = -(sqrt(15 / two_pi) * xpiy * z) / (2. * (r2));
+	Yx( counter ) = -(sqrt(15 / two_pi) * z * (-xpiy2 + z2)) / (2. * r4);
+	Yy( counter ) = (sqrt(15 / two_pi) * (x + cc1 * (y - z)) * z * (cc2 * x + y + z)) / (2. * r4);
+	Yz( counter ) = -(sqrt(15 / two_pi) * xpiy * (x2 + y2 - z2)) / (2. * r4);
+	counter++;
+	Y(  counter ) = (sqrt(15 / two_pi) * xpiy2) / (4. * (r2));
+	Yx( counter ) = (sqrt(15 / two_pi) * xpiy * (cc2 * x * y + y2 + z2)) / (2. * r4);
+	Yy( counter ) = (std::complex<double>(0, 0.5) * sqrt(15 / two_pi) * xpiy * (x2 + cc1 * x * y + z2)) / r4;
+	Yz( counter ) = -(sqrt(15 / two_pi) * xpiy2 * z) / (2. * r4);
+	counter++;
+
+	if (l == 2) {
+		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		return;
+	}
+
+	Y(  counter ) = (sqrt(35 / Pi) * xmiy3) / (8. * r3);
+	Yx( counter ) = (3. * sqrt(35 / Pi) * xmiy2 * (cc1 * x * y + y2 + z2)) / (8. * r5);
+	Yy( counter ) = (std::complex<double>(0, -0.375) * sqrt(35 / Pi) * xmiy2 * (x2 - cc1 * x * y + z2)) / r5;
+	Yz( counter ) = (-3. * sqrt(35 / Pi) * xmiy3 * z) / (8. * r5);
+	counter++;
+	Y(  counter ) = (sqrt(105 / two_pi) * xmiy2 * z) / (4. * r3);
+	Yx( counter ) = -(sqrt(105 / two_pi) * xmiy * z * (x2 - std::complex<double>(0, 3) * x * y - 2. * (y2 + z2))) / (4. * r5);
+	Yy( counter ) = (std::complex<double>(0, -0.25) * sqrt(105 / two_pi) * xmiy * z * (2. * x2 - std::complex<double>(0, 3) * x * y - y2 + 2. * z2)) / r5;
+	Yz( counter ) = (sqrt(105 / two_pi) * xmiy2 * (x2 + y2 - 2. * z2)) / (4. * r5);
+	counter++;
+	Y(  counter ) = -(sqrt(21 / Pi) * xmiy * (x2 + y2 - 4. * z2)) / (8. * r3);
+	Yx( counter ) = (sqrt(21 / Pi) * (xmiy2 * y * (cc2 * x + y) + (-11 * x2 + std::complex<double>(0, 14) * x * y + 3. * y2) * z2 + 4. * pow(z, 4))) / (8. * r5);
+	Yy( counter ) = (std::complex<double>(0, 0.125) * sqrt(21 / Pi) * (x * xmiy2 * xpiy + (-3. * x2 + std::complex<double>(0, 14) * x * y + 11 * y2) * z2 - 4. * pow(z, 4))) / r5;
+	Yz( counter ) = (sqrt(21 / Pi) * xmiy * z * (11 * x2py21 - 4. * z2)) / (8. * r5);
+	counter++;
+	Y(  counter ) = (sqrt(7 / Pi) * z * (-3. * x2py21 + 2. * z2)) / (4. * r3);
+	Yx( counter ) = (3. * sqrt(7 / Pi) * x * z * (x2 + y2 - 4. * z2)) / (4. * r5);
+	Yy( counter ) = (3. * sqrt(7 / Pi) * y * z * (x2 + y2 - 4. * z2)) / (4. * r5);
+	Yz( counter ) = (-3. * sqrt(7 / Pi) * x2py21 * (x2 + y2 - 4. * z2)) / (4. * r5);
+	counter++;
+	Y(  counter ) = (sqrt(21 / Pi) * xpiy * (x2 + y2 - 4. * z2)) / (8. * r3);
+	Yx( counter ) = (sqrt(21 / Pi) * (cc2 * xmiy * xpiy2 * y + xpiy * (11 * x + std::complex<double>(0, 3) * y) * z2 - 4. * pow(z, 4))) / (8. * r5);
+	Yy( counter ) = (std::complex<double>(0, 0.125) * sqrt(21 / Pi) * (x * xmiy * xpiy2 - xpiy * (3. * x + std::complex<double>(0, 11) * y) * z2 - 4. * pow(z, 4))) / r5;
+	Yz( counter ) = -(sqrt(21 / Pi) * xpiy * z * (11 * x2py21 - 4. * z2)) / (8. * r5);
+	counter++;
+	Y(  counter ) = (sqrt(105 / two_pi) * xpiy2 * z) / (4. * r3);
+	Yx( counter ) = -(sqrt(105 / two_pi) * xpiy * z * (x2 + std::complex<double>(0, 3) * x * y - 2. * (y2 + z2))) / (4. * r5);
+	Yy( counter ) = (std::complex<double>(0, 0.25) * sqrt(105 / two_pi) * xpiy * z * (2. * x2 + std::complex<double>(0, 3) * x * y - y2 + 2. * z2)) / r5;
+	Yz( counter ) = (sqrt(105 / two_pi) * xpiy2 * (x2 + y2 - 2. * z2)) / (4. * r5);
+	counter++;
+	Y(  counter ) = -(sqrt(35 / Pi) * xpiy3) / (8. * r3);
+	Yx( counter ) = (std::complex<double>(0, 0.375) * sqrt(35 / Pi) * xpiy2 * (x * y + cc1 * (y2 + z2))) / r5;
+	Yy( counter ) = (std::complex<double>(0, -0.375) * sqrt(35 / Pi) * xpiy2 * (x2 + cc1 * x * y + z2)) / r5;
+	Yz( counter ) = (3. * sqrt(35 / Pi) * xpiy3 * z) / (8. * r5);
+	counter++;
+
+	if (l == 3) {
+		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		return;
+	}
+
+	Y(  counter ) = (3. * sqrt(35 / two_pi) * pow(x - cc1 * y, 4)) / (16. * r4);
+	Yx( counter ) = (3. * sqrt(35 / two_pi) * xmiy3 * (cc1 * x * y + y2 + z2)) / (4. * r6);
+	Yy( counter ) = (std::complex<double>(0, -0.75) * sqrt(35 / two_pi) * xmiy3 * (x2 - cc1 * x * y + z2)) / r6;
+	Yz( counter ) = (-3. * sqrt(35 / two_pi) * pow(x - cc1 * y, 4) * z) / (4. * r6);
+	counter++;
+	Y(  counter ) = (3. * sqrt(35 / Pi) * xmiy3 * z) / (8. * r4);
+	Yx( counter ) = (-3. * sqrt(35 / Pi) * xmiy2 * z * (x2 - std::complex<double>(0, 4) * x * y - 3. * (y2 + z2))) / (8. * r6);
+	Yy( counter ) = (std::complex<double>(0, -0.375) * sqrt(35 / Pi) * xmiy2 * z * (3. * x2 - std::complex<double>(0, 4) * x * y - y2 + 3. * z2)) / r6;
+	Yz( counter ) = (3. * sqrt(35 / Pi) * xmiy3 * (x2 + y2 - 3. * z2)) / (8. * r6);
+	counter++;
+	Y(  counter ) = (-3. * sqrt(5 / two_pi) * xmiy2 * (x2 + y2 - 6 * z2)) / (8. * r4);
+	Yx( counter ) = (3. * sqrt(5 / two_pi) * xmiy * (xmiy2 * y * (cc2 * x + y) + (-8 * x2 + std::complex<double>(0, 13) * x * y + 5. * y2) * z2 + 6 * pow(z, 4))) / (4. * r6);
+	Yy( counter ) = (3. * sqrt(5 / two_pi) * (cc1 * x + y) * (x * xmiy2 * xpiy + (-5. * x2 + std::complex<double>(0, 13) * x * y + 8 * y2) * z2 - 6 * pow(z, 4))) / (4. * r6);
+	Yz( counter ) = (3. * sqrt(5 / two_pi) * xmiy2 * z * (4. * x2py21 - 3. * z2)) / (2. * r6);
+	counter++;
+	Y(  counter ) = (-3. * sqrt(5 / Pi) * xmiy * z * (3. * x2py21 - 4. * z2)) / (8. * r4);
+	Yx( counter ) = (3. * sqrt(5 / Pi) * z * (3. * xmiy3 * xpiy + (-21 * x2 + std::complex<double>(0, 22) * x * y + y2) * z2 + 4. * pow(z, 4))) / (8. * r6);
+	Yy( counter ) = (3. * sqrt(5 / Pi) * z * (-3. * xpiy * pow(cc1 * x + y, 3) - cc1 * xmiy * (x - std::complex<double>(0, 21) * y) * z2 - std::complex<double>(0, 4) * pow(z, 4))) / (8. * r6);
+	Yz( counter ) = (-3. * sqrt(5 / Pi) * xmiy * (3. * pow(x2 + y2, 2) - 21 * x2py21 * z2 + 4. * pow(z, 4))) / (8. * r6);
+	counter++;
+	Y(  counter ) = (9 * pow(x2 + y2, 2) - 72. * x2py21 * z2 + 24. * pow(z, 4)) / (16. * sqrt(Pi) * r4);
+	Yx( counter ) = (15. * x * z2 * (3. * x2py21 - 4. * z2)) / (4. * sqrt(Pi) * r6);
+	Yy( counter ) = (15. * y * z2 * (3. * x2py21 - 4. * z2)) / (4. * sqrt(Pi) * r6);
+	Yz( counter ) = (15. * x2py21 * z * (-3. * x2py21 + 4. * z2)) / (4. * sqrt(Pi) * r6);
+	counter++;
+	Y(  counter ) = (3. * sqrt(5 / Pi) * xpiy * z * (3. * x2py21 - 4. * z2)) / (8. * r4);
+	Yx( counter ) = (-3. * sqrt(5 / Pi) * z * (3. * xmiy * xpiy3 - xpiy * (21 * x + cc1 * y) * z2 + 4. * pow(z, 4))) / (8. * r6);
+	Yy( counter ) = (std::complex<double>(0, 0.375) * sqrt(5 / Pi) * z * (3. * xmiy * xpiy3 - xpiy * (x + std::complex<double>(0, 21) * y) * z2 - 4. * pow(z, 4))) / r6;
+	Yz( counter ) = (3. * sqrt(5 / Pi) * xpiy * (3. * pow(x2 + y2, 2) - 21 * x2py21 * z2 + 4. * pow(z, 4))) / (8. * r6);
+	counter++;
+	Y(  counter ) = (-3. * sqrt(5 / two_pi) * xpiy2 * (x2 + y2 - 6 * z2)) / (8. * r4);
+	Yx( counter ) = (3. * sqrt(5 / two_pi) * xpiy * (xpiy2 * y * (cc1 * x + y) - xpiy * (8 * x + std::complex<double>(0, 5) * y) * z2 + 6 * pow(z, 4))) / (4. * r6);
+	Yy( counter ) = (3. * sqrt(5 / two_pi) * (cc2 * x + y) * (x * xmiy * xpiy2 - xpiy * (5. * x + std::complex<double>(0, 8) * y) * z2 - 6 * pow(z, 4))) / (4. * r6);
+	Yz( counter ) = (3. * sqrt(5 / two_pi) * xpiy2 * z * (4. * x2py21 - 3. * z2)) / (2. * r6);
+	counter++;
+	Y(  counter ) = (-3. * sqrt(35 / Pi) * xpiy3 * z) / (8. * r4);
+	Yx( counter ) = (3. * sqrt(35 / Pi) * xpiy2 * z * (x2 + std::complex<double>(0, 4) * x * y - 3. * (y2 + z2))) / (8. * r6);
+	Yy( counter ) = (std::complex<double>(0, -0.375) * sqrt(35 / Pi) * xpiy2 * z * (3. * x2 + std::complex<double>(0, 4) * x * y - y2 + 3. * z2)) / r6;
+	Yz( counter ) = (-3. * sqrt(35 / Pi) * xpiy3 * (x2 + y2 - 3. * z2)) / (8. * r6);
+	counter++;
+	Y(  counter ) = (3. * sqrt(35 / two_pi) * pow(x + cc1 * y, 4)) / (16. * r4);
+	Yx( counter ) = (3. * sqrt(35 / two_pi) * xpiy3 * (cc2 * x * y + y2 + z2)) / (4. * r6);
+	Yy( counter ) = (std::complex<double>(0, 0.75) * sqrt(35 / two_pi) * xpiy3 * (x2 + cc1 * x * y + z2)) / r6;
+	Yz( counter ) = (-3. * sqrt(35 / two_pi) * pow(x + cc1 * y, 4) * z) / (4. * r6);
+	counter++;
+
+	if (l == 4) {
+		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		return;
+	}
+	
+	Y(  counter ) = (3. * sqrt(77 / Pi) * pow(x - cc1 * y, 5)) / (32. * r5);
+	Yx( counter ) = (15. * sqrt(77 / Pi) * pow(x - cc1 * y, 4) * (cc1 * x * y + y2 + z2)) / (32. * r7);
+	Yy( counter ) = (std::complex<double>(0, -0.46875) * sqrt(77 / Pi) * pow(x - cc1 * y, 4) * (x2 - cc1 * x * y + z2)) / r7;
+	Yz( counter ) = (-15. * sqrt(77 / Pi) * pow(x - cc1 * y, 5) * z) / (32. * r7);
+	counter++;
+	Y(  counter ) = (3. * sqrt(385 / two_pi) * pow(x - cc1 * y, 4) * z) / (16. * r5);
+	Yx( counter ) = (-3. * sqrt(385 / two_pi) * xmiy3 * z * (x2 - std::complex<double>(0, 5) * x * y - 4. * (y2 + z2))) / (16. * r7);
+	Yy( counter ) = (std::complex<double>(0, -0.1875) * sqrt(385 / two_pi) * xmiy3 * z * (4. * x2 - std::complex<double>(0, 5) * x * y - y2 + 4. * z2)) / r7;
+	Yz( counter ) = (3. * sqrt(385 / two_pi) * pow(x - cc1 * y, 4) * (x2 + y2 - 4. * z2)) / (16. * r7);
+	counter++;
+	Y(  counter ) = -(sqrt(385 / Pi) * xmiy3 * (x2 + y2 - 8 * z2)) / (32. * r5);
+	Yx( counter ) = (3. * sqrt(385 / Pi) * xmiy2 * (xmiy2 * y * (cc2 * x + y) - 7. * xmiy2 * z2 + 8 * pow(z, 4))) / (32. * r7);
+	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(385 / Pi) * xmiy2 * (x * xmiy2 * xpiy - 7. * xmiy2 * z2 - 8 * pow(z, 4))) / r7;
+	Yz( counter ) = (3. * sqrt(385 / Pi) * xmiy3 * z * (7. * x2py21 - 8 * z2)) / (32. * r7);
+	counter++;
+	Y(  counter ) = -(sqrt(1155 / two_pi) * xmiy2 * z * (x2 + y2 - 2. * z2)) / (8. * r5);
+	Yx( counter ) = (sqrt(1155 / two_pi) * xmiy * z * (xmiy2 * xpiy * (x - std::complex<double>(0, 2) * y) + 2. * (-5. * x2 + std::complex<double>(0, 6) * x * y + y2) * z2 + 4. * pow(z, 4))) / (8. * r7);
+	Yy( counter ) = (sqrt(1155 / two_pi) * (cc1 * x + y) * z * (xmiy2 * (2. * x2 + cc1 * x * y + y2) - 2. * xmiy * (x - std::complex<double>(0, 5) * y) * z2 - 4. * pow(z, 4))) / (8. * r7);
+	Yz( counter ) = -(sqrt(1155 / two_pi) * xmiy2 * (pow(x2 + y2, 2) - 10 * x2py21 * z2 + 4. * pow(z, 4))) / (8. * r7);
+	counter++;
+	Y(  counter ) = (sqrt(165 / two_pi) * xmiy * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r5);
+	Yx( counter ) = (sqrt(165 / two_pi) * (-(xpiy2 * y * pow(cc1 * x + y, 3)) + xmiy2 * xpiy * (29 * x - std::complex<double>(0, 11) * y) * z2 - 4. * xmiy * (17. * x + cc1 * y) * pow(z, 4) + 8 * pow(z, 6))) / (16. * r7);
+	Yy( counter ) = (std::complex<double>(0, -0.0625) * sqrt(165 / two_pi) * (x * xmiy3 * xpiy2 - xmiy2 * xpiy * (11 * x - std::complex<double>(0, 29) * y) * z2 - 4. * xmiy * (x + std::complex<double>(0, 17) * y) * pow(z, 4) + 8 * pow(z, 6))) / r7;
+	Yz( counter ) = -(sqrt(165 / two_pi) * xmiy * z * (29 * pow(x2 + y2, 2) - 68 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
+	counter++;
+	Y(  counter ) = (sqrt(11 / Pi) * z * (15. * pow(x2 + y2, 2) - 40 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r5);
+	Yx( counter ) = (-15. * sqrt(11 / Pi) * x * z * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
+	Yy( counter ) = (-15. * sqrt(11 / Pi) * y * z * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
+	Yz( counter ) = (15. * sqrt(11 / Pi) * x2py21 * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
+	counter++;
+	Y(  counter ) = -(sqrt(165 / two_pi) * xpiy * (pow(x2 + y2, 2) - 12. * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r5);
+	Yx( counter ) = (sqrt(165 / two_pi) * (cc1 * xmiy2 * xpiy3 * y - xmiy * xpiy2 * (29 * x + std::complex<double>(0, 11) * y) * z2 + 4. * (17. * x2 + std::complex<double>(0, 16) * x * y + y2) * pow(z, 4) - 8 * pow(z, 6))) / (16. * r7);
+	Yy( counter ) = (std::complex<double>(0, -0.0625) * sqrt(165 / two_pi) * (x * xmiy2 * xpiy3 - xmiy * xpiy2 * (11 * x + std::complex<double>(0, 29) * y) * z2 - 4. * xpiy * (x - std::complex<double>(0, 17) * y) * pow(z, 4) + 8 * pow(z, 6))) / r7;
+	Yz( counter ) = (sqrt(165 / two_pi) * xpiy * z * (29 * pow(x2 + y2, 2) - 68 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r7);
+	counter++;
+	Y(  counter ) = -(sqrt(1155 / two_pi) * xpiy2 * z * (x2 + y2 - 2. * z2)) / (8. * r5);
+	Yx( counter ) = (sqrt(1155 / two_pi) * xpiy * z * (xmiy * xpiy2 * (x + std::complex<double>(0, 2) * y) - 2. * xpiy * (5. * x + cc1 * y) * z2 + 4. * pow(z, 4))) / (8. * r7);
+	Yy( counter ) = (sqrt(1155 / two_pi) * (cc2 * x + y) * z * (xpiy2 * (2. * x2 - cc1 * x * y + y2) - 2. * xpiy * (x + std::complex<double>(0, 5) * y) * z2 - 4. * pow(z, 4))) / (8. * r7);
+	Yz( counter ) = -(sqrt(1155 / two_pi) * xpiy2 * (pow(x2 + y2, 2) - 10 * x2py21 * z2 + 4. * pow(z, 4))) / (8. * r7);
+	counter++;
+	Y(  counter ) = (sqrt(385 / Pi) * xpiy3 * (x2 + y2 - 8 * z2)) / (32. * r5);
+	Yx( counter ) = (3. * sqrt(385 / Pi) * xpiy2 * (cc2 * xmiy * xpiy2 * y + 7. * xpiy2 * z2 - 8 * pow(z, 4))) / (32. * r7);
+	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(385 / Pi) * xpiy2 * (x * xmiy * xpiy2 - 7. * xpiy2 * z2 - 8 * pow(z, 4))) / r7;
+	Yz( counter ) = (-3. * sqrt(385 / Pi) * xpiy3 * z * (7. * x2py21 - 8 * z2)) / (32. * r7);
+	counter++;
+	Y(  counter ) = (3. * sqrt(385 / two_pi) * pow(x + cc1 * y, 4) * z) / (16. * r5);
+	Yx( counter ) = (-3. * sqrt(385 / two_pi) * xpiy3 * z * (x2 + std::complex<double>(0, 5) * x * y - 4. * (y2 + z2))) / (16. * r7);
+	Yy( counter ) = (std::complex<double>(0, 0.1875) * sqrt(385 / two_pi) * xpiy3 * z * (4. * x2 + std::complex<double>(0, 5) * x * y - y2 + 4. * z2)) / r7;
+	Yz( counter ) = (3. * sqrt(385 / two_pi) * pow(x + cc1 * y, 4) * (x2 + y2 - 4. * z2)) / (16. * r7);
+	counter++;
+	Y(  counter ) = (-3. * sqrt(77 / Pi) * pow(x + cc1 * y, 5)) / (32. * r5);
+	Yx( counter ) = (std::complex<double>(0, 0.46875) * sqrt(77 / Pi) * pow(x + cc1 * y, 4) * (x * y + cc1 * (y2 + z2))) / r7;
+	Yy( counter ) = (std::complex<double>(0, -0.46875) * sqrt(77 / Pi) * pow(x + cc1 * y, 4) * (x2 + cc1 * x * y + z2)) / r7;
+	Yz( counter ) = (15. * sqrt(77 / Pi) * pow(x + cc1 * y, 5) * z) / (32. * r7);
+	counter++;
+
+	if (l == 5) {
+		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		return;
+	}
+	
+	Y(  counter ) = (sqrt(3003 / Pi) * pow(x - cc1 * y, 6)) / (64. * r6);
+	Yx( counter ) = (3. * sqrt(3003 / Pi) * pow(x - cc1 * y, 5) * (cc1 * x * y + y2 + z2)) / (32. * r8);
+	Yy( counter ) = (std::complex<double>(0, -0.09375) * sqrt(3003 / Pi) * pow(x - cc1 * y, 5) * (x2 - cc1 * x * y + z2)) / r8;
+	Yz( counter ) = (-3. * sqrt(3003 / Pi) * pow(x - cc1 * y, 6) * z) / (32. * r8);
+	counter++;
+	Y(  counter ) = (3. * sqrt(1001 / Pi) * pow(x - cc1 * y, 5) * z) / (32. * r6);
+	Yx( counter ) = (-3. * sqrt(1001 / Pi) * pow(x - cc1 * y, 4) * z * (x2 - std::complex<double>(0, 6) * x * y - 5. * (y2 + z2))) / (32. * r8);
+	Yy( counter ) = (std::complex<double>(0, -0.09375) * sqrt(1001 / Pi) * pow(x - cc1 * y, 4) * z * (5. * x2 - std::complex<double>(0, 6) * x * y - y2 + 5. * z2)) / r8;
+	Yz( counter ) = (3. * sqrt(1001 / Pi) * pow(x - cc1 * y, 5) * (x2 + y2 - 5. * z2)) / (32. * r8);
+	counter++;
+	Y(  counter ) = (-3. * sqrt(91 / two_pi) * pow(x - cc1 * y, 4) * (x2 + y2 - 10 * z2)) / (32. * r6);
+	Yx( counter ) = (3. * sqrt(91 / two_pi) * xmiy3 * (2. * xmiy2 * y * (cc2 * x + y) + (-13. * x2 + std::complex<double>(0, 31) * x * y + 18 * y2) * z2 + 20 * pow(z, 4))) / (16. * r8);
+	Yy( counter ) = (-3. * sqrt(91 / two_pi) * pow(cc1 * x + y, 3) * (2. * x * xmiy2 * xpiy + (-18 * x2 + std::complex<double>(0, 31) * x * y + 13. * y2) * z2 - 20 * pow(z, 4))) / (16. * r8);
+	Yz( counter ) = (3. * sqrt(91 / two_pi) * pow(x - cc1 * y, 4) * z * (13. * x2py21 - 20 * z2)) / (16. * r8);
+	counter++;
+	Y(  counter ) = -(sqrt(1365 / Pi) * xmiy3 * z * (3. * x2py21 - 8 * z2)) / (32. * r6);
+	Yx( counter ) = (3. * sqrt(1365 / Pi) * xmiy2 * z * (xmiy2 * xpiy * (x - std::complex<double>(0, 3) * y) + (-13. * x2 + std::complex<double>(0, 18) * x * y + 5. * y2) * z2 + 8 * pow(z, 4))) / (32. * r8);
+	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(1365 / Pi) * xmiy2 * z * (xmiy2 * (3. * x2 + std::complex<double>(0, 2) * x * y + y2) + (-5. * x2 + std::complex<double>(0, 18) * x * y + 13. * y2) * z2 - 8 * pow(z, 4))) / r8;
+	Yz( counter ) = (-3. * sqrt(1365 / Pi) * xmiy3 * (pow(x2 + y2, 2) - 13. * x2py21 * z2 + 8 * pow(z, 4))) / (32. * r8);
+	counter++;
+	Y(  counter ) = (sqrt(1365 / Pi) * xmiy2 * (pow(x2 + y2, 2) - 16 * x2py21 * z2 + 16 * pow(z, 4))) / (64. * r6);
+	Yx( counter ) = (sqrt(1365 / Pi) * xmiy * (-(xpiy2 * y * pow(cc1 * x + y, 3)) + xmiy2 * (19 * x2 + std::complex<double>(0, 4) * x * y + 15. * y2) * z2 - 64. * x * xmiy * pow(z, 4) + 16 * pow(z, 6))) / (32. * r8);
+	Yy( counter ) = (sqrt(1365 / Pi) * xmiy * (cc2 * x * xmiy3 * xpiy2 + xmiy2 * xpiy * (std::complex<double>(0, 15) * x + 19 * y) * z2 - 64. * xmiy * y * pow(z, 4) - std::complex<double>(0, 16) * pow(z, 6))) / (32. * r8);
+	Yz( counter ) = -(sqrt(1365 / Pi) * xmiy2 * z * (19 * pow(x2 + y2, 2) - 64. * x2py21 * z2 + 16 * pow(z, 4))) / (32. * r8);
+	counter++;
+	Y(  counter ) = (sqrt(273 / two_pi) * xmiy * z * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r6);
+	Yx( counter ) = (sqrt(273 / two_pi) * z * (-5. * pow(x - cc1 * y, 4) * xpiy2 + 5. * xmiy2 * xpiy * (17. * x - std::complex<double>(0, 3) * y) * z2 - 4. * xmiy * (25. * x + std::complex<double>(0, 3) * y) * pow(z, 4) + 8 * pow(z, 6))) / (16. * r8);
+	Yy( counter ) = (std::complex<double>(0, -0.0625) * sqrt(273 / two_pi) * z * (5. * pow(x - cc1 * y, 4) * xpiy2 - 5. * xmiy2 * xpiy * (3. * x - std::complex<double>(0, 17) * y) * z2 - 4. * xmiy * (3. * x + std::complex<double>(0, 25) * y) * pow(z, 4) + 8 * pow(z, 6))) / r8;
+	Yz( counter ) = (sqrt(273 / two_pi) * xmiy * (5. * pow(x2 + y2, 3) - 85. * pow(x2 + y2, 2) * z2 + 100 * x2py21 * pow(z, 4) - 8 * pow(z, 6))) / (16. * r8);
+	counter++;
+	Y(  counter ) = (sqrt(13 / Pi) * (-5. * pow(x2 + y2, 3) + 90 * pow(x2 + y2, 2) * z2 - 120 * x2py21 * pow(z, 4) + 16 * pow(z, 6))) / (32. * r6);
+	Yx( counter ) = (-21 * sqrt(13 / Pi) * x * z2 * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r8);
+	Yy( counter ) = (-21 * sqrt(13 / Pi) * y * z2 * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r8);
+	Yz( counter ) = (21 * sqrt(13 / Pi) * x2py21 * z * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r8);
+	counter++;
+	Y(  counter ) = -(sqrt(273 / two_pi) * xpiy * z * (5. * pow(x2 + y2, 2) - 20 * x2py21 * z2 + 8 * pow(z, 4))) / (16. * r6);
+	Yx( counter ) = (sqrt(273 / two_pi) * z * (5. * xmiy2 * pow(x + cc1 * y, 4) - 5. * xmiy * xpiy2 * (17. * x + std::complex<double>(0, 3) * y) * z2 + 4. * xpiy * (25. * x - std::complex<double>(0, 3) * y) * pow(z, 4) - 8 * pow(z, 6))) / (16. * r8);
+	Yy( counter ) = (std::complex<double>(0, -0.0625) * sqrt(273 / two_pi) * z * (5. * xmiy2 * pow(x + cc1 * y, 4) - 5. * xmiy * xpiy2 * (3. * x + std::complex<double>(0, 17) * y) * z2 - 4. * xpiy * (3. * x - std::complex<double>(0, 25) * y) * pow(z, 4) + 8 * pow(z, 6))) / r8;
+	Yz( counter ) = -(sqrt(273 / two_pi) * xpiy * (5. * pow(x2 + y2, 3) - 85. * pow(x2 + y2, 2) * z2 + 100 * x2py21 * pow(z, 4) - 8 * pow(z, 6))) / (16. * r8);
+	counter++;
+	Y(  counter ) = (sqrt(1365 / Pi) * xpiy2 * (pow(x2 + y2, 2) - 16 * x2py21 * z2 + 16 * pow(z, 4))) / (64. * r6);
+	Yx( counter ) = (sqrt(1365 / Pi) * xpiy * (pow(cc1 * x - y, 3) * xmiy2 * y + xmiy * xpiy2 * (19 * x + std::complex<double>(0, 15) * y) * z2 - 64. * x * xpiy * pow(z, 4) + 16 * pow(z, 6))) / (32. * r8);
+	Yy( counter ) = (sqrt(1365 / Pi) * xpiy * (cc1 * x * xmiy2 * xpiy3 + xmiy * xpiy2 * (std::complex<double>(0, -15) * x + 19 * y) * z2 - 64. * xpiy * y * pow(z, 4) + std::complex<double>(0, 16) * pow(z, 6))) / (32. * r8);
+	Yz( counter ) = -(sqrt(1365 / Pi) * xpiy2 * z * (19 * pow(x2 + y2, 2) - 64. * x2py21 * z2 + 16 * pow(z, 4))) / (32. * r8);
+	counter++;
+	Y(  counter ) = (sqrt(1365 / Pi) * xpiy3 * z * (3. * x2py21 - 8 * z2)) / (32. * r6);
+	Yx( counter ) = (-3. * sqrt(1365 / Pi) * xpiy2 * z * (xmiy * xpiy2 * (x + std::complex<double>(0, 3) * y) - xpiy * (13. * x + std::complex<double>(0, 5) * y) * z2 + 8 * pow(z, 4))) / (32. * r8);
+	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(1365 / Pi) * xpiy2 * z * (xpiy2 * (3. * x2 - std::complex<double>(0, 2) * x * y + y2) - xpiy * (5. * x + std::complex<double>(0, 13) * y) * z2 - 8 * pow(z, 4))) / r8;
+	Yz( counter ) = (3. * sqrt(1365 / Pi) * xpiy3 * (pow(x2 + y2, 2) - 13. * x2py21 * z2 + 8 * pow(z, 4))) / (32. * r8);
+	counter++;
+	Y(  counter ) = (-3. * sqrt(91 / two_pi) * pow(x + cc1 * y, 4) * (x2 + y2 - 10 * z2)) / (32. * r6);
+	Yx( counter ) = (3. * sqrt(91 / two_pi) * xpiy3 * (2. * xpiy2 * y * (cc1 * x + y) - xpiy * (13. * x + std::complex<double>(0, 18) * y) * z2 + 20 * pow(z, 4))) / (16. * r8);
+	Yy( counter ) = (3. * sqrt(91 / two_pi) * pow(cc1 * x - y, 3) * (2. * x * xmiy * xpiy2 - xpiy * (18 * x + std::complex<double>(0, 13) * y) * z2 - 20 * pow(z, 4))) / (16. * r8);
+	Yz( counter ) = (3. * sqrt(91 / two_pi) * pow(x + cc1 * y, 4) * z * (13. * x2py21 - 20 * z2)) / (16. * r8);
+	counter++;
+	Y(  counter ) = (-3. * sqrt(1001 / Pi) * pow(x + cc1 * y, 5) * z) / (32. * r6);
+	Yx( counter ) = (3. * sqrt(1001 / Pi) * pow(x + cc1 * y, 4) * z * (x2 + std::complex<double>(0, 6) * x * y - 5. * (y2 + z2))) / (32. * r8);
+	Yy( counter ) = (3. * sqrt(1001 / Pi) * pow(x + cc1 * y, 4) * z * (xpiy * (std::complex<double>(0, -5) * x + y) - std::complex<double>(0, 5) * z2)) / (32. * r8);
+	Yz( counter ) = (-3. * sqrt(1001 / Pi) * pow(x + cc1 * y, 5) * (x2 + y2 - 5. * z2)) / (32. * r8);
+	counter++;
+	Y(  counter ) = (sqrt(3003 / Pi) * pow(x + cc1 * y, 6)) / (64. * r6);
+	Yx( counter ) = (3. * sqrt(3003 / Pi) * pow(x + cc1 * y, 5) * (cc2 * x * y + y2 + z2)) / (32. * r8);
+	Yy( counter ) = (std::complex<double>(0, 0.09375) * sqrt(3003 / Pi) * pow(x + cc1 * y, 5) * (x2 + cc1 * x * y + z2)) / r8;
+	Yz( counter ) = (-3. * sqrt(3003 / Pi) * pow(x + cc1 * y, 6) * z) / (32. * r8);
+	counter++;
+
+	PK_TIMER_STOP_3( FLARE_get_complex_Y );
+}
+
 
 
 // END  #ifdef PK_BUILD_xxx
