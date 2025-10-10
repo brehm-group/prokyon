@@ -146,6 +146,7 @@ void PK_Timer_Init() {
 	ADD_TIMER( LINALG_Mat_Vec_Mul );
 	ADD_TIMER( LINALG_DotP        );
 	ADD_TIMER( LINALG_AssignBlock );
+	ADD_TIMER( LINALG_AddBlock    );
 	ADD_TIMER( LINALG_QR          );
 	ADD_TIMER( LINALG_Cholesky    );
 }

@@ -1206,6 +1206,7 @@ int main( int argc, char *argv[] ) {
 
 		amaxloc.resize( ml->m_oaKernels.size() );
 
+		//for (z=0;z<(int)training.size()-1;z++) {
 		for (z=0;z<(int)training.size();z++) {
 
 			if ((added > 0) || (restart.length() != 0)) {
@@ -1334,8 +1335,9 @@ int main( int argc, char *argv[] ) {
 			pkprintf( "\n" );
 		}
 
-		pkprintf( "\nLoop done. Hyperparameter optimization...\n\n" );
-		ml->Optimize_Hyperparameters( training[ 0 ] );
+		//pkprintf( "\nLoop done. Hyperparameter optimization...\n\n" );
+		//ml->PredictStructure( training[ training.size()-1 ], true, true, false, false );
+		//ml->Optimize_Hyperparameters( training[ training.size()-1 ] );
 
 	/**************************************************************************************************************************/
 	} else {

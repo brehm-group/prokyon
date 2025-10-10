@@ -927,6 +927,8 @@ void CMLModel::Initialize() {
 		m_fNoiseForce,
 		m_fNoiseStress
 	);
+
+	m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
 }
 
 
@@ -1549,6 +1551,8 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 
 	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Optimization >>>>>>\n\n" );
 
+	m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
+
 	pkprintf( "Current values:\n" );
 	for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
 		pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->hyperparameters[ z ] );
@@ -1574,11 +1578,11 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 
 	//local_hyps[ 0 ] = 2.7;
 	//local_hyps[ 1 ] = 220.0;
-	local_hyps[ 2 ] = 0.17;
+	//local_hyps[ 2 ] = 0.17;
 
 	pkprintf( "-------------------------------------------------------------------------\n" );
 
-	const int steps = 30;
+	const int steps = 50;
 	const double fn_min = 0.1;
 	const double fn_max = 10.0;
 	double factor = pow( fn_max / fn_min, 1.0 / (steps-1) );
@@ -1620,7 +1624,7 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 
 		//pkprintf( "C\n" );
 
-		m_pSGPModel->compute_likelihood_stable();
+		//m_pSGPModel->compute_likelihood_stable();
 		m_pSGPModel->compute_likelihood_gradient_stable( true );
 
 	/*	pkprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
@@ -1631,7 +1635,7 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 		for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
 			pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );*/
 
-		pkprintf( "%10.6f  %20.6f  %20.6f", fn, m_pSGPModel->log_marginal_likelihood, m_pSGPModel->likelihood_gradient( 2 ) );
+		pkprintf( "%10.6f  %20.6f  %20.6f", fn, m_pSGPModel->log_marginal_likelihood, m_pSGPModel->likelihood_gradient( 0 ) );
 
 		if (snap != NULL)
 			pkprintf( "  %9.3f  %9.3f  %9.3f", mae, rmse, max );

@@ -46,6 +46,8 @@ public:
 
 	std::vector<unsigned int> m_iaEnvsAdded;
 
+	double m_fEnergyUnitFactor;
+
 
 	// Constructors.
 	SparseGP();
@@ -83,9 +85,9 @@ public:
 
 	void stack_Kuf();
 
-	void update_matrices_QR();
+	void update_matrices_QR( bool silent=false );
 
-	void update_matrices_QR2();
+	void update_matrices_QR2( bool silent=false );
 
 	void predict_mean( Structure & structure );
 

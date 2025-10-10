@@ -562,6 +562,13 @@ void CPKMatrixD_Eigen_NI::AssignBlock( const CPKMatrixD_Eigen_NI & src, int nr, 
 }
 
 
+void CPKMatrixD_Eigen_NI::AddBlock( const CPKMatrixD_Eigen_NI & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
+	PK_TIMER_START_4( LINALG_AddBlock );
+	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nr, nc ) += ((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
+	PK_TIMER_STOP_4( LINALG_AddBlock );
+}
+
+
 void CPKMatrixD_Eigen_NI::AssignBlock_T( const CPKMatrixD_Eigen_NI & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nc, nr ) = ((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc ).transpose();
@@ -725,7 +732,7 @@ void CPKMatrixD_Eigen_NI::Print( int maxrows, int maxcols, const char *fname, co
 		if (cols2 != 0) {
 			fprintf( f, "  ..." );
 			for (c=0;c<cols2;c++)
-				fprintf( f, "  %s", "..." );
+				fprintf( f, "  %13s", "..." );
 		}
 		fprintf( f, "\n" );
 		for (r=0;r<rows2;r++) {
@@ -1133,6 +1140,56 @@ CPKMatrixD_Eigen_NI PK_MatMatMatMul_NNT( const CPKMatrixD_Eigen_NI & m1, const C
 
 
 
+CPKMatrixD_Eigen_NI PK_MatDiagMatMul_NNT( const CPKMatrixD_Eigen_NI & m1, const CPKVectorD_Eigen_NI & v2, const CPKMatrixD_Eigen_NI & m3 ) {
+	#ifdef PK_DEBUG_MATMUL
+		const double t0 = HRTimer_Get();
+	#endif
+	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
+	CPKMatrixD_Eigen_NI tmp;
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix * ((Eigen::VectorXd*)v2.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)m3.m_pMatrix)->transpose();
+	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	#ifdef PK_DEBUG_MATMUL
+		FILE *a = fopen( "debug_matmul.txt", "a+b" );
+		fprintf( a, "%12.7f  (%d|%d) x (%d|%d) x (%d|%d)^T --> (%d|%d)\n",
+			HRTimer_Get() - t0,
+			m1.GetRows(), m1.GetCols(),
+			m2.GetRows(), m2.GetCols(),
+			m3.GetRows(), m3.GetCols(),
+			tmp.GetRows(), tmp.GetCols()
+		);
+		fclose( a );
+	#endif
+	return tmp;
+}
+
+
+
+CPKMatrixD_Eigen_NI PK_MatDiagMatMul_NNT( const CPKMatrixD_Eigen_NI & m13, const CPKVectorD_Eigen_NI & v2 ) {
+	#ifdef PK_DEBUG_MATMUL
+		const double t0 = HRTimer_Get();
+	#endif
+	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
+	CPKMatrixD_Eigen_NI tmp;
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m13.m_pMatrix * ((Eigen::VectorXd*)v2.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)m13.m_pMatrix)->transpose();
+	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	#ifdef PK_DEBUG_MATMUL
+		FILE *a = fopen( "debug_matmul.txt", "a+b" );
+		fprintf( a, "%12.7f  (%d|%d) x (%d|%d) x (%d|%d)^T --> (%d|%d)\n",
+			HRTimer_Get() - t0,
+			m1.GetRows(), m1.GetCols(),
+			m2.GetRows(), m2.GetCols(),
+			m3.GetRows(), m3.GetCols(),
+			tmp.GetRows(), tmp.GetCols()
+		);
+		fclose( a );
+	#endif
+	return tmp;
+}
+
+
+
 CPKMatrixD_Eigen_NI PK_MatMatMatMatMatMul_TNNNN( const CPKMatrixD_Eigen_NI & m1, const CPKMatrixD_Eigen_NI & m2, const CPKMatrixD_Eigen_NI & m3, const CPKMatrixD_Eigen_NI & m4, const CPKMatrixD_Eigen_NI & m5 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
@@ -1292,7 +1349,8 @@ void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI & A, const CPKMatrixD_Eigen_NI & Kuu,
 
 
 
-void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, CPKVectorD_Eigen_NI & Q_b, const CPKMatrixD_Eigen_NI & Kuu_eye, CPKMatrixD_Eigen_NI & R_inv ) {
+void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, CPKVectorD_Eigen_NI & Q_b, const CPKMatrixD_Eigen_NI & Kuu_eye,
+		CPKMatrixD_Eigen_NI & R_inv, bool silent ) {
 	PK_TIMER_START_4( LINALG_QR );
 	#if 0 // Print parts of matrix A
 		// 1537 x 384
@@ -1336,6 +1394,18 @@ void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, 
 	#endif 
 	//pkprintf( "@ A QR %d x %d\n", A.GetRows(), A.GetCols() );
 	Eigen::HouseholderQR<Eigen::MatrixXd> qr( *(Eigen::MatrixXd*)A.m_pMatrix );
+
+	if (!silent) {
+		// Determine absolute value of determinant to check for singularity...
+		const Eigen::VectorXd tv = qr.matrixQR().diagonal();
+		double logdet = 0.0;
+		for (int z=0;z<tv.rows();z++)
+			logdet += log10( fabs( tv( z ) ) );
+		//pkprintf( "@ LogDet %f\n", logdet );
+		if ((logdet < -8.0) || !CheckFinite( logdet ))
+			pkprintf( PK_COL_PINK, "PK_QR_Stuff(): Warning: Determinant of QR input matrix is very small (log10( |det| ) = %f), maybe the matrix is singular.\n", logdet );
+	}
+
 	*(Eigen::VectorXd*)Q_b.m_pVector = qr.householderQ().transpose() * *(Eigen::VectorXd*)b.m_pVector;
 	PK_MEMLOG_FREE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
 	*(Eigen::MatrixXd*)R_inv.m_pMatrix = qr.matrixQR().block( 0, 0, Kuu_eye.GetCols(), Kuu_eye.GetCols() ).triangularView<Eigen::Upper>().solve( *(Eigen::MatrixXd*)Kuu_eye.m_pMatrix );
@@ -1352,7 +1422,8 @@ void PK_QR_Stuff2(
 		const CPKVectorD_Eigen_NI & y,              // Input
 		CPKVectorD_Eigen_NI & alpha,                // Output
 		CPKMatrixD_Eigen_NI & sigma,                // Output
-		CPKVectorD_Eigen_NI & r_inv_diag            // Output
+		CPKVectorD_Eigen_NI & r_inv_diag,           // Output
+		bool silent
 	) {
 
 	PK_TIMER_START_4( LINALG_QR );
@@ -1361,6 +1432,17 @@ void PK_QR_Stuff2(
 		*(Eigen::MatrixXd*)Kuu.m_pMatrix +
 		(*(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)Kuf.m_pMatrix)->transpose())
 	);
+
+	if (!silent) {
+		// Determine absolute value of determinant to check for singularity...
+		const Eigen::VectorXd tv = myqr.matrixQR().diagonal();
+		double logdet = 0.0;
+		for (int z=0;z<tv.rows();z++)
+			logdet += log10( fabs( tv( z ) ) );
+		//pkprintf( "@ LogDet %f\n", logdet );
+		if ((logdet < -8.0) || !CheckFinite( logdet ))
+			pkprintf( PK_COL_PINK, "PK_QR_Stuff2(): Warning: Determinant of QR input matrix is very small (log10( |det| ) = %f), maybe the matrix is singular.\n", logdet );
+	}
 
 	Eigen::MatrixXd myR_inv = myqr.matrixQR().triangularView<Eigen::Upper>().solve( Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() ) );
 
@@ -1423,7 +1505,7 @@ void StableSortVector( CPKVectorD_Eigen_NI & vec, bool reverse ) {
 
 
 
-
+/*
 
 void CPKTrackUsage_Matrix::Report() {
 
@@ -1459,6 +1541,8 @@ void CPKTrackUsage_Matrix::Report() {
 
 	pkprintf( "<<< CPKTrackUsage_Matrix::Report() <<<\n\n" );
 }
+
+*/
 
 
 

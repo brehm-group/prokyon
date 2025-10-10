@@ -102,8 +102,9 @@
 #define PK_TIMER_LINALG_Mat_Vec_Mul               91
 #define PK_TIMER_LINALG_DotP                      92
 #define PK_TIMER_LINALG_AssignBlock               93
-#define PK_TIMER_LINALG_QR                        94
-#define PK_TIMER_LINALG_Cholesky                  95
+#define PK_TIMER_LINALG_AddBlock                  94
+#define PK_TIMER_LINALG_QR                        95
+#define PK_TIMER_LINALG_Cholesky                  96
 
 // End for the individual timers
 
