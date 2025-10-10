@@ -1351,56 +1351,35 @@ void PK_QR_Stuff2(
 		const CPKVectorD_Eigen_NI & noise_vector,   // Input
 		const CPKVectorD_Eigen_NI & y,              // Input
 		CPKVectorD_Eigen_NI & alpha,                // Output
-		CPKMatrixD_Eigen_NI & sigma                 // Output
+		CPKMatrixD_Eigen_NI & sigma,                // Output
+		CPKVectorD_Eigen_NI & r_inv_diag            // Output
 	) {
 
 	PK_TIMER_START_4( LINALG_QR );
 
-	//double t = PKGetTime();
+	Eigen::HouseholderQR<Eigen::MatrixXd> myqr(
+		*(Eigen::MatrixXd*)Kuu.m_pMatrix +
+		(*(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)Kuf.m_pMatrix)->transpose())
+	);
 
-    //Eigen::MatrixXd mykernel = *(Eigen::MatrixXd*)Kuu.m_pMatrix + (*(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)Kuf.m_pMatrix)->transpose());
-
-/*	pkprintf( "@ A %f, QR %d x %d, (%d x %d) * (%d x %d) * (%d x %d)\n", PKGetTime()-t, mykernel.rows(), mykernel.cols(),
-		Kuf.GetRows(), Kuf.GetCols(), noise_vector.GetDim(), noise_vector.GetDim(), Kuf.GetCols(), Kuf.GetRows() );
-	t = PKGetTime();*/
-
-    //Eigen::HouseholderQR<Eigen::MatrixXd> myqr( mykernel );
-
-	//pkprintf( "@ B %f\n", PKGetTime()-t );
-	//t = PKGetTime();
-
-	Eigen::HouseholderQR<Eigen::MatrixXd> myqr( *(Eigen::MatrixXd*)Kuu.m_pMatrix + (*(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)Kuf.m_pMatrix)->transpose()) );
-
-    //Eigen::MatrixXd myQ = myqr.householderQ();
-
-    //Eigen::MatrixXd Kuu_eye = Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() );
-
-    Eigen::MatrixXd myR_inv = myqr.matrixQR().triangularView<Eigen::Upper>().solve( Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() ) );
-
-	//pkprintf( "@ C %f\n", PKGetTime()-t );
-	//t = PKGetTime();
-
-    //Eigen::MatrixXd Sigma_sqrt = myR_inv * myQ.transpose();
-    //Eigen::MatrixXd Sigma_sqrt = myR_inv * myqr.householderQ().transpose();
-
-    //Eigen::VectorXd myalpha = Sigma_sqrt * Kuf * noise_vector.asDiagonal() * y;
-
-    //*(Eigen::VectorXd*)alpha.m_pVector = Sigma_sqrt * *(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * *(Eigen::VectorXd*)y.m_pVector;
-    //*(Eigen::VectorXd*)alpha.m_pVector = myR_inv * myqr.householderQ().transpose() * *(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * *(Eigen::VectorXd*)y.m_pVector;
+	Eigen::MatrixXd myR_inv = myqr.matrixQR().triangularView<Eigen::Upper>().solve( Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() ) );
 
 	// Scale the vector y component-wise with the noise
 	Eigen::VectorXd y2 = ((Eigen::VectorXd*)y.m_pVector)->cwiseProduct( *(Eigen::VectorXd*)noise_vector.m_pVector );
 
-    *(Eigen::VectorXd*)alpha.m_pVector = myR_inv * myqr.householderQ().transpose() * (*(Eigen::MatrixXd*)Kuf.m_pMatrix * y2);
+	PK_MEMLOG_FREE_VAR( alpha.m_iMemLogID, ((Eigen::VectorXd*)alpha.m_pVector)->rows()*sizeof(double) );
+	PK_MEMLOG_FREE_VAR( sigma.m_iMemLogID, ((Eigen::MatrixXd*)sigma.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sigma.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_FREE_VAR( r_inv_diag.m_iMemLogID, ((Eigen::VectorXd*)r_inv_diag.m_pVector)->rows()*sizeof(double) );
 
-/*	pkprintf( "@ D %f, (%d) = (%d x %d) * (%d x %d) * (%d x %d) * (%d x %d) * (%d)\n", PKGetTime()-t,
-		alpha.GetDim(), myR_inv.rows(), myR_inv.cols(), myqr.householderQ().transpose().rows(), myqr.householderQ().transpose().cols(),
-		Kuf.GetRows(), Kuf.GetCols(), noise_vector.GetDim(), noise_vector.GetDim(), y.GetDim() );
-	t = PKGetTime();*/
+	*(Eigen::VectorXd*)alpha.m_pVector = myR_inv * myqr.householderQ().transpose() * (*(Eigen::MatrixXd*)Kuf.m_pMatrix * y2);
 
-    *(Eigen::MatrixXd*)sigma.m_pMatrix = myR_inv * myR_inv.transpose();
+	*(Eigen::MatrixXd*)sigma.m_pMatrix = myR_inv * myR_inv.transpose();
 
-	//pkprintf( "@ E %f\n", PKGetTime()-t );
+	*(Eigen::MatrixXd*)r_inv_diag.m_pVector = myR_inv.diagonal();
+
+	PK_MEMLOG_ALLOCATE_VAR( alpha.m_iMemLogID, ((Eigen::VectorXd*)alpha.m_pVector)->rows()*sizeof(double) );
+	PK_MEMLOG_ALLOCATE_VAR( sigma.m_iMemLogID, ((Eigen::MatrixXd*)sigma.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sigma.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_ALLOCATE_VAR( r_inv_diag.m_iMemLogID, ((Eigen::VectorXd*)r_inv_diag.m_pVector)->rows()*sizeof(double) );
 
 	PK_TIMER_STOP_4( LINALG_QR );
 }

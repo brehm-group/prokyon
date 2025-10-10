@@ -896,8 +896,8 @@ int main( int argc, char *argv[] ) {
 
 	ml->m_bNewQR = newqr;
 
-	ml->m_fUnitFactor = 1.0;
-	//ml->m_fUnitFactor = 0.01;
+	//ml->m_fUnitFactor = 1.0;
+	ml->m_fUnitFactor = 0.01;
 
 	ml->SetNoise(
 		noise_e * sys->m_iNOA, // Energy noise (in kJ/mol, so about 5 meV/atom)
@@ -1334,8 +1334,8 @@ int main( int argc, char *argv[] ) {
 			pkprintf( "\n" );
 		}
 
-		//pkprintf( "\nLoop done. Hyperparameter optimization...\n\n" );
-		//ml->Optimize_Hyperparameters( training[ 0 ] );
+		pkprintf( "\nLoop done. Hyperparameter optimization...\n\n" );
+		ml->Optimize_Hyperparameters( training[ 0 ] );
 
 	/**************************************************************************************************************************/
 	} else {

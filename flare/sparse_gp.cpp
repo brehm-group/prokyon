@@ -871,7 +871,7 @@ void SparseGP::update_matrices_QR2() {
 	L_diag = L_inv.GetDiagonalVector();
 	Kuu_inverse = PK_MatMatMul_TN( L_inv, L_inv );
 
-	PK_QR_Stuff2( Kuu, Kuf, noise_vector, y, alpha, Sigma );
+	PK_QR_Stuff2( Kuu, Kuf, noise_vector, y, alpha, Sigma, R_inv_diag );
 
 /*	// New "Direct" QR decomposition
 	//CPKMatrixD mykernel_1 = PK_MatMatMatMul(Kuf, noise_vector.ToDiagonalMatrix(), Kuf.Transpose());
@@ -1089,7 +1089,7 @@ void SparseGP::compute_likelihood_stable() {
 	// Compute inverse of Qff from Sigma.
 	const CPKMatrixD noise_diag = noise_vector.ToDiagonalMatrix();
 
-	pkprintf( "@ Debug Likelihood\n" );
+/*	pkprintf( "@ Debug Likelihood\n" );
 	pkprintf( "@ y = " );
 	for (int z=0;z<10;z++)
 		pkprintf( "  %f", y(z) );
@@ -1111,7 +1111,7 @@ void SparseGP::compute_likelihood_stable() {
 	pkprintf( "  ..." );
 	for (int z=0;z<10;z++)
 		pkprintf( "  %f", noise_vector( z+noise_vector.GetDim()-10 ) );
-	pkprintf( "\n" );
+	pkprintf( "\n" );*/
 
 /*	pkprintf( "@ DotP (%d):\n", y.GetDim() );
 	const CPKVectorD tv2 = PK_MatVecMul( noise_diag, PK_VecDiff( y, PK_MatVecMul_T( Kuf, alpha ) ) );
@@ -1137,8 +1137,8 @@ void SparseGP::compute_likelihood_stable() {
 
 	complexity_penalty = (1.0 / 2.0) * (noise_det + Kuu_inv_det + sigma_inv_det);
 
-	pkprintf( "@ compute_likelihood_stable() Components: %f  %f  %f\n",
-		complexity_penalty, data_fit, constant_term );
+	//pkprintf( "@ compute_likelihood_stable() Components: %f  %f  %f\n",
+	//	complexity_penalty, data_fit, constant_term );
 
 	//pkprintf( "like comp data %f %f\n", complexity_penalty, data_fit );
 	//pkprintf( "noise_det Kuu_inv_det sigma_inv_det %f %f %f\n", noise_det, Kuu_inv_det, sigma_inv_det );
@@ -1168,6 +1168,7 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 	assert( L_diag.GetDim() == R_inv_diag.GetDim() );
 	double Kuu_inv_det = 0;
 	double sigma_inv_det = 0;
+
 //PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < L_diag.GetDim(); i++) {
 		Kuu_inv_det -= 2.0 * log( abs( L_diag( i ) ) );
@@ -1381,7 +1382,7 @@ CPKMatrixD SparseGP::compute_dKnK( int i ) {
 
 		const double sig3 = 2.0 * hyps_i[ 0 ] * hyps_j[ 0 ] * hyps_j[ 0 ];
 		const double sig3e = sig3 / (energy_noise * energy_noise);
-		const double sig3f = sig3 / (force_noise * force_noise);
+		const double sig3f = sig3 / (force_noise  * force_noise );
 		const double sig3s = sig3 / (stress_noise * stress_noise);
 
 		dKnK.AssignBlock( PK_MatScale( sig3e, Kuf_e_noise_Kfu[ count_ij ] ), size_i, size_j, 0, 0, count_i, count_j );
@@ -1613,7 +1614,7 @@ void SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 
 	noise_vector = PK_VecAdd(
 			PK_VecScale( 1.0 / (energy_noise * energy_noise), e_noise_one ),
-			PK_VecScale( 1.0 / (force_noise * force_noise), f_noise_one ),
+			PK_VecScale( 1.0 / (force_noise  * force_noise) , f_noise_one ),
 			PK_VecScale( 1.0 / (stress_noise * stress_noise), s_noise_one ) );
 
 	// Update remaining matrices.

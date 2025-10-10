@@ -920,9 +920,12 @@ void CMLModel::Initialize() {
 
 	m_pSGPModel = new SparseGP(
 		m_oaKernels,
-		m_fNoiseEnergy * m_fUnitFactor,
-		m_fNoiseForce * m_fUnitFactor,
-		m_fNoiseStress * m_fUnitFactor
+		//m_fNoiseEnergy * m_fUnitFactor,
+		//m_fNoiseForce * m_fUnitFactor,
+		//m_fNoiseStress * m_fUnitFactor
+		m_fNoiseEnergy,
+		m_fNoiseForce,
+		m_fNoiseStress
 	);
 }
 
@@ -1571,20 +1574,24 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 
 	//local_hyps[ 0 ] = 2.7;
 	//local_hyps[ 1 ] = 220.0;
-	//local_hyps[ 2 ] = 4.0;
+	local_hyps[ 2 ] = 0.17;
 
 	pkprintf( "-------------------------------------------------------------------------\n" );
 
-	const int steps = 20;
+	const int steps = 30;
 	const double fn_min = 0.1;
 	const double fn_max = 10.0;
 	double factor = pow( fn_max / fn_min, 1.0 / (steps-1) );
 	double fn = fn_min;
 	double mae, rmse, max;
 
+	m_pSGPModel->precompute_KnK();
+
 	for (z=0;z<steps;z++) {
 
-		local_hyps[ 2 ] = fn * m_fUnitFactor;
+		//local_hyps[ 2 ] = fn * m_fUnitFactor;
+		//local_hyps[ 2 ] = fn;
+		local_hyps[ 0 ] = fn;
 
 		m_pSGPModel->set_hyperparameters( local_hyps );
 
@@ -1614,7 +1621,7 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 		//pkprintf( "C\n" );
 
 		m_pSGPModel->compute_likelihood_stable();
-		m_pSGPModel->compute_likelihood_gradient_stable( false );
+		m_pSGPModel->compute_likelihood_gradient_stable( true );
 
 	/*	pkprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
 

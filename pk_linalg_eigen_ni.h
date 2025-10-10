@@ -55,7 +55,7 @@ public:
 	friend CPKVectorD_Eigen_NI PK_VecVecCWMul( const CPKVectorD_Eigen_NI &, const CPKVectorD_Eigen_NI & );
 	friend CPKVectorD_Eigen_NI PK_VecScale( double, const CPKVectorD_Eigen_NI & );
 	friend void PK_QR_Stuff( const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI & );
-	friend void PK_QR_Stuff2( const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, CPKMatrixD_Eigen_NI & );
+	friend void PK_QR_Stuff2( const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI & );
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI & );
 	friend void StableSortVector( CPKVectorD_Eigen_NI & vec, bool reverse );
 
@@ -187,7 +187,7 @@ public:
 	friend CPKVectorD_Eigen_NI PK_MatVecMul_T( const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI & );
 	friend CPKMatrixD_Eigen_NI PK_MatScale( double, const CPKMatrixD_Eigen_NI & );
 	friend void PK_QR_Stuff( const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI & );
-	friend void PK_QR_Stuff2( const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, CPKMatrixD_Eigen_NI & );
+	friend void PK_QR_Stuff2( const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI & );
 	friend void PK_Cholesky_Solve( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI & );
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI & );
 
@@ -392,7 +392,7 @@ CPKMatrixD_Eigen_NI PK_MatScale( double f, const CPKMatrixD_Eigen_NI & m );
 void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, CPKVectorD_Eigen_NI & Q_b, const CPKMatrixD_Eigen_NI & Kuu_eye, CPKMatrixD_Eigen_NI & R_inv );
 
 void PK_QR_Stuff2( const CPKMatrixD_Eigen_NI & Kuu, const CPKMatrixD_Eigen_NI & Kuf, const CPKVectorD_Eigen_NI & noise_vector, const CPKVectorD_Eigen_NI & y,
-		CPKVectorD_Eigen_NI & alpha, CPKMatrixD_Eigen_NI & sigma );
+		CPKVectorD_Eigen_NI & alpha, CPKMatrixD_Eigen_NI & sigma, CPKVectorD_Eigen_NI & r_inv_diag );
 
 void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI & A, const CPKMatrixD_Eigen_NI & Kuu, const CPKMatrixD_Eigen_NI & Kuf, const CPKVectorD_Eigen_NI & noise_vector_sqrt, const CPKMatrixD_Eigen_NI & L );
 
