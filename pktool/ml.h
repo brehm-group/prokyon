@@ -144,7 +144,8 @@ public:
 class CMLModel {
 public:
 
-	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), m_pSystem(sys), m_fMaxCutoff(0), m_bEnergy(false) {
+	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), m_pSystem(sys), m_fMaxCutoff(0), m_fUnitFactor(1.0), m_bEnergy(false),
+		m_bNewQR(false) {
 	}
 
 	~CMLModel();
@@ -221,7 +222,11 @@ public:
 	double m_fNoiseForce;
 	double m_fNoiseStress;
 
+	double m_fUnitFactor;
+
 	bool m_bEnergy;
+
+	bool m_bNewQR;
 
 	std::vector<std::pair<int,std::vector<double> > > m_oaKernelList;
 };

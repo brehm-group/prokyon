@@ -208,6 +208,44 @@ void CPKVectorD_Eigen_NI::AssignSegment( const CPKVectorD_Eigen_NI & v, int n, i
 }
 
 
+void CPKVectorD_Eigen_NI::Print( int maxentries, const char *fname, const char *title, double factor ) const {
+	FILE *f;
+	int n1, n2, i;
+	if (fname != NULL) {
+		f = fopen( fname, "a+b" );
+		if (f == NULL) {
+			pkprintf_err( "\nCPKVectorD_Eigen_NI::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
+			PKABORT;
+		}
+		if (title != NULL)
+			fprintf( f, "\n##########  %s (Vector %d)", title, GetDim() );
+		else
+			fprintf( f, "\n##########  Vector %d", GetDim() );
+		if (factor != 1.0)
+			fprintf( f, "  [Factor %f]", factor );
+		fprintf( f, "  ##########\n" );
+	} else
+		f = stdout;
+	if ((maxentries < 1) || (GetDim() < maxentries)) {
+		n1 = GetDim();
+		n2 = 0;
+	} else {
+		n1 = maxentries/2;
+		n2 = maxentries/2;
+	}
+	for (i=0;i<n1;i++)
+		fprintf( f, "  %13E", (*this)( i ) * factor );
+	if (n2 != 0) {
+		fprintf( f, "  ..." );
+		for (i=0;i<n2;i++)
+			fprintf( f, "  %13E", (*this)( i+GetDim()-n2 ) * factor );
+	}
+	fprintf( f, "\n" );
+	if (f != stdout)
+		fclose( f );
+}
+
+
 CPKVectorD_Eigen_NI CPKVectorD_Eigen_NI::Zero( int n ) {
 	CPKVectorD_Eigen_NI tmp;
 	*(Eigen::VectorXd*)tmp.m_pVector = Eigen::VectorXd::Zero( n );
@@ -637,6 +675,76 @@ int CPKMatrixD_Eigen_NI::GetRows() const {
 int CPKMatrixD_Eigen_NI::GetCols() const {
 	return (int)((Eigen::MatrixXd*)m_pMatrix)->cols();
 }
+
+
+void CPKMatrixD_Eigen_NI::Print( int maxrows, int maxcols, const char *fname, const char *title, double factor ) const {
+	FILE *f;
+	int rows1, rows2, cols1, cols2, r, c;
+	if (fname != NULL) {
+		f = fopen( fname, "a+b" );
+		if (f == NULL) {
+			pkprintf_err( "\nCPKMatrixD_Eigen_NI::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
+			PKABORT;
+		}
+		if (title != NULL)
+			fprintf( f, "\n##########  %s (Matrix %d x %d)", title, GetRows(), GetCols() );
+		else
+			fprintf( f, "\n##########  Matrix %d x %d", GetRows(), GetCols() );
+		if (factor != 1.0)
+			fprintf( f, "  [Factor %f]", factor );
+		fprintf( f, "  ##########\n" );
+	} else
+		f = stdout;
+	if ((maxrows < 1) || (GetRows() < maxrows)) {
+		rows1 = GetRows();
+		rows2 = 0;
+	} else {
+		rows1 = maxrows/2;
+		rows2 = maxrows/2;
+	}
+	if ((maxcols < 1) || (GetCols() < maxcols)) {
+		cols1 = GetCols();
+		cols2 = 0;
+	} else {
+		cols1 = maxcols/2;
+		cols2 = maxcols/2;
+	}
+	for (r=0;r<rows1;r++) {
+		for (c=0;c<cols1;c++)
+			fprintf( f, "  %13E", (*this)( r, c ) * factor );
+		if (cols2 != 0) {
+			fprintf( f, "  ..." );
+			for (c=0;c<cols2;c++)
+				fprintf( f, "  %13E", (*this)( r, c+GetCols()-cols2 ) * factor );
+		}
+		fprintf( f, "\n" );
+	}
+	if (rows2 != 0) {
+		for (c=0;c<cols1;c++)
+			fprintf( f, "  %13s", "..." );
+		if (cols2 != 0) {
+			fprintf( f, "  ..." );
+			for (c=0;c<cols2;c++)
+				fprintf( f, "  %s", "..." );
+		}
+		fprintf( f, "\n" );
+		for (r=0;r<rows2;r++) {
+			for (c=0;c<cols1;c++)
+				fprintf( f, "  %13E", (*this)( r+GetRows()-rows2, c ) * factor );
+			if (cols2 != 0) {
+				fprintf( f, "  ..." );
+				for (c=0;c<cols2;c++)
+					fprintf( f, "  %13E", (*this)( r+GetRows()-rows2, c+GetCols()-cols2 ) * factor );
+			}
+			fprintf( f, "\n" );
+		}
+	}
+	if (f != stdout)
+		fclose( f );
+}
+
+
+// The static members
 
 
 CPKMatrixD_Eigen_NI CPKMatrixD_Eigen_NI::Identity( int r, int c ) {
@@ -1226,11 +1334,74 @@ void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, 
 		}
 		fclose( a );
 	#endif 
+	//pkprintf( "@ A QR %d x %d\n", A.GetRows(), A.GetCols() );
 	Eigen::HouseholderQR<Eigen::MatrixXd> qr( *(Eigen::MatrixXd*)A.m_pMatrix );
 	*(Eigen::VectorXd*)Q_b.m_pVector = qr.householderQ().transpose() * *(Eigen::VectorXd*)b.m_pVector;
 	PK_MEMLOG_FREE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
 	*(Eigen::MatrixXd*)R_inv.m_pMatrix = qr.matrixQR().block( 0, 0, Kuu_eye.GetCols(), Kuu_eye.GetCols() ).triangularView<Eigen::Upper>().solve( *(Eigen::MatrixXd*)Kuu_eye.m_pMatrix );
 	PK_MEMLOG_ALLOCATE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
+	PK_TIMER_STOP_4( LINALG_QR );
+}
+
+
+
+void PK_QR_Stuff2(
+		const CPKMatrixD_Eigen_NI & Kuu,            // Input
+		const CPKMatrixD_Eigen_NI & Kuf,            // Input
+		const CPKVectorD_Eigen_NI & noise_vector,   // Input
+		const CPKVectorD_Eigen_NI & y,              // Input
+		CPKVectorD_Eigen_NI & alpha,                // Output
+		CPKMatrixD_Eigen_NI & sigma                 // Output
+	) {
+
+	PK_TIMER_START_4( LINALG_QR );
+
+	//double t = PKGetTime();
+
+    //Eigen::MatrixXd mykernel = *(Eigen::MatrixXd*)Kuu.m_pMatrix + (*(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)Kuf.m_pMatrix)->transpose());
+
+/*	pkprintf( "@ A %f, QR %d x %d, (%d x %d) * (%d x %d) * (%d x %d)\n", PKGetTime()-t, mykernel.rows(), mykernel.cols(),
+		Kuf.GetRows(), Kuf.GetCols(), noise_vector.GetDim(), noise_vector.GetDim(), Kuf.GetCols(), Kuf.GetRows() );
+	t = PKGetTime();*/
+
+    //Eigen::HouseholderQR<Eigen::MatrixXd> myqr( mykernel );
+
+	//pkprintf( "@ B %f\n", PKGetTime()-t );
+	//t = PKGetTime();
+
+	Eigen::HouseholderQR<Eigen::MatrixXd> myqr( *(Eigen::MatrixXd*)Kuu.m_pMatrix + (*(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)Kuf.m_pMatrix)->transpose()) );
+
+    //Eigen::MatrixXd myQ = myqr.householderQ();
+
+    //Eigen::MatrixXd Kuu_eye = Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() );
+
+    Eigen::MatrixXd myR_inv = myqr.matrixQR().triangularView<Eigen::Upper>().solve( Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() ) );
+
+	//pkprintf( "@ C %f\n", PKGetTime()-t );
+	//t = PKGetTime();
+
+    //Eigen::MatrixXd Sigma_sqrt = myR_inv * myQ.transpose();
+    //Eigen::MatrixXd Sigma_sqrt = myR_inv * myqr.householderQ().transpose();
+
+    //Eigen::VectorXd myalpha = Sigma_sqrt * Kuf * noise_vector.asDiagonal() * y;
+
+    //*(Eigen::VectorXd*)alpha.m_pVector = Sigma_sqrt * *(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * *(Eigen::VectorXd*)y.m_pVector;
+    //*(Eigen::VectorXd*)alpha.m_pVector = myR_inv * myqr.householderQ().transpose() * *(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * *(Eigen::VectorXd*)y.m_pVector;
+
+	// Scale the vector y component-wise with the noise
+	Eigen::VectorXd y2 = ((Eigen::VectorXd*)y.m_pVector)->cwiseProduct( *(Eigen::VectorXd*)noise_vector.m_pVector );
+
+    *(Eigen::VectorXd*)alpha.m_pVector = myR_inv * myqr.householderQ().transpose() * (*(Eigen::MatrixXd*)Kuf.m_pMatrix * y2);
+
+/*	pkprintf( "@ D %f, (%d) = (%d x %d) * (%d x %d) * (%d x %d) * (%d x %d) * (%d)\n", PKGetTime()-t,
+		alpha.GetDim(), myR_inv.rows(), myR_inv.cols(), myqr.householderQ().transpose().rows(), myqr.householderQ().transpose().cols(),
+		Kuf.GetRows(), Kuf.GetCols(), noise_vector.GetDim(), noise_vector.GetDim(), y.GetDim() );
+	t = PKGetTime();*/
+
+    *(Eigen::MatrixXd*)sigma.m_pMatrix = myR_inv * myR_inv.transpose();
+
+	//pkprintf( "@ E %f\n", PKGetTime()-t );
+
 	PK_TIMER_STOP_4( LINALG_QR );
 }
 

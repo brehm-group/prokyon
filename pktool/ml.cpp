@@ -219,6 +219,9 @@ void CSnapshot::CalcForceDeviation( double & mae, double & rmse, double & max ) 
 
 	for (z=0;z<m_pSystem->m_iNOA*3;z++) {
 		tf = m_vaMLForces[ z/3 ][ z%3 ] - m_vaDFTForces[ z/3 ][ z%3 ];
+		//if (z < 9)
+		//	pkprintf( "@ %d: %12.5f - %12.5f = %12.5f\n",
+		//		z+1, m_vaMLForces[ z/3 ][ z%3 ], m_vaDFTForces[ z/3 ][ z%3 ], tf );
 		mae += fabs( tf );
 		rmse += tf * tf;
 		if (fabs( tf ) > max)
@@ -917,9 +920,9 @@ void CMLModel::Initialize() {
 
 	m_pSGPModel = new SparseGP(
 		m_oaKernels,
-		m_fNoiseEnergy,
-		m_fNoiseForce,
-		m_fNoiseStress
+		m_fNoiseEnergy * m_fUnitFactor,
+		m_fNoiseForce * m_fUnitFactor,
+		m_fNoiseStress * m_fUnitFactor
 	);
 }
 
@@ -1083,11 +1086,11 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	str->forces.Resize( 3*m_pSystem->m_iNOA );
 	for (z=0;z<3*m_pSystem->m_iNOA;z++)
-		str->forces(z) = snap->m_vaDFTForces[ z/3 ][ z%3 ];
+		str->forces( z ) = snap->m_vaDFTForces[ z/3 ][ z%3 ] * m_fUnitFactor;
 
 	if (m_bEnergy && snap->m_bHaveEnergy) {
 		str->energy.Resize( 1 );
-		str->energy( 0 ) = snap->m_fDFTEnergy;
+		str->energy( 0 ) = snap->m_fDFTEnergy * m_fUnitFactor;
 	} else
 		str->energy.Clear();
 
@@ -1195,12 +1198,12 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 		snap->m_vaMLForces.resize( m_pSystem->m_iNOA );
 
 		if (m_bEnergy)
-			snap->m_fMLEnergy = str->mean_efs( 0 );
+			snap->m_fMLEnergy = str->mean_efs( 0 ) / m_fUnitFactor;
 
 		for (z=0;z<m_pSystem->m_iNOA;z++) {
-			snap->m_vaMLForces[ z ][ 0 ] = str->mean_efs( z*3+1 );
-			snap->m_vaMLForces[ z ][ 1 ] = str->mean_efs( z*3+2 );
-			snap->m_vaMLForces[ z ][ 2 ] = str->mean_efs( z*3+3 );
+			snap->m_vaMLForces[ z ][ 0 ] = str->mean_efs( z*3+1 ) / m_fUnitFactor;
+			snap->m_vaMLForces[ z ][ 1 ] = str->mean_efs( z*3+2 ) / m_fUnitFactor;
+			snap->m_vaMLForces[ z ][ 2 ] = str->mean_efs( z*3+3 ) / m_fUnitFactor;
 		}
 	}
 
@@ -1236,7 +1239,7 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 		snap->m_faSOR.resize( m_pSystem->m_iNOA );
 
 		for (z=0;z<m_pSystem->m_iNOA;z++)
-			snap->m_faSOR[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) );
+			snap->m_faSOR[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) ) / m_fUnitFactor;
 	}
 
 
@@ -1249,7 +1252,7 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 			m_pSGPModel->predict_DTC( *str ); 
 
 			for (z=0;z<m_pSystem->m_iNOA;z++)
-				snap->m_faDTC[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) );
+				snap->m_faDTC[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) ) / m_fUnitFactor;
 
 		#else // DTC is not yet adapted to LOWMEM...
 
@@ -1268,7 +1271,10 @@ void CMLModel::UpdateModel() {
 
 	PK_TIMER_START_1( FLARE_ML_UpdateModel );
 
-	m_pSGPModel->update_matrices_QR2();
+	if (m_bNewQR)
+		m_pSGPModel->update_matrices_QR2();
+	else
+		m_pSGPModel->update_matrices_QR();
 
 	PK_TIMER_STOP_1( FLARE_ML_UpdateModel );
 }
@@ -1436,7 +1442,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		pkprintf( "      %5d", z+1 ); 
 
-		snap = snaparr[z];
+		snap = snaparr[ z ];
 
 		Structure *str;
 
@@ -1464,11 +1470,11 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		str->forces.Resize( 3*m_pSystem->m_iNOA );
 		for (z2=0;z2<3*m_pSystem->m_iNOA;z2++)
-			str->forces(z2) = snap->m_vaDFTForces[ z2/3 ][ z2%3 ];
+			str->forces( z2 ) = snap->m_vaDFTForces[ z2/3 ][ z2%3 ] * m_fUnitFactor;
 
 		if (snap->m_bHaveEnergy) {
 			str->energy.Resize( 1 );
-			str->energy( 0 ) = snap->m_fDFTEnergy;
+			str->energy( 0 ) = snap->m_fDFTEnergy * m_fUnitFactor;
 		}
 
 		m_oaTrainingStructures.push_back( snap );
@@ -1515,7 +1521,10 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 	t1 = PKGetTime();
 
-	m_pSGPModel->update_matrices_QR2();
+	if (m_bNewQR)
+		m_pSGPModel->update_matrices_QR2();
+	else
+		m_pSGPModel->update_matrices_QR();
 
 	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
 
@@ -1575,7 +1584,7 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 
 	for (z=0;z<steps;z++) {
 
-		local_hyps[ 2 ] = fn;
+		local_hyps[ 2 ] = fn * m_fUnitFactor;
 
 		m_pSGPModel->set_hyperparameters( local_hyps );
 
@@ -1592,9 +1601,9 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 			snap->m_vaMLForces.resize( m_pSystem->m_iNOA );
 
 			for (z2=0;z2<m_pSystem->m_iNOA;z2++) {
-				snap->m_vaMLForces[ z2 ][ 0 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+1 );
-				snap->m_vaMLForces[ z2 ][ 1 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+2 );
-				snap->m_vaMLForces[ z2 ][ 2 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+3 );
+				snap->m_vaMLForces[ z2 ][ 0 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+1 ) / m_fUnitFactor;
+				snap->m_vaMLForces[ z2 ][ 1 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+2 ) / m_fUnitFactor;
+				snap->m_vaMLForces[ z2 ][ 2 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+3 ) / m_fUnitFactor;
 			}
 
 			//pkprintf( "B\n" );
@@ -1604,6 +1613,7 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 
 		//pkprintf( "C\n" );
 
+		m_pSGPModel->compute_likelihood_stable();
 		m_pSGPModel->compute_likelihood_gradient_stable( false );
 
 	/*	pkprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );

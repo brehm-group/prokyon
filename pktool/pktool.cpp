@@ -126,6 +126,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -restart <string>     Reads the specified restart file for already learned environments\n" );
 	pkprintf( "  -noise_e <real>       Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
 	pkprintf( "  -noise_f <real>       Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)\n" );
+	pkprintf( "  -newqr <integer>      Use new QR decomposition approach (1 or 0, default: 1 = yes)\n" );
 #if defined(PK_USE_OMP) && defined(_OPENMP)
 	pkprintf( "  -threads <integer>    Sets the numer of OpenMP threads to use, overrides OMP_NUM_THREAD\n" );
 #endif
@@ -189,6 +190,7 @@ int main( int argc, char *argv[] ) {
 	int mode = 1;
 	bool shuffle = false;
 	bool energy = true;
+	bool newqr = true;
 	double otf_thresh1 = 0.05, otf_thresh2 = 0.01;
 	std::string restart;
 	std::string postrj, frctrj;
@@ -514,6 +516,16 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
+		if (strcmp( argv[z], "-newqr" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			newqr = (atoi( argv[z+1] ) != 0);
+			z += 2;
+			continue;
+		}
+
 		if (strcmp( argv[z], "-energy" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
@@ -720,6 +732,12 @@ int main( int argc, char *argv[] ) {
 		pkprintf( PK_COL_RED, "OFF" );
 	#endif
 	pkprintf( "\n" );
+	pkprintf( "  QR decomp. approach:    " );
+	if (newqr)
+		pkprintf( PK_COL_GREEN, "NEW" );
+	else
+		pkprintf( PK_COL_RED, "OLD" );
+	pkprintf( "\n" );
 
 	pkprintf( "\n" );
 
@@ -875,6 +893,11 @@ int main( int argc, char *argv[] ) {
 	ml = new CMLModel( sys );
 
 	ml->m_bEnergy = energy;
+
+	ml->m_bNewQR = newqr;
+
+	ml->m_fUnitFactor = 1.0;
+	//ml->m_fUnitFactor = 0.01;
 
 	ml->SetNoise(
 		noise_e * sys->m_iNOA, // Energy noise (in kJ/mol, so about 5 meV/atom)
