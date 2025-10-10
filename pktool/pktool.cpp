@@ -120,6 +120,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -nsteps <integer>     How many frames to use from the input trajectory (default: -1 = all)\n" );
 	pkprintf( "  -nstride <integer>    Use every n-th frame from the input trajectory (default: 1 = all)\n" );
 	pkprintf( "  -test <integer>       How many frames to use for validation (default: 10)\n" );
+	pkprintf( "  -opthyp <integer>     Optimize hyperparameters after n DFT steps (default: 0 = off)\n" );
 	pkprintf( "  -shuffle <integer>    Randomly shuffle the input frames (1 or 0, default: 0 = no)\n" );
 	pkprintf( "  -energy <integer>     Train and predict also total energy (1 or 0, default: 1 = yes)\n" );
 	pkprintf( "  -mode <integer>       Operating mode (1=old, 2=testotf, 3=rehearsal; default is 1)\n" );
@@ -188,10 +189,11 @@ int main( int argc, char *argv[] ) {
 	double noise_e = 0.5, noise_f = 0.5;
 	double t0;
 	int mode = 1;
+	int iopthyp = 0;
 	bool shuffle = false;
 	bool energy = true;
 	bool newqr = true;
-	double otf_thresh1 = 0.05, otf_thresh2 = 0.01;
+	double otf_thresh1 = 0.01, otf_thresh2 = 0.002;
 	std::string restart;
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
@@ -283,6 +285,16 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
+			z += 2;
+			continue;
+		}
+
+		if (strcmp( argv[z], "-opthyp" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			iopthyp = atoi( argv[z+1] );
 			z += 2;
 			continue;
 		}
@@ -710,6 +722,11 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Validation frames:      %d\n", TEST );
 	pkprintf( "  Random shuffle:         %d\n", shuffle?1:0 );
 	pkprintf( "  Train energy:           %d\n", energy?1:0 );
+	pkprintf( "  Optimize Hyperparms:    " );
+	if (iopthyp > 0)
+		pkprintf( "after %d steps.\n", iopthyp );
+	else
+		pkprintf( "OFF\n" );
 	pkprintf( "  Mode:                   %d\n", mode );
 	pkprintf( "  Restart:                %s\n", (restart.length()!=0)?restart.c_str():"OFF" );
 #if defined(PK_USE_OMP) && defined(_OPENMP)
@@ -1236,6 +1253,9 @@ int main( int argc, char *argv[] ) {
 				else
 					dft = false;
 
+				//if (z >= 3)
+				//	dft = false;
+
 			} else {
 
 				maxloc = 0;
@@ -1333,11 +1353,37 @@ int main( int argc, char *argv[] ) {
 			}
 
 			pkprintf( "\n" );
-		}
 
-		//pkprintf( "\nLoop done. Hyperparameter optimization...\n\n" );
-		//ml->PredictStructure( training[ training.size()-1 ], true, true, false, false );
-		//ml->Optimize_Hyperparameters( training[ training.size()-1 ] );
+			if ((iopthyp > 0) && (added == iopthyp) && dft) {
+
+				pkprintf( "\nPerforming hyperparameter optimization...\n\n" );
+
+				ml->Optimize_Hyperparameters();
+
+				pkprintf( "\n\n" );
+
+				pkprintf( "   Step  Mode  t_Pred   t_Trn" );
+				if (ml->m_oaKernels.size() > 1) {
+					for (z2=0;z2<(int)ml->m_oaKernels.size();z2++)
+						pkprintf( "  Local%d", z2+1 );
+				} else
+					pkprintf( "   Local" );
+
+				pkprintf( "        MAE       RMSE        Max" );
+				#ifdef PK_MEMLOG
+					pkprintf( "       Memory" );
+				#endif
+				if (ml->m_oaKernels.size() > 1)
+					pkprintf( "    Environments per kernel\n" );
+				else
+					pkprintf( "    Environments\n" );
+
+				pkprintf( " ------------------------------------------------------------------------------------------------------" );
+				for (z2=1;z2<(int)ml->m_oaKernels.size();z2++)
+					pkprintf( "--------" );
+				pkprintf( "\n" );
+			}
+		}
 
 	/**************************************************************************************************************************/
 	} else {

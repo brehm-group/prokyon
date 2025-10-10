@@ -66,6 +66,10 @@
 
 #elif defined(PK_COMPILATION_UNIT_FLARE)
 
+#elif defined(PK_COMPILATION_UNIT_L_BFGS_B_C)
+
+#else
+
 #endif
 
 

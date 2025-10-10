@@ -205,7 +205,11 @@ public:
 
 	void ExportClusters( const CSnapshot *snap, const char *s );
 
-	void Optimize_Hyperparameters( CSnapshot *snap );
+	void SetHyperparameters( const std::vector<double> & hyps );
+
+	void Scan_Hyperparameters( CSnapshot *snap );
+
+	void Optimize_Hyperparameters();
 
 
 	SparseGP *m_pSGPModel;

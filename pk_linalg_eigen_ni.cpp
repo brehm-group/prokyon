@@ -1410,6 +1410,7 @@ void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, 
 	PK_MEMLOG_FREE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
 	*(Eigen::MatrixXd*)R_inv.m_pMatrix = qr.matrixQR().block( 0, 0, Kuu_eye.GetCols(), Kuu_eye.GetCols() ).triangularView<Eigen::Upper>().solve( *(Eigen::MatrixXd*)Kuu_eye.m_pMatrix );
 	PK_MEMLOG_ALLOCATE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
+	//R_inv.Print( 12, 12 );
 	PK_TIMER_STOP_4( LINALG_QR );
 }
 
@@ -1446,6 +1447,10 @@ void PK_QR_Stuff2(
 
 	Eigen::MatrixXd myR_inv = myqr.matrixQR().triangularView<Eigen::Upper>().solve( Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() ) );
 
+	//CPKMatrixD_Eigen_NI tmp;
+	//*(Eigen::MatrixXd*)tmp.m_pMatrix = myR_inv;
+	//tmp.Print( 12, 12 );
+
 	// Scale the vector y component-wise with the noise
 	Eigen::VectorXd y2 = ((Eigen::VectorXd*)y.m_pVector)->cwiseProduct( *(Eigen::VectorXd*)noise_vector.m_pVector );
 
@@ -1457,7 +1462,7 @@ void PK_QR_Stuff2(
 
 	*(Eigen::MatrixXd*)sigma.m_pMatrix = myR_inv * myR_inv.transpose();
 
-	*(Eigen::MatrixXd*)r_inv_diag.m_pVector = myR_inv.diagonal();
+	*(Eigen::VectorXd*)r_inv_diag.m_pVector = myR_inv.diagonal();
 
 	PK_MEMLOG_ALLOCATE_VAR( alpha.m_iMemLogID, ((Eigen::VectorXd*)alpha.m_pVector)->rows()*sizeof(double) );
 	PK_MEMLOG_ALLOCATE_VAR( sigma.m_iMemLogID, ((Eigen::MatrixXd*)sigma.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sigma.m_pMatrix)->cols()*sizeof(double) );

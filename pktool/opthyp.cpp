@@ -1,0 +1,497 @@
+
+
+
+/*########################################################################
+######       ______               _                                 ######
+######       | ___ \             | |                                ######
+######       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ######
+######       |  __/ | '__| / _ \ | |/ /| | | | / _ \ | '_ \         ######
+######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
+######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
+######                                   __/ |                      ######
+######    On-the-fly machine learning   |___/                       ######
+######        force field library                                   ######
+######                                                              ######
+######    https://prokyon-lib.org/                                  ######
+######                                                              ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######        2024-2025                                             ######
+######        Paderborn University, Germany                         ######
+######                                                              ######
+######    Free software, licensed under GNU L-GPL v3                ######
+######                                                              ######
+########################################################################*/
+
+
+//>>>HEADER
+
+
+// This file must always be the first include
+#include "../pk_config.h"
+
+
+
+#ifdef PK_BUILD_PKTOOL
+
+
+
+const char *GetRevisionInfo_opthyp( unsigned int len ) {
+	static char buf[256];
+	GET_REVISION_INFO( buf, len );
+	return buf;
+}
+
+
+const char *GetSourceVersion_opthyp() {
+	static char buf[256];
+	GET_SOURCE_VERSION( buf );
+	return buf;
+}
+
+
+
+#include "ml.h"
+#include "../flare/sparse_gp.h"
+
+
+
+#if 0
+
+#include "../contrib/lmfit/lmmin.h"
+
+
+struct lmmin_data {
+	CMLModel *pmodel;
+	std::vector<int> *hypidx;
+	int steps;
+};
+
+
+
+void evaluate_lm( const double *p, int n, const void *data, double *f, int *info ) {
+
+	int z;
+	double tf;
+
+	lmmin_data *dat = (lmmin_data*)data;
+	CMLModel *pmodel = dat->pmodel;
+	std::vector<double> local_hyps = pmodel->m_pSGPModel->hyperparameters;
+
+	dat->steps++;
+
+	for (z=0;z<n;z++)
+		local_hyps[ (*dat->hypidx)[ z ] ] = p[ z ];
+
+	pmodel->SetHyperparameters( local_hyps );
+
+	pmodel->m_pSGPModel->compute_likelihood_gradient_stable( true );
+
+	f[ 0 ] = -pmodel->m_pSGPModel->log_marginal_likelihood;
+
+	tf = 0;
+	for (z=0;z<n;z++) {
+		//f[ z ] = pmodel->m_pSGPModel->likelihood_gradient( (*dat->hypidx)[ z ] );
+		tf += SQR( f[ z ] );
+	}
+	tf = sqrt( tf );
+
+	pkprintf( "  %4d", dat->steps );
+	if (fabs( pmodel->m_pSGPModel->log_marginal_likelihood ) < 9900.0)
+		pkprintf( " | %10.4f", pmodel->m_pSGPModel->log_marginal_likelihood );
+	else
+		pkprintf( " | %10.3E", pmodel->m_pSGPModel->log_marginal_likelihood );
+	for (z=0;z<n;z++)
+		pkprintf( " | %10.5f", local_hyps[ (*dat->hypidx)[ z ] ] );
+	if (fabs( tf ) < 9900.0)
+		pkprintf( " | %11.5f", tf );
+	else
+		pkprintf( " | %11.4E", tf );
+	pkprintf( "\n" );
+}
+
+
+
+void CMLModel::Optimize_Hyperparameters() {
+
+	int z, z2, i, n;
+	std::vector<int> flags, hypidx;
+	std::vector<std::string> salabels;
+	char buf[256];
+	double *p;
+
+
+
+	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Optimization >>>>>>\n\n" );
+
+	//m_pSGPModel->m_fEnergyUnitFactor = 5.5 * m_fUnitFactor * 100.0; // Work with eV internally
+	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
+
+	//std::vector<double> local_hyps = m_pSGPModel->hyperparameters;
+
+	for (z=0;z<m_pSGPModel->n_kernels;z++) {
+		for (z2=0;z2<m_pSGPModel->kernels[ z ]->kernel_hyperparameters.size();z2++) {
+			salabels.push_back( "" );
+			if (m_pSGPModel->n_kernels > 1) {
+				sprintf( buf, "K%d_", z+1 );
+				salabels.back() += (const char*)buf;
+			}
+			if (z2 == 0)
+				strcpy( buf, "Sigma" );
+			else
+				sprintf( buf, "P%d", z2+1 );
+			salabels.back() += (const char*)buf;
+		}
+	}
+	salabels.push_back( "N(E)" );
+	salabels.push_back( "N(F)" );
+	salabels.push_back( "N(S)" );
+
+
+	flags = std::vector<int>( m_pSGPModel->hyperparameters.size(), 1 );
+
+	if (!m_bEnergy)
+		flags[ flags.size()-3 ] = 0; // No energies: exclude energy noise
+
+	#ifndef PK_FLARE_STRESS
+		flags[ flags.size()-1 ] = 0; // No stress training: exclude stress noise
+	#endif
+
+	n = 0;
+	for (z=0;z<(int)flags.size();z++)
+		if (flags[z] != 0)
+			n++;
+
+	hypidx.resize( n );
+
+	pkprintf( "This is a %d-dimensional optimization problem.\n\n", n );
+
+	pkprintf( "Current values:\n" );
+	i = 0;
+	for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++) {
+		if (flags[z] != 0) {
+			hypidx[ i ] = z;
+			pkprintf( "%3d: %10s  %f\n", i+1, salabels[ z ].c_str(), m_pSGPModel->hyperparameters[ z ] );
+			i++;
+		}
+	}
+
+	p = new double[ n ];
+
+	for (z=0;z<n;z++)
+		p[ z ] = m_pSGPModel->hyperparameters[ hypidx[ z ] ];
+
+
+	m_pSGPModel->precompute_KnK();
+
+	lmmin_data data;
+
+	data.pmodel = this;
+	data.steps = 0;
+	data.hypidx = &hypidx;
+
+
+    lm_control_struct control = lm_control_double;
+    lm_status_struct  status;
+    control.verbosity  = 31;
+
+    lmmin( n, p, 1, NULL, &data, evaluate_lm, &control, &status );
+
+    pkprintf( "\n" );
+    pkprintf( "lmmin status after %d function evaluations:\n  %s\n", status.nfev, lm_infmsg[status.outcome] );
+
+
+	delete[] p;
+
+	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Optimization <<<<<<\n\n\n" );
+}
+
+#endif
+
+
+
+
+
+#if 1
+
+
+#include "../contrib/l-bfgs-b-c/lbfgsbc.h"
+
+
+
+void CMLModel::Optimize_Hyperparameters() {
+
+	double f;
+	long int m, n;
+	long int taskValue;
+	long int *task = &taskValue;
+	double factr;
+	long int csaveValue;
+	long int *csave = &csaveValue;
+	double dsave[29];
+	long int isave[44];
+	long int lsave[4];
+	double pgtol;
+	long int iprint;
+
+	double *l; // Lower Bound of Variables
+	double *u; // Lower Bound of Variables
+	double *x; // Current Position
+	double *g; // Gradient on that Position
+	long int *nbd; // Type of bounds
+	double *wa; // Working array, size = (2*m + 5)*n + 12*m^2 + 12*m
+	long int *iwa; // Working array, size = 3*n
+	double tf;
+	bool fin;
+	//int remainingstepcount;
+
+	int z, z2, i, steps;
+	std::vector<int> flags, hypidx;
+	std::vector<std::string> salabels;
+	char buf[256];
+
+
+
+	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Optimization >>>>>>\n\n" );
+
+	//m_pSGPModel->m_fEnergyUnitFactor = 5.5 * m_fUnitFactor * 100.0; // Work with eV internally
+	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
+
+	std::vector<double> local_hyps = m_pSGPModel->hyperparameters;
+
+	for (z=0;z<m_pSGPModel->n_kernels;z++) {
+		for (z2=0;z2<m_pSGPModel->kernels[ z ]->kernel_hyperparameters.size();z2++) {
+			salabels.push_back( "" );
+			if (m_pSGPModel->n_kernels > 1) {
+				sprintf( buf, "K%d_", z+1 );
+				salabels.back() += (const char*)buf;
+			}
+			if (z2 == 0)
+				strcpy( buf, "Sigma" );
+			else
+				sprintf( buf, "P%d", z2+1 );
+			salabels.back() += (const char*)buf;
+		}
+	}
+	salabels.push_back( "N(E)" );
+	salabels.push_back( "N(F)" );
+	salabels.push_back( "N(S)" );
+
+
+	flags = std::vector<int>( m_pSGPModel->hyperparameters.size(), 1 );
+
+	if (!m_bEnergy)
+		flags[ flags.size()-3 ] = 0; // No energies: exclude energy noise
+
+	#ifndef PK_FLARE_STRESS
+		flags[ flags.size()-1 ] = 0; // No stress training: exclude stress noise
+	#endif
+
+	n = 0;
+	for (z=0;z<(int)flags.size();z++)
+		if (flags[z] != 0)
+			n++;
+
+	hypidx.resize( n );
+
+	pkprintf( "This is a %d-dimensional optimization problem.\n\n", n );
+
+	pkprintf( "Current values:\n" );
+	i = 0;
+	for (z=0;z<(int)local_hyps.size();z++) {
+		if (flags[z] != 0) {
+			hypidx[ i ] = z;
+			pkprintf( "%3d: %10s  %f\n", i+1, salabels[ z ].c_str(), local_hyps[ z ] );
+			i++;
+		}
+	}
+
+
+
+	m_pSGPModel->precompute_KnK();
+
+
+	//m = m_iHistory;
+	m = 5;
+
+
+	tf = (double)(sizeof(double) * (4*n + (2*m + 5)*n + 12*m*m + 12*m) + sizeof(long int) * (4*n));
+
+	pkprintf( "\nAllocating %s of memory for L-BFGS working space...\n", FormatBytes( tf ).c_str() );
+
+	//l = new double[ n ];
+	//u = new double[ n ];
+	//x = new double[ n ];
+	//g = new double[ n ];
+	//nbd = new long int[ n ];
+	//wa = new double[ (2*m + 5)*n + 12*m*m + 12*m ];
+	//iwa = new long int[ 3*n ];
+	PK_NEW_ARRAY( l, double, n );
+	PK_NEW_ARRAY( u, double, n );
+	PK_NEW_ARRAY( x, double, n );
+	PK_NEW_ARRAY( g, double, n );
+	PK_NEW_ARRAY( nbd, long int, n );
+	PK_NEW_ARRAY( wa, double, (2*m + 5)*n + 12*m*m + 12*m );
+	PK_NEW_ARRAY( iwa, long int, 3*n );
+
+
+
+	/*     We suppress the default output. */
+	iprint = -1;
+
+	/*     We suppress both code-supplied stopping tests because the */
+	/*        user is providing his own stopping criteria. */
+	factr = 0.0;
+	pgtol = 0.0;
+
+
+	for (z=0;z<n;z++) {
+
+		x[ z ] = local_hyps[ hypidx[ z ] ];
+
+		// Bounds:  0 - unbounded,  1 - only lower bound,  2 - lower and upper bound,  3 - only upper bound
+
+		nbd[ z ] = 2;
+		l[ z ]   = 0.01;
+		u[ z ]   = 1.0e3;
+	}
+
+	pkprintf( "\n\n" );
+
+	pkprintf( "  Step" );
+	pkprintf( " | Likelihood" );
+	for (z=0;z<n;z++)
+		pkprintf( " | %10s", salabels[ hypidx[ z ] ].c_str() );
+	pkprintf( " |  Grad. Norm" );
+	pkprintf( "\n" );
+
+	pkprintf( " ------|------------" );
+	for (z=0;z<n;z++)
+		pkprintf( "|------------" );
+	pkprintf( "|-------------------" );
+	pkprintf( "\n" );
+
+	*task = START;
+	fin = false;
+	steps = 0;
+
+	/*        ------- the beginning of the loop ---------- */
+_next:
+
+	/*     This is the call to the L-BFGS-B code. */
+	setulb( &n, &m, x, l, u, nbd, &f, g, &factr, &pgtol, wa, iwa, task,
+		&iprint, csave, lsave, isave, dsave, -1.0 /*m_fMaxStepLen / m_fTotScale*/ );
+
+
+	if ( IS_FG(*task) ) {
+
+		/*        the minimization routine has returned to request the */
+		/*        function f and gradient g values at the current x. */
+		/*        Compute function value f for the sample problem. */
+
+		steps++;
+
+		for (z=0;z<n;z++)
+			local_hyps[ hypidx[ z ] ] = x[ z ];
+
+		SetHyperparameters( local_hyps );
+
+		m_pSGPModel->compute_likelihood_gradient_stable( true );
+
+		f = -m_pSGPModel->log_marginal_likelihood;
+
+		tf = 0;
+		for (z=0;z<n;z++) {
+			g[ z ] = -m_pSGPModel->likelihood_gradient( hypidx[ z ] );
+			tf += SQR( g [ z ] );
+		}
+		tf = sqrt( tf );
+
+		pkprintf( "  %4d", steps );
+		if (fabs( m_pSGPModel->log_marginal_likelihood ) < 9900.0)
+			pkprintf( " | %10.4f", m_pSGPModel->log_marginal_likelihood );
+		else
+			pkprintf( " | %10.3E", m_pSGPModel->log_marginal_likelihood );
+		for (z=0;z<n;z++)
+			pkprintf( " | %10.5f", local_hyps[ hypidx[ z ] ] );
+		if (fabs( tf ) < 9900.0)
+			pkprintf( " | %11.5f", tf );
+		else
+			pkprintf( " | %11.4E", tf );
+		pkprintf( "\n" );
+
+		if (tf < 1.0e-3) {
+			pkprintf( "\n\nThe minimization has converged.\n\n" );
+			*task = STOP_GRAD;
+			fin = true;
+		}
+
+		goto _next;
+	}
+
+
+	if (*task == NEW_X) {
+
+		/*        the minimization routine has returned with a new iterate. */
+		/*        At this point have the opportunity of stopping the iteration */
+		/*        or observing the values of certain parameters */
+
+		if (isave[33] >= 100) {
+			pkprintf( PK_COL_PINK, "\n\nWarning: The minimization reached the maximum number of steps but did not converge.\n\n" );
+			*task = STOP_ITER;
+			fin = true;
+		}
+
+		for (z=0;z<n;z++)
+			local_hyps[ hypidx[ z ] ] = x[ z ];
+
+		goto _next;
+	}
+
+	if ( LBFGS_IS_ERROR( *task ) ) {
+		pkprintf( PK_COL_PINK, "\n\nWarning: L-BFGS returned an error (%ld).\n", *task );
+		pkprintf( PK_COL_PINK, "The minimization did not converge.\n\n" );
+		fin = true;
+	}
+
+	if (*task == ABNORMAL) {
+		pkprintf( PK_COL_PINK, "\n\nWarning: The line search failed (curvature along search direction is zero).\n" );
+		pkprintf( PK_COL_PINK, "The minimization did not converge.\n\n" );
+		fin = true;
+	}
+
+	if (*task == CONV_F) {
+		pkprintf( PK_COL_PINK, "\n\nWarning: The change in likelihood became too small.\n" );
+		pkprintf( PK_COL_PINK, "The minimization did not converge.\n\n" );
+		fin = true;
+	}
+
+	if (!fin) {
+		pkprintf( PK_COL_PINK, "\n\nWarning: The minimization did not converge.\n" );
+		pkprintf( PK_COL_PINK, "L-BFGS return code: %ld\n\n", *task );
+	}
+
+	/*           ---------- the end of the loop ------------- */
+	/*     If task is neither FG nor NEW_X we terminate execution. */
+
+
+	delete[] l;
+	delete[] u;
+	delete[] x;
+	delete[] g;
+	delete[] nbd;
+	delete[] wa;
+	delete[] iwa;
+
+	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Optimization <<<<<<\n\n\n" );
+}
+
+
+#endif
+
+
+
+
+#endif
+
+
+

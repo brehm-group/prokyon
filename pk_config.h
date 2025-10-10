@@ -81,6 +81,9 @@
 
 
 
+#define PK_BUILD_LMFIT
+
+
 /********   Don't change anything below this line   ********/
 
 

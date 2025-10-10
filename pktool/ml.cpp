@@ -1544,14 +1544,27 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 
 
-void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
+void CMLModel::SetHyperparameters( const std::vector<double> & hyps ) {
+
+	m_pSGPModel->set_hyperparameters( hyps );
+
+	//if (m_bNewQR)
+	//	m_pSGPModel->update_matrices_QR2( true /* silent */ );
+	//else
+		m_pSGPModel->update_matrices_QR( true /* silent */ );
+}
+
+
+
+void CMLModel::Scan_Hyperparameters( CSnapshot *snap ) {
 
 	int z, z2;
 
 
-	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Optimization >>>>>>\n\n" );
+	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Scan >>>>>>\n\n" );
 
-	m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
+	//m_pSGPModel->m_fEnergyUnitFactor = 0.5 * m_fUnitFactor * 100.0; // Work with eV internally
+	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
 	pkprintf( "Current values:\n" );
 	for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
@@ -1597,7 +1610,7 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 		//local_hyps[ 2 ] = fn;
 		local_hyps[ 0 ] = fn;
 
-		m_pSGPModel->set_hyperparameters( local_hyps );
+		SetHyperparameters( local_hyps );
 
 		//pkprintf( "\nNew values:\n" );
 		//for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
@@ -1645,7 +1658,7 @@ void CMLModel::Optimize_Hyperparameters( CSnapshot *snap ) {
 		fn *= factor;
 	}
 
-	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Optimization <<<<<<\n\n\n" );
+	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Scan <<<<<<\n\n\n" );
 }
 
 

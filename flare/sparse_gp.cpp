@@ -828,6 +828,8 @@ void SparseGP::update_matrices_QR( bool silent ) {
 
 	R_inv_diag = R_inv.GetDiagonalVector();
 
+	//R_inv_diag.Print( 16 );
+
 	alpha = PK_MatVecMul( R_inv, Q_b.GetSegment( 0, R_inv.GetCols() ) );
 	Sigma = PK_MatMatMul_NT( R_inv, R_inv );
 
@@ -874,6 +876,8 @@ void SparseGP::update_matrices_QR2( bool silent ) {
 	Kuu_inverse = PK_MatMatMul_TN( L_inv, L_inv );
 
 	PK_QR_Stuff2( Kuu, Kuf, noise_vector, y, alpha, Sigma, R_inv_diag, silent );
+
+	//R_inv_diag.Print( 16 );
 
 /*	// New "Direct" QR decomposition
 	//CPKMatrixD mykernel_1 = PK_MatMatMatMul(Kuf, noise_vector.ToDiagonalMatrix(), Kuf.Transpose());
@@ -1634,7 +1638,8 @@ void SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 			PK_VecScale( 1.0 / (stress_noise * stress_noise), s_noise_one ) );
 
 	// Update remaining matrices.
-	update_matrices_QR( true /* silent */ );
+	//update_matrices_QR( true /* silent */ );
+	// This is now the responsibility of the caller!
 }
 
 
