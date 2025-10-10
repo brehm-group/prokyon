@@ -85,6 +85,8 @@ public:
 
 	void update_matrices_QR();
 
+  	void update_matrices_QR2();
+
 	void predict_mean( Structure & structure );
 
 	void predict_local_uncertainties( Structure & structure );

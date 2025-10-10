@@ -1268,7 +1268,7 @@ void CMLModel::UpdateModel() {
 
 	PK_TIMER_START_1( FLARE_ML_UpdateModel );
 
-	m_pSGPModel->update_matrices_QR();
+	m_pSGPModel->update_matrices_QR2();
 
 	PK_TIMER_STOP_1( FLARE_ML_UpdateModel );
 }
@@ -1515,7 +1515,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 	t1 = PKGetTime();
 
-	m_pSGPModel->update_matrices_QR();
+	m_pSGPModel->update_matrices_QR2();
 
 	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
 

@@ -830,6 +830,43 @@ void SparseGP::update_matrices_QR() {
 }
 
 
+void SparseGP::update_matrices_QR2() {
+
+	PK_TIMER_START_2( FLARE_update_matrices_QR );
+
+	// Store square root of noise vector.
+	CPKVectorD noise_vector_sqrt( noise_vector.GetDim() );
+
+	for (int z=0;z<noise_vector.GetDim();z++)
+		noise_vector_sqrt( z ) = sqrt( noise_vector( z ) );
+
+	CPKMatrixD L;
+
+	// Get the inverse of Kuu from Cholesky decomposition.
+	const CPKMatrixD Kuu_eye = CPKMatrixD::Identity( Kuu.GetRows(), Kuu.GetCols() );
+
+	PK_Cholesky_Solve( PK_MatAdd( Kuu, PK_MatScale( Kuu_jitter, CPKMatrixD::Identity( Kuu.GetRows(), Kuu.GetCols() ) ) ), L, Kuu_eye, L_inv );
+
+	L_diag = L_inv.GetDiagonalVector();
+	Kuu_inverse = PK_MatMatMul_TN( L_inv, L_inv );
+
+	// New "Direct" QR decomposition
+	//CPKMatrixD mykernel_1 = PK_MatMatMatMul(Kuf, noise_vector.ToDiagonalMatrix(), Kuf.Transpose());
+	//std::cout << mykernel_1.GetRows() << " " << mykernel_1.GetCols() << std::cout;
+	//CPKMatrixD mykernel = PK_MatAdd(Kuu, mykernel_1);
+	CPKMatrixD mykernel = PK_MatAdd(Kuu, PK_MatMatMatMul(Kuf, noise_vector.ToDiagonalMatrix(), Kuf.Transpose()));
+	CPKVectorD Q_b;
+	CPKVectorD b = PK_MatVecMul(noise_vector.ToDiagonalMatrix(), y);
+	b = PK_MatVecMul(Kuf, b);
+	PK_QR_Stuff( mykernel, b, Q_b, Kuu_eye, R_inv );
+	R_inv_diag = R_inv.GetDiagonalVector();
+
+	alpha = PK_MatVecMul( R_inv, Q_b );
+	Sigma = PK_MatMatMul_NT( R_inv, R_inv );
+
+	PK_TIMER_STOP_2( FLARE_update_matrices_QR );
+}
+
 
 void SparseGP::predict_mean( Structure & test_structure ) {
 
@@ -1526,7 +1563,7 @@ void SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 			PK_VecScale( 1.0 / (stress_noise * stress_noise), s_noise_one ) );
 
 	// Update remaining matrices.
-	update_matrices_QR();
+	update_matrices_QR2();
 }
 
 
