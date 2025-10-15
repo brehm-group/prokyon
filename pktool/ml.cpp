@@ -503,7 +503,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 				} else
 					pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
 			} else
-				pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found im comment line.\n\n" );
+				pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
 		}
 	
 		m_oaSnapshots.push_back( snap );
@@ -1379,9 +1379,9 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		snaparr.push_back( snap );
 
 		strcpy( buf, snap->m_sComment.c_str() );
-		p = strstr( buf, "E =" );
+		p = strstr( buf, "energy=" );
 		if (p != NULL) {
-			p += 3;
+			p += 7;
 			while ((*p == ' ') || (*p == '\t'))
 				p++;
 			q = p;
@@ -1400,7 +1400,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 			} else
 				pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
 		} else
-			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found im comment line.\n\n" );
+			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
 
 		strcpy( buf, snap->m_sComment.c_str() );
 		p = strstr( buf, "Frame =" );
