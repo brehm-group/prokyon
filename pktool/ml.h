@@ -202,6 +202,8 @@ public:
 	void WriteRestartData( const CSnapshot *snap );
 
 	void ReadRestartFile( const char *fname );
+  
+  void ReadRestartFile2( const char *fname );
 
 	void ExportClusters( const CSnapshot *snap, const char *s );
 

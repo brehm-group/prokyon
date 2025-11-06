@@ -33,7 +33,7 @@
 // for "contrib" compilation units (.cpp/.c)
 #define SAN_COMPILATION_UNIT_L_BFGS_B_C
 #define SAN_COMPILATION_LANG_CPP
-#include "../../global.h"
+//#include "../../pk_global.h"
 
 
 
@@ -59,7 +59,7 @@ double g_fLBFGSBCMaxStep = 0;
 
 
 
-#include "../../tools.h"
+#include "../../pk_tools.h"
 #include "lbfgsbc.h"
 
 #include <time.h>

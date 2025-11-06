@@ -25,7 +25,7 @@
 
 // This file must always be the first include
 #include "../pk_config.h"
-
+#include <iostream>
 
 
 #ifdef PK_BUILD_PKTOOL
@@ -503,7 +503,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 				} else
 					pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
 			} else
-				pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found im comment line.\n\n" );
+				pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
 		}
 	
 		m_oaSnapshots.push_back( snap );
@@ -672,7 +672,7 @@ void CMLModel::AddDescriptor_B1( double cutoff, int n_rad ) {
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
-	) );
+	 ));
 }
 
 
@@ -1379,9 +1379,9 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		snaparr.push_back( snap );
 
 		strcpy( buf, snap->m_sComment.c_str() );
-		p = strstr( buf, "E =" );
+		p = strstr( buf, "energy=" );
 		if (p != NULL) {
-			p += 3;
+			p += 7;
 			while ((*p == ' ') || (*p == '\t'))
 				p++;
 			q = p;
@@ -1400,7 +1400,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 			} else
 				pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
 		} else
-			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found im comment line.\n\n" );
+			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
 
 		strcpy( buf, snap->m_sComment.c_str() );
 		p = strstr( buf, "Frame =" );
@@ -1488,23 +1488,24 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		m_pSGPModel->add_training_structure( *str /*, {-1}, 1.0, 1.0, 1.0*/ );
 
-		pkprintf( "  %7.3f", PKGetTime()-t2 );
-
-		std::vector<int> iaenvs;
-
-		iaenvs.clear();
-		for (z2=0;z2<m_pSystem->m_iNOA;z2++)
-			if (snap->m_iaEnvsAdded[z2] > 1)
-				iaenvs.push_back( z2 );
-
-		t2 = PKGetTime();
-
-		m_pSGPModel->add_specific_environments( *str, iaenvs );
-
-		pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
-
+    pkprintf( "  %7.3f", PKGetTime()-t2 );
+    
+    std::vector<int> iaenvs;
+    
+    iaenvs.clear();
+    for (z2=0;z2<m_pSystem->m_iNOA;z2++) {
+        if (snap->m_iaEnvsAdded[z2] > 1)
+            iaenvs.push_back( z2 );
+    }
+    
+    t2 = PKGetTime();
+    
+    m_pSGPModel->add_specific_environments( *str, iaenvs );
+    
+    pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
+    
 		pkprintf( "\n" );
-	}
+  }
 
 	std::vector<int> iaenvs;
 
@@ -1544,6 +1545,318 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 
 
+
+
+
+
+void CMLModel::ReadRestartFile2( const char *fname ) {
+
+	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
+
+	FILE *a;
+	char buf[1024], *p, *q;
+	CSnapshot *snap;
+	std::vector<CSnapshot*> snaparr;
+	double t0, t1, t2;
+	int z, z2;
+	bool copy_restart_data;
+
+
+	t0 = PKGetTime();
+
+	pkprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
+
+	if (strcmp_nocase( fname, "prokyon.restart" ) == 0) {
+		pkprintf( "Input and output restart file name is identical, will append this file...\n\n" );
+		copy_restart_data = false;
+	} else {
+		pkprintf( "Copying restart data to new restart file...\n\n" );
+		copy_restart_data = true;
+	}
+
+	a = fopen( fname, "rb" );
+
+	if (a == NULL) {
+		pkprintf_err( "\nCMLModel::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n", fname );
+		PKABORT;
+	}
+
+	/*************************************************************************/
+
+	pkprintf( "(a) Reading...\n" );
+
+	t1 = PKGetTime();
+
+	while (true) {
+
+		snap = new CSnapshot( m_pSystem );
+
+		if (!snap->ReadXYZ( a, false, true )) {
+			break;
+		}
+
+		snaparr.push_back( snap );
+
+		strcpy( buf, snap->m_sComment.c_str() );
+		p = strstr( buf, "energy=" );
+		if (p != NULL) {
+			p += 7;
+			while ((*p == ' ') || (*p == '\t'))
+				p++;
+			q = p;
+			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+				q++;
+			*q = 0;
+			if (IsValidFloat( p )) {
+				snap->m_fDFTEnergy_Original = atof( p );
+				if (m_pSystem->m_fDFTEnergyOffset == 0) {
+					m_pSystem->m_fDFTEnergyOffset = snap->m_fDFTEnergy_Original * ENER_HARTREE2KJMOL + 70.0*m_pSystem->m_iNOA;
+					pkprintf( "    Set DFT energy offset to %f\n", m_pSystem->m_fDFTEnergyOffset );
+					snap->m_fDFTEnergy = -70.0*m_pSystem->m_iNOA;
+				} else
+					snap->m_fDFTEnergy = (snap->m_fDFTEnergy_Original * ENER_HARTREE2KJMOL) - m_pSystem->m_fDFTEnergyOffset;
+				snap->m_bHaveEnergy = true;
+			} else
+				pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
+		} else
+			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
+
+		strcpy( buf, snap->m_sComment.c_str() );
+		p = strstr( buf, "Frame =" );
+		if (p != NULL) {
+			p += 7;
+			while ((*p == ' ') || (*p == '\t'))
+				p++;
+			q = p;
+			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+				q++;
+			*q = 0;
+			if (IsValidInteger( p ))
+				snap->m_iID = atoi( p ) - 1;
+			else
+				pkprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", p );
+		} else
+			snap->m_iID = -1;
+
+		if (copy_restart_data)
+			WriteRestartData( snap );
+	}
+
+	pkprintf( "    Read " PK_PF_ST " snapshots, took %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
+
+	fclose( a );
+
+	/*************************************************************************/
+
+	pkprintf( "(b) Adding environments...\n" );
+
+	t1 = PKGetTime();
+
+	pkprintf( "      Frame   struct  add_t_s  add_env       #envs\n" );
+	pkprintf( "     -----------------------------------------------\n" );
+
+	for (z=0;z<(int)snaparr.size();z++) {
+
+/*		bool last;
+
+		if (z+1 == (int)snaparr.size())
+			last = true;
+		else
+			last = false;*/
+
+		pkprintf( "      %5d", z+1 ); 
+
+		snap = snaparr[ z ];
+
+		Structure *str;
+
+		t2 = PKGetTime();
+	
+		if (m_pSystem->m_bPeriodic)
+			str = new Structure(
+				m_pSystem->m_mCell,
+				m_pSystem->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_oaDescriptors
+			);
+		else
+			str = new Structure(
+				m_pSystem->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_oaDescriptors
+			);
+
+		pkprintf( "  %7.3f", PKGetTime()-t2 );
+
+		snap->m_pStructure = (void*)str;
+
+		str->forces.Resize( 3*m_pSystem->m_iNOA );
+		for (z2=0;z2<3*m_pSystem->m_iNOA;z2++)
+			str->forces( z2 ) = snap->m_vaDFTForces[ z2/3 ][ z2%3 ] * m_fUnitFactor;
+
+		if (snap->m_bHaveEnergy) {
+			str->energy.Resize( 1 );
+			str->energy( 0 ) = snap->m_fDFTEnergy * m_fUnitFactor;
+		}
+
+		m_oaTrainingStructures.push_back( snap );
+
+    std::vector<int> iaenvs;
+    
+    iaenvs.clear();
+    for (z2=0;z2<m_pSystem->m_iNOA;z2++) {
+        if (snap->m_iaEnvsAdded[z2] > 1)
+            iaenvs.push_back( z2 );
+    }
+
+    //========================================================================
+    
+    
+    const bool no_kernel_update = true;
+    
+    //Add sparse envs
+    
+    //TODO call function only if sparse_set.size != 0
+    m_pSGPModel->initialize_sparse_descriptors( *str );
+
+    // Gather clusters with central atom in the given list.
+    std::vector<std::vector<std::vector<int> > > indices_1;
+    
+    for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
+        
+        m_pSGPModel->sparse_indices[i].push_back( iaenvs ); // for each kernel the added atoms are the same
+        
+        const int n_types = str->descriptors[ i ].n_types;
+        std::vector<std::vector<int> > indices_2;
+        for (int j = 0; j < n_types; j++) {
+            const int n_clusters = str->descriptors[ i ].n_clusters_by_type[ j ];
+            std::vector<int> indices_3;
+            for (int k = 0; k < n_clusters; k++) {
+                const int atom_index_1 = str->descriptors[ i ].atom_indices[ j ][ k ];
+                for (int l = 0; l < (int)iaenvs.size(); l++) {
+                    const int atom_index_2 = iaenvs[ l ];
+                    if (atom_index_1 == atom_index_2)
+                        indices_3.push_back( k );
+                }
+            }
+            indices_2.push_back( indices_3 );
+        }
+        indices_1.push_back( indices_2 );
+    }
+    
+    // // Create cluster descriptors.
+    // std::vector<ClusterDescriptor> cluster_descriptors;
+    // for (int i = 0; i < m_pSGPModel->n_kernels; i++){
+    //     cluster_descriptors.push_back( ClusterDescriptor( str->descriptors[ i ], indices_1[ i ] ) );
+    // }
+    
+    // Store sparse environments.
+    for (int i = 0; i < m_pSGPModel->n_kernels; i++){
+        m_pSGPModel->sparse_descriptors[ i ].add_clusters_by_type( str->descriptors[ i ], indices_1[ i ] );
+    }
+    
+    t2 = PKGetTime();
+    
+    
+    //Add training data without kernel update
+    m_pSGPModel->add_training_structure( *str, {-1}, 1.0, 1.0, 1.0, no_kernel_update );
+      
+    pkprintf( "  %7.3f", PKGetTime()-t2 );
+    
+    t2 = PKGetTime();
+    
+    pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
+    
+		pkprintf( "\n" );
+  }
+
+  //restart Kuu
+  for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
+      m_pSGPModel->Kuu_kernels[i] = m_pSGPModel->kernels[ i ]->envs_envs( m_pSGPModel->sparse_descriptors[ i ], 
+                                                                          m_pSGPModel->sparse_descriptors[ i ], 
+                                                                          m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
+      //TODO the following is probably not necessary:
+      m_pSGPModel->n_sparse += m_pSGPModel->sparse_descriptors[ i ].n_clusters;
+  }
+  m_pSGPModel->stack_Kuu();
+  
+  
+  //Restart Kuf
+  for (int i_str=0; i_str < m_pSGPModel->training_structures.size(); i_str++) {
+      
+      const Structure *str = m_pSGPModel->training_structures[i_str];
+      const int n_atoms = str->noa;
+      const int n_energy = str->energy.GetDim(); //TODO Check behavior when no energy is given
+      const int n_force = str->forces.GetDim();
+      const int n_stress = str->stresses.GetDim();
+      const int n_struc_labels = n_energy + n_force + n_stress;
+      const int n_prev_labels = n_struc_labels * i_str;
+          
+      for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
+          const int n_sparse = m_pSGPModel->sparse_descriptors[ i ].n_clusters;
+          
+          if (i_str ==0){
+              m_pSGPModel->Kuf_kernels[i].Resize( n_sparse, n_struc_labels * m_pSGPModel->training_structures.size());
+          }
+          
+          //TODO implement fast envs_struc?
+          CPKMatrixD envs_struc_kernels = m_pSGPModel->kernels[ i ]->envs_struc( m_pSGPModel->sparse_descriptors[ i ], str->descriptors[ i ],
+                                                                      m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
+          
+          m_pSGPModel->Kuf_kernels[i].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_prev_labels );
+          m_pSGPModel->Kuf_kernels[i].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, 
+                                                   n_prev_labels + n_energy + n_force );
+      
+          //NOTE assumes that we always add all the atoms, _for_now_ this is probably a safe assumption
+          for (int a = 0; a < n_atoms; a++)
+              m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3,
+                                                         0, 1 + a * 3, 0, n_prev_labels + n_energy + a * 3 ); //if n_energy=0 we can not use n_energy but 1
+      }
+      //m_pSGPModel->stack_Kuf();
+  }
+  m_pSGPModel->stack_Kuf();
+  //std::cout << "Kuu " << m_pSGPModel->Kuu.GetRows() << " " << m_pSGPModel->Kuu.GetCols() << std::endl;
+  //std::cout << "Kuf " << m_pSGPModel->Kuf.GetRows() << " " << m_pSGPModel->Kuf.GetCols() << std::endl;
+  
+	std::vector<int> iaenvs;
+
+	GetNumEnvironmentsBySpecies( iaenvs );
+
+	pkprintf( "    Restarted the following environments:  " );
+	for (z2=0;z2<m_pSystem->m_iNSpecies;z2++) {
+		if (z2 != 0)
+			pkprintf( ",  " );
+		pkprintf( "%s %d", m_pSystem->m_saTypes[z2].c_str(), iaenvs[z2] );
+	}
+	pkprintf( "\n" );
+
+	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
+
+	/*************************************************************************/
+
+	pkprintf( "(c) Re-building model...\n" );
+
+	t1 = PKGetTime();
+
+	if (m_bNewQR)
+		m_pSGPModel->update_matrices_QR2();
+	else
+		m_pSGPModel->update_matrices_QR();
+
+	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
+
+	/*************************************************************************/
+
+	pkprintf( "The total restart took %.3f seconds.\n", PKGetTime()-t0 );
+
+	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
+
+	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
+}
+
+
 void CMLModel::SetHyperparameters( const std::vector<double> & hyps ) {
 
 	m_pSGPModel->set_hyperparameters( hyps );
@@ -1553,8 +1866,6 @@ void CMLModel::SetHyperparameters( const std::vector<double> & hyps ) {
 	//else
 		m_pSGPModel->update_matrices_QR( true /* silent */ );
 }
-
-
 
 void CMLModel::Scan_Hyperparameters( CSnapshot *snap ) {
 
@@ -1660,6 +1971,9 @@ void CMLModel::Scan_Hyperparameters( CSnapshot *snap ) {
 
 	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Scan <<<<<<\n\n\n" );
 }
+
+
+
 
 
 

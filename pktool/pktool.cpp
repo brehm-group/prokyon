@@ -978,7 +978,7 @@ int main( int argc, char *argv[] ) {
 	ml->Initialize();
 
 	if (restart.length() != 0)
-		ml->ReadRestartFile( restart.c_str() );
+		ml->ReadRestartFile2( restart.c_str() );
 
 
 	/**************************************************************************************************************************/
@@ -1001,6 +1001,9 @@ int main( int argc, char *argv[] ) {
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], 0, 0.0 );
 			else
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
+        
+
+      //ml->Optimize_Hyperparameters();
 
 			t_train += GetRelTime();
 			n_train += 1.0;

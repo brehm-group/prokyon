@@ -35,6 +35,7 @@ SRCX += $(wildcard pktool/*.cpp)
 SRCX += $(wildcard flare/*.cpp)
 SRCX += $(wildcard flare/descriptors/*.cpp)
 SRCX += $(wildcard flare/kernels/*.cpp)
+SRCX += $(wildcard contrib/l-bfgs-b-c/*.cpp)
 OBJX = $(SRCX:%.cpp=%.o)
 
 SRC  = $(wildcard *.c)
