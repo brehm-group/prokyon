@@ -513,15 +513,25 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 		if (stride > 1) {
 			for (z=0;z<stride-1;z++) {
 				if (!SkipXYZ( fp )) {
-					pkprintf_err( "ReadTrajectory(): Error: Could not skip in position trajectory.\n\n" );
-					PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
-					return;
+					// Only report error if it's NOT end-of-file
+            		if (!feof(fp)) {
+						pkprintf_err( "ReadTrajectory(): Error: Could not skip in position trajectory.\n\n" );
+						PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
+						return;
+					}
+					// If it's just EOF, break silently
+            		break;
 				}
 				if (frc != NULL) {
 					if (!SkipXYZ( ff )) {
-						pkprintf_err( "ReadTrajectory(): Error: Could not skip in force trajectory.\n\n" );
-						PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
-						return;
+						// Only report error if it's NOT end-of-file
+            			if (!feof(fp)) {
+							pkprintf_err( "ReadTrajectory(): Error: Could not skip in force trajectory.\n\n" );
+							PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
+							return;
+						}
+						// If it's just EOF, break silently
+            			break;
 					}
 				}
 				n++;
