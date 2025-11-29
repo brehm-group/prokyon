@@ -58,7 +58,7 @@ public:
 
 	void add_all_environments( const Structure & structure );
 
-	void add_specific_environments( const Structure & structure, const std::vector<int> atoms );
+	void add_specific_environments( const Structure & structure, const std::vector<int> atoms, bool no_kernel_update = false );
 
 	void add_random_environments( const Structure & structure, const std::vector<int> & n_added );
   
@@ -74,7 +74,7 @@ public:
 
 	void add_training_structure(
 		const Structure & structure, const std::vector<int> atom_indices = {-1}, double rel_e_noise = 1,
-		double rel_f_noise = 1, double rel_s_noise = 1
+		double rel_f_noise = 1, double rel_s_noise = 1, bool no_kernel_update = false
 	);
 
 	void update_Kuu( const std::vector<ClusterDescriptor> & cluster_descriptors );
