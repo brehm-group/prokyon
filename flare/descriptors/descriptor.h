@@ -40,7 +40,7 @@ public:
 
 
 
-// DescriptorValues holds the descriptor values for a single structure.
+// DescriptorValues holds the descriptor values for a single structure (i.e. MD frame).
 class DescriptorValues {
 public:
 

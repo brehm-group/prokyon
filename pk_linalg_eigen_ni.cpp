@@ -49,7 +49,7 @@ const char *GetSourceVersion_pk_linalg_eigen_ni() {
 
 #include <algorithm>
 #include <numeric> // Iota
-
+#include <iostream>
 
 
 class CPKMatrixD_Eigen_NI;
@@ -1337,7 +1337,15 @@ CPKMatrixD_Eigen_NI CPKVectorD_Eigen_NI::ToDiagonalMatrix() const {
 	return tmp;
 }
 
-
+CPKVectorD_Eigen_NI PK_VecRemVals(const CPKVectorD_Eigen_NI & input, std::vector<int> & i_vals){
+    Eigen::VectorXd temp = *(Eigen::VectorXd*)input.m_pVector;
+    
+    CPKVectorD_Eigen_NI sliced;
+    
+    *(Eigen::VectorXd*)sliced.m_pVector = temp(i_vals);
+    
+    return sliced;
+}
 
 void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI & A, const CPKMatrixD_Eigen_NI & Kuu, const CPKMatrixD_Eigen_NI & Kuf, const CPKVectorD_Eigen_NI & noise_vector_sqrt, const CPKMatrixD_Eigen_NI & L ) {
 	PK_MEMLOG_FREE_VAR( A.m_iMemLogID, ((Eigen::MatrixXd*)A.m_pMatrix)->rows() * ((Eigen::MatrixXd*)A.m_pMatrix)->cols()*sizeof(double) );
@@ -1506,8 +1514,37 @@ void StableSortVector( CPKVectorD_Eigen_NI & vec, bool reverse ) {
 		vec(z) = tmp(z);*/
 }
 
+void PK_SelfAdjointEigenSolver(const CPKMatrixD_Eigen_NI & kernel, CPKMatrixD_Eigen_NI & eigvecs, CPKVectorD_Eigen_NI & eigvals){
+    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(*(Eigen::MatrixXd*)kernel.m_pMatrix);
+    //std::cout << "The eigenvalues of Kernel are:" << std::endl << es.eigenvalues() << std::endl;
+    *(Eigen::VectorXd*)eigvals.m_pVector = es.eigenvalues();
+    *(Eigen::MatrixXd*)eigvecs.m_pMatrix = es.eigenvectors();
+    //std::cout << "Again:" << std::endl;
+    //for (int i=0; i < eigvals.GetDim(); i++ )
+      //  std::cout << eigvals(i) << std::endl;
+}
 
+CPKMatrixD_Eigen_NI PK_MatRemRowsCols(const CPKMatrixD_Eigen_NI & input, std::vector<int> & i_rows, std::vector<int> & i_cols) {
 
+    Eigen::MatrixXd temp = *(Eigen::MatrixXd*)input.m_pMatrix;
+    
+    CPKMatrixD_Eigen_NI sliced;    
+    
+    *(Eigen::MatrixXd*)sliced.m_pMatrix = temp(i_rows,i_cols);
+    
+    return sliced;
+}
+
+CPKMatrixD_Eigen_NI PK_MatRemRows(const CPKMatrixD_Eigen_NI & input, std::vector<int> & i_rows) {
+
+    Eigen::MatrixXd temp = *(Eigen::MatrixXd*)input.m_pMatrix;
+    
+    CPKMatrixD_Eigen_NI sliced;
+    
+    *(Eigen::MatrixXd*)sliced.m_pMatrix = temp(i_rows,Eigen::all);
+    
+    return sliced;
+}
 
 
 /*

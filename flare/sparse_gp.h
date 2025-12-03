@@ -30,7 +30,7 @@ public:
 	// Training and sparse points.
 	std::vector<ClusterDescriptor> sparse_descriptors;
 	std::vector<const Structure*> training_structures;
-	std::vector<std::vector<std::vector<int> > > sparse_indices;
+	std::vector<std::vector<std::vector<int> > > sparse_indices; //[kernel][frame][atom id]
 	std::vector<std::vector<int> > training_atom_indices;
 
 	// Label attributes.
@@ -84,10 +84,15 @@ public:
 	void stack_Kuu();
 
 	void stack_Kuf();
+  
+  void cur_Kuu(const int max_n=200, const double cutoff=1.0e-10);
+  
+  void remove_sparse_envs(const std::vector<int> & id_discard, const std::vector<int> & id_keep);
 
 	void update_matrices_QR( bool silent=false );
 
 	void update_matrices_QR2( bool silent=false );
+  
 
 	void predict_mean( Structure & structure );
 
