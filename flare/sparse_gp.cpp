@@ -2084,6 +2084,8 @@ void SparseGP::cur_Kuu(const int max_n, const double cutoff){
     CPKVectorD eigvals;
     CPKMatrixD eigvecs;
     
+    bool stack_kernels=false;
+    
     std::vector<int> id_discard;
 
     for (int ikernel =0; ikernel < Kuu_kernels.size(); ikernel++){
@@ -2111,76 +2113,84 @@ void SparseGP::cur_Kuu(const int max_n, const double cutoff){
         }
         
         const int n_discard = std::min(low_count, max_n);
-        std::map<int, double> score_map;
-        for (int i=0; i < scores.GetDim(); i++){
-            // std::cout << scores(i) << "  ";
-            score_map.insert({i,scores(i)});
-        }
-        // std::cout << std::endl;
         
-        std::vector<std::pair<int,double>> sorted_map (score_map.begin(), score_map.end());
-        
-        std::sort( sorted_map.begin(), sorted_map.end(), [](std::pair<int,double>& a, std::pair<int,double>& b) { return a.second > b.second; });
-        
-        for (int i=0; i < sorted_map.size(); i++ ) {
-            //std::cout << sorted_map[i].first << ": " << sorted_map[i].second << std::endl;
-            if (i < n_discard)
-                id_discard.push_back(sorted_map[i].first);
-        }
-        std::sort(id_discard.begin(), id_discard.end());
-        
-        std::cout << "CUR: environments to be discarded:" << std::endl;
-        for (int i=0; i<id_discard.size(); i++)
-            std::cout << id_discard[i] << "  ";
-        std::cout << std::endl;
-        
-        //Method II, with eigen slicing
-        
-        int i_discard=0;
-        int lastval=0;
-        std::vector<int> i_keep(Kuu_kernels[ikernel].GetCols()-id_discard.size());
-        for (int icol =0; icol < Kuu_kernels[ikernel].GetCols(); icol++) {
-            if (icol == id_discard[i_discard]){
-                i_discard++;
-                continue;
+        if (n_discard > 0) {
+            
+            stack_kernels = true;
+            
+            std::map<int, double> score_map;
+            for (int i=0; i < scores.GetDim(); i++){
+                // std::cout << scores(i) << "  ";
+                score_map.insert({i,scores(i)});
             }
-            i_keep[lastval]=icol;
-            lastval++;
+            // std::cout << std::endl;
+            
+            std::vector<std::pair<int,double>> sorted_map (score_map.begin(), score_map.end());
+        
+            std::sort( sorted_map.begin(), sorted_map.end(), [](std::pair<int,double>& a, std::pair<int,double>& b) { return a.second > b.second; });
+        
+            for (int i=0; i < sorted_map.size(); i++ ) {
+                //std::cout << sorted_map[i].first << ": " << sorted_map[i].second << std::endl;
+                if (i < n_discard)
+                    id_discard.push_back(sorted_map[i].first);
+            }
+            std::sort(id_discard.begin(), id_discard.end());
+        
+            std::cout << "CUR: environments to be discarded:" << std::endl;
+            for (int i=0; i<id_discard.size(); i++)
+                std::cout << id_discard[i] << "  ";
+            std::cout << std::endl;
+            
+            //Method II, with eigen slicing
+            
+            int i_discard=0;
+            int lastval=0;
+            std::vector<int> i_keep(Kuu_kernels[ikernel].GetCols()-id_discard.size());
+            for (int icol =0; icol < Kuu_kernels[ikernel].GetCols(); icol++) {
+                if (icol == id_discard[i_discard]){
+                    i_discard++;
+                    continue;
+                }
+                i_keep[lastval]=icol;
+                lastval++;
+            }
+            
+            
+            
+            CPKMatrixD_Eigen_NI sliced = PK_MatRemRowsCols(Kuu_kernels[ikernel], i_keep, i_keep);
+            PK_SelfAdjointEigenSolver(sliced, eigvecs, eigvals);
+            logdet=0.0;
+            for (int i=0; i< eigvals.GetDim(); i++)
+                logdet += log10(fabs(eigvals(i)));
+            
+            std::cout << "CUR: New size of kernel: " << sliced.GetRows() << "x" << sliced.GetCols()<< std::endl;
+            std::cout << "CUR: logdet after discarded envs: " << logdet << std::endl;
+            
+            //TODO replace kuu_kernels[i] with sliced
+            Kuu_kernels[ikernel] = sliced;
+            
+            //clean Kuf
+            std::cout << "CUR: Old size of Kuf: " << Kuf_kernels[ikernel].GetRows() << "x" << Kuf_kernels[ikernel].GetCols()<< std::endl;
+            sliced = PK_MatRemRows(Kuf_kernels[ikernel], i_keep);
+            Kuf_kernels[ikernel] = sliced;
+            std::cout << "CUR: new size of Kuf: " << Kuf_kernels[ikernel].GetRows() << "x" << Kuf_kernels[ikernel].GetCols()<< std::endl;
+            
+            if (ikernel < sparse_descriptors.size()-1)
+                remove_sparse_envs(id_discard, i_keep, ikernel, false);
+            else
+                remove_sparse_envs(id_discard, i_keep, ikernel, true);
         }
-        
-        
-        CPKMatrixD_Eigen_NI sliced = PK_MatRemRowsCols(Kuu_kernels[ikernel], i_keep, i_keep);
-        PK_SelfAdjointEigenSolver(sliced, eigvecs, eigvals);
-        logdet=0.0;
-        for (int i=0; i< eigvals.GetDim(); i++)
-            logdet += log10(fabs(eigvals(i)));
-        
-        std::cout << "CUR: New size of kernel: " << sliced.GetRows() << "x" << sliced.GetCols()<< std::endl;
-        std::cout << "CUR: logdet after discarded envs: " << logdet << std::endl;
-        
-        //TODO replace kuu_kernels[i] with sliced
-        Kuu_kernels[ikernel] = sliced;
-        
-        //clean Kuf
-        std::cout << "CUR: Old size of Kuf: " << Kuf_kernels[ikernel].GetRows() << "x" << Kuf_kernels[ikernel].GetCols()<< std::endl;
-        sliced = PK_MatRemRows(Kuf_kernels[ikernel], i_keep);
-        Kuf_kernels[ikernel] = sliced;
-        std::cout << "CUR: new size of Kuf: " << Kuf_kernels[ikernel].GetRows() << "x" << Kuf_kernels[ikernel].GetCols()<< std::endl;
-        
-        if (ikernel < sparse_descriptors.size()-1)
-            remove_sparse_envs(id_discard, i_keep, ikernel, false);
-        else
-            remove_sparse_envs(id_discard, i_keep, ikernel, true);
-        
     }
     
-    //TODO call stack_kuu and stack_Kuf
-    stack_Kuu();
-    stack_Kuf();
+    if (stack_kernels) {
     
-    //TODO when to call update_matrices_QR?
-    update_matrices_QR();
-
+        //TODO call stack_kuu and stack_Kuf
+        stack_Kuu();
+        stack_Kuf();
+        
+        //TODO when to call update_matrices_QR?
+        update_matrices_QR();
+    }
 }
 
 
