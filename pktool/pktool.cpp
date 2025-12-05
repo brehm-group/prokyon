@@ -1068,7 +1068,9 @@ int main( int argc, char *argv[] ) {
 				//pkprintf( "  %f", validation[0]->m_fMLEnergy - validation[0]->m_fDFTEnergy );
 
 				pkprintf( "\n" );
-
+        
+        if (ml->m_pSGPModel->Kuu.GetCols() > 1000)
+            ml->m_pSGPModel->cur_Kuu(200, 1.0e-11);;
 			/*	if ((z+1) % 10 == 0) {
 
 					pkprintf( "Checking momentum conservation...\n" );

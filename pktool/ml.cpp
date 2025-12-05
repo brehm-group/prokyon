@@ -1883,7 +1883,7 @@ void CMLModel::SetHyperparameters( const std::vector<double> & hyps ) {
 	//if (m_bNewQR)
 	//	m_pSGPModel->update_matrices_QR2( true /* silent */ );
 	//else
-		m_pSGPModel->update_matrices_QR( true /* silent */ );
+		m_pSGPModel->update_matrices_QR( false /* silent */ );
 }
 
 void CMLModel::Scan_Hyperparameters( CSnapshot *snap ) {

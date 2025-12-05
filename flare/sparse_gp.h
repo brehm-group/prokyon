@@ -89,9 +89,9 @@ public:
   
   void remove_sparse_envs(const std::vector<int> & id_discard, const std::vector<int> & id_keep, const int ikernel, const bool last_kernel);
 
-	void update_matrices_QR( bool silent=false );
+	void update_matrices_QR( bool silent=true );
 
-	void update_matrices_QR2( bool silent=false );
+	void update_matrices_QR2( bool silent=true );
   
 
 	void predict_mean( Structure & structure );
