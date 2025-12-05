@@ -2083,10 +2083,10 @@ void SparseGP::cur_Kuu(const int max_n, const double cutoff){
         
         PK_SelfAdjointEigenSolver(Kuu_kernels[ikernel], eigvecs, eigvals);
         
-        double logdet =0;
-        for (int i=0; i< eigvals.GetDim(); i++)
-            logdet += log10(fabs(eigvals(i)));
-        std::cout << "CUR: logdet before CUR: " << logdet << std::endl;
+        // double logdet =0;
+        // for (int i=0; i< eigvals.GetDim(); i++)
+        //     logdet += log10(fabs(eigvals(i)));
+        // std::cout << "CUR: logdet before CUR: " << logdet << std::endl;
         
         //for (int i=0; i< eigvecs.GetRows(); i++)
         //    std::cout << eigvecs(0,i) << std::endl;
@@ -2095,13 +2095,19 @@ void SparseGP::cur_Kuu(const int max_n, const double cutoff){
         
         int low_count = 0;
         CPKVectorD scores = CPKVectorD::Zero(eigvecs.GetRows());
+	std::cout << "Small eigenvalues:";
         for (int i=0; i < eigvecs.GetRows(); i++ ){
-            if ( eigvals(i) < cutoff ) {
+  	   if ( eigvals(i) < cutoff ) {
                 low_count++;
                 for (int j=0; j < eigvecs.GetRows(); j++)
-                    scores(j) += eigvecs(i,j) * eigvecs(i,j);
+		   scores(j) += eigvecs(i,j) * eigvecs(i,j);
             }
+	   else {
+	     if (eigvals(i) < 1.0e-10)
+	       std::cout << " " << eigvals(i);
+	   }
         }
+	std::cout << endl;
         
         const int n_discard = std::min(low_count, max_n);
         
@@ -2141,15 +2147,18 @@ void SparseGP::cur_Kuu(const int max_n, const double cutoff){
                 i_keep[lastval]=icol;
                 lastval++;
             }
-            
-            CPKMatrixD_Eigen_NI sliced = PK_MatRemRowsCols(Kuu_kernels[ikernel], i_keep, i_keep);
-            PK_SelfAdjointEigenSolver(sliced, eigvecs, eigvals);
-            logdet=0.0;
-            for (int i=0; i< eigvals.GetDim(); i++)
+	    
+	    CPKMatrixD_Eigen_NI sliced = PK_MatRemRowsCols(Kuu_kernels[ikernel], i_keep, i_keep);
+
+	    if (false) {
+	      PK_SelfAdjointEigenSolver(sliced, eigvecs, eigvals);
+	      int logdet=0.0;
+	      for (int i=0; i< eigvals.GetDim(); i++)
                 logdet += log10(fabs(eigvals(i)));
-            
+	    }
+	    
             //std::cout << "CUR: New size of kernel: " << sliced.GetRows() << "x" << sliced.GetCols()<< std::endl;
-            std::cout << "CUR: logdet after CUR: " << logdet << std::endl;
+            //std::cout << "CUR: logdet after CUR: " << logdet << std::endl;
             
             //TODO replace kuu_kernels[i] with sliced
             Kuu_kernels[ikernel] = sliced;
