@@ -1298,15 +1298,17 @@ void CMLModel::UpdateModel() {
 
 int CMLModel::GetNumEnvironments() const {
 
-	int z, z2, nenv;
-
-	nenv = 0;
-
-	for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++)
-		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++)
-			nenv += (int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();
-
-	return nenv;
+// 	int z, z2, nenv;
+// 
+// 	nenv = 0;
+// 
+// 	for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++)
+// 		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++)
+// 			nenv += (int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();
+// 	
+//   return nenv;
+  
+  return m_pSGPModel->n_sparse;
 }
 
 
@@ -1319,23 +1321,30 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 	for (z=0;z<m_pSystem->m_iNSpecies;z++)
 		res[ z ] = 0;
 
-	if (kernel == -1) {
-		for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
-			for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++) {
-				for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();z3++) {
-					idx = m_pSGPModel->sparse_indices[ z ][ z2 ][ z3 ];
-					res[ m_pSystem->m_iaType[ idx ] ]++;
-				}
-			}
-		}
-	} else {
-		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ kernel ].size();z2++) {
-			for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ kernel ][ z2 ].size();z3++) {
-				idx = m_pSGPModel->sparse_indices[ kernel ][ z2 ][ z3 ];
-				res[ m_pSystem->m_iaType[ idx ] ]++;
-			}
-		}
-	}
+  for (z=0;z<m_pSystem->m_iNSpecies;z++){
+      if (kernel == -1) {
+          res[ z ] = m_pSGPModel->sparse_descriptors[0].n_clusters_by_type[z];
+          // for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
+          // 	for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++) {
+          // 		for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();z3++) {
+          // 			idx = m_pSGPModel->sparse_indices[ z ][ z2 ][ z3 ];
+          // 			res[ m_pSystem->m_iaType[ idx ] ]++;
+          //       }
+          //       res[ z ] = m_pSGPModel->sparse_descriptors[0].n_clusters_by_type[z];
+          // 	}
+          // }
+      } else {
+          res[ z ] = m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z];
+          // for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ kernel ].size();z2++) {
+          // 	for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ kernel ][ z2 ].size();z3++) {
+          // 		idx = m_pSGPModel->sparse_indices[ kernel ][ z2 ][ z3 ];
+          // 		res[ m_pSystem->m_iaType[ idx ] ]++;
+          // 	}
+          // 	//std::cout << "NC0 " << z2 << " " << res[z2] << std::endl;
+          //     //std::cout << "NC1 " << z2 << " " << m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z2] << std::endl;
+          // }
+      }
+  }
 }
 
 
