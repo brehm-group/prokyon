@@ -1068,27 +1068,28 @@ int main( int argc, char *argv[] ) {
 				//pkprintf( "  %f", validation[0]->m_fMLEnergy - validation[0]->m_fDFTEnergy );
 
 				pkprintf( "\n" );
-        
-        if (ml->m_pSGPModel->Kuu.GetCols() > 1000)
-            ml->m_pSGPModel->cur_Kuu(200, 1.0e-11);;
-			/*	if ((z+1) % 10 == 0) {
-
-					pkprintf( "Checking momentum conservation...\n" );
-
-					for (z2=0;z2<(int)validation.size();z2++) {
-
-						ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST], true, false, false, false );
-						CPKVector3 tv;
-						tv = CPKVector3(0,0,0);
-						for (z3=0;z3<sys->m_iNOA;z3++)
-							tv += sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaMLForces[z3];
-
-						pkprintf( "    %3d: %20.14f  %20.14f  %20.14f\n", z2+1, tv[0], tv[1], tv[2] );
-
-					}
-
-					pkprintf( "Done.\n" );
-				}*/
+				
+        if (ml->m_pSGPModel->Kuu.GetCols() > 100)
+            ml->m_pSGPModel->cur_Kuu(384, 1.0e-02);
+          
+        /*if ((z+1) % 10 == 0) {
+        * 
+            p kp*rintf( "Checking momentum conservation...\n" );
+           
+             for (z2=0;z2<(int)validation.size();z2++) {
+               
+               ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST], true, false, false, false );
+               CPKVector3 tv;
+               tv = CPKVector3(0,0,0);
+               for (z3=0;z3<sys->m_iNOA;z3++)
+                   tv += sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaMLForces[z3];
+          
+                pkprintf( "    %3d: %20.14f  %20.14f  %20.14f\n", z2+1, tv[0], tv[1], tv[2] );
+          
+             }
+      
+           pkprintf( "Done.\n" );
+         }*/
 			}
 		}
 
