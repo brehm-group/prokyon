@@ -962,44 +962,43 @@ CMLModel::~CMLModel() {
 }
 
 
-
 void CMLModel::WriteRestartData( const CSnapshot *snap ) {
 
-	PK_TIMER_START_1( FLARE_ML_WriteRestartData );
+    PK_TIMER_START_1( FLARE_ML_WriteRestartData );
 
-	FILE *a;
-	int z;
-
-	a = fopen( "prokyon.restart", "a+b" );
-
-	fprintf( a, "%d\n", m_pSystem->m_iNOA );
-	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
-		m_pSystem->m_mCell[0], m_pSystem->m_mCell[1], m_pSystem->m_mCell[2],
-    	m_pSystem->m_mCell[3], m_pSystem->m_mCell[4], m_pSystem->m_mCell[5],
-    	m_pSystem->m_mCell[6], m_pSystem->m_mCell[7], m_pSystem->m_mCell[8]
-	);
-	if (m_pSystem->m_bPeriodic)
-		fprintf( a, " pbc=\"T T T\"" );
-	else
-		fprintf( a, " pbc=\"F F F\"" );
-	fprintf( a, " Properties=species:S:1:pos:R:3:forces:R:3:pk_atom_type:I:1" );
-	if (snap->m_iID != -1)
-		fprintf( a, " frame_index=%d", snap->m_iID+1 );
-	if (snap->m_bHaveEnergy)
-		fprintf( a, " energy=%.12f", snap->m_fDFTEnergy_Original );
-	fprintf( a, "\n" );
-
-	for (z=0;z<m_pSystem->m_iNOA;z++)
-		fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %d\n",
-			m_pSystem->m_saLabels[ z ].c_str(),
-			snap->m_vaPositions[ z ][ 0 ], snap->m_vaPositions[ z ][ 1 ], snap->m_vaPositions[ z ][ 2 ],
-			snap->m_vaDFTForces[ z ][ 0 ], snap->m_vaDFTForces[ z ][ 1 ], snap->m_vaDFTForces[ z ][ 2 ],
-			snap->m_iaEnvsAdded[ z ]
-		);
-
-	fclose( a );
-
-	PK_TIMER_STOP_1( FLARE_ML_WriteRestartData );
+    FILE *a;
+    int z;
+    
+    a = fopen( "prokyon.restart", "a+b" );
+    
+    fprintf( a, "%d\n", m_pSystem->m_iNOA );
+    fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
+             m_pSystem->m_mCell[0], m_pSystem->m_mCell[1], m_pSystem->m_mCell[2],
+             m_pSystem->m_mCell[3], m_pSystem->m_mCell[4], m_pSystem->m_mCell[5],
+             m_pSystem->m_mCell[6], m_pSystem->m_mCell[7], m_pSystem->m_mCell[8]
+    );
+    if (m_pSystem->m_bPeriodic)
+        fprintf( a, " pbc=\"T T T\"" );
+    else
+        fprintf( a, " pbc=\"F F F\"" );
+    fprintf( a, " Properties=species:S:1:pos:R:3:forces:R:3:pk_atom_type:I:1" );
+    if (snap->m_iID != -1)
+        fprintf( a, " frame_index=%d", snap->m_iID+1 );
+    if (snap->m_bHaveEnergy)
+        fprintf( a, " energy=%.12f", snap->m_fDFTEnergy_Original );
+    fprintf( a, "\n" );
+    
+    for (z=0;z<m_pSystem->m_iNOA;z++)
+        fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %d\n",
+                 m_pSystem->m_saLabels[ z ].c_str(),
+                 snap->m_vaPositions[ z ][ 0 ], snap->m_vaPositions[ z ][ 1 ], snap->m_vaPositions[ z ][ 2 ],
+                 snap->m_vaDFTForces[ z ][ 0 ], snap->m_vaDFTForces[ z ][ 1 ], snap->m_vaDFTForces[ z ][ 2 ],
+                 snap->m_iaEnvsAdded[ z ]
+        );
+    
+    fclose( a );
+    
+    PK_TIMER_STOP_1( FLARE_ML_WriteRestartData );
 }
 
 
@@ -1113,35 +1112,37 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	m_pSGPModel->add_training_structure( *str );
 
-	if ((nenvs != 0) || (threshold >= 1.0e-12)) {
-		std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
-		m_pSGPModel->add_uncertain_environments( *str, n_added, threshold );
-	} else
-		m_pSGPModel->add_all_environments( *str );
+  if ((nenvs != 0) || (threshold >= 1.0e-12)) {
+      std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
+      m_pSGPModel->add_uncertain_environments( *str, n_added, threshold );
+  } else
+      m_pSGPModel->add_all_environments( *str );
+  
+  m_pSGPModel->cur_Kuu(200,1.0e-3);  
 
 	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
 
-	#ifdef PK_STORE_CLUSTERS
+  #ifdef PK_STORE_CLUSTERS
 
-		// Mark all atoms which are part of some cluster
-
-		if (str->m_iaaaClusters.size() > 0) {
-			for (z=0;z<(int)str->m_iaaaClusters[ 0 ].size();z++) {
-				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2)
-					continue;
-				for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++)
-					if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
-						snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
-			}
-
-			// Export clusters to Pseudo-XYZ file
-			ExportClusters( snap, "clusters.xyz" );
-		}
-
-	#endif
-
-	WriteRestartData( snap );
-
+  // Mark all atoms which are part of some cluster
+  
+  if (str->m_iaaaClusters.size() > 0) {
+      for (z=0;z<(int)str->m_iaaaClusters[ 0 ].size();z++) {
+          if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2)
+              continue;
+          for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++)
+              if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
+                  snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
+      }
+      
+      // Export clusters to Pseudo-XYZ file
+      ExportClusters( snap, "clusters.xyz" );
+  }
+  
+  #endif
+  
+  WriteRestartData( snap );
+  
 	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
 }
 

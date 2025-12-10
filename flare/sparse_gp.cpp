@@ -510,14 +510,14 @@ void SparseGP::add_all_environments( const Structure & structure ) {
 
 	unsigned int ti = 0;
 
-	for (int i=0;i<n_kernels;i++)
+  for (int i=0;i<n_kernels;i++)
 		bit_set_inplace( ti, i+1 );
 
 	m_iaEnvsAdded = std::vector<unsigned int>( structure.noa, ti );
 
-	initialize_sparse_descriptors( structure );
+  initialize_sparse_descriptors( structure );
 
-	// Create cluster descriptors.
+  // Create cluster descriptors.
 	std::vector<ClusterDescriptor> cluster_descriptors;
 
 	for (int i = 0; i < (int)structure.descriptors.size(); i++) {

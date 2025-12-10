@@ -1069,8 +1069,8 @@ int main( int argc, char *argv[] ) {
 
 				pkprintf( "\n" );
 				
-        if (ml->m_pSGPModel->Kuu.GetCols() > 100)
-            ml->m_pSGPModel->cur_Kuu(384, 1.0e-02);
+        
+        //ml->m_pSGPModel->cur_Kuu(200, 1.0e-06);
           
         /*if ((z+1) % 10 == 0) {
         * 
