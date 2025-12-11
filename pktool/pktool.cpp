@@ -134,37 +134,43 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -kernel <string>      Add a new kernel. Available: { ndp }\n" );
-	pkprintf( "  -kernel_sig <real>    Specify the kernel Sigma value (default: 2.0)\n" );
-	pkprintf( "  -kernel_pow <integer> Specify the kernel exponent (1 or 2, default: 2)\n" );
+	pkprintf( "  -kernel <string>        Add a new kernel. Available: { ndp }\n" );
+	pkprintf( "  -kernel_sig <real>      Specify the kernel Sigma value (default: 2.0)\n" );
+	pkprintf( "  -kernel_pow <integer>   Specify the kernel exponent (1 or 2, default: 2)\n" );
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -descriptor <string>  Add a new descriptor set. Available: { b1, b2, b2_simple, b2_norm, b3, 2body, 3body, 3body_w, 4body }\n" );
-	pkprintf( "  -nbas_rad <integer>   Number of radial basis functions to use (default: 12)\n" );
-	pkprintf( "  -nbas_ang <integer>   Specify the L_max for the angular basis (default: 3)\n" );
-	pkprintf( "  -cutoff <real>        Specify the cutoff radius in Angstrom (default: 3.7)\n" );
+	pkprintf( "  -descriptor <string>    Add a new descriptor set. Available: { b1, b2, b2_simple, b2_norm, b3, 2body, 3body, 3body_w, 4body }\n" );
+	pkprintf( "  -nbas_rad <integer>     Number of radial basis functions to use (default: 12)\n" );
+	pkprintf( "  -nbas_ang <integer>     Specify the L_max for the angular basis (default: 3)\n" );
+	pkprintf( "  -cutoff <real>          Specify the cutoff radius in Angstrom (default: 3.7)\n" );
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -custom_cutoff ...    Specify name of custom cutoff function, followed by hyperparameters, then \"--\".\n" );
-	pkprintf( "                          (available: quadratic, hard, cosine, polynomial, power)\n" );
-	pkprintf( "  -custom_radial ...    Specify name of custom radial basis, followed by hyperparameters, then \"--\".\n" );
-	pkprintf( "                          (available: chebyshev, weighted_chebyshev, equispaced_gaussians, weighted_positive_chebyshev,\n" );
+	pkprintf( "  -custom_cutoff ...      Specify name of custom cutoff function, followed by hyperparameters, then \"--\".\n" );
+	pkprintf( "                            (available: quadratic, hard, cosine, polynomial, power)\n" );
+	pkprintf( "  -custom_radial ...      Specify name of custom radial basis, followed by hyperparameters, then \"--\".\n" );
+	pkprintf( "                            (available: chebyshev, weighted_chebyshev, equispaced_gaussians, weighted_positive_chebyshev,\n" );
 	pkprintf( "                                      positive_chebyshev, bessel, fourier_quarter, fourier_half, fourier)\n" );
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -threshold <real>     Threshold for uncertain environments (default: 0 = all)\n" );
-	pkprintf( "  -nenvs <integer>      Add only the up to n most uncertain environments per frame (default: 0 = all)\n" );
-	pkprintf( "  -stage2 <integer>     Start using threshold only after n full frames (default: 0 = off)\n" );
+	pkprintf( "  -threshold <real>      Threshold for uncertain environments (default: 0 = all)\n" );
+	pkprintf( "  -nenvs <integer>        Add only the up to n most uncertain environments per frame (default: 0 = all)\n" );
+	pkprintf( "  -stage2 <integer>       Start using threshold only after n full frames (default: 0 = off)\n" );
 
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -otf_thresh1 <real>   Threshold 1 (DFT?) for on-the-fly\n" );
-	pkprintf( "  -otf_thresh2 <real>   Threshold 2 (Envs?) for on-the-fly\n" );
-
+	pkprintf( "  -otf_thresh1 <real>     Threshold 1 (DFT?) for on-the-fly\n" );
+	pkprintf( "  -otf_thresh2 <real>     Threshold 2 (Envs?) for on-the-fly\n" );
+   
+   pkprintf( "\n" );
+   
+   pkprintf( " CUR options: \n" );
+   pkprintf( "  -n_low <integer>        Maximum number of sparse environments to remove with CUR\n" );
+   pkprintf( "  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments\n" );
+   
 	pkprintf( "\n" );
 }
 
@@ -194,6 +200,8 @@ int main( int argc, char *argv[] ) {
 	bool energy = true;
 	bool newqr = true;
 	double otf_thresh1 = 0.01, otf_thresh2 = 0.002;
+   int n_low=200;
+   double leverage_score = 1.0e-08;
 	std::string restart;
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
@@ -575,6 +583,34 @@ int main( int argc, char *argv[] ) {
 			z += 2;
 			continue;
 		}
+		
+		if (strcmp( argv[z], "-n_low" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			n_low = atoi( argv[z+1] );
+			if (n_low <= 0) {
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+		
+		if (strcmp( argv[z], "-leverage_score" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			leverage_score = atof( argv[z+1] );
+			if (leverage_score <= 0) {
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
 
 		if (strcmp( argv[z], "-cutoff" ) == 0) {
 			if (z+1 >= argc) {
@@ -843,7 +879,10 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "\n" );
 	pkprintf( "  OTF Threshold 1:        %f\n", otf_thresh1 );
 	pkprintf( "  OTF Threshold 2:        %f\n", otf_thresh2 );
-
+   
+   pkprintf( "\n" );
+   pkprintf( "  CUR n_low:              %d\n", n_low );
+   pkprintf( "  CUR leverage score:     %E\n", leverage_score );
 
 	pkprintf( "\n" );
 
@@ -922,6 +961,8 @@ int main( int argc, char *argv[] ) {
 		0.059                  // Stress noise (in kJ/A^3, so about 0.1 GPa)
 	);
 
+   ml->m_n_low = n_low;
+   ml->m_leverage_score = leverage_score;
 
 	if ((kernellist.size() != 0) || (descriptorlist.size() != 0)) {
 

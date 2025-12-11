@@ -37,8 +37,8 @@ public:
 	CPKVectorD noise_vector, y, e_noise_one, f_noise_one, s_noise_one;
 	std::vector<int> label_count;
 	CPKVectorD inv_e_noise_one, inv_f_noise_one, inv_s_noise_one;
-	int n_energy_labels = 0, n_force_labels = 0, n_stress_labels = 0, n_sparse = 0, n_labels = 0, n_strucs = 0;
-	double energy_noise, force_noise, stress_noise;
+	int n_energy_labels = 0, n_force_labels = 0, n_stress_labels = 0, n_sparse = 0, n_labels = 0, n_strucs = 0, n_low=200;
+	double energy_noise, force_noise, stress_noise, leverage_score=1.0e-8;
 
 	// Likelihood attributes.
 	double log_marginal_likelihood, data_fit, complexity_penalty, trace_term, constant_term;

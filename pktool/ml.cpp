@@ -938,6 +938,9 @@ void CMLModel::Initialize() {
 		m_fNoiseStress
 	);
 
+   m_pSGPModel->n_low = m_n_low;
+   m_pSGPModel->leverage_score = m_leverage_score;
+   
 	m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
 }
 
@@ -1118,20 +1121,6 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
   } else
       m_pSGPModel->add_all_environments( *str );
   
-  //testing specific envs
-//   std::vector<int> add_some;
-//   for (int i=0; i < 10; i++)
-//       add_some.push_back(i);
-//   for (int i=70; i < 80; i++)
-//       add_some.push_back(i);
-//   for (int i=120; i < 130; i++)
-//       add_some.push_back(i);
-//   for (int i=300; i < 310; i++)
-//       add_some.push_back(i);
-//   for (int i=374; i < 384; i++)
-//       add_some.push_back(i);    
-//     
-//   m_pSGPModel->add_specific_environments(*str, add_some);
     //m_pSGPModel->cur_Kuu(400,1.0e-3);  
 
   snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );

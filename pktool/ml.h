@@ -218,6 +218,9 @@ public:
 	CSystem *m_pSystem;
 
 	double m_fMaxCutoff;
+   
+   double m_leverage_score;
+   int m_n_low;
 
 	std::vector<Descriptor*> m_oaDescriptors;
 	std::vector<Kernel*> m_oaKernels;
