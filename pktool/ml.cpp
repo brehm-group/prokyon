@@ -1118,21 +1118,37 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
   } else
       m_pSGPModel->add_all_environments( *str );
   
-  m_pSGPModel->cur_Kuu(200,1.0e-3);  
+  //testing specific envs
+//   std::vector<int> add_some;
+//   for (int i=0; i < 10; i++)
+//       add_some.push_back(i);
+//   for (int i=70; i < 80; i++)
+//       add_some.push_back(i);
+//   for (int i=120; i < 130; i++)
+//       add_some.push_back(i);
+//   for (int i=300; i < 310; i++)
+//       add_some.push_back(i);
+//   for (int i=374; i < 384; i++)
+//       add_some.push_back(i);    
+//     
+//   m_pSGPModel->add_specific_environments(*str, add_some);
+  m_pSGPModel->cur_Kuu(400,1.0e-3);  
 
-	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
+  snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
 
   #ifdef PK_STORE_CLUSTERS
 
   // Mark all atoms which are part of some cluster
   
   if (str->m_iaaaClusters.size() > 0) {
-      for (z=0;z<(int)str->m_iaaaClusters[ 0 ].size();z++) {
-          if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2)
+      for (z=0; z<(int)str->m_iaaaClusters[0].size(); z++) {
+          if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ].at(z).at(0) ] < 2) 
               continue;
-          for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++)
+          for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++){ //cluster atoms
+              //std::cout << " " << z2;
               if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
                   snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
+          }
       }
       
       // Export clusters to Pseudo-XYZ file
