@@ -255,6 +255,8 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
        sparse_indices[ i ].push_back( added_indices );
    }
 
+   cur_Kuu(400,1.0e-3);
+   
 	PK_TIMER_STOP_2( FLARE_add_specific_envs );
 }
 
@@ -562,6 +564,9 @@ void SparseGP::add_all_environments( const Structure & structure ) {
 		sparse_indices[ i ].push_back( added_indices );
 	}
 	
+	
+  cur_Kuu(400,1.0e-3);
+   
   PK_TIMER_STOP_2( FLARE_add_all_envs );
 }
 

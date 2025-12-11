@@ -1132,7 +1132,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 //       add_some.push_back(i);    
 //     
 //   m_pSGPModel->add_specific_environments(*str, add_some);
-  m_pSGPModel->cur_Kuu(400,1.0e-3);  
+    //m_pSGPModel->cur_Kuu(400,1.0e-3);  
 
   snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
 
