@@ -234,11 +234,11 @@ void CPKVectorD_Eigen_NI::Print( int maxentries, const char *fname, const char *
 		n2 = maxentries/2;
 	}
 	for (i=0;i<n1;i++)
-		fprintf( f, "  %1.13E", (*this)( i ) * factor );
+		fprintf( f, "  %13E", (*this)( i ) * factor );
 	if (n2 != 0) {
 		fprintf( f, "  ..." );
 		for (i=0;i<n2;i++)
-			fprintf( f, "  %1.13E", (*this)( i+GetDim()-n2 ) * factor );
+			fprintf( f, "  %13E", (*this)( i+GetDim()-n2 ) * factor );
 	}
 	fprintf( f, "\n" );
 	if (f != stdout)
