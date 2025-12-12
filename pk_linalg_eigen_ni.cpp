@@ -234,11 +234,11 @@ void CPKVectorD_Eigen_NI::Print( int maxentries, const char *fname, const char *
 		n2 = maxentries/2;
 	}
 	for (i=0;i<n1;i++)
-		fprintf( f, "  %13E", (*this)( i ) * factor );
+		fprintf( f, "  %1.13E", (*this)( i ) * factor );
 	if (n2 != 0) {
 		fprintf( f, "  ..." );
 		for (i=0;i<n2;i++)
-			fprintf( f, "  %13E", (*this)( i+GetDim()-n2 ) * factor );
+			fprintf( f, "  %1.13E", (*this)( i+GetDim()-n2 ) * factor );
 	}
 	fprintf( f, "\n" );
 	if (f != stdout)
@@ -718,11 +718,11 @@ void CPKMatrixD_Eigen_NI::Print( int maxrows, int maxcols, const char *fname, co
 	}
 	for (r=0;r<rows1;r++) {
 		for (c=0;c<cols1;c++)
-			fprintf( f, "  %13E", (*this)( r, c ) * factor );
+			fprintf( f, "  %1.13E", (*this)( r, c ) * factor );
 		if (cols2 != 0) {
 			fprintf( f, "  ..." );
 			for (c=0;c<cols2;c++)
-				fprintf( f, "  %13E", (*this)( r, c+GetCols()-cols2 ) * factor );
+				fprintf( f, "  %1.13E", (*this)( r, c+GetCols()-cols2 ) * factor );
 		}
 		fprintf( f, "\n" );
 	}
@@ -1515,6 +1515,10 @@ void StableSortVector( CPKVectorD_Eigen_NI & vec, bool reverse ) {
 }
 
 void PK_SelfAdjointEigenSolver(const CPKMatrixD_Eigen_NI & kernel, CPKMatrixD_Eigen_NI & eigvecs, CPKVectorD_Eigen_NI & eigvals){
+    
+    //Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es;
+    //es.compute(*(Eigen::MatrixXd*)kernel.m_pMatrix);
+    //Eigen::EigenSolver<Eigen::MatrixXd> es(*(Eigen::MatrixXd*)kernel.m_pMatrix);
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(*(Eigen::MatrixXd*)kernel.m_pMatrix);
     //std::cout << "The eigenvalues of Kernel are:" << std::endl << es.eigenvalues() << std::endl;
     *(Eigen::VectorXd*)eigvals.m_pVector = es.eigenvalues();
