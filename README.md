@@ -5,6 +5,17 @@ This is our on-the-fly machine learning library Prokyon.
 > [!NOTE]
 > Besides Eigen3 (which is included in a subfolder), the library is self-contained and no external dependencies are required.
 
+### CMake
+
+1. Type:
+
+```bash
+mkdir build
+cd build
+cmake ..
+make -j 8
+```
+
 ### make
 
 1. Type:

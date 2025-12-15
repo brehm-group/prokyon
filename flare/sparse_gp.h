@@ -84,15 +84,14 @@ public:
 	void stack_Kuu();
 
 	void stack_Kuf();
-  
-  void cur_Kuu(const int max_n=200, const double cutoff=1.0e-10);
-  
-  void remove_sparse_envs(const std::vector<int> & id_discard, const int ikernel, const bool last_kernel);
+
+	void cur_Kuu(const int max_n=200, const double cutoff=1.0e-10);
+
+	void remove_sparse_envs(const std::vector<int> & id_discard, const int ikernel, const bool last_kernel);
 
 	void update_matrices_QR( bool silent=true );
 
 	void update_matrices_QR2( bool silent=true );
-  
 
 	void predict_mean( Structure & structure );
 

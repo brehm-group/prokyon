@@ -165,11 +165,11 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -otf_thresh1 <real>     Threshold 1 (DFT?) for on-the-fly\n" );
 	pkprintf( "  -otf_thresh2 <real>     Threshold 2 (Envs?) for on-the-fly\n" );
    
-   pkprintf( "\n" );
+	pkprintf( "\n" );
    
-   pkprintf( " CUR options: \n" );
-   pkprintf( "  -n_low <integer>        Maximum number of sparse environments to remove with CUR\n" );
-   pkprintf( "  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments\n" );
+	pkprintf( " CUR options: \n" );
+	pkprintf( "  -n_low <integer>        Maximum number of sparse environments to remove with CUR\n" );
+	pkprintf( "  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments\n" );
    
 	pkprintf( "\n" );
 }
@@ -880,9 +880,9 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  OTF Threshold 1:        %f\n", otf_thresh1 );
 	pkprintf( "  OTF Threshold 2:        %f\n", otf_thresh2 );
    
-   pkprintf( "\n" );
-   pkprintf( "  CUR n_low:              %d\n", n_low );
-   pkprintf( "  CUR leverage score:     %E\n", leverage_score );
+	pkprintf( "\n" );
+	pkprintf( "  CUR N_low:              %d\n", n_low );
+	pkprintf( "  CUR Leverage score:     %E\n", leverage_score );
 
 	pkprintf( "\n" );
 

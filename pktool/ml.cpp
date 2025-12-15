@@ -1115,39 +1115,39 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	m_pSGPModel->add_training_structure( *str );
 
-  if ((nenvs != 0) || (threshold >= 1.0e-12)) {
-      std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
-      m_pSGPModel->add_uncertain_environments( *str, n_added, threshold );
-  } else
-      m_pSGPModel->add_all_environments( *str );
-  
-    //m_pSGPModel->cur_Kuu(400,1.0e-3);  
+	if ((nenvs != 0) || (threshold >= 1.0e-12)) {
+		std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
+		m_pSGPModel->add_uncertain_environments( *str, n_added, threshold );
+	} else
+		m_pSGPModel->add_all_environments( *str );
 
-  snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
+    //m_pSGPModel->cur_Kuu(400,1.0e-3);
 
-  #ifdef PK_STORE_CLUSTERS
+	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
 
-  // Mark all atoms which are part of some cluster
-  
-  if (str->m_iaaaClusters.size() > 0) {
-      for (z=0; z<(int)str->m_iaaaClusters[0].size(); z++) {
-          if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ].at(z).at(0) ] < 2) 
-              continue;
-          for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++){ //cluster atoms
-              //std::cout << " " << z2;
-              if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
-                  snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
-          }
-      }
-      
-      // Export clusters to Pseudo-XYZ file
-      ExportClusters( snap, "clusters.xyz" );
-  }
-  
-  #endif
-  
-  WriteRestartData( snap );
-  
+	#ifdef PK_STORE_CLUSTERS
+
+	// Mark all atoms which are part of some cluster
+
+	if (str->m_iaaaClusters.size() > 0) {
+		for (z=0; z<(int)str->m_iaaaClusters[0].size(); z++) {
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ].at(z).at(0) ] < 2) 
+				continue;
+			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++){ //cluster atoms
+				//std::cout << " " << z2;
+				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
+					snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
+			}
+		}
+
+		// Export clusters to Pseudo-XYZ file
+		ExportClusters( snap, "clusters.xyz" );
+	}
+
+	#endif
+
+	WriteRestartData( snap );
+
 	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
 }
 
@@ -1314,7 +1314,7 @@ int CMLModel::GetNumEnvironments() const {
 // 	
 //   return nenv;
   
-  return m_pSGPModel->n_sparse;
+	return m_pSGPModel->n_sparse;
 }
 
 
@@ -1327,30 +1327,30 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 	for (z=0;z<m_pSystem->m_iNSpecies;z++)
 		res[ z ] = 0;
 
-  for (z=0;z<m_pSystem->m_iNSpecies;z++){
-      if (kernel == -1) {
-          res[ z ] = m_pSGPModel->sparse_descriptors[0].n_clusters_by_type[z];
-          // for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
-          // 	for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++) {
-          // 		for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();z3++) {
-          // 			idx = m_pSGPModel->sparse_indices[ z ][ z2 ][ z3 ];
-          // 			res[ m_pSystem->m_iaType[ idx ] ]++;
-          //       }
-          //       res[ z ] = m_pSGPModel->sparse_descriptors[0].n_clusters_by_type[z];
-          // 	}
-          // }
-      } else {
-          res[ z ] = m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z];
-          // for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ kernel ].size();z2++) {
-          // 	for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ kernel ][ z2 ].size();z3++) {
-          // 		idx = m_pSGPModel->sparse_indices[ kernel ][ z2 ][ z3 ];
-          // 		res[ m_pSystem->m_iaType[ idx ] ]++;
-          // 	}
-          // 	//std::cout << "NC0 " << z2 << " " << res[z2] << std::endl;
-          //     //std::cout << "NC1 " << z2 << " " << m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z2] << std::endl;
-          // }
-      }
-  }
+	for (z=0;z<m_pSystem->m_iNSpecies;z++){
+		if (kernel == -1) {
+			res[ z ] = m_pSGPModel->sparse_descriptors[0].n_clusters_by_type[z];
+			// for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
+			// 	for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++) {
+			// 		for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();z3++) {
+			// 			idx = m_pSGPModel->sparse_indices[ z ][ z2 ][ z3 ];
+			// 			res[ m_pSystem->m_iaType[ idx ] ]++;
+			//       }
+			//       res[ z ] = m_pSGPModel->sparse_descriptors[0].n_clusters_by_type[z];
+			// 	}
+			// }
+		} else {
+			res[ z ] = m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z];
+			// for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ kernel ].size();z2++) {
+			// 	for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ kernel ][ z2 ].size();z3++) {
+			// 		idx = m_pSGPModel->sparse_indices[ kernel ][ z2 ][ z3 ];
+			// 		res[ m_pSystem->m_iaType[ idx ] ]++;
+			// 	}
+			// 	//std::cout << "NC0 " << z2 << " " << res[z2] << std::endl;
+			//     //std::cout << "NC1 " << z2 << " " << m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z2] << std::endl;
+			// }
+		}
+	}
 }
 
 
@@ -1530,7 +1530,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
     pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
     
 		pkprintf( "\n" );
-  }
+	}
 
 	std::vector<int> iaenvs;
 
@@ -1567,10 +1567,6 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
 }
-
-
-
-
 
 
 
@@ -1682,12 +1678,14 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 
 	for (z=0;z<(int)snaparr.size();z++) {
 
-/*		bool last;
+		/*		
+		bool last;
 
 		if (z+1 == (int)snaparr.size())
 			last = true;
 		else
-			last = false;*/
+			last = false;
+		*/
 
 		pkprintf( "      %5d", z+1 ); 
 
@@ -1795,56 +1793,56 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
     pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
     
 		pkprintf( "\n" );
-  }
+	}
 
-  //restart Kuu
-  for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
-      m_pSGPModel->Kuu_kernels[i] = m_pSGPModel->kernels[ i ]->envs_envs( m_pSGPModel->sparse_descriptors[ i ], 
-                                                                          m_pSGPModel->sparse_descriptors[ i ], 
-                                                                          m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
-      //TODO the following is probably not necessary:
-      m_pSGPModel->n_sparse += m_pSGPModel->sparse_descriptors[ i ].n_clusters;
-  }
-  m_pSGPModel->stack_Kuu();
-  
-  
-  //Restart Kuf
-  for (int i_str=0; i_str < m_pSGPModel->training_structures.size(); i_str++) {
-      
-      const Structure *str = m_pSGPModel->training_structures[i_str];
-      const int n_atoms = str->noa;
-      const int n_energy = str->energy.GetDim(); //TODO Check behavior when no energy is given
-      const int n_force = str->forces.GetDim();
-      const int n_stress = str->stresses.GetDim();
-      const int n_struc_labels = n_energy + n_force + n_stress;
-      const int n_prev_labels = n_struc_labels * i_str;
-          
-      for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
-          const int n_sparse = m_pSGPModel->sparse_descriptors[ i ].n_clusters;
-          
-          if (i_str ==0){
-              m_pSGPModel->Kuf_kernels[i].Resize( n_sparse, n_struc_labels * m_pSGPModel->training_structures.size());
-          }
-          
-          //TODO implement fast envs_struc?
-          CPKMatrixD envs_struc_kernels = m_pSGPModel->kernels[ i ]->envs_struc( m_pSGPModel->sparse_descriptors[ i ], str->descriptors[ i ],
-                                                                      m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
-          
-          m_pSGPModel->Kuf_kernels[i].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_prev_labels );
-          m_pSGPModel->Kuf_kernels[i].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, 
-                                                   n_prev_labels + n_energy + n_force );
-      
-          //NOTE assumes that we always add all the atoms, _for_now_ this is probably a safe assumption
-          for (int a = 0; a < n_atoms; a++)
-              m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3,
-                                                         0, 1 + a * 3, 0, n_prev_labels + n_energy + a * 3 ); //if n_energy=0 we can not use n_energy but 1
-      }
-      //m_pSGPModel->stack_Kuf();
-  }
-  m_pSGPModel->stack_Kuf();
-  //std::cout << "Kuu " << m_pSGPModel->Kuu.GetRows() << " " << m_pSGPModel->Kuu.GetCols() << std::endl;
-  //std::cout << "Kuf " << m_pSGPModel->Kuf.GetRows() << " " << m_pSGPModel->Kuf.GetCols() << std::endl;
-  
+	//restart Kuu
+	for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
+		m_pSGPModel->Kuu_kernels[i] = m_pSGPModel->kernels[ i ]->envs_envs( m_pSGPModel->sparse_descriptors[ i ], 
+																			m_pSGPModel->sparse_descriptors[ i ], 
+																			m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
+		//TODO the following is probably not necessary:
+		m_pSGPModel->n_sparse += m_pSGPModel->sparse_descriptors[ i ].n_clusters;
+	}
+	m_pSGPModel->stack_Kuu();
+
+
+	//Restart Kuf
+	for (int i_str=0; i_str < m_pSGPModel->training_structures.size(); i_str++) {
+
+		const Structure *str = m_pSGPModel->training_structures[i_str];
+		const int n_atoms = str->noa;
+		const int n_energy = str->energy.GetDim(); //TODO Check behavior when no energy is given
+		const int n_force = str->forces.GetDim();
+		const int n_stress = str->stresses.GetDim();
+		const int n_struc_labels = n_energy + n_force + n_stress;
+		const int n_prev_labels = n_struc_labels * i_str;
+
+		for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
+			const int n_sparse = m_pSGPModel->sparse_descriptors[ i ].n_clusters;
+
+			if (i_str ==0){
+				m_pSGPModel->Kuf_kernels[i].Resize( n_sparse, n_struc_labels * m_pSGPModel->training_structures.size());
+			}
+
+			//TODO implement fast envs_struc?
+			CPKMatrixD envs_struc_kernels = m_pSGPModel->kernels[ i ]->envs_struc( m_pSGPModel->sparse_descriptors[ i ], 
+																				   str->descriptors[ i ],
+																				   m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
+
+			m_pSGPModel->Kuf_kernels[i].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_prev_labels );
+			m_pSGPModel->Kuf_kernels[i].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, n_prev_labels + n_energy + n_force );
+
+			//NOTE assumes that we always add all the atoms, _for_now_ this is probably a safe assumption
+			for (int a = 0; a < n_atoms; a++)
+				//if n_energy=0 we can not use n_energy but 1
+				m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + a * 3, 0, n_prev_labels + n_energy + a * 3 );
+		}
+		//m_pSGPModel->stack_Kuf();
+	}
+	m_pSGPModel->stack_Kuf();
+	//std::cout << "Kuu " << m_pSGPModel->Kuu.GetRows() << " " << m_pSGPModel->Kuu.GetCols() << std::endl;
+	//std::cout << "Kuf " << m_pSGPModel->Kuf.GetRows() << " " << m_pSGPModel->Kuf.GetCols() << std::endl;
+
 	std::vector<int> iaenvs;
 
 	GetNumEnvironmentsBySpecies( iaenvs );
@@ -1882,6 +1880,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 }
 
 
+
 void CMLModel::SetHyperparameters( const std::vector<double> & hyps ) {
 
 	m_pSGPModel->set_hyperparameters( hyps );
@@ -1891,6 +1890,8 @@ void CMLModel::SetHyperparameters( const std::vector<double> & hyps ) {
 	//else
 		m_pSGPModel->update_matrices_QR( false /* silent */ );
 }
+
+
 
 void CMLModel::Scan_Hyperparameters( CSnapshot *snap ) {
 
