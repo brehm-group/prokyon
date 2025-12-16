@@ -16,13 +16,13 @@ public:
 	///@{
 	/** Neighbor count for each atom.
 	*/
- 	std::vector<int> neighbor_count;
- 
+	std::vector<int> neighbor_count;
+
 	/** Cumulative neighbor count. The vector has length N+1, where N is the
 	*  number of atoms in the structure, with first entry 0.
 	*/
- 	std::vector<int> cumulative_neighbor_count;
- 
+	std::vector<int> cumulative_neighbor_count;
+
 	/** Species of each neighbor. The vector has length equal to the total
 	* number of neighbors in the structure.
 	*/
@@ -71,7 +71,7 @@ public:
 	///@{
 	CPKVectorD energy, forces, stresses;
 	///@}
-  
+
 	/** @name Mean and variance predictions */
 	///@{
 	CPKVectorD mean_efs, variance_efs;

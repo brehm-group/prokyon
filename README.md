@@ -10,10 +10,8 @@ This is our on-the-fly machine learning library Prokyon.
 1. Type:
 
 ```bash
-mkdir build
-cd build
-cmake ..
-make -j 8
+cmake -S . -B build
+cmake --build build -j 4
 ```
 
 ### make
@@ -42,32 +40,33 @@ The first three arguments are required, all the others are optional and have rea
   -restart <string>       Reads the specified restart file for already learned environments
   -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)
   -noise_f <real>         Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)
-  -newqr <integer>        Use new QR decomposition approach (1 or 0, default: 1 = yes)
+  -newqr <integer>        Use new QR decomposition approach (1 or 0, default: 0 = no)
   -threads <integer>      Sets the numer of OpenMP threads to use, overrides OMP_NUM_THREAD
- 		         
+
   -kernel <string>        Add a new kernel. Available: { ndp }
   -kernel_sig <real>      Specify the kernel Sigma value (default: 2.0)
   -kernel_pow <integer>   Specify the kernel exponent (1 or 2, default: 2)
- 		         
+
   -descriptor <string>    Add a new descriptor set. Available: { b1, b2, b2_simple, b2_norm, b3, 2body, 3body, 3body_w, 4body }
   -nbas_rad <integer>     Number of radial basis functions to use (default: 12)
   -nbas_ang <integer>     Specify the L_max for the angular basis (default: 3)
   -cutoff <real>          Specify the cutoff radius in Angstrom (default: 3.7)
- 		         
+
   -custom_cutoff ...      Specify name of custom cutoff function, followed by hyperparameters, then "--".
                             (available: quadratic, hard, cosine, polynomial, power)
   -custom_radial ...      Specify name of custom radial basis, followed by hyperparameters, then "--".
                             (available: chebyshev, weighted_chebyshev, equispaced_gaussians, weighted_positive_chebyshev,
                                         positive_chebyshev, bessel, fourier_quarter, fourier_half, fourier)
- 		         
+
   -threshold <real>       Threshold for uncertain environments (default: 0 = all)
   -nenvs <integer>        Add only the up to n most uncertain environments per frame (default: 0 = all)
   -stage2 <integer>       Start using threshold only after n full frames (default: 0 = off)
- 		         
-  -otf_thresh1 <real>     Threshold 1 (DFT?) for on-the-fly
-  -otf_thresh2 <real>     Threshold 2 (Envs?) for on-the-fly
- 		         
-  -n_low <integer>        Maximum number of sparse environments to remove with CUR
-  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments
+
+  -otf_thresh1 <real>     Threshold 1 (DFT?) for on-the-fly (default: 0.01)
+  -otf_thresh2 <real>     Threshold 2 (Envs?) for on-the-fly (default: 0.002)
+
+  -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)
+  -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)
+  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments (default: 1.0E-08)
 ```
 

@@ -114,22 +114,22 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "Command line options:\n\n" );
 
-	pkprintf( "  -postrj <string>      Specify the file name of the position XYZ trajectory\n" );
-	pkprintf( "  -frctrj <string>      Specify the file name of the force XYZ trajectory\n" );
-	pkprintf( "  -cell <real>          Specify the cubic cell vector in Angstrom (not given for non-periodic systems)\n" );
-	pkprintf( "  -nsteps <integer>     How many frames to use from the input trajectory (default: -1 = all)\n" );
-	pkprintf( "  -nstride <integer>    Use every n-th frame from the input trajectory (default: 1 = all)\n" );
-	pkprintf( "  -test <integer>       How many frames to use for validation (default: 10)\n" );
-	pkprintf( "  -opthyp <integer>     Optimize hyperparameters after n DFT steps (default: 0 = off)\n" );
-	pkprintf( "  -shuffle <integer>    Randomly shuffle the input frames (1 or 0, default: 0 = no)\n" );
-	pkprintf( "  -energy <integer>     Train and predict also total energy (1 or 0, default: 1 = yes)\n" );
-	pkprintf( "  -mode <integer>       Operating mode (1=old, 2=testotf, 3=rehearsal; default is 1)\n" );
-	pkprintf( "  -restart <string>     Reads the specified restart file for already learned environments\n" );
-	pkprintf( "  -noise_e <real>       Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
-	pkprintf( "  -noise_f <real>       Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)\n" );
-	pkprintf( "  -newqr <integer>      Use new QR decomposition approach (1 or 0, default: 1 = yes)\n" );
+	pkprintf( "  -postrj <string>        Specify the file name of the position XYZ trajectory\n" );
+	pkprintf( "  -frctrj <string>        Specify the file name of the force XYZ trajectory\n" );
+	pkprintf( "  -cell <real>            Specify the cubic cell vector in Angstrom (not given for non-periodic systems)\n" );
+	pkprintf( "  -nsteps <integer>       How many frames to use from the input trajectory (default: -1 = all)\n" );
+	pkprintf( "  -nstride <integer>      Use every n-th frame from the input trajectory (default: 1 = all)\n" );
+	pkprintf( "  -test <integer>         How many frames to use for validation (default: 10)\n" );
+	pkprintf( "  -opthyp <integer>       Optimize hyperparameters after n DFT steps (default: 0 = off)\n" );
+	pkprintf( "  -shuffle <integer>      Randomly shuffle the input frames (1 or 0, default: 0 = no)\n" );
+	pkprintf( "  -energy <integer>       Train and predict also total energy (1 or 0, default: 1 = yes)\n" );
+	pkprintf( "  -mode <integer>         Operating mode (1=old, 2=testotf, 3=rehearsal; default is 1)\n" );
+	pkprintf( "  -restart <string>       Reads the specified restart file for already learned environments\n" );
+	pkprintf( "  -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
+	pkprintf( "  -noise_f <real>         Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)\n" );
+	pkprintf( "  -newqr <integer>        Use new QR decomposition approach (1 or 0, default: 0 = no)\n" );
 #if defined(PK_USE_OMP) && defined(_OPENMP)
-	pkprintf( "  -threads <integer>    Sets the numer of OpenMP threads to use, overrides OMP_NUM_THREAD\n" );
+	pkprintf( "  -threads <integer>      Sets the numer of OpenMP threads to use, overrides OMP_NUM_THREAD\n" );
 #endif
 
 	pkprintf( "\n" );
@@ -155,22 +155,21 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -threshold <real>      Threshold for uncertain environments (default: 0 = all)\n" );
+	pkprintf( "  -threshold <real>       Threshold for uncertain environments (default: 0 = all)\n" );
 	pkprintf( "  -nenvs <integer>        Add only the up to n most uncertain environments per frame (default: 0 = all)\n" );
 	pkprintf( "  -stage2 <integer>       Start using threshold only after n full frames (default: 0 = off)\n" );
 
+	pkprintf( "\n" );
+
+	pkprintf( "  -otf_thresh1 <real>     Threshold 1 (DFT?) for on-the-fly (default: 0.01)\n" );
+	pkprintf( "  -otf_thresh2 <real>     Threshold 2 (Envs?) for on-the-fly (default: 0.002)\n" );
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -otf_thresh1 <real>     Threshold 1 (DFT?) for on-the-fly\n" );
-	pkprintf( "  -otf_thresh2 <real>     Threshold 2 (Envs?) for on-the-fly\n" );
-   
-	pkprintf( "\n" );
-   
-	pkprintf( " CUR options: \n" );
-	pkprintf( "  -n_low <integer>        Maximum number of sparse environments to remove with CUR\n" );
-	pkprintf( "  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments\n" );
-   
+	pkprintf( "  -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)\n" );
+	pkprintf( "  -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)\n" );
+	pkprintf( "  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments (default: 1.0E-08)\n" );
+
 	pkprintf( "\n" );
 }
 
@@ -198,10 +197,11 @@ int main( int argc, char *argv[] ) {
 	int iopthyp = 0;
 	bool shuffle = false;
 	bool energy = true;
-	bool newqr = true;
+	bool newqr = false;
 	double otf_thresh1 = 0.01, otf_thresh2 = 0.002;
-   int n_low=200;
-   double leverage_score = 1.0e-08;
+	bool cur = true;
+	int n_low = 200;
+	double leverage_score = 1.0e-08;
 	std::string restart;
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
@@ -583,7 +583,17 @@ int main( int argc, char *argv[] ) {
 			z += 2;
 			continue;
 		}
-		
+
+		if (strcmp( argv[z], "-cur" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			cur = (atoi( argv[z+1] ) != 0);
+			z += 2;
+			continue;
+		}
+
 		if (strcmp( argv[z], "-n_low" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
@@ -879,10 +889,16 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "\n" );
 	pkprintf( "  OTF Threshold 1:        %f\n", otf_thresh1 );
 	pkprintf( "  OTF Threshold 2:        %f\n", otf_thresh2 );
-   
+
 	pkprintf( "\n" );
-	pkprintf( "  CUR N_low:              %d\n", n_low );
-	pkprintf( "  CUR Leverage score:     %E\n", leverage_score );
+	pkprintf( "  CUR sparsification:     " );
+	if (cur) {
+		pkprintf( PK_COL_GREEN, "ON\n" );
+		pkprintf( "  CUR N_low:              %d\n", n_low );
+		pkprintf( "  CUR Leverage score:     %E\n", leverage_score );
+	} else {
+		pkprintf( PK_COL_RED, "OFF\n" );
+	}
 
 	pkprintf( "\n" );
 
@@ -961,8 +977,9 @@ int main( int argc, char *argv[] ) {
 		0.059                  // Stress noise (in kJ/A^3, so about 0.1 GPa)
 	);
 
-   ml->m_n_low = n_low;
-   ml->m_leverage_score = leverage_score;
+	ml->m_CUR = cur;
+	ml->m_n_low = n_low;
+	ml->m_leverage_score = leverage_score;
 
 	if ((kernellist.size() != 0) || (descriptorlist.size() != 0)) {
 
@@ -1042,9 +1059,9 @@ int main( int argc, char *argv[] ) {
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], 0, 0.0 );
 			else
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
-        
 
-      //ml->Optimize_Hyperparameters();
+
+			//ml->Optimize_Hyperparameters();
 
 			t_train += GetRelTime();
 			n_train += 1.0;
@@ -1110,27 +1127,28 @@ int main( int argc, char *argv[] ) {
 
 				pkprintf( "\n" );
 				
-        
-        //ml->m_pSGPModel->cur_Kuu(200, 1.0e-06);
-          
-        /*if ((z+1) % 10 == 0) {
-        * 
-            p kp*rintf( "Checking momentum conservation...\n" );
-           
-             for (z2=0;z2<(int)validation.size();z2++) {
-               
-               ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST], true, false, false, false );
-               CPKVector3 tv;
-               tv = CPKVector3(0,0,0);
-               for (z3=0;z3<sys->m_iNOA;z3++)
-                   tv += sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaMLForces[z3];
-          
-                pkprintf( "    %3d: %20.14f  %20.14f  %20.14f\n", z2+1, tv[0], tv[1], tv[2] );
-          
-             }
-      
-           pkprintf( "Done.\n" );
-         }*/
+
+			//ml->m_pSGPModel->cur_Kuu(200, 1.0e-06);
+
+/*
+			if ((z+1) % 10 == 0) {
+
+				p kp*rintf( "Checking momentum conservation...\n" );
+
+				for (z2=0;z2<(int)validation.size();z2++) {
+
+					ml->PredictStructure( sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST], true, false, false, false );
+					CPKVector3 tv;
+					tv = CPKVector3(0,0,0);
+					for (z3=0;z3<sys->m_iNOA;z3++)
+						tv += sys->m_oaSnapshots[z2+sys->m_oaSnapshots.size()-TEST]->m_vaMLForces[z3];
+
+					pkprintf( "    %3d: %20.14f  %20.14f  %20.14f\n", z2+1, tv[0], tv[1], tv[2] );
+				}
+
+				pkprintf( "Done.\n" );
+			}
+*/
 			}
 		}
 

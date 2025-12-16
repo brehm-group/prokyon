@@ -37,8 +37,8 @@ public:
 	CPKVectorD noise_vector, y, e_noise_one, f_noise_one, s_noise_one;
 	std::vector<int> label_count;
 	CPKVectorD inv_e_noise_one, inv_f_noise_one, inv_s_noise_one;
-	int n_energy_labels = 0, n_force_labels = 0, n_stress_labels = 0, n_sparse = 0, n_labels = 0, n_strucs = 0, n_low=200;
-	double energy_noise, force_noise, stress_noise, leverage_score=1.0e-8;
+	int n_energy_labels = 0, n_force_labels = 0, n_stress_labels = 0, n_sparse = 0, n_labels = 0, n_strucs = 0, n_low = 200;
+	double energy_noise, force_noise, stress_noise, leverage_score = 1.0e-8;
 
 	// Likelihood attributes.
 	double log_marginal_likelihood, data_fit, complexity_penalty, trace_term, constant_term;
@@ -56,18 +56,18 @@ public:
 
 	void initialize_sparse_descriptors( const Structure & structure );
 
-	void add_all_environments( const Structure & structure );
+	void add_all_environments( const Structure & structure, bool cur );
 
 	void add_specific_environments( const Structure & structure, const std::vector<int> atoms, bool no_kernel_update = false );
 
 	void add_random_environments( const Structure & structure, const std::vector<int> & n_added );
-  
-	void add_uncertain_environments( const Structure & structure, const std::vector<int> & n_added, const double uncert_threshold );
 
-	void add_uncertain_environments( const Structure & structure, const std::vector<int> & n_added );
+	void add_uncertain_environments( const Structure & structure, const std::vector<int> & n_added, const double uncert_threshold, bool cur );
+
+	void add_uncertain_environments( const Structure & structure, const std::vector<int> & n_added, bool cur );
 
 	std::vector<CPKVectorD> compute_cluster_uncertainties( const Structure & structure );
-  
+
 	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const Structure & structure, std::vector<CPKVectorD> & variances );
 
 	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const Structure & structure );
@@ -85,7 +85,7 @@ public:
 
 	void stack_Kuf();
 
-	void cur_Kuu(const int max_n=200, const double cutoff=1.0e-10);
+	void cur_Kuu(const int max_n = 200, const double cutoff = 1.0e-10);
 
 	void remove_sparse_envs(const std::vector<int> & id_discard, const int ikernel, const bool last_kernel);
 

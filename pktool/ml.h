@@ -145,7 +145,7 @@ class CMLModel {
 public:
 
 	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), m_pSystem(sys), m_fMaxCutoff(0), m_fUnitFactor(1.0), m_bEnergy(false),
-		m_bNewQR(false) {
+		m_bNewQR(false), m_CUR(true) {
 	}
 
 	~CMLModel();
@@ -202,8 +202,8 @@ public:
 	void WriteRestartData( const CSnapshot *snap );
 
 	void ReadRestartFile( const char *fname );
-  
-  void ReadRestartFile2( const char *fname );
+
+	void ReadRestartFile2( const char *fname );
 
 	void ExportClusters( const CSnapshot *snap, const char *s );
 
@@ -218,9 +218,9 @@ public:
 	CSystem *m_pSystem;
 
 	double m_fMaxCutoff;
-   
-   double m_leverage_score;
-   int m_n_low;
+
+	int m_n_low;
+	double m_leverage_score;
 
 	std::vector<Descriptor*> m_oaDescriptors;
 	std::vector<Kernel*> m_oaKernels;
@@ -236,6 +236,8 @@ public:
 	bool m_bEnergy;
 
 	bool m_bNewQR;
+
+	bool m_CUR;
 
 	std::vector<std::pair<int,std::vector<double> > > m_oaKernelList;
 };
