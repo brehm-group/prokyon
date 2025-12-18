@@ -603,11 +603,11 @@ void CSystem::SetCell_Cubic( double f ) {
 	m_mCell( 0, 0 ) = f;
 	m_mCell( 0, 1 ) = 0.0;
 	m_mCell( 0, 2 ) = 0.0;
-			      
+
 	m_mCell( 1, 0 ) = 0.0;
 	m_mCell( 1, 1 ) = f;
 	m_mCell( 1, 2 ) = 0.0;
-			      
+
 	m_mCell( 2, 0 ) = 0.0;
 	m_mCell( 2, 1 ) = 0.0;
 	m_mCell( 2, 2 ) = f;
@@ -641,13 +641,13 @@ CPKVector3 CSystem::WrapVector( CPKVector3 v ) const {
 		CPKVector3 coord = m_mCellInverse * v;
 
 		n = PeriodicImage1D( coord[ 0 ], -0.5, 0.5 );
-		if (n != 0)				      
-			coord[ 0 ] -= n;		      
-								      
+		if (n != 0)
+			coord[ 0 ] -= n;
+
 		n = PeriodicImage1D( coord[ 1 ], -0.5, 0.5 );
-		if (n != 0)				      
-			coord[ 1 ] -= n;		      
-								      
+		if (n != 0)
+			coord[ 1 ] -= n;
+
 		n = PeriodicImage1D( coord[ 2 ], -0.5, 0.5 );
 		if (n != 0)
 			coord[ 2 ] -= n;

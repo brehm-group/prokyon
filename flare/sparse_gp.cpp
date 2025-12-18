@@ -94,7 +94,7 @@ void SparseGP::initialize_sparse_descriptors( const Structure & structure ) {
 		sparse_descriptors.push_back( empty_descriptor );
 		std::vector<std::vector<int> > empty_indices;
 		sparse_indices.push_back( empty_indices ); // NOTE: the sparse_indices should be of size n_kernels
-      std::vector<std::vector<int> > cum_counts;
+		//std::vector<std::vector<int> > cum_counts;
 	}
 	cumulative_envs_count.resize(structure.descriptors.size());
 }
@@ -299,7 +299,7 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 // 	// push cluster descriptors.
 // 	for (int i = 0; i < n_kernels; i++)
 // 		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[ i ], indices_1[ i ] ) );
-//     
+//
 // 	update_Kuu( cluster_descriptors );
 // 	stack_Kuu();
 // 
@@ -371,7 +371,7 @@ void SparseGP::add_uncertain_environments(
 		sparse_descriptors[ i ].add_clusters( structure.descriptors[ i ], n_sorted_indices[ i ] );
 
 		std::vector<int> cumul_count( sparse_descriptors[ i ].n_types, 0 );
-      
+
 		// find the atom index of added sparse env
 		std::vector<int> added_indices;
 		for (int k = 0; k < (int)n_sorted_indices[ i ].size(); k++) {
@@ -382,7 +382,7 @@ void SparseGP::add_uncertain_environments(
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ val ];
-               cumul_count[j]++;
+					cumul_count[ j ]++;
 					added_indices.push_back( atom_index );
 					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
@@ -391,14 +391,14 @@ void SparseGP::add_uncertain_environments(
 		}
 
 		sparse_indices[ i ].push_back( added_indices );
-      
+
 		//store cumulative sparse env per type count
 		if (cumulative_envs_count[ i ].size() == 0)
 			cumulative_envs_count[ i ].push_back( cumul_count );
 		else {
 			for (int itp=0; itp < (int)cumul_count.size(); itp++)   
 				cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
-        
+
 			cumulative_envs_count[ i ].push_back( cumul_count );
 		}
 	}
@@ -456,7 +456,7 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 	for (int i = 0; i < n_kernels; i++) {
 
 		sparse_descriptors[ i ].add_clusters( structure.descriptors[ i ], n_sorted_indices[ i ] );
-      
+
 		std::vector<int> cumul_count( sparse_descriptors[ i ].n_types, 0 );
 
 		// find the atom index of added sparse env
@@ -478,16 +478,16 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 		}
 
 		sparse_indices[ i ].push_back( added_indices );
-      
+
 		//store cumulative sparse env per type count
 		if (cumulative_envs_count[ i ].size() == 0)
 			cumulative_envs_count[ i ].push_back( cumul_count );
 		else{
 			for (int itp=0; itp < (int)cumul_count.size(); itp++)   
 				cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
-        
+
 			cumulative_envs_count[ i ].push_back( cumul_count );
-		}      
+		}
 	}
 
 	// CUR sparsification 
@@ -538,7 +538,7 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 	for (int i = 0; i < n_kernels; i++) {
 
 		sparse_descriptors[ i ].add_clusters( structure.descriptors[ i ], envs1[ i ] );
-      
+
 		std::vector<int> cumul_count(sparse_descriptors[i].n_types,0);
 
 		// find the atom index of added sparse env
@@ -560,14 +560,14 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 		}
 
 		sparse_indices[ i ].push_back( added_indices );
-      
+
 		//store cumulative sparse env per type count
 		if (cumulative_envs_count[ i ].size() == 0)
 			cumulative_envs_count[ i ].push_back( cumul_count );
 		else {
 			for (int itp=0; itp < (int)cumul_count.size(); itp++)   
 				cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
-        
+
 			cumulative_envs_count[ i ].push_back( cumul_count );
 		}
    }
@@ -877,6 +877,8 @@ void SparseGP::add_training_structure(
 	PK_TIMER_STOP_2( FLARE_add_training_structure );
 }
 
+
+
 // void SparseGP::add_restart_training_structure(
 // 		const Structure & structure, const std::vector<int> atom_indices,
 // 		double rel_e_noise, double rel_f_noise, double rel_s_noise
@@ -957,6 +959,7 @@ void SparseGP::add_training_structure(
 // 
 // 	PK_TIMER_STOP_2( FLARE_add_training_structure );
 // }
+
 
 
 void SparseGP::stack_Kuu() {
@@ -2320,7 +2323,7 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	
 	for (int itp=0; itp < sparse_descriptors[ ikernel ].n_types; itp++) {
 
-		//delete rows in sparse_descriptors[ikernel].descriptors[ispecies]        
+		//delete rows in sparse_descriptors[ikernel].descriptors[ispecies]
 		sparse_descriptors[ ikernel ].descriptors[ itp ] = PK_MatRemRows( sparse_descriptors[ ikernel ].descriptors[ itp ], id_keep_by_type[ itp ] );
 	
 		//kick out entries in sparse_descriptors[ikernel].descriptor_norms[ispecies][entry]
@@ -2406,7 +2409,7 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	for (int itp=0; itp < sparse_descriptors[ ikernel ].n_types; itp++)
 		cumulative_training_type_count[ ikernel ][ 0 ].push_back( 0 );
 	
-	for (int i =0; i < (int)training_structures.size()-1; i++)
+	for (int i=0; i < (int)training_structures.size()-1; i++)
 		for (int j=0; j < (int)training_structures[ i ]->descriptors.size() ; j++)
 			for (int k=0; k < (int)training_structures[ i ]->descriptors[ j ].atom_indices.size(); k++)
 				cumulative_training_type_count[ ikernel ][ i+1 ].push_back( cumulative_training_type_count[ ikernel ][ i ][ k ] + (int)training_structures[ i ]->descriptors[ j ].atom_indices[ k ].size() );
