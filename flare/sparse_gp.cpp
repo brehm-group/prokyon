@@ -2165,7 +2165,6 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 
 	for (int ikernel=0; ikernel<(int)Kuu_kernels.size(); ikernel++) {
        
-       cout << "CUR of kernel " << ikernel << endl;
        CPKVectorD eigvals = CPKVectorD::Zero( Kuu_kernels[ ikernel ].GetRows() );
        CPKMatrixD eigvecs = CPKMatrixD::Zero( Kuu_kernels[ ikernel ].GetRows(), Kuu_kernels[ ikernel ].GetCols() );
 
@@ -2173,7 +2172,6 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
           
            const int type_size = sparse_descriptors[ ikernel ].n_clusters_by_type[ itp ];
            const int type_offset = sparse_descriptors[ ikernel ].cumulative_type_count[ itp ];
-           cout << "type size: " << type_size << ",  type offset: " << type_offset << endl;
 
            CPKVectorD type_eigvals;
            CPKMatrixD type_eigvecs;
@@ -2216,7 +2214,6 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
            std::map<int, double> score_map;
            for (int i=0; i < (int)scores.size(); i++)
                score_map.insert( { i, scores[i] } );
-           cout << "done score map\n";
            
            std::vector<std::pair<int,double> > sorted_map( score_map.begin(), score_map.end() );
            
@@ -2228,8 +2225,6 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
                    id_discard.push_back( sorted_map[ i ].first );
            
            std::sort( id_discard.begin(), id_discard.end() );
-           
-           cout << "i_discard size " << id_discard.size() << " " << n_discard << endl;
            
            int i_discard=0;
            int lastval=0;
@@ -2243,24 +2238,14 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
                lastval++;
            }
            
-           cout << "done i_keep with size " << i_keep.size() << endl;
            
-           for (int i=0; i < i_keep.size(); i++){
-               cout << i_keep[i] << " ";
-           }
-           cout << endl;
-           
-           cout << "kernel size " << Kuu_kernels[ikernel].GetRows() << "x" << Kuu_kernels[ikernel].GetCols() << endl;
            const CPKMatrixD_Eigen_NI sliced = PK_MatRemRowsCols( Kuu_kernels[ ikernel ], i_keep, i_keep );
            
-           cout << "done sliced\n";
            //replace kuu_kernels[i] with sliced
            Kuu_kernels[ ikernel ] = sliced;
            
            //clean Kuf
            Kuf_kernels[ ikernel ] = PK_MatRemRows( Kuf_kernels[ ikernel ], i_keep );
-           
-           cout << "done kuf\n";
            
            if (ikernel < (int)sparse_descriptors.size()-1)
                remove_sparse_envs( id_discard, ikernel, false );
@@ -2298,7 +2283,6 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 		//id_species.at(id) = species;
 		n_removed_by_type[ species ]++;
 	}
-	cout << "done n_removed_by_type\n";
 	
 	std::vector<std::vector<int> > id_discard_by_type( sparse_descriptors[ ikernel ].n_types );
 	for (int i=0; i < (int)n_removed_by_type.size(); i++) {
@@ -2306,7 +2290,6 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 		for (int j = n_removed; j < n_removed + n_removed_by_type[ i ]; j++)
 			id_discard_by_type[ i ].push_back( id_discard[ j ] );
 	}
-	cout << "done sparse_descriptors\n";
 	
 	std::vector<std::vector<int> > id_keep_by_type( sparse_descriptors[ ikernel ].n_types );
 	for (int itp=0; itp < sparse_descriptors[ ikernel ].n_types; itp++) {
