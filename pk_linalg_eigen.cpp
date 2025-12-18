@@ -41,7 +41,7 @@ const char *GetSourceVersion_pk_linalg_eigen_ni() {
 }
 
 
-#include "pk_linalg_eigen_ni.h"
+#include "pk_linalg_eigen.h"
 #include "pk_timing.h"
 #include "pk_memlog.h"
 
