@@ -21,8 +21,8 @@ CXXFLAGS    = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std
 CFLAGS_OMP      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fsigned-char -march=native -fopenmp $(INCLUDE)
 CXXFLAGS_OMP    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fsigned-char -march=native -fopenmp $(INCLUDE)
 
-CFLAGS_REL      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fno-finite-math-only -fsigned-char -march=native $(INCLUDE)
-CXXFLAGS_REL    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fno-finite-math-only -fsigned-char -march=native $(INCLUDE)
+CFLAGS_REL      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fno-finite-math-only -fsigned-char -march=native -DNDEBUG $(INCLUDE)
+CXXFLAGS_REL    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fno-finite-math-only -fsigned-char -march=native -DNDEBUG $(INCLUDE)
 
 CFLAGS_CLANG      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
 CXXFLAGS_CLANG    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
