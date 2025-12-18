@@ -1337,15 +1337,20 @@ CPKMatrixD_Eigen_NI CPKVectorD_Eigen_NI::ToDiagonalMatrix() const {
 	return tmp;
 }
 
-CPKVectorD_Eigen_NI PK_VecRemVals(const CPKVectorD_Eigen_NI & input, std::vector<int> & i_vals){
-    Eigen::VectorXd temp = *(Eigen::VectorXd*)input.m_pVector;
-    
-    CPKVectorD_Eigen_NI sliced;
-    
-    *(Eigen::VectorXd*)sliced.m_pVector = temp(i_vals);
-    
-    return sliced;
+
+
+CPKVectorD_Eigen_NI PK_VecRemVals( const CPKVectorD_Eigen_NI & input, std::vector<int> & i_vals ) {
+	const Eigen::VectorXd & temp = *(Eigen::VectorXd*)input.m_pVector;
+	
+	CPKVectorD_Eigen_NI sliced;
+	
+	*(Eigen::VectorXd*)sliced.m_pVector = temp( i_vals );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::VectorXd*)sliced.m_pVector)->rows()*sizeof(double) );
+
+	return sliced;
 }
+
+
 
 void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI & A, const CPKMatrixD_Eigen_NI & Kuu, const CPKMatrixD_Eigen_NI & Kuf, const CPKVectorD_Eigen_NI & noise_vector_sqrt, const CPKMatrixD_Eigen_NI & L ) {
 	PK_MEMLOG_FREE_VAR( A.m_iMemLogID, ((Eigen::MatrixXd*)A.m_pMatrix)->rows() * ((Eigen::MatrixXd*)A.m_pMatrix)->cols()*sizeof(double) );
@@ -1401,7 +1406,7 @@ void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, 
 		fclose( a );
 	#endif 
 	//pkprintf( "@ A QR %d x %d\n", A.GetRows(), A.GetCols() );
-	Eigen::HouseholderQR<Eigen::MatrixXd> qr( *(Eigen::MatrixXd*)A.m_pMatrix );
+	const Eigen::HouseholderQR<Eigen::MatrixXd> qr( *(Eigen::MatrixXd*)A.m_pMatrix );
 
 	if (!silent) {
 		// Determine absolute value of determinant to check for singularity...
@@ -1453,7 +1458,7 @@ void PK_QR_Stuff2(
 			pkprintf( PK_COL_PINK, "PK_QR_Stuff2(): Warning: Determinant of QR input matrix is very small (log10( |det| ) = %f), maybe the matrix is singular.\n", logdet );
 	}
 
-	Eigen::MatrixXd myR_inv = myqr.matrixQR().triangularView<Eigen::Upper>().solve( Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() ) );
+	const Eigen::MatrixXd myR_inv = myqr.matrixQR().triangularView<Eigen::Upper>().solve( Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() ) );
 
 	//CPKMatrixD_Eigen_NI tmp;
 	//*(Eigen::MatrixXd*)tmp.m_pMatrix = myR_inv;
@@ -1514,40 +1519,53 @@ void StableSortVector( CPKVectorD_Eigen_NI & vec, bool reverse ) {
 		vec(z) = tmp(z);*/
 }
 
-void PK_SelfAdjointEigenSolver(const CPKMatrixD_Eigen_NI & kernel, CPKMatrixD_Eigen_NI & eigvecs, CPKVectorD_Eigen_NI & eigvals){
-    
-    //Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es;
-    //es.compute(*(Eigen::MatrixXd*)kernel.m_pMatrix);
-    //Eigen::EigenSolver<Eigen::MatrixXd> es(*(Eigen::MatrixXd*)kernel.m_pMatrix);
-    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(*(Eigen::MatrixXd*)kernel.m_pMatrix);
-    //std::cout << "The eigenvalues of Kernel are:" << std::endl << es.eigenvalues() << std::endl;
-    *(Eigen::VectorXd*)eigvals.m_pVector = es.eigenvalues();
-    *(Eigen::MatrixXd*)eigvecs.m_pMatrix = es.eigenvectors();
-    //std::cout << "Again:" << std::endl;
-    //for (int i=0; i < eigvals.GetDim(); i++ )
-      //  std::cout << eigvals(i) << std::endl;
+
+
+void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI & kernel, CPKMatrixD_Eigen_NI & eigvecs, CPKVectorD_Eigen_NI & eigvals ) {
+	PK_TIMER_START_4( LINALG_SelfAdjointEigenSolver );
+	//Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es;
+	//es.compute(*(Eigen::MatrixXd*)kernel.m_pMatrix);
+	//Eigen::EigenSolver<Eigen::MatrixXd> es(*(Eigen::MatrixXd*)kernel.m_pMatrix);
+	Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es( *(Eigen::MatrixXd*)kernel.m_pMatrix );
+	//std::cout << "The eigenvalues of Kernel are:" << std::endl << es.eigenvalues() << std::endl;
+	PK_MEMLOG_FREE_VAR( eigvecs.m_iMemLogID, ((Eigen::MatrixXd*)eigvecs.m_pMatrix)->rows() * ((Eigen::MatrixXd*)eigvecs.m_pMatrix)->cols()*sizeof(double) );
+	*(Eigen::MatrixXd*)eigvecs.m_pMatrix = es.eigenvectors();
+	PK_MEMLOG_ALLOCATE_VAR( eigvecs.m_iMemLogID, ((Eigen::MatrixXd*)eigvecs.m_pMatrix)->rows() * ((Eigen::MatrixXd*)eigvecs.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_FREE_VAR( eigvals.m_iMemLogID, ((Eigen::VectorXd*)eigvals.m_pVector)->rows()*sizeof(double) );
+	*(Eigen::VectorXd*)eigvals.m_pVector = es.eigenvalues();
+	PK_MEMLOG_ALLOCATE_VAR( eigvals.m_iMemLogID, ((Eigen::VectorXd*)eigvals.m_pVector)->rows()*sizeof(double) );
+	//std::cout << "Again:" << std::endl;
+	//for (int i=0; i < eigvals.GetDim(); i++ )
+	//  std::cout << eigvals(i) << std::endl;
+	PK_TIMER_STOP_4( LINALG_SelfAdjointEigenSolver );
 }
 
-CPKMatrixD_Eigen_NI PK_MatRemRowsCols(const CPKMatrixD_Eigen_NI & input, std::vector<int> & i_rows, std::vector<int> & i_cols) {
 
-    Eigen::MatrixXd temp = *(Eigen::MatrixXd*)input.m_pMatrix;
-    
-    CPKMatrixD_Eigen_NI sliced;    
-    
-    *(Eigen::MatrixXd*)sliced.m_pMatrix = temp(i_rows,i_cols);
-    
-    return sliced;
+
+CPKMatrixD_Eigen_NI PK_MatRemRowsCols( const CPKMatrixD_Eigen_NI & input, std::vector<int> & i_rows, std::vector<int> & i_cols ) {
+
+	const Eigen::MatrixXd & temp = *(Eigen::MatrixXd*)input.m_pMatrix;
+
+	CPKMatrixD_Eigen_NI sliced;
+
+	*(Eigen::MatrixXd*)sliced.m_pMatrix = temp( i_rows, i_cols );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)sliced.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sliced.m_pMatrix)->cols()*sizeof(double) );
+
+	return sliced;
 }
 
-CPKMatrixD_Eigen_NI PK_MatRemRows(const CPKMatrixD_Eigen_NI & input, std::vector<int> & i_rows) {
 
-    Eigen::MatrixXd temp = *(Eigen::MatrixXd*)input.m_pMatrix;
-    
-    CPKMatrixD_Eigen_NI sliced;
-    
-    *(Eigen::MatrixXd*)sliced.m_pMatrix = temp(i_rows,Eigen::all);
-    
-    return sliced;
+
+CPKMatrixD_Eigen_NI PK_MatRemRows( const CPKMatrixD_Eigen_NI & input, std::vector<int> & i_rows ) {
+
+	const Eigen::MatrixXd & temp = *(Eigen::MatrixXd*)input.m_pMatrix;
+	
+	CPKMatrixD_Eigen_NI sliced;
+	
+	*(Eigen::MatrixXd*)sliced.m_pMatrix = temp( i_rows, Eigen::all );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)sliced.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sliced.m_pMatrix)->cols()*sizeof(double) );
+
+	return sliced;
 }
 
 

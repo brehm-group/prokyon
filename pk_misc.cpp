@@ -427,6 +427,7 @@ void WriteHeader( int argc, char *argv[] ) {
 				// or   https://docs.microsoft.com/de-de/cpp/preprocessor/predefined-macros?view=vs-2019
 				// or   https://learn.microsoft.com/vi-vn/cpp/overview/compiler-versions?view=msvc-170
 				switch( _MSC_VER ) {
+					case 1950: pkprintf( "18.0, VS 2026" ); break;
 					case 1944: pkprintf( "17.14, VS 2022" ); break;
 					case 1943: pkprintf( "17.13, VS 2022" ); break;
 					case 1942: pkprintf( "17.12, VS 2022" ); break;

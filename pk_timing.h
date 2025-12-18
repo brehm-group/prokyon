@@ -105,6 +105,7 @@
 #define PK_TIMER_LINALG_AddBlock                  94
 #define PK_TIMER_LINALG_QR                        95
 #define PK_TIMER_LINALG_Cholesky                  96
+#define PK_TIMER_LINALG_SelfAdjointEigenSolver    97
 
 // End for the individual timers
 

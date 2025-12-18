@@ -32,8 +32,8 @@ public:
 	std::vector<const Structure*> training_structures;
 	std::vector<std::vector<std::vector<int> > > sparse_indices; //[kernel][frame][atom id]
 	std::vector<std::vector<int> > training_atom_indices;
-	std::vector<std::vector<std::vector<int>>> cumulative_envs_count;  //[kernel][structure][count_per_type]
-   std::vector<std::vector<std::vector<int>>> cumulative_training_type_count; //[kernel][structure][types]
+	std::vector<std::vector<std::vector<int> > > cumulative_envs_count;  //[kernel][structure][count_per_type]
+	std::vector<std::vector<std::vector<int> > > cumulative_training_type_count; //[kernel][structure][types]
 
 	// Label attributes.
 	CPKVectorD noise_vector, y, e_noise_one, f_noise_one, s_noise_one;

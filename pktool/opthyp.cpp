@@ -259,7 +259,7 @@ void CMLModel::Optimize_Hyperparameters() {
 	std::vector<double> local_hyps = m_pSGPModel->hyperparameters;
 
 	for (z=0;z<m_pSGPModel->n_kernels;z++) {
-		for (z2=0;z2<m_pSGPModel->kernels[ z ]->kernel_hyperparameters.size();z2++) {
+		for (z2=0;z2<(int)m_pSGPModel->kernels[ z ]->kernel_hyperparameters.size();z2++) {
 			salabels.push_back( "" );
 			if (m_pSGPModel->n_kernels > 1) {
 				sprintf( buf, "K%d_", z+1 );
@@ -293,7 +293,7 @@ void CMLModel::Optimize_Hyperparameters() {
 
 	hypidx.resize( n );
 
-	pkprintf( "This is a %d-dimensional optimization problem.\n\n", n );
+	pkprintf( "This is a %d-dimensional optimization problem.\n\n", (int)n );
 
 	pkprintf( "Current values:\n" );
 	i = 0;
