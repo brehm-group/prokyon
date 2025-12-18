@@ -31,7 +31,7 @@
 
 
 
-#include "pk_linalg_eigen_ni.h"
+#include "pk_linalg_eigen.h"
 
 typedef CPKVectorD_Eigen_NI CPKVectorD;
 typedef CPKVectorC_Eigen_NI CPKVectorC;
