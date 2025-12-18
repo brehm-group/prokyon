@@ -30,10 +30,10 @@ add_definitions( "-g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic 
 file(GLOB_RECURSE sources flare/*.cpp contrib/l-bfgs-b-c/*.cpp pktool/*.cpp)
 list(FILTER sources EXCLUDE REGEX ".*notused.*")
 
-ADD_EXECUTABLE(prokyon pktool/pktool.cpp pk_engine.cpp pk_linalg_eigen_ni.cpp pk_math.cpp pk_memlog.cpp pk_misc.cpp pk_model.cpp pk_model_flare.cpp pk_random.cpp pk_timing.cpp pk_tools.cpp ${sources})
+ADD_EXECUTABLE(prokyon pktool/pktool.cpp pk_engine.cpp pk_linalg_eigen.cpp pk_math.cpp pk_memlog.cpp pk_misc.cpp pk_model.cpp pk_model_flare.cpp pk_random.cpp pk_timing.cpp pk_tools.cpp ${sources})
 install(TARGETS prokyon RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX})
 
-ADD_EXECUTABLE(prokyon.omp pktool/pktool.cpp pk_engine.cpp pk_linalg_eigen_ni.cpp pk_math.cpp pk_memlog.cpp pk_misc.cpp pk_model.cpp pk_model_flare.cpp pk_random.cpp pk_timing.cpp pk_tools.cpp ${sources})
+ADD_EXECUTABLE(prokyon.omp pktool/pktool.cpp pk_engine.cpp pk_linalg_eigen.cpp pk_math.cpp pk_memlog.cpp pk_misc.cpp pk_model.cpp pk_model_flare.cpp pk_random.cpp pk_timing.cpp pk_tools.cpp ${sources})
 target_link_libraries(prokyon.omp PRIVATE OpenMP::OpenMP_CXX ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${LAPACKE_LIBRARIES})
 target_compile_definitions(prokyon.omp PRIVATE EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
 target_compile_options(prokyon.omp PRIVATE "-march=native")
