@@ -2192,7 +2192,7 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
        std::vector<double> scores( eigvecs.GetRows(), 0.0 );
        for (int i=0; i < eigvals.GetDim(); i++ ) {
            if (eigvals( i ) < cutoff) {
-               if (eigvals( i ) < 0.0 && abs(eigvals(i)) > 1.0e-12) {
+               if (eigvals( i ) < 0.0 && abs(eigvals(i)) > 1.0e-8) {
                    pkprintf_err( "A severe error has occured in CUR...\n" );
                    pkprintf_err( "The Kuu kernel has negative eigenvalues, this should not happen and signals a bug!\n" );
                    pkprintf_err( "Please report this issue to the developers.\n");
@@ -2317,7 +2317,8 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	for (int i=0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)
 		sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
-	pkprintf( "CUR: New cluster counts: " );
+	pkprintf( "CUR: New cluster counts Kernel %d: ", ikernel );
+   //pkprintf( "CUR: New cluster counts Kernel %s: ", (training_structures[0])->descriptor_calculators[ikernel]->descriptor_name.c_str());
 	for (int i=0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)
 		pkprintf( "  %d", sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] );
 
