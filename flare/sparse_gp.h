@@ -60,9 +60,9 @@ public:
 
 	void add_all_environments( const Structure & structure, bool cur );
 
-	void add_specific_environments( const Structure & structure, const std::vector<int> atoms, bool no_kernel_update = false );
+	void add_specific_environments( const Structure & structure, const std::vector<int> atoms, bool cur, bool no_kernel_update = false );
 
-	void add_random_environments( const Structure & structure, const std::vector<int> & n_added );
+	void add_random_environments( const Structure & structure, const std::vector<int> & n_added, bool cur );
 
 	void add_uncertain_environments( const Structure & structure, const std::vector<int> & n_added, const double uncert_threshold, bool cur );
 

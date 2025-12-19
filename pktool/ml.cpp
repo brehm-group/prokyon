@@ -1523,7 +1523,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		t2 = PKGetTime();
 
-		m_pSGPModel->add_specific_environments( *str, iaenvs );
+		m_pSGPModel->add_specific_environments( *str, iaenvs, m_CUR );
 
 		pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
 
