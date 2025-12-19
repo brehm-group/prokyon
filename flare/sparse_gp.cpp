@@ -602,9 +602,12 @@ void SparseGP::add_all_environments( const Structure & structure, bool cur ) {
 
 	// Update Kuu and Kuf.
 	update_Kuu( cluster_descriptors );
-	update_Kuf( cluster_descriptors );
-	stack_Kuu();
-	stack_Kuf();
+   update_Kuf( cluster_descriptors );
+   
+   if (!cur) {
+       stack_Kuu();
+       stack_Kuf();
+   }
 
 	// Store sparse environments.
 	std::vector<int> added_indices;
@@ -2266,8 +2269,7 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
    if (update_model){
        stack_Kuu();
        stack_Kuf();
-       
-       update_matrices_QR();
+       //update_matrices_QR();
    }
    
 }
