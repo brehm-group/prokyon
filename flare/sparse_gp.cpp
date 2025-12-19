@@ -2267,19 +2267,10 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 
 			remove_sparse_envs( id_discard, ikernel );
 		}
-
-		/*
-		if (ikernel < (int)sparse_descriptors.size()-1)
-			remove_sparse_envs( id_discard, ikernel, false );
-		else
-			remove_sparse_envs( id_discard, ikernel, true );
-		*/
 	}
 
-	// Update the model
 	stack_Kuu();
 	stack_Kuf();
-
 }
 
 

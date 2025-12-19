@@ -965,14 +965,41 @@ CMLModel::~CMLModel() {
 }
 
 
-void CMLModel::WriteRestartData( const CSnapshot *snap ) {
+void CMLModel::WriteStructureToRestart ( const CSnapshot *snap, const bool new_restart  ) {
 
 	PK_TIMER_START_1( FLARE_ML_WriteRestartData );
 
 	FILE *a;
 	int z;
-
-	a = fopen( "prokyon.restart", "a+b" );
+   
+   if (new_restart){
+       if ( (a = fopen("prokyon.restart", "r")) ) {
+        
+           FILE *backup = fopen( "prokyon-bkup-1.restart", "w" );
+           char ch;
+           while ((ch = fgetc(a)) != EOF) {
+               fputc(ch, backup);
+           }
+           fclose(a);
+           fclose(backup);
+       }
+       a = fopen( "prokyon.restart", "w" );
+       if (a == NULL){
+           printf("Unable to create restart file!\n");
+           fclose(a);
+           exit(EXIT_FAILURE);
+       }
+   }
+   else{
+       a = fopen( "prokyon.restart", "a+b" );
+       if (a == NULL){
+           printf("Unable to write to restart file!\n");
+           fclose(a);
+           exit(EXIT_FAILURE);
+       }   
+   }
+    
+    
 
 	fprintf( a, "%d\n", m_pSystem->m_iNOA );
 	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
@@ -1002,6 +1029,18 @@ void CMLModel::WriteRestartData( const CSnapshot *snap ) {
 	fclose( a );
 
 	PK_TIMER_STOP_1( FLARE_ML_WriteRestartData );
+}
+
+void CMLModel::WriteNewRestart (){
+    
+    //add data member to sparse gp to signal need for a new restart,
+    //check its value in driver and call this function
+    for (int istr = 0; istr < m_oaTrainingStructures.size(); istr++){
+        if (istr ==0)
+            WriteStructureToRestart ( m_oaTrainingStructures[istr], true);
+        else
+            WriteStructureToRestart ( m_oaTrainingStructures[istr], false);
+    }
 }
 
 
@@ -1121,8 +1160,6 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 	} else
 		m_pSGPModel->add_all_environments( *str, m_CUR );
 
-	//m_pSGPModel->cur_Kuu(400, 1.0e-3);
-
 	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
 
 	#ifdef PK_STORE_CLUSTERS
@@ -1146,7 +1183,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	#endif
 
-	WriteRestartData( snap );
+	WriteStructureToRestart ( snap );
 
 	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
 }
@@ -1444,7 +1481,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 			snap->m_iID = -1;
 
 		if (copy_restart_data)
-			WriteRestartData( snap );
+			WriteStructureToRestart( snap );
 	}
 
 	pkprintf( "    Read " PK_PF_ST " snapshots, took %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
@@ -1658,7 +1695,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 			snap->m_iID = -1;
 
 		if (copy_restart_data)
-			WriteRestartData( snap );
+			WriteStructureToRestart( snap );
 	}
 
 	pkprintf( "    Read " PK_PF_ST " snapshots, took %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );

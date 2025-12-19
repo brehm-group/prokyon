@@ -199,8 +199,10 @@ public:
 
 	void GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel=-1 ) const;
 
-	void WriteRestartData( const CSnapshot *snap );
+	void WriteStructureToRestart ( const CSnapshot *snap, const bool new_restart = false );
 
+   void WriteNewRestart ( );
+   
 	void ReadRestartFile( const char *fname );
 
 	void ReadRestartFile2( const char *fname );
