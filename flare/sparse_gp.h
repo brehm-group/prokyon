@@ -89,7 +89,7 @@ public:
 
 	void cur_Kuu(const int max_n = 200, const double cutoff = 1.0e-10);
 
-	void remove_sparse_envs(const std::vector<int> & id_discard, const int ikernel, const bool last_kernel);
+	void remove_sparse_envs(const std::vector<int> & id_discard, const int ikernel);
 
 	void update_matrices_QR( bool silent=true );
 

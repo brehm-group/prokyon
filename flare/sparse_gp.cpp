@@ -2162,7 +2162,9 @@ void SparseGP::write_sparse_descriptors( std::string file_name, std::string cont
  */
 void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 
-
+    std::vector<int> n_discard(Kuu_kernels.size(),0);
+    bool update_model = false;
+    
 	for (int ikernel=0; ikernel<(int)Kuu_kernels.size(); ikernel++) {
        
        CPKVectorD eigvals = CPKVectorD::Zero( Kuu_kernels[ ikernel ].GetRows() );
@@ -2205,11 +2207,13 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
            }
        }
        
-       const int n_discard = std::min( low_count, max_n );
+       n_discard[ikernel] = std::min( low_count, max_n );
        
        std::vector<int> id_discard;
        
-       if (n_discard > 0) {
+       if (n_discard[ikernel] > 0) {
+           
+           update_model = true;
            
            std::map<int, double> score_map;
            for (int i=0; i < (int)scores.size(); i++)
@@ -2221,7 +2225,7 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
                       [](std::pair<int,double>& a, std::pair<int,double>& b) { return a.second > b.second; } );
            
            for (int i=0; i < (int)sorted_map.size(); i++ )
-               if (i < n_discard)
+               if (i < n_discard[ikernel])
                    id_discard.push_back( sorted_map[ i ].first );
            
            std::sort( id_discard.begin(), id_discard.end() );
@@ -2247,11 +2251,23 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
            //clean Kuf
            Kuf_kernels[ ikernel ] = PK_MatRemRows( Kuf_kernels[ ikernel ], i_keep );
            
-           if (ikernel < (int)sparse_descriptors.size()-1)
-               remove_sparse_envs( id_discard, ikernel, false );
-           else
-               remove_sparse_envs( id_discard, ikernel, true );
+           remove_sparse_envs( id_discard, ikernel);
        }
+       
+       //if (ikernel < (int)sparse_descriptors.size()-1)
+           //remove_sparse_envs( id_discard, ikernel, false );
+       //else
+           //remove_sparse_envs( id_discard, ikernel, true );
+   }
+   
+   
+   //Update model
+   
+   if (update_model){
+       stack_Kuu();
+       stack_Kuf();
+       
+       update_matrices_QR();
    }
    
 }
@@ -2267,10 +2283,10 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
  * @details The envs are to be removed in reverse order, to prevent the ids 
  * from shifting as we progressively remove them
  */
-void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel, const bool last_kernel ) {
+void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel) {
 
 	//TODO Not tested for multiple kernels
-
+    
 	//steps that need the old counts, do first
 	//std::vector<int> id_species( id_discard.size(), -1 ); //NOTE to be filled in _reverse_ order!
 	std::vector<int> n_removed_by_type( sparse_descriptors[ ikernel ].n_types, 0 );
@@ -2418,19 +2434,12 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 			for (int k=0; k < (int)training_structures[ i ]->descriptors[ j ].atom_indices.size(); k++)
 				cumulative_training_type_count[ ikernel ][ i+1 ].push_back( cumulative_training_type_count[ ikernel ][ i ][ k ] + (int)training_structures[ i ]->descriptors[ j ].atom_indices[ k ].size() );
 
-	if (last_kernel) {
+
+    // TODO kick out the envs from restart file
 		
-		stack_Kuu();
-		stack_Kuf();
-		
-		update_matrices_QR();
-		
-		// TODO kick out the envs from restart file
-		
-		//TODO write new restart
-	}
-	
-	//TODO modify m_iaEnvsAdded --> not necessary
+    //TODO write new restart
+    
+    //TODO modify m_iaEnvsAdded --> not necessary
 }
 
 
