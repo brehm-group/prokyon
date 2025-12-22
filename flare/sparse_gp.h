@@ -22,6 +22,7 @@ public:
 	CPKMatrixD KnK_e, KnK_f, KnK_s;
 	int n_kernels = 0;
 	double Kuu_jitter;
+   bool new_restart = false;
 
 	// Solution attributes.
 	CPKMatrixD Sigma, Kuu_inverse, R_inv, L_inv;
@@ -33,7 +34,7 @@ public:
 	std::vector<std::vector<std::vector<int> > > sparse_indices; //[kernel][frame][atom id]
 	std::vector<std::vector<int> > training_atom_indices;
 	std::vector<std::vector<std::vector<int> > > cumulative_envs_count;  //[kernel][structure][count_per_type]
-	std::vector<std::vector<std::vector<int> > > cumulative_training_type_count; //[kernel][structure][types]
+	//std::vector<std::vector<std::vector<int> > > cumulative_training_type_count; //[kernel][structure][types]
 
 	// Label attributes.
 	CPKVectorD noise_vector, y, e_noise_one, f_noise_one, s_noise_one;

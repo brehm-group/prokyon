@@ -513,6 +513,17 @@ inline bool bit_check( unsigned int number, int n ) {
 }
 
 
+inline bool bit_clear( unsigned int number, int n ) {
+   return number & ~((unsigned int)1 << n);
+}
+
+inline unsigned int bit_toggle(unsigned int number, unsigned int n) {
+    return number ^ ((unsigned int )1 << n);
+}
+
+inline unsigned int bit_set_to(unsigned int number, unsigned int n, bool x) {
+    return (number & ~((unsigned int)1 << n)) | ((unsigned int)x << n);
+}
 
 int strcmp_nocase( const char *s1, const char *s2 );
 int strcmp_nocase( const char *s1, const char *s2, unsigned long n );

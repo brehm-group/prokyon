@@ -2229,7 +2229,9 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 		std::vector<int> id_discard;
 
 		if (n_discard[ ikernel ] > 0) {
-
+          
+         //new_restart = true;
+          
 			std::map<int, double> score_map;
 			for (int i=0; i < (int)scores.size(); i++)
 				score_map.insert( { i, scores[ i ] } );
@@ -2281,7 +2283,6 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
  *
  * @param id_discard identity of to-be-discarded sparse envs (cumulative i.e. column id of Kuu)
  * @param ikernel
- * @param last_kernel if true, stack kernels and do QR to update model
  *
  * @details The envs are to be removed in reverse order, to prevent the ids
  * from shifting as we progressively remove them
@@ -2325,20 +2326,19 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 		}
 	}
 
-/*
-	for (int i =0; i < id_discard_by_type.size(); i++){
-		pkprintf( "Discard type %d", i );
-		for (int j=0; j < id_discard_by_type[ i ].size(); j++)
-			pkprintf( " %d", id_discard_by_type[ i ][ j ] );
-		pkprintf( "\n" );
-	}
-*/
+
+	// for (int i =0; i < id_discard_by_type.size(); i++){
+	// 	pkprintf( "Discard type %d", i );
+	// 	for (int j=0; j < id_discard_by_type[ i ].size(); j++)
+	// 		pkprintf( " %d", id_discard_by_type[ i ][ j ] );
+	// 	pkprintf( "\n" );
+	// }
+
 
 	// Decrement count in sparse_descriptors[ikernel].n_clusters_by_type[ispecies count]
 	for (int i=0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)
 		sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
-	// Print the number of removed environments (we already print cluster counts)
 	pkprintf( "CUR: number of discarded environments per species for Kernel %d: ", ikernel );
 	// pkprintf( "CUR: New cluster counts Kernel %d: ", ikernel );
 	// pkprintf( "CUR: New cluster counts Kernel %s: ", (training_structures[ 0 ])->descriptor_calculators[ ikernel ]->descriptor_name.c_str());
@@ -2363,6 +2363,7 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	}
 
 	// Build cumulative type count from sparse_indices
+	// NOTE This holds the cumulative count up to and _including_ the current structure
 	std::vector<std::vector<int> > cum_type_count;
 
 	for (int istr=0; istr < (int)sparse_indices[ ikernel ].size(); istr++) {
@@ -2377,14 +2378,26 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 				counts[ i ] += cum_type_count.back()[ i ];
 			cum_type_count.push_back( counts );
 		}
-/*
-		pkprintf( "frame %d cum counts:", istr );
-		for (int i=0; i < counts.size(); i++)
-			pkprintf( " %d", counts[i] );
-		pkprintf( "\n" );
-*/
-	}
 
+		// pkprintf( "frame %d cum counts:", istr );
+		// for (int i=0; i < counts.size(); i++)
+		// 	pkprintf( " %d", counts[i] );
+		// pkprintf( "\n" );
+
+	}
+	
+   //find last structure that contributes envs
+   // int last_contributing_str = sparse_indices[ ikernel ].size()-1;
+   // for (auto it = sparse_indices[ikernel].rbegin(); it != sparse_indices[ikernel].rend() ;++it){
+   //     if (it->size() == 0)
+   //         continue;
+   //     else{
+   //         cout << it->size() << endl;
+   //         last_contributing_str = it.base() - sparse_indices[ikernel].begin() -1;
+   //         break;
+   //     }
+   // }
+       
 	// Clean SparseGP::sparse_indices
 	for (int itp =0; itp < (int)id_discard_by_type.size(); itp++) {
 
@@ -2411,9 +2424,20 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 							}
 						}
 					}
+					
+					if (istr == (int)sparse_indices[ ikernel ].size()-1){
+                   m_iaEnvsAdded[index_in_str] = bit_set_to(m_iaEnvsAdded[index_in_str],ikernel+1,0);
+                   //std::cout << "In frame " << istr << " cluster " << index_in_str << " is discarded" << std::endl;   
+               }
+                
 					std::vector<int>::iterator it = find( sparse_indices[ ikernel ][ istr ].begin(), sparse_indices[ ikernel ][ istr ].end(), index_in_str );
 					sparse_indices[ ikernel ][ istr ].erase( it );
-					break;
+               if (!new_restart){
+                   //if (istr < last_contributing_str) //Need to write a new restart
+                   if (istr < (int)sparse_indices[ ikernel ].size()-1) //Need to write a new restart
+                       new_restart = true;
+               }
+               break;
 				}
 			}
 		}
@@ -2424,34 +2448,35 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	for (int i=1; i < (int)sparse_descriptors[ ikernel ].cumulative_type_count.size(); i++)
 		for (int j=i-1; j>=0; j--)
 			sparse_descriptors[ ikernel ].cumulative_type_count[ i ] -= n_removed_by_type[ j ];
-
+    
+   // cout << "After CUR cum:";
+   // for (int i=0; i < (int)sparse_descriptors[ ikernel ].cumulative_type_count.size(); i++){
+   //     cout << " " << sparse_descriptors[ ikernel ].cumulative_type_count[i];
+   // }
+   // cout << endl;
+    
 	// Decrement sparse_descriptors[].n_clusters
 	sparse_descriptors[ ikernel ].n_clusters -= (int)id_discard.size();
 
 	// Modify SparseGP::n_sparse
 	n_sparse -= (int)id_discard.size();
 
-	std::vector<int> structure_n_sparse( training_structures.size(), 0 );
-	cumulative_training_type_count = *(new std::vector<std::vector<std::vector<int> > >( sparse_descriptors.size() ) );
-	cumulative_training_type_count[ ikernel ] = *(new std::vector<std::vector<int> >( training_structures.size() ) );
-
-	for (int itp=0; itp < sparse_descriptors[ ikernel ].n_types; itp++)
-		cumulative_training_type_count[ ikernel ][ 0 ].push_back( 0 );
-
-	for (int i=0; i < (int)training_structures.size()-1; i++)
-		for (int j=0; j < (int)training_structures[ i ]->descriptors.size() ; j++)
-			for (int k=0; k < (int)training_structures[ i ]->descriptors[ j ].atom_indices.size(); k++)
-				cumulative_training_type_count[ ikernel ][ i+1 ].push_back( cumulative_training_type_count[ ikernel ][ i ][ k ] + (int)training_structures[ i ]->descriptors[ j ].atom_indices[ k ].size() );
-
-
-	// TODO kick out the envs from restart file
-
-	// TODO write new restart
-
-	// TODO modify m_iaEnvsAdded --> not necessary
+	// std::vector<int> structure_n_sparse( training_structures.size(), 0 );
+	// cumulative_training_type_count = *(new std::vector<std::vector<std::vector<int> > >( sparse_descriptors.size() ) );
+	// cumulative_training_type_count[ ikernel ] = *(new std::vector<std::vector<int> >( training_structures.size() ) );
+   // 
+   //   for (int itp=0; itp < sparse_descriptors[ ikernel ].n_types; itp++)
+   // 	cumulative_training_type_count[ ikernel ][ 0 ].push_back( 0 );
+   // 
+   //   for (int i=0; i < (int)training_structures.size()-1; i++)
+   //       for (int j=0; j < (int)training_structures[ i ]->descriptors.size() ; j++)
+   //           for (int k=0; k < (int)training_structures[ i ]->descriptors[ j ].atom_indices.size(); k++)
+   //               cumulative_training_type_count[ ikernel ][ i+1 ].push_back( cumulative_training_type_count[ ikernel ][ i ][ k ] + (int)training_structures[ i ]->descriptors[ j ].atom_indices[ k ].size() );
+   
+   // TODO write new restart
+   // TODO modify m_iaEnvsAdded --> not necessary
+   
 }
-
-
 
 
 // END  #ifdef PK_BUILD_xxx

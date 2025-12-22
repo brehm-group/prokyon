@@ -207,7 +207,7 @@ public:
 
 	void ReadRestartFile2( const char *fname );
 
-	void ExportClusters( const CSnapshot *snap, const char *s );
+	void ExportClusters( const CSnapshot *snap, const char *s, const bool new_restart = false );
 
 	void SetHyperparameters( const std::vector<double> & hyps );
 
