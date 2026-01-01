@@ -12,7 +12,7 @@
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
-######        2024-2025                                             ######
+######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
 ######    Free software, licensed under GNU L-GPL v3                ######
@@ -112,7 +112,7 @@ public:
 	static CPKVectorD_Eigen_NI Zero( int n );
 
 	static CPKVectorD_Eigen_NI Ones( int n );
-	
+
 	static CPKVectorD_Eigen_NI Constant( int n, double f );
 
 private:
@@ -422,31 +422,6 @@ CPKMatrixD_Eigen_NI PK_MatRemRowsCols( const CPKMatrixD_Eigen_NI &, std::vector<
 CPKMatrixD_Eigen_NI PK_MatRemRows( const CPKMatrixD_Eigen_NI &, std::vector<int> & );
 
 CPKVectorD_Eigen_NI PK_VecRemVals( const CPKVectorD_Eigen_NI &, std::vector<int> & );
-
-
-
-/*
-class CPKTrackUsage_Matrix {
-public:
-
-	CPKTrackUsage_Matrix( int r, int c ) : m_iaUsage( r*c, 0 ), m_iRows( r ), m_iCols( c ) {
-	}
-
-
-	void Touch_Read( int r, int c ) {
-		m_iaUsage[ r*m_iCols + c ] = 1;
-	}
-
-
-	void Report();
-
-
-private:
-	std::vector<unsigned char> m_iaUsage;
-	int m_iRows;
-	int m_iCols;
-};
-*/
 
 
 

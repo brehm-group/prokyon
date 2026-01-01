@@ -12,7 +12,7 @@
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
-######        2024-2025                                             ######
+######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
 ######    Free software, licensed under GNU L-GPL v3                ######
@@ -31,7 +31,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Dec 18 2025"
+#define PK_SOURCE_VERSION "Jan 01 2026"
 
 
 

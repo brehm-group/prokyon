@@ -12,7 +12,7 @@
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
-######        2024-2025                                             ######
+######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
 ######    Free software, licensed under GNU L-GPL v3                ######
@@ -1341,9 +1341,9 @@ CPKMatrixD_Eigen_NI CPKVectorD_Eigen_NI::ToDiagonalMatrix() const {
 
 CPKVectorD_Eigen_NI PK_VecRemVals( const CPKVectorD_Eigen_NI & input, std::vector<int> & i_vals ) {
 	const Eigen::VectorXd & temp = *(Eigen::VectorXd*)input.m_pVector;
-	
+
 	CPKVectorD_Eigen_NI sliced;
-	
+
 	*(Eigen::VectorXd*)sliced.m_pVector = temp( i_vals );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::VectorXd*)sliced.m_pVector)->rows()*sizeof(double) );
 
@@ -1559,54 +1559,15 @@ CPKMatrixD_Eigen_NI PK_MatRemRowsCols( const CPKMatrixD_Eigen_NI & input, std::v
 CPKMatrixD_Eigen_NI PK_MatRemRows( const CPKMatrixD_Eigen_NI & input, std::vector<int> & i_rows ) {
 
 	const Eigen::MatrixXd & temp = *(Eigen::MatrixXd*)input.m_pMatrix;
-	
+
 	CPKMatrixD_Eigen_NI sliced;
-	
+
 	*(Eigen::MatrixXd*)sliced.m_pMatrix = temp( i_rows, Eigen::all );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)sliced.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sliced.m_pMatrix)->cols()*sizeof(double) );
 
 	return sliced;
 }
 
-
-/*
-
-void CPKTrackUsage_Matrix::Report() {
-
-	int i, c;
-
-	pkprintf( "\n>>> CPKTrackUsage_Matrix::Report() >>>\n" );
-
-	c = 0;
-
-	for (i=0;i<(int)m_iaUsage.size();i++)
-		if (m_iaUsage[i] != 0)
-			c++;
-
-	pkprintf( "  %d out of %d matrix elements (%.3f%%) have been read.\n",
-		c, (int)m_iaUsage.size(), (double)c/m_iaUsage.size()*100.0 );
-
-	int row, col, nrow, ncol;
-
-	nrow = 500;
-	ncol = 500;
-
-	if (m_iRows < nrow)
-		nrow = m_iRows;
-
-	if (m_iCols < ncol)
-		ncol = m_iCols;
-
-	for (row=0;row<nrow;row+=10) {
-		for (col=0;col<ncol;col+=10)
-			pkprintf( " %d", m_iaUsage[ row*m_iCols+col ] );
-		pkprintf( "\n" );
-	}
-
-	pkprintf( "<<< CPKTrackUsage_Matrix::Report() <<<\n\n" );
-}
-
-*/
 
 
 

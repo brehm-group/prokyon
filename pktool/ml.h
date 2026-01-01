@@ -124,7 +124,6 @@ public:
 	std::vector<std::string> m_saTypes;
 	std::vector<int> m_iaTypeCount;
 
-	//CPKMatrixD m_mCell;
 	CPKMatrix3 m_mCell;
 	CPKMatrix3 m_mCellInverse;
 
@@ -201,8 +200,8 @@ public:
 
 	void WriteStructureToRestart ( const CSnapshot *snap, const bool new_restart = false );
 
-   void WriteNewRestart ( );
-   
+	void WriteNewRestart();
+
 	void ReadRestartFile( const char *fname );
 
 	void ReadRestartFile2( const char *fname );

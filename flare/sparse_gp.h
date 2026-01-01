@@ -20,9 +20,9 @@ public:
 	CPKMatrixD Kuu, Kuf;
 	std::vector<CPKMatrixD> Kuf_e_noise_Kfu, Kuf_f_noise_Kfu, Kuf_s_noise_Kfu;
 	CPKMatrixD KnK_e, KnK_f, KnK_s;
-	int n_kernels = 0;
+	int n_kernels;
 	double Kuu_jitter;
-   bool new_restart = false;
+	bool new_restart;
 
 	// Solution attributes.
 	CPKMatrixD Sigma, Kuu_inverse, R_inv, L_inv;
@@ -40,8 +40,8 @@ public:
 	CPKVectorD noise_vector, y, e_noise_one, f_noise_one, s_noise_one;
 	std::vector<int> label_count;
 	CPKVectorD inv_e_noise_one, inv_f_noise_one, inv_s_noise_one;
-	int n_energy_labels = 0, n_force_labels = 0, n_stress_labels = 0, n_sparse = 0, n_labels = 0, n_strucs = 0, n_low = 200;
-	double energy_noise, force_noise, stress_noise, leverage_score = 1.0e-8;
+	int n_energy_labels, n_force_labels, n_stress_labels, n_sparse, n_labels, n_strucs, n_low;
+	double energy_noise, force_noise, stress_noise, leverage_score;
 
 	// Likelihood attributes.
 	double log_marginal_likelihood, data_fit, complexity_penalty, trace_term, constant_term;

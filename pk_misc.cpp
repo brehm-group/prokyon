@@ -12,7 +12,7 @@
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
-######        2024-2025                                             ######
+######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
 ######    Free software, licensed under GNU L-GPL v3                ######
@@ -202,7 +202,7 @@ void WriteHeader( int argc, char *argv[] ) {
 	pkprintf( PK_COL_WHITE, "  ##    https://prokyon-lib.org/                                  ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ##\n" );
-	pkprintf( PK_COL_WHITE, "  ##        2024-2025                                             ##\n" );
+	pkprintf( PK_COL_WHITE, "  ##        2024 - 2026                                           ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##        Paderborn University, Germany                         ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##    Free software, licensed under GNU L-GPL v3                ##\n" );
