@@ -1131,7 +1131,6 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s, const bool 
 }
 
 
-
 void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const double threshold ) {
 
 	PK_TIMER_START_1( FLARE_ML_AddTrainingStructure );
@@ -1185,93 +1184,98 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
 
-	// Mark all atoms which are part of some cluster
+   // Mark all atoms which are part of some cluster
+   
+   if (str->m_iaaaClusters.size() > 0) {
+       for (z=0; z<(int)str->m_iaaaClusters[0].size(); z++) {
+           if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][z][0] ] < 2) 
+               continue;
+           for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) { //cluster atoms
+               //pkprintf( " %d", z2 );
+               if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
+                   snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
+           }
+       }
+   }
+   
+   #ifdef PK_STORE_CLUSTERS
+   // Export clusters to Pseudo-XYZ file
+   if (str->m_iaaaClusters.size() > 0 && m_pSGPModel->new_restart == false)
+       ExportClusters( snap, "clusters.xyz" );   
+   #endif
+   
+   //WARNING if not PK_STORE_CLUSTERS then the first bit of m_iaEnvsAdded is potentially left in a dirty state
+   
+	if (m_pSGPModel->new_restart == true){
+       
+       //recompute m_iaEnvsAdded for all training structures
+       
+       for (int ikernel = 0; ikernel < m_pSGPModel->sparse_indices.size(); ikernel++) {
+           
+           //last structure already taken care of while cleaning after CUR
+           for (int istr =0; istr < m_pSGPModel->sparse_indices[ikernel].size()-1; istr++){ 
 
-	//std::cout << "Size of clusters: " << str->m_iaaaClusters[0].size() << std::endl;
-
-	if (str->m_iaaaClusters.size() > 0) {
-		for (z=0; z<(int)str->m_iaaaClusters[ 0 ].size(); z++) {
-			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ].at(z).at(0) ] < 2) 
-				continue;
-			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) { // cluster atoms
-				//pkprintf( " %d", z2 );
-				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
-					snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
-			}
-		}
-	}
-
-	#ifdef PK_STORE_CLUSTERS
-	// Export clusters to Pseudo-XYZ file
-	if (str->m_iaaaClusters.size() > 0 && m_pSGPModel->new_restart == false)
-		ExportClusters( snap, "clusters.xyz" );   
-	#endif
-
-	//WARNING if not PK_STORE_CLUSTERS then the first bit of m_iaEnvsAdded is potentially left in a dirty state
-	//TODO rewrite clusters.xyz to kick out envs
-	//NOTE we can use extended xyz for clusters, and use some flag to signal the state of every cluster (active,removed)
-
-	if (m_pSGPModel->new_restart == true) {
-		//recompute m_iaEnvsAdded for all training structures
-		for (int ikernel = 0; ikernel < m_pSGPModel->sparse_indices.size(); ikernel++) {
-			for (int istr =0; istr < m_pSGPModel->sparse_indices[ikernel].size()-1; istr++) { //last structure already taken care of in cur
-				int index=0;
-				int ia=0;
-				while (index < m_pSGPModel->sparse_indices[ikernel][istr].size()) {
-					for (int ienv=0; ienv < m_pSystem->m_iNOA ; ienv++) {
-						ia = m_pSGPModel->sparse_indices[ikernel][istr][index];
-						m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv] = bit_set_to( m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv], ikernel+1, 0 );
-						if (ienv == ia) {
-							m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv] = bit_set_to( m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv], ikernel+1, 1 );
-						index++;
-						}
-					}
-				}
-			}
-		}
-
-		// recompute first bit in m_iaEnvsAdded
-		//TODO which kernel?
-		for (int istr =0; istr < m_pSGPModel->sparse_indices[0].size()-1; istr++) { // last structure already taken care of in cur
-
-			if (m_pSGPModel->sparse_indices[0][istr].size() > 0) {
-				for (int ienv=0; ienv<(int)str->m_iaaaClusters[0].size(); ienv++) {
-					if (m_oaTrainingStructures[istr]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ].at(ienv).at(0) ] < 2) 
-						continue;
-					for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ ienv ].size();z2++)
-						if (m_oaTrainingStructures[istr]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] == 0)
-							m_oaTrainingStructures[istr]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] = 1;
-				}
-			}
-
-			#ifdef PK_STORE_CLUSTERS
-			// Export clusters to Pseudo-XYZ file
-			if (str->m_iaaaClusters.size() > 0) {
-				if ( istr == 0 )
-					ExportClusters( m_oaTrainingStructures[istr], "clusters.xyz", true );
-				else
-					ExportClusters( m_oaTrainingStructures[istr], "clusters.xyz", false );
-			}
-			#endif
-		}
-
-		//write last frame clusters
-		#ifdef PK_STORE_CLUSTERS
-		if (str->m_iaaaClusters.size() > 0 )
-			ExportClusters( m_oaTrainingStructures.back(), "clusters.xyz", false );
-		#endif
-
-		WriteNewRestart();
-
-	} else {
-
-		WriteStructureToRestart ( snap );
-	}
-
+               //clear the bit
+               for (int ienv=0; ienv < m_pSystem->m_iNOA ; ienv++){
+                   m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv] = bit_set_to(m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv],ikernel+1,0);
+               }
+               
+               if (m_pSGPModel->sparse_indices[ikernel][istr].size() == 0)
+                   continue;
+               
+               for (int ienv=0; ienv < m_pSystem->m_iNOA ; ienv++){
+                                  
+                   for (int index=0; index < m_pSGPModel->sparse_indices[ikernel][istr].size(); index++ ){
+                       if ( ienv == m_pSGPModel->sparse_indices[ikernel][istr].at(index) ){
+                           m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv] = bit_set_to(m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv],ikernel+1,1);
+                           break;
+                       }
+                   }
+               }
+           }
+       }
+       
+       // recompute first bit in m_iaEnvsAdded
+       for (int istr =0; istr < m_pSGPModel->sparse_indices[0].size()-1; istr++){ 
+           if (m_pSGPModel->sparse_indices[0][istr].size() > 0) {
+               for (int ienv=0; ienv<(int)str->m_iaaaClusters[0].size(); ienv++) {
+                   if (m_oaTrainingStructures[istr]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ienv][0] ] < 2) {
+                       //std::cout << "structure " << istr << " skipping " << ienv << std::endl;
+                       continue;
+                   }
+                   for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ ienv ].size();z2++) {
+                       if (m_oaTrainingStructures[istr]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] == 0)
+                           m_oaTrainingStructures[istr]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] = 1;
+                   }
+               }
+           }
+           
+           #ifdef PK_STORE_CLUSTERS
+           // Export clusters to Pseudo-XYZ file
+           if (str->m_iaaaClusters.size() > 0 ){
+               if ( istr == 0 )
+                   ExportClusters( m_oaTrainingStructures[istr], "clusters.xyz", true );
+               else
+                   ExportClusters( m_oaTrainingStructures[istr], "clusters.xyz", false );
+           }
+           #endif
+       }
+       
+       //write last frame clusters
+       #ifdef PK_STORE_CLUSTERS
+       if (str->m_iaaaClusters.size() > 0 ){
+           ExportClusters( m_oaTrainingStructures.back(), "clusters.xyz", false );
+       }
+       #endif
+       
+       WriteNewRestart();
+   }
+   else{
+       WriteStructureToRestart ( snap );
+   }
+   
 	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
 }
-
-
 
 void CMLModel::PrepareStructure( CSnapshot *snap ) {
 

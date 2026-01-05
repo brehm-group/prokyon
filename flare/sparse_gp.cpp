@@ -2415,7 +2415,12 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	for (int itp=0; itp < (int)id_discard_by_type.size(); itp++) {
 
 		const int cum_count = sparse_descriptors[ ikernel ].cumulative_type_count[ itp ];
-
+      
+      cout << "IDs of type " << itp << " to be discarded:" << endl;
+      for (int i=0; i < id_discard_by_type[itp].size(); i++)
+          cout << " " << id_discard_by_type[itp][i];
+       cout << endl;
+       
 		for (int j=(int)id_discard_by_type[ itp ].size()-1; j >= 0; j--) {
 			const int id_discard = id_discard_by_type[ itp ][ j ] - cum_count;
 			for (int istr=0; istr< (int)sparse_indices[ ikernel ].size(); istr++) {
@@ -2425,7 +2430,9 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 						order_by_type_in_str = id_discard;
 					else
 						order_by_type_in_str = id_discard - cum_type_count[ istr-1 ][ itp ];
-
+                
+                cout << "for index " << id_discard << " found order by type " << order_by_type_in_str << endl;
+               //so far so good 
 					int found=-1;
 					int index_in_str = -1;
 					for (int i=0; i < (int)sparse_indices[ ikernel ][ istr ].size(); i++) {
@@ -2440,10 +2447,10 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 
 					if (istr == (int)sparse_indices[ ikernel ].size()-1) {
 						m_iaEnvsAdded[index_in_str] = bit_set_to( m_iaEnvsAdded[index_in_str], ikernel+1, 0 );
-						//std::cout << "In frame " << istr << " cluster " << index_in_str << " is discarded" << std::endl;
 					}
-
+					
 					std::vector<int>::iterator it = find( sparse_indices[ ikernel ][ istr ].begin(), sparse_indices[ ikernel ][ istr ].end(), index_in_str );
+               std::cout << "In frame " << istr << " cluster " << index_in_str  << " is discarded" << std::endl;   
 					sparse_indices[ ikernel ][ istr ].erase( it );
 					if (!new_restart) {
 						//if (istr < last_contributing_str) // Need to write a new restart
@@ -2474,21 +2481,18 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	// Modify SparseGP::n_sparse
 	n_sparse -= (int)id_discard.size();
 
-	//std::vector<int> structure_n_sparse( training_structures.size(), 0 );
-	//cumulative_training_type_count = *(new std::vector<std::vector<std::vector<int> > >( sparse_descriptors.size() ) );
-	//cumulative_training_type_count[ ikernel ] = *(new std::vector<std::vector<int> >( training_structures.size() ) );
-	//
-	//for (int itp=0; itp < sparse_descriptors[ ikernel ].n_types; itp++)
-	//	cumulative_training_type_count[ ikernel ][ 0 ].push_back( 0 );
-	//
-	//for (int i=0; i < (int)training_structures.size()-1; i++)
-	//	for (int j=0; j < (int)training_structures[ i ]->descriptors.size() ; j++)
-	//		for (int k=0; k < (int)training_structures[ i ]->descriptors[ j ].atom_indices.size(); k++)
-	//			cumulative_training_type_count[ ikernel ][ i+1 ].push_back( cumulative_training_type_count[ ikernel ][ i ][ k ] + (int)training_structures[ i ]->descriptors[ j ].atom_indices[ k ].size() );
-
-	// TODO write new restart
-	// TODO modify m_iaEnvsAdded --> not necessary
-
+	// std::vector<int> structure_n_sparse( training_structures.size(), 0 );
+	// cumulative_training_type_count = *(new std::vector<std::vector<std::vector<int> > >( sparse_descriptors.size() ) );
+	// cumulative_training_type_count[ ikernel ] = *(new std::vector<std::vector<int> >( training_structures.size() ) );
+   // 
+   //   for (int itp=0; itp < sparse_descriptors[ ikernel ].n_types; itp++)
+   // 	cumulative_training_type_count[ ikernel ][ 0 ].push_back( 0 );
+   // 
+   //   for (int i=0; i < (int)training_structures.size()-1; i++)
+   //       for (int j=0; j < (int)training_structures[ i ]->descriptors.size() ; j++)
+   //           for (int k=0; k < (int)training_structures[ i ]->descriptors[ j ].atom_indices.size(); k++)
+   //               cumulative_training_type_count[ ikernel ][ i+1 ].push_back( cumulative_training_type_count[ ikernel ][ i ][ k ] + (int)training_structures[ i ]->descriptors[ j ].atom_indices[ k ].size() );
+   
 }
 
 
