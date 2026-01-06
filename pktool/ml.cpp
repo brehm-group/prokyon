@@ -1130,7 +1130,6 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s, const bool 
 	PK_TIMER_STOP_1( FLARE_ML_ExportClusters );
 }
 
-
 void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const double threshold ) {
 
 	PK_TIMER_START_1( FLARE_ML_AddTrainingStructure );
@@ -1276,6 +1275,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
    
 	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
 }
+
 
 void CMLModel::PrepareStructure( CSnapshot *snap ) {
 
