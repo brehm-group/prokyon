@@ -1800,7 +1800,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 
 	pkprintf( "      Frame   struct  add_t_s  add_env       #envs\n" );
 	pkprintf( "     -----------------------------------------------\n" );
-
+   
 	for (z=0;z<(int)snaparr.size();z++) {
 
 		/*
@@ -1850,13 +1850,16 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 		}
 
 		m_oaTrainingStructures.push_back( snap );
-
-		std::vector<int> iaenvs;
-
-		iaenvs.clear();
-		for (z2=0;z2<m_pSystem->m_iNOA;z2++)
-			if (snap->m_iaEnvsAdded[ z2 ] > 1)
-				iaenvs.push_back( z2 );
+      std::vector<std::vector<int>> iaenvs(m_pSGPModel->n_kernels);
+      
+		//iaenvs.clear();
+      for (z2=0;z2<m_pSystem->m_iNOA;z2++){
+          for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++){
+              if (bit_check(snap->m_iaEnvsAdded[ z2 ],ikernel+1)){
+                  iaenvs[ikernel].push_back( z2 );
+              }
+          }
+      }
 
 		//========================================================================
 
@@ -1870,20 +1873,21 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 
 		// Gather clusters with central atom in the given list.
 		std::vector<std::vector<std::vector<int> > > indices_1;
+      
+		for (int ikernel = 0; ikernel < m_pSGPModel->n_kernels; ikernel++) {
 
-		for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
+			m_pSGPModel->sparse_indices[ikernel].push_back( iaenvs[ikernel] );
 
-			m_pSGPModel->sparse_indices[i].push_back( iaenvs ); // for each kernel the added atoms are the same
-
-			const int n_types = str->descriptors[ i ].n_types;
+			const int n_types = str->descriptors[ ikernel ].n_types;
 			std::vector<std::vector<int> > indices_2;
 			for (int j = 0; j < n_types; j++) {
-				const int n_clusters = str->descriptors[ i ].n_clusters_by_type[ j ];
+				const int n_clusters = str->descriptors[ ikernel ].n_clusters_by_type[ j ];
+            //std::cout << "type " << j << " n_clusters " << n_clusters << std::endl;
 				std::vector<int> indices_3;
 				for (int k = 0; k < n_clusters; k++) {
-					const int atom_index_1 = str->descriptors[ i ].atom_indices[ j ][ k ];
-					for (int l = 0; l < (int)iaenvs.size(); l++) {
-						const int atom_index_2 = iaenvs[ l ];
+					const int atom_index_1 = str->descriptors[ ikernel ].atom_indices[ j ][ k ];
+					for (int l = 0; l < (int)iaenvs[ikernel].size(); l++) {
+						const int atom_index_2 = iaenvs[ikernel][ l ];
 						if (atom_index_1 == atom_index_2)
 							indices_3.push_back( k );
 					}
@@ -1912,9 +1916,14 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 
 		t2 = PKGetTime();
 
-		pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
-
-		pkprintf( "\n" );
+		//pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[0].size(), m_pSystem->m_iNOA );
+      pkprintf( "  %7.3f     (", PKGetTime()-t2);
+      for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++){
+          if ( ikernel !=0)
+              pkprintf(",");
+          pkprintf( PK_PFN_ST(4), iaenvs[ikernel].size());
+      }
+      pkprintf( ") / %4d\n", m_pSystem->m_iNOA );
 	}
 
 	//Restart Kuu
@@ -1966,19 +1975,22 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 	//pkprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
 	//pkprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
-	std::vector<int> iaenvs;
+	pkprintf( "    Restarted the following environments:\n" );
+   
+   for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++){
+       std::vector<int> iaenvs_kernel;// = iaenvs[ikernel];
 
-	GetNumEnvironmentsBySpecies( iaenvs );
-
-	pkprintf( "    Restarted the following environments:  " );
-	for (z2=0;z2<m_pSystem->m_iNSpecies;z2++) {
-		if (z2 != 0)
-			pkprintf( ",  " );
-		pkprintf( "%s %d", m_pSystem->m_saTypes[ z2 ].c_str(), iaenvs[ z2 ] );
-	}
-	pkprintf( "\n" );
-
-	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
+       GetNumEnvironmentsBySpecies( iaenvs_kernel, ikernel );
+       pkprintf( "      Kernel %d:  ", ikernel );
+       for (z2=0;z2<m_pSystem->m_iNSpecies;z2++) {
+           if (z2 != 0)
+               pkprintf ( " , " );
+           pkprintf( "%s %d", m_pSystem->m_saTypes[ z2 ].c_str(), iaenvs_kernel[ z2 ] );
+       }
+       pkprintf( "\n" );
+   }
+   
+   pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	/*************************************************************************/
 
