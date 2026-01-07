@@ -1386,9 +1386,9 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 	if (dtc) { // DTC = "Deterministic Training Conditional"
 
-		#ifndef PK_FLARE_LOWMEM
+		snap->m_faDTC.resize( m_pSystem->m_iNOA );
 
-			snap->m_faDTC.resize( m_pSystem->m_iNOA );
+		#ifndef PK_FLARE_LOWMEM
 
 			m_pSGPModel->predict_DTC( *str ); 
 

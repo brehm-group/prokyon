@@ -123,7 +123,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -opthyp <integer>       Optimize hyperparameters after n DFT steps (default: 0 = off)\n" );
 	pkprintf( "  -shuffle <integer>      Randomly shuffle the input frames (1 or 0, default: 0 = no)\n" );
 	pkprintf( "  -energy <integer>       Train and predict also total energy (1 or 0, default: 1 = yes)\n" );
-	pkprintf( "  -mode <integer>         Operating mode (1=old, 2=testotf, 3=rehearsal; default is 1)\n" );
+	pkprintf( "  -mode <integer>         Operating mode (1=old, 2=testotf, 3=rehearsal, 4=testunc; default is 1)\n" );
 	pkprintf( "  -restart <string>       Reads the specified restart file for already learned environments\n" );
 	pkprintf( "  -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
 	pkprintf( "  -noise_f <real>         Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)\n" );
@@ -518,7 +518,7 @@ int main( int argc, char *argv[] ) {
 				return -1;
 			}
 			mode = atoi( argv[z+1] );
-			if ((mode < 1) || (mode > 3)) {
+			if ((mode < 1) || (mode > 4)) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
@@ -940,7 +940,7 @@ int main( int argc, char *argv[] ) {
 	for (z=0;z<(int)sys->m_oaSnapshots.size();z++)
 		sys->m_oaSnapshots[ z ]->m_iID = z;
 
-	if ((mode == 1) || (mode == 2)) {
+	if ((mode == 1) || (mode == 2) || (mode == 4)) {
 
 		if ((int)sys->m_oaSnapshots.size() <= TEST) {
 			pkprintf_err( "\nError: Number of sampled trajectory frames must be larger than %d.\n\n", TEST );
@@ -1449,6 +1449,233 @@ int main( int argc, char *argv[] ) {
 				pkprintf( "\n" );
 			}
 		}
+
+	/**************************************************************************************************************************/
+	} else if (mode == 4) {
+	/**************************************************************************************************************************/
+
+		int added = 0;
+		double t_train, t;
+		std::vector<int> iaenvs;
+
+
+		pkprintf( PK_COL_WHITE, "##############################################################\n" );
+		pkprintf( PK_COL_WHITE, "####                                                      ####\n" );
+		pkprintf( PK_COL_WHITE, "####    Mode 4: Uncertainty Test                          ####\n" );
+		pkprintf( PK_COL_WHITE, "####    Using %4lu training and %4lu validation frames    ####\n", training.size(), validation.size() );
+		pkprintf( PK_COL_WHITE, "####                                                      ####\n" );
+		pkprintf( PK_COL_WHITE, "##############################################################\n\n" );
+
+		pkprintf( "Training on %lu frames...\n", training.size() );
+
+		pkprintf( "\n\n" );
+
+		pkprintf( "   Step  Mode  t_Pred   t_Trn" );
+		if (ml->m_oaKernels.size() > 1) {
+			for (z=0;z<(int)ml->m_oaKernels.size();z++)
+				pkprintf( "  Local%d", z+1 );
+		} else
+			pkprintf( "   Local" );
+
+		pkprintf( "        MAE       RMSE        Max" );
+		#ifdef PK_MEMLOG
+			pkprintf( "       Memory" );
+		#endif
+		if (ml->m_oaKernels.size() > 1)
+			pkprintf( "    Environments per kernel\n" );
+		else
+			pkprintf( "    Environments\n" );
+
+		pkprintf( " ------------------------------------------------------------------------------------------------------" );
+		for (z=1;z<(int)ml->m_oaKernels.size();z++)
+			pkprintf( "--------" );
+		pkprintf( "\n" );
+
+
+		for (z=0;z<(int)training.size();z++) {
+
+			t = PKGetTime();
+			 
+			if (z > 0)
+				ml->AddTrainingStructure( training[ z ], 0, otf_thresh2 );
+			else
+				ml->AddTrainingStructure( training[ z ], 0, 0 );
+
+			ml->UpdateModel();
+
+			t_train = PKGetTime() - t;
+
+			pkprintf( "  %5d  %-4s", z+1, "DFT" );
+
+			pkprintf( "  %6s", "" );
+
+			pkprintf( "  %6.2f", t_train );
+
+			for (z2=0;z2<(int)ml->m_oaKernels.size();z2++)
+				pkprintf( "  %6s", "" );
+
+			pkprintf( "  %9s  %9s  %9s", "", "", "" );
+
+			#ifdef PK_MEMLOG
+				pkprintf( "  %11s", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
+			#endif
+
+			/*******************************************************/
+
+			pkprintf( "    " );
+
+			for (z2=0;z2<(int)ml->m_oaKernels.size();z2++) {
+
+				ml->GetNumEnvironmentsBySpecies( iaenvs, z2 );
+
+				if (z2 > 0)
+					pkprintf( "  /  " );
+
+				for (z3=0;z3<ml->m_pSystem->m_iNSpecies;z3++) {
+					if (z3 != 0)
+						pkprintf( ", " );
+					pkprintf( "%s%5d", ml->m_pSystem->m_saTypes[ z3 ].c_str(), iaenvs[ z3 ] );
+				}
+			}
+
+			added++;
+
+			pkprintf( "\n" );
+		}
+
+
+
+		pkprintf( "\nPerforming hyperparameter optimization...\n\n" );
+
+		ml->Optimize_Hyperparameters( 25, 10.0 );
+
+
+		std::vector<CSnapshot*> tval;
+
+		for (z2=0;z2<(int)training.size();z2++)
+			tval.push_back( training[ z2 ] );
+		for (z2=0;z2<(int)validation.size();z2++)
+			tval.push_back( validation[ z2 ] );
+
+
+
+		pkprintf( "\nPredicting %lu + %lu = %lu frames...\n\n", training.size(), validation.size(), tval.size() );
+
+		pkprintf( "Writing real errors and predicted uncertainties per frame to file \"corr.csv\".\n" );
+		#ifdef PK_FLARE_LOWMEM
+			pkprintf( "Predicting the following uncertainties: Local (spilling factor), SOR\n" );
+			pkprintf( "  (DTC is not yet implemented for LOWMEM)\n\n" );
+		#else
+			pkprintf( "Predicting the following uncertainties: Local (spilling factor), SOR, DTC\n\n" );
+		#endif
+
+		double tmae, trmse, tmax;
+
+		FILE *corr;
+
+		corr = fopen( "corr.csv", "wb" );
+
+		fprintf( corr, "Frame;  MAE(Err);  RMSE(Err);  MAX(Err);  MAE(Spill);  RMSE(Spill);  MAX(Spill);  MAE(SOR);  RMSE(SOR);  MAX(SOR)" );
+		#ifndef PK_FLARE_LOWMEM
+			fprintf( corr, ";  MAE(DTC);  RMSE(DTC);  MAX(DTC)" );
+		#endif
+		fprintf( corr, "\n" );
+
+		pkprintf( "    Frame    -------  Real Error  -------    -----  Spilling Factor  ----    ----------  SOR  -----------" );
+		#ifndef PK_FLARE_LOWMEM
+			pkprintf( "    ----------  DTC  -----------" );
+		#endif
+		pkprintf( "\n" );
+		pkprintf( "                  MAE      RMSE       MAX         MAE      RMSE       MAX         MAE      RMSE       MAX" );
+		#ifndef PK_FLARE_LOWMEM
+			pkprintf( "         MAE      RMSE       MAX" );
+		#endif
+		pkprintf( "\n" );
+		pkprintf( "  ---------------------------------------------------------------------------------------------------------" );
+		#ifndef PK_FLARE_LOWMEM
+			pkprintf( "--------------------------------" );
+		#endif
+		pkprintf( "--\n" );
+
+
+		for (z2=0;z2<(int)tval.size();z2++) {
+
+			#ifndef PK_FLARE_LOWMEM
+				ml->PredictStructure( tval[ z2 ], true, true, true, true );
+			#else
+				ml->PredictStructure( tval[ z2 ], true, true, true, false );
+			#endif
+
+			tval[ z2 ]->CalcForceDeviation( tmae, trmse, tmax );
+
+			pkprintf( "    %5d", z2+1 );
+			fprintf( corr, "%d", z2+1 );
+
+			pkprintf( "    %8.3f  %8.3f  %8.3f", tmae, trmse, tmax );
+			fprintf( corr, ";  %f;  %f;  %f", tmae, trmse, tmax );
+
+
+			tmae = 0;
+			trmse = 0;
+			tmax = 0;
+			for (z3=0;z3<sys->m_iNOA;z3++) {
+				tmae += tval[ z2 ]->m_faLoc[ z3 ];
+				trmse += SQR( tval[ z2 ]->m_faLoc[ z3 ] );
+				if (fabs( tval[ z2 ]->m_faLoc[ z3 ] ) > tmax)
+					tmax = fabs( tval[ z2 ]->m_faLoc[ z3 ] );
+			}
+			trmse = sqrt( trmse/(double)sys->m_iNOA );
+			tmae /= (double)sys->m_iNOA;
+
+			pkprintf( "    %8.5f  %8.5f  %8.5f", tmae, trmse, tmax );
+			fprintf( corr, ";  %f;  %f;  %f", tmae, trmse, tmax );
+
+
+			tmae = 0;
+			trmse = 0;
+			tmax = 0;
+			for (z3=0;z3<sys->m_iNOA;z3++) {
+				tmae += tval[ z2 ]->m_faSOR[ z3 ];
+				trmse += SQR( tval[ z2 ]->m_faSOR[ z3 ] );
+				if (fabs( tval[ z2 ]->m_faSOR[ z3 ] ) > tmax)
+					tmax = fabs( tval[ z2 ]->m_faSOR[ z3 ] );
+			}
+			trmse = sqrt( trmse/(double)sys->m_iNOA );
+			tmae /= (double)sys->m_iNOA;
+
+			pkprintf( "    %8.3f  %8.3f  %8.3f", tmae, trmse, tmax );
+			fprintf( corr, ";  %f;  %f;  %f", tmae, trmse, tmax );
+
+
+			#ifndef PK_FLARE_LOWMEM
+
+				tmae = 0;
+				trmse = 0;
+				tmax = 0;
+				for (z3=0;z3<sys->m_iNOA;z3++) {
+					tmae += tval[ z2 ]->m_faDTC[ z3 ];
+					trmse += SQR( tval[ z2 ]->m_faDTC[ z3 ] );
+					if (fabs( tval[ z2 ]->m_faDTC[ z3 ] ) > tmax)
+						tmax = fabs( tval[ z2 ]->m_faDTC[ z3 ] );
+				}
+				trmse = sqrt( trmse/(double)sys->m_iNOA );
+				tmae /= (double)sys->m_iNOA;
+
+				pkprintf( "    %8.3f  %8.3f  %8.3f", tmae, trmse, tmax );
+				fprintf( corr, ";  %f;  %f;  %f", tmae, trmse, tmax );
+
+			#endif
+
+
+			pkprintf( "\n" );
+			fprintf( corr, "\n" );
+
+			if (z2+1 == (int)training.size())
+				pkprintf( "\n" );
+		}
+
+		fclose( corr );
+
 
 	/**************************************************************************************************************************/
 	} else {

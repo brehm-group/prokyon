@@ -218,7 +218,7 @@ void CMLModel::Optimize_Hyperparameters() {
 
 
 
-void CMLModel::Optimize_Hyperparameters() {
+void CMLModel::Optimize_Hyperparameters( int nsteps, double thresh ) {
 
 	double f;
 	long int m, n;
@@ -252,6 +252,14 @@ void CMLModel::Optimize_Hyperparameters() {
 
 
 	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Optimization >>>>>>\n\n" );
+
+	//m = m_iHistory;
+	m = 5;
+
+	pkprintf( "    nsteps  = %d\n", nsteps );
+	pkprintf( "    thresh  = %f\n", thresh );
+	pkprintf( "    history = %d\n", m );
+	pkprintf( "\n" );
 
 	//m_pSGPModel->m_fEnergyUnitFactor = 5.5 * m_fUnitFactor * 100.0; // Work with eV internally
 	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
@@ -309,9 +317,6 @@ void CMLModel::Optimize_Hyperparameters() {
 
 	m_pSGPModel->precompute_KnK();
 
-
-	//m = m_iHistory;
-	m = 5;
 
 
 	tf = (double)(sizeof(double) * (4*n + (2*m + 5)*n + 12*m*m + 12*m) + sizeof(long int) * (4*n));
@@ -419,7 +424,7 @@ _next:
 			pkprintf( " | %11.4E", tf );
 		pkprintf( "\n" );
 
-		if (tf < 1.0e-3) {
+		if (tf < thresh) {
 			pkprintf( "\n\nThe minimization has converged.\n\n" );
 			*task = STOP_GRAD;
 			fin = true;
@@ -435,7 +440,7 @@ _next:
 		/*        At this point have the opportunity of stopping the iteration */
 		/*        or observing the values of certain parameters */
 
-		if (isave[33] >= 100) {
+		if (isave[33] >= nsteps) {
 			pkprintf( PK_COL_PINK, "\n\nWarning: The minimization reached the maximum number of steps but did not converge.\n\n" );
 			*task = STOP_ITER;
 			fin = true;
@@ -484,6 +489,7 @@ _next:
 
 	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Optimization <<<<<<\n\n\n" );
 }
+
 
 
 #endif

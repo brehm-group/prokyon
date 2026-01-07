@@ -212,7 +212,7 @@ public:
 
 	void Scan_Hyperparameters( CSnapshot *snap );
 
-	void Optimize_Hyperparameters();
+	void Optimize_Hyperparameters( int nsteps=100, double thresh=1.0e-3 );
 
 
 	SparseGP *m_pSGPModel;
