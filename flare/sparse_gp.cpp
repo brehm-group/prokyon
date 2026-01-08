@@ -462,16 +462,22 @@ void SparseGP::add_uncertain_environments(
 	// 	cout << endl;
 	// }
 	
-	// check CUR buffer size
-	int CUR_buffer_count = 0;
-	for (int i =0; i < (int)CUR_buffer.size(); i++)
-		CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-	
-	if (CUR_buffer_count < CUR_buffer_threshold) {
-		cur = false;
-		pkprintf( "Buffer size too small, skipping CUR.\n" );
-	} else
-		pkprintf( "Buffer is full, calling CUR\n" );
+
+	//check CUR buffer size
+	if ( cur ) {
+		int CUR_buffer_count = 0;
+		for (int i =0; i < CUR_buffer.size(); i++) {
+			CUR_buffer_count += std::accumulate( CUR_buffer[i].begin(), CUR_buffer[i].end(), 0);
+		}
+		
+		if ( CUR_buffer_count < CUR_buffer_threshold) {
+			cur = false;
+			pkprintf( "Buffer size too small, skipping CUR.\n" );
+		}
+		else{
+			pkprintf( "Buffer is full, calling CUR\n" );
+		}
+	}
 	
 	// CUR sparsification 
 	if (cur)
@@ -579,11 +585,22 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 	for (int i =0; i < (int)CUR_buffer.size(); i++)
 		CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 	
-	if (CUR_buffer_count < CUR_buffer_threshold) {
-		cur = false;
-		pkprintf( "Buffer size too small, skipping CUR.\n" );
-	} else
-		pkprintf( "Buffer is full, calling CUR\n" );
+	//check CUR buffer size
+	if ( cur ) {
+		int CUR_buffer_count = 0;
+		for (int i =0; i < CUR_buffer.size(); i++) {
+			CUR_buffer_count += std::accumulate( CUR_buffer[i].begin(), CUR_buffer[i].end(), 0);
+		}
+		
+		if ( CUR_buffer_count < CUR_buffer_threshold) {
+			cur = false;
+			pkprintf( "Buffer size too small, skipping CUR.\n" );
+		}
+		else{
+			pkprintf( "Buffer is full, calling CUR\n" );
+		}
+	}
+
 	
 	// CUR sparsification 
 	if (cur)

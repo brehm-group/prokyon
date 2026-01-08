@@ -1073,7 +1073,7 @@ int main( int argc, char *argv[] ) {
 
 			GetRelTime();
 
-			if (z < stage2)
+			if (z < stage2 && restart.length() == 0)
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], 0, 0.0 );
 			else
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
@@ -1352,7 +1352,7 @@ int main( int argc, char *argv[] ) {
 
 				t = PKGetTime();
 
-				if (added > 0)
+				if (added > 0 && restart.length() == 0)
 					ml->AddTrainingStructure( training[ z ], 0, otf_thresh2 );
 				else
 					ml->AddTrainingStructure( training[ z ], 0, 0 );
