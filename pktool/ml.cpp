@@ -975,7 +975,7 @@ void CMLModel::WriteStructureToRestart ( const CSnapshot *snap, const bool new_r
 
 	if (new_restart) {
 
-		if ( (a = fopen( "prokyon.restart", "rb" )) ) {
+		if ((a = fopen( "prokyon.restart", "rb" )) != NULL) {
 			FILE *backup = fopen( "prokyon-bkup-1.restart", "wb" );
 			char ch;
 			while ((ch = fgetc(a)) != EOF)
@@ -1063,7 +1063,7 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s, const bool 
 	assert( str != NULL );
 
 	if (new_restart) {
-		if ( (a = fopen( s, "rb" )) ) {
+		if ((a = fopen( s, "rb" )) != NULL) {
 			FILE *backup = fopen( "clusters-bkup-1.restart", "wb" );
 			char ch;
 			while ((ch = fgetc(a)) != EOF)
@@ -1186,96 +1186,92 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
 
-   // Mark all atoms which are part of some cluster
-   
-   if (str->m_iaaaClusters.size() > 0) {
-       for (z=0; z<(int)str->m_iaaaClusters[0].size(); z++) {
-           if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][z][0] ] < 2) 
-               continue;
-           for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) { //cluster atoms
-               //pkprintf( " %d", z2 );
-               if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
-                   snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
-           }
-       }
-   }
-   
-   #ifdef PK_STORE_CLUSTERS
-   // Export clusters to Pseudo-XYZ file
-   if (str->m_iaaaClusters.size() > 0 && m_pSGPModel->new_restart == false)
-       ExportClusters( snap, "clusters.xyz" );   
-   #endif
-   
-   //WARNING if not PK_STORE_CLUSTERS then the first bit of m_iaEnvsAdded is potentially left in a dirty state
-   
-	if (m_pSGPModel->new_restart == true){
-       
-       //recompute m_iaEnvsAdded for all training structures
-       
-       for (int ikernel = 0; ikernel < m_pSGPModel->sparse_indices.size(); ikernel++) {
-           
-           //last structure already taken care of while cleaning after CUR
-           for (int istr =0; istr < m_pSGPModel->sparse_indices[ikernel].size()-1; istr++){ 
+	// Mark all atoms which are part of some cluster
 
-               //clear the bit
-               for (int ienv=0; ienv < m_pSystem->m_iNOA ; ienv++){
-                   m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv] = bit_set_to(m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv],ikernel+1,0);
-               }
-               
-               if (m_pSGPModel->sparse_indices[ikernel][istr].size() == 0)
-                   continue;
-               
-               for (int ienv=0; ienv < m_pSystem->m_iNOA ; ienv++){
-                                  
-                   for (int index=0; index < m_pSGPModel->sparse_indices[ikernel][istr].size(); index++ ){
-                       if ( ienv == m_pSGPModel->sparse_indices[ikernel][istr].at(index) ){
-                           m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv] = bit_set_to(m_oaTrainingStructures[istr]->m_iaEnvsAdded[ienv],ikernel+1,1);
-                           break;
-                       }
-                   }
-               }
-           }
-       }
-       
-       // recompute first bit in m_iaEnvsAdded
-       for (int istr =0; istr < m_pSGPModel->sparse_indices[0].size()-1; istr++){ 
-           if (m_pSGPModel->sparse_indices[0][istr].size() > 0) {
-               for (int ienv=0; ienv<(int)str->m_iaaaClusters[0].size(); ienv++) {
-                   if (m_oaTrainingStructures[istr]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ienv][0] ] < 2) {
-                       //std::cout << "structure " << istr << " skipping " << ienv << std::endl;
-                       continue;
-                   }
-                   for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ ienv ].size();z2++) {
-                       if (m_oaTrainingStructures[istr]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] == 0)
-                           m_oaTrainingStructures[istr]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] = 1;
-                   }
-               }
-           }
-           
-           #ifdef PK_STORE_CLUSTERS
-           // Export clusters to Pseudo-XYZ file
-           if (str->m_iaaaClusters.size() > 0 ){
-               if ( istr == 0 )
-                   ExportClusters( m_oaTrainingStructures[istr], "clusters.xyz", true );
-               else
-                   ExportClusters( m_oaTrainingStructures[istr], "clusters.xyz", false );
-           }
-           #endif
-       }
-       
-       //write last frame clusters
-       #ifdef PK_STORE_CLUSTERS
-       if (str->m_iaaaClusters.size() > 0 ){
-           ExportClusters( m_oaTrainingStructures.back(), "clusters.xyz", false );
-       }
-       #endif
-       
-       WriteNewRestart();
-   }
-   else{
-       WriteStructureToRestart ( snap );
-   }
-   
+	if (str->m_iaaaClusters.size() > 0) {
+		for (z=0; z<(int)str->m_iaaaClusters[0].size(); z++) {
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2) 
+				continue;
+			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) { // cluster atoms
+				//pkprintf( " %d", z2 );
+				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
+					snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
+			}
+		}
+	}
+
+	#ifdef PK_STORE_CLUSTERS
+		// Export clusters to Pseudo-XYZ file
+		if ((str->m_iaaaClusters.size() > 0) && (m_pSGPModel->new_restart == false))
+			ExportClusters( snap, "clusters.xyz" );
+	#endif
+
+	// WARNING if not PK_STORE_CLUSTERS then the first bit of m_iaEnvsAdded is potentially left in a dirty state
+
+	if (m_pSGPModel->new_restart == true) {
+
+		// recompute m_iaEnvsAdded for all training structures
+
+		for (int ikernel = 0; ikernel < (int)m_pSGPModel->sparse_indices.size(); ikernel++) {
+
+			// last structure already taken care of while cleaning after CUR
+			for (int istr =0; istr < (int)m_pSGPModel->sparse_indices[ikernel].size()-1; istr++) { 
+
+				// clear the bit
+				for (int ienv=0; ienv < m_pSystem->m_iNOA ; ienv++)
+					m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ienv ] = bit_set_to( m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ienv ], ikernel+1, 0 );
+
+				if (m_pSGPModel->sparse_indices[ ikernel ][ istr ].size() == 0)
+					continue;
+
+				for (int ienv=0; ienv < m_pSystem->m_iNOA; ienv++) {
+
+					for (int index=0; index < (int)m_pSGPModel->sparse_indices[ ikernel ][ istr ].size(); index++ ) {
+						if (ienv == m_pSGPModel->sparse_indices[ ikernel ][ istr ].at( index )) {
+							m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ienv ] = bit_set_to( m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ienv ], ikernel+1, 1 );
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		// recompute first bit in m_iaEnvsAdded
+		for (int istr=0; istr < (int)m_pSGPModel->sparse_indices[ 0 ].size()-1; istr++) {
+			if (m_pSGPModel->sparse_indices[ 0 ][ istr ].size() > 0) {
+				for (int ienv=0; ienv<(int)str->m_iaaaClusters[ 0 ].size(); ienv++) {
+					if (m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ 0 ] ] < 2) {
+						//std::cout << "structure " << istr << " skipping " << ienv << std::endl;
+						continue;
+					}
+					for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ ienv ].size();z2++)
+						if (m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] == 0)
+							m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] = 1;
+				}
+			}
+
+			#ifdef PK_STORE_CLUSTERS
+				// Export clusters to Pseudo-XYZ file
+				if (str->m_iaaaClusters.size() > 0) {
+					if (istr == 0)
+						ExportClusters( m_oaTrainingStructures[ istr ], "clusters.xyz", true );
+					else
+						ExportClusters( m_oaTrainingStructures[ istr ], "clusters.xyz", false );
+				}
+			#endif
+		}
+
+		// write last frame clusters
+		#ifdef PK_STORE_CLUSTERS
+			if (str->m_iaaaClusters.size() > 0 )
+				ExportClusters( m_oaTrainingStructures.back(), "clusters.xyz", false );
+		#endif
+
+		WriteNewRestart();
+
+	} else
+		WriteStructureToRestart ( snap );
+
 	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
 }
 
@@ -1699,9 +1695,9 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 
 	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
 
-   //No CUR from restart file
-   m_CUR = false;
-   
+	// No CUR from restart file
+	m_CUR = false;
+
 	FILE *a;
 	char buf[1024], *p, *q;
 	CSnapshot *snap;
@@ -1803,7 +1799,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 
 	pkprintf( "      Frame   struct  add_t_s  add_env       #envs\n" );
 	pkprintf( "     -----------------------------------------------\n" );
-   
+
 	for (z=0;z<(int)snaparr.size();z++) {
 
 		/*
@@ -1853,39 +1849,37 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 		}
 
 		m_oaTrainingStructures.push_back( snap );
-      std::vector<std::vector<int>> iaenvs(m_pSGPModel->n_kernels);
-      
+
+		std::vector<std::vector<int> > iaenvs( m_pSGPModel->n_kernels );
+
 		//iaenvs.clear();
-      for (z2=0;z2<m_pSystem->m_iNOA;z2++){
-          for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++){
-              if (bit_check(snap->m_iaEnvsAdded[ z2 ],ikernel+1)){
-                  iaenvs[ikernel].push_back( z2 );
-              }
-          }
-      }
+		for (z2=0;z2<m_pSystem->m_iNOA;z2++)
+			for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++)
+				if (bit_check( snap->m_iaEnvsAdded[ z2 ], ikernel+1 ))
+					iaenvs[ ikernel ].push_back( z2 );
 
 		//========================================================================
 
 
 		const bool no_kernel_update = true;
 
-		//Add sparse envs
+		// Add sparse envs
 
 		//TODO call function only if sparse_set.size != 0
 		m_pSGPModel->initialize_sparse_descriptors( *str );
 
 		// Gather clusters with central atom in the given list.
 		std::vector<std::vector<std::vector<int> > > indices_1;
-      
+
 		for (int ikernel = 0; ikernel < m_pSGPModel->n_kernels; ikernel++) {
 
-			m_pSGPModel->sparse_indices[ikernel].push_back( iaenvs[ikernel] );
+			m_pSGPModel->sparse_indices[ ikernel ].push_back( iaenvs[ ikernel ] );
 
 			const int n_types = str->descriptors[ ikernel ].n_types;
 			std::vector<std::vector<int> > indices_2;
 			for (int j = 0; j < n_types; j++) {
 				const int n_clusters = str->descriptors[ ikernel ].n_clusters_by_type[ j ];
-            //std::cout << "type " << j << " n_clusters " << n_clusters << std::endl;
+				//std::cout << "type " << j << " n_clusters " << n_clusters << std::endl;
 				std::vector<int> indices_3;
 				for (int k = 0; k < n_clusters; k++) {
 					const int atom_index_1 = str->descriptors[ ikernel ].atom_indices[ j ][ k ];
@@ -1920,16 +1914,16 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 		t2 = PKGetTime();
 
 		//pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[0].size(), m_pSystem->m_iNOA );
-      pkprintf( "  %7.3f     (", PKGetTime()-t2);
-      for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++){
-          if ( ikernel !=0)
-              pkprintf(",");
-          pkprintf( PK_PFN_ST(4), iaenvs[ikernel].size());
-      }
-      pkprintf( ") / %4d\n", m_pSystem->m_iNOA );
+		pkprintf( "  %7.3f     (", PKGetTime()-t2 );
+		for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++) {
+			if (ikernel != 0)
+				pkprintf( "," );
+			pkprintf( PK_PFN_ST(4), iaenvs[ ikernel ].size() );
+		}
+		pkprintf( ") / %4d\n", m_pSystem->m_iNOA );
 	}
 
-	//Restart Kuu
+	// Restart Kuu
 	for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
 		m_pSGPModel->Kuu_kernels[ i ] = m_pSGPModel->kernels[ i ]->envs_envs( m_pSGPModel->sparse_descriptors[ i ], 
 																			  m_pSGPModel->sparse_descriptors[ i ], 
@@ -1941,7 +1935,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 	m_pSGPModel->stack_Kuu();
 
 
-	//Restart Kuf
+	// Restart Kuf
 	for (int i_str=0; i_str < (int)m_pSGPModel->training_structures.size(); i_str++) {
 
 		const Structure *str = m_pSGPModel->training_structures[ i_str ];
@@ -1979,21 +1973,21 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 	//pkprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
 	pkprintf( "    Restarted the following environments:\n" );
-   
-   for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++){
-       std::vector<int> iaenvs_kernel;// = iaenvs[ikernel];
 
-       GetNumEnvironmentsBySpecies( iaenvs_kernel, ikernel );
-       pkprintf( "      Kernel %d:  ", ikernel );
-       for (z2=0;z2<m_pSystem->m_iNSpecies;z2++) {
-           if (z2 != 0)
-               pkprintf ( " , " );
-           pkprintf( "%s %d", m_pSystem->m_saTypes[ z2 ].c_str(), iaenvs_kernel[ z2 ] );
-       }
-       pkprintf( "\n" );
-   }
-   
-   pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
+	for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++) {
+		std::vector<int> iaenvs_kernel;// = iaenvs[ikernel];
+
+		GetNumEnvironmentsBySpecies( iaenvs_kernel, ikernel );
+		pkprintf( "      Kernel %d:  ", ikernel );
+		for (z2=0;z2<m_pSystem->m_iNSpecies;z2++) {
+			if (z2 != 0)
+				pkprintf ( " , " );
+			pkprintf( "%s %d", m_pSystem->m_saTypes[ z2 ].c_str(), iaenvs_kernel[ z2 ] );
+		}
+		pkprintf( "\n" );
+	}
+ 
+	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	/*************************************************************************/
 
@@ -2013,11 +2007,13 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 	pkprintf( "The total restart took %.3f seconds.\n", PKGetTime()-t0 );
 
 	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
-   
-   m_CUR = true;
+
+	m_CUR = true;
 
 	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
 }
+
+
 
 void CMLModel::SetHyperparameters( const std::vector<double> & hyps ) {
 

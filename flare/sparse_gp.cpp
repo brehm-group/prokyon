@@ -28,8 +28,10 @@ using std::endl;
 
 
 
+/*
 SparseGP::SparseGP() {
 }
+*/
 
 
 
@@ -45,10 +47,11 @@ SparseGP::SparseGP( std::vector<Kernel*> kernels, double energy_noise, double fo
 	n_strucs = 0;
 	n_low = 200;
 	leverage_score = 1.0e-8;
+	CUR_buffer_threshold = 100;
 	Kuu_jitter = 1.0e-8; // default value
 	m_fEnergyUnitFactor = 1.0;
 	label_count = std::vector<int>( 1, 0 );
-   CUR_buffer.clear();
+	//CUR_buffer.clear(); // not needed
 
 	this->kernels = kernels;
 	n_kernels = (int)kernels.size();
@@ -104,21 +107,21 @@ void SparseGP::initialize_sparse_descriptors( const Structure & structure ) {
 
 	//Also initialize CUR_buffer
 	CUR_buffer.resize( structure.descriptors.size() );
-    
+
 	for (int i = 0; i < (int)structure.descriptors.size(); i++) {
 		ClusterDescriptor empty_descriptor;
 		empty_descriptor.initialize_cluster( structure.descriptors[ i ].n_types, structure.descriptors[ i ].n_descriptors );
 		sparse_descriptors.push_back( empty_descriptor );
 		std::vector<std::vector<int> > empty_indices;
 		sparse_indices.push_back( empty_indices ); 
-      
-		for (int j=0; j< CUR_buffer.size(); j++){
-			if ( structure.descriptors[ i ].n_types > CUR_buffer[j].size() )
-				CUR_buffer[j].resize( structure.descriptors[ i ].n_types );
-		}
+
+		for (int j=0; j<(int)CUR_buffer.size(); j++)
+			if (structure.descriptors[ i ].n_types > (int)CUR_buffer[ j ].size())
+				CUR_buffer[ j ].resize( structure.descriptors[ i ].n_types );
 	}
 	cumulative_envs_count.resize(structure.descriptors.size());
 }
+
 
 
 std::vector<std::vector<int> > SparseGP::sort_clusters_by_uncertainty(
@@ -134,7 +137,7 @@ std::vector<std::vector<int> > SparseGP::sort_clusters_by_uncertainty(
 		// Sort cluster indices by decreasing uncertainty.
 		std::vector<int> indices( variances[ i ].GetDim() );
 		iota( indices.begin(), indices.end(), 0 );
-		CPKVectorD v = variances[i];
+		CPKVectorD v = variances[ i ];
 		stable_sort( indices.begin(), indices.end(), [&v]( int i1, int i2 ) { return v(i1) > v(i2); } );
 		sorted_indices.push_back( indices );
 	}
@@ -155,7 +158,7 @@ std::vector<std::vector<int> > SparseGP::sort_clusters_by_uncertainty( const Str
 		// Sort cluster indices by decreasing uncertainty.
 		std::vector<int> indices( variances[ i ].GetDim() );
 		iota( indices.begin(), indices.end(), 0 );
-		CPKVectorD v = variances[i];
+		CPKVectorD v = variances[ i ];
 		stable_sort( indices.begin(), indices.end(), [&v]( int i1, int i2 ) { return v(i1) > v(i2); } );
 		sorted_indices.push_back( indices );
 	}
@@ -218,9 +221,9 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 	// Gather clusters with central atom in the given list.
 	std::vector<std::vector<std::vector<int> > > indices_1;
 
-	for (int i = 0; i < n_kernels; i++) {       
-   
-      //TODO allow different atoms for different kernels
+	for (int i = 0; i < n_kernels; i++) {
+
+		//TODO allow different atoms for different kernels
 		sparse_indices[i].push_back( atoms ); // for each kernel the added atoms are the same
 
 		const int n_types = structure.descriptors[ i ].n_types;
@@ -229,10 +232,10 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 			const int n_clusters = structure.descriptors[ i ].n_clusters_by_type[ j ];
 			
 			//WARNING assuming all kernels have same n_type
-         CUR_buffer[i][j] += n_clusters;
+			CUR_buffer[ i ][ j ] += n_clusters;
 			
 			std::vector<int> indices_3;
-			for (int k = 0; k < n_clusters; k++) {  //loop over clusters with a given central atom type
+			for (int k = 0; k < n_clusters; k++) {  // loop over clusters with a given central atom type
 				const int atom_index_1 = structure.descriptors[ i ].atom_indices[ j ][ k ];
 				for (int l = 0; l < (int)atoms.size(); l++) {
 					const int atom_index_2 = atoms[ l ];
@@ -251,7 +254,7 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[ i ], indices_1[ i ] ) );
 
 	// Update Kuu and Kuf.
-	if (!no_kernel_update) {   
+	if (!no_kernel_update) {
 		update_Kuu( cluster_descriptors );
 		update_Kuf( cluster_descriptors );
 	}
@@ -263,7 +266,7 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 		// find the atom index of added sparse env
 		std::vector<int> added_indices;
 		for (int k = 0; k < (int)atoms.size(); k++) {
-			const int cluster_val = atoms[k];
+			const int cluster_val = atoms[ k ];
 			for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {
 				const int ccount = structure.descriptors[ i ].cumulative_type_count[ j ];
 				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ j + 1 ];
@@ -271,7 +274,7 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ val ];
 					added_indices.push_back( atom_index );
-					bit_set_inplace( m_iaEnvsAdded[atom_index], i+1 );
+					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
 				}
 			}
@@ -279,24 +282,21 @@ void SparseGP::add_specific_environments( const Structure & structure, const std
 		sparse_indices[ i ].push_back( added_indices );
 	}
 
-	//check CUR buffer size
-   int CUR_buffer_count = 0;
-   for (int i =0; i < CUR_buffer.size(); i++){
-		CUR_buffer_count += std::accumulate( CUR_buffer[i].begin(), CUR_buffer[i].end(), 0);
-	}
+	// check CUR buffer size
+	int CUR_buffer_count = 0;
+	for (int i =0; i < (int)CUR_buffer.size(); i++)
+		CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 	
-	if ( CUR_buffer_count < CUR_buffer_threshold){
+	if (CUR_buffer_count < CUR_buffer_threshold) {
 		cur = false;
-		cout << "Buffer size too small, skipping CUR.\n";
-	}
-	else{
-		cout << "Buffer is full, calling CUR\n";
-	}
+		pkprintf( "Buffer size too small, skipping CUR.\n" );
+	} else
+		pkprintf( "Buffer is full, calling CUR.\n" );
 
 	// CUR sparsification
 	if (cur)
 		cur_Kuu( n_low, leverage_score );
-	else{
+	else {
 		stack_Kuu();
 		stack_Kuf();
 	}
@@ -405,16 +405,16 @@ void SparseGP::add_uncertain_environments(
 	update_Kuu( cluster_descriptors );
 	update_Kuf( cluster_descriptors );
 
-   //Only perform CUR if new sparse envs are added
-   if ( cur ) {
-       cur = false;
-       for (int i=0; i < n_sorted_indices.size(); i++){
-           if (n_sorted_indices[i].size() > 0){
-               cur = true;
-               break;
-           }
-       }
-   }
+	// Only perform CUR if new sparse envs are added
+	if (cur) {
+		cur = false;
+		for (int i=0; i < (int)n_sorted_indices.size(); i++) {
+			if (n_sorted_indices[ i ].size() > 0) {
+				cur = true;
+				break;
+			}
+		}
+	}
 
 	// Store sparse environments.
 	for (int i = 0; i < n_kernels; i++) {
@@ -431,7 +431,7 @@ void SparseGP::add_uncertain_environments(
 				const int ccount = structure.descriptors[ i ].cumulative_type_count[ j ];
 				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ j + 1 ];
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
-					CUR_buffer[i][j] += 1;
+					CUR_buffer[ i ][ j ] += 1;
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ val ];
 					cumul_count[ j ]++;
@@ -444,42 +444,39 @@ void SparseGP::add_uncertain_environments(
 
 		sparse_indices[ i ].push_back( added_indices );
 
-		//store cumulative sparse env per type count
+		// store cumulative sparse env per type count
 		if (cumulative_envs_count[ i ].size() == 0)
 			cumulative_envs_count[ i ].push_back( cumul_count );
 		else {
-			for (int itp=0; itp < (int)cumul_count.size(); itp++)   
+			for (int itp=0; itp < (int)cumul_count.size(); itp++)
 				cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
 
 			cumulative_envs_count[ i ].push_back( cumul_count );
 		}
 	}
 
-	// for (int i =0; i < CUR_buffer.size(); i++){
+	// for (int i =0; i < (int)CUR_buffer.size(); i++) {
 	// 	cout << "CUR buffer size for kernel " << i ;
-	// 	for (int j=0; j < CUR_buffer[i].size(); j++)
+	// 	for (int j=0; j < (int)CUR_buffer[i].size(); j++)
 	// 		cout << " " << CUR_buffer[i][j];
 	// 	cout << endl;
 	// }
 	
-	//check CUR buffer size
-   int CUR_buffer_count = 0;
-   for (int i =0; i < CUR_buffer.size(); i++){
-		CUR_buffer_count += std::accumulate( CUR_buffer[i].begin(), CUR_buffer[i].end(), 0);
-	}
+	// check CUR buffer size
+	int CUR_buffer_count = 0;
+	for (int i =0; i < (int)CUR_buffer.size(); i++)
+		CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 	
-	if ( CUR_buffer_count < CUR_buffer_threshold){
+	if (CUR_buffer_count < CUR_buffer_threshold) {
 		cur = false;
-		cout << "Buffer size too small, skipping CUR.\n";
-	}
-	else{
-		cout << "Buffer is full, calling CUR\n";
-	}
+		pkprintf( "Buffer size too small, skipping CUR.\n" );
+	} else
+		pkprintf( "Buffer is full, calling CUR\n" );
 	
 	// CUR sparsification 
 	if (cur)
 		cur_Kuu( n_low, leverage_score );
-	else{
+	else {
 		stack_Kuu();
 		stack_Kuf();
 	}
@@ -527,16 +524,16 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 	update_Kuu( cluster_descriptors );
 	update_Kuf( cluster_descriptors );
 
-   //Only perform CUR if new sparse envs are added
-   if ( cur ) {
-       cur = false;
-       for (int i=0; i < n_sorted_indices.size(); i++){
-           if (n_sorted_indices[i].size() > 0){
-               cur = true;
-               break;
-           }
-       }
-   }
+	// Only perform CUR if new sparse envs are added
+	if (cur) {
+		cur = false;
+		for (int i=0; i < (int)n_sorted_indices.size(); i++) {
+			if (n_sorted_indices[ i ].size() > 0) {
+				cur = true;
+				break;
+			}
+		}
+	}
 
 	// Store sparse environments.
 	for (int i = 0; i < n_kernels; i++) {
@@ -553,7 +550,7 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 				const int ccount = structure.descriptors[ i ].cumulative_type_count[ j ];
 				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ j + 1 ];
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
-					CUR_buffer[i][j] += 1;
+					CUR_buffer[ i ][ j ] += 1;
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ val ];
 					cumul_count[ j ]++;
@@ -566,35 +563,32 @@ void SparseGP::add_uncertain_environments( const Structure & structure, const st
 
 		sparse_indices[ i ].push_back( added_indices );
 
-		//store cumulative sparse env per type count
+		// store cumulative sparse env per type count
 		if (cumulative_envs_count[ i ].size() == 0)
 			cumulative_envs_count[ i ].push_back( cumul_count );
-		else{
-			for (int itp=0; itp < (int)cumul_count.size(); itp++)   
+		else {
+			for (int itp=0; itp < (int)cumul_count.size(); itp++)
 				cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
 
 			cumulative_envs_count[ i ].push_back( cumul_count );
 		}
 	}
+
+	// check CUR buffer size
+	int CUR_buffer_count = 0;
+	for (int i =0; i < (int)CUR_buffer.size(); i++)
+		CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 	
-	//check CUR buffer size
-   int CUR_buffer_count = 0;
-   for (int i =0; i < CUR_buffer.size(); i++){
-		CUR_buffer_count += std::accumulate( CUR_buffer[i].begin(), CUR_buffer[i].end(), 0);
-	}
-	
-	if ( CUR_buffer_count < CUR_buffer_threshold){
+	if (CUR_buffer_count < CUR_buffer_threshold) {
 		cur = false;
-		cout << "Buffer size too small, skipping CUR.\n";
-	}
-	else{
-		cout << "Buffer is full, calling CUR\n";
-	}
+		pkprintf( "Buffer size too small, skipping CUR.\n" );
+	} else
+		pkprintf( "Buffer is full, calling CUR\n" );
 	
 	// CUR sparsification 
 	if (cur)
 		cur_Kuu( n_low, leverage_score );
-	else{
+	else {
 		stack_Kuu();
 		stack_Kuf();
 	}
@@ -646,7 +640,7 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 
 		sparse_descriptors[ i ].add_clusters( structure.descriptors[ i ], envs1[ i ] );
 
-		std::vector<int> cumul_count(sparse_descriptors[i].n_types,0);
+		std::vector<int> cumul_count( sparse_descriptors[ i ].n_types, 0 );
 
 		// find the atom index of added sparse env
 		std::vector<int> added_indices;
@@ -656,7 +650,7 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 				const int ccount = structure.descriptors[ i ].cumulative_type_count[ j ];
 				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ j + 1 ];
 				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
-					CUR_buffer[i][j] += 1;
+					CUR_buffer[ i ][ j ] += 1;
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ val ];
 					cumul_count[ j ]++;
@@ -669,11 +663,11 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 
 		sparse_indices[ i ].push_back( added_indices );
 
-		//store cumulative sparse env per type count
+		// store cumulative sparse env per type count
 		if (cumulative_envs_count[ i ].size() == 0)
 			cumulative_envs_count[ i ].push_back( cumul_count );
 		else {
-			for (int itp=0; itp < (int)cumul_count.size(); itp++)   
+			for (int itp=0; itp < (int)cumul_count.size(); itp++)
 				cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
 
 			cumulative_envs_count[ i ].push_back( cumul_count );
@@ -2275,7 +2269,7 @@ void SparseGP::write_sparse_descriptors( std::string file_name, std::string cont
  */
 void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 
-	std::vector<int> n_discard(Kuu_kernels.size(),0);
+	std::vector<int> n_discard( Kuu_kernels.size(), 0 );
 
 	for (int ikernel=0; ikernel<(int)Kuu_kernels.size(); ikernel++) {
 
@@ -2306,11 +2300,10 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 		std::vector<double> scores( eigvecs.GetRows(), 0.0 );
 		for (int i=0; i < eigvals.GetDim(); i++ ) {
 			if (eigvals( i ) < cutoff) {
-				if (eigvals( i ) < 0.0 && abs(eigvals(i)) > 1.0e-8) {
+				if ((eigvals( i ) < 0.0) && (fabs( eigvals( i ) ) > 1.0e-8)) {
 					pkprintf_err( "A severe error has occured in CUR...\n" );
 					pkprintf_err( "The Kuu kernel has negative eigenvalues, this should not happen and signals a bug!\n" );
 					pkprintf_err( "Please report this issue to the developers.\n");
-					// std::exit(1);
 					PKABORT;
 				}
 				low_count++;
@@ -2324,9 +2317,9 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 		std::vector<int> id_discard;
 
 		if (n_discard[ ikernel ] > 0) {
-          
-         //new_restart = true;
-          
+
+			//new_restart = true;
+
 			std::map<int, double> score_map;
 			for (int i=0; i < (int)scores.size(); i++)
 				score_map.insert( { i, scores[ i ] } );
@@ -2344,7 +2337,7 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 
 			int i_discard=0;
 			int lastval=0;
-			std::vector<int> i_keep( Kuu_kernels[ ikernel ].GetCols() - id_discard.size() );
+			std::vector<int> i_keep( Kuu_kernels[ ikernel ].GetCols() - (int)id_discard.size() );
 			for (int icol =0; icol < Kuu_kernels[ ikernel ].GetCols(); icol++) {
 				if ((i_discard < (int)id_discard.size()) && (icol == id_discard[ i_discard ])) {
 					i_discard++;
@@ -2369,11 +2362,11 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 	stack_Kuu();
 	stack_Kuf();
 	
-	//reset CUR_buffer
-	for (int i=0; i < CUR_buffer.size(); i++)
-		std::fill(CUR_buffer[i].begin(), CUR_buffer[i].end(), 0);
-	
+	// reset CUR_buffer
+	for (int i=0; i < (int)CUR_buffer.size(); i++)
+		std::fill( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 }
+
 
 
 /**
@@ -2423,9 +2416,9 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	}
 
 
-	//for (int i =0; i < id_discard_by_type.size(); i++) {
+	//for (int i =0; i < (int)id_discard_by_type.size(); i++) {
 	//	pkprintf( "Discard type %d", i );
-	//	for (int j=0; j < id_discard_by_type[ i ].size(); j++)
+	//	for (int j=0; j < (int)id_discard_by_type[ i ].size(); j++)
 	//		pkprintf( " %d", id_discard_by_type[ i ][ j ] );
 	//	pkprintf( "\n" );
 	//}
@@ -2483,11 +2476,11 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	}
 
 	// find last structure that contributes envs
-	//int last_contributing_str = sparse_indices[ ikernel ].size()-1;
+	//int last_contributing_str = (int)sparse_indices[ ikernel ].size()-1;
 	//for (auto it = sparse_indices[ikernel].rbegin(); it != sparse_indices[ikernel].rend() ;++it) {
 	//	if (it->size() == 0)
 	//		continue;
-	//	else{
+	//	else {
 	//		cout << it->size() << endl;
 	//		last_contributing_str = it.base() - sparse_indices[ikernel].begin() -1;
 	//		break;
@@ -2498,24 +2491,24 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	for (int itp =0; itp < (int)id_discard_by_type.size(); itp++) {
 
 		const int cum_count = sparse_descriptors[ ikernel ].cumulative_type_count[ itp ];
-      
-      // cout << "IDs of type " << itp << " to be discarded:" << endl;
-      // for (int i=0; i < id_discard_by_type[itp].size(); i++)
-      //     cout << " " << id_discard_by_type[itp][i];
-      //  cout << endl;
-       
+
+		// cout << "IDs of type " << itp << " to be discarded:" << endl;
+		// for (int i=0; i < (int)id_discard_by_type[itp].size(); i++)
+		//     cout << " " << id_discard_by_type[itp][i];
+		//  cout << endl;
+
 		for (int j=(int)id_discard_by_type[ itp ].size()-1; j >= 0; j--) {
 			const int id_discard = id_discard_by_type[ itp ][ j ] - cum_count;
 			for (int istr=0; istr< (int)sparse_indices[ ikernel ].size(); istr++) {
-				if (id_discard < cum_type_count[ istr ][ itp ] ){
+				if (id_discard < cum_type_count[ istr ][ itp ] ) {
 					int order_by_type_in_str = 0;
 					if (istr == 0)
 						order_by_type_in_str = id_discard;
 					else
 						order_by_type_in_str = id_discard - cum_type_count[ istr-1 ][ itp ];
-                
-               int found=-1;
-               int index_in_str = -1;
+
+					int found=-1;
+					int index_in_str = -1;
 					for (int i=0; i < (int)sparse_indices[ ikernel ][ istr ].size(); i++) {
 						if (training_structures[ 0 ]->species[ sparse_indices[ ikernel ][ istr ][ i ] ] == itp) {
 							found++;
@@ -2526,21 +2519,22 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 						}
 					}
 					
-               //For the last structure, clean up m_iaEnvsAdded here.
-               //The previous structures have to be cleaned at a higher level function call, as the data is not available here
-					if (istr == (int)sparse_indices[ ikernel ].size()-1){
-                   //std::cout << "In frame " << istr << " cluster " << index_in_str  << " is discarded with " << m_iaEnvsAdded[index_in_str] << " -> ";
-                   m_iaEnvsAdded[index_in_str] = bit_set_to(m_iaEnvsAdded[index_in_str],ikernel+1,0);
-                   //std::cout << m_iaEnvsAdded[index_in_str] << endl;    
-               }
-                
+					// For the last structure, clean up m_iaEnvsAdded here.
+					// The previous structures have to be cleaned at a higher level function call, as the data is not available here
+					if (istr == (int)sparse_indices[ ikernel ].size()-1) {
+						//std::cout << "In frame " << istr << " cluster " << index_in_str  << " is discarded with " << m_iaEnvsAdded[index_in_str] << " -> ";
+						m_iaEnvsAdded[ index_in_str ] = bit_set_to( m_iaEnvsAdded[ index_in_str ], ikernel+1, 0 );
+						//std::cout << m_iaEnvsAdded[index_in_str] << endl;    
+					}
+
 					std::vector<int>::iterator it = find( sparse_indices[ ikernel ][ istr ].begin(), sparse_indices[ ikernel ][ istr ].end(), index_in_str );
 					sparse_indices[ ikernel ][ istr ].erase( it );
-               if (!new_restart){
-                   if (istr < (int)sparse_indices[ ikernel ].size()-1) //Need to write a new restart
-                       new_restart = true;
-               }
-               break;
+
+					if (!new_restart)
+						if (istr < (int)sparse_indices[ ikernel ].size()-1) // Need to write a new restart
+							new_restart = true;
+
+					break;
 				}
 			}
 		}
@@ -2569,15 +2563,14 @@ void SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const in
 	// std::vector<int> structure_n_sparse( training_structures.size(), 0 );
 	// cumulative_training_type_count = *(new std::vector<std::vector<std::vector<int> > >( sparse_descriptors.size() ) );
 	// cumulative_training_type_count[ ikernel ] = *(new std::vector<std::vector<int> >( training_structures.size() ) );
-   // 
-   //   for (int itp=0; itp < sparse_descriptors[ ikernel ].n_types; itp++)
-   // 	cumulative_training_type_count[ ikernel ][ 0 ].push_back( 0 );
-   // 
-   //   for (int i=0; i < (int)training_structures.size()-1; i++)
-   //       for (int j=0; j < (int)training_structures[ i ]->descriptors.size() ; j++)
-   //           for (int k=0; k < (int)training_structures[ i ]->descriptors[ j ].atom_indices.size(); k++)
-   //               cumulative_training_type_count[ ikernel ][ i+1 ].push_back( cumulative_training_type_count[ ikernel ][ i ][ k ] + (int)training_structures[ i ]->descriptors[ j ].atom_indices[ k ].size() );
-   
+	// 
+	//   for (int itp=0; itp < sparse_descriptors[ ikernel ].n_types; itp++)
+	// 	cumulative_training_type_count[ ikernel ][ 0 ].push_back( 0 );
+	// 
+	//   for (int i=0; i < (int)training_structures.size()-1; i++)
+	//       for (int j=0; j < (int)training_structures[ i ]->descriptors.size() ; j++)
+	//           for (int k=0; k < (int)training_structures[ i ]->descriptors[ j ].atom_indices.size(); k++)
+	//               cumulative_training_type_count[ ikernel ][ i+1 ].push_back( cumulative_training_type_count[ ikernel ][ i ][ k ] + (int)training_structures[ i ]->descriptors[ j ].atom_indices[ k ].size() );
 }
 
 
