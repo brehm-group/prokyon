@@ -67,6 +67,7 @@ The first three arguments are required, all the others are optional and have rea
 
   -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)
   -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)
+  -cur_buffer <integer>   Size of sparse environments buffer to be filled before CUR is attempted (default: 100)
   -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments (default: 1.0E-08)
 ```
 
