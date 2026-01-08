@@ -939,6 +939,7 @@ void CMLModel::Initialize() {
 	);
 
 	m_pSGPModel->n_low = m_n_low;
+	m_pSGPModel->CUR_buffer_threshold = m_cur_buffer;
 	m_pSGPModel->leverage_score = m_leverage_score;
 
 	m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally

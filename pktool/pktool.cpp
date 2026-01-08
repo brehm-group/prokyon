@@ -168,6 +168,7 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "  -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)\n" );
 	pkprintf( "  -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)\n" );
+	pkprintf( "  -cur_buffer <integer>   Size sparse environments buffer to be filled before CUR is attempted (default: 100)\n" );
 	pkprintf( "  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments (default: 1.0E-08)\n" );
 
 	pkprintf( "\n" );
@@ -201,6 +202,7 @@ int main( int argc, char *argv[] ) {
 	double otf_thresh1 = 0.01, otf_thresh2 = 0.002;
 	bool cur = true;
 	int n_low = 200;
+	int cur_buffer = 100;
 	double leverage_score = 1.0e-08;
 	std::string restart;
 	std::string postrj, frctrj;
@@ -608,6 +610,20 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 		
+		if (strcmp( argv[z], "-cur_buffer" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			cur_buffer = atoi( argv[z+1] );
+			if (cur_buffer <= 0) {
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+		
 		if (strcmp( argv[z], "-leverage_score" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
@@ -895,6 +911,7 @@ int main( int argc, char *argv[] ) {
 	if (cur) {
 		pkprintf( PK_COL_GREEN, "ON\n" );
 		pkprintf( "  CUR N_low:              %d\n", n_low );
+		pkprintf( "  CUR Buffer:             %d\n", cur_buffer );
 		pkprintf( "  CUR Leverage score:     %E\n", leverage_score );
 	} else {
 		pkprintf( PK_COL_RED, "OFF\n" );
@@ -979,6 +996,7 @@ int main( int argc, char *argv[] ) {
 
 	ml->m_CUR = cur;
 	ml->m_n_low = n_low;
+	ml->m_cur_buffer = cur_buffer;
 	ml->m_leverage_score = leverage_score;
 
 	if ((kernellist.size() != 0) || (descriptorlist.size() != 0)) {

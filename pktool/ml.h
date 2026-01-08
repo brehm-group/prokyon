@@ -221,6 +221,7 @@ public:
 	double m_fMaxCutoff;
 
 	int m_n_low;
+   int m_cur_buffer;
 	double m_leverage_score;
 
 	std::vector<Descriptor*> m_oaDescriptors;

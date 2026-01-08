@@ -21,6 +21,8 @@ public:
 	std::vector<CPKMatrixD> Kuf_e_noise_Kfu, Kuf_f_noise_Kfu, Kuf_s_noise_Kfu;
 	CPKMatrixD KnK_e, KnK_f, KnK_s;
 	int n_kernels;
+   std::vector<std::vector <int>> CUR_buffer; //[kernel][type]
+   int CUR_buffer_threshold = 100;
 	double Kuu_jitter;
 	bool new_restart;
 
