@@ -1514,7 +1514,7 @@ int main( int argc, char *argv[] ) {
 
 			t = PKGetTime();
 			 
-			if (z > 0)
+			if (z > 0 || restart.length() == 0 )
 				ml->AddTrainingStructure( training[ z ], 0, otf_thresh2 );
 			else
 				ml->AddTrainingStructure( training[ z ], 0, 0 );
