@@ -2385,6 +2385,10 @@ void SparseGP::cur_Kuu ( const int max_n, const double cutoff ) {
 			Kuf_kernels[ ikernel ] = PK_MatRemRows ( Kuf_kernels[ ikernel ], i_keep );
 
 			remove_sparse_envs ( id_discard, ikernel );
+
+			// reset CUR_buffer
+			std::fill ( CUR_buffer[ ikernel ].begin(), CUR_buffer[ ikernel ].end(), 0 );
+			
 			}
 		else {
 			pkprintf ( "CUR: number of discarded environments per species for Kernel %d: ", ikernel );
@@ -2396,10 +2400,6 @@ void SparseGP::cur_Kuu ( const int max_n, const double cutoff ) {
 
 	stack_Kuu();
 	stack_Kuf();
-
-	// reset CUR_buffer
-	for ( int i=0; i < ( int ) CUR_buffer.size(); i++ )
-		std::fill ( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 	}
 
 
