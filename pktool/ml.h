@@ -202,7 +202,7 @@ public:
 
 	void WriteNewRestart();
 
-	void ReadRestartFile( const char *fname );
+	//void ReadRestartFile( const char *fname );
 
 	void ReadRestartFile2( const char *fname );
 
