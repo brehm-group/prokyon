@@ -2374,6 +2374,12 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 
 			remove_sparse_envs( id_discard, ikernel );
 		}
+		else {
+			pkprintf( "CUR: number of discarded environments per species for Kernel %d: ", ikernel );
+			for (int i=0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)
+				pkprintf( "  0" );
+			pkprintf( "\n" );
+		}
 	}
 
 	stack_Kuu();
