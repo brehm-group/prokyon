@@ -212,7 +212,8 @@ public:
 
 	void Scan_Hyperparameters( CSnapshot *snap );
 
-	void Optimize_Hyperparameters( int nsteps=100, double thresh=1.0e-3 );
+	void Optimize_Hyperparameters( int nsteps, double thresh, double trust_radius,
+		const std::vector<double> *lower_bounds=NULL, const std::vector<double> *upper_bounds=NULL );
 
 
 	SparseGP *m_pSGPModel;

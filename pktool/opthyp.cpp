@@ -52,6 +52,7 @@ const char *GetSourceVersion_opthyp() {
 
 #include "ml.h"
 #include "../flare/sparse_gp.h"
+#include <vector>
 
 
 
@@ -218,7 +219,8 @@ void CMLModel::Optimize_Hyperparameters() {
 
 
 
-void CMLModel::Optimize_Hyperparameters( int nsteps, double thresh ) {
+void CMLModel::Optimize_Hyperparameters( int nsteps, double thresh, double trust_radius,
+		const std::vector<double> *lower_bounds, const std::vector<double> *upper_bounds ) {
 
 	double f;
 	long int m, n;
@@ -249,12 +251,17 @@ void CMLModel::Optimize_Hyperparameters( int nsteps, double thresh ) {
 	std::vector<std::string> salabels;
 	char buf[256];
 
+	std::vector<double> local_lower_bounds, local_upper_bounds;
+
+	int ntry;
+
 
 
 	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Optimization >>>>>>\n\n" );
 
 	//m = m_iHistory;
 	m = 5;
+	ntry = 0;
 
 	pkprintf( "    nsteps  = %d\n", nsteps );
 	pkprintf( "    thresh  = %f\n", thresh );
@@ -314,6 +321,45 @@ void CMLModel::Optimize_Hyperparameters( int nsteps, double thresh ) {
 	}
 
 
+	if (lower_bounds != NULL) { // User specified hard limits
+		if ((int)lower_bounds->size() != n) {
+			pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: The supplied lower_bounds array has the wrong size (" PK_PF_ST " != %d).\n\n",
+				lower_bounds->size(), n );
+			PKABORT;
+		}
+		local_lower_bounds.assign( lower_bounds->begin(), lower_bounds->end() );
+	} else { // Default hard limits
+		local_lower_bounds = std::vector<double>( n, 0.0 );
+		local_lower_bounds[ 0 ] = 0.01; // Lower Limit Kernel Sigma
+		if (m_bEnergy)
+			local_lower_bounds[ local_lower_bounds.size()-2 ] = 0.01; // Lower Limit Energy Noise
+		local_lower_bounds[ local_lower_bounds.size()-1 ] = 0.01; // Lower Limit Force Noise
+	}
+
+
+	if (upper_bounds != NULL) {// User specified hard limits 
+		if ((int)upper_bounds->size() != n) {
+			pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: The supplied upper_bounds array has the wrong size (" PK_PF_ST " != %d).\n\n",
+				upper_bounds->size(), n );
+			PKABORT;
+		}
+		local_upper_bounds.assign( upper_bounds->begin(), upper_bounds->end() );
+	} else { // Default hard limits
+		local_upper_bounds = std::vector<double>( n, 0.0 );
+		local_upper_bounds[ 0 ] = 5.0; // Upper Limit Kernel Sigma
+		if (m_bEnergy)
+			local_upper_bounds[ local_upper_bounds.size()-2 ] = 1000.0; // Upper Limit Energy Noise
+		local_upper_bounds[ local_upper_bounds.size()-1 ] = 1000.0; // Upper Limit Force Noise
+	}
+
+	for (z=0;z<n;z++) {
+		if (local_lower_bounds[ z ] >= local_upper_bounds[ z ]) {
+			pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: Hyperparameter %d lower bound %f >= upper bound %f.\n\n",
+				z+1, local_lower_bounds[ z ], local_upper_bounds[ z ] );
+			PKABORT;
+		}
+	}
+
 
 	m_pSGPModel->precompute_KnK();
 
@@ -349,6 +395,8 @@ void CMLModel::Optimize_Hyperparameters( int nsteps, double thresh ) {
 	pgtol = 0.0;
 
 
+_retry:
+
 	for (z=0;z<n;z++) {
 
 		x[ z ] = local_hyps[ hypidx[ z ] ];
@@ -356,8 +404,8 @@ void CMLModel::Optimize_Hyperparameters( int nsteps, double thresh ) {
 		// Bounds:  0 - unbounded,  1 - only lower bound,  2 - lower and upper bound,  3 - only upper bound
 
 		nbd[ z ] = 2;
-		l[ z ]   = 0.01;
-		u[ z ]   = 1.0e3;
+		//l[ z ]   = 0.01;  // Set below
+		//u[ z ]   = 1.0e3;
 	}
 
 	pkprintf( "\n\n" );
@@ -381,6 +429,18 @@ void CMLModel::Optimize_Hyperparameters( int nsteps, double thresh ) {
 
 	/*        ------- the beginning of the loop ---------- */
 _next:
+
+
+	// Handle trust radius and hard parameter limits
+	for (z=0;z<n;z++) {
+		l[ z ] = x[ z ] - trust_radius;
+		u[ z ] = x[ z ] + trust_radius;
+		if (local_lower_bounds[ z ] > l[ z ])
+			l[ z ] = local_lower_bounds[ z ];
+		if (local_upper_bounds[ z ] < u[ z ])
+			u[ z ] = local_upper_bounds[ z ];
+	}
+
 
 	/*     This is the call to the L-BFGS-B code. */
 	setulb( &n, &m, x, l, u, nbd, &f, g, &factr, &pgtol, wa, iwa, task,
@@ -460,12 +520,22 @@ _next:
 
 	if (*task == ABNORMAL) {
 		pkprintf( PK_COL_PINK, "\n\nWarning: The line search failed (curvature along search direction is zero).\n" );
+		if (ntry < 5) {
+			ntry++;
+			pkprintf( "\nRestarting the optimization (try %d/5)...\n\n", ntry );
+			goto _retry;
+		}
 		pkprintf( PK_COL_PINK, "The minimization did not converge.\n\n" );
 		fin = true;
 	}
 
 	if (*task == CONV_F) {
 		pkprintf( PK_COL_PINK, "\n\nWarning: The change in likelihood became too small.\n" );
+		if (ntry < 5) {
+			ntry++;
+			pkprintf( "\nRestarting the optimization (try %d/5)...\n\n", ntry );
+			goto _retry;
+		}
 		pkprintf( PK_COL_PINK, "The minimization did not converge.\n\n" );
 		fin = true;
 	}

@@ -1079,7 +1079,7 @@ int main( int argc, char *argv[] ) {
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
 
 
-			//ml->Optimize_Hyperparameters();
+			//ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, 0.1 /*trust_radius*/ );
 
 			t_train += GetRelTime();
 			n_train += 1.0;
@@ -1441,7 +1441,7 @@ int main( int argc, char *argv[] ) {
 
 				pkprintf( "\nPerforming hyperparameter optimization...\n\n" );
 
-				ml->Optimize_Hyperparameters();
+				ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, 0.1 /*trust_radius*/ );
 
 				pkprintf( "\n\n" );
 
@@ -1565,7 +1565,7 @@ int main( int argc, char *argv[] ) {
 
 		pkprintf( "\nPerforming hyperparameter optimization...\n\n" );
 
-		ml->Optimize_Hyperparameters( 25, 10.0 );
+		ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, 0.1 /*trust_radius*/ );
 
 
 		std::vector<CSnapshot*> tval;
