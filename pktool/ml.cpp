@@ -1696,7 +1696,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
 
 	// No CUR from restart file
-	m_CUR = false;
+	// m_CUR = false;
 
 	FILE *a;
 	char buf[1024], *p, *q;
@@ -1787,7 +1787,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 			WriteStructureToRestart( snap );
 	}
 
-	pkprintf( "    Read " PK_PF_ST " snapshots, took %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
+	pkprintf( "    Read " PK_PF_ST " frames in %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
 
 	fclose( a );
 
@@ -1972,7 +1972,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 	//pkprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
 	//pkprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
-	pkprintf( "    Restarted the following environments:\n" );
+	pkprintf( "    The total number of restarted environments:\n" );
 
 	for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++) {
 		std::vector<int> iaenvs_kernel;// = iaenvs[ikernel];
@@ -1982,12 +1982,12 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 		for (z2=0;z2<m_pSystem->m_iNSpecies;z2++) {
 			if (z2 != 0)
 				pkprintf ( " , " );
-			pkprintf( "%s %d", m_pSystem->m_saTypes[ z2 ].c_str(), iaenvs_kernel[ z2 ] );
+			pkprintf( "%s %4d", m_pSystem->m_saTypes[ z2 ].c_str(), iaenvs_kernel[ z2 ] );
 		}
 		pkprintf( "\n" );
 	}
  
-	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
+	pkprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	/*************************************************************************/
 
@@ -2000,15 +2000,15 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 	else
 		m_pSGPModel->update_matrices_QR();
 
-	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
+	pkprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	/*************************************************************************/
 
-	pkprintf( "The total restart took %.3f seconds.\n", PKGetTime()-t0 );
+	pkprintf( "The total restart time: %.3f seconds.\n", PKGetTime()-t0 );
 
 	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
 
-	m_CUR = true;
+	// m_CUR = true;
 
 	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
 }

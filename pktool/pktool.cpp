@@ -168,8 +168,8 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "  -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)\n" );
 	pkprintf( "  -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)\n" );
-	pkprintf( "  -cur_buffer <integer>   Size sparse environments buffer to be filled before CUR is attempted (default: 100)\n" );
-	pkprintf( "  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments (default: 1.0E-08)\n" );
+	pkprintf( "  -cur_buffer <integer>   Minimum number of newly collected sparse environments before performing CUR sparsification (default: 100)\n" );
+	pkprintf( "  -leverage_score <real>  Leverage score cutoff for removing sparse environments with CUR (default: 1.0E-08)\n" );
 
 	pkprintf( "\n" );
 }
@@ -1073,7 +1073,7 @@ int main( int argc, char *argv[] ) {
 
 			GetRelTime();
 
-			if (z < stage2 && restart.length() == 0)
+			if (z < stage2)
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], 0, 0.0 );
 			else
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
@@ -1352,7 +1352,7 @@ int main( int argc, char *argv[] ) {
 
 				t = PKGetTime();
 
-				if (added > 0 && restart.length() == 0)
+				if ((added > 0) || (restart.length() != 0))
 					ml->AddTrainingStructure( training[ z ], 0, otf_thresh2 );
 				else
 					ml->AddTrainingStructure( training[ z ], 0, 0 );
@@ -1514,7 +1514,7 @@ int main( int argc, char *argv[] ) {
 
 			t = PKGetTime();
 			 
-			if (z > 0 || restart.length() == 0 )
+			if ((z > 0) || (restart.length() != 0))
 				ml->AddTrainingStructure( training[ z ], 0, otf_thresh2 );
 			else
 				ml->AddTrainingStructure( training[ z ], 0, 0 );

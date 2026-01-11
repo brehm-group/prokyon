@@ -191,14 +191,14 @@ void CMLModel::Optimize_Hyperparameters() {
 	data.hypidx = &hypidx;
 
 
-    lm_control_struct control = lm_control_double;
-    lm_status_struct  status;
-    control.verbosity  = 31;
+	lm_control_struct control = lm_control_double;
+	lm_status_struct  status;
+	control.verbosity  = 31;
 
-    lmmin( n, p, 1, NULL, &data, evaluate_lm, &control, &status );
+	lmmin( n, p, 1, NULL, &data, evaluate_lm, &control, &status );
 
-    pkprintf( "\n" );
-    pkprintf( "lmmin status after %d function evaluations:\n  %s\n", status.nfev, lm_infmsg[status.outcome] );
+	pkprintf( "\n" );
+	pkprintf( "lmmin status after %d function evaluations:\n  %s\n", status.nfev, lm_infmsg[status.outcome] );
 
 
 	delete[] p;
@@ -386,11 +386,11 @@ void CMLModel::Optimize_Hyperparameters( int nsteps, double thresh, double trust
 
 
 
-	/*     We suppress the default output. */
+	// We suppress the default output.
 	iprint = -1;
 
-	/*     We suppress both code-supplied stopping tests because the */
-	/*        user is providing his own stopping criteria. */
+	// We suppress both code-supplied stopping tests because the
+	// user is providing his own stopping criteria.
 	factr = 0.0;
 	pgtol = 0.0;
 
@@ -427,7 +427,7 @@ _retry:
 	fin = false;
 	steps = 0;
 
-	/*        ------- the beginning of the loop ---------- */
+	// ------- The beginning of the loop ----------
 _next:
 
 
@@ -442,16 +442,16 @@ _next:
 	}
 
 
-	/*     This is the call to the L-BFGS-B code. */
+	// This is the call to the L-BFGS-B code.
 	setulb( &n, &m, x, l, u, nbd, &f, g, &factr, &pgtol, wa, iwa, task,
 		&iprint, csave, lsave, isave, dsave, -1.0 /*m_fMaxStepLen / m_fTotScale*/ );
 
 
 	if ( IS_FG(*task) ) {
 
-		/*        the minimization routine has returned to request the */
-		/*        function f and gradient g values at the current x. */
-		/*        Compute function value f for the sample problem. */
+		// The minimization routine has returned to request the
+		// function f and gradient g values at the current x.
+		// Compute function value f for the sample problem.
 
 		steps++;
 
@@ -496,9 +496,9 @@ _next:
 
 	if (*task == NEW_X) {
 
-		/*        the minimization routine has returned with a new iterate. */
-		/*        At this point have the opportunity of stopping the iteration */
-		/*        or observing the values of certain parameters */
+		// The minimization routine has returned with a new iterate.
+		// At this point have the opportunity of stopping the iteration
+		// or observing the values of certain parameters.
 
 		if (isave[33] >= nsteps) {
 			pkprintf( PK_COL_PINK, "\n\nWarning: The minimization reached the maximum number of steps but did not converge.\n\n" );
@@ -545,8 +545,8 @@ _next:
 		pkprintf( PK_COL_PINK, "L-BFGS return code: %ld\n\n", *task );
 	}
 
-	/*           ---------- the end of the loop ------------- */
-	/*     If task is neither FG nor NEW_X we terminate execution. */
+	// ---------- The end of the loop -------------
+	// If task is neither FG nor NEW_X we terminate execution.
 
 
 	delete[] l;

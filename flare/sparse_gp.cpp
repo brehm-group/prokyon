@@ -282,15 +282,18 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 	}
 
 	// check CUR buffer size
-	int CUR_buffer_count = 0;
-	for (int i = 0; i < (int)CUR_buffer.size(); i++)
-		CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
+	if (cur) {
+		int CUR_buffer_count = 0;
+		for (int i = 0; i < CUR_buffer.size(); i++)
+			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 
-	if (CUR_buffer_count < CUR_buffer_threshold) {
-		cur = false;
-		pkprintf( "Buffer size too small, skipping CUR.\n" );
-	} else
-		pkprintf( "Buffer is full, calling CUR.\n" );
+		if (CUR_buffer_count < CUR_buffer_threshold) {
+			cur = false;
+			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
+		} else {
+			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
+		}
+	}
 
 	// CUR sparsification
 	if (cur)
@@ -457,18 +460,17 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 	// }
 
 
-	//check CUR buffer size
+	// check CUR buffer size
 	if (cur) {
 		int CUR_buffer_count = 0;
-		for (int i = 0; i < CUR_buffer.size(); i++) {
+		for (int i = 0; i < CUR_buffer.size(); i++)
 			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-		}
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
 			cur = false;
-			pkprintf( "Buffer size too small, skipping CUR.\n" );
+			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
 		} else {
-			pkprintf( "Buffer is full, calling CUR\n" );
+			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
 		}
 	}
 
@@ -574,22 +576,16 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 	}
 
 	// check CUR buffer size
-	int CUR_buffer_count = 0;
-	for (int i = 0; i < (int)CUR_buffer.size(); i++)
-		CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-
-	//check CUR buffer size
 	if (cur) {
 		int CUR_buffer_count = 0;
-		for (int i = 0; i < CUR_buffer.size(); i++) {
+		for (int i = 0; i < CUR_buffer.size(); i++)
 			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-		}
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
 			cur = false;
-			pkprintf( "Buffer size too small, skipping CUR.\n" );
+			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
 		} else {
-			pkprintf( "Buffer is full, calling CUR\n" );
+			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
 		}
 	}
 
@@ -2368,7 +2364,7 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 			std::fill( CUR_buffer[ ikernel ].begin(), CUR_buffer[ ikernel ].end(), 0 );
 
 		} else {
-			pkprintf( "CUR: number of discarded environments per species for Kernel %d: ", ikernel );
+			pkprintf( "CUR: number of discarded environments per species for kernel %d: ", ikernel );
 			for (int i = 0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)
 				pkprintf( "  0" );
 			pkprintf( "\n" );
@@ -2440,7 +2436,7 @@ void SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const int
 	for (int i = 0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)
 		sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
-	pkprintf( "CUR: number of discarded environments per species for Kernel %d: ", ikernel );
+	pkprintf( "CUR: number of discarded environments per species for kernel %d: ", ikernel );
 	//pkprintf( "CUR: New cluster counts Kernel %d: ", ikernel );
 	//pkprintf( "CUR: New cluster counts Kernel %s: ", (training_structures[ 0 ])->descriptor_calculators[ ikernel ]->descriptor_name.c_str());
 	for (int i = 0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)

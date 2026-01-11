@@ -36,7 +36,7 @@ The first three arguments are required, all the others are optional and have rea
   -opthyp <integer>       Optimize hyperparameters after n DFT steps (default: 0 = off)
   -shuffle <integer>      Randomly shuffle the input frames (1 or 0, default: 0 = no)
   -energy <integer>       Train and predict also total energy (1 or 0, default: 1 = yes)
-  -mode <integer>         Operating mode (1=old, 2=testotf, 3=rehearsal; default is 1)
+  -mode <integer>         Operating mode (1=old, 2=testotf, 3=rehearsal, 4=testunc; default is 1)
   -restart <string>       Reads the specified restart file for already learned environments
   -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)
   -noise_f <real>         Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)
@@ -67,7 +67,7 @@ The first three arguments are required, all the others are optional and have rea
 
   -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)
   -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)
-  -cur_buffer <integer>   Size of sparse environments buffer to be filled before CUR is attempted (default: 100)
-  -leverage_score <real>  Cutoff CUR leverage score for removing sparse environments (default: 1.0E-08)
+  -cur_buffer <integer>   Minimum number of newly collected sparse environments before performing CUR sparsification (default: 100)
+  -leverage_score <real>  Leverage score cutoff for removing sparse environments with CUR (default: 1.0E-08)
 ```
 
