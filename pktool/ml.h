@@ -215,6 +215,12 @@ public:
 	void Optimize_Hyperparameters( int nsteps, double thresh, double trust_radius,
 		const std::vector<double> *lower_bounds=NULL, const std::vector<double> *upper_bounds=NULL );
 
+	void Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double trust_radius,
+		const std::vector<double> *lower_bounds=NULL, const std::vector<double> *upper_bounds=NULL );
+
+	void Optimize_Hyperparameters_CG( int nsteps, double thresh, double trust_radius,
+		const std::vector<double> *lower_bounds=NULL, const std::vector<double> *upper_bounds=NULL );
+
 
 	SparseGP *m_pSGPModel;
 	CSystem *m_pSystem;
