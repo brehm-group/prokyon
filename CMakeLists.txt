@@ -17,6 +17,7 @@ include_directories(${CMAKE_SOURCE_DIR}/flare/kernels)
 include_directories(${CMAKE_SOURCE_DIR}/flare/descriptors)
 include_directories(${CMAKE_SOURCE_DIR}/contrib/Eigen)
 include_directories(${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c)
+include_directories(${CMAKE_SOURCE_DIR}/contrib/cg)
 
 #include_directories(${CMAKE_SOURCE_DIR}/contrib/flare_lammps)
 
@@ -27,7 +28,7 @@ find_package(LAPACKE REQUIRED)
 
 add_definitions( "-g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -O3 -fsigned-char" )
 
-file(GLOB_RECURSE sources flare/*.cpp contrib/l-bfgs-b-c/*.cpp pktool/*.cpp)
+file(GLOB_RECURSE sources flare/*.cpp contrib/l-bfgs-b-c/*.cpp contrib/cg/*.cpp pktool/*.cpp)
 list(FILTER sources EXCLUDE REGEX ".*notused.*")
 
 ADD_EXECUTABLE(prokyon pktool/pktool.cpp pk_engine.cpp pk_linalg_eigen.cpp pk_math.cpp pk_memlog.cpp pk_misc.cpp pk_model.cpp pk_model_flare.cpp pk_random.cpp pk_timing.cpp pk_tools.cpp ${sources})
