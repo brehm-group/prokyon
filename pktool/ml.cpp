@@ -1696,7 +1696,10 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
 
 	// No CUR from restart file
-	// m_CUR = false;
+	const bool CUR_requested = m_CUR;
+	if (m_CUR)
+		m_CUR = false;
+	
 
 	FILE *a;
 	char buf[1024], *p, *q;
@@ -2008,7 +2011,8 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 
 	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
 
-	// m_CUR = true;
+	if (CUR_requested)
+		m_CUR = true;
 
 	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
 }
