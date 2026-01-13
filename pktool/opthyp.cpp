@@ -435,9 +435,10 @@ _retry:
 
 		// Bounds:  0 - unbounded,  1 - only lower bound,  2 - lower and upper bound,  3 - only upper bound
 
-		nbd[ z ] = 2;
-		//l[ z ]   = 0.01;  // Set below
-		//u[ z ]   = 1.0e3;
+		// Currently no bounds (trust radius disabled)...
+		nbd[ z ] = 0;
+		l[ z ]   = 0.0;
+		u[ z ]   = 0.0;
 	}
 
 	LocalHyps_To_Opt( local_hyps, x, hypidx );
@@ -465,15 +466,17 @@ _retry:
 _next:
 
 
-	// Handle trust radius and hard parameter limits
+	// Disable trust radius for now, as it is not working as expected
+
+/*	// Handle trust radius and hard parameter limits
 	for (z=0;z<n;z++) {
 		l[ z ] = x[ z ] - trust_radius;
 		u[ z ] = x[ z ] + trust_radius;
-/*		if (local_lower_bounds[ z ] > l[ z ])
+		if (local_lower_bounds[ z ] > l[ z ])
 			l[ z ] = local_lower_bounds[ z ];
 		if (local_upper_bounds[ z ] < u[ z ])
-			u[ z ] = local_upper_bounds[ z ];*/
-	}
+			u[ z ] = local_upper_bounds[ z ];
+	}*/
 
 
 	// This is the call to the L-BFGS-B code.
@@ -502,7 +505,10 @@ _next:
 
 		tf = 0;
 		for (z=0;z<n;z++) {
-			g[ z ] = -m_pSGPModel->likelihood_gradient( hypidx[ z ] );
+			//g[ z ] = -m_pSGPModel->likelihood_gradient( hypidx[ z ] );
+			// Apply the chain rule to the gradient if using coordinate transformation
+			g[ z ] = -local_hyps[ hypidx[ z ] ] * m_pSGPModel->likelihood_gradient( hypidx[ z ] );
+			//pkprintf( "@ %d:%f\n", z+1, g[z] );
 			tf += SQR( g [ z ] );
 		}
 		tf = sqrt( tf );
