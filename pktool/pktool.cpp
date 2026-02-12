@@ -1588,16 +1588,22 @@ int main( int argc, char *argv[] ) {
 		#endif
 
 		double tmae, trmse, tmax;
+		std::vector<double> atom_errors;
 
 		FILE *corr;
+		FILE *corr_atom;
 
 		corr = fopen( "corr.csv", "wb" );
+		corr_atom = fopen( "corr-atom.csv", "wb" );
 
 		fprintf( corr, "Frame;  MAE(Err);  RMSE(Err);  MAX(Err);  MAE(Spill);  RMSE(Spill);  MAX(Spill);  MAE(SOR);  RMSE(SOR);  MAX(SOR)" );
+		fprintf( corr_atom, "Atom;  Error;  Local;  SOR" );
 		#ifndef PK_FLARE_LOWMEM
 			fprintf( corr, ";  MAE(DTC);  RMSE(DTC);  MAX(DTC)" );
+			fprintf( corr_atom, ";  DTC" );
 		#endif
 		fprintf( corr, "\n" );
+		fprintf( corr_atom, "\n" );
 
 		pkprintf( "    Frame    -------  Real Error  -------    -----  Spilling Factor  ----    ----------  SOR  -----------" );
 		#ifndef PK_FLARE_LOWMEM
@@ -1625,6 +1631,7 @@ int main( int argc, char *argv[] ) {
 			#endif
 
 			tval[ z2 ]->CalcForceDeviation( tmae, trmse, tmax );
+			tval[ z2 ]->CalcAtomForceDeviation( atom_errors );
 
 			pkprintf( "    %5d", z2+1 );
 			fprintf( corr, "%d", z2+1 );
@@ -1684,6 +1691,16 @@ int main( int argc, char *argv[] ) {
 
 			#endif
 
+			// Write per-atom prediction error and uncertainties
+			for (z3=0;z3<sys->m_iNOA;z3++) {
+				fprintf( corr_atom, "%d; %.10f", (int)z3+1, atom_errors[ z3 ] );
+				fprintf( corr_atom, "; %.10f", tval[ z2 ]->m_faLoc[ z3 ] );
+				fprintf( corr_atom, "; %.10f", tval[ z2 ]->m_faSOR[ z3 ] );
+				#ifndef PK_FLARE_LOWMEM
+					fprintf( corr_atom, "; %.10f", tval[ z2 ]->m_faDTC[ z3 ] );
+				#endif
+				fprintf( corr_atom, "\n" );
+			}
 
 			pkprintf( "\n" );
 			fprintf( corr, "\n" );
@@ -1693,6 +1710,7 @@ int main( int argc, char *argv[] ) {
 		}
 
 		fclose( corr );
+		fclose( corr_atom );
 
 
 	/**************************************************************************************************************************/

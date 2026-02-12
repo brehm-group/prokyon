@@ -234,6 +234,33 @@ void CSnapshot::CalcForceDeviation( double & mae, double & rmse, double & max ) 
 
 
 
+void CSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) {
+
+	int i, k;
+	double tf;
+
+	// Vector to store per-atom error values
+	atomic.resize(m_pSystem->m_iNOA*3);
+
+	// Loop over each atom
+	for (i=0;i<m_pSystem->m_iNOA;i++) {
+
+		double sq_error_sum = 0;
+
+		// Loop over components x, y, z
+		for (k=0;k<3;k++) {
+			tf = m_vaMLForces[ i ][ k ] - m_vaDFTForces[ i ][ k ];
+			sq_error_sum += tf * tf;
+		}
+
+		// Calculate RMSE over the 3 force components
+		atomic[ i ] = sqrt( sq_error_sum / 3.0 );
+	}
+
+}
+
+
+
 void CSnapshot::WritePDB( const char *s ) {
 
 	// Based on the file format description found on
@@ -1697,9 +1724,8 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 
 	// No CUR from restart file
 	const bool CUR_requested = m_CUR;
-	if (m_CUR)
+	if (CUR_requested)
 		m_CUR = false;
-	
 
 	FILE *a;
 	char buf[1024], *p, *q;
@@ -1989,7 +2015,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 		}
 		pkprintf( "\n" );
 	}
- 
+
 	pkprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	/*************************************************************************/

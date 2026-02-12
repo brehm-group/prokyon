@@ -58,6 +58,8 @@ public:
 
 	void CalcForceDeviation( double & mae, double & rmse, double & max );
 
+	void CalcAtomForceDeviation( std::vector<double> & atomic );
+
 	void WritePDB( const char *s );
 
 	void FreeData();
