@@ -240,7 +240,7 @@ void CSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) {
 	double tf;
 
 	// Vector to store per-atom error values
-	atomic.resize(m_pSystem->m_iNOA*3);
+	atomic.resize(m_pSystem->m_iNOA);
 
 	// Loop over each atom
 	for (i=0;i<m_pSystem->m_iNOA;i++) {
