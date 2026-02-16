@@ -11,7 +11,8 @@
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
-######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
@@ -51,8 +52,15 @@ const char *GetSourceVersion_pk_timing() {
 
 std::vector<CPKTimerSlot*> g_oaPKTimerSlots;
 
+#ifdef PK_OPT_RS
+	std::vector<CPKTimerSlot*> g_oaPKCPUTimerSlots;
+#endif
+
 #ifdef PK_TIMING_SELF_TIME
 	std::vector<CPKTimerSlot*> g_oaPKTimerSlotStack;
+	#ifdef PK_OPT_RS
+		std::vector<CPKTimerSlot*> g_oaPKCPUTimerSlotStack;
+	#endif
 #endif
 
 
@@ -218,7 +226,11 @@ void PK_Timer_Report() {
 		pkprintf( "|" );
 		pkprintf( col, "%9d", g_oaPKTimerSlots[z]->m_iCounter );
 		pkprintf( " |" );
-		pkprintf( "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fTime/ttot*100.0 );
+		#ifdef PK_OPT_RS
+			pkprintf( "%14.7f =%5.1f", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fCPUTime/g_oaPKTimerSlots[z]->m_fTime );
+		#else
+			pkprintf( "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fTime/ttot*100.0 );
+		#endif
 
 		#ifdef PK_TIMING_SELF_TIME
 			pkprintf( " |" );
@@ -229,12 +241,20 @@ void PK_Timer_Report() {
 				pkprintf( " |" );
 				pkprintf( col, "%13s", "" );
 			} else {
-				pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 );
-				pkprintf( " |" );
-				if (g_oaPKTimerSlots[z]->m_iCounter > 1)
-					pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
-				else
-					pkprintf( col, "%13s", "" );
+				#ifdef PK_OPT_RS
+					double c = g_oaPKTimerSlots[z]->m_fSelfCPUTime/g_oaPKTimerSlots[z]->m_fSelfTime;
+					if (c > 10000000)
+						pkprintf( col, "%14.7f =%5.1f", g_oaPKTimerSlots[z]->m_fSelfTime, c*0 );
+					else
+						pkprintf( col, "%14.7f =%5.1f", g_oaPKTimerSlots[z]->m_fSelfTime, c );
+				#else
+					pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 );
+					pkprintf( " |" );
+					if (g_oaPKTimerSlots[z]->m_iCounter > 1)
+						pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
+					else
+						pkprintf( col, "%13s", "" );
+				#endif
 				pkprintf( " |" );
 				if (g_oaPKTimerSlots[z]->m_iCounter > 1)
 					pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMax );

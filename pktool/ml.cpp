@@ -11,7 +11,8 @@
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
-######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
@@ -256,7 +257,6 @@ void CSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) {
 		// Calculate RMSE over the 3 force components
 		atomic[ i ] = sqrt( sq_error_sum / 3.0 );
 	}
-
 }
 
 
@@ -995,6 +995,10 @@ CMLModel::~CMLModel() {
 
 void CMLModel::WriteStructureToRestart ( const CSnapshot *snap, const bool new_restart  ) {
 
+	#ifdef PK_OPT_RS
+		return;
+	#endif
+
 	PK_TIMER_START_1( FLARE_ML_WriteRestartData );
 
 	FILE *a;
@@ -1506,216 +1510,216 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 
 
 
-// void CMLModel::ReadRestartFile( const char *fname ) {
-// 
-// 	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
-// 
-// 	FILE *a;
-// 	char buf[1024], *p, *q;
-// 	CSnapshot *snap;
-// 	std::vector<CSnapshot*> snaparr;
-// 	double t0, t1, t2;
-// 	int z, z2;
-// 	bool copy_restart_data;
-// 
-// 
-// 	t0 = PKGetTime();
-// 
-// 	pkprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
-// 
-// 	if (strcmp_nocase( fname, "prokyon.restart" ) == 0) {
-// 		pkprintf( "Input and output restart file name is identical, will append this file...\n\n" );
-// 		copy_restart_data = false;
-// 	} else {
-// 		pkprintf( "Copying restart data to new restart file...\n\n" );
-// 		copy_restart_data = true;
-// 	}
-// 
-// 	a = fopen( fname, "rb" );
-// 
-// 	if (a == NULL) {
-// 		pkprintf_err( "\nCMLModel::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n", fname );
-// 		PKABORT;
-// 	}
-// 
-// 	/*************************************************************************/
-// 
-// 	pkprintf( "(a) Reading...\n" );
-// 
-// 	t1 = PKGetTime();
-// 
-// 	while (true) {
-// 
-// 		snap = new CSnapshot( m_pSystem );
-// 
-// 		if (!snap->ReadXYZ( a, false, true ))
-// 			break;
-// 
-// 		snaparr.push_back( snap );
-// 
-// 		strcpy( buf, snap->m_sComment.c_str() );
-// 		p = strstr( buf, "energy=" );
-// 		if (p != NULL) {
-// 			p += 7;
-// 			while ((*p == ' ') || (*p == '\t'))
-// 				p++;
-// 			q = p;
-// 			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
-// 				q++;
-// 			*q = 0;
-// 			if (IsValidFloat( p )) {
-// 				snap->m_fDFTEnergy_Original = atof( p );
-// 				if (m_pSystem->m_fDFTEnergyOffset == 0) {
-// 					m_pSystem->m_fDFTEnergyOffset = snap->m_fDFTEnergy_Original * ENER_HARTREE2KJMOL + 70.0*m_pSystem->m_iNOA;
-// 					pkprintf( "    Set DFT energy offset to %f\n", m_pSystem->m_fDFTEnergyOffset );
-// 					snap->m_fDFTEnergy = -70.0*m_pSystem->m_iNOA;
-// 				} else
-// 					snap->m_fDFTEnergy = (snap->m_fDFTEnergy_Original * ENER_HARTREE2KJMOL) - m_pSystem->m_fDFTEnergyOffset;
-// 				snap->m_bHaveEnergy = true;
-// 			} else
-// 				pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
-// 		} else
-// 			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
-// 
-// 		strcpy( buf, snap->m_sComment.c_str() );
-// 		p = strstr( buf, "Frame =" );
-// 		if (p != NULL) {
-// 			p += 7;
-// 			while ((*p == ' ') || (*p == '\t'))
-// 				p++;
-// 			q = p;
-// 			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
-// 				q++;
-// 			*q = 0;
-// 			if (IsValidInteger( p ))
-// 				snap->m_iID = atoi( p ) - 1;
-// 			else
-// 				pkprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", p );
-// 		} else
-// 			snap->m_iID = -1;
-// 
-// 		if (copy_restart_data)
-// 			WriteStructureToRestart( snap );
-// 	}
-// 
-// 	pkprintf( "    Read " PK_PF_ST " snapshots, took %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
-// 
-// 	fclose( a );
-// 
-// 	/*************************************************************************/
-// 
-// 	pkprintf( "(b) Adding environments...\n" );
-// 
-// 	t1 = PKGetTime();
-// 
-// 	pkprintf( "      Frame   struct  add_t_s  add_env       #envs\n" );
-// 	pkprintf( "     -----------------------------------------------\n" );
-// 
-// 	for (z=0;z<(int)snaparr.size();z++) {
-// 
-// /*		bool last;
-// 
-// 		if (z+1 == (int)snaparr.size())
-// 			last = true;
-// 		else
-// 			last = false;*/
-// 
-// 		pkprintf( "      %5d", z+1 ); 
-// 
-// 		snap = snaparr[ z ];
-// 
-// 		Structure *str;
-// 
-// 		t2 = PKGetTime();
-// 
-// 		if (m_pSystem->m_bPeriodic)
-// 			str = new Structure(
-// 				m_pSystem->m_mCell,
-// 				m_pSystem->m_iaType,
-// 				snap->m_vaPositions,
-// 				m_fMaxCutoff,
-// 				m_oaDescriptors
-// 			);
-// 		else
-// 			str = new Structure(
-// 				m_pSystem->m_iaType,
-// 				snap->m_vaPositions,
-// 				m_fMaxCutoff,
-// 				m_oaDescriptors
-// 			);
-// 
-// 		pkprintf( "  %7.3f", PKGetTime()-t2 );
-// 
-// 		snap->m_pStructure = (void*)str;
-// 
-// 		str->forces.Resize( 3*m_pSystem->m_iNOA );
-// 		for (z2=0;z2<3*m_pSystem->m_iNOA;z2++)
-// 			str->forces( z2 ) = snap->m_vaDFTForces[ z2/3 ][ z2%3 ] * m_fUnitFactor;
-// 
-// 		if (snap->m_bHaveEnergy) {
-// 			str->energy.Resize( 1 );
-// 			str->energy( 0 ) = snap->m_fDFTEnergy * m_fUnitFactor;
-// 		}
-// 
-// 		m_oaTrainingStructures.push_back( snap );
-// 
-// 		t2 = PKGetTime();
-// 
-// 		m_pSGPModel->add_training_structure( *str /*, {-1}, 1.0, 1.0, 1.0*/ );
-// 
-// 		pkprintf( "  %7.3f", PKGetTime()-t2 );
-// 
-// 		std::vector<int> iaenvs;
-// 
-// 		iaenvs.clear();
-// 		for (z2=0;z2<m_pSystem->m_iNOA;z2++)
-// 			if (snap->m_iaEnvsAdded[ z2 ] > 1)
-// 				iaenvs.push_back( z2 );
-// 
-// 		t2 = PKGetTime();
-// 
-// 		m_pSGPModel->add_specific_environments( *str, iaenvs, m_CUR );
-// 
-// 		pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
-// 
-// 		pkprintf( "\n" );
-// 	}
-// 
-// 	std::vector<int> iaenvs;
-// 
-// 	GetNumEnvironmentsBySpecies( iaenvs );
-// 
-// 	pkprintf( "    Restarted the following environments:  " );
-// 	for (z2=0;z2<m_pSystem->m_iNSpecies;z2++) {
-// 		if (z2 != 0)
-// 			pkprintf( ",  " );
-// 		pkprintf( "%s %d", m_pSystem->m_saTypes[ z2 ].c_str(), iaenvs[ z2 ] );
-// 	}
-// 	pkprintf( "\n" );
-// 
-// 	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
-// 
-// 	/*************************************************************************/
-// 
-// 	pkprintf( "(c) Re-building model...\n" );
-// 
-// 	t1 = PKGetTime();
-// 
-// 	if (m_bNewQR)
-// 		m_pSGPModel->update_matrices_QR2();
-// 	else
-// 		m_pSGPModel->update_matrices_QR();
-// 
-// 	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
-// 
-// 	/*************************************************************************/
-// 
-// 	pkprintf( "The total restart took %.3f seconds.\n", PKGetTime()-t0 );
-// 
-// 	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
-// 
-// 	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
-// }
+//void CMLModel::ReadRestartFile( const char *fname ) {
+//
+//	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
+//
+//	FILE *a;
+//	char buf[1024], *p, *q;
+//	CSnapshot *snap;
+//	std::vector<CSnapshot*> snaparr;
+//	double t0, t1, t2;
+//	int z, z2;
+//	bool copy_restart_data;
+//
+//
+//	t0 = PKGetTime();
+//
+//	pkprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
+//
+//	if (strcmp_nocase( fname, "prokyon.restart" ) == 0) {
+//		pkprintf( "Input and output restart file name is identical, will append this file...\n\n" );
+//		copy_restart_data = false;
+//	} else {
+//		pkprintf( "Copying restart data to new restart file...\n\n" );
+//		copy_restart_data = true;
+//	}
+//
+//	a = fopen( fname, "rb" );
+//
+//	if (a == NULL) {
+//		pkprintf_err( "\nCMLModel::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n", fname );
+//		PKABORT;
+//	}
+//
+//	/*************************************************************************/
+//
+//	pkprintf( "(a) Reading...\n" );
+//
+//	t1 = PKGetTime();
+//
+//	while (true) {
+//
+//		snap = new CSnapshot( m_pSystem );
+//
+//		if (!snap->ReadXYZ( a, false, true ))
+//			break;
+//
+//		snaparr.push_back( snap );
+//
+//		strcpy( buf, snap->m_sComment.c_str() );
+//		p = strstr( buf, "energy=" );
+//		if (p != NULL) {
+//			p += 7;
+//			while ((*p == ' ') || (*p == '\t'))
+//				p++;
+//			q = p;
+//			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+//				q++;
+//			*q = 0;
+//			if (IsValidFloat( p )) {
+//				snap->m_fDFTEnergy_Original = atof( p );
+//				if (m_pSystem->m_fDFTEnergyOffset == 0) {
+//					m_pSystem->m_fDFTEnergyOffset = snap->m_fDFTEnergy_Original * ENER_HARTREE2KJMOL + 70.0*m_pSystem->m_iNOA;
+//					pkprintf( "    Set DFT energy offset to %f\n", m_pSystem->m_fDFTEnergyOffset );
+//					snap->m_fDFTEnergy = -70.0*m_pSystem->m_iNOA;
+//				} else
+//					snap->m_fDFTEnergy = (snap->m_fDFTEnergy_Original * ENER_HARTREE2KJMOL) - m_pSystem->m_fDFTEnergyOffset;
+//				snap->m_bHaveEnergy = true;
+//			} else
+//				pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
+//		} else
+//			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
+//
+//		strcpy( buf, snap->m_sComment.c_str() );
+//		p = strstr( buf, "Frame =" );
+//		if (p != NULL) {
+//			p += 7;
+//			while ((*p == ' ') || (*p == '\t'))
+//				p++;
+//			q = p;
+//			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+//				q++;
+//			*q = 0;
+//			if (IsValidInteger( p ))
+//				snap->m_iID = atoi( p ) - 1;
+//			else
+//				pkprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", p );
+//		} else
+//			snap->m_iID = -1;
+//
+//		if (copy_restart_data)
+//			WriteStructureToRestart( snap );
+//	}
+//
+//	pkprintf( "    Read " PK_PF_ST " snapshots, took %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
+//
+//	fclose( a );
+//
+//	/*************************************************************************/
+//
+//	pkprintf( "(b) Adding environments...\n" );
+//
+//	t1 = PKGetTime();
+//
+//	pkprintf( "      Frame   struct  add_t_s  add_env       #envs\n" );
+//	pkprintf( "     -----------------------------------------------\n" );
+//
+//	for (z=0;z<(int)snaparr.size();z++) {
+//
+///*		bool last;
+//
+//		if (z+1 == (int)snaparr.size())
+//			last = true;
+//		else
+//			last = false;*/
+//
+//		pkprintf( "      %5d", z+1 ); 
+//
+//		snap = snaparr[ z ];
+//
+//		Structure *str;
+//
+//		t2 = PKGetTime();
+//
+//		if (m_pSystem->m_bPeriodic)
+//			str = new Structure(
+//				m_pSystem->m_mCell,
+//				m_pSystem->m_iaType,
+//				snap->m_vaPositions,
+//				m_fMaxCutoff,
+//				m_oaDescriptors
+//			);
+//		else
+//			str = new Structure(
+//				m_pSystem->m_iaType,
+//				snap->m_vaPositions,
+//				m_fMaxCutoff,
+//				m_oaDescriptors
+//			);
+//
+//		pkprintf( "  %7.3f", PKGetTime()-t2 );
+//
+//		snap->m_pStructure = (void*)str;
+//
+//		str->forces.Resize( 3*m_pSystem->m_iNOA );
+//		for (z2=0;z2<3*m_pSystem->m_iNOA;z2++)
+//			str->forces( z2 ) = snap->m_vaDFTForces[ z2/3 ][ z2%3 ] * m_fUnitFactor;
+//
+//		if (snap->m_bHaveEnergy) {
+//			str->energy.Resize( 1 );
+//			str->energy( 0 ) = snap->m_fDFTEnergy * m_fUnitFactor;
+//		}
+//
+//		m_oaTrainingStructures.push_back( snap );
+//
+//		t2 = PKGetTime();
+//
+//		m_pSGPModel->add_training_structure( *str /*, {-1}, 1.0, 1.0, 1.0*/ );
+//
+//		pkprintf( "  %7.3f", PKGetTime()-t2 );
+//
+//		std::vector<int> iaenvs;
+//
+//		iaenvs.clear();
+//		for (z2=0;z2<m_pSystem->m_iNOA;z2++)
+//			if (snap->m_iaEnvsAdded[ z2 ] > 1)
+//				iaenvs.push_back( z2 );
+//
+//		t2 = PKGetTime();
+//
+//		m_pSGPModel->add_specific_environments( *str, iaenvs, m_CUR );
+//
+//		pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
+//
+//		pkprintf( "\n" );
+//	}
+//
+//	std::vector<int> iaenvs;
+//
+//	GetNumEnvironmentsBySpecies( iaenvs );
+//
+//	pkprintf( "    Restarted the following environments:  " );
+//	for (z2=0;z2<m_pSystem->m_iNSpecies;z2++) {
+//		if (z2 != 0)
+//			pkprintf( ",  " );
+//		pkprintf( "%s %d", m_pSystem->m_saTypes[ z2 ].c_str(), iaenvs[ z2 ] );
+//	}
+//	pkprintf( "\n" );
+//
+//	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
+//
+//	/*************************************************************************/
+//
+//	pkprintf( "(c) Re-building model...\n" );
+//
+//	t1 = PKGetTime();
+//
+//	if (m_bNewQR)
+//		m_pSGPModel->update_matrices_QR2();
+//	else
+//		m_pSGPModel->update_matrices_QR();
+//
+//	pkprintf( "    Took %.3f seconds.\n\n", PKGetTime()-t1 );
+//
+//	/*************************************************************************/
+//
+//	pkprintf( "The total restart took %.3f seconds.\n", PKGetTime()-t0 );
+//
+//	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
+//
+//	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
+//}
 
 
 void CMLModel::ReadRestartFile2( const char *fname ) {
@@ -1935,7 +1939,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 		t2 = PKGetTime();
 
 
-		//Add training data without kernel update
+		// Add training data without kernel update
 		m_pSGPModel->add_training_structure( *str, {-1}, 1.0, 1.0, 1.0, no_kernel_update );
 
 		pkprintf( "  %7.3f", PKGetTime()-t2 );
@@ -1992,7 +1996,7 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 
 			//NOTE assumes that we always add all the atoms, _for_now_ this is probably a safe assumption
 			for (int a = 0; a < n_atoms; a++)
-				//if n_energy=0 we can not use n_energy but 1
+				// if n_energy=0 we can not use n_energy but 1
 				m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + a * 3, 0, n_prev_labels + n_energy + a * 3 );
 		}
 		//m_pSGPModel->stack_Kuf();

@@ -11,7 +11,8 @@
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
-######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
@@ -254,6 +255,14 @@ CPKVectorD_Eigen_NI CPKVectorD_Eigen_NI::Zero( int n ) {
 }
 
 
+CPKVectorD_Eigen_NI CPKVectorD_Eigen_NI::Unset( int n ) {
+	CPKVectorD_Eigen_NI tmp;
+	*(Eigen::VectorXd*)tmp.m_pVector = Eigen::VectorXd( n );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, n*sizeof(double) );
+	return tmp;
+}
+
+
 CPKVectorD_Eigen_NI CPKVectorD_Eigen_NI::Ones( int n ) {
 	CPKVectorD_Eigen_NI tmp;
 	*(Eigen::VectorXd*)tmp.m_pVector = Eigen::VectorXd::Ones( n );
@@ -402,6 +411,14 @@ int CPKVectorC_Eigen_NI::GetDim() const {
 CPKVectorC_Eigen_NI CPKVectorC_Eigen_NI::Zero( int n ) {
 	CPKVectorC_Eigen_NI tmp;
 	*(Eigen::VectorXcd*)tmp.m_pVector = Eigen::VectorXcd::Zero( n );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, n*2*sizeof(double) );
+	return tmp;
+}
+
+
+CPKVectorC_Eigen_NI CPKVectorC_Eigen_NI::Unset( int n ) {
+	CPKVectorC_Eigen_NI tmp;
+	*(Eigen::VectorXcd*)tmp.m_pVector = Eigen::VectorXcd( n );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, n*2*sizeof(double) );
 	return tmp;
 }
@@ -794,11 +811,31 @@ CPKMatrixD_Eigen_NI CPKMatrixD_Eigen_NI::Zero( int r, int c ) {
 }
 
 
+CPKMatrixD_Eigen_NI CPKMatrixD_Eigen_NI::Unset( int r, int c ) {
+	CPKMatrixD_Eigen_NI tmp;
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd( r, c );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, r*c*sizeof(double) );
+	return tmp;
+}
+
+
 CPKMatrixD_Eigen_NI CPKMatrixD_Eigen_NI::Zero( int r, int c, CPKMemLogID id ) {
 	CPKMatrixD_Eigen_NI tmp( id );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Zero( r, c );
 	PK_MEMLOG_ALLOCATE_VAR( id.m_iID, r*c*sizeof(double) );
 	return tmp;
+}
+
+
+// Get raw data pointer (read/write access) for column-major memory layout
+double* CPKMatrixD_Eigen_NI::GetRawPointer_CM_RW() {
+	return ((Eigen::MatrixXd*)m_pMatrix)->data();
+}
+
+
+// Get raw data pointer (constant read access) for column-major memory layout
+const double* CPKMatrixD_Eigen_NI::GetRawPointer_CM_Const() const {
+	return ((Eigen::MatrixXd*)m_pMatrix)->data();
 }
 
 
@@ -955,6 +992,14 @@ int CPKMatrixC_Eigen_NI::GetCols() const {
 CPKMatrixC_Eigen_NI CPKMatrixC_Eigen_NI::Zero( int r, int c ) {
 	CPKMatrixC_Eigen_NI tmp;
 	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd::Zero( r, c );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, r*c*2*sizeof(double) );
+	return tmp;
+}
+
+
+CPKMatrixC_Eigen_NI CPKMatrixC_Eigen_NI::Unset( int r, int c ) {
+	CPKMatrixC_Eigen_NI tmp;
+	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd( r, c );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, r*c*2*sizeof(double) );
 	return tmp;
 }

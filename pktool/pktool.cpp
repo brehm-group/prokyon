@@ -11,7 +11,8 @@
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
-######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
@@ -791,14 +792,21 @@ int main( int argc, char *argv[] ) {
 		pkprintf( "OFF\n" );
 	pkprintf( "  Mode:                   %d\n", mode );
 	pkprintf( "  Restart:                %s\n", (restart.length()!=0)?restart.c_str():"OFF" );
-#if defined(PK_USE_OMP) && defined(_OPENMP)
-	if (threads <= 0)
-		pkprintf( "  Threads:                %d (auto)\n", threads );
-	else
-		pkprintf( "  Threads:                %d\n", threads );
-#endif
+
+	pkprintf( "  Threads:                " );
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		if (threads <= 0)
+			pkprintf( PK_COL_GREEN, "%d (auto)\n", threads );
+		else
+			pkprintf( PK_COL_GREEN, "%d\n", threads );
+	#else
+		pkprintf( PK_COL_RED, "disabled" );
+	#endif
+	pkprintf( "\n" );
+
 	pkprintf( "  Energy noise:           %f kJ mol^-1 atom^-1\n", noise_e );
 	pkprintf( "  Force noise:            %f kJ mol^-1 Angstrom^-1\n", noise_f );
+
 	pkprintf( "  LowMem status:          " );
 	#ifdef PK_FLARE_LOWMEM
 		pkprintf( PK_COL_GREEN, "ON" );
@@ -811,11 +819,20 @@ int main( int argc, char *argv[] ) {
 		pkprintf( PK_COL_RED, "OFF" );
 	#endif
 	pkprintf( "\n" );
+
 	pkprintf( "  QR decomp. approach:    " );
 	if (newqr)
 		pkprintf( PK_COL_GREEN, "NEW" );
 	else
 		pkprintf( PK_COL_RED, "OLD" );
+	pkprintf( "\n" );
+
+	pkprintf( "  Robert's Optimizations: " );
+	#ifdef PK_OPT_RS
+		pkprintf( PK_COL_GREEN, "ON" );
+	#else
+		pkprintf( PK_COL_RED, "OFF" );
+	#endif
 	pkprintf( "\n" );
 
 	pkprintf( "\n" );
@@ -1346,7 +1363,9 @@ int main( int argc, char *argv[] ) {
 				dft = true;
 			}
 
-			training[ z ]->WritePDB( "local_unc.pdb" );
+			#ifndef PK_OPT_RS
+				training[ z ]->WritePDB( "local_unc.pdb" );
+			#endif
 
 			if (dft) {
 

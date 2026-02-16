@@ -11,7 +11,8 @@
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
-######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
@@ -4661,6 +4662,7 @@ void DumpOSInfo( char *buf ) {
 						case 22631: s_os = "Windows 11"; s_sp = "23H2"; break;
 						case 26100: s_os = "Windows 11"; s_sp = "24H2"; break;
 						case 26200: s_os = "Windows 11"; s_sp = "25H2"; break;
+						case 28000: s_os = "Windows 11"; s_sp = "26H1"; break;
 
 						default:    sprintf( buf3, "Windows V%d.%d", mav, miv ); s_os = (const char*)buf3;
 					}

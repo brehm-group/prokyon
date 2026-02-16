@@ -11,7 +11,8 @@
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
-######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
@@ -111,6 +112,8 @@ public:
 
 	static CPKVectorD_Eigen_NI Zero( int n );
 
+	static CPKVectorD_Eigen_NI Unset( int n );
+
 	static CPKVectorD_Eigen_NI Ones( int n );
 
 	static CPKVectorD_Eigen_NI Constant( int n, double f );
@@ -163,6 +166,8 @@ public:
 	// The static members
 
 	static CPKVectorC_Eigen_NI Zero( int n );
+
+	static CPKVectorC_Eigen_NI Unset( int n );
 
 private:
 	/* Eigen::VectorXcd* */ void *m_pVector;
@@ -276,6 +281,12 @@ public:
 
 	void Print( int maxrows=-1, int maxcols=-1, const char *fname=NULL, const char *title=NULL, double factor=1.0 ) const;
 
+	// Get raw data pointer (read/write access) for column-major memory layout
+	double* GetRawPointer_CM_RW();
+
+	// Get raw data pointer (constant read access) for column-major memory layout
+	const double* GetRawPointer_CM_Const() const;
+
 	// The static members
 
 	static CPKMatrixD_Eigen_NI Identity( int r, int c );
@@ -287,6 +298,8 @@ public:
 	static CPKMatrixD_Eigen_NI Constant( int r, int c, double f, CPKMemLogID id );
 
 	static CPKMatrixD_Eigen_NI Zero( int r, int c );
+
+	static CPKMatrixD_Eigen_NI Unset( int r, int c );
 
 	static CPKMatrixD_Eigen_NI Zero( int r, int c, CPKMemLogID id );
 
@@ -345,6 +358,8 @@ public:
 	// The static members
 
 	static CPKMatrixC_Eigen_NI Zero( int r, int c );
+
+	static CPKMatrixC_Eigen_NI Unset( int r, int c );
 
 	static CPKMatrixC_Eigen_NI Zero( int r, int c, CPKMemLogID id );
 

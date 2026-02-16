@@ -11,7 +11,8 @@
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
-######    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
@@ -31,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Jan 13 2026"
+#define PK_SOURCE_VERSION "Feb 16 2026"
 
 
 
@@ -50,6 +51,9 @@
 // MB 18.09.2025: Replace many Matrix-Vector products by one Matrix-Matrix product.
 // Faster, but slightly more (local) memory usage.
 #define LOWMEM_MATRIX
+
+// Robert's performance optimizations from Jan 2026
+//#define PK_OPT_RS
 
 // Support for stress tensor prediction
 //#define PK_FLARE_STRESS

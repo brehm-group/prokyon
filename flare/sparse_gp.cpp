@@ -23,10 +23,6 @@
 #include <map>
 
 
-using std::cout;
-using std::endl;
-
-
 
 /*
 SparseGP::SparseGP() {
@@ -453,10 +449,10 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 	}
 
 	// for (int i =0; i < (int)CUR_buffer.size(); i++) {
-	// 	cout << "CUR buffer size for kernel " << i ;
+	// 	std::cout << "CUR buffer size for kernel " << i ;
 	// 	for (int j=0; j < (int)CUR_buffer[i].size(); j++)
-	// 		cout << " " << CUR_buffer[i][j];
-	// 	cout << endl;
+	// 		std::cout << " " << CUR_buffer[i][j];
+	// 	std::cout << std::endl;
 	// }
 
 
@@ -802,6 +798,7 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 	PK_TIMER_START_2( FLARE_update_Kuf );
 
 	// Compute kernels between new sparse environments and training structures.
+	//pkprintf( "update_Kuf n_kernels  %d \n", n_kernels );
 	for (int i = 0; i < n_kernels; i++) {
 
 		const int n_sparse = sparse_descriptors[ i ].n_clusters;
@@ -812,6 +809,7 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 		std::vector<int> inds( n_types + 1, 0 );
 		int counter = 0;
 
+		//pkprintf( "update_Kuf n_types %d\n", n_types );
 		for (int j = 0; j < n_types; j++) {
 			const int t1 = sparse_descriptors [ i ].n_clusters_by_type[ j ];
 			const int t2 = cluster_descriptors[ i ].n_clusters_by_type[ j ];
@@ -822,6 +820,7 @@ void SparseGP::update_Kuf( const std::vector<ClusterDescriptor> & cluster_descri
 		CPKMatrixD kern_mat = CPKMatrixD::Zero( n_sparse + n_envs, n_labels );
 
 //PK_PRAGMA_OMP( "omp parallel for" )
+		//pkprintf( "update_Kuf n_strucs  %d\n", n_strucs );
 		for (int j = 0; j < n_strucs; j++) {
 
 			const int n_atoms = training_structures[ j ]->noa;
@@ -2488,7 +2487,7 @@ void SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const int
 	//	if (it->size() == 0)
 	//		continue;
 	//	else {
-	//		cout << it->size() << endl;
+	//		std::cout << it->size() << endl;
 	//		last_contributing_str = it.base() - sparse_indices[ikernel].begin() -1;
 	//		break;
 	//	}
@@ -2499,10 +2498,10 @@ void SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const int
 
 		const int cum_count = sparse_descriptors[ ikernel ].cumulative_type_count[ itp ];
 
-		// cout << "IDs of type " << itp << " to be discarded:" << endl;
+		// std::cout << "IDs of type " << itp << " to be discarded:" << endl;
 		// for (int i=0; i < (int)id_discard_by_type[itp].size(); i++)
-		//     cout << " " << id_discard_by_type[itp][i];
-		//  cout << endl;
+		//     std::cout << " " << id_discard_by_type[itp][i];
+		//  std::cout << std::endl;
 
 		for (int j = (int)id_discard_by_type[ itp ].size() - 1; j >= 0; j--) {
 			const int id_discard = id_discard_by_type[ itp ][ j ] - cum_count;
@@ -2554,11 +2553,11 @@ void SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const int
 		for (int j = i - 1; j >= 0; j--)
 			sparse_descriptors[ ikernel ].cumulative_type_count[ i ] -= n_removed_by_type[ j ];
 
-	//cout << "After CUR cum:";
+	//std::cout << "After CUR cum:";
 	//for (int i=0; i < (int)sparse_descriptors[ ikernel ].cumulative_type_count.size(); i++) {
-	//	cout << " " << sparse_descriptors[ ikernel ].cumulative_type_count[i];
+	//	std::cout << " " << sparse_descriptors[ ikernel ].cumulative_type_count[i];
 	//}
-	//cout << endl;
+	//std::cout << endl;
 
 	// Decrement sparse_descriptors[].n_clusters
 	sparse_descriptors[ ikernel ].n_clusters -= (int)id_discard.size();
