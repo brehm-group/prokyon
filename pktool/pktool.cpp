@@ -1364,9 +1364,10 @@ int main( int argc, char *argv[] ) {
 				dft = true;
 			}
 
-			#ifndef PK_OPT_RS
-				training[ z ]->WritePDB( "local_unc.pdb" );
-			#endif
+			// #ifndef PK_OPT_RS
+			// 	training[ z ]->WritePDB( "local_unc.pdb" );
+			// #endif
+			training[ z ]->WritePDB( "local_unc.pdb" );
 
 			if (dft) {
 

@@ -86,6 +86,8 @@ public:
 
 	void CalcAtomForceDeviation( std::vector<double> & atomic );
 
+	void GetHighErrorAtomIndices( std::vector<int> & indices, double threshold );
+
 	void WritePDB( const char *s );
 
 	void FreeData();

@@ -261,6 +261,24 @@ void CSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) {
 
 
 
+void CSnapshot::GetHighErrorAtomIndices( std::vector<int> & indices, double threshold ) {
+
+	int i;
+	std::vector<double> atomic;
+
+	indices.clear();
+
+	CalcAtomForceDeviation( atomic );
+
+	for (i=0;i<m_pSystem->m_iNOA;i++) {
+		if (atomic[ i ] > threshold) {
+			indices.push_back( i );
+		}
+	}
+}
+
+
+
 void CSnapshot::WritePDB( const char *s ) {
 
 	// Based on the file format description found on
@@ -995,9 +1013,9 @@ CMLModel::~CMLModel() {
 
 void CMLModel::WriteStructureToRestart ( const CSnapshot *snap, const bool new_restart  ) {
 
-	#ifdef PK_OPT_RS
-		return;
-	#endif
+	// #ifdef PK_OPT_RS
+	// 	return;
+	// #endif
 
 	PK_TIMER_START_1( FLARE_ML_WriteRestartData );
 
@@ -1212,6 +1230,11 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 	if ((nenvs != 0) || (threshold >= 1.0e-12)) {
 		std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
 		m_pSGPModel->add_uncertain_environments( *str, n_added, threshold, m_CUR );
+
+		// std::vector<int> indices;
+		// snap->GetHighErrorAtomIndices( indices, threshold );
+		// m_pSGPModel->add_specific_environments( *str, indices, m_CUR );
+
 	} else
 		m_pSGPModel->add_all_environments( *str, m_CUR );
 

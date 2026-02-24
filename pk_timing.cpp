@@ -227,7 +227,7 @@ void PK_Timer_Report() {
 		pkprintf( col, "%9d", g_oaPKTimerSlots[z]->m_iCounter );
 		pkprintf( " |" );
 		#ifdef PK_OPT_RS
-			pkprintf( "%14.7f =%5.1f", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fCPUTime/g_oaPKTimerSlots[z]->m_fTime );
+			pkprintf( "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fCPUTime/g_oaPKTimerSlots[z]->m_fTime );
 		#else
 			pkprintf( "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fTime/ttot*100.0 );
 		#endif
@@ -244,17 +244,17 @@ void PK_Timer_Report() {
 				#ifdef PK_OPT_RS
 					double c = g_oaPKTimerSlots[z]->m_fSelfCPUTime/g_oaPKTimerSlots[z]->m_fSelfTime;
 					if (c > 10000000)
-						pkprintf( col, "%14.7f =%5.1f", g_oaPKTimerSlots[z]->m_fSelfTime, c*0 );
+						pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, c*0 );
 					else
-						pkprintf( col, "%14.7f =%5.1f", g_oaPKTimerSlots[z]->m_fSelfTime, c );
+						pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, c );
 				#else
 					pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 );
-					pkprintf( " |" );
-					if (g_oaPKTimerSlots[z]->m_iCounter > 1)
-						pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
-					else
-						pkprintf( col, "%13s", "" );
 				#endif
+				pkprintf( " |" );
+				if (g_oaPKTimerSlots[z]->m_iCounter > 1)
+					pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
+				else
+					pkprintf( col, "%13s", "" );
 				pkprintf( " |" );
 				if (g_oaPKTimerSlots[z]->m_iCounter > 1)
 					pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMax );
