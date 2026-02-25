@@ -274,7 +274,7 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 				}
 			}
 		}
-		sparse_indices[ i ].push_back( added_indices );
+		//sparse_indices[ i ].push_back( added_indices );
 	}
 
 	// check CUR buffer size
