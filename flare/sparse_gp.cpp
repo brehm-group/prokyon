@@ -261,7 +261,7 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 		// Set restart bit
 		for (int k = 0; k < (int)atoms.size(); k++) {
 			bit_set_inplace( m_iaEnvsAdded[ k ], i + 1 );
-			/*			
+			/*
 			const int cluster_val = atoms[ k ];
 			for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {
 				const int ccount    = structure.descriptors[ i ].cumulative_type_count[ j ];
