@@ -258,9 +258,10 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 	for (int i = 0; i < n_kernels; i++) {
 		sparse_descriptors[ i ].add_clusters_by_type( structure.descriptors[ i ], indices_1[ i ] );
 
-		// find the atom index of added sparse env
-		std::vector<int> added_indices;
+		// Set restart bit
 		for (int k = 0; k < (int)atoms.size(); k++) {
+			bit_set_inplace( m_iaEnvsAdded[ k ], i + 1 );
+			/*			
 			const int cluster_val = atoms[ k ];
 			for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {
 				const int ccount    = structure.descriptors[ i ].cumulative_type_count[ j ];
@@ -268,11 +269,11 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 				if ((cluster_val >= ccount) && ( cluster_val < ccount_p1 )) {
 					const int val        = cluster_val - ccount;
 					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ val ];
-					added_indices.push_back( atom_index );
+					//added_indices.push_back( atom_index );
 					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i + 1 );
 					break;
 				}
-			}
+			}*/
 		}
 		//sparse_indices[ i ].push_back( added_indices );
 	}
