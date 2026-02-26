@@ -115,7 +115,7 @@ void SparseGP::initialize_sparse_descriptors( const Structure & structure ) {
 			if (structure.descriptors[ i ].n_types > (int)CUR_buffer[ j ].size())
 				CUR_buffer[ j ].resize( structure.descriptors[ i ].n_types );
 	}
-	cumulative_envs_count.resize(structure.descriptors.size());
+	//cumulative_envs_count.resize(structure.descriptors.size());
 }
 
 
@@ -439,14 +439,14 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 		sparse_indices[ i ].push_back( added_indices );
 
 		// store cumulative sparse env per type count
-		if (cumulative_envs_count[ i ].size() == 0)
-			cumulative_envs_count[ i ].push_back( cumul_count );
-		else {
-			for (int itp = 0; itp < (int)cumul_count.size(); itp++)
-				cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
-
-			cumulative_envs_count[ i ].push_back( cumul_count );
-		}
+		// if (cumulative_envs_count[ i ].size() == 0)
+		// 	cumulative_envs_count[ i ].push_back( cumul_count );
+		// else {
+		// 	for (int itp = 0; itp < (int)cumul_count.size(); itp++)
+		// 		cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
+		//
+		// 	cumulative_envs_count[ i ].push_back( cumul_count );
+		// }
 	}
 
 	// for (int i =0; i < (int)CUR_buffer.size(); i++) {
@@ -562,14 +562,14 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 		sparse_indices[ i ].push_back( added_indices );
 
 		// store cumulative sparse env per type count
-		if (cumulative_envs_count[ i ].size() == 0)
-			cumulative_envs_count[ i ].push_back( cumul_count );
-		else {
-			for (int itp = 0; itp < (int)cumul_count.size(); itp++)
-				cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
-
-			cumulative_envs_count[ i ].push_back( cumul_count );
-		}
+		// if (cumulative_envs_count[ i ].size() == 0)
+		// 	cumulative_envs_count[ i ].push_back( cumul_count );
+		// else {
+		// 	for (int itp = 0; itp < (int)cumul_count.size(); itp++)
+		// 		cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
+		//
+		// 	cumulative_envs_count[ i ].push_back( cumul_count );
+		// }
 	}
 
 	// check CUR buffer size
@@ -666,14 +666,14 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 		sparse_indices[ i ].push_back( added_indices );
 
 		// store cumulative sparse env per type count
-		if (cumulative_envs_count[ i ].size() == 0)
-			cumulative_envs_count[ i ].push_back( cumul_count );
-		else {
-			for (int itp=0; itp < (int)cumul_count.size(); itp++)
-				cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
-
-			cumulative_envs_count[ i ].push_back( cumul_count );
-		}
+		// if (cumulative_envs_count[ i ].size() == 0)
+		// 	cumulative_envs_count[ i ].push_back( cumul_count );
+		// else {
+		// 	for (int itp=0; itp < (int)cumul_count.size(); itp++)
+		// 		cumul_count[ itp ] += cumulative_envs_count[ i ].back()[ itp ];
+		//
+		// 	cumulative_envs_count[ i ].push_back( cumul_count );
+		// }
 	}
 
 	// CUR sparsification
