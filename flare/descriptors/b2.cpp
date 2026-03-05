@@ -340,24 +340,26 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						for (int n = 0; n < n_atom_neighbors; n++) {
 							for (int comp = 0; comp < 3; comp++) {
 								double b=0;
+								const int ind = force_start + n * 3 + comp;
+
 								for (int m = 0; m < (2 * l + 1); m++) {
-									const int ind = force_start + n * 3 + comp;
+									b +=
+										sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
+										sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+									} // m
+
 									#ifdef PK_FLARE_LOWMEM
 										// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
 										//force_dervs_block( n * 3 + comp, counter ) +=
 										//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
 										//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
-										//force_dervs_block( n * 3 + comp, counter ) +=
-										b +=
-											sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
-											sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+										force_dervs_block( n * 3 + comp, counter ) = b;
 									#else
-										B2_force_dervs( ind, counter ) +=
-											single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
-											single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
+										//B2_force_dervs( ind, counter ) +=
+										//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
+										//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
+										B2_force_dervs( ind, counter ) = b;
 									#endif
-								} // m
-								force_dervs_block( n * 3 + comp, counter ) = b;
 							} // comp
 						} // n
 
@@ -779,7 +781,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-#ifdef PK_FLARE_LOWMEM  
+#ifdef PK_FLARE_LOWMEM
 
 
 CPKMatrixD B2::compute_force_dot(

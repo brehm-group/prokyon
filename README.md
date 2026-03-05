@@ -1,4 +1,6 @@
-This is our on-the-fly machine learning library Prokyon.
+Prokyon is an open-source library for on-the-fly machine learning of interatomic potentials from ab initio simulations.
+It currently includes an optimized version of the [FLARE](https://github.com/mir-group/flare_pp) model based on atomic
+cluster expansion (ACE) and sparse Gaussian process regression.
 
 ## Installation
 
@@ -7,8 +9,6 @@ This is our on-the-fly machine learning library Prokyon.
 
 ### CMake
 
-1. Type:
-
 ```bash
 cmake -S . -B build
 cmake --build build -j 4
@@ -16,13 +16,11 @@ cmake --build build -j 4
 
 ### make
 
-1. Type:
-
 ```bash
 make release
 ```
 
-## Command line arguments of the resulting executable
+## Command line arguments of the executable
 
 The first three arguments are required, all the others are optional and have reasonable default values:
 
@@ -62,8 +60,8 @@ The first three arguments are required, all the others are optional and have rea
   -nenvs <integer>        Add only the up to n most uncertain environments per frame (default: 0 = all)
   -stage2 <integer>       Start using threshold only after n full frames (default: 0 = off)
 
-  -otf_thresh1 <real>     Threshold 1 (DFT?) for on-the-fly (default: 0.01)
-  -otf_thresh2 <real>     Threshold 2 (Envs?) for on-the-fly (default: 0.002)
+  -otf_thresh1 <real>     Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)
+  -otf_thresh2 <real>     Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)
 
   -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)
   -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)
@@ -71,3 +69,8 @@ The first three arguments are required, all the others are optional and have rea
   -leverage_score <real>  Leverage score cutoff for removing sparse environments with CUR (default: 1.0E-08)
 ```
 
+### Example
+
+```bash
+prokyon -postrj pos.xyz -frctrj frc.xyz -cell 15.00
+```

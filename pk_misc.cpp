@@ -202,7 +202,8 @@ void WriteHeader( int argc, char *argv[] ) {
 	pkprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##    https://prokyon-lib.org/                                  ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
-	pkprintf( PK_COL_WHITE, "  ##    (c) Hossam Elgabarty, Omid Shayestehpour, Martin Brehm    ##\n" );
+	pkprintf( PK_COL_WHITE, "  ##    (c) Hossam Elgabarty, Omid Shayestehpour,                 ##\n" );
+	pkprintf( PK_COL_WHITE, "  ##        Robert Schade, Martin Brehm                           ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##        2024 - 2026                                           ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##        Paderborn University, Germany                         ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                              ##\n" );

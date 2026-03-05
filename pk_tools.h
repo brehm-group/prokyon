@@ -48,9 +48,9 @@ class CPKFile;
 
 #define ANGSTROM_TO_LENGTH_AU    (1.88972612545)
 #define LENGTH_AU_TO_ANGSTROM    (0.52917721067)
-#define LEN_AU2PM               (52.917721092)
+#define LEN_AU2PM                (52.917721092)
 
-#define FS_TO_TIME_AU           (41.341373336561)
+#define FS_TO_TIME_AU            (41.341373336561)
 #define TIME_AU_TO_FS            (0.02418884326505)
 
 #define HARTREE_TO_JOULE         (4.3597482e-18)     // In J Hartree^-1
@@ -63,9 +63,9 @@ class CPKFile;
 
 #define CONST_AVOGADRO           (6.02214085774E23)  // Avogadro's number in mol^-1
 
-#define ENER_HARTREE2KJMOL    (2625.4995)            // In kJ mol^-1 Hartree^-1
-#define ENER_HARTREE2KCALMOL   (627.509)
-#define ENER_HARTREE2EV         (27.2107)
+#define ENER_HARTREE2KJMOL       (2625.4995)         // In kJ mol^-1 Hartree^-1
+#define ENER_HARTREE2KCALMOL     (627.509)
+#define ENER_HARTREE2EV          (27.2107)
 
 
 #define PK_PL_SILENT          0

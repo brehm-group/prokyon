@@ -162,8 +162,8 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -otf_thresh1 <real>     Threshold 1 (DFT?) for on-the-fly (default: 0.01)\n" );
-	pkprintf( "  -otf_thresh2 <real>     Threshold 2 (Envs?) for on-the-fly (default: 0.002)\n" );
+	pkprintf( "  -otf_thresh1 <real>     Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)\n" );
+	pkprintf( "  -otf_thresh2 <real>     Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)\n" );
 
 	pkprintf( "\n" );
 
