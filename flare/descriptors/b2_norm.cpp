@@ -202,11 +202,16 @@ void compute_b2_norm(
 
 	#else
 
-	const int n_atoms = single_bond_vals.GetRows();
+	#ifdef PK_OPT_RS
+		const int n_atoms = single_bond_vals.GetCols();
+	#else
+		const int n_atoms = single_bond_vals.GetRows();
+	#endif
+
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
 	const int n_radial = nos * N;
-	const int n_harmonics = (lmax + 1) * (lmax + 1);
-	const int n_bond = n_radial * n_harmonics;
+	// const int n_harmonics = (lmax + 1) * (lmax + 1);
+	// const int n_bond = n_radial * n_harmonics;
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
 	const double empty_thresh = 1.0e-8;
@@ -267,7 +272,7 @@ void compute_b2_norm(
 
 
 
-#ifdef PK_FLARE_LOWMEM  
+#ifdef PK_FLARE_LOWMEM
 
 CPKMatrixD B2_Norm::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species

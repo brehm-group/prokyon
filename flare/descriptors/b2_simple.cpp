@@ -249,63 +249,111 @@ void compute_b2_simple(
 
 	PK_TIMER_START_3( FLARE_B2_Simple_comp_b2_simple );
 
-	const int n_atoms = single_bond_vals.GetRows();
+	#ifdef PK_OPT_RS
+		const int n_atoms = single_bond_vals.GetCols();
+	#else
+		const int n_atoms = single_bond_vals.GetRows();
+	#endif
+
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
 	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = n_radial * (lmax + 1);
 
-
 	// Initialize arrays.
-	B2_vals = CPKMatrixD::Zero( n_atoms, n_d );
+	#ifdef PK_OPT_RS
+		B2_vals = CPKMatrixD::Unset( n_atoms, n_d );
+	#else
+		B2_vals = CPKMatrixD::Zero( n_atoms, n_d );
+	#endif
+
 	B2_norms = CPKVectorD::Zero( n_atoms );
 	B2_force_dots = CPKVectorD::Zero( n_neighbors * 3 );
 
-#ifndef PK_FLARE_LOWMEM
-	B2_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
-#endif
+	#ifndef PK_FLARE_LOWMEM
+		B2_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
+	#endif
+
+	#ifdef PK_OPT_RS
+		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
+		const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		const int sbv_y = single_bond_vals.GetRows();
+		const int sbfd_y = single_bond_force_dervs.GetRows();
+	#endif
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int atom = 0; atom < n_atoms; atom++) {
 
 		const int n_atom_neighbors = unique_neighbor_count[ atom ];
 
-#ifdef PK_FLARE_LOWMEM
-		CPKMatrixD force_dervs_block = CPKMatrixD::Zero( n_atom_neighbors * 3, n_d );
-#endif
+		#ifdef PK_FLARE_LOWMEM
+			#ifdef PK_OPT_RS
+				CPKMatrixD force_dervs_block = CPKMatrixD::Unset( n_atom_neighbors * 3, n_d );
+			#else
+				CPKMatrixD force_dervs_block = CPKMatrixD::Zero( n_atom_neighbors * 3, n_d );
+			#endif
+		#endif
 
 		const int force_start = cumulative_neighbor_count[ atom ] * 3;
 		int counter = 0;
 
 		for (int n1 = 0; n1 < n_radial; n1++) {
 			for (int l = 0; l < (lmax + 1); l++) {
-				for (int m = 0; m < (2 * l + 1); m++) {
 
-					const int n1_l = n1 * n_harmonics + l * l + m;
+				const int n1_l = n1 * n_harmonics + l * l;
+				double a = 0;
 
-					B2_vals( atom, counter ) += single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n1_l );
+				#ifdef PK_OPT_RS
+					// Store descriptor value
+					for (int m = 0; m < (2 * l + 1); m++)
+						a += sbv[(n1_l + m) + atom * sbv_y] * sbv[(n1_l + m) + atom * sbv_y];
 
-					// Store force derivatives.
+					B2_vals( atom, counter ) = a;
+
+					// Store force derivatives
 					for (int n = 0; n < n_atom_neighbors; n++) {
 						for (int comp = 0; comp < 3; comp++) {
+							double b = 0;
 							const int ind = force_start + n * 3 + comp;
-#ifdef PK_FLARE_LOWMEM
-							// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
-							force_dervs_block( n * 3 + comp, counter ) +=
-								2 * single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n1_l );
-#else
-							B2_force_dervs( ind, counter ) +=
-								2 * single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n1_l );
-#endif
+
+							for (int m = 0; m < (2 * l + 1); m++)
+								b += 2 * sbv[(n1_l + m) + atom * sbv_y] * sbfd[ind + (n1_l + m) * sbfd_y];
+
+							#ifdef PK_FLARE_LOWMEM
+								force_dervs_block( n * 3 + comp, counter ) = b;
+							#else
+								B2_force_dervs( ind, counter ) = b;
+							#endif
 						}
 					}
-				}
+				#else // Not PK_OPT_RS
+					for (int m = 0; m < (2 * l + 1); m++) {
+
+						a += single_bond_vals( atom, n1_l + m ) * single_bond_vals( atom, n1_l + m );
+
+						// Store force derivatives.
+						for (int n = 0; n < n_atom_neighbors; n++) {
+							for (int comp = 0; comp < 3; comp++) {
+								const int ind = force_start + n * 3 + comp;
+								#ifdef PK_FLARE_LOWMEM
+									// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
+									force_dervs_block( n * 3 + comp, counter ) +=
+										2 * single_bond_vals( atom, n1_l + m ) * single_bond_force_dervs( ind, n1_l + m );
+								#else
+									B2_force_dervs( ind, counter ) +=
+										2 * single_bond_vals( atom, n1_l + m ) * single_bond_force_dervs( ind, n1_l + m );
+								#endif
+							}
+						}
+					}
+					B2_vals( atom, counter ) = a;
+				#endif
+
 				counter++;
 			}
 		}
 
 		// Compute descriptor norm and force dot products.
-
 		B2_norms(atom) = sqrt( PK_DotP( B2_vals.GetRowVector(atom), B2_vals.GetRowVector( atom ) ) );
 
 #ifdef PK_FLARE_LOWMEM
@@ -325,7 +373,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-#ifdef PK_FLARE_LOWMEM  
+#ifdef PK_FLARE_LOWMEM
 
 
 CPKMatrixD B2_Simple::compute_force_dot(
@@ -348,7 +396,17 @@ CPKMatrixD B2_Simple::compute_force_dot(
 		// MB 18.09.2025: Replace many Matrix-Vector products by one Matrix-Matrix product.
 		// Faster, but slightly more (local) memory usage.
 
-		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
+		#ifdef PK_OPT_RS
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( n_d, n_neighbors*3 );
+			const double *sbv = desc.single_bond_vals.GetRawPointer_CM_Const();
+			const double *sbfd = desc.single_bond_force_dervs.GetRawPointer_CM_Const();
+			const int sbv_y = desc.single_bond_vals.GetRows();
+			const int sbfd_y = desc.single_bond_force_dervs.GetRows();
+			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+			const int dfd_y = descriptor_force_dervs.GetRows();
+		#else
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
+		#endif
 
 		if (n_d*n_neighbors*3 > g_iLowMemMaxLocal)
 			g_iLowMemMaxLocal = n_d*n_neighbors*3;
@@ -376,15 +434,24 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int comp = 0; comp < 3; comp++) {
 
 					const int ind = force_start + n * 3 + comp;  // row of force_dervs
+					const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
 					int counter = 0;  // descriptor, column of force_dervs
 
 					for (int n1 = 0; n1 < n_radial; n1++) {
 						for (int l = 0; l < (lmax + 1); l++) {
-							for (int m = 0; m < (2 * l + 1); m++) {
-								const int n1_l = n1 * n_harmonics + l * l + m;
-								descriptor_force_dervs( counter, col_counter + n * 3 + comp ) +=
-									2 * desc.single_bond_vals( atom, n1_l ) * desc.single_bond_force_dervs( ind, n1_l );
-							} // descriptor
+							const int n1_l = n1 * n_harmonics + l * l;
+							double b = 0;
+
+							#ifdef PK_OPT_RS
+								for (int m = 0; m < (2 * l + 1); m++)
+									b += 2 * sbv[(n1_l + m) + atom * sbv_y] * sbfd[ind + (n1_l + m) * sbfd_y];
+								dfd[counter + tcol * dfd_y] = b;
+							#else
+								for (int m = 0; m < (2 * l + 1); m++)
+									b += 2 * desc.single_bond_vals( atom, n1_l + m ) * desc.single_bond_force_dervs( ind, n1_l + m );
+								descriptor_force_dervs( counter, tcol ) = b;
+							#endif
+
 							counter++;
 						} // l
 					} // n1

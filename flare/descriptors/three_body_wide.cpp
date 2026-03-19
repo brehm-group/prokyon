@@ -55,7 +55,7 @@ DescriptorValues ThreeBodyWide::compute_struc( Structure & structure ) {
 	desc.n_atoms = structure.noa;
 	desc.volume = structure.volume;
 
-	const int n_neighbors = structure.n_neighbors;
+	// const int n_neighbors = structure.n_neighbors;
 
 	// Count types.
 	std::vector<int> type_count( desc.n_types, 0 );
@@ -83,9 +83,9 @@ DescriptorValues ThreeBodyWide::compute_struc( Structure & structure ) {
 			if (r1 > cutoff)
 				continue;
 
-			const double x1 = structure.relative_positions( neigh_index_1, 1 );
-			const double y1 = structure.relative_positions( neigh_index_1, 2 );
-			const double z1 = structure.relative_positions( neigh_index_1, 3 );
+			// const double x1 = structure.relative_positions( neigh_index_1, 1 );
+			// const double y1 = structure.relative_positions( neigh_index_1, 2 );
+			// const double z1 = structure.relative_positions( neigh_index_1, 3 );
 
 			for (int k = 0; k < i_neighbors; k++) {
 

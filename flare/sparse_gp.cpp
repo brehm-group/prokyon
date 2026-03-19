@@ -281,7 +281,7 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 	// check CUR buffer size
 	if (cur) {
 		int CUR_buffer_count = 0;
-		for (int i = 0; i < CUR_buffer.size(); i++)
+		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
 			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
@@ -460,7 +460,7 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 	// check CUR buffer size
 	if (cur) {
 		int CUR_buffer_count = 0;
-		for (int i = 0; i < CUR_buffer.size(); i++)
+		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
 			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
@@ -575,7 +575,7 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 	// check CUR buffer size
 	if (cur) {
 		int CUR_buffer_count = 0;
-		for (int i = 0; i < CUR_buffer.size(); i++)
+		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
 			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {

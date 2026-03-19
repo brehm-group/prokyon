@@ -54,7 +54,8 @@ DescriptorValues ThreeBody::compute_struc( Structure & structure ) {
 	desc.n_types = n_species * (n_species + 1) * (n_species + 2) / 6;
 	desc.n_atoms = structure.noa;
 	desc.volume = structure.volume;
-	int n_neighbors = structure.n_neighbors;
+
+	// int n_neighbors = structure.n_neighbors;
 
 	// Count types.
 	std::vector<int> type_count( desc.n_types, 0 );

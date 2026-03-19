@@ -55,7 +55,7 @@ DescriptorValues FourBody::compute_struc( Structure & structure ) {
 	desc.n_atoms = structure.noa;
 	desc.volume = structure.volume;
 
-	const int n_neighbors = structure.n_neighbors;
+	// const int n_neighbors = structure.n_neighbors;
 
 	// Count types.
 	std::vector<int> type_count( desc.n_types, 0 );

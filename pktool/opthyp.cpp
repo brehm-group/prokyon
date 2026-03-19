@@ -295,7 +295,7 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 
 	pkprintf( "    nsteps  = %d\n", nsteps );
 	pkprintf( "    thresh  = %f\n", thresh );
-	pkprintf( "    history = %d\n", m );
+	pkprintf( "    history = %ld\n", m );
 	pkprintf( "\n" );
 
 	//m_pSGPModel->m_fEnergyUnitFactor = 5.5 * m_fUnitFactor * 100.0; // Work with eV internally
@@ -353,7 +353,7 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 
 	if (lower_bounds != NULL) { // User specified hard limits
 		if ((int)lower_bounds->size() != n) {
-			pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: The supplied lower_bounds array has the wrong size (" PK_PF_ST " != %d).\n\n",
+			pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: The supplied lower_bounds array has the wrong size (" PK_PF_ST " != %ld).\n\n",
 				lower_bounds->size(), n );
 			PKABORT;
 		}
@@ -369,7 +369,7 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 
 	if (upper_bounds != NULL) {// User specified hard limits 
 		if ((int)upper_bounds->size() != n) {
-			pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: The supplied upper_bounds array has the wrong size (" PK_PF_ST " != %d).\n\n",
+			pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: The supplied upper_bounds array has the wrong size (" PK_PF_ST " != %ld).\n\n",
 				upper_bounds->size(), n );
 			PKABORT;
 		}

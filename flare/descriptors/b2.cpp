@@ -620,7 +620,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-// It seems that this deprecated function is only called from B2_simple !!
+// It seems that this deprecated function is only called from B2_simple and B2_norm !!
 
 void compute_single_bond(
 		CPKMatrixD & single_bond_vals, CPKMatrixD & force_dervs,

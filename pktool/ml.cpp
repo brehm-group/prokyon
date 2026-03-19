@@ -1084,7 +1084,7 @@ void CMLModel::WriteStructureToRestart ( const CSnapshot *snap, const bool new_r
 void CMLModel::WriteNewRestart () {
 
 	//std::cout << "Writing new restart!" << std::endl;
-	for (int istr = 0; istr < m_oaTrainingStructures.size(); istr++) {
+	for (std::size_t istr = 0; istr < m_oaTrainingStructures.size(); istr++) {
 		if (istr == 0)
 			WriteStructureToRestart ( m_oaTrainingStructures[ istr ], true );
 		else
@@ -2128,7 +2128,7 @@ void CMLModel::Scan_Hyperparameters( CSnapshot *snap ) {
 	const double fn_max = 10.0;
 	double factor = pow( fn_max / fn_min, 1.0 / (steps-1) );
 	double fn = fn_min;
-	double mae, rmse, max;
+	double mae = 0.0, rmse = 0.0, max = 0.0;
 
 	m_pSGPModel->precompute_KnK();
 
