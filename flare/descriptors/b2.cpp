@@ -278,7 +278,6 @@ void compute_b2(
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
-
 	// Initialize arrays.
 	#ifdef PK_OPT_RS
 		B2_vals = CPKMatrixD::Unset( n_atoms, n_d );
@@ -326,7 +325,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 					#ifdef PK_OPT_RS
 
-						double a=0;
+						double a = 0;
 						const int n1_l = n1 * n_harmonics + l * l;
 						const int n2_l = n2 * n_harmonics + l * l;
 
@@ -805,15 +804,15 @@ CPKMatrixD B2::compute_force_dot(
 
 		#ifdef PK_OPT_RS // GetRawPointer_CM_Const
 			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( n_d, n_neighbors*3 );
-			//double *sbv=((Eigen::MatrixXd*)desc.single_bond_vals.m_pMatrix)->data();
-			//double *sbfd=((Eigen::MatrixXd*)desc.single_bond_force_dervs.m_pMatrix)->data();
-			const double *sbv=desc.single_bond_vals.GetRawPointer_CM_Const();
-			const double *sbfd=desc.single_bond_force_dervs.GetRawPointer_CM_Const();
-			const int sbv_y=desc.single_bond_vals.GetRows();
-			const int sbfd_y=desc.single_bond_force_dervs.GetRows();
-			//double *dfd=((Eigen::MatrixXd*)descriptor_force_dervs.m_pMatrix)->data();
-			double *dfd=descriptor_force_dervs.GetRawPointer_CM_RW();
-			const int dfd_y=descriptor_force_dervs.GetRows();
+			//double *sbv = ((Eigen::MatrixXd*)desc.single_bond_vals.m_pMatrix)->data();
+			//double *sbfd = ((Eigen::MatrixXd*)desc.single_bond_force_dervs.m_pMatrix)->data();
+			const double *sbv = desc.single_bond_vals.GetRawPointer_CM_Const();
+			const double *sbfd = desc.single_bond_force_dervs.GetRawPointer_CM_Const();
+			const int sbv_y = desc.single_bond_vals.GetRows();
+			const int sbfd_y = desc.single_bond_force_dervs.GetRows();
+			//double *dfd = ((Eigen::MatrixXd*)descriptor_force_dervs.m_pMatrix)->data();
+			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+			const int dfd_y = descriptor_force_dervs.GetRows();
 		#else
 			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
 		#endif
@@ -826,6 +825,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			const int atom = desc.atom_indices[ species ][ cluster ];
 			const int col_counter = desc.cumulative_neighbor_counts[ species ][ cluster ] * 3;
+			const int n_atom_neighbors = desc.neighbor_counts[ species ][ cluster ];
 
 			int force_start = 0;
 			for (int ts=0;ts<nos;ts++)
@@ -833,19 +833,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					if (desc.atom_indices[ ts ][ ti ] < atom)
 						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
-			if (col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2 >= descriptor_force_dervs.GetCols()) {
+			if (col_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetCols()) {
 				pkprintf_err( "\nB2::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
-					col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2, descriptor_force_dervs.GetCols() );
+					col_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetCols() );
 				PKABORT;
 			}
 
-			for (int n = 0; n < desc.neighbor_counts[ species ][ cluster ]; n++) {
+			for (int n = 0; n < n_atom_neighbors; n++) {
 
 				for (int comp = 0; comp < 3; comp++) {
 
 					const int ind = force_start + n * 3 + comp;  // row of force_dervs
 					//pkprintf( "FLARE_B2_compute_force_dot %d %d %d %d\n",species,cluster,atom,ind);
-					const int tcol = col_counter + n * 3 + comp;
+					const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
 					int counter = 0;  // descriptor, column of force_dervs
 
 					// References to equations from Drautz PRB 99 014104 2019
@@ -855,17 +855,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								int n1_l = n1 * n_harmonics + l * l;
 								int n2_l = n2 * n_harmonics + l * l;
 								#ifdef PK_OPT_RS
-									double a=0; //descriptor_force_dervs( counter, tcol );
+									double a = 0;  //descriptor_force_dervs( counter, tcol );
 									for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
 										//a += desc.single_bond_vals( atom, n1_l+m ) * desc.single_bond_force_dervs( ind, n2_l+m ) +
-										//	desc.single_bond_vals( atom, n2_l+m ) * desc.single_bond_force_dervs( ind, n1_l+m );
+										//     desc.single_bond_vals( atom, n2_l+m ) * desc.single_bond_force_dervs( ind, n1_l+m );
 										//a += sbv[atom+(n1_l+m)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
 										//     sbv[atom+(n2_l+m)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
 										a += sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
-										     sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+											 sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
 									}
-									dfd[counter+tcol*dfd_y] = a;
 									//descriptor_force_dervs( counter, tcol ) = a;
+									dfd[counter+tcol*dfd_y] = a;
 								#else // Not PK_OPT_RS
 									for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
 										descriptor_force_dervs( counter, tcol ) +=
@@ -886,7 +886,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			//pkprintf( "FLARE_B2_compute_force_dot end %d %d %f\n",species, cluster,omp_get_wtime()-t0);
 
-		} // atom
+		} // cluster
 
 		const CPKMatrixD force_dot = PK_MatMatMul( env_descriptors, descriptor_force_dervs );
 
@@ -946,7 +946,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				} // neighbor
 
-			} // atom
+			} // cluster
 
 			PK_TIMER_STOP_2( FLARE_B2_compute_force_dot );
 
@@ -1010,7 +1010,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				} // neighbor
 
-			} // atom
+			} // cluster
 
 			PK_TIMER_STOP_2( FLARE_B2_compute_force_dot );
 

@@ -48,7 +48,18 @@ public:
 
 	void write_to_file( std::ofstream & coeff_file, int coeff_size );
 
-#ifdef PK_FLARE_LOWMEM  
+	struct mTriplet {
+		int h1, h2, h3;
+		double w3j;
+	};
+	struct lTriplet {
+		std::vector<mTriplet> triplets;
+	};
+	std::vector<lTriplet> angular_basis;
+
+	void precompute_angular_indices( int lmax );
+
+#ifdef PK_FLARE_LOWMEM
 	CPKMatrixD compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	);
@@ -65,6 +76,7 @@ void compute_B3(
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
+	const std::vector<B3::lTriplet> & angular_basis,
 	int nos, int N, int lmax, const CPKVectorD & wigner3j_coeffs
 );
 

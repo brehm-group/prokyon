@@ -1013,6 +1013,16 @@ CPKMatrixC_Eigen_NI CPKMatrixC_Eigen_NI::Zero( int r, int c, CPKMemLogID id ) {
 }
 
 
+// Get raw data pointer (read/write access) for column-major memory layout
+std::complex<double>* CPKMatrixC_Eigen_NI::GetRawPointer_CM_RW() {
+	return ((Eigen::MatrixXcd*)m_pMatrix)->data();
+}
+
+// Get raw data pointer (constant read access) for column-major memory layout
+const std::complex<double>* CPKMatrixC_Eigen_NI::GetRawPointer_CM_Const() const {
+	return ((Eigen::MatrixXcd*)m_pMatrix)->data();
+}
+
 
 
 

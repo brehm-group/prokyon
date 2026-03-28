@@ -355,6 +355,12 @@ public:
 
 	int GetCols() const;
 
+	// Get raw data pointer (read/write access) for column-major memory layout
+	std::complex<double>* GetRawPointer_CM_RW();
+
+	// Get raw data pointer (constant read access) for column-major memory layout
+	const std::complex<double>* GetRawPointer_CM_Const() const;
+
 	// The static members
 
 	static CPKMatrixC_Eigen_NI Zero( int r, int c );

@@ -1096,8 +1096,13 @@ int main( int argc, char *argv[] ) {
 			else
 				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
 
+			if ((iopthyp > 0) && (z == iopthyp)) {
+				pkprintf( "\nPerforming hyperparameter optimization...\n\n" );
+				ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, 0.1 /*trust_radius*/ );
 
-			//ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, 0.1 /*trust_radius*/ );
+				pkprintf( "    Structures   Environments           MAE           MSE    Max. Error    t_train       t_QR     t_pred\n" );
+				pkprintf( "    ------------------------------------------------------------------------------------------------------------\n" );
+			}
 
 			t_train += GetRelTime();
 			n_train += 1.0;

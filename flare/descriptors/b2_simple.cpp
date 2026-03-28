@@ -254,7 +254,6 @@ void compute_b2_simple(
 	#else
 		const int n_atoms = single_bond_vals.GetRows();
 	#endif
-
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
 	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
@@ -266,7 +265,6 @@ void compute_b2_simple(
 	#else
 		B2_vals = CPKMatrixD::Zero( n_atoms, n_d );
 	#endif
-
 	B2_norms = CPKVectorD::Zero( n_atoms );
 	B2_force_dots = CPKVectorD::Zero( n_neighbors * 3 );
 
@@ -440,16 +438,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					for (int n1 = 0; n1 < n_radial; n1++) {
 						for (int l = 0; l < (lmax + 1); l++) {
 							const int n1_l = n1 * n_harmonics + l * l;
-							double b = 0;
+							double a = 0;
 
 							#ifdef PK_OPT_RS
 								for (int m = 0; m < (2 * l + 1); m++)
-									b += 2 * sbv[(n1_l + m) + atom * sbv_y] * sbfd[ind + (n1_l + m) * sbfd_y];
-								dfd[counter + tcol * dfd_y] = b;
+									a += 2 * sbv[(n1_l + m) + atom * sbv_y] * sbfd[ind + (n1_l + m) * sbfd_y];
+								dfd[counter + tcol * dfd_y] = a;
 							#else
 								for (int m = 0; m < (2 * l + 1); m++)
-									b += 2 * desc.single_bond_vals( atom, n1_l + m ) * desc.single_bond_force_dervs( ind, n1_l + m );
-								descriptor_force_dervs( counter, tcol ) = b;
+									a += 2 * desc.single_bond_vals( atom, n1_l + m ) * desc.single_bond_force_dervs( ind, n1_l + m );
+								descriptor_force_dervs( counter, tcol ) = a;
 							#endif
 
 							counter++;

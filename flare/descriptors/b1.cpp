@@ -383,7 +383,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-#ifdef PK_FLARE_LOWMEM  
+#ifdef PK_FLARE_LOWMEM
 
 
 CPKMatrixD B1::compute_force_dot(

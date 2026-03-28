@@ -69,6 +69,7 @@
 #define PK_TIMER_FLARE_B3_single_bond_mul_cut     30
 #define PK_TIMER_FLARE_B3_compute_b3              31
 #define PK_TIMER_FLARE_B3_compute_struc           32
+#define PK_TIMER_FLARE_B3_compute_force_dot       33
 
 #define PK_TIMER_FLARE_calculate_radial           40
 #define PK_TIMER_FLARE_get_Y                      41

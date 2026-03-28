@@ -31,7 +31,7 @@ public:
 
 	virtual void write_to_file( std::ofstream & coeff_file, int coeff_size );
 
-#ifdef PK_FLARE_LOWMEM  
+#ifdef PK_FLARE_LOWMEM
 	virtual CPKMatrixD compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) = 0;
@@ -55,14 +55,16 @@ public:
 
 	std::vector<CPKVectorD> descriptor_norms, descriptor_force_dots, cutoff_values, cutoff_dervs;
 
-#ifdef PK_FLARE_LOWMEM  
+#ifdef PK_FLARE_LOWMEM
 	CPKMatrixD single_bond_vals;
 	CPKMatrixD single_bond_force_dervs;
+	CPKMatrixC complex_single_bond_vals;
+	CPKMatrixC complex_single_bond_force_dervs;
 	std::vector<int> descriptor_settings;
 #else
 	std::vector<CPKMatrixD> descriptor_force_dervs;
 #endif
-  
+
 	// neighbor_counts: a vector on integers for each chemical species
 	std::vector<std::vector<int> > neighbor_counts, cumulative_neighbor_counts, atom_indices, neighbor_indices;
 
