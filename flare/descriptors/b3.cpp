@@ -819,11 +819,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 /**
  * @brief Precomputes valid angular momentum triplets and Wigner coefficients.
- * Since the 6 inner nested loops only depend on lmax, we only need to compute
+ * Since the six inner nested loops only depend on lmax, we only need to compute
  * these indices and store their corresponding Wigner coefficients once and
  * iterate over them in compute_force_dot (and also in compute_B3).
  *
- * @param lmax The maximum angular momentum quantum number of the B3 descriptor.
+ * @param lmax The maximum spherical harmonic degree for the B3 descriptor.
  */
 void B3::precompute_angular_indices( int lmax ) {
 
@@ -928,6 +928,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 			const int atom = desc.atom_indices[ species ][ cluster ];
 			const int col_counter = desc.cumulative_neighbor_counts[ species ][ cluster ] * 3;
+			const int n_atom_neighbors = desc.neighbor_counts[ species ][ cluster ];
 
 			int force_start = 0;
 			for (int ts=0;ts<nos;ts++)
@@ -935,13 +936,13 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 					if (desc.atom_indices[ ts ][ ti ] < atom)
 						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
-			if (col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2 >= descriptor_force_dervs.GetCols()) {
+			if (col_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetCols()) {
 				pkprintf_err( "\nB3::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
-					col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2, descriptor_force_dervs.GetCols() );
+					col_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetCols() );
 				PKABORT;
 			}
 
-			for (int n = 0; n < desc.neighbor_counts[ species ][ cluster ]; n++) {
+			for (int n = 0; n < n_atom_neighbors; n++) {
 				for (int comp = 0; comp < 3; comp++) {
 
 					const int ind = force_start + n * 3 + comp;  // row of force_dervs
@@ -974,14 +975,14 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 										const int n3_l = n3 * n_harmonics + triplet.h3;
 
 										#ifdef PK_OPT_RS
-											std::complex<double> v1 = sbv[static_cast<size_t>(n1_l) + static_cast<size_t>(atom) * static_cast<size_t>(sbv_y)];
-											std::complex<double> v2 = sbv[static_cast<size_t>(n2_l) + static_cast<size_t>(atom) * static_cast<size_t>(sbv_y)];
-											std::complex<double> v3 = sbv[static_cast<size_t>(n3_l) + static_cast<size_t>(atom) * static_cast<size_t>(sbv_y)];
+											std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
+											std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
+											std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
 
 											b += std::real( triplet.w3j * (
-												sbfd[static_cast<size_t>(ind) + static_cast<size_t>(n1_l) * static_cast<size_t>(sbfd_y)] * v2 * v3 +
-												sbfd[static_cast<size_t>(ind) + static_cast<size_t>(n2_l) * static_cast<size_t>(sbfd_y)] * v1 * v3 +
-												sbfd[static_cast<size_t>(ind) + static_cast<size_t>(n3_l) * static_cast<size_t>(sbfd_y)] * v1 * v2
+												sbfd[ind + n1_l * sbfd_y] * v2 * v3 +
+												sbfd[ind + n2_l * sbfd_y] * v1 * v3 +
+												sbfd[ind + n3_l * sbfd_y] * v1 * v2
 											));
 										#else
 											descriptor_force_dervs( counter, tcol ) += std::real( triplet.w3j * (

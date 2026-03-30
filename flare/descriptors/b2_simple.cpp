@@ -414,6 +414,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			const int atom = desc.atom_indices[ species ][ cluster ];
 			const int col_counter = desc.cumulative_neighbor_counts[ species ][ cluster ] * 3;
+			const int n_atom_neighbors = desc.neighbor_counts[ species ][ cluster ];
 
 			int force_start = 0;
 			for (int ts=0;ts<nos;ts++)
@@ -421,13 +422,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					if (desc.atom_indices[ ts ][ ti ] < atom)
 						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
-			if (col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2 >= descriptor_force_dervs.GetCols()) {
+			if (col_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetCols()) {
 				pkprintf_err( "\nB2_Simple::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
-					col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2, descriptor_force_dervs.GetCols() );
+					col_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetCols() );
 				PKABORT;
 			}
 
-			for (int n = 0; n < desc.neighbor_counts[ species ][ cluster ]; n++) {
+			for (int n = 0; n < n_atom_neighbors; n++) {
 
 				for (int comp = 0; comp < 3; comp++) {
 
