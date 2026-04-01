@@ -216,7 +216,7 @@ public:
 
 	void Initialize();
 
-	void AddTrainingStructure( CSnapshot *snap, const int nenvs=0, const double threshold = 0.0 );
+	void AddTrainingStructure( CSnapshot *snap, const int nenvs=0, const double threshold=0.0, const int n_high_err=0, const double err_threshold=10.0 );
 
 	void PrepareStructure( CSnapshot *snap );
 

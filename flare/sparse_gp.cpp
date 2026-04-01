@@ -205,6 +205,7 @@ std::vector<CPKVectorD> SparseGP::compute_cluster_uncertainties( const Structure
 }
 
 
+
 void SparseGP::add_specific_environments( const Structure& structure, const std::vector<int> atoms, bool cur, bool no_kernel_update ) {
 
 	PK_TIMER_START_2( FLARE_add_specific_envs );
@@ -304,6 +305,7 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 }
 
 
+
 // void SparseGP::add_restart_sparse_set( const Structure & structure, const std::vector<int> atoms,
 //                                        std::vector<ClusterDescriptor> cluster_descriptors ) {
 // 
@@ -349,6 +351,8 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 // 
 // 	PK_TIMER_STOP_2( FLARE_add_specific_envs );
 // }
+
+
 
 //TODO different thresholds for different kernels
 void SparseGP::add_uncertain_environments( const Structure& structure, const std::vector<int>& n_added, const double threshold, bool cur ) {
@@ -599,6 +603,198 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 }
 
 
+
+/**
+ * @brief Adds a mixed set of sparse environments from a structure.
+ *
+ * First adds environments whose central atom is in the given list
+ * (e.g. highest-error atoms), then supplements them with the most
+ * uncertain environments up to n_added per kernel, skipping any atom
+ * already covered by the given list.
+ * A single Kuu/Kuf update and CUR/stack is performed after both sets
+ * have been collected.
+ *
+ * @param structure  The training structure to select environments from.
+ * @param n_added    Maximum number of uncertain environments to add per kernel.
+ * @param threshold  Minimum uncertainty variance to accept an environment.
+ * @param atoms      Atom indices to add unconditionally (e.g. highest-error atoms).
+ * @param cur        Whether to attempt CUR sparsification.
+ */
+void SparseGP::add_mix_environments(
+		const Structure& structure,
+		const std::vector<int>& n_added, const double threshold,
+		const std::vector<int>& atoms, bool cur
+	) {
+
+	PK_TIMER_START_2( FLARE_add_mix_envs );
+
+	if ((int)n_added.size() != n_kernels) {
+		pkprintf_err( "\nSparseGP::add_mix_environments(): Error: n_added must have the same size as the number of kernels.\n\n" );
+		PKABORT;
+	}
+
+	m_iaEnvsAdded = std::vector<unsigned int>( structure.noa, 0 );
+
+	initialize_sparse_descriptors( structure );
+
+	// -------------------------------------------------------------------------
+	// Collect environments with central atom in the given list
+	// -------------------------------------------------------------------------
+	std::vector<std::vector<std::vector<int> > > specified_indices;
+
+	for (int i = 0; i < n_kernels; i++) {
+		const int n_types = structure.descriptors[ i ].n_types;
+		std::vector<std::vector<int> > indices_2;
+		for (int j = 0; j < n_types; j++) {
+			const int n_clusters = structure.descriptors[ i ].n_clusters_by_type[ j ];
+			std::vector<int> indices_3;
+			for (int k = 0; k < n_clusters; k++) { // loop over clusters with a given central atom type
+				const int atom_index_1 = structure.descriptors[ i ].atom_indices[ j ][ k ];
+				for (int l = 0; l < (int)atoms.size(); l++) {
+					if (atom_index_1 == atoms[ l ]) {
+						indices_3.push_back( k );
+						break;
+					}
+				}
+			}
+			indices_2.push_back( indices_3 );
+		}
+		specified_indices.push_back( indices_2 );
+	}
+
+	// -------------------------------------------------------------------------
+	// Collect uncertain environments,
+	// skipping the ones with central atom in the given list
+	// -------------------------------------------------------------------------
+	std::vector<CPKVectorD> variances( n_kernels );
+	const std::vector<std::vector<int> > sorted_indices = sort_clusters_by_uncertainty( structure, variances );
+
+	std::vector<std::vector<int> > uncertain_indices;
+
+	for (int i = 0; i < n_kernels; i++) {
+
+		StableSortVector( variances[ i ], true );
+
+		int n_curr = n_added[ i ];
+		if ((n_curr > (int)sorted_indices[ i ].size()) || (n_curr == 0))
+			n_curr = (int)sorted_indices[ i ].size();
+
+		std::vector<int> n_indices;
+
+		for (int j = 0; j < n_curr; j++) {
+			// Only accept envs with variances larger than threshold
+			if (variances[ i ]( j ) < threshold)
+				break;
+
+			const int candidate = sorted_indices[ i ][ j ];
+
+			// Find the central atom index of added uncertain env
+			int atom_index = -1;
+			for (int t = 0; t < structure.descriptors[ i ].n_types && atom_index < 0; t++) {
+				const int ccount    = structure.descriptors[ i ].cumulative_type_count[ t ];
+				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ t + 1 ];
+				if (candidate >= ccount && candidate < ccount_p1)
+					atom_index = structure.descriptors[ i ].atom_indices[ t ][ candidate - ccount ];
+			}
+
+			// Skip if already included by the given list
+			bool included = false;
+			for (int k = 0; k < (int)atoms.size(); k++) {
+				if (atoms[ k ] == atom_index) {
+					included = true;
+					break;
+				}
+			}
+			if (!included)
+				n_indices.push_back( candidate );
+		}
+		uncertain_indices.push_back( n_indices );
+	}
+
+	// -------------------------------------------------------------------------
+	// Merge both given and uncertain set of envs and do Kuu/Kuf update
+	// -------------------------------------------------------------------------
+	std::vector<ClusterDescriptor> cluster_descriptors;
+	for (int i = 0; i < n_kernels; i++) {
+		// Combine given and uncertain indices
+		std::vector<std::vector<int> > combined = specified_indices[ i ];
+		for (int j = 0; j < (int)combined.size(); j++) {
+			for (int k = 0; k < (int)uncertain_indices[ i ].size(); k++) {
+				const int cluster_val = uncertain_indices[ i ][ k ];
+				const int ccount    = structure.descriptors[ i ].cumulative_type_count[ j ];
+				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ j + 1 ];
+				if (cluster_val >= ccount && cluster_val < ccount_p1)
+					combined[ j ].push_back( cluster_val - ccount );
+			}
+		}
+		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[ i ], combined ) );
+	}
+
+	update_Kuu( cluster_descriptors );
+	update_Kuf( cluster_descriptors );
+
+	// -------------------------------------------------------------------------
+	// Store sparse environments and update bookkeeping
+	// -------------------------------------------------------------------------
+	for (int i = 0; i < n_kernels; i++) {
+
+		sparse_descriptors[ i ].add_clusters_by_type( structure.descriptors[ i ], specified_indices[ i ] );
+		sparse_descriptors[ i ].add_clusters( structure.descriptors[ i ], uncertain_indices[ i ] );
+
+		// Include the number of given envs in CUR_buffer?
+		//for (int j = 0; j < structure.descriptors[ i ].n_types; j++)
+		//	CUR_buffer[ i ][ j ] += (int)specified_indices[ i ][ j ].size();
+
+		std::vector<int> added_indices( atoms );
+
+		for (int k = 0; k < (int)uncertain_indices[ i ].size(); k++) {
+			const int cluster_val = uncertain_indices[ i ][ k ];
+			for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {
+				const int ccount    = structure.descriptors[ i ].cumulative_type_count[ j ];
+				const int ccount_p1 = structure.descriptors[ i ].cumulative_type_count[ j + 1 ];
+				if ((cluster_val >= ccount) && (cluster_val < ccount_p1)) {
+					CUR_buffer[ i ][ j ] += 1;
+					const int atom_index = structure.descriptors[ i ].atom_indices[ j ][ cluster_val - ccount ];
+					added_indices.push_back( atom_index );
+					break;
+				}
+			}
+		}
+
+		for (int k = 0; k < (int)added_indices.size(); k++)
+			bit_set_inplace( m_iaEnvsAdded[ added_indices[ k ] ], i + 1 );
+
+		sparse_indices[ i ].push_back( added_indices );
+	}
+
+	// -------------------------------------------------------------------------
+	// CUR sparsification
+	// -------------------------------------------------------------------------
+	if (cur) {
+		int CUR_buffer_count = 0;
+		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
+			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
+
+		if (CUR_buffer_count < CUR_buffer_threshold) {
+			cur = false;
+			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
+		} else {
+			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
+		}
+	}
+
+	if (cur)
+		cur_Kuu( n_low, leverage_score );
+	else {
+		stack_Kuu();
+		stack_Kuf();
+	}
+
+	PK_TIMER_STOP_2( FLARE_add_mix_envs );
+}
+
+
+
 void SparseGP::add_random_environments( const Structure & structure, const std::vector<int> & n_added, bool cur ) {
 
 	PK_TIMER_START_2( FLARE_add_random_envs );
@@ -682,6 +878,7 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 
 	PK_TIMER_STOP_2( FLARE_add_random_envs );
 }
+
 
 
 void SparseGP::add_all_environments( const Structure & structure, bool cur ) {
@@ -2258,6 +2455,7 @@ void SparseGP::write_sparse_descriptors( std::string file_name, std::string cont
 
 	coeff_file.close();
 }
+
 
 
 /**

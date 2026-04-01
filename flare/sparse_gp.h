@@ -71,6 +71,8 @@ public:
 
 	void add_uncertain_environments( const Structure & structure, const std::vector<int> & n_added, bool cur );
 
+	void add_mix_environments( const Structure & structure, const std::vector<int> & n_added, const double uncert_threshold, const std::vector<int> & atoms, bool cur );
+
 	std::vector<CPKVectorD> compute_cluster_uncertainties( const Structure & structure );
 
 	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const Structure & structure, std::vector<CPKVectorD> & variances );

@@ -127,7 +127,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -mode <integer>         Operating mode (1=old, 2=testotf, 3=rehearsal, 4=testunc; default is 1)\n" );
 	pkprintf( "  -restart <string>       Reads the specified restart file for already learned environments\n" );
 	pkprintf( "  -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
-	pkprintf( "  -noise_f <real>         Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)\n" );
+	pkprintf( "  -noise_f <real>         Specify the force noise in kJ mol^-1 Angstrom^-1 (default: 0.5)\n" );
 	pkprintf( "  -newqr <integer>        Use new QR decomposition approach (1 or 0, default: 0 = no)\n" );
 #if defined(PK_USE_OMP) && defined(_OPENMP)
 	pkprintf( "  -threads <integer>      Sets the numer of OpenMP threads to use, overrides OMP_NUM_THREAD\n" );
@@ -152,7 +152,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "                            (available: quadratic, hard, cosine, polynomial, power)\n" );
 	pkprintf( "  -custom_radial ...      Specify name of custom radial basis, followed by hyperparameters, then \"--\".\n" );
 	pkprintf( "                            (available: chebyshev, weighted_chebyshev, equispaced_gaussians, weighted_positive_chebyshev,\n" );
-	pkprintf( "                                      positive_chebyshev, bessel, fourier_quarter, fourier_half, fourier)\n" );
+	pkprintf( "                                        positive_chebyshev, bessel, fourier_quarter, fourier_half, fourier)\n" );
 
 	pkprintf( "\n" );
 
@@ -164,6 +164,8 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "  -otf_thresh1 <real>     Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)\n" );
 	pkprintf( "  -otf_thresh2 <real>     Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)\n" );
+	pkprintf( "  -n_high_err <integer>   Number of atomic environments with highest force error to be added to the sparse set (defaults: 0)\n" );
+	pkprintf( "  -err_thresh <real>      Error threshold for selecting high-error atomic environments in kJ mol^-1 Angstrom^-1 (defaults: 10.0)\n" );
 
 	pkprintf( "\n" );
 
@@ -201,6 +203,8 @@ int main( int argc, char *argv[] ) {
 	bool energy = true;
 	bool newqr = false;
 	double otf_thresh1 = 0.01, otf_thresh2 = 0.002;
+	int n_high_err = 0;
+	double err_thresh = 10.0;
 	bool cur = true;
 	int n_low = 200;
 	int cur_buffer = 100;
@@ -588,6 +592,34 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
+		if (strcmp( argv[z], "-n_high_err" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			n_high_err = atoi( argv[z+1] );
+			if (n_high_err <= 0) {
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+
+		if (strcmp( argv[z], "-err_thresh" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			err_thresh = atof( argv[z+1] );
+			if (err_thresh <= 0) {
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+
 		if (strcmp( argv[z], "-cur" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
@@ -786,7 +818,7 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Validation frames:      %d\n", TEST );
 	pkprintf( "  Random shuffle:         %d\n", shuffle?1:0 );
 	pkprintf( "  Train energy:           %d\n", energy?1:0 );
-	pkprintf( "  Optimize Hyperparms:    " );
+	pkprintf( "  Optimize hyperparms:    " );
 	if (iopthyp > 0)
 		pkprintf( "after %d steps.\n", iopthyp );
 	else
@@ -828,7 +860,7 @@ int main( int argc, char *argv[] ) {
 		pkprintf( PK_COL_RED, "OLD" );
 	pkprintf( "\n" );
 
-	pkprintf( "  Robert's Optimizations: " );
+	pkprintf( "  Robert's optimizations: " );
 	#ifdef PK_OPT_RS
 		pkprintf( PK_COL_GREEN, "ON" );
 	#else
@@ -921,8 +953,10 @@ int main( int argc, char *argv[] ) {
 	}
 
 	pkprintf( "\n" );
-	pkprintf( "  OTF Threshold 1:        %f\n", otf_thresh1 );
-	pkprintf( "  OTF Threshold 2:        %f\n", otf_thresh2 );
+	pkprintf( "  OTF threshold 1:        %f\n", otf_thresh1 );
+	pkprintf( "  OTF threshold 2:        %f\n", otf_thresh2 );
+	pkprintf( "  N high error envs:      %d\n", n_high_err );
+	pkprintf( "  Error threshold:        %f kJ mol^-1 Angstrom^-1\n", err_thresh );
 
 	pkprintf( "\n" );
 	pkprintf( "  CUR sparsification:     " );
@@ -1379,7 +1413,7 @@ int main( int argc, char *argv[] ) {
 				t = PKGetTime();
 
 				if ((added > 0) || (restart.length() != 0))
-					ml->AddTrainingStructure( training[ z ], 0, otf_thresh2 );
+					ml->AddTrainingStructure( training[ z ], 0, otf_thresh2, n_high_err, err_thresh );
 				else
 					ml->AddTrainingStructure( training[ z ], 0, 0 );
 

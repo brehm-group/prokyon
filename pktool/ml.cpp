@@ -261,6 +261,13 @@ void CSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) {
 
 
 
+/**
+ * @brief Finds indices of atoms with force errors exceeding a threshold, and sort
+ * them in descending order.
+ *
+ * @param indices   Vector to be populated with the filtered and sorted atom indices.
+ * @param threshold The minimum force error required for an atom to be included.
+ */
 void CSnapshot::GetHighErrorAtomIndices( std::vector<int> & indices, double threshold ) {
 
 	int i;
@@ -275,6 +282,11 @@ void CSnapshot::GetHighErrorAtomIndices( std::vector<int> & indices, double thre
 			indices.push_back( i );
 		}
 	}
+
+	// Sort the collected indices based on the error values in descending order
+	std::sort( indices.begin(), indices.end(), [&atomic](int a, int b) {
+		return atomic[a] > atomic[b];
+	});
 }
 
 
@@ -1182,7 +1194,7 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s, const bool 
 
 
 
-void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const double threshold ) {
+void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const double threshold, const int n_high_err, const double err_threshold ) {
 
 	PK_TIMER_START_1( FLARE_ML_AddTrainingStructure );
 
@@ -1227,16 +1239,36 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	m_pSGPModel->add_training_structure( *str );
 
+	// Add uncertain envs
 	if ((nenvs != 0) || (threshold >= 1.0e-12)) {
-		std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
-		m_pSGPModel->add_uncertain_environments( *str, n_added, threshold, m_CUR );
 
-		// std::vector<int> indices;
-		// snap->GetHighErrorAtomIndices( indices, threshold );
-		// m_pSGPModel->add_specific_environments( *str, indices, m_CUR );
+		std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
+
+		// Also add N highest-error envs
+		if (n_high_err > 0) {
+
+			std::vector<int> high_err_atoms;
+			snap->GetHighErrorAtomIndices( high_err_atoms, err_threshold );
+
+			if ((int)high_err_atoms.size() > n_high_err)
+				high_err_atoms.resize( n_high_err );
+
+			m_pSGPModel->add_mix_environments( *str, n_added, threshold, high_err_atoms, m_CUR );
+
+		} else
+			m_pSGPModel->add_uncertain_environments( *str, n_added, threshold, m_CUR );
 
 	} else
-		m_pSGPModel->add_all_environments( *str, m_CUR );
+		// Add only high-error envs using err_threshold (for testing)
+		if (n_high_err > 0) {
+
+			std::vector<int> high_err_atoms;
+			snap->GetHighErrorAtomIndices( high_err_atoms, err_threshold );
+
+			m_pSGPModel->add_specific_environments( *str, high_err_atoms, m_CUR );
+
+		} else // Add all envs
+			m_pSGPModel->add_all_environments( *str, m_CUR );
 
 	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
 

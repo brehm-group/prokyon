@@ -1,5 +1,5 @@
-Prokyon is an open-source library for on-the-fly machine learning of interatomic potentials from ab initio simulations.
-It currently includes an optimized version of the [FLARE](https://github.com/mir-group/flare_pp) model based on atomic
+Prokyon is a free and open-source library for on-the-fly machine learning of interatomic potentials from ab initio simulations.
+It currently includes an optimized implementation of the [FLARE](https://github.com/mir-group/flare_pp) model based on atomic
 cluster expansion (ACE) and sparse Gaussian process regression.
 
 ## Installation
@@ -39,7 +39,7 @@ The first three arguments are required, all the others are optional and have rea
   -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)
   -noise_f <real>         Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)
   -newqr <integer>        Use new QR decomposition approach (1 or 0, default: 0 = no)
-  -threads <integer>      Sets the numer of OpenMP threads to use, overrides OMP_NUM_THREAD
+  -threads <integer>      Sets the number of OpenMP threads to use, overrides OMP_NUM_THREAD
 
   -kernel <string>        Add a new kernel. Available: { ndp }
   -kernel_sig <real>      Specify the kernel Sigma value (default: 2.0)
@@ -62,6 +62,8 @@ The first three arguments are required, all the others are optional and have rea
 
   -otf_thresh1 <real>     Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)
   -otf_thresh2 <real>     Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)
+  -n_high_err <integer>   Number of atom environments with highest force error to be added to the sparse set (defaults: 0)
+  -err_thresh <real>      Error threshold for selecting high-error atom environments in kJ mol^-1 Angstrom^-1 (defaults: 10.0)
 
   -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)
   -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)
