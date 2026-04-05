@@ -368,23 +368,36 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
 								std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
 
-								a += real( v1 * v2 * v3 * w3j );
+								std::complex<double> w1 = w3j * v2 * v3;
+								std::complex<double> w2 = w3j * v1 * v3;
+								std::complex<double> w3 = w3j * v1 * v2;
+
+								// Since w1 = w3j * v2 * v3, then v1 * v2 * v3 * w3j = v1 * w1
+								// and real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
+								//a += real( v1 * v2 * v3 * w3j );
+								a += ( v1.real() * w1.real() - v1.imag() * w1.imag() );
 
 								for (int n = 0; n < n_atom_neighbors; n++) {
 									for (int comp = 0; comp < 3; comp++) {
 										const int ind = force_start + n * 3 + comp;
-										double b = std::real( w3j * (
-											sbfd[ind + n1_l * sbfd_y] * v2 * v3 +
-											sbfd[ind + n2_l * sbfd_y] * v1 * v3 +
-											sbfd[ind + n3_l * sbfd_y] * v1 * v2
-										));
+
+										std::complex<double> sbfd1 = sbfd[ind + n1_l * sbfd_y];
+										std::complex<double> sbfd2 = sbfd[ind + n2_l * sbfd_y];
+										std::complex<double> sbfd3 = sbfd[ind + n3_l * sbfd_y];
+
+										// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
+										// This avoids unnecessary imaginary floating-point operations
+										double b =
+											( sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag() ) +
+											( sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag() ) +
+											( sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag() );
 
 										#ifdef PK_FLARE_LOWMEM
 											force_dervs_block( n * 3 + comp, counter ) += b;
 										#else
 											B3_force_dervs( ind, counter ) += b;
 										#endif
-									} // comp
+									} // force component
 								} // neighbors
 							#else
 								B3_vals( atom, counter ) += real(
@@ -407,7 +420,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 										#else
 											B3_force_dervs( ind, counter ) += b;
 										#endif
-									} // comp
+									} // force component
 								} // neighbors
 							#endif
 						} // m-triplet
@@ -819,6 +832,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 /**
  * @brief Precomputes valid angular momentum triplets and Wigner coefficients.
+ *
  * Since the six inner nested loops only depend on lmax, we only need to compute
  * these indices and store their corresponding Wigner coefficients once and
  * iterate over them in compute_force_dot (and also in compute_B3).
@@ -942,6 +956,88 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 				PKABORT;
 			}
 
+			#ifdef PK_OPT_RS
+				// Zero out this column before accumulating
+				for (int n = 0; n < n_atom_neighbors; n++) {
+					for (int comp = 0; comp < 3; comp++) {
+						const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
+						const size_t col_offset = static_cast<size_t>(tcol) * static_cast<size_t>(dfd_y);
+						for (size_t i = 0; i < static_cast<size_t>(n_d); i++)
+							dfd[i + col_offset] = 0;
+					}
+				}
+			#endif
+
+			int counter = 0;
+
+			for (int n1 = 0; n1 < n_radial; n1++) {
+				for (int n2 = n1; n2 < n_radial; n2++) {
+					for (int n3 = n2; n3 < n_radial; n3++) {
+
+						// Loop over pre-computed (l1, l2, l3) combinations
+						for (const auto& l_triplet : angular_basis) {
+
+							// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
+							for (const auto& triplet : l_triplet.triplets) {
+
+								const int n1_l = n1 * n_harmonics + triplet.h1;
+								const int n2_l = n2 * n_harmonics + triplet.h2;
+								const int n3_l = n3 * n_harmonics + triplet.h3;
+
+								const double w3j = triplet.w3j;
+
+								#ifdef PK_OPT_RS
+									std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
+									std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
+									std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
+
+									std::complex<double> w1 = w3j * v2 * v3;
+									std::complex<double> w2 = w3j * v1 * v3;
+									std::complex<double> w3 = w3j * v1 * v2;
+
+									for (int n = 0; n < n_atom_neighbors; n++) {
+										for (int comp = 0; comp < 3; comp++) {
+
+											const int ind = force_start + n * 3 + comp;  // row of force_dervs
+
+											std::complex<double> sbfd1 = sbfd[ind + n1_l * sbfd_y];
+											std::complex<double> sbfd2 = sbfd[ind + n2_l * sbfd_y];
+											std::complex<double> sbfd3 = sbfd[ind + n3_l * sbfd_y];
+
+											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
+											double b =
+												( sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag() ) +
+												( sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag() ) +
+												( sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag() );
+
+											const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
+											// Use 64-bit for the pointer arithmetic to prevent Integer Overflow!
+											dfd[ static_cast<size_t>(counter) + static_cast<size_t>(tcol) * static_cast<size_t>(dfd_y) ] += b;
+										} // force component
+									} // neighbor
+								#else
+									for (int n = 0; n < n_atom_neighbors; n++) {
+										for (int comp = 0; comp < 3; comp++) {
+
+											const int ind = force_start + n * 3 + comp;  // row of force_dervs
+											const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
+
+											descriptor_force_dervs( counter, tcol ) += std::real( w3j * (
+												desc.complex_single_bond_force_dervs( ind, n1_l ) * desc.complex_single_bond_vals( atom, n2_l ) * desc.complex_single_bond_vals( atom, n3_l ) +
+												desc.complex_single_bond_force_dervs( ind, n2_l ) * desc.complex_single_bond_vals( atom, n1_l ) * desc.complex_single_bond_vals( atom, n3_l ) +
+												desc.complex_single_bond_force_dervs( ind, n3_l ) * desc.complex_single_bond_vals( atom, n1_l ) * desc.complex_single_bond_vals( atom, n2_l )
+											));
+										} // force component
+									} // neighbor
+								#endif
+							} // m-triplet
+							counter++;
+						} // l-triplet
+					} // n3
+				} // n2
+			} // n1
+
+/*
 			for (int n = 0; n < n_atom_neighbors; n++) {
 				for (int comp = 0; comp < 3; comp++) {
 
@@ -949,9 +1045,10 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 					const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
 
 					#ifdef PK_OPT_RS
+						const size_t col_offset = static_cast<size_t>(tcol) * static_cast<size_t>(dfd_y);
 						// Zero out this column before accumulating
-						for(size_t i = 0; i < static_cast<size_t>(n_d); ++i)
-							dfd[i + static_cast<size_t>(tcol) * static_cast<size_t>(dfd_y)] = 0;
+						for (size_t i = 0; i < static_cast<size_t>(n_d); i++)
+							dfd[i + col_offset] = 0;
 					#endif
 
 					int counter = 0;
@@ -996,7 +1093,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 									#ifdef PK_OPT_RS
 										// Use 64-bit for the pointer arithmetic to prevent Integer Overflow!
-										dfd[ static_cast<size_t>(counter) + static_cast<size_t>(tcol) * static_cast<size_t>(dfd_y) ] += b;
+										dfd[ static_cast<size_t>(counter) + col_offset ] += b;
 									#endif
 
 									counter++;
@@ -1007,6 +1104,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 					} // n1
 				} // force component
 			} // neighbor
+*/
 		} // cluster
 
 		const CPKMatrixD force_dot = PK_MatMatMul( env_descriptors, descriptor_force_dervs );

@@ -35,7 +35,7 @@ The first three arguments are required, all the others are optional and have rea
   -shuffle <integer>      Randomly shuffle the input frames (1 or 0, default: 0 = no)
   -energy <integer>       Train and predict also total energy (1 or 0, default: 1 = yes)
   -mode <integer>         Operating mode (1=old, 2=testotf, 3=rehearsal, 4=testunc; default is 1)
-  -restart <string>       Reads the specified restart file for already learned environments
+  -restart <string>       Reads the specified restart file of reference structures and environments
   -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)
   -noise_f <real>         Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)
   -newqr <integer>        Use new QR decomposition approach (1 or 0, default: 0 = no)
@@ -62,8 +62,8 @@ The first three arguments are required, all the others are optional and have rea
 
   -otf_thresh1 <real>     Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)
   -otf_thresh2 <real>     Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)
-  -n_high_err <integer>   Number of atom environments with highest force error to be added to the sparse set (defaults: 0)
-  -err_thresh <real>      Error threshold for selecting high-error atom environments in kJ mol^-1 Angstrom^-1 (defaults: 10.0)
+  -n_high_err <integer>   Number of atom environments with highest force error to be added to the sparse set (default: 0)
+  -err_thresh <real>      Error threshold for selecting high-error atom environments in kJ mol^-1 Angstrom^-1 (default: 10.0)
 
   -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)
   -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)

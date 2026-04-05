@@ -839,8 +839,52 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				PKABORT;
 			}
 
-			for (int n = 0; n < n_atom_neighbors; n++) {
+			int counter = 0;  // descriptor, column of force_dervs
 
+			// References to equations from Drautz PRB 99 014104 2019
+			for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42, giving n_d ~ n_radial**2 * lmax+1
+				for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
+					for (int l = 0; l < (lmax + 1); l++) {
+
+						// Calculate the base harmonic indices for this 'l'
+						int base_n1_l = n1 * n_harmonics + l * l;
+						int base_n2_l = n2 * n_harmonics + l * l;
+
+						for (int n = 0; n < n_atom_neighbors; n++) {
+							for (int comp = 0; comp < 3; comp++) {
+
+								const int ind = force_start + n * 3 + comp;  // row of force_dervs
+								const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
+
+								#ifdef PK_OPT_RS
+									double a = 0;
+									for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
+										a += sbv[(base_n1_l + m) + atom * sbv_y] * sbfd[ind + (base_n2_l + m) * sbfd_y] +
+											 sbv[(base_n2_l + m) + atom * sbv_y] * sbfd[ind + (base_n1_l + m) * sbfd_y];
+									} // m
+									dfd[counter + tcol * dfd_y] = a;
+								#else
+									int n1_l = base_n1_l; // Reset to base for each neighbor/comp
+									int n2_l = base_n2_l; // Reset to base for each neighbor/comp
+
+									for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
+										descriptor_force_dervs( counter, tcol ) +=
+											desc.single_bond_vals( atom, n1_l ) * desc.single_bond_force_dervs( ind, n2_l ) +
+											desc.single_bond_vals( atom, n2_l ) * desc.single_bond_force_dervs( ind, n1_l );
+										n1_l++;
+										n2_l++;
+									} // m
+								#endif
+
+							} // force component
+						} // neighbor
+						counter++;
+					} // l
+				} // n2
+			} // n1
+
+/*
+			for (int n = 0; n < n_atom_neighbors; n++) {
 				for (int comp = 0; comp < 3; comp++) {
 
 					const int ind = force_start + n * 3 + comp;  // row of force_dervs
@@ -879,11 +923,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							} // l
 						} // n2
 					} // n1
-
 				} // force component
-
 			} // neighbor
-
+*/
 			//pkprintf( "FLARE_B2_compute_force_dot end %d %d %f\n",species, cluster,omp_get_wtime()-t0);
 
 		} // cluster

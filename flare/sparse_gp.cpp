@@ -607,18 +607,20 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 /**
  * @brief Adds a mixed set of sparse environments from a structure.
  *
- * First adds environments whose central atom is in the given list
- * (e.g. highest-error atoms), then supplements them with the most
- * uncertain environments up to n_added per kernel, skipping any atom
- * already covered by the given list.
- * A single Kuu/Kuf update and CUR/stack is performed after both sets
- * have been collected.
+ * Adds environments whose central atom is in the given list
+ * (e.g., highest-error atoms), then adds the most uncertain
+ * environments with variance above a specified threshold,
+ * up to n_added per kernel, skipping any environment already
+ * covered by the given list.
  *
  * @param structure  The training structure to select environments from.
  * @param n_added    Maximum number of uncertain environments to add per kernel.
  * @param threshold  Minimum uncertainty variance to accept an environment.
- * @param atoms      Atom indices to add unconditionally (e.g. highest-error atoms).
+ * @param atoms      Atom indices to add unconditionally (e.g., highest-error atoms).
  * @param cur        Whether to attempt CUR sparsification.
+ *
+ * @details A single Kuu/Kuf update and CUR/stack is performed after
+ * both set of environments have been added.
  */
 void SparseGP::add_mix_environments(
 		const Structure& structure,
@@ -1165,14 +1167,14 @@ void SparseGP::add_training_structure(
 				Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atoms[ a ] * 3, 0, n_labels + n_energy + a * 3 );
 		}
 
-	// Update label count.
+	// Update label count
 	n_energy_labels += n_energy;
 	n_force_labels  += n_force;
 	n_stress_labels += n_stress;
 	n_labels += n_struc_labels;
 
 
-	// Update Kuf.
+	// Update Kuf
 	stack_Kuf();
 	}
 	else {
@@ -2460,14 +2462,13 @@ void SparseGP::write_sparse_descriptors( std::string file_name, std::string cont
 
 /**
  * @brief CUR to discard sparse envs that are highly correlated with
- * the weakest Kuu eigenvectors (i.e. with eigvals < cutoff)
+ * the weakest Kuu eigenvectors (i.e. with eigvals < cutoff).
  *
- * This version uses the block-diagonal shape of Kuu
+ * This version uses the block-diagonal shape of Kuu.
  *
- * @param max_n maximum number of sparse envs to discard
- * @param cutoff only consider correlations with eigenvectors with
- * eigenvalues lower than this cutoff
- *
+ * @param max_n  Maximum number of sparse envs to discard.
+ * @param cutoff Only consider correlations with eigenvectors with
+ * eigenvalues lower than this cutoff.
  */
 void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 
@@ -2576,14 +2577,14 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 
 
 /**
- * @brief parse the ids of all the sparse envs to be removed, and kick them out
- * from all relevant data structures in SparseGP
+ * @brief Parse the ids of all the sparse envs to be removed, and kick them out
+ * from all relevant data structures in SparseGP.
  *
- * @param id_discard identity of to-be-discarded sparse envs (cumulative i.e. column id of Kuu)
- * @param ikernel
+ * @param id_discard Identity of to-be-discarded sparse envs (cumulative i.e., column id of Kuu).
+ * @param ikernel    Kernel id.
  *
  * @details The envs are to be removed in reverse order, to prevent the ids
- * from shifting as we progressively remove them
+ * from shifting as we progressively remove them.
  */
 void SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const int ikernel ) {
 

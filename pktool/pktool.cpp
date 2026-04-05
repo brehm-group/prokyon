@@ -125,12 +125,12 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -shuffle <integer>      Randomly shuffle the input frames (1 or 0, default: 0 = no)\n" );
 	pkprintf( "  -energy <integer>       Train and predict also total energy (1 or 0, default: 1 = yes)\n" );
 	pkprintf( "  -mode <integer>         Operating mode (1=old, 2=testotf, 3=rehearsal, 4=testunc; default is 1)\n" );
-	pkprintf( "  -restart <string>       Reads the specified restart file for already learned environments\n" );
+	pkprintf( "  -restart <string>       Reads the specified restart file of reference structures and environments\n" );
 	pkprintf( "  -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
 	pkprintf( "  -noise_f <real>         Specify the force noise in kJ mol^-1 Angstrom^-1 (default: 0.5)\n" );
 	pkprintf( "  -newqr <integer>        Use new QR decomposition approach (1 or 0, default: 0 = no)\n" );
 #if defined(PK_USE_OMP) && defined(_OPENMP)
-	pkprintf( "  -threads <integer>      Sets the numer of OpenMP threads to use, overrides OMP_NUM_THREAD\n" );
+	pkprintf( "  -threads <integer>      Sets the number of OpenMP threads to use, overrides OMP_NUM_THREAD\n" );
 #endif
 
 	pkprintf( "\n" );
@@ -164,8 +164,8 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "  -otf_thresh1 <real>     Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)\n" );
 	pkprintf( "  -otf_thresh2 <real>     Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)\n" );
-	pkprintf( "  -n_high_err <integer>   Number of atomic environments with highest force error to be added to the sparse set (defaults: 0)\n" );
-	pkprintf( "  -err_thresh <real>      Error threshold for selecting high-error atomic environments in kJ mol^-1 Angstrom^-1 (defaults: 10.0)\n" );
+	pkprintf( "  -n_high_err <integer>   Number of atomic environments with highest force error to be added to the sparse set (default: 0)\n" );
+	pkprintf( "  -err_thresh <real>      Error threshold for selecting high-error atomic environments in kJ mol^-1 Angstrom^-1 (default: 10.0)\n" );
 
 	pkprintf( "\n" );
 
@@ -984,7 +984,7 @@ int main( int argc, char *argv[] ) {
 
 	sys = new CSystem();
 
-	// CP2k: Hartree bohr^-1  -->  kJ mol^-1 Angstrom^-1
+	// CP2k: Hartree Bohr^-1  -->  kJ mol^-1 Angstrom^-1
 	sys->m_fForceUnit = ENER_HARTREE2KJMOL / (LEN_AU2PM / 100.0);
 
 	if (cell != 0)
