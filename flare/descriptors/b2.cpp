@@ -338,7 +338,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						// Store force derivatives.
 						for (int n = 0; n < n_atom_neighbors; n++) {
 							for (int comp = 0; comp < 3; comp++) {
-								double b=0;
+								double b = 0;
 								const int ind = force_start + n * 3 + comp;
 
 								for (int m = 0; m < (2 * l + 1); m++) {
@@ -838,7 +838,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					col_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetCols() );
 				PKABORT;
 			}
-
+/*
 			int counter = 0;  // descriptor, column of force_dervs
 
 			// References to equations from Drautz PRB 99 014104 2019
@@ -882,8 +882,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					} // l
 				} // n2
 			} // n1
+*/
 
-/*
 			for (int n = 0; n < n_atom_neighbors; n++) {
 				for (int comp = 0; comp < 3; comp++) {
 
@@ -925,7 +925,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					} // n1
 				} // force component
 			} // neighbor
-*/
+
 			//pkprintf( "FLARE_B2_compute_force_dot end %d %d %f\n",species, cluster,omp_get_wtime()-t0);
 
 		} // cluster
