@@ -37,19 +37,27 @@ B2_Norm::B2_Norm( const std::string & radial_basis,
 
 
 
+B2_Norm::B2_Norm( const std::string & radial_basis,
+	const std::string & cutoff_function,
+	const std::vector<double> & radial_hyps,
+	const std::vector<double> & cutoff_hyps,
+	const std::vector<int> & descriptor_settings,
+	const CPKMatrixD & cutoffs )
+		: B2( radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs ) {
+}
+
+
+
 DescriptorValues B2_Norm::compute_struc( Structure & structure ) {
 
-	#ifdef PK_FLARE_LOWMEM
-
-		UNUSED( structure );
-
-		pkprintf_err( "\nB2_Norm::compute_struc(): Error: Not yet adapted for LOWMEM.\n\n" );
-		PKABORT;
-
-	#else
+	PK_TIMER_START_3( FLARE_B2_Norm_compute_struc );
 
 	// Initialize descriptor values.
 	DescriptorValues desc = DescriptorValues( this );
+
+#ifdef PK_FLARE_LOWMEM
+	desc.descriptor_settings = descriptor_settings;
+#endif
 
 	// Compute single bond values.
 	CPKMatrixD single_bond_vals, force_dervs, neighbor_coords;
@@ -59,20 +67,39 @@ DescriptorValues B2_Norm::compute_struc( Structure & structure ) {
 	const int N = descriptor_settings[ 1 ];
 	const int lmax = descriptor_settings[ 2 ];
 
-	compute_single_bond(
-		single_bond_vals, force_dervs, neighbor_coords,
-		unique_neighbor_count, cumulative_neighbor_count,
-		descriptor_indices, radial_pointer, cutoff_pointer, nos,
-		N, lmax, radial_hyps, cutoff_hyps, structure );
+#ifdef PK_FLARE_LOWMEM
+	single_bond_multiple_cutoffs(
+		desc.single_bond_vals, desc.single_bond_force_dervs, neighbor_coords, unique_neighbor_count,
+		cumulative_neighbor_count, descriptor_indices, radial_pointer,
+		cutoff_pointer, nos, N, lmax, radial_hyps, cutoff_hyps, structure,
+		cutoffs
+	);
+#else
+	single_bond_multiple_cutoffs(
+		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+		cumulative_neighbor_count, descriptor_indices, radial_pointer,
+		cutoff_pointer, nos, N, lmax, radial_hyps, cutoff_hyps, structure,
+		cutoffs
+	);
+#endif
 
 	// Compute descriptor values.
 	CPKMatrixD B2_vals, B2_force_dervs;
 	CPKVectorD B2_norms, B2_force_dots;
 
+#ifdef PK_FLARE_LOWMEM
+	compute_b2_norm(
+		B2_vals, B2_force_dervs, B2_norms, B2_force_dots,
+		desc.single_bond_vals, desc.single_bond_force_dervs, unique_neighbor_count,
+		cumulative_neighbor_count, descriptor_indices, nos, N, lmax
+	);
+#else
 	compute_b2_norm(
 		B2_vals, B2_force_dervs, B2_norms, B2_force_dots,
 		single_bond_vals, force_dervs, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, nos, N, lmax );
+		cumulative_neighbor_count, descriptor_indices, nos, N, lmax
+	);
+#endif
 
 	// Gather species information.
 	const int noa = structure.noa;
@@ -104,9 +131,13 @@ DescriptorValues B2_Norm::compute_struc( Structure & structure ) {
 		desc.n_clusters += n_s;
 		desc.n_neighbors_by_type.push_back( n_neigh );
 
-		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d ) );
-		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( n_neigh * 3, n_d ) );
-		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3 ) );
+		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+
+#ifndef PK_FLARE_LOWMEM
+		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+#endif
+
+		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
 		desc.cutoff_values.push_back( CPKVectorD::Ones( n_s ) );
 		desc.cutoff_dervs.push_back( CPKVectorD::Zero( n_neigh * 3 ) );
@@ -166,9 +197,9 @@ DescriptorValues B2_Norm::compute_struc( Structure & structure ) {
 		neighbor_counter[ s ] += n_neigh;
 	}
 
-	return desc;
+	PK_TIMER_STOP_3( FLARE_B2_Norm_compute_struc );
 
-	#endif
+	return desc;
 }
 
 
@@ -183,24 +214,10 @@ void compute_b2_norm(
 	const std::vector<int> & descriptor_indices, int nos, int N, int lmax ) {
 
 	#ifdef PK_FLARE_LOWMEM
+		UNUSED(B2_force_dervs);
+	#endif
 
-		UNUSED( B2_vals );
-		UNUSED( B2_force_dervs );
-		UNUSED( B2_norms );
-		UNUSED( B2_force_dots );
-		UNUSED( single_bond_vals );
-		UNUSED( single_bond_force_dervs );
-		UNUSED( unique_neighbor_count );
-		UNUSED( cumulative_neighbor_count );
-		UNUSED( descriptor_indices );
-		UNUSED( nos );
-		UNUSED( N );
-		UNUSED( lmax );
-
-		pkprintf_err( "\ncompute_b2_norm(): Error: Not yet adapted for LOWMEM.\n\n" );
-		PKABORT;
-
-	#else
+	PK_TIMER_START_3( FLARE_B2_Norm_comp_b2_norm );
 
 	#ifdef PK_OPT_RS
 		const int n_atoms = single_bond_vals.GetCols();
@@ -223,13 +240,17 @@ void compute_b2_norm(
 	compute_b2(
 		B2_vals_1, B2_force_dervs_1, B2_norms_1, B2_force_dots_1,
 		single_bond_vals, single_bond_force_dervs, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, nos, N, lmax );
+		cumulative_neighbor_count, descriptor_indices, nos, N, lmax
+	);
 
 	// Normalize the descriptor values.
 	B2_vals = CPKMatrixD::Zero( n_atoms, n_d );
-	B2_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
 	B2_norms = CPKVectorD::Zero( n_atoms );
 	B2_force_dots = CPKVectorD::Zero( n_neighbors * 3 );
+
+#ifndef PK_FLARE_LOWMEM
+	B2_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
+#endif
 
 	for (int i = 0; i < n_atoms; i++) {
 
@@ -239,35 +260,34 @@ void compute_b2_norm(
 		if (norm_val < empty_thresh)
 			continue;
 
-		const double norm_val_3 = norm_val * norm_val * norm_val;
-
 		//B2_vals.row(i) = B2_vals_1.row(i) / norm_val;
 		B2_vals.AssignRow_Scale( B2_vals_1, 1.0 / norm_val, i, i );
 
 		B2_norms(i) = 1.0;
+
+#ifndef PK_FLARE_LOWMEM
+		const double norm_val_3 = norm_val * norm_val * norm_val;
 		const int n_atom_neighbors = unique_neighbor_count[ i ];
 		const int force_start = cumulative_neighbor_count[ i ] * 3;
 
 		for (int j = 0; j < n_atom_neighbors; j++) {
 			for (int k = 0; k < 3; k++) {
 				const int ind = force_start + j * 3 + k;
+				// Quotient rule: ∇B_norm = (∇B/||B||) - B * (B * ∇B)/||B||^3
 				//B2_force_dervs.row(ind) = B2_force_dervs_1.row(ind) / norm_val - B2_vals_1.row(i) * B2_force_dots_1(ind) / norm_val_3;
-				for (int l=0;l<B2_force_dervs.GetCols();l++)
+				for (int l = 0; l < B2_force_dervs.GetCols(); l++)
 					B2_force_dervs( ind, l ) = B2_force_dervs_1( ind, l ) / norm_val - B2_vals_1( i, l ) * B2_force_dots_1( ind ) / norm_val_3;
 			}
 		}
 
 		//B2_force_dots.segment(force_start, n_atom_neighbors * 3) = B2_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d) * B2_vals.row(i).transpose();
-#ifdef PK_FLARE_LOWMEM
-		B2_force_dots.AssignSegment( PK_MatVecMul( force_dervs_block, B2_vals.GetRowVector( i ) ),
-			n_atom_neighbors * 3, 0, force_start );
-#else
 		B2_force_dots.AssignSegment( PK_MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B2_vals.GetRowVector( i ) ),
 			n_atom_neighbors * 3, 0, force_start );
 #endif
+
 	}
 
-	#endif
+	PK_TIMER_STOP_3( FLARE_B2_Norm_comp_b2_norm );
 }
 
 
@@ -278,10 +298,339 @@ CPKMatrixD B2_Norm::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) {
 
-	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
+	PK_TIMER_START_2( FLARE_B2_Norm_comp_force_dot );
 
-	pkprintf_err( "\nB2_Norm::compute_force_dot(): Error: B2_Norm descriptor is not yet adapted for LOWMEM.\n\n" );
-	PKABORT;
+	const int nos  = desc.descriptor_settings[ 0 ];
+	const int N    = desc.descriptor_settings[ 1 ];
+	const int lmax = desc.descriptor_settings[ 2 ];
+	const int n_neighbors = desc.n_neighbors_by_type[ species ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
+
+	#ifdef LOWMEM_MATRIX
+
+		#ifdef PK_OPT_RS
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( n_d, n_neighbors*3 );
+			const double *sbv = desc.single_bond_vals.GetRawPointer_CM_Const();
+			const double *sbfd = desc.single_bond_force_dervs.GetRawPointer_CM_Const();
+			const int sbv_y = desc.single_bond_vals.GetRows();
+			const int sbfd_y = desc.single_bond_force_dervs.GetRows();
+			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+			const int dfd_y = descriptor_force_dervs.GetRows();
+		#else
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
+		#endif
+
+		if (n_d * n_neighbors * 3 > g_iLowMemMaxLocal)
+			g_iLowMemMaxLocal = n_d * n_neighbors * 3;
+
+PK_PRAGMA_OMP( "omp parallel for" )
+		for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
+
+			const int atom = desc.atom_indices[ species ][ cluster ];
+			const int col_counter = desc.cumulative_neighbor_counts[ species ][ cluster ] * 3;
+			const int n_atom_neighbors = desc.neighbor_counts[ species ][ cluster ];
+
+			int force_start = 0;
+			for (int ts = 0; ts < nos; ts++)
+				for (int ti = 0; ti < (int)desc.atom_indices[ ts ].size(); ti++)
+					if (desc.atom_indices[ ts ][ ti ] < atom)
+						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
+
+			/** -------------------------------------------------------
+			* Normalized B descriptor:
+			* B_hat = B / ||B||
+			*
+			* Quotient rule:
+			* ∇B_hat = (∇B * ||B|| - B * ∇||B||) / ||B||^2
+			*
+			* J = ∇B  and  ∇||B|| = (B * J)/||B||  -->
+			*
+			* ∇B_hat = (J/||B||) - B * (B * J)/||B||^3
+			-------------------------------------------------------- */
+
+			// 1. Compute the unnormalized B2 descriptor (B) and its norm (||B||)
+			std::vector<double> B(n_d, 0.0);
+			double norm_sq = 0.0;
+			int counter = 0;
+
+			for (int n1 = 0; n1 < n_radial; n1++) {
+				for (int n2 = n1; n2 < n_radial; n2++) {
+					for (int l = 0; l < (lmax + 1); l++) {
+						double a = 0;
+						int n1_l = n1 * n_harmonics + l * l;
+						int n2_l = n2 * n_harmonics + l * l;
+
+						#ifdef PK_OPT_RS
+							for (int m = 0; m < (2 * l + 1); m++) {
+								a += sbv[(n1_l+m)+(atom)*sbv_y] * sbv[(n2_l+m)+(atom)*sbv_y];
+							}
+						#else
+							for (int m = 0; m < (2 * l + 1); m++) {
+								a += desc.single_bond_vals( atom, n1_l ) * desc.single_bond_vals( atom, n2_l );
+								n1_l++;
+								n2_l++;
+							}
+						#endif
+
+						B[counter] = a;
+						norm_sq += a * a;
+						counter++;
+					} // l
+				} // n2
+			} // n1
+
+			double norm_val = sqrt(norm_sq);
+			const double empty_thresh = 1.0e-8;
+			double norm_val_3 = 1.0;
+
+			if (norm_val >= empty_thresh) {
+				norm_val_3 = norm_val * norm_val * norm_val;
+			}
+
+			// 2. Compute the unnormalized descriptor derivatives (J)
+			for (int n = 0; n < n_atom_neighbors; n++) {
+				for (int comp = 0; comp < 3; comp++) {
+
+					const int ind = force_start + n * 3 + comp;
+					const int tcol = col_counter + n * 3 + comp;
+
+					std::vector<double> J_col(n_d, 0.0);
+					double B_J_dot = 0.0;
+					int counter = 0;
+
+					// Calculate the unnormalized derivatives column (J_col)
+					// and its dot product with B (B_J_dot)
+					for (int n1 = 0; n1 < n_radial; n1++) {
+						for (int n2 = n1; n2 < n_radial; n2++) {
+							for (int l = 0; l < (lmax + 1); l++) {
+								int n1_l = n1 * n_harmonics + l * l;
+								int n2_l = n2 * n_harmonics + l * l;
+								double a = 0;
+
+								#ifdef PK_OPT_RS
+									for (int m = 0; m < (2 * l + 1); m++) {
+										a += sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
+											 sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+									}
+								#else
+									for (int m = 0; m < (2 * l + 1); m++) {
+										a += desc.single_bond_vals( atom, n1_l ) * desc.single_bond_force_dervs( ind, n2_l ) +
+											 desc.single_bond_vals( atom, n2_l ) * desc.single_bond_force_dervs( ind, n1_l );
+										n1_l++;
+										n2_l++;
+									}
+								#endif
+
+								J_col[counter] = a;
+								B_J_dot += a * B[counter]; // This is (B * J)
+								counter++;
+							} // l
+						} // n2
+					} //n1
+
+					// 3. Apply the quotient rule
+					if (norm_val >= empty_thresh) {
+						for (int c = 0; c < n_d; c++) {
+							double val = J_col[c] / norm_val - B[c] * B_J_dot / norm_val_3; // This is ∇B_hat
+							#ifdef PK_OPT_RS
+								dfd[c + tcol * dfd_y] = val;
+							#else
+								descriptor_force_dervs(c, tcol) = val;
+							#endif
+						}
+					} else {
+						for (int c = 0; c < n_d; c++) {
+							#ifdef PK_OPT_RS
+								dfd[c + tcol * dfd_y] = 0.0;
+							#else
+								descriptor_force_dervs(c, tcol) = 0.0;
+							#endif
+						}
+					}
+
+				} // force component
+			} // neighbor
+		} // cluster
+
+		const CPKMatrixD force_dot = PK_MatMatMul( env_descriptors, descriptor_force_dervs );
+
+		PK_TIMER_STOP_2( FLARE_B2_Norm_comp_force_dot );
+
+		return force_dot;
+
+	#else // not LOWMEM_MATRIX *********************************************************************************************************
+
+		pkprintf_err( "\nB2_Norm::compute_force_dot(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		PKABORT;
+
+	#endif
+}
+
+
+
+/**
+ * @brief Reconstructs the local force derivative matrix for a specific atomic species.
+ *
+ * Generates a temporary matrix containing the spatial derivatives of the B2_Norm
+ * descriptors with respect to the coordinates of all neighboring atoms.
+ *
+ * @param desc    The DescriptorValues object.
+ * @param species The central atom species currently being evaluated.
+ *
+ * @return CPKMatrixD The force derivative matrix for the specified species as
+ * (Forces [n_neighbors * 3] x Descriptors [n_d]).
+ */
+CPKMatrixD B2_Norm::compute_force_dervs(
+		const DescriptorValues & desc, const int species
+	) {
+
+	// PK_TIMER_START_2( FLARE_B2_Norm_comp_force_dervs );
+
+	const int nos  = desc.descriptor_settings[ 0 ];
+	const int N    = desc.descriptor_settings[ 1 ];
+	const int lmax = desc.descriptor_settings[ 2 ];
+	const int n_neighbors = desc.n_neighbors_by_type[ species ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
+
+	#ifdef PK_OPT_RS
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( n_neighbors*3, n_d ); // (forces x features)
+		const double *sbv = desc.single_bond_vals.GetRawPointer_CM_Const();
+		const double *sbfd = desc.single_bond_force_dervs.GetRawPointer_CM_Const();
+		const int sbv_y = desc.single_bond_vals.GetRows();
+		const int sbfd_y = desc.single_bond_force_dervs.GetRows();
+		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+		const int dfd_y = descriptor_force_dervs.GetRows();
+	#else
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_neighbors*3, n_d );
+	#endif
+
+	if (n_d * n_neighbors * 3 > g_iLowMemMaxLocal)
+		g_iLowMemMaxLocal = n_d * n_neighbors * 3;
+
+PK_PRAGMA_OMP( "omp parallel for" )
+	for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
+
+		const int atom = desc.atom_indices[ species ][ cluster ];
+		const int row_counter = desc.cumulative_neighbor_counts[ species ][ cluster ] * 3;
+		const int n_atom_neighbors = desc.neighbor_counts[ species ][ cluster ];
+
+		int force_start = 0;
+		for (int ts = 0; ts < nos; ts++)
+			for (int ti = 0; ti < (int)desc.atom_indices[ ts ].size(); ti++)
+				if (desc.atom_indices[ ts ][ ti ] < atom)
+					force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
+
+		// 1. Compute the unnormalized B2 descriptor (B) and its norm (||B||)
+		std::vector<double> B(n_d, 0.0);
+		double norm_sq = 0.0;
+		int counter = 0;
+
+		for (int n1 = 0; n1 < n_radial; n1++) {
+			for (int n2 = n1; n2 < n_radial; n2++) {
+				for (int l = 0; l < (lmax + 1); l++) {
+					double a = 0;
+					int n1_l = n1 * n_harmonics + l * l;
+					int n2_l = n2 * n_harmonics + l * l;
+
+					#ifdef PK_OPT_RS
+						for (int m = 0; m < (2 * l + 1); m++) {
+							a += sbv[(n1_l+m)+(atom)*sbv_y] * sbv[(n2_l+m)+(atom)*sbv_y];
+						}
+					#else
+						for (int m = 0; m < (2 * l + 1); m++) {
+							a += desc.single_bond_vals( atom, n1_l ) * desc.single_bond_vals( atom, n2_l );
+							n1_l++;
+							n2_l++;
+						}
+					#endif
+
+					B[counter] = a;
+					norm_sq += a * a;
+					counter++;
+				} // l
+			} // n2
+		} // n1
+
+		double norm_val = sqrt(norm_sq);
+		const double empty_thresh = 1.0e-8;
+		double norm_val_3 = 1.0;
+
+		if (norm_val >= empty_thresh) {
+			norm_val_3 = norm_val * norm_val * norm_val;
+		}
+
+		// 2. Compute the unnormalized descriptor derivatives (J)
+		for (int n = 0; n < n_atom_neighbors; n++) {
+			for (int comp = 0; comp < 3; comp++) {
+
+				const int ind  = force_start + n * 3 + comp;
+				const int trow = row_counter + n * 3 + comp;
+
+				std::vector<double> J_col(n_d, 0.0);
+				double B_J_dot = 0.0;
+				int counter = 0;
+
+				// Calculate the unnormalized derivatives column (J_col)
+				// and its dot product with B (B_J_dot)
+				for (int n1 = 0; n1 < n_radial; n1++) {
+					for (int n2 = n1; n2 < n_radial; n2++) {
+						for (int l = 0; l < (lmax + 1); l++) {
+							int n1_l = n1 * n_harmonics + l * l;
+							int n2_l = n2 * n_harmonics + l * l;
+							double a = 0;
+
+							#ifdef PK_OPT_RS
+								for (int m = 0; m < (2 * l + 1); m++) {
+									a += sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
+										 sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+								}
+							#else
+								for (int m = 0; m < (2 * l + 1); m++) {
+									a += desc.single_bond_vals( atom, n1_l ) * desc.single_bond_force_dervs( ind, n2_l ) +
+										 desc.single_bond_vals( atom, n2_l ) * desc.single_bond_force_dervs( ind, n1_l );
+									n1_l++;
+									n2_l++;
+								}
+							#endif
+
+							J_col[counter] = a;
+							B_J_dot += a * B[counter]; // This is (B * J)
+							counter++;
+						} // l
+					} // n2
+				} //n1
+
+				// 3. Apply the quotient rule
+				if (norm_val >= empty_thresh) {
+					for (int c = 0; c < n_d; c++) {
+						double val = J_col[c] / norm_val - B[c] * B_J_dot / norm_val_3; // This is ∇B_hat
+						#ifdef PK_OPT_RS
+							dfd[trow + c * dfd_y] = val;
+						#else
+							descriptor_force_dervs(trow, c) = val;
+						#endif
+					}
+				} else {
+					for (int c = 0; c < n_d; c++) {
+						#ifdef PK_OPT_RS
+							dfd[trow + c * dfd_y] = 0.0;
+						#else
+							descriptor_force_dervs(trow, c) = 0.0;
+						#endif
+					}
+				}
+
+			} // force component
+		} // neighbor
+	} // cluster
+
+	// PK_TIMER_STOP_2( FLARE_B2_Norm_comp_force_dervs );
+
+	return descriptor_force_dervs;
 }
 
 #endif

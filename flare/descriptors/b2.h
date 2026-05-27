@@ -56,6 +56,9 @@ public:
 	CPKMatrixD compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	);
+	CPKMatrixD compute_force_dervs(
+		const DescriptorValues & desc, const int species
+	);
 #endif
 };
 
@@ -93,12 +96,9 @@ void single_bond_multiple_cutoffs(
 
 
 
-
-// It seems that this function is only called from B2_simple !!
-
+#ifdef UNUSED_CODE
 /**
-* TODO: Update other descriptors to call the multi-cutoff version
-* instead, and then remove this function.
+* All the other variants of B2 descriptor also call the multi-cutoff version now.
 */
 void compute_single_bond(
 	CPKMatrixD & single_bond_vals, CPKMatrixD & force_dervs,
@@ -111,7 +111,7 @@ void compute_single_bond(
 	int nos, int N, int lmax, const std::vector<double> & radial_hyps,
 	const std::vector<double> & cutoff_hyps, const Structure & structure
 );
-
+#endif
 
 
 

@@ -30,7 +30,7 @@ public:
 
 	virtual CPKMatrixD envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps ) = 0;
 
-	virtual std::vector<CPKMatrixD> envs_struc_grad( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps, const Structure & str ) = 0;
+	virtual std::vector<CPKMatrixD> envs_struc_grad( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps/*, const Structure & str*/ ) = 0;
 
 	virtual CPKVectorD self_kernel_struc( const DescriptorValues & struc, const std::vector<double> & hyps ) = 0;
 

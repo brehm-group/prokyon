@@ -35,6 +35,9 @@ public:
 	virtual CPKMatrixD compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) = 0;
+	virtual CPKMatrixD compute_force_dervs(
+		const DescriptorValues & desc, const int species
+	) = 0;
 #endif
 };
 

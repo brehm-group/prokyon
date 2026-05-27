@@ -86,7 +86,7 @@ std::vector<CPKMatrixD> Kernel::Kuf_grad(
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < (int)strucs.size(); i++) {
 
-		std::vector<CPKMatrixD> envs_struc = envs_struc_grad( envs, strucs[ i ]->descriptors[ kernel_index ], hyps, *strucs[ i ] );
+		std::vector<CPKMatrixD> envs_struc = envs_struc_grad( envs, strucs[ i ]->descriptors[ kernel_index ], hyps/*, *strucs[ i ]*/ );
 		int n_atoms = strucs[ i ]->noa;
 
 		for (int j = 0; j < n_hyps + 1; j++) {

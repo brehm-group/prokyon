@@ -63,6 +63,9 @@ public:
 	CPKMatrixD compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	);
+	CPKMatrixD compute_force_dervs(
+		const DescriptorValues & desc, const int species
+	);
 #endif
 };
 

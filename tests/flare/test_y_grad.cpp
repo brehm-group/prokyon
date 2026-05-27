@@ -1,0 +1,406 @@
+#include <gtest/gtest.h>
+#include <algorithm>
+
+#include "../../pk_math.h"
+#include "../../pk_linalg.h"
+#include "../../flare/y_grad.h"
+
+
+
+class YGradTestBase : public ::testing::Test {
+protected:
+	double scale, tolerance;
+
+	CPKVectorD vec, vec_rot, vec_scale, vec2, vec2_rot;
+
+	void SetUp() override {
+
+		scale = 2.5;
+		tolerance = 1e-12;
+
+		// Define two arbitrary vectors
+		vec = CPKVectorD::Zero(3);
+		vec(0) = 2.16; vec(1) = 7.12; vec(2) = -3.14;
+
+		vec2 = CPKVectorD::Zero(3);
+		vec2(0) = 10.12; vec2(1) = -5.23; vec2(2) = 5.6;
+
+		// Compound X, Y, and Z rotation
+		double theta_x = 0.45, theta_y = -0.82, theta_z = 1.13;
+
+		double cos_x = std::cos(theta_x), sin_x = std::sin(theta_x);
+		double cos_y = std::cos(theta_y), sin_y = std::sin(theta_y);
+		double cos_z = std::cos(theta_z), sin_z = std::sin(theta_z);
+
+		// Rotation matrices
+		CPKMatrixD Rx = CPKMatrixD::Zero(3, 3);
+		Rx(0, 0) = 1.0; Rx(0, 1) =   0.0; Rx(0, 2) =    0.0;
+		Rx(1, 0) = 0.0; Rx(1, 1) = cos_x; Rx(1, 2) = -sin_x;
+		Rx(2, 0) = 0.0; Rx(2, 1) = sin_x; Rx(2, 2) =  cos_x;
+
+		CPKMatrixD Ry = CPKMatrixD::Zero(3, 3);
+		Ry(0, 0) =  cos_y; Ry(0, 1) = 0.0; Ry(0, 2) = sin_y;
+		Ry(1, 0) =    0.0; Ry(1, 1) = 1.0; Ry(1, 2) =   0.0;
+		Ry(2, 0) = -sin_y; Ry(2, 1) = 0.0; Ry(2, 2) = cos_y;
+
+		CPKMatrixD Rz = CPKMatrixD::Zero(3, 3);
+		Rz(0, 0) = cos_z; Rz(0, 1) = -sin_z; Rz(0, 2) = 0.0;
+		Rz(1, 0) = sin_z; Rz(1, 1) =  cos_z; Rz(1, 2) = 0.0;
+		Rz(2, 0) =   0.0; Rz(2, 1) =    0.0; Rz(2, 2) = 1.0;
+
+		// Compound rotation matrix (R = Rx * Ry * Rz)
+		CPKMatrixD rotation = PK_MatMatMatMul(Rx, Ry, Rz);
+
+		// Rotated vector (vec_rot = R * vec)
+		vec_rot = PK_MatVecMul(rotation, vec);
+
+		// Rotated second vector (vec2_rot = R * vec2)
+		vec2_rot = PK_MatVecMul(rotation, vec2);
+
+		// Scaled vector (vec_scale = scale * vec)
+		vec_scale = PK_VecScale(scale, vec);
+	}
+};
+
+
+// ------------------------------------------------------------------------------------------------
+// Real Spherical Harmonics
+// ------------------------------------------------------------------------------------------------
+class RealYGradTest : public YGradTestBase {
+protected:
+	int lmax, size;
+
+	std::vector<double> Y, Yx, Yy, Yz;
+	std::vector<double> Y_rot, Yx_rot, Yy_rot, Yz_rot;
+	std::vector<double> Y_scale, Yx_scale, Yy_scale, Yz_scale;
+
+	void SetUp() override {
+		YGradTestBase::SetUp();
+
+		lmax = 10; // real spherical harmonics are implemented up to l = 10
+		size = (lmax + 1) * (lmax + 1);
+
+		Y.assign(size, 0); Yx.assign(size, 0); Yy.assign(size, 0); Yz.assign(size, 0);
+		Y_rot.assign(size, 0); Yx_rot.assign(size, 0); Yy_rot.assign(size, 0); Yz_rot.assign(size, 0);
+		Y_scale.assign(size, 0); Yx_scale.assign(size, 0); Yy_scale.assign(size, 0); Yz_scale.assign(size, 0);
+
+		get_Y(Y, Yx, Yy, Yz, vec(0), vec(1), vec(2), lmax);
+		get_Y(Y_rot, Yx_rot, Yy_rot, Yz_rot, vec_rot(0), vec_rot(1), vec_rot(2), lmax);
+		get_Y(Y_scale, Yx_scale, Yy_scale, Yz_scale, vec_scale(0), vec_scale(1), vec_scale(2), lmax);
+	}
+};
+
+
+// Test the Gradients
+TEST_F(RealYGradTest, Gradients) {
+
+	double delta     = 1e-6;
+	double tolerance = 1e-8;
+
+	std::vector<double> Y_frwd(size, 0), Y_bkwd(size, 0), dx(size, 0), dy(size, 0), dz(size, 0);
+
+	for (int comp = 0; comp < 3; comp++) {
+		for (int i = 0; i < size; i++) {
+
+			// Shift forward
+			CPKVectorD pos_frwd = vec;
+			pos_frwd(comp) += delta;
+			get_Y(Y_frwd, dx, dy, dz, pos_frwd(0), pos_frwd(1), pos_frwd(2), lmax);
+
+			// Shift backward
+			CPKVectorD pos_bkwd = vec;
+			pos_bkwd(comp) -= delta;
+			get_Y(Y_bkwd, dx, dy, dz, pos_bkwd(0), pos_bkwd(1), pos_bkwd(2), lmax);
+
+			// Numerical derivative using Central Finite Difference
+			double num_derv = (Y_frwd[i] - Y_bkwd[i]) / (2.0 * delta);
+
+			// Get the analytical derivatives
+			double anal_derv = (comp == 0) ? Yx[i] : (comp == 1) ? Yy[i] : Yz[i];
+
+			EXPECT_NEAR(num_derv, anal_derv, tolerance)
+				<< "Gradient mismatch on component " << comp << ", feature " << i;
+		}
+	}
+}
+
+
+// The Addition Theorem
+// For two vectors (r_1 and r_2), the sum of the products of their spherical harmonics
+// over an angular momentum number l is strictly proportional to the angle between them.
+// (when the values for all m are summed over, the result is invariant to 3D rotations)
+TEST_F(RealYGradTest, AdditionTheorem) {
+
+	std::vector<double> Y2(size, 0), Y2_rot(size, 0), dx(size, 0), dy(size, 0), dz(size, 0);
+
+	// Compute spherical harmonics for the 2nd vector
+	get_Y(Y2, dx, dy, dz, vec2(0), vec2(1), vec2(2), lmax);
+
+	// Compute spherical harmonics for the rotated 2nd vector
+	get_Y(Y2_rot, dx, dy, dz, vec2_rot(0), vec2_rot(1), vec2_rot(2), lmax);
+
+	for (int l = 0; l <= lmax; l++) {
+
+		double sum_original = 0, sum_rotated = 0;
+
+		for (int m = 0; m < (2 * l + 1); m++) {
+			int idx = l * l + m;
+
+			sum_original += Y[idx] * Y2[idx];
+			sum_rotated  += Y_rot[idx] * Y2_rot[idx];
+		}
+
+		EXPECT_NEAR(sum_original, sum_rotated, tolerance)
+			<< "Addition theorem failed at l = " << l;
+	}
+}
+
+
+// The Unsöld's Theorem
+// Special case of the addition theorem for r_1 = r_2
+TEST_F(RealYGradTest, UnsoldsTheorem) {
+
+	for (int l = 0; l <= lmax; l++) {
+
+		double sum = 0;
+
+		for (int m = 0; m < (2 * l + 1); m++) {
+			int idx = l * l + m;
+
+			sum += Y[idx] * Y[idx];
+		}
+
+		EXPECT_NEAR(sum, (2.0 * l + 1.0) / (4.0 * Pi), tolerance)
+			<< "Unsöld's theorem violated at l = " << l;
+	}
+}
+
+
+// Rotational Invariance
+// The sum of the squares (power spectrum) of all the harmonics for a specific l is invariant under rotation
+TEST_F(RealYGradTest, RotationalInvariance) {
+
+	for (int l = 0; l <= lmax; l++) {
+
+		double pow_original = 0, pow_rotated = 0;
+		double grad_pow_original = 0, grad_pow_rotated = 0;
+
+		for (int m = 0; m < (2 * l + 1); m++) {
+			int idx = l * l + m;
+
+			pow_original += Y[idx] * Y[idx];
+			pow_rotated  += Y_rot[idx] * Y_rot[idx];
+
+			grad_pow_original += Yx[idx] * Yx[idx] + Yy[idx] * Yy[idx] + Yz[idx] * Yz[idx];
+			grad_pow_rotated  += Yx_rot[idx] * Yx_rot[idx] + Yy_rot[idx] * Yy_rot[idx] + Yz_rot[idx] * Yz_rot[idx];
+		}
+
+		EXPECT_NEAR(pow_original, pow_rotated, tolerance)
+			<< "Y_lm power spectrum changed after rotation at l=" << l;
+
+		EXPECT_NEAR(grad_pow_original, grad_pow_rotated, tolerance)
+			<< "Gradient power spectrum changed after rotation at l=" << l;
+	}
+}
+
+
+// Scale Invariance
+// This only checks if Y_lm values are radially independent
+TEST_F(RealYGradTest, ScaleInvariance) {
+
+	for (int i = 0; i < size; i++) {
+
+		// Y is scale invariant
+		EXPECT_NEAR(Y[i], Y_scale[i], tolerance);
+
+		// Spatial derivatives scale by 1/scale
+		EXPECT_NEAR(Yx[i] / scale, Yx_scale[i], tolerance);
+		EXPECT_NEAR(Yy[i] / scale, Yy_scale[i], tolerance);
+		EXPECT_NEAR(Yz[i] / scale, Yz_scale[i], tolerance);
+	}
+}
+
+
+// ------------------------------------------------------------------------------------------------
+// Complex Spherical Harmonics
+// ------------------------------------------------------------------------------------------------
+class ComplexYGradTest : public YGradTestBase {
+protected:
+	int lmax, size;
+
+	CPKVectorC Y, Yx, Yy, Yz;
+	CPKVectorC Y_rot, Yx_rot, Yy_rot, Yz_rot;
+	CPKVectorC Y_scale, Yx_scale, Yy_scale, Yz_scale;
+
+	void SetUp() override {
+		YGradTestBase::SetUp();
+
+		lmax = 6; // complex spherical harmonics are implemented up to l = 6
+		size = (lmax + 1) * (lmax + 1);
+
+		get_complex_Y(Y, Yx, Yy, Yz, vec(0), vec(1), vec(2), lmax);
+		get_complex_Y(Y_rot, Yx_rot, Yy_rot, Yz_rot, vec_rot(0), vec_rot(1), vec_rot(2), lmax);
+		get_complex_Y(Y_scale, Yx_scale, Yy_scale, Yz_scale, vec_scale(0), vec_scale(1), vec_scale(2), lmax);
+	}
+};
+
+
+// Test the Gradients
+TEST_F(ComplexYGradTest, Gradients) {
+
+	double delta     = 1e-6;
+	double tolerance = 1e-8;
+
+	CPKVectorC Y_frwd, Y_bkwd, dx, dy, dz;
+
+	for (int comp = 0; comp < 3; comp++) {
+		for (int i = 0; i < size; i++) {
+
+			// Shift forward
+			CPKVectorD pos_frwd = vec;
+			pos_frwd(comp) += delta;
+			get_complex_Y(Y_frwd, dx, dy, dz, pos_frwd(0), pos_frwd(1), pos_frwd(2), lmax);
+
+			// Shift backward
+			CPKVectorD pos_bkwd = vec;
+			pos_bkwd(comp) -= delta;
+			get_complex_Y(Y_bkwd, dx, dy, dz, pos_bkwd(0), pos_bkwd(1), pos_bkwd(2), lmax);
+
+			// Numerical derivative using Central Finite Difference
+			double num_derv_real = (Y_frwd(i).real() - Y_bkwd(i).real()) / (2.0 * delta);
+			double num_derv_imag = (Y_frwd(i).imag() - Y_bkwd(i).imag()) / (2.0 * delta);
+
+			// Get the analytical derivatives
+			double anal_derv_real = (comp == 0) ? Yx(i).real() : (comp == 1) ? Yy(i).real() : Yz(i).real();
+			double anal_derv_imag = (comp == 0) ? Yx(i).imag() : (comp == 1) ? Yy(i).imag() : Yz(i).imag();
+
+			EXPECT_NEAR(num_derv_real, anal_derv_real, tolerance)
+				<< "Gradient (Real) mismatch on component " << comp << ", feature " << i;
+			EXPECT_NEAR(num_derv_imag, anal_derv_imag, tolerance)
+				<< "Gradient (Imag) mismatch on component " << comp << ", feature " << i;
+		}
+	}
+}
+
+
+// The Addition Theorem
+TEST_F(ComplexYGradTest, AdditionTheorem) {
+
+	CPKVectorC Y2, Y2_rot, dx, dy, dz;
+
+	// Compute spherical harmonics for the 2nd vector
+	get_complex_Y(Y2, dx, dy, dz, vec2(0), vec2(1), vec2(2), lmax);
+
+	// Compute spherical harmonics for the rotated 2nd vector
+	get_complex_Y(Y2_rot, dx, dy, dz, vec2_rot(0), vec2_rot(1), vec2_rot(2), lmax);
+
+	for (int l = 0; l <= lmax; l++) {
+
+		std::complex<double> sum_original(0, 0), sum_rotated(0, 0);
+
+		for (int m = 0; m < (2 * l + 1); m++) {
+			int idx = l * l + m;
+
+			// For complex harmonics, we need the conjugate
+			sum_original += std::conj(Y(idx)) * Y2(idx);
+			sum_rotated  += std::conj(Y_rot(idx)) * Y2_rot(idx);
+		}
+
+		EXPECT_NEAR(sum_original.real(), sum_rotated.real(), tolerance)
+			<< "Addition Theorem failed (Real Part) at l = " << l;
+		EXPECT_NEAR(sum_original.imag(), sum_rotated.imag(), tolerance)
+			<< "Addition Theorem failed (Imag Part) at l = " << l;
+	}
+}
+
+
+// The Unsöld's Theorem
+TEST_F(ComplexYGradTest, UnsoldsTheorem) {
+
+	for (int l = 0; l <= lmax; l++) {
+
+		double sum = 0;
+
+		for (int m = 0; m < (2 * l + 1); m++) {
+			int idx = l * l + m;
+			// std::norm calculates magnitude squared (real^2 + imag^2)
+			sum += std::norm(Y(idx));
+		}
+
+		EXPECT_NEAR(sum, (2.0 * l + 1.0) / (4.0 * Pi), tolerance)
+			<< "Unsöld's theorem violated at l = " << l;
+	}
+}
+
+
+// Rotational Invariance
+TEST_F(ComplexYGradTest, RotationalInvariance) {
+
+	for (int l = 0; l <= lmax; l++) {
+
+		double pow_original = 0, pow_rotated = 0;
+		double grad_pow_original = 0, grad_pow_rotated = 0;
+
+		for (int m = 0; m < (2 * l + 1); m++) {
+			int idx = l * l + m;
+
+			pow_original += std::norm(Y(idx));
+			pow_rotated  += std::norm(Y_rot(idx));
+
+			grad_pow_original += std::norm(Yx(idx)) + std::norm(Yy(idx)) + std::norm(Yz(idx));
+			grad_pow_rotated  += std::norm(Yx_rot(idx)) + std::norm(Yy_rot(idx)) + std::norm(Yz_rot(idx));
+		}
+
+		EXPECT_NEAR(pow_original, pow_rotated, tolerance)
+			<< "Y_lm power spectrum changed after rotation at l=" << l;
+
+		EXPECT_NEAR(grad_pow_original, grad_pow_rotated, tolerance)
+			<< "Gradient power spectrum changed after rotation at l=" << l;
+	}
+}
+
+
+// Scale Invariance
+TEST_F(ComplexYGradTest, ScaleInvariance) {
+
+	for (int i = 0; i < size; i++) {
+
+		// Y is scale invariant
+		EXPECT_NEAR(Y(i).real(), Y_scale(i).real(), tolerance);
+		EXPECT_NEAR(Y(i).imag(), Y_scale(i).imag(), tolerance);
+
+		// Spatial derivatives scale by 1/scale
+		EXPECT_NEAR(Yx(i).real() / scale, Yx_scale(i).real(), tolerance);
+		EXPECT_NEAR(Yx(i).imag() / scale, Yx_scale(i).imag(), tolerance);
+
+		EXPECT_NEAR(Yy(i).real() / scale, Yy_scale(i).real(), tolerance);
+		EXPECT_NEAR(Yy(i).imag() / scale, Yy_scale(i).imag(), tolerance);
+
+		EXPECT_NEAR(Yz(i).real() / scale, Yz_scale(i).real(), tolerance);
+		EXPECT_NEAR(Yz(i).imag() / scale, Yz_scale(i).imag(), tolerance);
+	}
+}
+
+
+// Complex Conjugate Symmetry
+// For complex spherical harmonics: Y_l{-m} = (-1)^m * (Y_lm)*
+TEST_F(ComplexYGradTest, ConjugateSymmetry) {
+
+	for (int l = 1; l <= lmax; l++) {
+		for (int m = 1; m <= l; m++) {
+
+			int idx_pos = l * l + l + m;
+			int idx_neg = l * l + l - m;
+
+			double phase = (m % 2 == 0) ? 1.0 : -1.0;
+
+			// Real parts match (with phase)
+			EXPECT_NEAR(Y(idx_neg).real(), phase * Y(idx_pos).real(), tolerance)
+				<< "Conjugate symmetry failed (Real) at l=" << l << ", m=" << m;
+
+			// Imaginary parts are inverted (with phase)
+			EXPECT_NEAR(Y(idx_neg).imag(), phase * -Y(idx_pos).imag(), tolerance)
+				<< "Conjugate symmetry failed (Imag) at l=" << l << ", m=" << m;
+		}
+	}
+}

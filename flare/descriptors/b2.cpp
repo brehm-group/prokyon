@@ -12,7 +12,7 @@
 
 #include "b2.h"
 #include "../cutoffs.h"
-#include "../descriptors/descriptor.h"
+#include "descriptor.h"
 #include "../radial.h"
 #include "../structure.h"
 #include "../y_grad.h"
@@ -619,8 +619,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-// It seems that this deprecated function is only called from B2_simple and B2_norm !!
+#ifdef UNUSED_CODE
 
+// This function is deprecated and not used anymore !!
 void compute_single_bond(
 		CPKMatrixD & single_bond_vals, CPKMatrixD & force_dervs,
 		CPKMatrixD & neighbor_coordinates,
@@ -777,6 +778,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 	}
 }
+
+#endif
 
 
 
@@ -1059,6 +1062,120 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			return force_dot;
 
 		#endif
+
+	#endif
+}
+
+
+
+/**
+ * @brief Reconstructs the local force derivative matrix for a specific atomic species.
+ *
+ * Generates a temporary matrix containing the spatial derivatives of the B2 descriptors
+ * with respect to the coordinates of all neighboring atoms.
+ *
+ * @param desc    The DescriptorValues object.
+ * @param species The central atom species currently being evaluated.
+ *
+ * @return CPKMatrixD The force derivative matrix for the specified species as
+ * (Forces [n_neighbors * 3] x Descriptors [n_d]).
+ */
+CPKMatrixD B2::compute_force_dervs(
+		const DescriptorValues & desc, const int species
+	) {
+
+	// PK_TIMER_START_2( FLARE_B2_compute_force_dervs );
+
+	const int nos  = desc.descriptor_settings[ 0 ];
+	const int N    = desc.descriptor_settings[ 1 ];
+	const int lmax = desc.descriptor_settings[ 2 ];
+	const int n_neighbors = desc.n_neighbors_by_type[ species ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
+
+	#ifdef LOWMEM_MATRIX
+
+		#ifdef PK_OPT_RS
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( n_neighbors*3, n_d ); // (forces x features)
+			const double *sbv = desc.single_bond_vals.GetRawPointer_CM_Const();
+			const double *sbfd = desc.single_bond_force_dervs.GetRawPointer_CM_Const();
+			const int sbv_y = desc.single_bond_vals.GetRows();
+			const int sbfd_y = desc.single_bond_force_dervs.GetRows();
+			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+			const int dfd_y = descriptor_force_dervs.GetRows();
+		#else
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_neighbors*3, n_d );
+		#endif
+
+		if (n_d*n_neighbors*3 > g_iLowMemMaxLocal)
+			g_iLowMemMaxLocal = n_d*n_neighbors*3;
+
+PK_PRAGMA_OMP( "omp parallel for" )
+		for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
+
+			const int atom = desc.atom_indices[ species ][ cluster ];
+			const int row_counter = desc.cumulative_neighbor_counts[ species ][ cluster ] * 3;
+			const int n_atom_neighbors = desc.neighbor_counts[ species ][ cluster ];
+
+			int force_start = 0;
+			for (int ts=0;ts<nos;ts++)
+				for (int ti=0;ti<(int)desc.atom_indices[ ts ].size();ti++)
+					if (desc.atom_indices[ ts ][ ti ] < atom)
+						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
+
+			if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
+				pkprintf_err( "\nB2::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
+					row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
+				PKABORT;
+			}
+
+			for (int n = 0; n < n_atom_neighbors; n++) {
+				for (int comp = 0; comp < 3; comp++) {
+
+					const int ind  = force_start + n * 3 + comp;  // row of force_dervs
+					const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
+					int counter = 0;
+
+					for (int n1 = 0; n1 < n_radial; n1++) {
+						for (int n2 = n1; n2 < n_radial; n2++) {
+							for (int l = 0; l < (lmax + 1); l++) {
+								int n1_l = n1 * n_harmonics + l * l;
+								int n2_l = n2 * n_harmonics + l * l;
+								#ifdef PK_OPT_RS
+									double a = 0;
+									for (int m = 0; m < (2 * l + 1); m++) {
+										a += sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
+											 sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+									}
+									dfd[trow + counter * dfd_y] = a;
+								#else
+									for (int m = 0; m < (2 * l + 1); m++) {
+										descriptor_force_dervs( trow, counter ) +=
+											desc.single_bond_vals( atom, n1_l ) * desc.single_bond_force_dervs( ind, n2_l ) +
+											desc.single_bond_vals( atom, n2_l ) * desc.single_bond_force_dervs( ind, n1_l );
+										n1_l++;
+										n2_l++;
+									} // m
+								#endif
+								counter++;
+							} // l
+						} // n2
+					} // n1
+
+				} // force component
+			} // neighbor
+
+		} // cluster
+
+		// PK_TIMER_STOP_2( FLARE_B2_compute_force_dervs );
+
+		return descriptor_force_dervs;
+
+	#else // not LOWMEM_MATRIX
+
+		pkprintf_err( "\nB2::compute_force_dervs: Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		PKABORT;
 
 	#endif
 }

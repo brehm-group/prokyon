@@ -46,6 +46,35 @@ B2_Simple::B2_Simple(
 
 	set_radial_basis( radial_basis, this->radial_pointer );
 	set_cutoff( cutoff_function, this->cutoff_pointer );
+
+	// Create cutoff matrix.
+	const int n_species = descriptor_settings[ 0 ];
+	const double cutoff_val = radial_hyps[ 1 ];
+	cutoffs = CPKMatrixD::Constant( n_species, n_species, cutoff_val );
+}
+
+
+
+B2_Simple::B2_Simple(
+		const std::string & radial_basis,
+		const std::string & cutoff_function,
+		const std::vector<double> & radial_hyps,
+		const std::vector<double> & cutoff_hyps,
+		const std::vector<int> & descriptor_settings,
+		const CPKMatrixD & cutoffs
+	) {
+
+	this->radial_basis = radial_basis;
+	this->cutoff_function = cutoff_function;
+	this->radial_hyps = radial_hyps;
+	this->cutoff_hyps = cutoff_hyps;
+	this->descriptor_settings = descriptor_settings;
+
+	set_radial_basis( radial_basis, this->radial_pointer );
+	set_cutoff( cutoff_function, this->cutoff_pointer );
+
+	// Assign cutoff matrix.
+	this->cutoffs = cutoffs;
 }
 
 
@@ -59,7 +88,6 @@ void B2_Simple::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 	const int n_species = descriptor_settings[ 0 ];
 	const int n_max     = descriptor_settings[ 1 ];
 	const int l_max     = descriptor_settings[ 2 ];
-	const double cutoff = radial_hyps[ 1 ];
 
 	coeff_file << n_species << " " << n_max << " " << l_max << " ";
 	coeff_file << coeff_size << "\n";
@@ -67,7 +95,11 @@ void B2_Simple::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 	// Report cutoff to 2 decimal places.
 	coeff_file << std::fixed << std::setprecision( 2 );
-	coeff_file << cutoff << "\n";
+	for (int i = 0; i < n_species; i ++)
+		for (int j = 0; j < n_species; j ++)
+			coeff_file << cutoffs(i, j) << " ";
+
+	coeff_file << "\n";
 }
 
 
@@ -91,27 +123,25 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 	const int N    = descriptor_settings[ 1 ];
 	const int lmax = descriptor_settings[ 2 ];
 
-	#ifdef PK_FLARE_LOWMEM
+#ifdef PK_FLARE_LOWMEM
 
-		compute_single_bond(
-			desc.single_bond_vals, desc.single_bond_force_dervs, neighbor_coords,
-			unique_neighbor_count, cumulative_neighbor_count,
-			descriptor_indices, radial_pointer,
-			cutoff_pointer, nos, N, lmax, radial_hyps,
-			cutoff_hyps, structure
-		);
+	single_bond_multiple_cutoffs(
+		desc.single_bond_vals, desc.single_bond_force_dervs, neighbor_coords, unique_neighbor_count,
+		cumulative_neighbor_count, descriptor_indices, radial_pointer,
+		cutoff_pointer, nos, N, lmax, radial_hyps, cutoff_hyps, structure,
+		cutoffs
+	);
 
-	#else
+#else
 
-		CPKMatrixD single_bond_vals, force_dervs;
+	CPKMatrixD single_bond_vals, force_dervs;
 
-		compute_single_bond(
-			single_bond_vals, force_dervs, neighbor_coords,
-			unique_neighbor_count, cumulative_neighbor_count,
-			descriptor_indices, radial_pointer,
-			cutoff_pointer, nos, N, lmax, radial_hyps,
-			cutoff_hyps, structure
-		);
+	single_bond_multiple_cutoffs(
+		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+		cumulative_neighbor_count, descriptor_indices, radial_pointer,
+		cutoff_pointer, nos, N, lmax, radial_hyps, cutoff_hyps, structure,
+		cutoffs
+	);
 
 	#endif
 
@@ -469,12 +499,109 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	#else // not LOWMEM_MATRIX *********************************************************************************************************
 
-		pkprintf_err( "\nNot yet implemented for B2_Simple.\n\n" );
+		pkprintf_err( "\nB2_Simple::compute_force_dot(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
 		PKABORT;
 
 	#endif
 }
 
+
+
+/**
+ * @brief Reconstructs the local force derivative matrix for a specific atomic species.
+ *
+ * Generates a temporary matrix containing the spatial derivatives of the B2_Simple
+ * descriptors with respect to the coordinates of all neighboring atoms.
+ *
+ * @param desc    The DescriptorValues object.
+ * @param species The central atom species currently being evaluated.
+ *
+ * @return CPKMatrixD The force derivative matrix for the specified species as
+ * (Forces [n_neighbors * 3] x Descriptors [n_d]).
+ */
+CPKMatrixD B2_Simple::compute_force_dervs(
+		const DescriptorValues & desc, const int species
+	) {
+
+	// PK_TIMER_START_2( FLARE_B2_Simple_comp_force_dervs );
+
+	const int nos  = desc.descriptor_settings[ 0 ];
+	const int N    = desc.descriptor_settings[ 1 ];
+	const int lmax = desc.descriptor_settings[ 2 ];
+	const int n_neighbors = desc.n_neighbors_by_type[ species ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_d = n_radial * (lmax + 1);
+
+	#ifdef PK_OPT_RS
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( n_neighbors*3, n_d ); // (forces x features)
+		const double *sbv = desc.single_bond_vals.GetRawPointer_CM_Const();
+		const double *sbfd = desc.single_bond_force_dervs.GetRawPointer_CM_Const();
+		const int sbv_y = desc.single_bond_vals.GetRows();
+		const int sbfd_y = desc.single_bond_force_dervs.GetRows();
+		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+		const int dfd_y = descriptor_force_dervs.GetRows();
+	#else
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_neighbors*3, n_d );
+	#endif
+
+	if (n_d*n_neighbors*3 > g_iLowMemMaxLocal)
+		g_iLowMemMaxLocal = n_d*n_neighbors*3;
+
+PK_PRAGMA_OMP( "omp parallel for" )
+	for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
+
+		const int atom = desc.atom_indices[ species ][ cluster ];
+		const int row_counter = desc.cumulative_neighbor_counts[ species ][ cluster ] * 3;
+		const int n_atom_neighbors = desc.neighbor_counts[ species ][ cluster ];
+
+		int force_start = 0;
+		for (int ts=0;ts<nos;ts++)
+			for (int ti=0;ti<(int)desc.atom_indices[ ts ].size();ti++)
+				if (desc.atom_indices[ ts ][ ti ] < atom)
+					force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
+
+		if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
+			pkprintf_err( "\nB2_Simple::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
+				row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
+			PKABORT;
+		}
+
+		for (int n = 0; n < n_atom_neighbors; n++) {
+			for (int comp = 0; comp < 3; comp++) {
+
+				const int ind  = force_start + n * 3 + comp;  // row of force_dervs
+				const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
+				int counter = 0;
+
+				for (int n1 = 0; n1 < n_radial; n1++) {
+					for (int l = 0; l < (lmax + 1); l++) {
+						const int n1_l = n1 * n_harmonics + l * l;
+						double a = 0;
+
+						#ifdef PK_OPT_RS
+							for (int m = 0; m < (2 * l + 1); m++)
+								a += 2 * sbv[(n1_l + m) + atom * sbv_y] * sbfd[ind + (n1_l + m) * sbfd_y];
+							dfd[trow + counter * dfd_y] = a;
+						#else
+							for (int m = 0; m < (2 * l + 1); m++)
+								a += 2 * desc.single_bond_vals( atom, n1_l + m ) * desc.single_bond_force_dervs( ind, n1_l + m );
+							descriptor_force_dervs( trow, counter ) = a;
+						#endif
+
+						counter++;
+					} // l
+				} // n1
+
+			} // force component
+		} // neighbor
+
+	} // cluster
+
+	// PK_TIMER_STOP_2( FLARE_B2_Simple_comp_force_dervs );
+
+	return descriptor_force_dervs;
+}
 
 #endif // #ifdef PK_FLARE_LOWMEM
 

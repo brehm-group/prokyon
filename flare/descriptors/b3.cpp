@@ -55,7 +55,6 @@ B3::B3(
 	// Create cutoff matrix.
 	const int n_species = descriptor_settings[ 0 ];
 	const double cutoff_val = radial_hyps[ 1 ];
-
 	cutoffs = CPKMatrixD::Constant( n_species, n_species, cutoff_val );
 
 	// Pre-computing angular indices.
@@ -83,6 +82,9 @@ B3::B3(
 
 	// Assign cutoff matrix.
 	this->cutoffs = cutoffs;
+
+	// Pre-computing angular indices.
+	this->precompute_angular_indices( descriptor_settings[ 2 ] );
 }
 
 
@@ -1113,6 +1115,11 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 		return force_dot;
 
+	#else // not LOWMEM_MATRIX *********************************************************************************************************
+
+		pkprintf_err( "\nB3::compute_force_dot(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		PKABORT;
+
 	#endif
 }
 
@@ -1283,6 +1290,165 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 	#endif
 }
 */
+
+
+
+/**
+ * @brief Reconstructs the local force derivative matrix for a specific atomic species.
+ *
+ * Generates a temporary matrix containing the spatial derivatives of the B3 descriptors
+ * with respect to the coordinates of all neighboring atoms.
+ *
+ * @param desc    The DescriptorValues object.
+ * @param species The central atom species currently being evaluated.
+ *
+ * @return CPKMatrixD The force derivative matrix for the specified species as
+ * (Forces [n_neighbors * 3] x Descriptors [n_d]).
+ */
+CPKMatrixD B3::compute_force_dervs(
+		const DescriptorValues & desc, const int species
+	) {
+
+	// PK_TIMER_START_3( FLARE_B3_compute_force_dervs );
+
+	const int nos  = desc.descriptor_settings[ 0 ];
+	const int N    = desc.descriptor_settings[ 1 ];
+	const int lmax = desc.descriptor_settings[ 2 ];
+	const int n_neighbors = desc.n_neighbors_by_type[ species ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+
+	int n_ls;
+	if (lmax == 0) n_ls = 1;
+	else if (lmax == 1) n_ls =  5;
+	else if (lmax == 2) n_ls = 15;
+	else if (lmax == 3) n_ls = 34;
+	else if (lmax == 4) n_ls = 65;
+	else PKABORT;
+
+	const int n_d = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * n_ls;
+
+	#ifdef PK_OPT_RS
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( n_neighbors*3, n_d );
+		const std::complex<double> *sbv = desc.complex_single_bond_vals.GetRawPointer_CM_Const();
+		const std::complex<double> *sbfd = desc.complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+		const int sbv_y = desc.complex_single_bond_vals.GetRows();
+		const int sbfd_y = desc.complex_single_bond_force_dervs.GetRows();
+		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+		const int dfd_y = descriptor_force_dervs.GetRows();
+	#else
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_neighbors*3, n_d );
+	#endif
+
+	if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
+		g_iLowMemMaxLocal = static_cast<size_t>(n_d) * n_neighbors * 3;
+
+PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
+	for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
+
+		const int atom = desc.atom_indices[ species ][ cluster ];
+		const int row_counter = desc.cumulative_neighbor_counts[ species ][ cluster ] * 3;
+		const int n_atom_neighbors = desc.neighbor_counts[ species ][ cluster ];
+
+		int force_start = 0;
+		for (int ts=0;ts<nos;ts++)
+			for (int ti=0;ti<(int)desc.atom_indices[ ts ].size();ti++)
+				if (desc.atom_indices[ ts ][ ti ] < atom)
+					force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
+
+		if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
+			pkprintf_err( "\nB3::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
+				row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
+			PKABORT;
+		}
+
+		#ifdef PK_OPT_RS
+			// Zero out this row before accumulating
+			for (int n = 0; n < n_atom_neighbors; n++) {
+				for (int comp = 0; comp < 3; comp++) {
+					const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
+					for (size_t i = 0; i < static_cast<size_t>(n_d); i++)
+						dfd[static_cast<size_t>(trow) + i * static_cast<size_t>(dfd_y)] = 0;
+				}
+			}
+		#endif
+
+		int counter = 0;
+
+		for (int n1 = 0; n1 < n_radial; n1++) {
+			for (int n2 = n1; n2 < n_radial; n2++) {
+				for (int n3 = n2; n3 < n_radial; n3++) {
+
+					// Loop over pre-computed (l1, l2, l3) combinations
+					for (const auto& l_triplet : angular_basis) {
+
+						// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
+						for (const auto& triplet : l_triplet.triplets) {
+
+							const int n1_l = n1 * n_harmonics + triplet.h1;
+							const int n2_l = n2 * n_harmonics + triplet.h2;
+							const int n3_l = n3 * n_harmonics + triplet.h3;
+
+							const double w3j = triplet.w3j;
+
+							#ifdef PK_OPT_RS
+								std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
+								std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
+								std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
+
+								std::complex<double> w1 = w3j * v2 * v3;
+								std::complex<double> w2 = w3j * v1 * v3;
+								std::complex<double> w3 = w3j * v1 * v2;
+
+								for (int n = 0; n < n_atom_neighbors; n++) {
+									for (int comp = 0; comp < 3; comp++) {
+
+										const int ind = force_start + n * 3 + comp;  // row of force_dervs
+
+										std::complex<double> sbfd1 = sbfd[ind + n1_l * sbfd_y];
+										std::complex<double> sbfd2 = sbfd[ind + n2_l * sbfd_y];
+										std::complex<double> sbfd3 = sbfd[ind + n3_l * sbfd_y];
+
+										// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
+										double b =
+											( sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag() ) +
+											( sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag() ) +
+											( sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag() );
+
+										const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
+										// Use 64-bit for the pointer arithmetic to prevent Integer Overflow!
+										dfd[ static_cast<size_t>(trow) + static_cast<size_t>(counter) * static_cast<size_t>(dfd_y) ] += b;
+									} // force component
+								} // neighbor
+							#else
+								for (int n = 0; n < n_atom_neighbors; n++) {
+									for (int comp = 0; comp < 3; comp++) {
+
+										const int ind  = force_start + n * 3 + comp;  // row of force_dervs
+										const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
+
+										descriptor_force_dervs( trow, counter ) += std::real( w3j * (
+											desc.complex_single_bond_force_dervs( ind, n1_l ) * desc.complex_single_bond_vals( atom, n2_l ) * desc.complex_single_bond_vals( atom, n3_l ) +
+											desc.complex_single_bond_force_dervs( ind, n2_l ) * desc.complex_single_bond_vals( atom, n1_l ) * desc.complex_single_bond_vals( atom, n3_l ) +
+											desc.complex_single_bond_force_dervs( ind, n3_l ) * desc.complex_single_bond_vals( atom, n1_l ) * desc.complex_single_bond_vals( atom, n2_l )
+										));
+									} // force component
+								} // neighbor
+							#endif
+						} // m-triplet
+						counter++;
+					} // l-triplet
+				} // n3
+			} // n2
+		} // n1
+
+	} // cluster
+
+	// PK_TIMER_STOP_3( FLARE_B3_compute_force_dervs );
+
+	return descriptor_force_dervs;
+}
+
 #endif
 
 

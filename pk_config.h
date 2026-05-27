@@ -53,7 +53,7 @@
 #define LOWMEM_MATRIX
 
 // Robert's performance optimizations from Jan 2026
-//#define PK_OPT_RS
+#define PK_OPT_RS
 
 // Support for stress tensor prediction
 //#define PK_FLARE_STRESS
@@ -66,6 +66,9 @@
 
 // Support for color in the console output
 #define PK_USE_CONSOLECOLOR
+
+// Include the code tagged as unused
+#define UNUSED_CODE
 
 
 

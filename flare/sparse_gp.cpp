@@ -11,6 +11,7 @@
 
 
 #include <algorithm> // Random shuffle
+#include <random> // Random shuffle using 'std::shuffle'
 #include <chrono>
 #include <fstream> // File operations
 #include <iomanip> // setprecision
@@ -805,6 +806,10 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 
 	initialize_sparse_descriptors( structure );
 
+	// Initialize the random number generator
+	std::random_device rd;
+	std::mt19937 g(rd());
+
 	// Randomly select environments without replacement.
 	std::vector<std::vector<int> > envs1;
 	for (int i = 0; i < (int)structure.descriptors.size(); i++) { // NOTE: n_kernels might be diff from descriptors number
@@ -812,7 +817,8 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 		const int n_clusters = structure.descriptors[ i ].n_clusters;
 		std::vector<int> clusters( n_clusters );
 		std::iota( clusters.begin(), clusters.end(), 0 );
-		std::random_shuffle( clusters.begin(), clusters.end() );
+		//std::random_shuffle( clusters.begin(), clusters.end() );
+		std::shuffle( clusters.begin(), clusters.end(), g ); // Pass the generator 'g' to std::shuffle
 		int n_curr = n_added[ i ];
 		if (n_curr > n_clusters)
 			n_curr = n_clusters;

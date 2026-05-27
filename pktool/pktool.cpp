@@ -1640,12 +1640,8 @@ int main( int argc, char *argv[] ) {
 		pkprintf( "\nPredicting %lu + %lu = %lu frames...\n\n", training.size(), validation.size(), tval.size() );
 
 		pkprintf( "Writing real errors and predicted uncertainties per frame to file \"corr.csv\".\n" );
-		#ifdef PK_FLARE_LOWMEM
-			pkprintf( "Predicting the following uncertainties: Local (spilling factor), SOR\n" );
-			pkprintf( "  (DTC is not yet implemented for LOWMEM)\n\n" );
-		#else
-			pkprintf( "Predicting the following uncertainties: Local (spilling factor), SOR, DTC\n\n" );
-		#endif
+
+		pkprintf( "Predicting the following uncertainties: Local (spilling factor), SOR, DTC\n\n" );
 
 		double tmae, trmse, tmax;
 		std::vector<double> atom_errors;
@@ -1656,39 +1652,22 @@ int main( int argc, char *argv[] ) {
 		corr = fopen( "corr.csv", "wb" );
 		corr_atom = fopen( "corr-atom.csv", "wb" );
 
-		fprintf( corr, "Frame;  MAE(Err);  RMSE(Err);  MAX(Err);  MAE(Spill);  RMSE(Spill);  MAX(Spill);  MAE(SOR);  RMSE(SOR);  MAX(SOR)" );
-		fprintf( corr_atom, "Atom;  Error;  Local;  SOR" );
-		#ifndef PK_FLARE_LOWMEM
-			fprintf( corr, ";  MAE(DTC);  RMSE(DTC);  MAX(DTC)" );
-			fprintf( corr_atom, ";  DTC" );
-		#endif
+		fprintf( corr, "Frame;  MAE(Err);  RMSE(Err);  MAX(Err);  MAE(Spill);  RMSE(Spill);  MAX(Spill);  MAE(SOR);  RMSE(SOR);  MAX(SOR);  MAE(DTC);  RMSE(DTC);  MAX(DTC)" );
+		fprintf( corr_atom, "Atom;  Error;  Local;  SOR;  DTC" );
 		fprintf( corr, "\n" );
 		fprintf( corr_atom, "\n" );
 
-		pkprintf( "    Frame    -------  Real Error  -------    -----  Spilling Factor  ----    ----------  SOR  -----------" );
-		#ifndef PK_FLARE_LOWMEM
-			pkprintf( "    ----------  DTC  -----------" );
-		#endif
+		pkprintf( "    Frame    -------  Real Error  -------    -----  Spilling Factor  ----    ----------  SOR  -----------    ----------  DTC  -----------" );
 		pkprintf( "\n" );
-		pkprintf( "                  MAE      RMSE       MAX         MAE      RMSE       MAX         MAE      RMSE       MAX" );
-		#ifndef PK_FLARE_LOWMEM
-			pkprintf( "         MAE      RMSE       MAX" );
-		#endif
+		pkprintf( "                  MAE      RMSE       MAX         MAE      RMSE       MAX         MAE      RMSE       MAX         MAE      RMSE       MAX" );
 		pkprintf( "\n" );
-		pkprintf( "  ---------------------------------------------------------------------------------------------------------" );
-		#ifndef PK_FLARE_LOWMEM
-			pkprintf( "--------------------------------" );
-		#endif
-		pkprintf( "--\n" );
+		pkprintf( "    -------------------------------------------------------------------------------------------------------------------------------------" );
+		pkprintf( "\n" );
 
 
 		for (z2=0;z2<(int)tval.size();z2++) {
 
-			#ifndef PK_FLARE_LOWMEM
-				ml->PredictStructure( tval[ z2 ], true, true, true, true );
-			#else
-				ml->PredictStructure( tval[ z2 ], true, true, true, false );
-			#endif
+			ml->PredictStructure( tval[ z2 ], true, true, true, true );
 
 			tval[ z2 ]->CalcForceDeviation( tmae, trmse, tmax );
 			tval[ z2 ]->CalcAtomForceDeviation( atom_errors );
@@ -1732,33 +1711,28 @@ int main( int argc, char *argv[] ) {
 			fprintf( corr, ";  %f;  %f;  %f", tmae, trmse, tmax );
 
 
-			#ifndef PK_FLARE_LOWMEM
+			tmae = 0;
+			trmse = 0;
+			tmax = 0;
+			for (z3=0;z3<sys->m_iNOA;z3++) {
+				tmae += tval[ z2 ]->m_faDTC[ z3 ];
+				trmse += SQR( tval[ z2 ]->m_faDTC[ z3 ] );
+				if (fabs( tval[ z2 ]->m_faDTC[ z3 ] ) > tmax)
+					tmax = fabs( tval[ z2 ]->m_faDTC[ z3 ] );
+			}
+			trmse = sqrt( trmse/(double)sys->m_iNOA );
+			tmae /= (double)sys->m_iNOA;
 
-				tmae = 0;
-				trmse = 0;
-				tmax = 0;
-				for (z3=0;z3<sys->m_iNOA;z3++) {
-					tmae += tval[ z2 ]->m_faDTC[ z3 ];
-					trmse += SQR( tval[ z2 ]->m_faDTC[ z3 ] );
-					if (fabs( tval[ z2 ]->m_faDTC[ z3 ] ) > tmax)
-						tmax = fabs( tval[ z2 ]->m_faDTC[ z3 ] );
-				}
-				trmse = sqrt( trmse/(double)sys->m_iNOA );
-				tmae /= (double)sys->m_iNOA;
+			pkprintf( "    %8.3f  %8.3f  %8.3f", tmae, trmse, tmax );
+			fprintf( corr, ";  %f;  %f;  %f", tmae, trmse, tmax );
 
-				pkprintf( "    %8.3f  %8.3f  %8.3f", tmae, trmse, tmax );
-				fprintf( corr, ";  %f;  %f;  %f", tmae, trmse, tmax );
-
-			#endif
 
 			// Write per-atom prediction error and uncertainties
 			for (z3=0;z3<sys->m_iNOA;z3++) {
 				fprintf( corr_atom, "%d; %.10f", (int)z3+1, atom_errors[ z3 ] );
 				fprintf( corr_atom, "; %.10f", tval[ z2 ]->m_faLoc[ z3 ] );
 				fprintf( corr_atom, "; %.10f", tval[ z2 ]->m_faSOR[ z3 ] );
-				#ifndef PK_FLARE_LOWMEM
-					fprintf( corr_atom, "; %.10f", tval[ z2 ]->m_faDTC[ z3 ] );
-				#endif
+				fprintf( corr_atom, "; %.10f", tval[ z2 ]->m_faDTC[ z3 ] );
 				fprintf( corr_atom, "\n" );
 			}
 

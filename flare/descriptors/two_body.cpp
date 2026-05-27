@@ -167,7 +167,7 @@ DescriptorValues TwoBody::compute_struc( Structure & structure ) {
 
 
 
-#ifdef PK_FLARE_LOWMEM  
+#ifdef PK_FLARE_LOWMEM
 
 CPKMatrixD TwoBody::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
@@ -176,6 +176,18 @@ CPKMatrixD TwoBody::compute_force_dot(
 	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
 
 	pkprintf_err( "\nTwoBody::compute_force_dot(): Error: TwoBody descriptor is not yet adapted for LOWMEM.\n\n" );
+	PKABORT;
+}
+
+
+
+CPKMatrixD TwoBody::compute_force_dervs(
+		const DescriptorValues & desc, const int species
+	) {
+
+	UNUSED(desc); UNUSED(species);
+
+	pkprintf_err( "\nTwoBody::compute_force_dervs(): Error: TwoBody descriptor is not yet adapted for LOWMEM.\n\n" );
 	PKABORT;
 }
 

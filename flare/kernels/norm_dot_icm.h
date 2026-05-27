@@ -8,11 +8,6 @@
 
 
 
-// This kernel is not yet adapted for LOWMEM...
-#ifndef PK_FLARE_LOWMEM
-
-
-
 class DescriptorValues;
 class ClusterDescriptor;
 
@@ -54,10 +49,6 @@ public:
 
 int get_icm_index( int s1, int s2, int n_types );
 
-
-
-// END #ifndef LOWMEM
-#endif
 
 
 

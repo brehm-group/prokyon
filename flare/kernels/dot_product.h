@@ -7,11 +7,6 @@
 
 
 
-// This kernel is not yet adapted for LOWMEM...
-#ifndef PK_FLARE_LOWMEM
-
-
-
 class DescriptorValues;
 class ClusterDescriptor;
 
@@ -60,12 +55,4 @@ public:
 
 
 
-// END #ifndef LOWMEM
 #endif
-
-
-
-#endif
-
-
-

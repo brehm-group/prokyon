@@ -53,14 +53,18 @@
 #define PK_TIMER_FLARE_ML_ReadXYZ                  8
 #define PK_TIMER_FLARE_ML_ExportClusters           9
 
+#define PK_TIMER_FLARE_B1_compute_b1              17
+#define PK_TIMER_FLARE_B1_compute_struc           18
+#define PK_TIMER_FLARE_B1_compute_force_dot       19
+
 #define PK_TIMER_FLARE_B2_single_bond_mul_cut     20
 #define PK_TIMER_FLARE_B2_compute_b2              21
 #define PK_TIMER_FLARE_B2_compute_struc           22
 #define PK_TIMER_FLARE_B2_compute_force_dot       23
 
-#define PK_TIMER_FLARE_B1_compute_b1              24
-#define PK_TIMER_FLARE_B1_compute_struc           25
-#define PK_TIMER_FLARE_B1_compute_force_dot       26
+#define PK_TIMER_FLARE_B2_Norm_comp_b2_norm       24
+#define PK_TIMER_FLARE_B2_Norm_compute_struc      25
+#define PK_TIMER_FLARE_B2_Norm_comp_force_dot     26
 
 #define PK_TIMER_FLARE_B2_Simple_comp_b2_simple   27
 #define PK_TIMER_FLARE_B2_Simple_compute_struc    28

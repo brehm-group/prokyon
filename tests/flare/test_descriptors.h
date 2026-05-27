@@ -1,0 +1,339 @@
+#ifndef TEST_DESCRIPTORS_H
+#define TEST_DESCRIPTORS_H
+
+
+#include <gtest/gtest.h>
+#include <algorithm>
+
+#include "test_structure.h"
+#include "../../flare/structure.h"
+#include "../../flare/descriptors/descriptor.h"
+
+
+
+class DescriptorTest : public StructureTest {
+protected:
+	std::string radial_basis;
+	std::string cutoff_function;
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+
+	double tolerance;
+
+	void SetUp() override {
+		StructureTest::SetUp();
+
+		radial_basis    = "chebyshev";
+		cutoff_function = "polynomial";
+
+		radial_hyps = {0.0, cutoff};
+		cutoff_hyps = {cutoff};
+
+		tolerance = 1e-12;
+	}
+
+
+	// ------------------------------------------------------------
+	// Descriptor Dimensionality
+	// ------------------------------------------------------------
+	template <typename DescriptorType>
+	void check_dimensionality(DescriptorType& desc, int expected_n_d) {
+		std::vector<Descriptor*> calcs = {&desc};
+		Structure struc(cell, species, positions, cutoff, calcs);
+		DescriptorValues desc_vals = desc.compute_struc(struc);
+
+		EXPECT_EQ(desc_vals.n_descriptors, expected_n_d) << "Total descriptor size mismatch.";
+
+		for (int s = 0; s < desc_vals.n_types; s++) {
+			if (desc_vals.n_clusters_by_type[s] > 0) {
+				EXPECT_EQ(desc_vals.descriptors[s].GetCols(), expected_n_d)
+					<< "Matrix column dimension mismatch for species " << s;
+			}
+		}
+	}
+
+
+	// ------------------------------------------------------------
+	// Isolated Atoms
+	// ------------------------------------------------------------
+	template <typename DescriptorType>
+	void check_isolated_atom(DescriptorType& desc) {
+		std::vector<Descriptor*> calcs = {&desc};
+
+		// Locally override the cutoff so no atoms see each other
+		double cutoff = 0.5;
+
+		Structure struc(cell, species, positions, cutoff, calcs);
+		DescriptorValues desc_vals = desc.compute_struc(struc);
+
+		// Global check: no neighbors anywhere
+		EXPECT_EQ(desc_vals.n_neighbor_total, 0) << "Neighbors found despite isolating atoms!";
+
+		// Test ALL atoms across ALL species
+		for (int s = 0; s < desc_vals.n_types; s++) {
+			for (int a = 0; a < desc_vals.n_clusters_by_type[s]; a++) {
+
+				// The norm must be exactly zero
+				EXPECT_DOUBLE_EQ(desc_vals.descriptor_norms[s](a), 0.0)
+					<< "Norm is non-zero for isolated atom of species " << s;
+
+				// Every single feature must be exactly zero
+				for (int n = 0; n < desc_vals.n_descriptors; n++) {
+					EXPECT_DOUBLE_EQ(desc_vals.descriptors[s](a, n), 0.0)
+						<< "Feature " << n << " is non-zero for isolated atom of species " << s;
+				} //n
+			} // cluster
+		} // species
+	}
+
+
+	// ------------------------------------------------------------
+	// Translational Invariance
+	// ------------------------------------------------------------
+	template <typename DescriptorType>
+	void check_translational_invariance(DescriptorType& desc) {
+		std::vector<Descriptor*> calcs = {&desc};
+
+		// Original structure
+		Structure struc_original(cell, species, positions, cutoff, calcs);
+		DescriptorValues desc_original = desc.compute_struc(struc_original);
+
+		// Shift all atoms by an arbitrary 3D vector
+		std::vector<CPKVector3> shifted_positions;
+		CPKVector3 shift(10.5, -5.2, 3.14);
+		for (const auto& pos : positions) {
+			shifted_positions.push_back(CPKVector3(pos[0] + shift[0], pos[1] + shift[1], pos[2] + shift[2]));
+		}
+
+		// Shifted structure
+		Structure struc_shifted(cell, species, shifted_positions, cutoff, calcs);
+		DescriptorValues desc_shifted = desc.compute_struc(struc_shifted);
+
+		// Compare original and shifted descriptor values
+		for (int s = 0; s < desc_original.n_types; s++) {
+			for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
+				for (int n = 0; n < desc_original.n_descriptors; n++) {
+					EXPECT_NEAR(desc_original.descriptors[s](a, n), desc_shifted.descriptors[s](a, n), tolerance)
+						<< "Mismatch for species " << s << ", atom " << a << " at feature " << n;
+				} // n
+			} // cluster
+		} // species
+	}
+
+
+	// ------------------------------------------------------------
+	// Rotational Invariance
+	// ------------------------------------------------------------
+	template <typename DescriptorType>
+	void check_rotational_invariance(DescriptorType& desc) {
+		std::vector<Descriptor*> calcs = {&desc};
+
+		// Original structure
+		Structure struc_original(cell, species, positions, cutoff, calcs);
+		DescriptorValues desc_original = desc.compute_struc(struc_original);
+
+		// Compound rotation angles
+		double theta_z = 45.0 * Pi / 180.0;
+		double theta_x = 30.0 * Pi / 180.0;
+
+		// Rotate the atoms
+		std::vector<CPKVector3> rotated_positions;
+		for (const auto& pos : positions) {
+			double x = pos[0]; double y = pos[1]; double z = pos[2];
+
+			// Z-axis rotate
+			double x1 = x * std::cos(theta_z) - y * std::sin(theta_z);
+			double y1 = x * std::sin(theta_z) + y * std::cos(theta_z);
+			double z1 = z;
+
+			// X-axis rotate
+			double x2 = x1;
+			double y2 = y1 * std::cos(theta_x) - z1 * std::sin(theta_x);
+			double z2 = y1 * std::sin(theta_x) + z1 * std::cos(theta_x);
+
+			rotated_positions.push_back(CPKVector3(x2, y2, z2));
+		}
+
+		// Rotate the cell vectors
+		CPKMatrix3 rotated_cell;
+		for (int i = 0; i < 3; i++) {
+			double x = cell(i, 0); double y = cell(i, 1); double z = cell(i, 2);
+
+			double x1 = x * std::cos(theta_z) - y * std::sin(theta_z);
+			double y1 = x * std::sin(theta_z) + y * std::cos(theta_z);
+			double z1 = z;
+
+			double x2 = x1;
+			double y2 = y1 * std::cos(theta_x) - z1 * std::sin(theta_x);
+			double z2 = y1 * std::sin(theta_x) + z1 * std::cos(theta_x);
+
+			rotated_cell(i, 0) = x2;
+			rotated_cell(i, 1) = y2;
+			rotated_cell(i, 2) = z2;
+		}
+
+		// Rotated structure
+		Structure struc_rotated(rotated_cell, species, rotated_positions, cutoff, calcs);
+		DescriptorValues desc_rotated = desc.compute_struc(struc_rotated);
+
+		// Compare original and rotated descriptor values
+		for (int s = 0; s < desc_original.n_types; s++) {
+			for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
+				for (int n = 0; n < desc_original.n_descriptors; n++) {
+					EXPECT_NEAR(desc_original.descriptors[s](a, n), desc_rotated.descriptors[s](a, n), tolerance)
+						<< "Mismatch for species " << s << ", atom " << a << " at feature " << n;
+				} // n
+			} // cluster
+		} // species
+	}
+
+
+	// ------------------------------------------------------------
+	// Permutation Invariance
+	// ------------------------------------------------------------
+	template <typename DescriptorType>
+	void check_permutational_invariance(DescriptorType& desc) {
+		std::vector<Descriptor*> calcs = {&desc};
+
+		// Original structure
+		Structure struc_original(cell, species, positions, cutoff, calcs);
+		DescriptorValues desc_original = desc.compute_struc(struc_original);
+
+		// Swap Atom 1 and Atom 2 (both are Species 1)
+		std::vector<CPKVector3> swapped_positions = positions;
+		std::swap(swapped_positions[1], swapped_positions[2]);
+
+		// Permuted structure
+		Structure struc_swapped(cell, species, swapped_positions, cutoff, calcs);
+		DescriptorValues desc_swapped = desc.compute_struc(struc_swapped);
+
+		// Test all atoms of Species 0
+		int s = species[0];
+		for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
+			for (int n = 0; n < desc_original.n_descriptors; n++) {
+				EXPECT_NEAR(desc_original.descriptors[s](a, n), desc_swapped.descriptors[s](a, n), tolerance)
+					<< "Mismatch for atom " << a << " at feature " << n;
+			} // n
+		} // cluster
+	}
+
+
+	// ------------------------------------------------------------
+	// Descriptor Gradient
+	// ------------------------------------------------------------
+	template <typename DescriptorType>
+	void check_gradient(DescriptorType& desc) {
+		std::vector<Descriptor*> calcs = {&desc};
+
+		Structure struc_original(cell, species, positions, cutoff, calcs);
+		DescriptorValues desc_original = desc.compute_struc(struc_original);
+
+		int n_d = desc_original.n_descriptors;
+
+		double delta     = 1e-6;
+		double tolerance = 1e-8;
+
+		for (int s = 0; s < desc_original.n_types; s++) {
+
+			if (desc_original.n_clusters_by_type[s] == 0)
+				continue;
+
+#ifdef PK_FLARE_LOWMEM
+			// Use an Identity matrix to extract the analytical derivatives
+			// Use size (n_descriptors x n_descriptors) to get all features
+			CPKMatrixD identity_env = CPKMatrixD::Identity(n_d, n_d);
+			// The output will be a transposed matrix: (n_d) x (n_neighbors * 3)
+			CPKMatrixD lowmem_force_dot = desc.compute_force_dot(identity_env, desc_original, s);
+#endif
+
+			for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
+
+				int n_neighbors = desc_original.neighbor_counts[s][a];
+				int cum_neighbors = desc_original.cumulative_neighbor_counts[s][a];
+				int central_atom_idx = desc_original.atom_indices[s][a];
+
+				std::vector<int> unique_neighbors;
+
+				// Include central atom as a neighbor (in case cutoff > cell)
+				unique_neighbors.push_back(central_atom_idx);
+
+				// Identify all unique neighbors
+				// This is IMPORTANT if central atom sees both a neighbor and its image (cutoff > half-cell)
+				for (int neighbor_idx = 0; neighbor_idx < n_neighbors; neighbor_idx++) {
+
+					int force_idx = cum_neighbors + neighbor_idx;
+					int global_idx = desc_original.neighbor_indices[s][force_idx];
+
+					int real_global_idx = global_idx % static_cast<int>(positions.size());
+
+					// Add to list if not already present
+					if (
+						std::find(
+							unique_neighbors.begin(), unique_neighbors.end(), real_global_idx
+							) == unique_neighbors.end()
+						)
+						unique_neighbors.push_back(real_global_idx);
+				} // neighbor
+
+				for (int real_global_idx : unique_neighbors) {
+
+					for (int comp = 0; comp < 3; comp++) {
+
+						// Shift neighbor forward
+						std::vector<CPKVector3> pos_frwd = positions;
+						pos_frwd[real_global_idx][comp] += delta;
+						Structure struc_frwd(cell, species, pos_frwd, cutoff, calcs);
+						DescriptorValues desc_frwd = desc.compute_struc(struc_frwd);
+
+						// Shift neighbor backward
+						std::vector<CPKVector3> pos_bkwd = positions;
+						pos_bkwd[real_global_idx][comp] -= delta;
+						Structure struc_bkwd(cell, species, pos_bkwd, cutoff, calcs);
+						DescriptorValues desc_bkwd = desc.compute_struc(struc_bkwd);
+
+						for (int n = 0; n < n_d; n++) {
+
+							// Compute numerical derivative using Central Finite Difference
+							double num_derv = (desc_frwd.descriptors[s](a, n) - desc_bkwd.descriptors[s](a, n)) / (2.0 * delta);
+
+							// Aggregate analytical derivatives for all images of a neighbor
+							double anal_derv = 0.0;
+
+							for (int neighbor_idx = 0; neighbor_idx < n_neighbors; neighbor_idx++) {
+
+								int force_idx = cum_neighbors + neighbor_idx;
+								int global_idx = desc_original.neighbor_indices[s][force_idx];
+
+								int neighbor_real_idx = global_idx % static_cast<int>(positions.size());
+
+								double G_j = 0.0;
+#ifdef PK_FLARE_LOWMEM
+								G_j = lowmem_force_dot(n, force_idx * 3 + comp);
+#else
+								G_j = desc_original.descriptor_force_dervs[s](force_idx * 3 + comp, n);
+#endif
+
+								// The atom being shifted is a neighbor
+								if (neighbor_real_idx == real_global_idx)
+									anal_derv += G_j;
+
+								// The atom being shifted is the central atom!
+								if (real_global_idx == central_atom_idx)
+									anal_derv -= G_j;
+							} // neighbor
+
+							EXPECT_NEAR(num_derv, anal_derv, tolerance)
+								<< "Gradient mismatch for species " << s << ", atom " << a
+								<< " at neighbor " << real_global_idx << ", component " << comp << ", feature " << n;
+						} // n
+					} // comp
+				} // unique neighbor
+			} // cluster
+		} // species
+	}
+
+};
+
+
+
+#endif

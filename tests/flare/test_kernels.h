@@ -1,0 +1,664 @@
+#ifndef TEST_KERNELS_H
+#define TEST_KERNELS_H
+
+
+#include <gtest/gtest.h>
+#include <random>
+
+#include "test_descriptors.h"
+// #include "../../flare/descriptors/b1.h"
+#include "../../flare/descriptors/b2.h"
+// #include "../../flare/descriptors/b3.h"
+#include "../../flare/kernels/kernel.h"
+
+
+
+class KernelTest : public DescriptorTest {
+protected:
+	B2* descriptor = nullptr;
+
+	Structure struc_1; // 1st structure
+	Structure struc_2; // 2nd structure
+	DescriptorValues desc_1{nullptr};  // descriptor values for 1st structure
+	DescriptorValues desc_2{nullptr};  // descriptor values for 2nd structure
+	ClusterDescriptor envs;  // descriptor values for sparse environments
+
+	void SetUp() override {
+		// 1. The parent setups to initialize baseline structure, and radial/cutoff functions
+		DescriptorTest::SetUp();
+
+		// 2. Initialize a baseline (B2) Descriptor
+		int N    = 8; // Number of radial functions
+		int lmax = 2; // Maximum spherical harmonic degree
+		std::vector<int> descriptor_settings = {nos, N, lmax};
+
+		descriptor = new B2(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+
+		std::vector<Descriptor*> calcs = {descriptor};
+
+		// 3. The baseline Structure from StructureTest
+		Structure struc_1(cell, species, positions, cutoff, calcs);
+
+		// 4. A second Structure by randomly perturbing every atom of the baseline structure
+		std::vector<CPKVector3> perturbed_positions = positions;
+		double delta = 0.4; // Å
+
+		// 4.1. Initialize a deterministic random number generator
+		std::mt19937 rng(42);
+		std::uniform_int_distribution<int> coord(0, 2); // Pick a coordinate (x, y, z)
+		std::uniform_int_distribution<int> dirct(0, 1); // Pick a direction
+
+		// 4.2. Shift one random coordinate by + or - delta
+		for (size_t atom = 0; atom < perturbed_positions.size(); ++atom) {
+			int random_coord = coord(rng);
+			double random_direction = (dirct(rng) == 0) ? 1.0 : -1.0;
+
+			perturbed_positions[atom][random_coord] += random_direction * delta;
+		}
+
+		// 4.3. Instantiate the second Structure using the perturbed positions
+		Structure struc_2(cell, species, perturbed_positions, cutoff, calcs);
+
+		// 5. Compute the descriptor values for both structures
+		desc_1 = descriptor->compute_struc(struc_1);
+		desc_2 = descriptor->compute_struc(struc_2);
+
+		// 6. Populate the sparse environments using the baseline structure
+		envs.add_all_clusters(desc_1);
+	}
+
+	void TearDown() override {
+		// Clean up the memory after each test run!
+		delete descriptor;
+	}
+
+	// Helper function for perturbing atom positions
+	Structure perturb_position(const Structure& base, int atom_idx, int coord, double delta) {
+		std::vector<CPKVector3> new_positions = base.positions;
+
+		new_positions[atom_idx][coord] += delta;
+
+		std::vector<Descriptor*> calcs = {descriptor};
+		return Structure(base.cell, base.species, new_positions, base.cutoff, calcs);
+	}
+
+	// Helper function for perturbing cell vectors
+	Structure perturb_strain(const Structure& base, int m, int n, double delta) {
+		std::vector<CPKVector3> new_positions = base.positions;
+		CPKMatrix3 new_cell = base.cell;
+
+		new_cell(0, m) += base.cell(0, n) * delta;
+		new_cell(1, m) += base.cell(1, n) * delta;
+		new_cell(2, m) += base.cell(2, n) * delta;
+
+		for (int k = 0; k < base.noa; k++) {
+			new_positions[k][m] += base.positions[k][n] * delta;
+		}
+
+		std::vector<Descriptor*> calcs = {descriptor};
+		return Structure(new_cell, base.species, new_positions, base.cutoff, calcs);
+	}
+
+
+	// ------------------------------------------------------------
+	// Full Covariance Matrix Symmetry
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_symmetry(KernelType& kernel) {
+		CPKMatrixD K_AB = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
+		CPKMatrixD K_BA = kernel.struc_struc(desc_2, desc_1, kernel.kernel_hyperparameters);
+
+		ASSERT_EQ(K_AB.GetRows(), K_BA.GetCols()) << "Matrix dimension mismatch (Rows).";
+		ASSERT_EQ(K_AB.GetCols(), K_BA.GetRows()) << "Matrix dimension mismatch (Cols).";
+
+		// The transpose of K(A, B) must exactly equal K(B, A)
+		for (int i = 0; i < K_AB.GetRows(); i++) {
+			for (int j = 0; j < K_AB.GetCols(); j++) {
+				EXPECT_NEAR(K_AB(i, j), K_BA(j, i), tolerance)
+					<< "Symmetry failed at (" << i << "," << j << ")";
+			}
+		}
+	}
+
+
+	// ------------------------------------------------------------
+	// Envs-Envs Covariance Matrix Symmetry
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_Kuu_symmetry(KernelType& kernel) {
+		ClusterDescriptor envs_2;
+		envs_2.add_all_clusters(desc_2);
+
+		CPKMatrixD K_AB = kernel.envs_envs(envs, envs_2, kernel.kernel_hyperparameters);
+		CPKMatrixD K_BA = kernel.envs_envs(envs_2, envs, kernel.kernel_hyperparameters);
+
+		ASSERT_EQ(K_AB.GetRows(), K_BA.GetCols()) << "Matrix dimension mismatch (Rows).";
+		ASSERT_EQ(K_AB.GetCols(), K_BA.GetRows()) << "Matrix dimension mismatch (Cols).";
+
+		// The transpose of K(A, B) must exactly equal K(B, A)
+		for (int i = 0; i < K_AB.GetRows(); i++) {
+			for (int j = 0; j < K_AB.GetCols(); j++) {
+				EXPECT_NEAR(K_AB(i, j), K_BA(j, i), tolerance)
+					<< "Symmetry failed at (" << i << "," << j << ")";
+			}
+		}
+	}
+
+
+	// ------------------------------------------------------------
+	// Envs-Envs vs Struc-Struc (Total Energy)
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_envs_envs_matches_struc(KernelType& kernel) {
+		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_1, kernel.kernel_hyperparameters);
+		CPKMatrixD K_uu = kernel.envs_envs(envs, envs, kernel.kernel_hyperparameters);
+
+		double envs_sum = 0.0;
+		for (int i = 0; i < K_uu.GetRows(); i++) {
+			for (int j = 0; j < K_uu.GetCols(); j++) {
+				envs_sum += K_uu(i, j);
+			}
+		}
+
+		// The sum of all environment kernels (K_uu) should be equal to the Total Energy kernel K_ff(0,0)
+		EXPECT_NEAR(envs_sum, K_ff(0, 0), tolerance)
+			<< "Sum of sparse environments does not match Total Energy kernel K(0,0)";
+	}
+
+
+	// ------------------------------------------------------------
+	// Envs-Struc vs Struc-Struc (Force/Stress)
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_envs_struc_matches_struc(KernelType& kernel) {
+		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_1, kernel.kernel_hyperparameters);
+		CPKMatrixD K_uf = kernel.envs_struc(envs, desc_1, kernel.kernel_hyperparameters);
+
+		// The sum of envs_struc elements must match the first row of struc_struc
+		for (int j = 0; j < K_uf.GetCols(); j++) {
+			double col_sum = 0.0;
+			for (int i = 0; i < K_uf.GetRows(); i++) {
+				col_sum += K_uf(i, j);
+			}
+			EXPECT_NEAR(col_sum, K_ff(0, j), tolerance)
+				<< "Envs-Struc column sum mismatch at column index " << j;
+		}
+	}
+
+
+	// ------------------------------------------------------------
+	// Self-Kernel vs Diagonal of Struc-Struc
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_self_kernel_diagonal(KernelType& kernel) {
+		CPKVectorD K_self = kernel.self_kernel_struc(desc_1, kernel.kernel_hyperparameters);
+		CPKMatrixD K_full = kernel.struc_struc(desc_1, desc_1, kernel.kernel_hyperparameters);
+
+		ASSERT_EQ(K_self.GetDim(), K_full.GetRows())
+			<< "Self kernel size does not match structure dimension.";
+
+		// The K_self vector must be exactly equal to the diagonal of the full matrix
+		for(int i = 0; i < K_self.GetDim(); i++) {
+			EXPECT_NEAR(K_self(i), K_full(i, i), tolerance)
+				<< "Self-kernel mismatch at index " << i;
+		}
+	}
+
+
+	// ------------------------------------------------------------
+	// Energy-Force Finite Difference
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_energy_force_fd(KernelType& kernel) {
+		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
+
+		double delta     = 1e-6;
+		double tolerance = 1e-8;
+
+		// Loop over every atom (a) and every Cartesian coordinate (m) in Structure 2
+		for (int a = 0; a < struc_2.noa; a++) {
+			for (int m = 0; m < 3; m++) {
+				// Perturb atom position in Structure 2
+				Structure struc_frwd = perturb_position(struc_2, a, m,  delta);
+				Structure struc_bkwd = perturb_position(struc_2, a, m, -delta);
+
+				// Compute the perturbed descriptors
+				DescriptorValues desc_frwd = descriptor->compute_struc(struc_frwd);
+				DescriptorValues desc_bkwd = descriptor->compute_struc(struc_bkwd);
+
+				// Compute the covariance matrix of the perturbed structures
+				CPKMatrixD K_frwd = kernel.struc_struc(desc_1, desc_frwd, kernel.kernel_hyperparameters);
+				CPKMatrixD K_bkwd = kernel.struc_struc(desc_1, desc_bkwd, kernel.kernel_hyperparameters);
+
+				// Calculate the numerical derivative of Energy kernel (Central Finite Difference)
+				double num_val = -(K_frwd(0, 0) - K_bkwd(0, 0)) / (2.0 * delta);
+
+				// Get the analytical values from the K_ff matrix
+				// Note: Index: 0 is Energy, Forces start at index 1 and each atom has 3 coords
+				double anal_val = K_ff(0, 1 + 3 * a + m);
+
+				EXPECT_NEAR(num_val, anal_val, tolerance)
+					<< "Energy-Force FD mismatch at atom " << a << ", coordinate " << m;
+			} // m
+		} // a
+	}
+
+
+	// ------------------------------------------------------------
+	// Energy-Stress Finite Difference
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_energy_stress_fd(KernelType& kernel) {
+		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
+
+		double delta     = 1e-6;
+		double tolerance = 1e-8;
+
+		int strain_idx = 0;
+		// Loop over strain components (xx, xy, xz, yy, yz, zz)
+		for (int i = 0; i < 3; i++) {
+			for (int j = i; j < 3; j++) {
+				// Perturb cell vector in Structure 2
+				Structure struc_frwd = perturb_strain(struc_2, i, j,  delta);
+				Structure struc_bkwd = perturb_strain(struc_2, i, j, -delta);
+
+				// Compute the perturbed descriptors
+				DescriptorValues desc_frwd = descriptor->compute_struc(struc_frwd);
+				DescriptorValues desc_bkwd = descriptor->compute_struc(struc_bkwd);
+
+				// Compute kernels
+				CPKMatrixD K_frwd = kernel.struc_struc(desc_1, desc_frwd, kernel.kernel_hyperparameters);
+				CPKMatrixD K_bkwd = kernel.struc_struc(desc_1, desc_bkwd, kernel.kernel_hyperparameters);
+
+				// Calculate the numerical derivative of Energy kernel
+				double num_val = -(K_frwd(0, 0) - K_bkwd(0, 0)) / (2.0 * delta);
+
+				// Stress components are located after the Forces (1 + 3*noa)
+				// Note: Analytical stresses must be multiplied by the cell Volume to match FD values!
+				double anal_val = K_ff(0, 1 + 3 * struc_2.noa + strain_idx) * struc_2.volume;
+
+				EXPECT_NEAR(num_val, anal_val, tolerance)
+					<< "Energy-Stress FD mismatch at strain component " << strain_idx;
+
+				strain_idx++;
+			} // j
+		} // i
+	}
+
+
+	// ------------------------------------------------------------
+	// Force-Force Finite Difference
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_force_force_fd(KernelType& kernel) {
+		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
+
+		double delta     = 1e-5;
+		double tolerance = 1e-6;
+
+		// Loop over every atom in Structure 1
+		for (int a = 0; a < struc_1.noa; a++) {
+			for (int m = 0; m < 3; m++) { // x, y, z
+				// Perturb atom position in Structure 1
+				Structure struc_frwd_1 = perturb_position(struc_1, a, m,  delta);
+				Structure struc_bkwd_1 = perturb_position(struc_1, a, m, -delta);
+
+				// Compute the perturbed descriptors
+				DescriptorValues desc_frwd_1 = descriptor->compute_struc(struc_frwd_1);
+				DescriptorValues desc_bkwd_1 = descriptor->compute_struc(struc_bkwd_1);
+
+				// Loop over every atom in Structure 2
+				for (int b = 0; b < struc_2.noa; b++) {
+					for (int n = 0; n < 3; n++) { // x, y, z
+						// Perturb atom position in Structure 2
+						Structure struc_frwd_2 = perturb_position(struc_2, b, n,  delta);
+						Structure struc_bkwd_2 = perturb_position(struc_2, b, n, -delta);
+
+						// Compute the perturbed descriptors
+						DescriptorValues desc_frwd_2 = descriptor->compute_struc(struc_frwd_2);
+						DescriptorValues desc_bkwd_2 = descriptor->compute_struc(struc_bkwd_2);
+
+						// Compute kernels
+						CPKMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
+
+						CPKMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
+
+						// Central finite difference for a second derivative
+						double num_val = (K_frwd_frwd(0, 0) + K_bkwd_bkwd(0, 0) - K_frwd_bkwd(0, 0) - K_bkwd_frwd(0, 0)) / (4.0 * delta * delta);
+
+						// Analytical value from the K_ff matrix
+						double anal_val = K_ff(1 + 3 * a + m, 1 + 3 * b + n);
+
+						EXPECT_NEAR(num_val, anal_val, tolerance)
+							<< "Force-Force FD mismatch at Struc 1 Atom " << a << " (coord " << m
+							<< ") vs Struc 2 Atom " << b << " (coord " << n << ")";
+					} // n
+				} // b
+			} // m
+		} // a
+	}
+
+
+	// ------------------------------------------------------------
+	// Force-Stress Finite Difference
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_force_stress_fd(KernelType& kernel) {
+		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
+
+		double delta     = 1e-5;
+		double tolerance = 1e-6;
+
+		// Loop over every atom in Structure 1
+		for (int a = 0; a < struc_1.noa; a++) {
+			for (int m = 0; m < 3; m++) { // x, y, z
+				// Perturb atom position in Structure 1
+				Structure struc_frwd_1 = perturb_position(struc_1, a, m,  delta);
+				Structure struc_bkwd_1 = perturb_position(struc_1, a, m, -delta);
+
+				// Compute the perturbed descriptors
+				DescriptorValues desc_frwd_1 = descriptor->compute_struc(struc_frwd_1);
+				DescriptorValues desc_bkwd_1 = descriptor->compute_struc(struc_bkwd_1);
+
+				int strain_idx = 0;
+				// Loop over strain components
+				for (int i = 0; i < 3; i++) {
+					for (int j = i; j < 3; j++) {
+						// Perturb cell vector in Structure 2
+						Structure struc_frwd_2 = perturb_strain(struc_2, i, j,  delta);
+						Structure struc_bkwd_2 = perturb_strain(struc_2, i, j, -delta);
+
+						// Compute the perturbed descriptors
+						DescriptorValues desc_frwd_2 = descriptor->compute_struc(struc_frwd_2);
+						DescriptorValues desc_bkwd_2 = descriptor->compute_struc(struc_bkwd_2);
+
+						// Compute kernels
+						CPKMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
+
+						CPKMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
+
+						// Central finite difference for a second derivative
+						double num_val = (K_frwd_frwd(0, 0) + K_bkwd_bkwd(0, 0) - K_frwd_bkwd(0, 0) - K_bkwd_frwd(0, 0)) / (4.0 * delta * delta);
+
+						// Analytical value from the K_ff matrix
+						double anal_val = K_ff(1 + 3 * a + m, 1 + 3 * struc_2.noa + strain_idx) * struc_2.volume;
+
+						EXPECT_NEAR(num_val, anal_val, tolerance)
+							<< "Force-Stress FD mismatch at Struc 1 Atom " << a << " (coord " << m
+							<< ") vs Strain Component " << strain_idx;
+
+						strain_idx++;
+					} // j
+				} // i
+			} // m
+		} // a
+	}
+
+
+	// ------------------------------------------------------------
+	// Stress-Stress Finite Difference
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_stress_stress_fd(KernelType& kernel) {
+		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
+
+		double delta     = 1e-5;
+		double tolerance = 1e-6;
+
+		int strain_idx_1 = 0;
+		// Loop over strain components
+		for (int i = 0; i < 3; i++) {
+			for (int j = i; j < 3; j++) {
+				// Perturb cell vector in Structure 1
+				Structure struc_frwd_1 = perturb_strain(struc_1, i, j,  delta);
+				Structure struc_bkwd_1 = perturb_strain(struc_1, i, j, -delta);
+
+				// Compute the perturbed descriptors
+				DescriptorValues desc_frwd_1 = descriptor->compute_struc(struc_frwd_1);
+				DescriptorValues desc_bkwd_1 = descriptor->compute_struc(struc_bkwd_1);
+
+				int strain_idx_2 = 0;
+				// Loop over strain components
+				for (int k = 0; k < 3; k++) {
+					for (int l = k; l < 3; l++) {
+						// Perturb cell vector in Structure 2
+						Structure struc_frwd_2 = perturb_strain(struc_2, k, l,  delta);
+						Structure struc_bkwd_2 = perturb_strain(struc_2, k, l, -delta);
+
+						// Compute the perturbed descriptors
+						DescriptorValues desc_frwd_2 = descriptor->compute_struc(struc_frwd_2);
+						DescriptorValues desc_bkwd_2 = descriptor->compute_struc(struc_bkwd_2);
+
+						// Compute kernels
+						CPKMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
+
+						CPKMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
+
+						// Central finite difference for a second derivative
+						double num_val = (K_frwd_frwd(0, 0) + K_bkwd_bkwd(0, 0) - K_frwd_bkwd(0, 0) - K_bkwd_frwd(0, 0)) / (4.0 * delta * delta);
+
+						// Analytical value from the K_ff matrix
+						// Note: Must be scaled by the cell volumes of both structures!
+						double anal_val = K_ff(1 + 3 * struc_1.noa + strain_idx_1, 1 + 3 * struc_2.noa + strain_idx_2) *
+										  struc_1.volume * struc_2.volume;
+
+						EXPECT_NEAR(num_val, anal_val, tolerance) << "Stress-Stress FD mismatch.";
+						strain_idx_2++;
+					} // l
+				} // k
+				strain_idx_1++;
+			} // j
+		} // i
+	}
+
+
+	// ------------------------------------------------------------
+	// Envs-Envs Hyperparameter Gradient Finite Difference
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_envs_envs_grad_fd(KernelType& kernel) {
+		std::vector<double> base_hyps = kernel.kernel_hyperparameters;
+
+		// Get the analytical gradient vector
+		std::vector<CPKMatrixD> exact_grads = kernel.envs_envs_grad(envs, envs, base_hyps);
+
+		double delta     = 1e-5;
+		double tolerance = 1e-6;
+
+		int n_hyps = base_hyps.size();
+
+		// Loop through every hyperparameter
+		for (int h = 0; h < n_hyps; h++) {
+
+			std::vector<double> hyps_frwd = base_hyps;
+			std::vector<double> hyps_bkwd = base_hyps;
+
+			hyps_frwd[h] += delta;
+			hyps_bkwd[h] -= delta;
+
+			// Compute the shifted Envs-Envs matrices
+			CPKMatrixD K_frwd = kernel.envs_envs(envs, envs, hyps_frwd);
+			CPKMatrixD K_bkwd = kernel.envs_envs(envs, envs, hyps_bkwd);
+
+			// Verify every element in the matrix matches the analytical gradient
+			for (int i = 0; i < exact_grads[h + 1].GetRows(); i++) {
+				for (int j = 0; j < exact_grads[h + 1].GetCols(); j++) {
+					// Central finite difference
+					double num_val  = (K_frwd(i, j) - K_bkwd(i, j)) / (2.0 * delta);
+
+					// The exact gradient for hyperparameter 0 is stored at vector index 1
+					double anal_val = exact_grads[h + 1](i, j);
+
+					EXPECT_NEAR(num_val, anal_val, tolerance)
+						<< "envs_envs_grad mismatch at hyperparameter " << h
+						<< ", matrix element (" << i << ", " << j << ")";
+				} // j
+			} // i
+
+		}
+	}
+
+
+	// ------------------------------------------------------------
+	// Envs-Struc Hyperparameter Gradient Finite Difference
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_envs_struc_grad_fd(KernelType& kernel) {
+		std::vector<double> base_hyps = kernel.kernel_hyperparameters;
+
+		// Get the analytical gradient vector
+		// Note: Pass struc as the 4th argument for NormDotProductTest!?
+		std::vector<CPKMatrixD> exact_grads = kernel.envs_struc_grad(envs, desc_2, base_hyps/*, struc_2*/);
+
+		double delta     = 1e-5;
+		double tolerance = 1e-6;
+
+		int n_hyps = base_hyps.size();
+
+		// Loop through every hyperparameter
+		for (int h = 0; h < n_hyps; h++) {
+
+			std::vector<double> hyps_frwd = base_hyps;
+			std::vector<double> hyps_bkwd = base_hyps;
+
+			hyps_frwd[h] += delta;
+			hyps_bkwd[h] -= delta;
+
+			// Compute the shifted Envs-Struc matrices
+			CPKMatrixD K_frwd = kernel.envs_struc(envs, desc_2, hyps_frwd);
+			CPKMatrixD K_bkwd = kernel.envs_struc(envs, desc_2, hyps_bkwd);
+
+			// Verify every element in the matrix matches the analytical gradient
+			for (int i = 0; i < exact_grads[h + 1].GetRows(); i++) {
+				for (int j = 0; j < exact_grads[h + 1].GetCols(); j++) {
+					// Central finite difference
+					double num_val  = (K_frwd(i, j) - K_bkwd(i, j)) / (2.0 * delta);
+
+					double anal_val = exact_grads[h + 1](i, j);
+
+					EXPECT_NEAR(num_val, anal_val, tolerance)
+						<< "envs_struc_grad mismatch at hyperparameter " << h
+						<< ", matrix element (" << i << ", " << j << ")";
+				} // j
+			} // i
+
+		}
+	}
+
+
+	// ------------------------------------------------------------
+	// Kuu Hyperparameter Gradient Finite Difference
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_kuu_grad_fd(KernelType& kernel) {
+		std::vector<double> base_hyps = kernel.kernel_hyperparameters;
+
+		// Compute the base Kuu matrix
+		CPKMatrixD Kuu_exact = kernel.envs_envs(envs, envs, base_hyps);
+
+		// Get the analytical gradient vector
+		std::vector<CPKMatrixD> exact_grads = kernel.Kuu_grad(envs, Kuu_exact, base_hyps);
+
+		double delta     = 1e-5;
+		double tolerance = 1e-6;
+
+		int n_hyps = base_hyps.size();
+
+		// Loop through every hyperparameter
+		for (int h = 0; h < n_hyps; h++) {
+
+			std::vector<double> hyps_frwd = base_hyps;
+			std::vector<double> hyps_bkwd = base_hyps;
+
+			hyps_frwd[h] += delta;
+			hyps_bkwd[h] -= delta;
+
+			// Compute the shifted Kuu matrices
+			CPKMatrixD Kuu_frwd = kernel.envs_envs(envs, envs, hyps_frwd);
+			CPKMatrixD Kuu_bkwd = kernel.envs_envs(envs, envs, hyps_bkwd);
+
+			// Verify every element in the matrix matches the analytical gradient
+			for (int i = 0; i < Kuu_exact.GetRows(); i++) {
+				for (int j = 0; j < Kuu_exact.GetCols(); j++) {
+					// Central finite difference
+					double num_val  = (Kuu_frwd(i, j) - Kuu_bkwd(i, j)) / (2.0 * delta);
+
+					// The gradient for hyperparameter 0 is stored at vector index 1!
+					double anal_val = exact_grads[h + 1](i, j);
+
+					EXPECT_NEAR(num_val, anal_val, tolerance)
+						<< "Kuu_grad mismatch at hyperparameter " << h
+						<< ", matrix element (" << i << ", " << j << ")";
+				} // j
+			} // i
+
+		}
+	}
+
+
+	// ------------------------------------------------------------
+	// Kuf Hyperparameter Gradient Finite Difference
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_kuf_grad_fd(KernelType& kernel) {
+		std::vector<double> base_hyps = kernel.kernel_hyperparameters;
+
+		// Compute the base Kuf matrix
+		CPKMatrixD Kuf_exact = kernel.envs_struc(envs, desc_2, base_hyps);
+
+		// Kuf_grad requires a vector of Structure pointers
+		std::vector<const Structure*> strucs = {&struc_2};
+		// We only have 1 kernel
+		int kernel_index = 0;
+
+		// Get the analytical gradient vector
+		std::vector<CPKMatrixD> exact_grads = kernel.Kuf_grad(envs, strucs, kernel_index, Kuf_exact, base_hyps);
+
+		double delta     = 1e-5;
+		double tolerance = 1e-6;
+
+		int n_hyps = base_hyps.size();
+
+		// Loop through every hyperparameter
+		for (int h = 0; h < n_hyps; h++) {
+
+			std::vector<double> hyps_frwd = base_hyps;
+			std::vector<double> hyps_bkwd = base_hyps;
+
+			hyps_frwd[h] += delta;
+			hyps_bkwd[h] -= delta;
+
+			// Compute the shifted Kuf matrices
+			CPKMatrixD Kuf_frwd = kernel.envs_struc(envs, desc_2, hyps_frwd);
+			CPKMatrixD Kuf_bkwd = kernel.envs_struc(envs, desc_2, hyps_bkwd);
+
+			// Verify every element in the matrix matches the analytical gradient
+			for (int i = 0; i < Kuf_exact.GetRows(); i++) {
+				for (int j = 0; j < Kuf_exact.GetCols(); j++) {
+					// Central finite difference
+					double num_val  = (Kuf_frwd(i, j) - Kuf_bkwd(i, j)) / (2.0 * delta);
+
+					// The gradient for hyperparameter 0 is stored at vector index 1!
+					double anal_val = exact_grads[h + 1](i, j);
+
+					EXPECT_NEAR(num_val, anal_val, tolerance)
+						<< "Kuf_grad mismatch at hyperparameter " << h
+						<< ", matrix element (" << i << ", " << j << ")";
+				} // j
+			} // i
+
+		}
+	}
+
+
+};
+
+
+
+#endif

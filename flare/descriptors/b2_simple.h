@@ -20,6 +20,8 @@ public:
 	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
+	CPKMatrixD cutoffs;
+
 	B2_Simple();
 
 	B2_Simple(
@@ -30,6 +32,15 @@ public:
 		const std::vector<int> &descriptor_settings
 	);
 
+	B2_Simple(
+		const std::string &radial_basis,
+		const std::string &cutoff_function,
+		const std::vector<double> &radial_hyps,
+		const std::vector<double> &cutoff_hyps,
+		const std::vector<int> &descriptor_settings,
+		const CPKMatrixD & cutoffs
+	);
+
 	DescriptorValues compute_struc( Structure & structure );
 
 	void write_to_file( std::ofstream & coeff_file, int coeff_size );
@@ -37,6 +48,9 @@ public:
 #ifdef PK_FLARE_LOWMEM  
 	CPKMatrixD compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
+	);
+	CPKMatrixD compute_force_dervs(
+		const DescriptorValues & desc, const int species
 	);
 #endif
 };

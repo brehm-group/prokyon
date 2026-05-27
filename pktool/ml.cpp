@@ -1478,19 +1478,10 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 		snap->m_faDTC.resize( m_pSystem->m_iNOA );
 
-		#ifndef PK_FLARE_LOWMEM
+		m_pSGPModel->predict_DTC( *str );
 
-			m_pSGPModel->predict_DTC( *str ); 
-
-			for (z=0;z<m_pSystem->m_iNOA;z++)
-				snap->m_faDTC[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) ) / m_fUnitFactor;
-
-		#else // DTC is not yet adapted to LOWMEM...
-
-			for (z=0;z<m_pSystem->m_iNOA;z++)
-				snap->m_faDTC[ z ] = 0;
-
-		#endif
+		for (z=0;z<m_pSystem->m_iNOA;z++)
+			snap->m_faDTC[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) ) / m_fUnitFactor;
 	}
 
 	PK_TIMER_STOP_1( FLARE_ML_PredictStructure );

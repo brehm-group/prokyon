@@ -48,7 +48,7 @@ Structure::Structure(
 		double cutoff, std::vector<Descriptor*> descriptor_calculators )
 		: Structure( cell, species, positions )
 	{
-	
+
 	PK_TIMER_START_2( FLARE_STRUCT_constructor );
 
 	this->cutoff = cutoff;
@@ -74,7 +74,7 @@ Structure::Structure( const std::vector<int> & species, const std::vector<CPKVec
 
 	m_bPeriodic = false;
 
-	// Set cell, species, and positions.
+	// Set species, and positions.
 	this->species = species;
 	this->positions = positions;
 	single_sweep_cutoff = 0;

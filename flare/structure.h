@@ -102,7 +102,7 @@ public:
 	Structure( const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions );
 
 	Structure( const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
-	
+
 	Structure( const std::vector<int> & species, const std::vector<CPKVector3> & positions );
 
 	Structure( const std::vector<int> & species, const std::vector<CPKVector3> & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
