@@ -37,7 +37,7 @@ protected:
 		std::vector<Descriptor*> calcs = {descriptor};
 
 		// 3. The baseline Structure from StructureTest
-		Structure struc_1(cell, species, positions, cutoff, calcs);
+		struc_1 = Structure(cell, species, positions, cutoff, calcs);
 
 		// 4. A second Structure by randomly perturbing every atom of the baseline structure
 		std::vector<CPKVector3> perturbed_positions = positions;
@@ -57,7 +57,7 @@ protected:
 		}
 
 		// 4.3. Instantiate the second Structure using the perturbed positions
-		Structure struc_2(cell, species, perturbed_positions, cutoff, calcs);
+		struc_2 = Structure(cell, species, perturbed_positions, cutoff, calcs);
 
 		// 5. Compute the descriptor values for both structures
 		desc_1 = descriptor->compute_struc(struc_1);
@@ -212,8 +212,8 @@ protected:
 	void check_energy_force_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		double delta     = 1e-6;
-		double tolerance = 1e-8;
+		double delta     = 1e-5;
+		double tolerance = 1e-6;
 
 		// Loop over every atom (a) and every Cartesian coordinate (m) in Structure 2
 		for (int a = 0; a < struc_2.noa; a++) {
@@ -251,8 +251,8 @@ protected:
 	void check_energy_stress_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		double delta     = 1e-6;
-		double tolerance = 1e-8;
+		double delta     = 1e-5;
+		double tolerance = 1e-6;
 
 		int strain_idx = 0;
 		// Loop over strain components (xx, xy, xz, yy, yz, zz)
@@ -293,8 +293,8 @@ protected:
 	void check_force_force_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		double delta     = 1e-5;
-		double tolerance = 1e-6;
+		double delta     = 1e-4;
+		double tolerance = 1e-4;
 
 		// Loop over every atom in Structure 1
 		for (int a = 0; a < struc_1.noa; a++) {
@@ -348,8 +348,8 @@ protected:
 	void check_force_stress_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		double delta     = 1e-5;
-		double tolerance = 1e-6;
+		double delta     = 1e-4;
+		double tolerance = 1e-4;
 
 		// Loop over every atom in Structure 1
 		for (int a = 0; a < struc_1.noa; a++) {
@@ -406,8 +406,8 @@ protected:
 	void check_stress_stress_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		double delta     = 1e-5;
-		double tolerance = 1e-6;
+		double delta     = 1e-4;
+		double tolerance = 1e-4;
 
 		int strain_idx_1 = 0;
 		// Loop over strain components

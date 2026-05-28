@@ -270,7 +270,7 @@ CPKVectorD_Eigen_NI CPKVectorD_Eigen_NI::Ones( int n ) {
 	return tmp;
 }
 
-	
+
 CPKVectorD_Eigen_NI CPKVectorD_Eigen_NI::Constant( int n, double f ) {
 	CPKVectorD_Eigen_NI tmp;
 	*(Eigen::VectorXd*)tmp.m_pVector = Eigen::VectorXd::Constant( n, f );

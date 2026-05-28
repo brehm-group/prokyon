@@ -28,7 +28,7 @@ public:
 
 	DescriptorValues compute_struc( Structure & structure );
 
-#ifdef PK_FLARE_LOWMEM  
+#ifdef PK_FLARE_LOWMEM
 	CPKMatrixD compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	);

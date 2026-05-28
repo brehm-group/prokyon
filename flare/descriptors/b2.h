@@ -111,7 +111,7 @@ void compute_single_bond(
 	int nos, int N, int lmax, const std::vector<double> & radial_hyps,
 	const std::vector<double> & cutoff_hyps, const Structure & structure
 );
-#endif
+#endif // UNUSED_CODE
 
 
 
