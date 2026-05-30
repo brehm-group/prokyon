@@ -451,8 +451,8 @@ CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, con
 		CPKMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs( struc1, s );
 		CPKMatrixD force_dervs_2 = struc2.m_pDescriptor->compute_force_dervs( struc2, s );
 #else
-		CPKMatrixD & force_dervs_1 = struc1.descriptor_force_dervs[s];
-		CPKMatrixD & force_dervs_2 = struc2.descriptor_force_dervs[s];
+		const CPKMatrixD & force_dervs_1 = struc1.descriptor_force_dervs[s];
+		const CPKMatrixD & force_dervs_2 = struc2.descriptor_force_dervs[s];
 #endif
 
 		CPKMatrixD force_dot_1 = PK_MatMatMul_NT( force_dervs_1, struc2.descriptors[s] );
@@ -699,7 +699,7 @@ CPKVectorD SquaredExponential::self_kernel_struc( const DescriptorValues & struc
 #ifdef PK_FLARE_LOWMEM
 		CPKMatrixD force_dervs = struc.m_pDescriptor->compute_force_dervs( struc, s );
 #else
-		CPKMatrixD & force_dervs = struc.descriptor_force_dervs[s];
+		const CPKMatrixD & force_dervs = struc.descriptor_force_dervs[s];
 #endif
 
 		CPKMatrixD force_dot   = PK_MatMatMul_NT( force_dervs, struc.descriptors[s] );

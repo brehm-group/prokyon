@@ -64,9 +64,9 @@ public:
 	CPKMatrixC complex_single_bond_vals;
 	CPKMatrixC complex_single_bond_force_dervs;
 	std::vector<int> descriptor_settings;
-#else
-	std::vector<CPKMatrixD> descriptor_force_dervs;
 #endif
+
+	std::vector<CPKMatrixD> descriptor_force_dervs;
 
 	// neighbor_counts: a vector on integers for each chemical species
 	std::vector<std::vector<int> > neighbor_counts, cumulative_neighbor_counts, atom_indices, neighbor_indices;

@@ -22,27 +22,27 @@ protected:
 };
 
 
-TEST_F(DotProductTest, CovarianceMatSymmetry) {
-	check_symmetry(kernel);
+TEST_F(DotProductTest, KffMatrixSymmetry) {
+	check_Kff_symmetry(kernel);
 }
 
 
-TEST_F(DotProductTest, EnvEnvMatSymmetry) {
+TEST_F(DotProductTest, KuuMatrixSymmetry) {
 	check_Kuu_symmetry(kernel);
 }
 
 
-TEST_F(DotProductTest, EnvEnvMatchStruc) {
-	check_envs_envs_matches_struc(kernel);
+TEST_F(DotProductTest, KuuMatchKff) {
+	check_Kuu_matches_Kff(kernel);
 }
 
 
-TEST_F(DotProductTest, EnvStrucMatchStruc) {
-	check_envs_struc_matches_struc(kernel);
+TEST_F(DotProductTest, KufMatchKff) {
+	check_Kuf_matches_Kff(kernel);
 }
 
 
-TEST_F(DotProductTest, SelfKernelMatchDiagonal) {
+TEST_F(DotProductTest, SelfKernelMatchKff) {
 	check_self_kernel_diagonal(kernel);
 }
 

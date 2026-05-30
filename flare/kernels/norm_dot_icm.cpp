@@ -582,7 +582,7 @@ CPKMatrixD NormalizedDotProduct_ICM::struc_struc( const DescriptorValues & struc
 #ifdef PK_FLARE_LOWMEM
 		CPKMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs(struc1, s1);
 #else
-		CPKMatrixD & force_dervs_1 = struc1.descriptor_force_dervs[s1];
+		const CPKMatrixD & force_dervs_1 = struc1.descriptor_force_dervs[s1];
 #endif
 
 		for (int s2 = 0; s2 < n_types_1; s2++) {
@@ -603,7 +603,7 @@ CPKMatrixD NormalizedDotProduct_ICM::struc_struc( const DescriptorValues & struc
 #ifdef PK_FLARE_LOWMEM
 			CPKMatrixD force_dervs_2 = struc2.m_pDescriptor->compute_force_dervs(struc2, s2);
 #else
-			CPKMatrixD & force_dervs_2 = struc2.descriptor_force_dervs[s2];
+			const CPKMatrixD & force_dervs_2 = struc2.descriptor_force_dervs[s2];
 #endif
 
 			CPKMatrixD force_dot_1 = PK_MatMatMul_NT( force_dervs_1, struc2.descriptors[s2] );
@@ -845,7 +845,7 @@ CPKVectorD NormalizedDotProduct_ICM::self_kernel_struc( const DescriptorValues &
 		// Compute s1 derivatives ONCE per s1 loop!
 		CPKMatrixD force_dervs_1 = struc.m_pDescriptor->compute_force_dervs(struc, s1);
 #else
-		CPKMatrixD & force_dervs_1 = struc.descriptor_force_dervs[s1];
+		const CPKMatrixD & force_dervs_1 = struc.descriptor_force_dervs[s1];
 #endif
 
 		for (int s2 = s1; s2 < no_types; s2++) {
@@ -856,7 +856,7 @@ CPKVectorD NormalizedDotProduct_ICM::self_kernel_struc( const DescriptorValues &
 			// If s1 == s2, don't recompute!
 			CPKMatrixD force_dervs_2 = (s1 == s2) ? force_dervs_1 : struc.m_pDescriptor->compute_force_dervs(struc, s2);
 #else
-			CPKMatrixD & force_dervs_2 = struc.descriptor_force_dervs[s2];
+			const CPKMatrixD & force_dervs_2 = struc.descriptor_force_dervs[s2];
 #endif
 
 			// Compute dot products.

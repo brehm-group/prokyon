@@ -94,26 +94,26 @@ protected:
 };
 
 
-TEST_F(NormDotProductICMTest, CovarianceMatSymmetry) {
-	check_symmetry(kernel);
+TEST_F(NormDotProductICMTest, KffMatrixSymmetry) {
+	check_Kff_symmetry(kernel);
 }
 
 
-TEST_F(NormDotProductICMTest, EnvEnvMatSymmetry) {
+TEST_F(NormDotProductICMTest, KuuMatrixSymmetry) {
 	check_Kuu_symmetry(kernel);
 }
 
-TEST_F(NormDotProductICMTest, EnvEnvMatchStruc) {
-	check_envs_envs_matches_struc(kernel);
+TEST_F(NormDotProductICMTest, KuuMatchKff) {
+	check_Kuu_matches_Kff(kernel);
 }
 
 
-TEST_F(NormDotProductICMTest, EnvStrucMatchStruc) {
-	check_envs_struc_matches_struc(kernel);
+TEST_F(NormDotProductICMTest, KufMatchKff) {
+	check_Kuf_matches_Kff(kernel);
 }
 
 
-TEST_F(NormDotProductICMTest, SelfKernelMatchDiagonal) {
+TEST_F(NormDotProductICMTest, SelfKernelMatchKff) {
 	check_self_kernel_diagonal(kernel);
 }
 
@@ -153,6 +153,6 @@ TEST_F(NormDotProductICMTest, EnvsStrucGrad) {
 }
 
 
-TEST_F(NormDotProductICMTest, ICMIdentityIsNDP) {
+TEST_F(NormDotProductICMTest, IdentityICMEqualNDP) {
 	check_ndp_equivalence();
 }

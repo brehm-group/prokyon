@@ -110,7 +110,7 @@ void SparseGP::initialize_sparse_descriptors( const Structure & structure ) {
 		empty_descriptor.initialize_cluster( structure.descriptors[ i ].n_types, structure.descriptors[ i ].n_descriptors );
 		sparse_descriptors.push_back( empty_descriptor );
 		std::vector<std::vector<int> > empty_indices;
-		sparse_indices.push_back( empty_indices ); 
+		sparse_indices.push_back( empty_indices );
 
 		for (int j=0; j<(int)CUR_buffer.size(); j++)
 			if (structure.descriptors[ i ].n_types > (int)CUR_buffer[ j ].size())

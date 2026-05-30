@@ -101,10 +101,10 @@ protected:
 
 
 	// ------------------------------------------------------------
-	// Full Covariance Matrix Symmetry
+	// Kff Covariance Matrix Symmetry
 	// ------------------------------------------------------------
 	template <typename KernelType>
-	void check_symmetry(KernelType& kernel) {
+	void check_Kff_symmetry(KernelType& kernel) {
 		CPKMatrixD K_AB = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 		CPKMatrixD K_BA = kernel.struc_struc(desc_2, desc_1, kernel.kernel_hyperparameters);
 
@@ -122,7 +122,7 @@ protected:
 
 
 	// ------------------------------------------------------------
-	// Envs-Envs Covariance Matrix Symmetry
+	// Kuu Covariance Matrix Symmetry
 	// ------------------------------------------------------------
 	template <typename KernelType>
 	void check_Kuu_symmetry(KernelType& kernel) {
@@ -146,10 +146,10 @@ protected:
 
 
 	// ------------------------------------------------------------
-	// Envs-Envs vs Struc-Struc (Total Energy)
+	// Kuu vs Kff (Total Energy)
 	// ------------------------------------------------------------
 	template <typename KernelType>
-	void check_envs_envs_matches_struc(KernelType& kernel) {
+	void check_Kuu_matches_Kff(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_1, kernel.kernel_hyperparameters);
 		CPKMatrixD K_uu = kernel.envs_envs(envs, envs, kernel.kernel_hyperparameters);
 
@@ -167,10 +167,10 @@ protected:
 
 
 	// ------------------------------------------------------------
-	// Envs-Struc vs Struc-Struc (Force/Stress)
+	// Kuf vs Kff (Force/Stress)
 	// ------------------------------------------------------------
 	template <typename KernelType>
-	void check_envs_struc_matches_struc(KernelType& kernel) {
+	void check_Kuf_matches_Kff(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_1, kernel.kernel_hyperparameters);
 		CPKMatrixD K_uf = kernel.envs_struc(envs, desc_1, kernel.kernel_hyperparameters);
 
@@ -187,7 +187,7 @@ protected:
 
 
 	// ------------------------------------------------------------
-	// Self-Kernel vs Diagonal of Struc-Struc
+	// Self-Kernel vs Diagonal of Kff
 	// ------------------------------------------------------------
 	template <typename KernelType>
 	void check_self_kernel_diagonal(KernelType& kernel) {
@@ -293,6 +293,8 @@ protected:
 	void check_force_force_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
+		// For the FD tests involving a 2nd derivative, we need a looser tolerance to
+		// pass in case of (ICM) Normalized Dot Product and Squared Exponential kernels
 		double delta     = 1e-4;
 		double tolerance = 1e-4;
 
