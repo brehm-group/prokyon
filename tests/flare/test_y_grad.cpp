@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
+
 #include <algorithm>
+#include <fstream>
+#include <iomanip>
 
 #include "../../pk_math.h"
 #include "../../pk_linalg.h"
@@ -99,6 +102,10 @@ TEST_F(RealYGradTest, Gradients) {
 
 	std::vector<double> Y_frwd(size, 0), Y_bkwd(size, 0), dx(size, 0), dy(size, 0), dz(size, 0);
 
+	// std::ofstream out_file("test_y_grad_real_dervs.csv", std::ios::app);
+	// out_file << "Analytical, Numerical, Difference\n";
+	// out_file << std::fixed << std::setprecision(15);
+
 	for (int comp = 0; comp < 3; comp++) {
 		for (int i = 0; i < size; i++) {
 
@@ -120,8 +127,11 @@ TEST_F(RealYGradTest, Gradients) {
 
 			EXPECT_NEAR(num_derv, anal_derv, tolerance)
 				<< "Gradient mismatch on component " << comp << ", feature " << i;
+
+			// out_file << anal_derv << ", " << num_derv <<  ", " << std::abs(anal_derv - num_derv) << "\n";
 		}
 	}
+	// out_file.close();
 }
 
 
@@ -139,6 +149,10 @@ TEST_F(RealYGradTest, AdditionTheorem) {
 	// Compute spherical harmonics for the rotated 2nd vector
 	get_Y(Y2_rot, dx, dy, dz, vec2_rot(0), vec2_rot(1), vec2_rot(2), lmax);
 
+	// std::ofstream out_file("test_y_grad_real_addition.csv", std::ios::app);
+	// out_file << "Original, Rotated, Difference\n";
+	// out_file << std::fixed << std::setprecision(15);
+
 	for (int l = 0; l <= lmax; l++) {
 
 		double sum_original = 0, sum_rotated = 0;
@@ -152,13 +166,20 @@ TEST_F(RealYGradTest, AdditionTheorem) {
 
 		EXPECT_NEAR(sum_original, sum_rotated, tolerance)
 			<< "Addition theorem failed at l = " << l;
+
+		// out_file << sum_original << ", " << sum_rotated <<  ", " << std::abs(sum_original - sum_rotated) << "\n";
 	}
+	// out_file.close();
 }
 
 
 // The Unsöld's Theorem
 // Special case of the addition theorem for r_1 = r_2
 TEST_F(RealYGradTest, UnsoldsTheorem) {
+
+	// std::ofstream out_file("test_y_grad_real_unsolds.csv", std::ios::app);
+	// out_file << "Original, Rotated\n";
+	// out_file << std::fixed << std::setprecision(15);
 
 	for (int l = 0; l <= lmax; l++) {
 
@@ -172,13 +193,20 @@ TEST_F(RealYGradTest, UnsoldsTheorem) {
 
 		EXPECT_NEAR(sum, (2.0 * l + 1.0) / (4.0 * Pi), tolerance)
 			<< "Unsöld's theorem violated at l = " << l;
+
+		// out_file << sum << ", " << (2.0 * l + 1.0) / (4.0 * Pi) << "\n";
 	}
+	// out_file.close();
 }
 
 
 // Rotational Invariance
 // The sum of the squares (power spectrum) of all the harmonics for a specific l is invariant under rotation
 TEST_F(RealYGradTest, RotationalInvariance) {
+
+	// std::ofstream out_file("test_y_grad_real_rot_inv.csv", std::ios::app);
+	// out_file << "Original, Rotated\n";
+	// out_file << std::fixed << std::setprecision(15);
 
 	for (int l = 0; l <= lmax; l++) {
 
@@ -200,7 +228,11 @@ TEST_F(RealYGradTest, RotationalInvariance) {
 
 		EXPECT_NEAR(grad_pow_original, grad_pow_rotated, tolerance)
 			<< "Gradient power spectrum changed after rotation at l=" << l;
+
+		// out_file << pow_original << ", " << pow_rotated << "\n";
+		// out_file << grad_pow_original << ", " << grad_pow_rotated << "\n";
 	}
+	// out_file.close();
 }
 
 
@@ -253,6 +285,10 @@ TEST_F(ComplexYGradTest, Gradients) {
 
 	CPKVectorC Y_frwd, Y_bkwd, dx, dy, dz;
 
+	// std::ofstream out_file("test_y_grad_cmplx_dervs.csv", std::ios::app);
+	// out_file << "Analytical, Numerical, Difference\n";
+	// out_file << std::fixed << std::setprecision(15);
+
 	for (int comp = 0; comp < 3; comp++) {
 		for (int i = 0; i < size; i++) {
 
@@ -278,8 +314,12 @@ TEST_F(ComplexYGradTest, Gradients) {
 				<< "Gradient (Real) mismatch on component " << comp << ", feature " << i;
 			EXPECT_NEAR(num_derv_imag, anal_derv_imag, tolerance)
 				<< "Gradient (Imag) mismatch on component " << comp << ", feature " << i;
+
+			// out_file << anal_derv_real << ", " << num_derv_real <<  ", " << std::abs(anal_derv_real - num_derv_real) << "\n";
+			// out_file << anal_derv_imag << ", " << num_derv_imag <<  ", " << std::abs(anal_derv_imag - num_derv_imag) << "\n";
 		}
 	}
+	// out_file.close();
 }
 
 
@@ -293,6 +333,10 @@ TEST_F(ComplexYGradTest, AdditionTheorem) {
 
 	// Compute spherical harmonics for the rotated 2nd vector
 	get_complex_Y(Y2_rot, dx, dy, dz, vec2_rot(0), vec2_rot(1), vec2_rot(2), lmax);
+
+	// std::ofstream out_file("test_y_grad_cmplx_addition.csv", std::ios::app);
+	// out_file << "Original, Rotated, Difference\n";
+	// out_file << std::fixed << std::setprecision(15);
 
 	for (int l = 0; l <= lmax; l++) {
 
@@ -310,12 +354,20 @@ TEST_F(ComplexYGradTest, AdditionTheorem) {
 			<< "Addition Theorem failed (Real Part) at l = " << l;
 		EXPECT_NEAR(sum_original.imag(), sum_rotated.imag(), tolerance)
 			<< "Addition Theorem failed (Imag Part) at l = " << l;
+
+		// out_file << sum_original.real() << ", " << sum_rotated.real() <<  ", " << std::abs(sum_original.real() - sum_rotated.real()) << "\n";
+		// out_file << sum_original.imag() << ", " << sum_rotated.imag() <<  ", " << std::abs(sum_original.imag() - sum_rotated.imag()) << "\n";
 	}
+	// out_file.close();
 }
 
 
 // The Unsöld's Theorem
 TEST_F(ComplexYGradTest, UnsoldsTheorem) {
+
+	// std::ofstream out_file("test_y_grad_cmplx_unsolds.csv", std::ios::app);
+	// out_file << "Original, Rotated\n";
+	// out_file << std::fixed << std::setprecision(15);
 
 	for (int l = 0; l <= lmax; l++) {
 
@@ -329,12 +381,19 @@ TEST_F(ComplexYGradTest, UnsoldsTheorem) {
 
 		EXPECT_NEAR(sum, (2.0 * l + 1.0) / (4.0 * Pi), tolerance)
 			<< "Unsöld's theorem violated at l = " << l;
+
+		// out_file << sum << ", " << (2.0 * l + 1.0) / (4.0 * Pi) << "\n";
 	}
+	// out_file.close();
 }
 
 
 // Rotational Invariance
 TEST_F(ComplexYGradTest, RotationalInvariance) {
+
+	// std::ofstream out_file("test_y_grad_cmplx_rot_inv.csv", std::ios::app);
+	// out_file << "Original, Rotated\n";
+	// out_file << std::fixed << std::setprecision(15);
 
 	for (int l = 0; l <= lmax; l++) {
 
@@ -356,7 +415,11 @@ TEST_F(ComplexYGradTest, RotationalInvariance) {
 
 		EXPECT_NEAR(grad_pow_original, grad_pow_rotated, tolerance)
 			<< "Gradient power spectrum changed after rotation at l=" << l;
+
+		// out_file << pow_original << ", " << pow_rotated << "\n";
+		// out_file << grad_pow_original << ", " << grad_pow_rotated << "\n";
 	}
+	// out_file.close();
 }
 
 
@@ -386,6 +449,10 @@ TEST_F(ComplexYGradTest, ScaleInvariance) {
 // For complex spherical harmonics: Y_l{-m} = (-1)^m * (Y_lm)*
 TEST_F(ComplexYGradTest, ConjugateSymmetry) {
 
+	// std::ofstream out_file("test_y_grad_cmplx_con_sym.csv", std::ios::app);
+	// out_file << "Y_lm, Y_lm*\n";
+	// out_file << std::fixed << std::setprecision(15);
+
 	for (int l = 1; l <= lmax; l++) {
 		for (int m = 1; m <= l; m++) {
 
@@ -401,6 +468,10 @@ TEST_F(ComplexYGradTest, ConjugateSymmetry) {
 			// Imaginary parts are inverted (with phase)
 			EXPECT_NEAR(Y(idx_neg).imag(), phase * -Y(idx_pos).imag(), tolerance)
 				<< "Conjugate symmetry failed (Imag) at l=" << l << ", m=" << m;
+
+			// out_file << Y(idx_neg).real() << ", " << phase *  Y(idx_pos).real() << "\n";
+			// out_file << Y(idx_neg).imag() << ", " << phase * -Y(idx_pos).imag() << "\n";
 		}
 	}
+	// out_file.close();
 }

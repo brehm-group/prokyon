@@ -96,6 +96,10 @@ CPKMatrixD NormalizedDotProduct_ICM::envs_envs( const ClusterDescriptor & envs1,
 
 		for (int s2 = 0; s2 < n_types; s2++) {
 
+			if ((envs1.descriptors[s1].GetRows() == 0) || (envs1.descriptors[s1].GetCols() == 0) ||
+				(envs2.descriptors[s2].GetRows() == 0) || (envs2.descriptors[s2].GetCols() == 0))
+				continue;
+
 			int icm_index = get_icm_index(s1, s2, n_types);
 			double icm_val = hyps[1 + icm_index];
 
@@ -199,33 +203,26 @@ std::vector<CPKMatrixD> NormalizedDotProduct_ICM::envs_envs_grad( const ClusterD
 	double sig_sq = sig * sig;
 	double empty_thresh = 1.0e-8;
 
-	// Total number of sparse environments
-	int n_sparse_1 = envs1.n_clusters;
-	int n_sparse_2 = envs2.n_clusters;
-
-	// Number of chemical species
 	int n_types = envs1.n_types;
 
+	// Check types
+	assert( envs1.n_types == envs2.n_types );
+
+	// Check descriptor size
+	assert( envs1.n_descriptors == envs2.n_descriptors );
+
 	// Initialize the base kernel matrix and the gradient matrices
-	CPKMatrixD kern_mat = CPKMatrixD::Zero(n_sparse_1, n_sparse_2);
-	CPKMatrixD sig_mat  = CPKMatrixD::Zero(n_sparse_1, n_sparse_2);
-	std::vector<CPKMatrixD> icm_mats(n_icm_coeffs, CPKMatrixD::Zero(n_sparse_1, n_sparse_2));
+	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
+	CPKMatrixD sig_mat  = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
+	std::vector<CPKMatrixD> icm_mats(n_icm_coeffs, CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters));
 
 	for (int s1 = 0; s1 < n_types; s1++) {
 
-		int n_struc1 = envs1.n_clusters_by_type[s1];
-		if (n_struc1 == 0)
-			continue;
-
-		int c_sparse_1 = envs1.cumulative_type_count[s1];
-
 		for (int s2 = 0; s2 < n_types; s2++) {
 
-			int n_struc2 = envs2.n_clusters_by_type[s2];
-			if (n_struc2 == 0)
+			if ((envs1.descriptors[s1].GetRows() == 0) || (envs1.descriptors[s1].GetCols() == 0) ||
+				(envs2.descriptors[s2].GetRows() == 0) || (envs2.descriptors[s2].GetCols() == 0))
 				continue;
-
-			int c_sparse_2 = envs2.cumulative_type_count[s2];
 
 			// Map the specific (s1, s2) pair to its hyperparameter index
 			int icm_index = get_icm_index(s1, s2, n_types);
@@ -234,8 +231,14 @@ std::vector<CPKMatrixD> NormalizedDotProduct_ICM::envs_envs_grad( const ClusterD
 			// Compute dot products for this species block
 			CPKMatrixD dot_vals = PK_MatMatMul_NT(envs1.descriptors[s1], envs2.descriptors[s2]);
 
+			// Compute kernels
+			int n_sparse_1 = envs1.n_clusters_by_type[s1];
+			int c_sparse_1 = envs1.cumulative_type_count[s1];
+			int n_sparse_2 = envs2.n_clusters_by_type[s2];
+			int c_sparse_2 = envs2.cumulative_type_count[s2];
+
 PK_PRAGMA_OMP( "omp parallel for" )
-			for (int i = 0; i < n_struc1; i++) {
+			for (int i = 0; i < n_sparse_1; i++) {
 
 				double norm_i = envs1.descriptor_norms[s1](i);
 
@@ -245,7 +248,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				int sparse_index_1 = c_sparse_1 + i;
 
-				for (int j = 0; j < n_struc2; j++) {
+				for (int j = 0; j < n_sparse_2; j++) {
 
 					double norm_j = envs2.descriptor_norms[s2](j);
 
@@ -320,6 +323,10 @@ std::vector<CPKMatrixD> NormalizedDotProduct_ICM::envs_struc_grad( const Cluster
 	for (int s1 = 0; s1 < n_types; s1++) {
 
 		for (int s2 = 0; s2 < n_types; s2++) {
+
+			if (( envs.descriptors[s1].GetRows() == 0) || ( envs.descriptors[s1].GetCols() == 0) ||
+				(struc.descriptors[s2].GetRows() == 0) || (struc.descriptors[s2].GetCols() == 0))
+				continue;
 
 			int icm_index = get_icm_index(s1, s2, n_types);
 			double icm_val = hyps[1 + icm_index];
@@ -458,6 +465,10 @@ CPKMatrixD NormalizedDotProduct_ICM::envs_struc( const ClusterDescriptor & envs,
 
 		for (int s2 = 0; s2 < n_types; s2++) {
 
+			if (( envs.descriptors[s1].GetRows() == 0) || ( envs.descriptors[s1].GetCols() == 0) ||
+				(struc.descriptors[s2].GetRows() == 0) || (struc.descriptors[s2].GetCols() == 0))
+				continue;
+
 			int icm_index = get_icm_index(s1, s2, n_types);
 			double icm_val = hyps[1 + icm_index];
 
@@ -586,6 +597,10 @@ CPKMatrixD NormalizedDotProduct_ICM::struc_struc( const DescriptorValues & struc
 #endif
 
 		for (int s2 = 0; s2 < n_types_1; s2++) {
+
+			if ((struc1.descriptors[s1].GetRows() == 0) || (struc1.descriptors[s1].GetCols() == 0) ||
+				(struc2.descriptors[s2].GetRows() == 0) || (struc2.descriptors[s2].GetCols() == 0))
+				continue;
 
 			int icm_index = get_icm_index(s1, s2, n_types_1);
 			double icm_val = hyps[1 + icm_index];
@@ -849,6 +864,10 @@ CPKVectorD NormalizedDotProduct_ICM::self_kernel_struc( const DescriptorValues &
 #endif
 
 		for (int s2 = s1; s2 < no_types; s2++) {
+
+			if ((struc.descriptors[s1].GetRows() == 0) || (struc.descriptors[s1].GetCols() == 0) ||
+				(struc.descriptors[s2].GetRows() == 0) || (struc.descriptors[s2].GetCols() == 0))
+				continue;
 
 			double icm_val = icm_coeffs(s1, s2);
 

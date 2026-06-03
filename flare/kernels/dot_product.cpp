@@ -64,6 +64,10 @@ CPKMatrixD DotProduct::envs_envs( const ClusterDescriptor & envs1, const Cluster
 
 	for (int s = 0; s < n_types; s++) {
 
+		if ((envs1.descriptors[s].GetRows() == 0) || (envs1.descriptors[s].GetCols() == 0) ||
+			(envs2.descriptors[s].GetRows() == 0) || (envs2.descriptors[s].GetCols() == 0))
+			continue;
+
 		// Why not do envs1.descriptors[s] / envs1.descriptor_norms[s]
 		// and then multiply them to get norm_dot matrix directly??
 		// Compute dot products. (Should be done in parallel with MKL.)
@@ -160,6 +164,9 @@ CPKMatrixD DotProduct::envs_struc( const ClusterDescriptor & envs, const Descrip
 	#endif
 
 	for (int s = 0; s < n_types; s++) {
+
+		if ((envs.descriptors[s].GetRows() == 0) || (envs.descriptors[s].GetCols() == 0))
+			continue;
 
 		// Compute dot products. (Should be done in parallel with MKL.)
 		//CPKMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
@@ -279,6 +286,10 @@ CPKMatrixD DotProduct::struc_struc( const DescriptorValues & struc1, const Descr
 	double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types_1; s++) {
+
+		if ((struc1.descriptors[s].GetRows() == 0) || (struc1.descriptors[s].GetCols() == 0) ||
+			(struc2.descriptors[s].GetRows() == 0) || (struc2.descriptors[s].GetCols() == 0))
+			continue;
 
 		// Compute dot products.
 		//CPKMatrixD dot_vals = struc1.descriptors[s] * struc2.descriptors[s].transpose();
@@ -535,6 +546,9 @@ CPKVectorD DotProduct::self_kernel_struc( const DescriptorValues & struc, const 
 	#endif
 
 	for (int s = 0; s < n_types; s++) {
+
+		if ((struc.descriptors[s].GetRows() == 0) || (struc.descriptors[s].GetCols() == 0))
+			continue;
 
 		// Compute dot products. (Should be done in parallel with MKL.)
 		//CPKMatrixD dot_vals = struc.descriptors[s] * struc.descriptors[s].transpose();

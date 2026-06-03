@@ -323,6 +323,10 @@ CPKMatrixD NormalizedDotProduct::struc_struc( const DescriptorValues & struc1, c
 
 	for (int s = 0; s < n_types_1; s++) {
 
+		if ((struc1.descriptors[ s ].GetRows() == 0) || (struc1.descriptors[ s ].GetCols() == 0) ||
+			(struc2.descriptors[ s ].GetRows() == 0) || (struc2.descriptors[ s ].GetCols() == 0))
+			continue;
+
 		// Compute dot products.
 		//CPKMatrixD dot_vals = struc1.descriptors[s] * struc2.descriptors[s].transpose();
 		const CPKMatrixD dot_vals = PK_MatMatMul_NT( struc1.descriptors[ s ], struc2.descriptors[ s ] );
@@ -572,6 +576,9 @@ CPKVectorD NormalizedDotProduct::self_kernel_struc( const DescriptorValues & str
 	CPKVectorD kernel_vector = CPKVectorD::Zero( n_elements );
 
 	for (int s = 0; s < n_types; s++) {
+
+		if ((struc.descriptors[ s ].GetRows() == 0) || (struc.descriptors[ s ].GetCols() == 0))
+			continue;
 
 		// Compute dot products. (Should be done in parallel with MKL.)
 		const CPKMatrixD dot_vals = PK_MatMatMul_NT( struc.descriptors[ s ], struc.descriptors[ s ] );

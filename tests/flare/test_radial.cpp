@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <fstream>
+#include <iomanip>
+
 #include "../../pk_math.h"
 #include "../../flare/cutoffs.h"
 #include "../../flare/radial.h"
@@ -59,11 +62,20 @@ protected:
 		basis_func(g_frwd, dummy, r + delta, N, hyps);
 		basis_func(g_bkwd, dummy, r - delta, N, hyps);
 
+		// std::string filename = "test_radial_dervs.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << "Analytical, Numerical, Difference\n";
+		// out_file << std::fixed << std::setprecision(15);
+
 		for (int n = 0; n < N; n++) {
 			// Central Finite Difference: f'(x) = [f(x+δ) - f(x-δ)] / 2δ
 			double num_derv = (g_frwd[n] - g_bkwd[n]) / (2.0 * delta);
 			EXPECT_NEAR(num_derv, gderv[n], tolerance) << "Derivative mismatch at index " << n;
+			// out_file << gderv[n] << ", " << num_derv <<  ", " << std::abs(gderv[n] - num_derv) << "\n";
 		}
+
+		// out_file << "\n";
+		// out_file.close();
 	}
 };
 
@@ -221,9 +233,23 @@ TEST_F(RadialTest, CalculateRadialGradients) {
 					 std::sqrt(x*x + y*y + (z-delta)*(z-delta)),
 					 rcut, N, radial_hyps, cutoff_hyps);
 
+	// std::string filename = "test_calc_radial.csv";
+	// std::ofstream out_file(filename, std::ios::app);
+	// out_file << "Analytical, Numerical, Difference\n";
+	// out_file << std::fixed << std::setprecision(15);
+
 	for (int n = 0; n < N; n++) {
-		EXPECT_NEAR( ((g_x_frwd[n] - g_x_bkwd[n]) / (2.0 * delta)), gx[n], tolerance );
-		EXPECT_NEAR( ((g_y_frwd[n] - g_y_bkwd[n]) / (2.0 * delta)), gy[n], tolerance );
-		EXPECT_NEAR( ((g_z_frwd[n] - g_z_bkwd[n]) / (2.0 * delta)), gz[n], tolerance );
+		double num_x = (g_x_frwd[n] - g_x_bkwd[n]) / (2.0 * delta);
+		double num_y = (g_y_frwd[n] - g_y_bkwd[n]) / (2.0 * delta);
+		double num_z = (g_z_frwd[n] - g_z_bkwd[n]) / (2.0 * delta);
+
+		EXPECT_NEAR( num_x, gx[n], tolerance );
+		EXPECT_NEAR( num_y, gy[n], tolerance );
+		EXPECT_NEAR( num_z, gz[n], tolerance );
+
+		// out_file << gx[n] << ", " << num_x <<  ", " << std::abs(gx[n] - num_x) << "\n";
+		// out_file << gy[n] << ", " << num_y <<  ", " << std::abs(gy[n] - num_y) << "\n";
+		// out_file << gz[n] << ", " << num_z <<  ", " << std::abs(gz[n] - num_z) << "\n";
 	}
+	// out_file.close();
 }

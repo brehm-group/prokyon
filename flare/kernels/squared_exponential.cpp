@@ -62,6 +62,10 @@ CPKMatrixD SquaredExponential::envs_envs( const ClusterDescriptor & envs1, const
 
 	for (int s = 0; s < n_types; s++) {
 
+		if ((envs1.descriptors[s].GetRows() == 0) || (envs1.descriptors[s].GetCols() == 0) ||
+			(envs2.descriptors[s].GetRows() == 0) || (envs2.descriptors[s].GetCols() == 0))
+			continue;
+
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
 		CPKMatrixD dot_vals = PK_MatMatMul_NT( envs1.descriptors[s], envs2.descriptors[s] );
@@ -123,6 +127,10 @@ std::vector<CPKMatrixD> SquaredExponential::envs_envs_grad( const ClusterDescrip
 	CPKMatrixD ls_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
 
 	for (int s = 0; s < n_types; s++) {
+
+		if ((envs1.descriptors[s].GetRows() == 0) || (envs1.descriptors[s].GetCols() == 0) ||
+			(envs2.descriptors[s].GetRows() == 0) || (envs2.descriptors[s].GetCols() == 0))
+			continue;
 
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
@@ -195,6 +203,9 @@ CPKMatrixD SquaredExponential::envs_struc( const ClusterDescriptor & envs, const
 	#endif
 
 	for (int s = 0; s < n_types; s++) {
+
+		if ((envs.descriptors[s].GetRows() == 0) || (envs.descriptors[s].GetCols() == 0))
+			continue;
 
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
@@ -306,6 +317,9 @@ std::vector<CPKMatrixD> SquaredExponential::envs_struc_grad( const ClusterDescri
 	#endif
 
 	for (int s = 0; s < n_types; s++) {
+
+		if ((envs.descriptors[s].GetRows() == 0) || (envs.descriptors[s].GetCols() == 0))
+			continue;
 
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
@@ -436,6 +450,10 @@ CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, con
 	double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types_1; s++) {
+
+		if ((struc1.descriptors[s].GetRows() == 0) || (struc1.descriptors[s].GetCols() == 0) ||
+			(struc2.descriptors[s].GetRows() == 0) || (struc2.descriptors[s].GetCols() == 0))
+			continue;
 
 		// Compute dot products.
 		//CPKMatrixD dot_vals = struc1.descriptors[s] * struc2.descriptors[s].transpose();
@@ -692,6 +710,9 @@ CPKVectorD SquaredExponential::self_kernel_struc( const DescriptorValues & struc
 	int n_types = struc.n_types;
 
 	for (int s = 0; s < n_types; s++) {
+
+		if ((struc.descriptors[s].GetRows() == 0) || (struc.descriptors[s].GetCols() == 0))
+			continue;
 
 		// Compute dot products.
 		CPKMatrixD dot_vals = PK_MatMatMul_NT( struc.descriptors[s], struc.descriptors[s] );

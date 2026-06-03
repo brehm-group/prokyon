@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 #include <random>
+#include <fstream>
+#include <iomanip>
 
 #include "test_descriptors.h"
 // #include "../../flare/descriptors/b1.h"
@@ -111,13 +113,20 @@ protected:
 		ASSERT_EQ(K_AB.GetRows(), K_BA.GetCols()) << "Matrix dimension mismatch (Rows).";
 		ASSERT_EQ(K_AB.GetCols(), K_BA.GetRows()) << "Matrix dimension mismatch (Cols).";
 
+		// std::string filename = "test_kff_sym.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << std::fixed << std::setprecision(15);
+		// out_file << "K_AB, K_BA\n";
+
 		// The transpose of K(A, B) must exactly equal K(B, A)
 		for (int i = 0; i < K_AB.GetRows(); i++) {
 			for (int j = 0; j < K_AB.GetCols(); j++) {
 				EXPECT_NEAR(K_AB(i, j), K_BA(j, i), tolerance)
 					<< "Symmetry failed at (" << i << "," << j << ")";
+				// out_file << K_AB(i, j) << ", " << K_BA(j, i) << "\n";
 			}
 		}
+		// out_file.close();
 	}
 
 
@@ -135,13 +144,20 @@ protected:
 		ASSERT_EQ(K_AB.GetRows(), K_BA.GetCols()) << "Matrix dimension mismatch (Rows).";
 		ASSERT_EQ(K_AB.GetCols(), K_BA.GetRows()) << "Matrix dimension mismatch (Cols).";
 
+		// std::string filename = "test_kuu_sym.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << std::fixed << std::setprecision(15);
+		// out_file << "K_AB, K_BA\n";
+
 		// The transpose of K(A, B) must exactly equal K(B, A)
 		for (int i = 0; i < K_AB.GetRows(); i++) {
 			for (int j = 0; j < K_AB.GetCols(); j++) {
 				EXPECT_NEAR(K_AB(i, j), K_BA(j, i), tolerance)
 					<< "Symmetry failed at (" << i << "," << j << ")";
+				// out_file << K_AB(i, j) << ", " << K_BA(j, i) << "\n";
 			}
 		}
+		// out_file.close();
 	}
 
 
@@ -197,11 +213,18 @@ protected:
 		ASSERT_EQ(K_self.GetDim(), K_full.GetRows())
 			<< "Self kernel size does not match structure dimension.";
 
+		// std::string filename = "test_kff_diag.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << std::fixed << std::setprecision(15);
+		// out_file << "K_self, K_ff\n";
+
 		// The K_self vector must be exactly equal to the diagonal of the full matrix
 		for(int i = 0; i < K_self.GetDim(); i++) {
 			EXPECT_NEAR(K_self(i), K_full(i, i), tolerance)
 				<< "Self-kernel mismatch at index " << i;
+			// out_file << K_self(i) << ", " << K_full(i, i) << "\n";
 		}
+		// out_file.close();
 	}
 
 
@@ -214,6 +237,11 @@ protected:
 
 		double delta     = 1e-5;
 		double tolerance = 1e-6;
+
+		// std::string filename = "test_kff_enr_frc_fd.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << std::fixed << std::setprecision(15);
+		// out_file << "Analytical, Numerical, Difference\n";
 
 		// Loop over every atom (a) and every Cartesian coordinate (m) in Structure 2
 		for (int a = 0; a < struc_2.noa; a++) {
@@ -239,8 +267,10 @@ protected:
 
 				EXPECT_NEAR(num_val, anal_val, tolerance)
 					<< "Energy-Force FD mismatch at atom " << a << ", coordinate " << m;
+				// out_file << anal_val << ", " << num_val <<  ", " << std::abs(anal_val - num_val) << "\n";
 			} // m
 		} // a
+		// out_file.close();
 	}
 
 
@@ -293,8 +323,8 @@ protected:
 	void check_force_force_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		// For the FD tests involving a 2nd derivative, we need a looser tolerance to
-		// pass in case of (ICM) Normalized Dot Product and Squared Exponential kernels
+		// For finite difference tests involving a 2nd derivative, we need a looser tolerance
+		// to pass in the case of (ICM) Normalized Dot Product and Squared Exponential kernels
 		double delta     = 1e-4;
 		double tolerance = 1e-4;
 
@@ -475,6 +505,11 @@ protected:
 
 		int n_hyps = base_hyps.size();
 
+		// std::string filename = "test_kuu_hyps_grad.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << std::fixed << std::setprecision(15);
+		// out_file << "Analytical, Numerical, Difference\n";
+
 		// Loop through every hyperparameter
 		for (int h = 0; h < n_hyps; h++) {
 
@@ -500,10 +535,12 @@ protected:
 					EXPECT_NEAR(num_val, anal_val, tolerance)
 						<< "envs_envs_grad mismatch at hyperparameter " << h
 						<< ", matrix element (" << i << ", " << j << ")";
+					// out_file << anal_val << ", " << num_val <<  ", " << std::abs(anal_val - num_val) << "\n";
 				} // j
 			} // i
 
 		}
+		// out_file.close();
 	}
 
 
@@ -522,6 +559,11 @@ protected:
 		double tolerance = 1e-6;
 
 		int n_hyps = base_hyps.size();
+
+		// std::string filename = "test_kuf_hyps_grad.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << std::fixed << std::setprecision(15);
+		// out_file << "Analytical, Numerical, Difference\n";
 
 		// Loop through every hyperparameter
 		for (int h = 0; h < n_hyps; h++) {
@@ -547,10 +589,12 @@ protected:
 					EXPECT_NEAR(num_val, anal_val, tolerance)
 						<< "envs_struc_grad mismatch at hyperparameter " << h
 						<< ", matrix element (" << i << ", " << j << ")";
+					// out_file << anal_val << ", " << num_val <<  ", " << std::abs(anal_val - num_val) << "\n";
 				} // j
 			} // i
 
 		}
+		// out_file.close();
 	}
 
 

@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <fstream>
+#include <iomanip>
 
 #include "test_structure.h"
 #include "../../flare/structure.h"
@@ -109,15 +111,28 @@ protected:
 		Structure struc_shifted(cell, species, shifted_positions, cutoff, calcs);
 		DescriptorValues desc_shifted = desc.compute_struc(struc_shifted);
 
+		// std::string filename = "test_desc_trans_inv.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << "Original, Shifted, Difference\n";
+		// out_file << std::fixed << std::setprecision(15);
+
 		// Compare original and shifted descriptor values
+		// out_file << desc_original.n_types << "\n";
 		for (int s = 0; s < desc_original.n_types; s++) {
+			// out_file << desc_original.n_clusters_by_type[s] << "\n";
 			for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
+				// out_file << desc_original.n_descriptors << "\n";
 				for (int n = 0; n < desc_original.n_descriptors; n++) {
 					EXPECT_NEAR(desc_original.descriptors[s](a, n), desc_shifted.descriptors[s](a, n), tolerance)
 						<< "Mismatch for species " << s << ", atom " << a << " at feature " << n;
+
+					// out_file << desc_original.descriptors[s](a, n) << ", " << desc_shifted.descriptors[s](a, n)
+					// 	<<  ", " << std::abs(desc_original.descriptors[s](a, n) - desc_shifted.descriptors[s](a, n)) << "\n";
 				} // n
 			} // cluster
 		} // species
+
+		// out_file.close();
 	}
 
 
@@ -176,15 +191,25 @@ protected:
 		Structure struc_rotated(rotated_cell, species, rotated_positions, cutoff, calcs);
 		DescriptorValues desc_rotated = desc.compute_struc(struc_rotated);
 
+		// std::string filename = "test_desc_rot_inv.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << "Original, Rotated, Difference\n";
+		// out_file << std::fixed << std::setprecision(15);
+
 		// Compare original and rotated descriptor values
 		for (int s = 0; s < desc_original.n_types; s++) {
 			for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
 				for (int n = 0; n < desc_original.n_descriptors; n++) {
 					EXPECT_NEAR(desc_original.descriptors[s](a, n), desc_rotated.descriptors[s](a, n), tolerance)
 						<< "Mismatch for species " << s << ", atom " << a << " at feature " << n;
+
+					// out_file << desc_original.descriptors[s](a, n) << ", " << desc_rotated.descriptors[s](a, n)
+					// 	<<  ", " << std::abs(desc_original.descriptors[s](a, n) - desc_rotated.descriptors[s](a, n)) << "\n";
 				} // n
 			} // cluster
 		} // species
+
+		// out_file.close();
 	}
 
 
@@ -232,6 +257,11 @@ protected:
 
 		double delta     = 1e-6;
 		double tolerance = 1e-8;
+
+		// std::string filename = "test_desc_grad.csv";
+		// std::ofstream out_file(filename, std::ios::app);
+		// out_file << "Analytical, Numerical, Difference\n";
+		// out_file << std::fixed << std::setprecision(15);
 
 		for (int s = 0; s < desc_original.n_types; s++) {
 
@@ -325,11 +355,15 @@ protected:
 							EXPECT_NEAR(num_derv, anal_derv, tolerance)
 								<< "Gradient mismatch for species " << s << ", atom " << a
 								<< " at neighbor " << real_global_idx << ", component " << comp << ", feature " << n;
+
+							// out_file << anal_derv << ", " << num_derv <<  ", " << std::abs(anal_derv - num_derv) << "\n";
 						} // n
 					} // comp
 				} // unique neighbor
 			} // cluster
 		} // species
+
+		// out_file.close();
 	}
 
 };
