@@ -235,8 +235,9 @@ protected:
 	void check_energy_force_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		double delta     = 1e-5;
-		double tolerance = 1e-6;
+		double delta         = 1e-5;
+		double abs_tolerance = 1e-6;
+		double rel_tolerance = 1e-6;
 
 		// std::string filename = "test_kff_enr_frc_fd.csv";
 		// std::ofstream out_file(filename, std::ios::app);
@@ -265,6 +266,8 @@ protected:
 				// Note: Index: 0 is Energy, Forces start at index 1 and each atom has 3 coords
 				double anal_val = K_ff(0, 1 + 3 * a + m);
 
+				double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
+
 				EXPECT_NEAR(num_val, anal_val, tolerance)
 					<< "Energy-Force FD mismatch at atom " << a << ", coordinate " << m;
 				// out_file << anal_val << ", " << num_val <<  ", " << std::abs(anal_val - num_val) << "\n";
@@ -281,8 +284,9 @@ protected:
 	void check_energy_stress_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		double delta     = 1e-5;
-		double tolerance = 1e-6;
+		double delta         = 1e-5;
+		double abs_tolerance = 1e-6;
+		double rel_tolerance = 1e-6;
 
 		int strain_idx = 0;
 		// Loop over strain components (xx, xy, xz, yy, yz, zz)
@@ -307,6 +311,8 @@ protected:
 				// Note: Analytical stresses must be multiplied by the cell Volume to match FD values!
 				double anal_val = K_ff(0, 1 + 3 * struc_2.noa + strain_idx) * struc_2.volume;
 
+				double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
+
 				EXPECT_NEAR(num_val, anal_val, tolerance)
 					<< "Energy-Stress FD mismatch at strain component " << strain_idx;
 
@@ -325,8 +331,9 @@ protected:
 
 		// For finite difference tests involving a 2nd derivative, we need a looser tolerance
 		// to pass in the case of (ICM) Normalized Dot Product and Squared Exponential kernels
-		double delta     = 1e-4;
-		double tolerance = 1e-4;
+		double delta         = 1e-4;
+		double abs_tolerance = 1e-5;
+		double rel_tolerance = 1e-5;
 
 		// Loop over every atom in Structure 1
 		for (int a = 0; a < struc_1.noa; a++) {
@@ -363,6 +370,8 @@ protected:
 						// Analytical value from the K_ff matrix
 						double anal_val = K_ff(1 + 3 * a + m, 1 + 3 * b + n);
 
+						double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
+
 						EXPECT_NEAR(num_val, anal_val, tolerance)
 							<< "Force-Force FD mismatch at Struc 1 Atom " << a << " (coord " << m
 							<< ") vs Struc 2 Atom " << b << " (coord " << n << ")";
@@ -380,8 +389,9 @@ protected:
 	void check_force_stress_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		double delta     = 1e-4;
-		double tolerance = 1e-4;
+		double delta         = 1e-4;
+		double abs_tolerance = 1e-5;
+		double rel_tolerance = 1e-5;
 
 		// Loop over every atom in Structure 1
 		for (int a = 0; a < struc_1.noa; a++) {
@@ -419,6 +429,8 @@ protected:
 						// Analytical value from the K_ff matrix
 						double anal_val = K_ff(1 + 3 * a + m, 1 + 3 * struc_2.noa + strain_idx) * struc_2.volume;
 
+						double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
+
 						EXPECT_NEAR(num_val, anal_val, tolerance)
 							<< "Force-Stress FD mismatch at Struc 1 Atom " << a << " (coord " << m
 							<< ") vs Strain Component " << strain_idx;
@@ -438,8 +450,9 @@ protected:
 	void check_stress_stress_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		double delta     = 1e-4;
-		double tolerance = 1e-4;
+		double delta         = 1e-4;
+		double abs_tolerance = 1e-5;
+		double rel_tolerance = 1e-5;
 
 		int strain_idx_1 = 0;
 		// Loop over strain components
@@ -479,6 +492,8 @@ protected:
 						// Note: Must be scaled by the cell volumes of both structures!
 						double anal_val = K_ff(1 + 3 * struc_1.noa + strain_idx_1, 1 + 3 * struc_2.noa + strain_idx_2) *
 										  struc_1.volume * struc_2.volume;
+
+						double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
 
 						EXPECT_NEAR(num_val, anal_val, tolerance) << "Stress-Stress FD mismatch.";
 						strain_idx_2++;

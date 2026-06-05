@@ -262,7 +262,7 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 
 		// Set restart bit
 		for (int k = 0; k < (int)atoms.size(); k++) {
-			bit_set_inplace( m_iaEnvsAdded[ k ], i + 1 );
+			bit_set_inplace( m_iaEnvsAdded[ atoms[ k ] ], i + 1 );
 			/*
 			const int cluster_val = atoms[ k ];
 			for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {
@@ -309,18 +309,18 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 
 // void SparseGP::add_restart_sparse_set( const Structure & structure, const std::vector<int> atoms,
 //                                        std::vector<ClusterDescriptor> cluster_descriptors ) {
-// 
+//
 // 	PK_TIMER_START_2( FLARE_add_specific_envs );
-// 
+//
 // 	initialize_sparse_descriptors( structure );
-// 
+//
 // 	// Gather clusters with central atom in the given list.
 // 	std::vector<std::vector<std::vector<int> > > indices_1;
-// 
+//
 // 	for (int i = 0; i < n_kernels; i++) {
-// 
+//
 // 		sparse_indices[i].push_back( atoms ); // for each kernel the added atoms are the same
-// 
+//
 // 		const int n_types = structure.descriptors[ i ].n_types;
 // 		std::vector<std::vector<int> > indices_2;
 // 		for (int j = 0; j < n_types; j++) {
@@ -338,18 +338,18 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 // 		}
 // 		indices_1.push_back( indices_2 );
 // 	}
-// 
+//
 // 	// push cluster descriptors.
 // 	for (int i = 0; i < n_kernels; i++)
 // 		cluster_descriptors.push_back( ClusterDescriptor( structure.descriptors[ i ], indices_1[ i ] ) );
 //
 // 	update_Kuu( cluster_descriptors );
 // 	stack_Kuu();
-// 
+//
 // 	// Store sparse environments.
 // 	for (int i = 0; i < n_kernels; i++)
 // 		sparse_descriptors[ i ].add_clusters_by_type( structure.descriptors[ i ], indices_1[ i ] );
-// 
+//
 // 	PK_TIMER_STOP_2( FLARE_add_specific_envs );
 // }
 
@@ -748,8 +748,18 @@ void SparseGP::add_mix_environments(
 		//for (int j = 0; j < structure.descriptors[ i ].n_types; j++)
 		//	CUR_buffer[ i ][ j ] += (int)specified_indices[ i ][ j ].size();
 
-		std::vector<int> added_indices( atoms );
+		std::vector<int> added_indices;
 
+		// Recover the atom inices from `specified_indices` for this kernel
+		for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {
+			for (int k = 0; k < (int)specified_indices[ i ][ j ].size(); k++) {
+				int rel_idx  = specified_indices[ i ][ j ][ k ];
+				int atom_idx = structure.descriptors[ i ].atom_indices[ j ][ rel_idx ];
+				added_indices.push_back( atom_idx );
+			}
+		}
+
+		// Find the atom inices of added uncertain envs
 		for (int k = 0; k < (int)uncertain_indices[ i ].size(); k++) {
 			const int cluster_val = uncertain_indices[ i ][ k ];
 			for (int j = 0; j < structure.descriptors[ i ].n_types; j++) {

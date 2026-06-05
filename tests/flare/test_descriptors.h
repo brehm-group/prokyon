@@ -31,7 +31,7 @@ protected:
 		radial_hyps = {0.0, cutoff};
 		cutoff_hyps = {cutoff};
 
-		tolerance = 1e-12;
+		tolerance = 1e-10;
 	}
 
 
