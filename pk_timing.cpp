@@ -150,6 +150,7 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_update_matrices_QR      );
 	ADD_TIMER( FLARE_update_matrices_QR2     );
 	ADD_TIMER( FLARE_STRUCT_constructor      );
+	ADD_TIMER( FLARE_CUR_Kuu                 );
 
 	ADD_TIMER( FLARE_KERNEL_NDP_envs_envs      );
 	ADD_TIMER( FLARE_KERNEL_NDP_envs_struc     );

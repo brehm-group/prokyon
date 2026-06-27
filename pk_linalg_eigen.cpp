@@ -1120,6 +1120,63 @@ CPKMatrixD_Eigen_NI PK_MatMatMul_TN( const CPKMatrixD_Eigen_NI & m1, const CPKMa
 
 
 
+CPKVectorD_Eigen_NI PK_MatMatMul_NT_Diag( const CPKMatrixD_Eigen_NI & m1, const CPKMatrixD_Eigen_NI & m2 ) {
+	#ifdef PK_DEBUG_MATMUL
+		const double t0 = HRTimer_Get();
+	#endif
+	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
+	CPKVectorD_Eigen_NI tmp;
+	// Diagonal of A * B^T: element-wise multiply A and B, then sum across the rows.
+	*(Eigen::VectorXd*)tmp.m_pVector = (((Eigen::MatrixXd*)m1.m_pMatrix)->cwiseProduct(*(Eigen::MatrixXd*)m2.m_pMatrix)).rowwise().sum();
+	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim() * sizeof(double) );
+	#ifdef PK_DEBUG_MATMUL
+		const double t1 = HRTimer_Get() - t0;
+		FILE *a = fopen( "debug_matmul.txt", "a+b" );
+		// R*C multiplications + R*(C-1) additions ≈ 2 * R * C operations
+		fprintf( a, "%12.7f  Diag((%d|%d) x (%d|%d)^T) --> (%d), %.3f GFlops\n",
+			t1,
+			m1.GetRows(), m1.GetCols(),
+			m2.GetRows(), m2.GetCols(),
+			tmp.GetDim(),
+			2.0*m1.GetRows()*m1.GetCols()/t1/1.0e9
+		);
+		fclose( a );
+	#endif
+	return tmp;
+}
+
+
+
+CPKVectorD_Eigen_NI PK_MatMatMul_TN_Diag( const CPKMatrixD_Eigen_NI & m1, const CPKMatrixD_Eigen_NI & m2 ) {
+	#ifdef PK_DEBUG_MATMUL
+		const double t0 = HRTimer_Get();
+	#endif
+	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
+	CPKVectorD_Eigen_NI tmp;
+	// Diagonal of A^T * B: element-wise multiply A and B, sum down the columns,
+	// and transpose the resulting RowVector back into a standard ColumnVector.
+	*(Eigen::VectorXd*)tmp.m_pVector = (((Eigen::MatrixXd*)m1.m_pMatrix)->cwiseProduct(*(Eigen::MatrixXd*)m2.m_pMatrix)).colwise().sum().transpose();
+	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim() * sizeof(double) );
+	#ifdef PK_DEBUG_MATMUL
+		const double t1 = HRTimer_Get() - t0;
+		FILE *a = fopen( "debug_matmul.txt", "a+b" );
+		// R*C multiplications + (R-1)*C additions ≈ 2 * R * C operations
+		fprintf( a, "%12.7f  Diag((%d|%d)^T x (%d|%d)) --> (%d), %.3f GFlops\n",
+			t1,
+			m1.GetRows(), m1.GetCols(),
+			m2.GetRows(), m2.GetCols(),
+			tmp.GetDim(),
+			2.0*m1.GetRows()*m1.GetCols()/t1/1.0e9
+		);
+		fclose( a );
+	#endif
+	return tmp;
+}
+
+
+
 CPKMatrixD_Eigen_NI PK_MatMatMatMul( const CPKMatrixD_Eigen_NI & m1, const CPKMatrixD_Eigen_NI & m2, const CPKMatrixD_Eigen_NI & m3 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
@@ -1394,15 +1451,29 @@ CPKMatrixD_Eigen_NI CPKVectorD_Eigen_NI::ToDiagonalMatrix() const {
 
 
 
-CPKVectorD_Eigen_NI PK_VecRemVals( const CPKVectorD_Eigen_NI & input, std::vector<int> & i_vals ) {
-	const Eigen::VectorXd & temp = *(Eigen::VectorXd*)input.m_pVector;
+CPKVectorD_Eigen_NI PK_VecKeepVals( const CPKVectorD_Eigen_NI & v, std::vector<int> & i ) {
+	CPKVectorD_Eigen_NI tmp;
+	*(Eigen::VectorXd*)tmp.m_pVector = (*(Eigen::VectorXd*)v.m_pVector)( i );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
+	return tmp;
+}
 
-	CPKVectorD_Eigen_NI sliced;
 
-	*(Eigen::VectorXd*)sliced.m_pVector = temp( i_vals );
-	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::VectorXd*)sliced.m_pVector)->rows()*sizeof(double) );
 
-	return sliced;
+CPKMatrixD_Eigen_NI PK_MatKeepRows( const CPKMatrixD_Eigen_NI & m, std::vector<int> & i ) {
+	CPKMatrixD_Eigen_NI tmp;
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( i, Eigen::all );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	return tmp;
+}
+
+
+
+CPKMatrixD_Eigen_NI PK_MatKeepRowsCols( const CPKMatrixD_Eigen_NI & m, std::vector<int> & i, std::vector<int> & j ) {
+	CPKMatrixD_Eigen_NI tmp;
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( i, j );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	return tmp;
 }
 
 
@@ -1594,36 +1665,5 @@ void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI & kernel, CPKMatrixD_E
 	//  std::cout << eigvals(i) << std::endl;
 	PK_TIMER_STOP_4( LINALG_SelfAdjointEigenSolver );
 }
-
-
-
-CPKMatrixD_Eigen_NI PK_MatRemRowsCols( const CPKMatrixD_Eigen_NI & input, std::vector<int> & i_rows, std::vector<int> & i_cols ) {
-
-	const Eigen::MatrixXd & temp = *(Eigen::MatrixXd*)input.m_pMatrix;
-
-	CPKMatrixD_Eigen_NI sliced;
-
-	*(Eigen::MatrixXd*)sliced.m_pMatrix = temp( i_rows, i_cols );
-	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)sliced.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sliced.m_pMatrix)->cols()*sizeof(double) );
-
-	return sliced;
-}
-
-
-
-CPKMatrixD_Eigen_NI PK_MatRemRows( const CPKMatrixD_Eigen_NI & input, std::vector<int> & i_rows ) {
-
-	const Eigen::MatrixXd & temp = *(Eigen::MatrixXd*)input.m_pMatrix;
-
-	CPKMatrixD_Eigen_NI sliced;
-
-	*(Eigen::MatrixXd*)sliced.m_pMatrix = temp( i_rows, Eigen::all );
-	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)sliced.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sliced.m_pMatrix)->cols()*sizeof(double) );
-
-	return sliced;
-}
-
-
-
 
 

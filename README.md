@@ -75,8 +75,8 @@ The first three arguments are required, all the others are optional and have rea
   -nenvs <integer>        Add only the up to n most uncertain environments per frame (default: 0 = all)
   -stage2 <integer>       Start using threshold only after n full frames (default: 0 = off)
 
-  -otf_thresh1 <real>     Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)
-  -otf_thresh2 <real>     Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)
+  -thresh_dft <real>      Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)
+  -thresh_env <real>      Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)
   -n_high_err <integer>   Number of atom environments with highest force error to be added to the sparse set (default: 0)
   -err_thresh <real>      Error threshold for selecting high-error atom environments in kJ mol^-1 Angstrom^-1 (default: 10.0)
 
@@ -88,6 +88,14 @@ The first three arguments are required, all the others are optional and have rea
 
 ### Example
 
+Using the default (B2) descriptor and default parameters:
+
 ```bash
 prokyon -postrj pos.xyz -frctrj frc.xyz -cell 15.00
+```
+
+Using multi descriptors (B1 + B2) and custom descriptor parameters:
+
+```bash
+prokyon -postrj pos.xyz -frctrj frc.xyz -cell 15.00 -mode 3 -descriptor b1 -cutoff 7.0 -nbas_rad 24 -thresh_env 0.0005 -kernel ndp -descriptor b2 -cutoff 3.7 -nbas_rad 12 -thresh_env 0.001 -kernel ndp
 ```

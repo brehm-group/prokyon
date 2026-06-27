@@ -1023,7 +1023,7 @@ CMLModel::~CMLModel() {
 }
 
 
-void CMLModel::WriteStructureToRestart ( const CSnapshot *snap, const bool new_restart  ) {
+void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_restart ) {
 
 	// #ifdef PK_OPT_RS
 	// 	return;
@@ -1093,7 +1093,7 @@ void CMLModel::WriteStructureToRestart ( const CSnapshot *snap, const bool new_r
 
 
 
-void CMLModel::WriteNewRestart () {
+void CMLModel::WriteNewRestart() {
 
 	//std::cout << "Writing new restart!" << std::endl;
 	for (std::size_t istr = 0; istr < m_oaTrainingStructures.size(); istr++) {
@@ -1194,7 +1194,7 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s, const bool 
 
 
 
-void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const double threshold, const int n_high_err, const double err_threshold ) {
+void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std::vector<double> & threshold, const int n_high_err, const double err_threshold ) {
 
 	PK_TIMER_START_1( FLARE_ML_AddTrainingStructure );
 
@@ -1239,8 +1239,22 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 	m_pSGPModel->add_training_structure( *str );
 
+	// Build the per-kernel uncertainty thresholds. A single value is replicated across
+	// all kernels, otherwise a per-kernel vector populated from descriptor-specific inputs
+	std::vector<double> thresholds;
+	if (threshold.size() == 1)
+		thresholds.assign( m_pSGPModel->n_kernels, threshold[ 0 ] );
+	else
+		thresholds = threshold;
+
+	// Highest threshold over all kernels
+	double max_threshold = 0.0;
+	for (std::size_t i = 0; i < thresholds.size(); i++)
+		if (thresholds[ i ] > max_threshold)
+			max_threshold = thresholds[ i ];
+
 	// Add uncertain envs
-	if ((nenvs != 0) || (threshold >= 1.0e-12)) {
+	if ((nenvs != 0) || (max_threshold >= 1.0e-12)) {
 
 		std::vector<int> n_added( m_pSGPModel->n_kernels, nenvs );
 
@@ -1253,13 +1267,13 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 			if ((int)high_err_atoms.size() > n_high_err)
 				high_err_atoms.resize( n_high_err );
 
-			m_pSGPModel->add_mix_environments( *str, n_added, threshold, high_err_atoms, m_CUR );
+			m_pSGPModel->add_mix_environments( *str, n_added, thresholds, high_err_atoms, m_CUR );
 
 		} else
-			m_pSGPModel->add_uncertain_environments( *str, n_added, threshold, m_CUR );
+			m_pSGPModel->add_uncertain_environments( *str, n_added, thresholds, m_CUR );
 
 	} else
-		// Add only high-error envs using err_threshold (for testing)
+		// Add only high-error envs using err_threshold (triggered by a `thresh_env` < 1.0e-12)
 		if (n_high_err > 0) {
 
 			std::vector<int> high_err_atoms;
@@ -1324,7 +1338,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const dou
 
 		// recompute first bit in m_iaEnvsAdded
 		for (int istr=0; istr < (int)m_pSGPModel->sparse_indices[ 0 ].size()-1; istr++) {
-			if (m_pSGPModel->sparse_indices[ 0 ][ istr ].size() > 0) {
+			if ((m_pSGPModel->sparse_indices[ 0 ][ istr ].size() > 0) && (str->m_iaaaClusters.size() > 0)) {
 				for (int ienv=0; ienv<(int)str->m_iaaaClusters[ 0 ].size(); ienv++) {
 					if (m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ 0 ] ] < 2) {
 						//std::cout << "structure " << istr << " skipping " << ienv << std::endl;

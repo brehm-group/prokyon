@@ -162,8 +162,8 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -otf_thresh1 <real>     Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)\n" );
-	pkprintf( "  -otf_thresh2 <real>     Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)\n" );
+	pkprintf( "  -thresh_dft <real>      Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)\n" );
+	pkprintf( "  -thresh_env <real>      Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)\n" );
 	pkprintf( "  -n_high_err <integer>   Number of atomic environments with highest force error to be added to the sparse set (default: 0)\n" );
 	pkprintf( "  -err_thresh <real>      Error threshold for selecting high-error atomic environments in kJ mol^-1 Angstrom^-1 (default: 10.0)\n" );
 
@@ -202,7 +202,7 @@ int main( int argc, char *argv[] ) {
 	bool shuffle = false;
 	bool energy = true;
 	bool newqr = false;
-	double otf_thresh1 = 0.01, otf_thresh2 = 0.002;
+	double thresh_dft = 0.01, thresh_env = 0.002;
 	int n_high_err = 0;
 	double err_thresh = 10.0;
 	bool cur = true;
@@ -339,8 +339,14 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
-			if (descriptorlist.size() != 0)
+			if (descriptorlist.size() != 0) {
+				// Only the B-family descriptors have a radial-basis param
+				if (descriptorlist.back().second.size() < 4) {
+					pkprintf_err( "Error: This descriptor has no radial basis setting.\n\n" );
+					return -1;
+				}
 				descriptorlist.back().second[1] = nbas_rad;
+			}
 			z += 2;
 			continue;
 		}
@@ -356,7 +362,8 @@ int main( int argc, char *argv[] ) {
 				return -1;
 			}
 			if (descriptorlist.size() != 0) {
-				if (descriptorlist.back().second.size() < 3) {
+				// Only the B-family descriptors have an L_max param (B1 carries a dummy L_max=0)
+				if (descriptorlist.back().second.size() < 4) {
 					pkprintf_err( "Error: This descriptor has no L_max setting.\n\n" );
 					return -1;
 				}
@@ -564,13 +571,13 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
-		if (strcmp( argv[z], "-otf_thresh1" ) == 0) {
+		if (strcmp( argv[z], "-thresh_dft" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			otf_thresh1 = atof( argv[z+1] );
-			if (otf_thresh1 <= 0) {
+			thresh_dft = atof( argv[z+1] );
+			if (thresh_dft <= 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
@@ -578,15 +585,23 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
-		if (strcmp( argv[z], "-otf_thresh2" ) == 0) {
+		if (strcmp( argv[z], "-thresh_env" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			otf_thresh2 = atof( argv[z+1] );
-			if (otf_thresh2 <= 0) {
+			thresh_env = atof( argv[z+1] );
+			if (thresh_env <= 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
+			}
+			if (descriptorlist.size() != 0) {
+				// Only the B-family descriptors have a threshold param
+				if (descriptorlist.back().second.size() < 4) {
+					pkprintf_err( "Error: This descriptor has no threshold setting.\n\n" );
+					return -1;
+				}
+				descriptorlist.back().second[ 3 ] = thresh_env;
 			}
 			z += 2;
 			continue;
@@ -713,26 +728,32 @@ int main( int argc, char *argv[] ) {
 				descriptorlist.back().first = FLARE_DESCRIPTOR_B1;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
+				descriptorlist.back().second.push_back( 0 );
+				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "B2" ) == 0) {
 				descriptorlist.back().first = FLARE_DESCRIPTOR_B2;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
+				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "B2_SIMPLE" ) == 0) {
 				descriptorlist.back().first = FLARE_DESCRIPTOR_B2_SIMPLE;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
+				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "B2_NORM" ) == 0) {
 				descriptorlist.back().first = FLARE_DESCRIPTOR_B2_NORM;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
+				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "B3" ) == 0) {
 				descriptorlist.back().first = FLARE_DESCRIPTOR_B3;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
+				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "2BODY" ) == 0) {
 				descriptorlist.back().first = FLARE_DESCRIPTOR_TWOBODY;
 				descriptorlist.back().second.push_back( cutoff );
@@ -912,13 +933,15 @@ int main( int argc, char *argv[] ) {
 			pkprintf( "\n" );
 
 			pkprintf( "    Cutoff radius:        %f Angstrom\n", descriptorlist[ z ].second[ 0 ] );
-			if (descriptorlist[ z ].second.size() >= 2)
+			// Only the B-family carry radial/angular/threshold params
+			if (descriptorlist[ z ].second.size() >= 4) {
 				pkprintf( "    Radial basis fncts:   %.0f\n", descriptorlist[ z ].second[ 1 ] );
-			if (descriptorlist[ z ].second.size() >= 3)
 				pkprintf( "    Angular L_max:        %.0f\n", descriptorlist[ z ].second[ 2 ] );
+				pkprintf( "    OTF threshold:        %f\n",   descriptorlist[ z ].second[ 3 ] );
+			}
 			pkprintf( "\n" );
 		}
-		
+
 	} else {
 
 		pkprintf( "  Kernel:                 NORMALIZED_DOT_PRODUCT\n" );
@@ -953,8 +976,8 @@ int main( int argc, char *argv[] ) {
 	}
 
 	pkprintf( "\n" );
-	pkprintf( "  OTF threshold 1:        %f\n", otf_thresh1 );
-	pkprintf( "  OTF threshold 2:        %f\n", otf_thresh2 );
+	pkprintf( "  OTF threshold DFT:      %f\n", thresh_dft );
+	pkprintf( "  OTF threshold env:      %f\n", thresh_env );
 	pkprintf( "  N high error envs:      %d\n", n_high_err );
 	pkprintf( "  Error threshold:        %f kJ mol^-1 Angstrom^-1\n", err_thresh );
 
@@ -1102,6 +1125,17 @@ int main( int argc, char *argv[] ) {
 		pkprintf( "Added one kernel (default NDP/B2).\n\n\n" );
 	}
 
+	// Per-descriptor uncertainty thresholds (one per kernel)
+	std::vector<double> otf_thresholds;
+	if (descriptorlist.size() != 0) {
+		for (z=0;z<(int)descriptorlist.size();z++) {
+			if (descriptorlist[ z ].second.size() >= 4)
+				otf_thresholds.push_back( descriptorlist[ z ].second[ 3 ] );
+			else
+				otf_thresholds.push_back( thresh_env );
+		}
+	} else
+		otf_thresholds.push_back( thresh_env );
 
 	ml->Initialize();
 
@@ -1126,9 +1160,9 @@ int main( int argc, char *argv[] ) {
 			GetRelTime();
 
 			if (z < stage2 || restart.length()==0 )
-				ml->AddTrainingStructure( sys->m_oaSnapshots[z], 0, 0.0 );
+				ml->AddTrainingStructure( sys->m_oaSnapshots[z], 0, { 0.0 } );
 			else
-				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, threshold );
+				ml->AddTrainingStructure( sys->m_oaSnapshots[z], nenvs, { threshold } );
 
 			if ((iopthyp > 0) && (z == iopthyp)) {
 				pkprintf( "\nPerforming hyperparameter optimization...\n\n" );
@@ -1235,7 +1269,7 @@ int main( int argc, char *argv[] ) {
 
 		for (z=0;z<(int)training.size();z++) {
 
-			ml->AddTrainingStructure( training[z], 0, 0.0 );
+			ml->AddTrainingStructure( training[z], 0, { 0.0 } );
 
 			ml->UpdateModel();
 
@@ -1388,7 +1422,7 @@ int main( int argc, char *argv[] ) {
 						if (training[ z ]->m_faaLoc[ z2 ][ z3 ] > amaxloc[ z2 ])
 							amaxloc[ z2 ] = training[ z ]->m_faaLoc[z2][ z3 ];
 
-				if ((maxloc >= otf_thresh1) || ((added < 1) && (restart.length() == 0))) // First n frames are always DFT
+				if ((maxloc >= thresh_dft) || ((added < 1) && (restart.length() == 0))) // First n frames are always DFT
 					dft = true;
 				else
 					dft = false;
@@ -1413,9 +1447,9 @@ int main( int argc, char *argv[] ) {
 				t = PKGetTime();
 
 				if ((added > 0) || (restart.length() != 0))
-					ml->AddTrainingStructure( training[ z ], 0, otf_thresh2, n_high_err, err_thresh );
+					ml->AddTrainingStructure( training[ z ], 0, otf_thresholds, n_high_err, err_thresh );
 				else
-					ml->AddTrainingStructure( training[ z ], 0, 0 );
+					ml->AddTrainingStructure( training[ z ], 0, { 0.0 } );
 
 				ml->UpdateModel();
 
@@ -1573,11 +1607,11 @@ int main( int argc, char *argv[] ) {
 		for (z=0;z<(int)training.size();z++) {
 
 			t = PKGetTime();
-			 
+
 			if ((z > 0) || (restart.length() != 0))
-				ml->AddTrainingStructure( training[ z ], 0, otf_thresh2 );
+				ml->AddTrainingStructure( training[ z ], 0, otf_thresholds );
 			else
-				ml->AddTrainingStructure( training[ z ], 0, 0 );
+				ml->AddTrainingStructure( training[ z ], 0, { 0.0 } );
 
 			ml->UpdateModel();
 

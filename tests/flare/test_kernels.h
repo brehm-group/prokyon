@@ -30,7 +30,7 @@ protected:
 		DescriptorTest::SetUp();
 
 		// 2. Initialize a baseline (B2) Descriptor
-		int N    = 8; // Number of radial functions
+		int N    = 6; // Number of radial functions
 		int lmax = 2; // Maximum spherical harmonic degree
 		std::vector<int> descriptor_settings = {nos, N, lmax};
 
@@ -323,52 +323,49 @@ protected:
 
 
 	// ------------------------------------------------------------
-	// Force-Force Finite Difference
+	// Force-Force Finite Difference (single-perturbation)
 	// ------------------------------------------------------------
 	template <typename KernelType>
 	void check_force_force_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
-		// For finite difference tests involving a 2nd derivative, we need a looser tolerance
-		// to pass in the case of (ICM) Normalized Dot Product and Squared Exponential kernels
-		double delta         = 1e-4;
-		double abs_tolerance = 1e-5;
-		double rel_tolerance = 1e-5;
+		// Only Structure 1 is perturbed. The Structure 2 force derivatives are analytical
+		// ones from the K_ff (already validated by `check_energy_force_fd`),
+		// so this reduces to a single first-order central difference instead of a full
+		// mixed 2nd derivative
+		double delta         = 1e-5;
+		double abs_tolerance = 1e-6;
+		double rel_tolerance = 1e-6;
 
 		// Loop over every atom in Structure 1
 		for (int a = 0; a < struc_1.noa; a++) {
 			for (int m = 0; m < 3; m++) { // x, y, z
 				// Perturb atom position in Structure 1
-				Structure struc_frwd_1 = perturb_position(struc_1, a, m,  delta);
-				Structure struc_bkwd_1 = perturb_position(struc_1, a, m, -delta);
+				Structure struc_frwd = perturb_position(struc_1, a, m,  delta);
+				Structure struc_bkwd = perturb_position(struc_1, a, m, -delta);
 
 				// Compute the perturbed descriptors
-				DescriptorValues desc_frwd_1 = descriptor->compute_struc(struc_frwd_1);
-				DescriptorValues desc_bkwd_1 = descriptor->compute_struc(struc_bkwd_1);
+				DescriptorValues desc_frwd = descriptor->compute_struc(struc_frwd);
+				DescriptorValues desc_bkwd = descriptor->compute_struc(struc_bkwd);
+
+				// Full kernel matrices between perturbed Structure 1 and Structure 2
+				CPKMatrixD K_frwd = kernel.struc_struc(desc_frwd, desc_2, kernel.kernel_hyperparameters);
+				CPKMatrixD K_bkwd = kernel.struc_struc(desc_bkwd, desc_2, kernel.kernel_hyperparameters);
+
+				int i = 3 * a + m;
 
 				// Loop over every atom in Structure 2
 				for (int b = 0; b < struc_2.noa; b++) {
 					for (int n = 0; n < 3; n++) { // x, y, z
-						// Perturb atom position in Structure 2
-						Structure struc_frwd_2 = perturb_position(struc_2, b, n,  delta);
-						Structure struc_bkwd_2 = perturb_position(struc_2, b, n, -delta);
+						int j   = 3 * b + n;
+						int col = 1 + j;
 
-						// Compute the perturbed descriptors
-						DescriptorValues desc_frwd_2 = descriptor->compute_struc(struc_frwd_2);
-						DescriptorValues desc_bkwd_2 = descriptor->compute_struc(struc_bkwd_2);
-
-						// Compute kernels
-						CPKMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
-						CPKMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
-
-						CPKMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
-						CPKMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
-
-						// Central finite difference for a second derivative
-						double num_val = (K_frwd_frwd(0, 0) + K_bkwd_bkwd(0, 0) - K_frwd_bkwd(0, 0) - K_bkwd_frwd(0, 0)) / (4.0 * delta * delta);
+						// Differentiate the analytical Structure 2 force w.r.t. the
+						// Structure 1 perturbation (central finite difference)
+						double num_val = -(K_frwd(0, col) - K_bkwd(0, col)) / (2.0 * delta);
 
 						// Analytical value from the K_ff matrix
-						double anal_val = K_ff(1 + 3 * a + m, 1 + 3 * b + n);
+						double anal_val = K_ff(1 + i, col);
 
 						double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
 
@@ -383,51 +380,125 @@ protected:
 
 
 	// ------------------------------------------------------------
-	// Force-Stress Finite Difference
+	// Force-Force Finite Difference (full mixed 2nd-derivative)
 	// ------------------------------------------------------------
+	/*
 	template <typename KernelType>
-	void check_force_stress_fd(KernelType& kernel) {
+	void check_force_force_fd(KernelType& kernel) {
 		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
 
+		// For finite difference tests involving a 2nd derivative, we need a looser tolerance
+		// to pass in the case of (ICM) Normalized Dot Product and Squared Exponential kernels
 		double delta         = 1e-4;
 		double abs_tolerance = 1e-5;
 		double rel_tolerance = 1e-5;
 
+		// Precompute the perturbed descriptors once (indexed by 3 * atom + coord)
+		std::vector<DescriptorValues> desc_frwd_1, desc_bkwd_1, desc_frwd_2, desc_bkwd_2;
+		for (int a = 0; a < struc_1.noa; a++) {
+			for (int m = 0; m < 3; m++) {
+				// Perturb atom position in Structure 1
+				Structure struc_frwd = perturb_position(struc_1, a, m,  delta);
+				Structure struc_bkwd = perturb_position(struc_1, a, m, -delta);
+				// Compute the perturbed descriptors
+				desc_frwd_1.push_back(descriptor->compute_struc(struc_frwd));
+				desc_bkwd_1.push_back(descriptor->compute_struc(struc_bkwd));
+			}
+		}
+
+		for (int b = 0; b < struc_2.noa; b++) {
+			for (int n = 0; n < 3; n++) {
+				// Perturb atom position in Structure 2
+				Structure struc_frwd = perturb_position(struc_2, b, n,  delta);
+				Structure struc_bkwd = perturb_position(struc_2, b, n, -delta);
+				// Compute the perturbed descriptors
+				desc_frwd_2.push_back(descriptor->compute_struc(struc_frwd));
+				desc_bkwd_2.push_back(descriptor->compute_struc(struc_bkwd));
+			}
+		}
+
 		// Loop over every atom in Structure 1
 		for (int a = 0; a < struc_1.noa; a++) {
 			for (int m = 0; m < 3; m++) { // x, y, z
-				// Perturb atom position in Structure 1
-				Structure struc_frwd_1 = perturb_position(struc_1, a, m,  delta);
-				Structure struc_bkwd_1 = perturb_position(struc_1, a, m, -delta);
+				int i = 3 * a + m;
 
-				// Compute the perturbed descriptors
-				DescriptorValues desc_frwd_1 = descriptor->compute_struc(struc_frwd_1);
-				DescriptorValues desc_bkwd_1 = descriptor->compute_struc(struc_bkwd_1);
-
-				int strain_idx = 0;
-				// Loop over strain components
-				for (int i = 0; i < 3; i++) {
-					for (int j = i; j < 3; j++) {
-						// Perturb cell vector in Structure 2
-						Structure struc_frwd_2 = perturb_strain(struc_2, i, j,  delta);
-						Structure struc_bkwd_2 = perturb_strain(struc_2, i, j, -delta);
-
-						// Compute the perturbed descriptors
-						DescriptorValues desc_frwd_2 = descriptor->compute_struc(struc_frwd_2);
-						DescriptorValues desc_bkwd_2 = descriptor->compute_struc(struc_bkwd_2);
+				// Loop over every atom in Structure 2
+				for (int b = 0; b < struc_2.noa; b++) {
+					for (int n = 0; n < 3; n++) { // x, y, z
+						int j = 3 * b + n;
 
 						// Compute kernels
-						CPKMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
-						CPKMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1[i], desc_frwd_2[j], kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1[i], desc_bkwd_2[j], kernel.kernel_hyperparameters);
 
-						CPKMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
-						CPKMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1[i], desc_bkwd_2[j], kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1[i], desc_frwd_2[j], kernel.kernel_hyperparameters);
 
 						// Central finite difference for a second derivative
 						double num_val = (K_frwd_frwd(0, 0) + K_bkwd_bkwd(0, 0) - K_frwd_bkwd(0, 0) - K_bkwd_frwd(0, 0)) / (4.0 * delta * delta);
 
 						// Analytical value from the K_ff matrix
-						double anal_val = K_ff(1 + 3 * a + m, 1 + 3 * struc_2.noa + strain_idx) * struc_2.volume;
+						double anal_val = K_ff(1 + i, 1 + j);
+
+						double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
+
+						EXPECT_NEAR(num_val, anal_val, tolerance)
+							<< "Force-Force FD mismatch at Struc 1 Atom " << a << " (coord " << m
+							<< ") vs Struc 2 Atom " << b << " (coord " << n << ")";
+					} // n
+				} // b
+			} // m
+		} // a
+	}
+	*/
+
+
+	// ------------------------------------------------------------
+	// Force-Stress Finite Difference (single-perturbation)
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_force_stress_fd(KernelType& kernel) {
+		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
+
+		// Only Structure 1 is perturbed. The Structure 2 stress derivatives are analytical
+		// ones from the K_ff (already validated by `check_energy_stress_fd`),
+		// so this reduces to a single first-order central difference instead of a full
+		// mixed 2nd derivative.
+		double delta         = 1e-5;
+		double abs_tolerance = 1e-6;
+		double rel_tolerance = 1e-6;
+
+		// Loop over every atom in Structure 1
+		for (int a = 0; a < struc_1.noa; a++) {
+			for (int m = 0; m < 3; m++) { // x, y, z
+				// Perturb atom position in Structure 1
+				Structure struc_frwd = perturb_position(struc_1, a, m,  delta);
+				Structure struc_bkwd = perturb_position(struc_1, a, m, -delta);
+
+				// Compute the perturbed descriptors
+				DescriptorValues desc_frwd = descriptor->compute_struc(struc_frwd);
+				DescriptorValues desc_bkwd = descriptor->compute_struc(struc_bkwd);
+
+				// Full kernel matrices between perturbed Structure 1 and Structure 2
+				CPKMatrixD K_frwd = kernel.struc_struc(desc_frwd, desc_2, kernel.kernel_hyperparameters);
+				CPKMatrixD K_bkwd = kernel.struc_struc(desc_bkwd, desc_2, kernel.kernel_hyperparameters);
+
+				int idx = 3 * a + m;
+
+				int strain_idx = 0;
+				// Loop over strain components
+				for (int i = 0; i < 3; i++) {
+					for (int j = i; j < 3; j++) {
+						int col = 1 + 3 * struc_2.noa + strain_idx;
+
+						// Differentiate the analytical struc_2 stress w.r.t. the
+						// Structure 1 perturbation (central finite difference).
+						// Note: the stress entries carry a 1/volume factor, so both the
+						// numerical and analytical values are scaled by struc_2.volume
+						double num_val  = -(K_frwd(0, col) - K_bkwd(0, col)) / (2.0 * delta) * struc_2.volume;
+
+						// Analytical value from the K_ff matrix
+						double anal_val = K_ff(1 + idx, col) * struc_2.volume;
 
 						double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
 
@@ -444,6 +515,80 @@ protected:
 
 
 	// ------------------------------------------------------------
+	// Force-Stress Finite Difference (full mixed 2nd-derivative)
+	// ------------------------------------------------------------
+	/*
+	template <typename KernelType>
+	void check_force_stress_fd(KernelType& kernel) {
+		CPKMatrixD K_ff = kernel.struc_struc(desc_1, desc_2, kernel.kernel_hyperparameters);
+
+		double delta         = 1e-4;
+		double abs_tolerance = 1e-5;
+		double rel_tolerance = 1e-5;
+
+		// Precompute the perturbed descriptors once. The struc_1 (position) descriptors
+		// are indexed by 3 * atom + coord; the struc_2 (strain) descriptors by strain index
+		std::vector<DescriptorValues> desc_frwd_1, desc_bkwd_1, desc_frwd_2, desc_bkwd_2;
+		for (int a = 0; a < struc_1.noa; a++) {
+			for (int m = 0; m < 3; m++) {
+				// Perturb atom position in Structure 1
+				Structure struc_frwd = perturb_position(struc_1, a, m,  delta);
+				Structure struc_bkwd = perturb_position(struc_1, a, m, -delta);
+				// Compute the perturbed descriptors
+				desc_frwd_1.push_back(descriptor->compute_struc(struc_frwd));
+				desc_bkwd_1.push_back(descriptor->compute_struc(struc_bkwd));
+			}
+		}
+
+		for (int i = 0; i < 3; i++) {
+			for (int j = i; j < 3; j++) {
+				// Perturb cell vector in Structure 2
+				Structure struc_frwd = perturb_strain(struc_2, i, j,  delta);
+				Structure struc_bkwd = perturb_strain(struc_2, i, j, -delta);
+				// Compute the perturbed descriptors
+				desc_frwd_2.push_back(descriptor->compute_struc(struc_frwd));
+				desc_bkwd_2.push_back(descriptor->compute_struc(struc_bkwd));
+			}
+		}
+
+		// Loop over every atom in Structure 1
+		for (int a = 0; a < struc_1.noa; a++) {
+			for (int m = 0; m < 3; m++) { // x, y, z
+				int idx = 3 * a + m;
+
+				int strain_idx = 0;
+				// Loop over strain components
+				for (int i = 0; i < 3; i++) {
+					for (int j = i; j < 3; j++) {
+						// Compute kernels
+						CPKMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1[idx], desc_frwd_2[strain_idx], kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1[idx], desc_bkwd_2[strain_idx], kernel.kernel_hyperparameters);
+
+						CPKMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1[idx], desc_bkwd_2[strain_idx], kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1[idx], desc_frwd_2[strain_idx], kernel.kernel_hyperparameters);
+
+						// Central finite difference for a second derivative
+						double num_val = (K_frwd_frwd(0, 0) + K_bkwd_bkwd(0, 0) - K_frwd_bkwd(0, 0) - K_bkwd_frwd(0, 0)) / (4.0 * delta * delta);
+
+						// Analytical value from the K_ff matrix
+						double anal_val = K_ff(1 + idx, 1 + 3 * struc_2.noa + strain_idx) * struc_2.volume;
+
+						double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
+
+						EXPECT_NEAR(num_val, anal_val, tolerance)
+							<< "Force-Stress FD mismatch at Struc 1 Atom " << a << " (coord " << m
+							<< ") vs Strain Component " << strain_idx;
+
+						strain_idx++;
+					} // j
+				} // i
+			} // m
+		} // a
+	}
+	*/
+
+
+	// ------------------------------------------------------------
 	// Stress-Stress Finite Difference
 	// ------------------------------------------------------------
 	template <typename KernelType>
@@ -454,36 +599,40 @@ protected:
 		double abs_tolerance = 1e-5;
 		double rel_tolerance = 1e-5;
 
-		int strain_idx_1 = 0;
-		// Loop over strain components
+		// Precompute the perturbed descriptors once, indexed by strain index
+		std::vector<DescriptorValues> desc_frwd_1, desc_bkwd_1, desc_frwd_2, desc_bkwd_2;
 		for (int i = 0; i < 3; i++) {
 			for (int j = i; j < 3; j++) {
 				// Perturb cell vector in Structure 1
 				Structure struc_frwd_1 = perturb_strain(struc_1, i, j,  delta);
 				Structure struc_bkwd_1 = perturb_strain(struc_1, i, j, -delta);
-
 				// Compute the perturbed descriptors
-				DescriptorValues desc_frwd_1 = descriptor->compute_struc(struc_frwd_1);
-				DescriptorValues desc_bkwd_1 = descriptor->compute_struc(struc_bkwd_1);
+				desc_frwd_1.push_back(descriptor->compute_struc(struc_frwd_1));
+				desc_bkwd_1.push_back(descriptor->compute_struc(struc_bkwd_1));
+				// Perturb cell vector in Structure 2
+				Structure struc_frwd_2 = perturb_strain(struc_2, i, j,  delta);
+				Structure struc_bkwd_2 = perturb_strain(struc_2, i, j, -delta);
+				// Compute the perturbed descriptors
+				desc_frwd_2.push_back(descriptor->compute_struc(struc_frwd_2));
+				desc_bkwd_2.push_back(descriptor->compute_struc(struc_bkwd_2));
+			}
+		}
+
+		int strain_idx_1 = 0;
+		// Loop over strain components
+		for (int i = 0; i < 3; i++) {
+			for (int j = i; j < 3; j++) {
 
 				int strain_idx_2 = 0;
 				// Loop over strain components
 				for (int k = 0; k < 3; k++) {
 					for (int l = k; l < 3; l++) {
-						// Perturb cell vector in Structure 2
-						Structure struc_frwd_2 = perturb_strain(struc_2, k, l,  delta);
-						Structure struc_bkwd_2 = perturb_strain(struc_2, k, l, -delta);
-
-						// Compute the perturbed descriptors
-						DescriptorValues desc_frwd_2 = descriptor->compute_struc(struc_frwd_2);
-						DescriptorValues desc_bkwd_2 = descriptor->compute_struc(struc_bkwd_2);
-
 						// Compute kernels
-						CPKMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
-						CPKMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1[strain_idx_1], desc_frwd_2[strain_idx_2], kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1[strain_idx_1], desc_bkwd_2[strain_idx_2], kernel.kernel_hyperparameters);
 
-						CPKMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1, desc_bkwd_2, kernel.kernel_hyperparameters);
-						CPKMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1, desc_frwd_2, kernel.kernel_hyperparameters);
+						CPKMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1[strain_idx_1], desc_bkwd_2[strain_idx_2], kernel.kernel_hyperparameters);
+						CPKMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1[strain_idx_1], desc_frwd_2[strain_idx_2], kernel.kernel_hyperparameters);
 
 						// Central finite difference for a second derivative
 						double num_val = (K_frwd_frwd(0, 0) + K_bkwd_bkwd(0, 0) - K_frwd_bkwd(0, 0) - K_bkwd_frwd(0, 0)) / (4.0 * delta * delta);
