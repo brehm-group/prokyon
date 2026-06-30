@@ -41,6 +41,7 @@ SparseGP::SparseGP( std::vector<Kernel*> kernels, double energy_noise, double fo
 	n_sparse = 0;
 	n_labels = 0;
 	n_strucs = 0;
+	frame_id_counter = 0;
 	n_low = 200;
 	leverage_score = 1.0e-8;
 	CUR_buffer_threshold = 100;
@@ -1203,6 +1204,7 @@ void SparseGP::add_training_structure(
 
 	// Store training structure
 	training_structures.push_back( &structure );
+	ref_frame_ids.push_back( frame_id_counter++ ); // stable frame id that survives frame removals
 	n_strucs++;
 
 
@@ -2539,12 +2541,17 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 
 	PK_TIMER_START_2( FLARE_CUR_Kuu );
 
+	// Reset removed_frames here
+	removed_frames.clear();
+
 	std::vector<int> n_discard( Kuu_kernels.size(), 0 );
 
 	for (int ikernel = 0; ikernel < (int)Kuu_kernels.size(); ikernel++) {
 
-		CPKVectorD eigvals = CPKVectorD::Zero( Kuu_kernels[ ikernel ].GetRows() );
-		CPKMatrixD eigvecs = CPKMatrixD::Zero( Kuu_kernels[ ikernel ].GetRows(), Kuu_kernels[ ikernel ].GetCols() );
+		// CPKVectorD eigvals = CPKVectorD::Zero( Kuu_kernels[ ikernel ].GetRows() );
+		// CPKMatrixD eigvecs = CPKMatrixD::Zero( Kuu_kernels[ ikernel ].GetRows(), Kuu_kernels[ ikernel ].GetCols() );
+		int low_count = 0;
+		std::vector<double> scores( Kuu_kernels[ ikernel ].GetRows(), 0.0 );
 
 		for (int itp = 0; itp < (int)sparse_descriptors[ ikernel ].n_types; itp++) {
 
@@ -2564,28 +2571,45 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 			PK_SelfAdjointEigenSolver( type_block, type_eigvecs, type_eigvals );
 			// type_eigvals.Print(1000);
 
-			eigvecs.AssignBlock( type_eigvecs, type_size, type_size, 0, 0, type_offset, type_offset );
-			eigvals.AssignSegment( type_eigvals, type_eigvals.GetDim(), 0, type_offset );
+			// eigvecs.AssignBlock( type_eigvecs, type_size, type_size, 0, 0, type_offset, type_offset );
+			// eigvals.AssignSegment( type_eigvals, type_eigvals.GetDim(), 0, type_offset );
+
+			// Accumulate leverage scores from this block's eigenvectors only.
+			// We assume Kuu is block-diagonal by type, so an eigenvector of one block has zero
+			// overlap with any other type, this replaces assembling the full eigvec matrix.
+			for (int i = 0; i < type_size; i++) {
+				if (type_eigvals( i ) < cutoff) {
+					if ((type_eigvals( i ) < 0.0) && ( fabs( type_eigvals( i ) ) > 1.0e-8 )) {
+						pkprintf_err( "A severe error has occurred in CUR...\n" );
+						pkprintf_err( "The Kuu kernel has negative eigenvalues, this should not happen and signals a bug!\n" );
+						pkprintf_err( "Please report this issue to the developers.\n" );
+						PKABORT;
+					}
+					low_count++;
+					for (int j = 0; j < type_size; j++)
+						scores[ type_offset + j ] += type_eigvecs( j, i ) * type_eigvecs( j, i );
+				}
+			}
 		}
 
 		// Test with diagonalization of full Kuu
 		// PK_SelfAdjointEigenSolver( Kuu_kernels[ ikernel ], eigvecs, eigvals );
 
-		int low_count = 0;
-		std::vector<double> scores( eigvecs.GetRows(), 0.0 );
-		for (int i = 0; i < eigvals.GetDim(); i++) {
-			if (eigvals( i ) < cutoff) {
-				if ((eigvals( i ) < 0.0) && ( fabs( eigvals( i ) ) > 1.0e-8 )) {
-					pkprintf_err( "A severe error has occured in CUR...\n" );
-					pkprintf_err( "The Kuu kernel has negative eigenvalues, this should not happen and signals a bug!\n" );
-					pkprintf_err( "Please report this issue to the developers.\n" );
-					PKABORT;
-				}
-				low_count++;
-				for (int j = 0; j < (int)scores.size(); j++)
-					scores[ j ] += eigvecs( j, i ) * eigvecs( j, i );
-			}
-		}
+		// int low_count = 0;
+		// std::vector<double> scores( eigvecs.GetRows(), 0.0 );
+		// for (int i = 0; i < eigvals.GetDim(); i++) {
+		// 	if (eigvals( i ) < cutoff) {
+		// 		if ((eigvals( i ) < 0.0) && ( fabs( eigvals( i ) ) > 1.0e-8 )) {
+		// 			pkprintf_err( "A severe error has occurred in CUR...\n" );
+		// 			pkprintf_err( "The Kuu kernel has negative eigenvalues, this should not happen and signals a bug!\n" );
+		// 			pkprintf_err( "Please report this issue to the developers.\n" );
+		// 			PKABORT;
+		// 		}
+		// 		low_count++;
+		// 		for (int j = 0; j < (int)scores.size(); j++)
+		// 			scores[ j ] += eigvecs( j, i ) * eigvecs( j, i );
+		// 	}
+		// }
 
 		n_discard[ ikernel ] = std::min( low_count, max_n );
 
@@ -2640,6 +2664,30 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 				pkprintf( "  0" );
 			pkprintf( "\n" );
 		}
+	}
+
+	// Drop any earlier frame that now contributes no sparse environment in any kernel,
+	// the just-added last frame is never removed.
+	// Their label columns are then sliced out of Kuf.
+	std::vector<int> empty_frames;
+	for (int istr = 0; istr < n_strucs - 1; istr++) {
+		bool empty = true;
+		for (int k = 0; k < n_kernels; k++)
+			if (!sparse_indices[ k ][ istr ].empty()) {
+				empty = false;
+				break;
+			}
+		if (empty)
+			empty_frames.push_back( istr );
+	}
+	if (!empty_frames.empty()) {
+		// Print the original reference ids before remove_reference_strucs shifts them
+		pkprintf( "CUR: removed unused reference frame(s) at index:" );
+		for (int i = 0; i < (int)empty_frames.size(); i++)
+			pkprintf( "  %d", ref_frame_ids[ empty_frames[ i ] ] );
+		pkprintf( "\n" );
+
+		remove_reference_strucs( empty_frames );
 	}
 
 	stack_Kuu();
@@ -2856,6 +2904,104 @@ void SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const int
 	//       for (int j=0; j < (int)training_structures[ i ]->descriptors.size() ; j++)
 	//           for (int k=0; k < (int)training_structures[ i ]->descriptors[ j ].atom_indices.size(); k++)
 	//               cumulative_training_type_count[ ikernel ][ i+1 ].push_back( cumulative_training_type_count[ ikernel ][ i ][ k ] + (int)training_structures[ i ]->descriptors[ j ].atom_indices[ k ].size() );
+}
+
+
+
+/**
+ * @brief Remove training structures (frames) that no longer contribute any
+ * sparse environment, dropping their label columns from Kuf and all their
+ * per-structure bookkeeping.
+ *
+ * Identification is the caller's job (`cur_Kuu`), this function just executes the
+ * removal for the given frame ids. It slices only label columns (and entries of
+ * the label vectors), the sparse rows (`n_sparse`) are untouched. The removed
+ * ids are stored in `removed_frames` so higher-level code can mirror the removal
+ * in its own structure list, and `new_restart` is set so the restart file is
+ * rewritten without these frames.
+ *
+ * @param id_discard  Ascending list of training-structure indices to remove.
+ */
+void SparseGP::remove_reference_strucs( const std::vector<int> & id_discard ) {
+
+	if (id_discard.empty())
+		return;
+
+	// Label columns to keep: all columns not inside any removed frame's
+	// [ label_count[ istr ], label_count[ istr+1 ] ) block
+	std::vector<bool> drop( n_labels, false );
+	for (int i = 0; i < (int)id_discard.size(); i++) {
+		const int istr = id_discard[ i ];
+		for (int col = label_count[ istr ]; col < label_count[ istr + 1 ]; col++)
+			drop[ col ] = true;
+	}
+
+	std::vector<int> keep_cols;
+	keep_cols.reserve( n_labels );
+	for (int col = 0; col < n_labels; col++)
+		if (!drop[ col ])
+			keep_cols.push_back( col );
+
+	// Slice the label columns out of every per-kernel Kuf block,
+	// and out of the label-indexed vectors (shared across kernels)
+	for (int k = 0; k < n_kernels; k++)
+		Kuf_kernels[ k ] = PK_MatKeepCols( Kuf_kernels[ k ], keep_cols );
+
+	y               = PK_VecKeepVals( y,               keep_cols );
+	noise_vector    = PK_VecKeepVals( noise_vector,    keep_cols );
+	e_noise_one     = PK_VecKeepVals( e_noise_one,     keep_cols );
+	f_noise_one     = PK_VecKeepVals( f_noise_one,     keep_cols );
+	s_noise_one     = PK_VecKeepVals( s_noise_one,     keep_cols );
+	inv_e_noise_one = PK_VecKeepVals( inv_e_noise_one, keep_cols );
+	inv_f_noise_one = PK_VecKeepVals( inv_f_noise_one, keep_cols );
+	inv_s_noise_one = PK_VecKeepVals( inv_s_noise_one, keep_cols );
+
+	// Decrement the running label-count totals by each removed frame's contribution.
+	// The frame's full label width w = label_count[istr+1] - label_count[istr] is
+	// the source of truth. Energy/stress dims come from the structure, the force
+	// labels count is calculated as w - ne - ns so n_labels/n_force_labels stay
+	// in sync with the sliced columns even for frames added with a subset of atoms
+	// (where forces.GetDim() != the number of force labels actually added).
+	for (int i = 0; i < (int)id_discard.size(); i++) {
+		const int istr = id_discard[ i ];
+		const int w  = label_count[ istr + 1 ] - label_count[ istr ];
+		const int ne = training_structures[ istr ]->energy.GetDim();
+		const int ns = training_structures[ istr ]->stresses.GetDim();
+		n_energy_labels -= ne;
+		n_force_labels  -= (w - ne - ns);
+		n_stress_labels -= ns;
+		n_labels        -= w;
+	}
+
+	// Rebuild label_count as the prefix-sum over the surviving frames
+	std::vector<int> new_label_count;
+	new_label_count.reserve( (int)label_count.size() - (int)id_discard.size() );
+	new_label_count.push_back( 0 );
+	int i = 0;
+	for (int j = 0; j < n_strucs; j++) {
+		if ((i < (int)id_discard.size()) && (j == id_discard[ i ])) {
+			i++;
+			continue;
+		}
+		new_label_count.push_back( new_label_count.back() + (label_count[ j + 1 ] - label_count[ j ]) );
+	}
+	label_count = new_label_count;
+
+	// Erase the per-structure bookkeeping in descending order so the indices
+	// of not-yet-removed frames stay valid
+	for (int i = (int)id_discard.size() - 1; i >= 0; i--) {
+		const int istr = id_discard[ i ];
+		training_structures.erase( training_structures.begin() + istr );
+		training_atom_indices.erase( training_atom_indices.begin() + istr );
+		ref_frame_ids.erase( ref_frame_ids.begin() + istr );
+		for (int k = 0; k < n_kernels; k++)
+			sparse_indices[ k ].erase( sparse_indices[ k ].begin() + istr );
+	}
+	n_strucs -= (int)id_discard.size();
+
+	// Hand the removed ids to the caller and request a restart rewrite
+	removed_frames = id_discard;
+	new_restart = true;
 }
 
 

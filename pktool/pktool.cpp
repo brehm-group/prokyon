@@ -937,7 +937,7 @@ int main( int argc, char *argv[] ) {
 			if (descriptorlist[ z ].second.size() >= 4) {
 				pkprintf( "    Radial basis fncts:   %.0f\n", descriptorlist[ z ].second[ 1 ] );
 				pkprintf( "    Angular L_max:        %.0f\n", descriptorlist[ z ].second[ 2 ] );
-				pkprintf( "    OTF threshold:        %f\n",   descriptorlist[ z ].second[ 3 ] );
+				pkprintf( "    OTF threshold env:    %f\n",   descriptorlist[ z ].second[ 3 ] );
 			}
 			pkprintf( "\n" );
 		}
@@ -1140,7 +1140,7 @@ int main( int argc, char *argv[] ) {
 	ml->Initialize();
 
 	if (restart.length() != 0)
-		ml->ReadRestartFile2( restart.c_str() );
+		ml->ReadRestartFile( restart.c_str() );
 
 
 	/**************************************************************************************************************************/

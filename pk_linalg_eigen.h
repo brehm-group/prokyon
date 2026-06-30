@@ -202,6 +202,7 @@ public:
 	friend CPKVectorD_Eigen_NI PK_MatVecMul_T( const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI & );
 	friend CPKMatrixD_Eigen_NI PK_MatScale( double, const CPKMatrixD_Eigen_NI & );
 	friend CPKMatrixD_Eigen_NI PK_MatKeepRows( const CPKMatrixD_Eigen_NI &, std::vector<int> & );
+	friend CPKMatrixD_Eigen_NI PK_MatKeepCols( const CPKMatrixD_Eigen_NI &, std::vector<int> & );
 	friend CPKMatrixD_Eigen_NI PK_MatKeepRowsCols( const CPKMatrixD_Eigen_NI &, std::vector<int> &, std::vector<int> & );
 	friend void PK_QR_Stuff( const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, bool );
 	friend void PK_QR_Stuff2( const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI &, bool );
@@ -435,6 +436,8 @@ CPKMatrixD_Eigen_NI PK_MatScale( double f, const CPKMatrixD_Eigen_NI & m );
 CPKVectorD_Eigen_NI PK_VecKeepVals( const CPKVectorD_Eigen_NI & v, std::vector<int> & i );
 
 CPKMatrixD_Eigen_NI PK_MatKeepRows( const CPKMatrixD_Eigen_NI & m, std::vector<int> & i );
+
+CPKMatrixD_Eigen_NI PK_MatKeepCols( const CPKMatrixD_Eigen_NI & m, std::vector<int> & j );
 
 CPKMatrixD_Eigen_NI PK_MatKeepRowsCols( const CPKMatrixD_Eigen_NI & m, std::vector<int> & i, std::vector<int> & j );
 

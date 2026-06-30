@@ -1288,3 +1288,286 @@ TEST_F(SparseGPTest, RemoveSparseEnvsEmptyType) {
 	}
 }
 
+
+// ------------------------------------------------------------
+// Remove Reference Structures (Drop an Unused Frame)
+// ------------------------------------------------------------
+// Dropping a frame that contributes no sparse environment must slice its
+// label columns out of Kuf and every label vector, shrink the label counts
+// and the label_count prefix-sum, and erase its per-structure slot,
+// all without touching the sparse rows (n_sparse / per-kernel cluster counts).
+TEST_F(SparseGPTest, RemoveReferenceStrucsDropsFrame) {
+
+	std::vector<int> no_atoms;
+
+	// Frame 0: labels only, no sparse env
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_specific_environments(struc_1, no_atoms, false);
+
+	// Frame 1: a normal, populated frame
+	sparse_gp->add_training_structure(struc_2);
+	sparse_gp->add_all_environments(struc_2, false);
+
+	ASSERT_EQ(sparse_gp->n_strucs, 2);
+	ASSERT_EQ((int)sparse_gp->training_structures.size(), 2);
+
+	const int frame0_width = sparse_gp->label_count[1] - sparse_gp->label_count[0];
+	const int frame1_width = sparse_gp->label_count[2] - sparse_gp->label_count[1];
+	const int old_n_labels = sparse_gp->n_labels;
+	const int old_n_sparse = sparse_gp->n_sparse;
+	ASSERT_EQ(old_n_labels, frame0_width + frame1_width);
+
+	// Snapshots before removing structure
+	std::vector<CPKMatrixD> old_Kuf;
+	std::vector<int> old_clusters;
+	for (size_t k = 0; k < kernels.size(); k++) {
+		old_Kuf.push_back(sparse_gp->Kuf_kernels[k]);
+		old_clusters.push_back(sparse_gp->sparse_descriptors[k].n_clusters);
+	}
+	const CPKVectorD old_y = sparse_gp->y;
+
+	// Drop frame 0, then stack Kuf (as cur_Kuu does after the call)
+	sparse_gp->remove_reference_strucs({0});
+	sparse_gp->stack_Kuf();
+
+	// Structural bookkeeping
+	EXPECT_EQ(sparse_gp->n_strucs, 1);
+	EXPECT_EQ((int)sparse_gp->training_structures.size(), 1);
+	EXPECT_EQ((int)sparse_gp->training_atom_indices.size(), 1);
+	for (size_t k = 0; k < kernels.size(); k++)
+		EXPECT_EQ((int)sparse_gp->sparse_indices[k].size(), 1) << "Frame slot not erased for kernel " << k;
+
+	// removed_frames + restart flag
+	ASSERT_EQ((int)sparse_gp->removed_frames.size(), 1);
+	EXPECT_EQ(sparse_gp->removed_frames[0], 0);
+	EXPECT_TRUE(sparse_gp->new_restart);
+
+	// Label bookkeeping
+	EXPECT_EQ(sparse_gp->n_labels, frame1_width);
+	EXPECT_EQ(sparse_gp->y.GetDim(), frame1_width);
+	EXPECT_EQ(sparse_gp->noise_vector.GetDim(), frame1_width);
+	EXPECT_EQ(sparse_gp->Kuf.GetCols(), sparse_gp->n_labels);
+
+	// label_count is a valid prefix-sum of size n_strucs+1 ending at n_labels
+	ASSERT_EQ((int)sparse_gp->label_count.size(), sparse_gp->n_strucs + 1);
+	EXPECT_EQ(sparse_gp->label_count[0], 0);
+	EXPECT_EQ(sparse_gp->label_count[1], sparse_gp->n_labels);
+
+	// Sparse rows are untouched by a frame removal
+	EXPECT_EQ(sparse_gp->n_sparse, old_n_sparse);
+	EXPECT_EQ(sparse_gp->Kuf.GetRows(), old_n_sparse);
+	for (size_t k = 0; k < kernels.size(); k++)
+		EXPECT_EQ(sparse_gp->sparse_descriptors[k].n_clusters, old_clusters[k]);
+
+	// Surviving columns are exactly frame 1's original block
+	for (size_t k = 0; k < kernels.size(); k++) {
+		const CPKMatrixD& K = sparse_gp->Kuf_kernels[k];
+		ASSERT_EQ(K.GetCols(), frame1_width);
+		ASSERT_EQ(K.GetRows(), old_Kuf[k].GetRows());
+		for (int i = 0; i < K.GetRows(); i++)
+			for (int col = 0; col < frame1_width; col++)
+				EXPECT_DOUBLE_EQ(K(i, col), old_Kuf[k](i, frame0_width + col))
+					<< "Kuf column mismatch (kernel " << k << ", row " << i << ", col " << col << ")";
+	}
+	for (int col = 0; col < frame1_width; col++)
+		EXPECT_DOUBLE_EQ(sparse_gp->y(col), old_y(frame0_width + col));
+}
+
+
+// ------------------------------------------------------------
+// Remove Reference Structures (Drop a Middle Frame)
+// ------------------------------------------------------------
+// Dropping a middle frame must keep the earlier block in place, shift the later
+// block, and rebuild label_count as the prefix-sum over the remaining frames.
+TEST_F(SparseGPTest, RemoveReferenceStrucsMiddleFrame) {
+
+	std::vector<int> no_atoms;
+
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_all_environments(struc_1, false);                // frame 0 (populated)
+	sparse_gp->add_training_structure(struc_2);
+	sparse_gp->add_specific_environments(struc_2, no_atoms, false); // frame 1 (unused)
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_all_environments(struc_1, false);                // frame 2 (populated)
+
+	ASSERT_EQ(sparse_gp->n_strucs, 3);
+
+	const int w0 = sparse_gp->label_count[1] - sparse_gp->label_count[0];
+	const int w1 = sparse_gp->label_count[2] - sparse_gp->label_count[1];
+	const int w2 = sparse_gp->label_count[3] - sparse_gp->label_count[2];
+	const int old_n_labels = sparse_gp->n_labels;
+
+	std::vector<CPKMatrixD> old_Kuf;
+	for (size_t k = 0; k < kernels.size(); k++)
+		old_Kuf.push_back(sparse_gp->Kuf_kernels[k]);
+
+	// Drop the middle frame
+	sparse_gp->remove_reference_strucs({1});
+	sparse_gp->stack_Kuf();
+
+	EXPECT_EQ(sparse_gp->n_strucs, 2);
+	EXPECT_EQ((int)sparse_gp->training_structures.size(), 2);
+	EXPECT_EQ(sparse_gp->n_labels, old_n_labels - w1);
+	EXPECT_EQ(sparse_gp->n_labels, w0 + w2);
+
+	// label_count prefix-sum over remaining frames {frame 0, frame 2}
+	ASSERT_EQ((int)sparse_gp->label_count.size(), 3);
+	EXPECT_EQ(sparse_gp->label_count[0], 0);
+	EXPECT_EQ(sparse_gp->label_count[1], w0);
+	EXPECT_EQ(sparse_gp->label_count[2], w0 + w2);
+
+	// Kuf columns are [frame-0 block | frame-2 block] of the original
+	for (size_t k = 0; k < kernels.size(); k++) {
+		const CPKMatrixD& K = sparse_gp->Kuf_kernels[k];
+		ASSERT_EQ(K.GetCols(), w0 + w2);
+		for (int i = 0; i < K.GetRows(); i++) {
+			for (int col = 0; col < w0; col++)
+				EXPECT_DOUBLE_EQ(K(i, col), old_Kuf[k](i, col))
+					<< "frame-0 block mismatch (kernel " << k << ", row " << i << ", col " << col << ")";
+			for (int col = 0; col < w2; col++)
+				EXPECT_DOUBLE_EQ(K(i, w0 + col), old_Kuf[k](i, w0 + w1 + col))
+					<< "frame-2 block mismatch (kernel " << k << ", row " << i << ", col " << col << ")";
+		}
+	}
+}
+
+
+// ------------------------------------------------------------
+// Remove Reference Structures (Drop Several Frames at Once)
+// ------------------------------------------------------------
+// Removing more than one frame in a single call must erase them in descending
+// order (no index shift) and leave only the surviving frame.
+TEST_F(SparseGPTest, RemoveReferenceStrucsMultiple) {
+
+	std::vector<int> no_atoms;
+
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_specific_environments(struc_1, no_atoms, false); // frame 0 (unused)
+	sparse_gp->add_training_structure(struc_2);
+	sparse_gp->add_all_environments(struc_2, false);                // frame 1 (populated)
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_specific_environments(struc_1, no_atoms, false); // frame 2 (unused)
+
+	ASSERT_EQ(sparse_gp->n_strucs, 3);
+	const int w1 = sparse_gp->label_count[2] - sparse_gp->label_count[1];
+	const int f1_start = sparse_gp->label_count[1];
+	std::vector<CPKMatrixD> old_Kuf;
+	for (size_t k = 0; k < kernels.size(); k++)
+		old_Kuf.push_back(sparse_gp->Kuf_kernels[k]);
+
+	// Drop frames 0 and 2, keep the middle one
+	sparse_gp->remove_reference_strucs({0, 2});
+	sparse_gp->stack_Kuf();
+
+	EXPECT_EQ(sparse_gp->n_strucs, 1);
+	EXPECT_EQ((int)sparse_gp->training_structures.size(), 1);
+	EXPECT_EQ(sparse_gp->n_labels, w1);
+	ASSERT_EQ((int)sparse_gp->label_count.size(), 2);
+	EXPECT_EQ(sparse_gp->label_count[1], w1);
+
+	ASSERT_EQ((int)sparse_gp->removed_frames.size(), 2);
+	EXPECT_EQ(sparse_gp->removed_frames[0], 0);
+	EXPECT_EQ(sparse_gp->removed_frames[1], 2);
+
+	// Surviving columns are exactly frame 1's original block
+	for (size_t k = 0; k < kernels.size(); k++) {
+		const CPKMatrixD& K = sparse_gp->Kuf_kernels[k];
+		ASSERT_EQ(K.GetCols(), w1);
+		for (int i = 0; i < K.GetRows(); i++)
+			for (int col = 0; col < w1; col++)
+				EXPECT_DOUBLE_EQ(K(i, col), old_Kuf[k](i, f1_start + col))
+					<< "Kuf column mismatch (kernel " << k << ", row " << i << ", col " << col << ")";
+	}
+}
+
+
+// ------------------------------------------------------------
+// Kuu CUR (Removes a Frame Left Empty)
+// ------------------------------------------------------------
+// cur_Kuu must detect an earlier frame that contributes no sparse env in any
+// kernel and drop it through remove_reference_strucs, keeping Kuf consistent.
+TEST_F(SparseGPTest, CURKuuPrunesEmptyFrame) {
+
+	std::vector<int> no_atoms;
+
+	// Frame 0: labels only, no sparse env
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_specific_environments(struc_1, no_atoms, false);
+
+	// Frame 1 (last) populated normally
+	sparse_gp->add_training_structure(struc_2);
+	sparse_gp->add_all_environments(struc_2, false);
+
+	ASSERT_EQ(sparse_gp->n_strucs, 2);
+	const int frame1_width = sparse_gp->label_count[2] - sparse_gp->label_count[1];
+
+	sparse_gp->cur_Kuu();
+
+	// Frame 0 (empty, non-last) is removed; frame 1 survives
+	ASSERT_EQ((int)sparse_gp->removed_frames.size(), 1);
+	EXPECT_EQ(sparse_gp->removed_frames[0], 0);
+	EXPECT_TRUE(sparse_gp->new_restart);
+	EXPECT_EQ(sparse_gp->n_strucs, 1);
+	EXPECT_EQ((int)sparse_gp->training_structures.size(), 1);
+	EXPECT_EQ(sparse_gp->n_labels, frame1_width);
+	EXPECT_EQ(sparse_gp->Kuf.GetCols(), sparse_gp->n_labels);
+	ASSERT_EQ((int)sparse_gp->label_count.size(), 2);
+	EXPECT_EQ(sparse_gp->label_count[1], frame1_width);
+}
+
+
+// ------------------------------------------------------------
+// Kuu CUR (Keeps Frames That Still Contribute Envs)
+// ------------------------------------------------------------
+// When cur_Kuu prunes duplicate environments but every frame keeps at least
+// one env (and the last frame is never dropped), no frame must be removed.
+TEST_F(SparseGPTest, CURKuuKeepsPopulatedFrames) {
+
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_all_environments(struc_1, false); // frame 0: all envs
+
+	sparse_gp->add_training_structure(struc_1);
+	std::vector<int> atoms = {0, 1, 4};
+	sparse_gp->add_specific_environments(struc_1, atoms, false); // frame 1: 3 duplicate envs
+
+	ASSERT_EQ(sparse_gp->n_strucs, 2);
+
+	sparse_gp->cur_Kuu();
+
+	// Frame 0 keeps its non-duplicated envs and frame 1 is the last frame
+	EXPECT_TRUE(sparse_gp->removed_frames.empty());
+	EXPECT_EQ(sparse_gp->n_strucs, 2);
+	EXPECT_EQ((int)sparse_gp->training_structures.size(), 2);
+	EXPECT_EQ(sparse_gp->Kuf.GetCols(), sparse_gp->n_labels);
+}
+
+
+// ------------------------------------------------------------
+// Remove Reference Structures (After Frame Drop)
+// ------------------------------------------------------------
+// After dropping a frame the matrix sizes must stay mutually consistent, and the
+// model must still train (QR) and predict with non-negative variances.
+TEST_F(SparseGPTest, RemoveReferenceStrucsAfterPrune) {
+
+	std::vector<int> no_atoms;
+
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_specific_environments(struc_1, no_atoms, false); // frame 0 (unused)
+	sparse_gp->add_training_structure(struc_2);
+	sparse_gp->add_all_environments(struc_2, false);                // frame 1
+
+	sparse_gp->remove_reference_strucs({0});
+	sparse_gp->stack_Kuf();
+
+	// Sizes consistent for the solver
+	ASSERT_EQ(sparse_gp->Kuf.GetCols(), sparse_gp->n_labels);
+	ASSERT_EQ(sparse_gp->y.GetDim(), sparse_gp->n_labels);
+	ASSERT_EQ(sparse_gp->Kuf.GetRows(), sparse_gp->n_sparse);
+
+	// The pruned model still trains and predicts with valid variances
+	sparse_gp->update_matrices_QR();
+	sparse_gp->predict_SOR(struc_2);
+	for (int i = 0; i < struc_2.variance_efs.GetDim(); i++)
+		EXPECT_GE(struc_2.variance_efs(i), 0.0) << "Negative variance after frame prune at index " << i;
+}
+

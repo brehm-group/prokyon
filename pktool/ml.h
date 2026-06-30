@@ -230,11 +230,11 @@ public:
 
 	void WriteStructureToRestart ( const CSnapshot *snap, const bool new_restart = false );
 
+	void WriteStructureToArchive ( const CSnapshot *snap );
+
 	void WriteNewRestart();
 
-	//void ReadRestartFile( const char *fname );
-
-	void ReadRestartFile2( const char *fname );
+	void ReadRestartFile( const char *fname );
 
 	void ExportClusters( const CSnapshot *snap, const char *s, const bool new_restart = false );
 
@@ -265,6 +265,8 @@ public:
 	std::vector<Kernel*> m_oaKernels;
 
 	std::vector<CSnapshot*> m_oaTrainingStructures;
+
+	bool m_bArchiveStarted;
 
 	double m_fNoiseEnergy;
 	double m_fNoiseForce;

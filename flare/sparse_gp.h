@@ -35,6 +35,9 @@ public:
 	std::vector<const Structure*> training_structures;
 	std::vector<std::vector<std::vector<int> > > sparse_indices; //[kernel][frame][atom id]
 	std::vector<std::vector<int> > training_atom_indices;
+	std::vector<int> removed_frames; // frame ids dropped by the last cur_Kuu (ascending)
+	std::vector<int> ref_frame_ids; // stable id per training frame (parallel to training_structures), assigned at add time
+	int frame_id_counter; // monotonic source of ref_frame_ids
 	//std::vector<std::vector<std::vector<int> > > cumulative_envs_count;  //[kernel][structure][count_per_type]
 	//std::vector<std::vector<std::vector<int> > > cumulative_training_type_count; //[kernel][structure][types]
 
@@ -92,9 +95,11 @@ public:
 
 	void stack_Kuf();
 
-	void cur_Kuu(const int max_n = 200, const double cutoff = 1.0e-10);
+	void cur_Kuu( const int max_n = 200, const double cutoff = 1.0e-10 );
 
-	void remove_sparse_envs(const std::vector<int> & id_discard, const int ikernel);
+	void remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel );
+
+	void remove_reference_strucs( const std::vector<int> & id_discard );
 
 	void update_matrices_QR( bool silent=true );
 

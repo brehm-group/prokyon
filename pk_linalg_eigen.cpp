@@ -1469,6 +1469,15 @@ CPKMatrixD_Eigen_NI PK_MatKeepRows( const CPKMatrixD_Eigen_NI & m, std::vector<i
 
 
 
+CPKMatrixD_Eigen_NI PK_MatKeepCols( const CPKMatrixD_Eigen_NI & m, std::vector<int> & j ) {
+	CPKMatrixD_Eigen_NI tmp;
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( Eigen::all, j );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	return tmp;
+}
+
+
+
 CPKMatrixD_Eigen_NI PK_MatKeepRowsCols( const CPKMatrixD_Eigen_NI & m, std::vector<int> & i, std::vector<int> & j ) {
 	CPKMatrixD_Eigen_NI tmp;
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( i, j );

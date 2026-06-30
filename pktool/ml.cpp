@@ -1000,6 +1000,8 @@ void CMLModel::Initialize() {
 	m_pSGPModel->leverage_score = m_leverage_score;
 
 	m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
+
+	m_bArchiveStarted = false; // structures.xyz is started on the first write
 }
 
 
@@ -1084,6 +1086,78 @@ void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_re
 				 snap->m_vaPositions[ z ][ 0 ], snap->m_vaPositions[ z ][ 1 ], snap->m_vaPositions[ z ][ 2 ],
 				 snap->m_vaDFTForces[ z ][ 0 ], snap->m_vaDFTForces[ z ][ 1 ], snap->m_vaDFTForces[ z ][ 2 ],
 				 snap->m_iaEnvsAdded[ z ]
+		);
+
+	fclose( a );
+
+	PK_TIMER_STOP_1( FLARE_ML_WriteRestartData );
+}
+
+
+
+/**
+ * @brief Append one reference frame to the `structures.xyz` archive.
+ *
+ * Unlike `prokyon.restart` (which is kept consistent with the active model and
+ * loses frames pruned by CUR), this archive keeps every training structure ever
+ * added, for future use. It is plain XYZ with no `m_iaEnvsAdded` bitmask column.
+ * Called at add-time, before any later pruning can drop the frame.
+ */
+void CMLModel::WriteStructureToArchive( const CSnapshot *snap ) {
+
+	PK_TIMER_START_1( FLARE_ML_WriteRestartData );
+
+	FILE *a;
+	int z;
+
+	// On the first write of a fresh run, back up any existing structures.xyz and
+	// start a clean one. So this does not append to a file from a previous run.
+	// A restart pre-sets a flag, so a continued run keeps appending to the existing file
+	if (!m_bArchiveStarted) {
+		if ((a = fopen( "structures.xyz", "rb" )) != NULL) {
+			FILE *backup = fopen( "structures-bkup-1.xyz", "wb" );
+			char ch;
+			while ((ch = fgetc(a)) != EOF)
+				fputc( ch, backup );
+			fclose( a );
+			fclose( backup );
+		}
+		a = fopen( "structures.xyz", "wb" );
+		if (a == NULL) {
+			pkprintf_err( "Unable to create structures archive file!\n" );
+			PKABORT;
+		}
+		m_bArchiveStarted = true;
+	} else {
+		a = fopen( "structures.xyz", "a+b" );
+		if (a == NULL) {
+			pkprintf_err( "Unable to write to structures archive file!\n" );
+			PKABORT;
+		}
+	}
+
+	fprintf( a, "%d\n", m_pSystem->m_iNOA );
+	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
+			 m_pSystem->m_mCell[0], m_pSystem->m_mCell[1], m_pSystem->m_mCell[2],
+			 m_pSystem->m_mCell[3], m_pSystem->m_mCell[4], m_pSystem->m_mCell[5],
+			 m_pSystem->m_mCell[6], m_pSystem->m_mCell[7], m_pSystem->m_mCell[8]
+	);
+	if (m_pSystem->m_bPeriodic)
+		fprintf( a, " pbc=\"T T T\"" );
+	else
+		fprintf( a, " pbc=\"F F F\"" );
+	fprintf( a, " Properties=species:S:1:pos:R:3:forces:R:3" );
+	if (snap->m_iID != -1)
+		fprintf( a, " frame_index=%d", snap->m_iID+1 );
+	if (snap->m_bHaveEnergy)
+		fprintf( a, " energy=%.12f", snap->m_fDFTEnergy_Original );
+	fprintf( a, "\n" );
+
+	for (z=0;z<m_pSystem->m_iNOA;z++)
+		fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f\n",
+				 m_pSystem->m_saLabels[ z ].c_str(),
+				 snap->m_vaPositions[ z ][ 0 ], snap->m_vaPositions[ z ][ 1 ], snap->m_vaPositions[ z ][ 2 ],
+				 snap->m_vaDFTForces[ z ][ 0 ], snap->m_vaDFTForces[ z ][ 1 ], snap->m_vaDFTForces[ z ][ 2 ]
 		);
 
 	fclose( a );
@@ -1237,6 +1311,9 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 
 	m_oaTrainingStructures.push_back( snap );
 
+	// Store every reference frame as added, before any later CUR can drop it from the active model/restart
+	WriteStructureToArchive( snap );
+
 	m_pSGPModel->add_training_structure( *str );
 
 	// Build the per-kernel uncertainty thresholds. A single value is replicated across
@@ -1310,8 +1387,16 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 
 	if (m_pSGPModel->new_restart == true) {
 
-		// recompute m_iaEnvsAdded for all training structures
+		// Mirror any frames removed by cur_Kuu/remove_reference_strucs:
+		// erase the same training structures here (descending, pre-removal indices)
+		// so m_oaTrainingStructures stays parallel to the SparseGP arrays before the
+		// recompute loop below and WriteNewRestart
+		for (int r = (int)m_pSGPModel->removed_frames.size() - 1; r >= 0; r--)
+			m_oaTrainingStructures.erase( m_oaTrainingStructures.begin() + m_pSGPModel->removed_frames[ r ] );
 
+		m_pSGPModel->removed_frames.clear();
+
+		// recompute m_iaEnvsAdded for all training structures
 		for (int ikernel = 0; ikernel < (int)m_pSGPModel->sparse_indices.size(); ikernel++) {
 
 			// last structure already taken care of while cleaning after CUR
@@ -1782,7 +1867,8 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 //}
 
 
-void CMLModel::ReadRestartFile2( const char *fname ) {
+
+void CMLModel::ReadRestartFile( const char *fname ) {
 
 	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
 
@@ -1790,6 +1876,10 @@ void CMLModel::ReadRestartFile2( const char *fname ) {
 	const bool CUR_requested = m_CUR;
 	if (CUR_requested)
 		m_CUR = false;
+
+	// Reloaded frames already stored in the existing structures.xyz from the prior run
+	// flag the archive as started so subsequent adds append to it
+	m_bArchiveStarted = true;
 
 	FILE *a;
 	char buf[1024], *p, *q;
