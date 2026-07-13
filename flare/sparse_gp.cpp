@@ -42,9 +42,10 @@ SparseGP::SparseGP( std::vector<Kernel*> kernels, double energy_noise, double fo
 	n_labels = 0;
 	n_strucs = 0;
 	frame_id_counter = 0;
-	n_low = 200;
-	leverage_score = 1.0e-8;
+	CUR_method = 1; // default: Kuu-based CUR
 	CUR_buffer_threshold = 100;
+	avg_env_per_type = 0; // per-type cap (0 = flat cap at min_env_per_type)
+	min_env_per_type = 500; // floor for the per-type cap
 	Kuu_jitter = 1.0e-8; // default value
 	m_fEnergyUnitFactor = 1.0;
 	label_count = std::vector<int>( 1, 0 );
@@ -288,15 +289,15 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
 			cur = false;
-			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
+			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
 		} else {
-			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
+			pkprintf( "CUR: buffer is full, running sparsification...\n" );
 		}
 	}
 
 	// CUR sparsification
 	if (cur)
-		cur_Kuu( n_low, leverage_score );
+		run_CUR();
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -485,15 +486,15 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
 			cur = false;
-			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
+			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
 		} else {
-			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
+			pkprintf( "CUR: buffer is full, running sparsification...\n" );
 		}
 	}
 
 	// CUR sparsification
 	if (cur)
-		cur_Kuu( n_low, leverage_score );
+		run_CUR();
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -542,17 +543,6 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 	update_Kuu( cluster_descriptors );
 	update_Kuf( cluster_descriptors );
 
-	// Only perform CUR if new sparse envs are added
-	if (cur) {
-		cur = false;
-		for (int i = 0; i < (int)n_sorted_indices.size(); i++) {
-			if (n_sorted_indices[ i ].size() > 0) {
-				cur = true;
-				break;
-			}
-		}
-	}
-
 	// Store sparse environments.
 	for (int i = 0; i < n_kernels; i++) {
 
@@ -592,6 +582,17 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 		// }
 	}
 
+	// Only perform CUR if new sparse envs are added
+	if (cur) {
+		cur = false;
+		for (int i = 0; i < (int)n_sorted_indices.size(); i++) {
+			if (n_sorted_indices[ i ].size() > 0) {
+				cur = true;
+				break;
+			}
+		}
+	}
+
 	// check CUR buffer size
 	if (cur) {
 		int CUR_buffer_count = 0;
@@ -600,16 +601,16 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
 			cur = false;
-			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
+			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
 		} else {
-			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
+			pkprintf( "CUR: buffer is full, running sparsification...\n" );
 		}
 	}
 
 
 	// CUR sparsification
 	if (cur)
-		cur_Kuu( n_low, leverage_score );
+		run_CUR();
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -809,14 +810,14 @@ void SparseGP::add_mix_environments(
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
 			cur = false;
-			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
+			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
 		} else {
-			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
+			pkprintf( "CUR: buffer is full, running sparsification...\n" );
 		}
 	}
 
 	if (cur)
-		cur_Kuu( n_low, leverage_score );
+		run_CUR();
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -912,15 +913,15 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
 			cur = false;
-			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
+			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
 		} else {
-			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
+			pkprintf( "CUR: buffer is full, running sparsification...\n" );
 		}
 	}
 
 	// CUR sparsification
 	if (cur)
-		cur_Kuu( n_low, leverage_score );
+		run_CUR();
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -964,6 +965,11 @@ void SparseGP::add_all_environments( const Structure & structure, bool cur ) {
 	for (int i = 0; i < n_kernels; i++) {
 		sparse_descriptors[ i ].add_all_clusters( structure.descriptors[ i ] );
 		sparse_indices[ i ].push_back( added_indices );
+
+		// Increment the CUR buffer (all clusters of every type are added)
+		const int n_types = structure.descriptors[ i ].n_types;
+		for (int j = 0; j < n_types; j++)
+			CUR_buffer[ i ][ j ] += structure.descriptors[ i ].n_clusters_by_type[ j ];
 	}
 
 	// check CUR buffer size
@@ -974,15 +980,15 @@ void SparseGP::add_all_environments( const Structure & structure, bool cur ) {
 
 		if (CUR_buffer_count < CUR_buffer_threshold) {
 			cur = false;
-			pkprintf( "Buffer is not full, skipping CUR sparsification.\n" );
+			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
 		} else {
-			pkprintf( "Buffer is full, calling CUR sparsification...\n" );
+			pkprintf( "CUR: buffer is full, running sparsification...\n" );
 		}
 	}
 
 	// CUR sparsification
 	if (cur)
-		cur_Kuu( n_low, leverage_score );
+		run_CUR();
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -1946,7 +1952,7 @@ void SparseGP::precompute_KnK() {
 
 void SparseGP::compute_KnK( bool precomputed ) {
 
-	// Compute Kuf * noise_vector * Kfu sperately for energy, force and stress noises
+	// Compute Kuf * noise_vector * Kfu separately for energy, force and stress noises
 	if (precomputed) {
 
 		KnK_e = CPKMatrixD::Zero( n_sparse, n_sparse );
@@ -2058,7 +2064,7 @@ void SparseGP::compute_likelihood() {
 			PK_MatMatMatMul_TNN( Kuf, Kuu_inverse, Kuf ),
 			PK_MatMatMul( noise.ToDiagonalMatrix(), CPKMatrixD::Identity(n_labels, n_labels) ) );
 
-	// Decompose the matrix. Use QR decomposition instead of LLT/LDLT becaues Qff
+	// Decompose the matrix. Use QR decomposition instead of LLT/LDLT because Qff
 	// becomes nonpositive when the training set is large.
 	Eigen::ColPivHouseholderQR<CPKMatrixD> qr(Qff_plus_lambda);
 	CPKVectorD Q_inv_y = qr.solve(y);
@@ -2529,28 +2535,37 @@ void SparseGP::write_sparse_descriptors( std::string file_name, std::string cont
 
 
 /**
- * @brief CUR to discard sparse envs that are highly correlated with
- * the weakest Kuu eigenvectors (i.e. with eigvals < cutoff).
+ * @brief CUR that prunes each over-cap atom type down to its per-type cap, dropping the most
+ * redundant sparse envs first (highest diag((Kuu+εI)⁻¹) score).
  *
- * This version uses the block-diagonal shape of Kuu.
- *
- * @param max_n   Maximum number of sparse envs to discard.
- * @param cutoff  Only consider correlations with eigenvectors with eigenvalues lower than this cutoff.
+ * This version uses the block-diagonal shape of Kuu (scores are computed per type-block).
  */
-void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
+void SparseGP::CUR_Kuu() {
 
-	PK_TIMER_START_2( FLARE_CUR_Kuu );
+	PK_TIMER_START_2( FLARE_CUR_K );
 
 	// Reset removed_frames here
 	removed_frames.clear();
 
-	std::vector<int> n_discard( Kuu_kernels.size(), 0 );
+	const double eps_floor = 1.0e-10; // small regularizer for the diag-inverse scores
 
 	for (int ikernel = 0; ikernel < (int)Kuu_kernels.size(); ikernel++) {
 
-		// CPKVectorD eigvals = CPKVectorD::Zero( Kuu_kernels[ ikernel ].GetRows() );
-		// CPKMatrixD eigvecs = CPKMatrixD::Zero( Kuu_kernels[ ikernel ].GetRows(), Kuu_kernels[ ikernel ].GetCols() );
-		int low_count = 0;
+		// Skip the factorization if no type is over its cap!
+		const std::vector<int> caps = CUR_type_caps( ikernel );
+		bool cap_exceeded = false;
+		for (int t = 0; t < sparse_descriptors[ ikernel ].n_types; t++)
+			if (sparse_descriptors[ ikernel ].n_clusters_by_type[ t ] > caps[ t ]) {
+				cap_exceeded = true;
+				break;
+			}
+		if (!cap_exceeded) {
+			pkprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
+			continue;
+		}
+
+		// Redundancy score per env: scores[j] = [ (Kuu + εI)⁻¹ ]_{jj}, computed block-by-block
+		// (Kuu is block-diagonal by type). Higher score = more redundant.
 		std::vector<double> scores( Kuu_kernels[ ikernel ].GetRows(), 0.0 );
 
 		for (int itp = 0; itp < (int)sparse_descriptors[ ikernel ].n_types; itp++) {
@@ -2563,38 +2578,43 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 			if (type_size == 0)
 				continue;
 
-			CPKVectorD type_eigvals;
-			CPKMatrixD type_eigvecs;
-
 			const CPKMatrixD type_block = Kuu_kernels[ ikernel ].GetBlock( type_offset, type_offset, type_size, type_size );
 
-			PK_SelfAdjointEigenSolver( type_block, type_eigvecs, type_eigvals );
-			// type_eigvals.Print(1000);
+			// `eps` regularizes the near-zero directions, which is what the score is dominated by,
+			// so it must scale with the block's largest eigenvalue (λ_max).
+			// PK_MatMaxAbsRowSum gives an upper bound on λ_max.
+			const double scale = PK_MatMaxAbsRowSum( type_block );
+			const double eps   = (scale > 0.0) ? eps_floor * scale : 1.0;
 
-			// eigvecs.AssignBlock( type_eigvecs, type_size, type_size, 0, 0, type_offset, type_offset );
-			// eigvals.AssignSegment( type_eigvals, type_eigvals.GetDim(), 0, type_offset );
+			// --- Old path: score this block via a full eigendecomposition ---
+			// scores[j] = sum_i eigvecs(j, i)^2/(lambda_i+eps), via the full block eigendecomposition.
+			// CPKVectorD type_eigvals;
+			// CPKMatrixD type_eigvecs;
+			// PK_SelfAdjointEigenSolver( type_block, type_eigvecs, type_eigvals );
+			// for (int i = 0; i < type_size; i++) {
+			// 	const double w = 1.0 / (std::max( type_eigvals( i ), 0.0 ) + eps);
+			// 	for (int j = 0; j < type_size; j++)
+			// 		scores[ type_offset + j ] += type_eigvecs( j, i ) * type_eigvecs( j, i ) * w;
+			// }
 
-			// Accumulate leverage scores from this block's eigenvectors only.
-			// We assume Kuu is block-diagonal by type, so an eigenvector of one block has zero
-			// overlap with any other type, this replaces assembling the full eigvec matrix.
-			for (int i = 0; i < type_size; i++) {
-				if (type_eigvals( i ) < cutoff) {
-					if ((type_eigvals( i ) < 0.0) && ( fabs( type_eigvals( i ) ) > 1.0e-8 )) {
-						pkprintf_err( "A severe error has occurred in CUR...\n" );
-						pkprintf_err( "The Kuu kernel has negative eigenvalues, this should not happen and signals a bug!\n" );
-						pkprintf_err( "Please report this issue to the developers.\n" );
-						PKABORT;
-					}
-					low_count++;
-					for (int j = 0; j < type_size; j++)
-						scores[ type_offset + j ] += type_eigvecs( j, i ) * type_eigvecs( j, i );
-				}
-			}
+			// --- New path: Cholesky diag-inverse ---
+			// (Kuu_block + εI) = LLᵀ -> scores[j] = [ (Kuu_block + εI)⁻¹ ]_{jj} = Σ_k (L⁻¹)²_{kj} = ‖column j of L⁻¹‖²
+			// A non-PSD block aborts inside PK_DiagInverseSPD.
+			const CPKVectorD block_scores = PK_DiagInverseSPD( type_block, eps );
+
+			for (int j = 0; j < type_size; j++)
+				scores[ type_offset + j ] = block_scores( j );
 		}
 
+		// --- Original path with cutoff ---
+		// Computing a sparse environment (j) score as the sum of squared components of eigenvector i at that env,
+		// over only eigenvectors with an eigenvalue < cutoff: scores[j] = Σ_{i : λ_i < cutoff}  eigvecs(j, i)².
+		//
 		// Test with diagonalization of full Kuu
+		// CPKVectorD eigvals = CPKVectorD::Zero( Kuu_kernels[ ikernel ].GetRows() );
+		// CPKMatrixD eigvecs = CPKMatrixD::Zero( Kuu_kernels[ ikernel ].GetRows(), Kuu_kernels[ ikernel ].GetCols() );
 		// PK_SelfAdjointEigenSolver( Kuu_kernels[ ikernel ], eigvecs, eigvals );
-
+		//
 		// int low_count = 0;
 		// std::vector<double> scores( eigvecs.GetRows(), 0.0 );
 		// for (int i = 0; i < eigvals.GetDim(); i++) {
@@ -2610,60 +2630,11 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 		// 			scores[ j ] += eigvecs( j, i ) * eigvecs( j, i );
 		// 	}
 		// }
+		// n_discard[ ikernel ] = std::min( low_count, max_n );
+		// ------------------------------
 
-		n_discard[ ikernel ] = std::min( low_count, max_n );
-
-		std::vector<int> id_discard;
-
-		if (n_discard[ ikernel ] > 0) {
-
-			//new_restart = true;
-
-			std::vector<std::pair<int, double> > sorted_scores;
-			sorted_scores.reserve( scores.size() );
-			for (int i = 0; i < (int)scores.size(); i++)
-				sorted_scores.push_back( { i, scores[ i ] } );
-
-			std::sort( sorted_scores.begin(), sorted_scores.end(), []( const std::pair<int, double>& a, const std::pair<int, double>& b ) {
-				return a.second > b.second;
-			} );
-
-			for (int i = 0; i < n_discard[ ikernel ]; i++)
-				id_discard.push_back( sorted_scores[ i ].first );
-
-			std::sort( id_discard.begin(), id_discard.end() );
-
-			int i_discard = 0;
-			int lastval   = 0;
-			std::vector<int> i_keep( Kuu_kernels[ ikernel ].GetCols() - (int)id_discard.size() );
-			for (int icol = 0; icol < Kuu_kernels[ ikernel ].GetCols(); icol++) {
-				if ((i_discard < (int)id_discard.size()) && ( icol == id_discard[ i_discard ] )) {
-					i_discard++;
-					continue;
-				}
-				i_keep[ lastval ] = icol;
-				lastval++;
-			}
-
-			const CPKMatrixD sliced = PK_MatKeepRowsCols( Kuu_kernels[ ikernel ], i_keep, i_keep );
-
-			// Replace Kuu_kernels[ikernel] with sliced
-			Kuu_kernels[ ikernel ] = sliced;
-
-			// Clean Kuf
-			Kuf_kernels[ ikernel ] = PK_MatKeepRows( Kuf_kernels[ ikernel ], i_keep );
-
-			remove_sparse_envs( id_discard, ikernel );
-
-			// reset CUR_buffer
-			std::fill( CUR_buffer[ ikernel ].begin(), CUR_buffer[ ikernel ].end(), 0 );
-
-		} else {
-			pkprintf( "CUR: number of discarded environments per species for kernel %d: ", ikernel );
-			for (int i = 0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)
-				pkprintf( "  0" );
-			pkprintf( "\n" );
-		}
+		// Prune this kernel's sparse set to the per-type caps (slices Kuu/Kuf, updates bookkeeping)
+		cap_sparse_envs( ikernel, scores, caps );
 	}
 
 	// Drop any earlier frame that now contributes no sparse environment in any kernel,
@@ -2693,7 +2664,387 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
 	stack_Kuu();
 	stack_Kuf();
 
-	PK_TIMER_STOP_2( FLARE_CUR_Kuu );
+	PK_TIMER_STOP_2( FLARE_CUR_K );
+}
+
+
+
+/**
+ * @brief CUR variant that prunes the sparse set using the eigenvalues of
+ * the Kuf rows (the data-side Gram matrix).
+ *
+ * For each kernel it forms the dense, noise-weighted block
+ *     KnK = Kuf · diag(1/σ²) · Kfu,
+ * which is the data-dependent term of the sparse-GP posterior precision. Its entries contract
+ * information from the descriptors (and descriptor derivatives) of the reference structures,
+ * weighted by 1/σ², so unlike Kuu it sees the energy/force/stress information carried by Kuf,
+ * with those channels balanced by their noise.
+ * It then prunes each over-cap atom type down to its cap, dropping first the envs the
+ * (noise-weighted) training data barely constrains (the highest diag((KnK+εI)⁻¹) scores).
+ * KnK is not block-diagonal by type (labels couple all species), so a single Cholesky per
+ * kernel gives the per-env redundancy scores.
+ */
+void SparseGP::CUR_KnK() {
+
+	PK_TIMER_START_2( FLARE_CUR_K );
+
+	// Reset removed_frames here
+	removed_frames.clear();
+
+	const double eps_floor = 1.0e-10; // small regularizer for the diag-inverse scores
+
+	for (int ikernel = 0; ikernel < (int)Kuf_kernels.size(); ikernel++) {
+
+		// Skip a kernel with no sparse envs!
+		if (Kuf_kernels[ ikernel ].GetRows() == 0)
+			continue;
+
+		// Skip the factorization if no type is over its cap!
+		const std::vector<int> caps = CUR_type_caps( ikernel );
+		bool cap_exceeded = false;
+		for (int t = 0; t < sparse_descriptors[ ikernel ].n_types; t++)
+			if (sparse_descriptors[ ikernel ].n_clusters_by_type[ t ] > caps[ t ]) {
+				cap_exceeded = true;
+				break;
+			}
+		if (!cap_exceeded) {
+			pkprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
+			continue;
+		}
+
+		// Noise-weighted Gram matrix of the Kuf rows for this kernel:
+		// KnK = Kuf * diag(noise_vector) * Kfu  (n_sparse x n_sparse)
+		const CPKMatrixD KnK = PK_MatDiagMatMul_NNT( Kuf_kernels[ ikernel ], noise_vector );
+
+		// Redundancy scores = diag((KnK + εI)⁻¹), the diagonal of the regularized inverse.
+		// `eps` is scaled by an upper bound on λ_max.
+		// A non-PSD KnK aborts inside PK_DiagInverseSPD.
+		const double scale = PK_MatMaxAbsRowSum( KnK );
+		if (scale <= 0.0)
+			continue; // degenerate
+		const double eps = eps_floor * scale;
+
+		// --- Old path: score via a full eigendecomposition ---
+		// CPKVectorD eigvals;
+		// CPKMatrixD eigvecs;
+		// PK_SelfAdjointEigenSolver( KnK, eigvecs, eigvals );
+		// std::vector<double> scores( eigvecs.GetRows(), 0.0 );
+		// for (int i = 0; i < eigvals.GetDim(); i++) {
+		// 	const double w = 1.0 / (std::max( eigvals( i ), 0.0 ) + eps);
+		// 	for (int j = 0; j < (int)scores.size(); j++)
+		// 		scores[ j ] += eigvecs( j, i ) * eigvecs( j, i ) * w;
+		// }
+
+		const CPKVectorD diag_inv = PK_DiagInverseSPD( KnK, eps );
+		std::vector<double> scores( diag_inv.GetDim() );
+		for (int i = 0; i < diag_inv.GetDim(); i++)
+			scores[ i ] = diag_inv( i );
+
+		// Prune this kernel's sparse set to the per-type caps (slices Kuu/Kuf, updates bookkeeping)
+		cap_sparse_envs( ikernel, scores, caps );
+	}
+
+	// Drop any earlier frame that now contributes no sparse environment in any kernel
+	std::vector<int> empty_frames;
+	for (int istr = 0; istr < n_strucs - 1; istr++) {
+		bool empty = true;
+		for (int k = 0; k < n_kernels; k++)
+			if (!sparse_indices[ k ][ istr ].empty()) {
+				empty = false;
+				break;
+			}
+		if (empty)
+			empty_frames.push_back( istr );
+	}
+	if (!empty_frames.empty()) {
+		pkprintf( "CUR: removed unused reference frame(s) at index:" );
+		for (int i = 0; i < (int)empty_frames.size(); i++)
+			pkprintf( "  %d", ref_frame_ids[ empty_frames[ i ] ] );
+		pkprintf( "\n" );
+
+		remove_reference_strucs( empty_frames );
+	}
+
+	stack_Kuu();
+	stack_Kuf();
+
+	PK_TIMER_STOP_2( FLARE_CUR_K );
+}
+
+
+
+/**
+ * @brief CUR variant that combines Kuu and KnK,
+ * (optionally via a trace-normalized additive combination).
+ *
+ * Kuu is the prior-precision term (pairwise descriptor similarity among the sparse
+ * environments alone); KnK is the data-precision term. Their sum Kuu + KnK is
+ * the sparse-GP posterior precision (inverse covariance of the posterior over
+ * the model parameters).
+ * Alternatively, each term can be first scaled to unit trace and then added:
+ *     M = Kuu / tr(Kuu) + KnK / tr(KnK).
+ * M is a symmetric PSD matrix; a single Cholesky per kernel gives the per-env redundancy
+ * scores diag((M+εI)⁻¹). Envs redundant under the prior (Kuu) and unconstrained by the data
+ * (KnK) score highest and are dropped first when a type is over its cap.
+ */
+void SparseGP::CUR_Kuu_KnK() {
+
+	PK_TIMER_START_2( FLARE_CUR_K );
+
+	// Reset removed_frames here
+	removed_frames.clear();
+
+	const double eps_floor = 1.0e-10; // small regularizer for the diag-inverse scores
+
+	for (int ikernel = 0; ikernel < (int)Kuf_kernels.size(); ikernel++) {
+
+		// Skip a kernel with no sparse envs!
+		if (Kuf_kernels[ ikernel ].GetRows() == 0)
+			continue;
+
+		// Skip the factorization if no type is over its cap!
+		const std::vector<int> caps = CUR_type_caps( ikernel );
+		bool cap_exceeded = false;
+		for (int t = 0; t < sparse_descriptors[ ikernel ].n_types; t++)
+			if (sparse_descriptors[ ikernel ].n_clusters_by_type[ t ] > caps[ t ]) {
+				cap_exceeded = true;
+				break;
+			}
+		if (!cap_exceeded) {
+			pkprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
+			continue;
+		}
+
+		const CPKMatrixD KnK = PK_MatDiagMatMul_NNT( Kuf_kernels[ ikernel ], noise_vector );
+		const CPKMatrixD   M = PK_MatAdd( Kuu_kernels[ ikernel ], KnK ); // M = Kuu + KnK
+
+		// Trace-normalized additive combination of Kuu and KnK: M = Kuu / tr(Kuu) + KnK / tr(KnK)
+		// const double tr_Kuu = Kuu_kernels[ ikernel ].Trace();
+		// const double tr_KnK = KnK.Trace();
+		// const double sc_Kuu = (tr_Kuu > 0.0) ? 1.0 / tr_Kuu : 0.0;
+		// const double sc_KnK = (tr_KnK > 0.0) ? 1.0 / tr_KnK : 0.0;
+		// const CPKMatrixD  M = PK_MatAdd( PK_MatScale( sc_Kuu, Kuu_kernels[ ikernel ] ),
+		//                                  PK_MatScale( sc_KnK, KnK ) );
+
+		// Redundancy scores = diag((M + εI)⁻¹), the diagonal of the regularized inverse.
+		// `eps` is scaled by an upper bound on λ_max.
+		// A non-PSD M aborts inside PK_DiagInverseSPD.
+		const double scale = PK_MatMaxAbsRowSum( M );
+		if (scale <= 0.0)
+			continue;
+		const double eps = eps_floor * scale;
+
+		const CPKVectorD diag_inv = PK_DiagInverseSPD( M, eps );
+		std::vector<double> scores( diag_inv.GetDim() );
+		for (int i = 0; i < diag_inv.GetDim(); i++)
+			scores[ i ] = diag_inv( i );
+
+		// Prune this kernel's sparse set to the per-type caps (slices Kuu/Kuf, updates bookkeeping)
+		cap_sparse_envs( ikernel, scores, caps );
+	}
+
+	// Drop any earlier frame that now contributes no sparse environment in any kernel
+	std::vector<int> empty_frames;
+	for (int istr = 0; istr < n_strucs - 1; istr++) {
+		bool empty = true;
+		for (int k = 0; k < n_kernels; k++)
+			if (!sparse_indices[ k ][ istr ].empty()) {
+				empty = false;
+				break;
+			}
+		if (empty)
+			empty_frames.push_back( istr );
+	}
+	if (!empty_frames.empty()) {
+		pkprintf( "CUR: removed unused reference frame(s) at index:" );
+		for (int i = 0; i < (int)empty_frames.size(); i++)
+			pkprintf( "  %d", ref_frame_ids[ empty_frames[ i ] ] );
+		pkprintf( "\n" );
+
+		remove_reference_strucs( empty_frames );
+	}
+
+	stack_Kuu();
+	stack_Kuf();
+
+	PK_TIMER_STOP_2( FLARE_CUR_K );
+}
+
+
+
+/**
+ * @brief Dispatch CUR sparsification to the selected method.
+ *
+ * `CUR_method` selects the scoring matrix used to rank redundancy
+ * of sparse environments.
+ */
+void SparseGP::run_CUR() {
+	if (CUR_method == 3)
+		CUR_Kuu_KnK();
+	else if (CUR_method == 2)
+		CUR_KnK();
+	else if (CUR_method == 1)
+		CUR_Kuu();
+}
+
+
+
+/**
+ * @brief Per-type sparse-env caps for one kernel.
+ *
+ * With avg_env_per_type == 0 every type is capped at min_env_per_type. Otherwise the
+ * cap is mean-anchored by the system composition (sqrt, floored):
+ *     S_avg  = mean_t sqrt(N_t),
+ *     cap[t] = max( min_env_per_type, round( avg_env_per_type * sqrt(N_t) / S_avg ) ),
+ * with N_t = counts_per_type[t]. An average-abundance type keeps ~avg_env_per_type;
+ * more/less abundant types keep proportionally more/less.
+ * Falls back to a uniform cap[t] = avg_env_per_type when the counts_per_type size does not
+ * match the descriptor's type count.
+ *
+ * @param ikernel  Kernel id.
+ * @return         Per-type caps, size sparse_descriptors[ikernel].n_types.
+ */
+std::vector<int> SparseGP::CUR_type_caps( const int ikernel ) {
+
+	const int n_types = sparse_descriptors[ ikernel ].n_types;
+
+	// avg_env_per_type == 0: cap at the floor for every type
+	if (avg_env_per_type == 0)
+		return std::vector<int>( n_types, min_env_per_type );
+
+	std::vector<int> cap( n_types, avg_env_per_type );
+
+	if ((int)counts_per_type.size() == n_types) {
+		double s_sum = 0.0;
+		for (int t = 0; t < n_types; t++)
+			s_sum += sqrt( (double)std::max( counts_per_type[ t ], 0 ) );
+		const double s_avg = s_sum / n_types;
+		if (s_avg > 0.0) {
+			for (int t = 0; t < n_types; t++) {
+				const double c = avg_env_per_type * sqrt( (double)std::max( counts_per_type[ t ], 0 ) ) / s_avg;
+				cap[ t ] = std::max( min_env_per_type, (int)lround( c ) );
+			}
+		}
+	}
+
+	return cap;
+}
+
+
+
+/**
+ * @brief Prune one kernel's sparse set down to the per-type caps.
+ *
+ * For each atom type over its cap, discards the highest-score (most-redundant) envs of that type
+ * first until it is at cap[t], then slices those envs out of Kuu/Kuf and updates the bookkeeping
+ * (via remove_sparse_envs) and resets the CUR buffer for this kernel.
+ *
+ * Envs whose scores agree to within `tie_rel_tol` (relative) are treated as one tie group
+ * and discarded oldest-first, retaining the most recently added env (which is the most likely
+ * to resemble the configurations the simulation explores next). The preference is confined to
+ * the tie group, so recency can only override score differences up to tie_rel_tol * 100%.
+ *
+ * @param ikernel  Kernel id.
+ * @param scores   Per-env graded redundancy scores (higher = more removable; cumulative env id).
+ * @param caps     Per-type caps from CUR_type_caps (size n_types).
+ */
+void SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double> & scores, const std::vector<int> & caps ) {
+
+	const int n_env   = (int)scores.size(); // number of sparse envs for this kernel
+	const int n_types = sparse_descriptors[ ikernel ].n_types;
+
+	if (n_env == 0 || n_types == 0)
+		return;
+
+	// Scores closer than this (relative) are one tie group
+	const double tie_rel_tol = 1.0e-2; // 1.0e-6 groups scores that differ only by roundoff
+
+	// Rank all envs by graded score, descending (highest = most redundant / removable).
+	// Duplicate envs should have degenerate scores, so ties are broken by ascending env id
+	// to keep the discarded set reproducible.
+	std::vector<std::pair<int, double> > sorted_scores; // pairs (env_id, score)
+	sorted_scores.reserve( n_env );
+	for (int e = 0; e < n_env; e++)
+		sorted_scores.push_back( { e, scores[ e ] } );
+
+	std::sort( sorted_scores.begin(), sorted_scores.end(), []( const std::pair<int, double>& a, const std::pair<int, double>& b ) {
+		if (a.second != b.second)
+			return a.second > b.second;
+		return a.first < b.first;
+	} );
+
+	// Group ties: a group runs while a score stays within tie_rel_tol of the group leader.
+	// Within a group, ascending env id puts the older envs first in the discard order,
+	// extending the exact-tie rule above to scores that differ only by tie_rel_tol.
+	std::size_t lead = 0;
+	for (std::size_t i = 1; i <= sorted_scores.size(); i++) {
+		const bool in_group = (i < sorted_scores.size()) &&
+			(sorted_scores[ lead ].second - sorted_scores[ i ].second <= tie_rel_tol * sorted_scores[ lead ].second);
+		if (!in_group) {
+			if (i - lead > 1)
+				std::sort( sorted_scores.begin() + lead, sorted_scores.begin() + i,
+					[]( const std::pair<int, double>& a, const std::pair<int, double>& b ) {
+						return a.first < b.first;
+					} );
+			lead = i;
+		}
+	}
+
+	// Map each env (cumulative id) to its type
+	std::vector<int> env_type( n_env, n_types - 1 );
+	for (int t = 0; t < n_types; t++) {
+		const int t_offset = sparse_descriptors[ ikernel ].cumulative_type_count[ t ];
+		const int t_size = sparse_descriptors[ ikernel ].n_clusters_by_type[ t ];
+		for (int e = t_offset; e < t_offset + t_size; e++)
+			env_type[ e ] = t;
+	}
+
+	// Current per-type populations; walk the ranking (highest score first) and drop over-cap envs
+	std::vector<int> survivors( n_types, 0 );
+	for (int e = 0; e < n_env; e++)
+		survivors[ env_type[ e ] ]++;
+
+	std::vector<char> discard( n_env, 0 ); // per-env flags
+	for (int i = 0; i < n_env; i++) {
+		const int e = sorted_scores[ i ].first;
+		const int t = env_type[ e ];
+		if (survivors[ t ] > caps[ t ]) {
+			discard[ e ] = 1;
+			survivors[ t ]--;
+		}
+	}
+
+	// Collect the discarded ids in ascending order (as `remove_sparse_envs` expects)
+	std::vector<int> id_discard;
+	for (int e = 0; e < n_env; e++)
+		if (discard[ e ])
+			id_discard.push_back( e );
+
+	if (id_discard.empty())
+		return;
+
+	// Complementary keep-list for slicing Kuu and Kuf
+	int idx = 0;
+	int lastval = 0;
+	std::vector<int> id_keep( Kuu_kernels[ ikernel ].GetCols() - (int)id_discard.size() );
+	for (int icol = 0; icol < Kuu_kernels[ ikernel ].GetCols(); icol++) {
+		if ((idx < (int)id_discard.size()) && ( icol == id_discard[ idx ] )) {
+			idx++;
+			continue;
+		}
+		id_keep[ lastval ] = icol;
+		lastval++;
+	}
+
+	// Slice Kuu and Kuf
+	Kuu_kernels[ ikernel ] = PK_MatKeepRowsCols( Kuu_kernels[ ikernel ], id_keep, id_keep );
+	Kuf_kernels[ ikernel ] = PK_MatKeepRows( Kuf_kernels[ ikernel ], id_keep );
+
+	// Clean data structures
+	remove_sparse_envs( id_discard, ikernel );
+
+	// reset CUR_buffer for this kernel
+	std::fill( CUR_buffer[ ikernel ].begin(), CUR_buffer[ ikernel ].end(), 0 );
 }
 
 
@@ -2704,7 +3055,7 @@ void SparseGP::cur_Kuu( const int max_n, const double cutoff ) {
  *
  * Given a sorted list of cumulative Kuu column ids to discard, kicks those
  * sparse environments out of every per-kernel bookkeeping structure.
- * It does NOT slice Kuu/Kuf itself that is `cur_Kuu`'s job.
+ * It does NOT slice Kuu/Kuf itself that is `cap_sparse_envs`'s job.
  *
  * @param id_discard  Identity of to-be-discarded sparse envs (cumulative i.e., column id of Kuu).
  * @param ikernel     Kernel id.
@@ -2913,7 +3264,7 @@ void SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const int
  * sparse environment, dropping their label columns from Kuf and all their
  * per-structure bookkeeping.
  *
- * Identification is the caller's job (`cur_Kuu`), this function just executes the
+ * Identification is the caller's job (`CUR_K*`), this function just executes the
  * removal for the given frame ids. It slices only label columns (and entries of
  * the label vectors), the sparse rows (`n_sparse`) are untouched. The removed
  * ids are stored in `removed_frames` so higher-level code can mirror the removal
@@ -2936,25 +3287,25 @@ void SparseGP::remove_reference_strucs( const std::vector<int> & id_discard ) {
 			drop[ col ] = true;
 	}
 
-	std::vector<int> keep_cols;
-	keep_cols.reserve( n_labels );
+	std::vector<int> keep;
+	keep.reserve( n_labels );
 	for (int col = 0; col < n_labels; col++)
 		if (!drop[ col ])
-			keep_cols.push_back( col );
+			keep.push_back( col );
 
 	// Slice the label columns out of every per-kernel Kuf block,
 	// and out of the label-indexed vectors (shared across kernels)
 	for (int k = 0; k < n_kernels; k++)
-		Kuf_kernels[ k ] = PK_MatKeepCols( Kuf_kernels[ k ], keep_cols );
+		Kuf_kernels[ k ] = PK_MatKeepCols( Kuf_kernels[ k ], keep );
 
-	y               = PK_VecKeepVals( y,               keep_cols );
-	noise_vector    = PK_VecKeepVals( noise_vector,    keep_cols );
-	e_noise_one     = PK_VecKeepVals( e_noise_one,     keep_cols );
-	f_noise_one     = PK_VecKeepVals( f_noise_one,     keep_cols );
-	s_noise_one     = PK_VecKeepVals( s_noise_one,     keep_cols );
-	inv_e_noise_one = PK_VecKeepVals( inv_e_noise_one, keep_cols );
-	inv_f_noise_one = PK_VecKeepVals( inv_f_noise_one, keep_cols );
-	inv_s_noise_one = PK_VecKeepVals( inv_s_noise_one, keep_cols );
+	y               = PK_VecKeepVals( y,               keep );
+	noise_vector    = PK_VecKeepVals( noise_vector,    keep );
+	e_noise_one     = PK_VecKeepVals( e_noise_one,     keep );
+	f_noise_one     = PK_VecKeepVals( f_noise_one,     keep );
+	s_noise_one     = PK_VecKeepVals( s_noise_one,     keep );
+	inv_e_noise_one = PK_VecKeepVals( inv_e_noise_one, keep );
+	inv_f_noise_one = PK_VecKeepVals( inv_f_noise_one, keep );
+	inv_s_noise_one = PK_VecKeepVals( inv_s_noise_one, keep );
 
 	// Decrement the running label-count totals by each removed frame's contribution.
 	// The frame's full label width w = label_count[istr+1] - label_count[istr] is

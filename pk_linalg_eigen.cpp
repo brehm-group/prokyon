@@ -1676,3 +1676,58 @@ void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI & kernel, CPKMatrixD_E
 }
 
 
+
+// diag((M + shift*I)^-1) for symmetric PSD M, via Cholesky.
+CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI & M, double shift ) {
+	PK_TIMER_START_4( LINALG_DiagInverse );
+
+	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;
+	const int n = (int)mat.rows();
+
+	// A = M + shift*I  (SPD when M is PSD and shift > 0). A PSD M can still come out
+	// numerically indefinite by a few units-in-the-last-place of its largest eigenvalue,
+	// so retry with a larger shift instead of failing when that pushes A below the
+	// Cholesky's positivity test.
+	const int max_attempts = 5;
+	Eigen::LLT<Eigen::MatrixXd> llt;
+	for (int attempt = 0; ; attempt++) {
+
+		Eigen::MatrixXd A = mat;
+		A.diagonal().array() += shift;
+
+		llt.compute( A );
+		if (llt.info() == Eigen::Success)
+			break;
+
+		if (attempt == max_attempts) {
+			pkprintf_err( "\nPK_DiagInverseSPD(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
+			PKABORT;
+		}
+
+		shift *= 100.0;
+		pkprintf( "PK_DiagInverseSPD(): Cholesky failed, retrying with shift %.4g\n", shift );
+	}
+
+	// diag(A^-1)_i = || column i of L^-1 ||^2, since A^-1 = L^-T L^-1.
+	const Eigen::MatrixXd L_inv = llt.matrixL().solve( Eigen::MatrixXd::Identity( n, n ) );
+
+	CPKVectorD_Eigen_NI tmp;
+	*(Eigen::VectorXd*)tmp.m_pVector = L_inv.colwise().squaredNorm().transpose();
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
+
+	PK_TIMER_STOP_4( LINALG_DiagInverse );
+	return tmp;
+}
+
+
+
+// Returns max_i sum_j |M_ij|. By Gershgorin this bounds the largest eigenvalue of a symmetric PSD
+// matrix from above, so it is a factorization-free stand-in for lambda_max.
+double PK_MatMaxAbsRowSum( const CPKMatrixD_Eigen_NI & M ) {
+	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;
+	if (mat.rows() == 0)
+		return 0.0;
+	return mat.cwiseAbs().rowwise().sum().maxCoeff();
+}
+
+

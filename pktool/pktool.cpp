@@ -169,10 +169,10 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -cur <integer>          Use CUR sparsification (1 or 0, default: 1 = yes)\n" );
-	pkprintf( "  -n_low <integer>        Maximum number of sparse environments to remove with CUR (default: 200)\n" );
-	pkprintf( "  -cur_buffer <integer>   Minimum number of newly collected sparse environments before performing CUR sparsification (default: 100)\n" );
-	pkprintf( "  -leverage_score <real>  Leverage score cutoff for removing sparse environments with CUR (default: 1.0E-08)\n" );
+	pkprintf( "  -cur <integer>          CUR sparsification: 0 = off, 1 = Kuu-based (default), 2 = Kuf-based (KnK), 3 = Kuu/Kuf-based (Kuu+KnK)\n" );
+	pkprintf( "  -cur_buffer <integer>   Minimum number of newly collected sparse environments before performing CUR sparsification (default: 400)\n" );
+	pkprintf( "  -avg_envs <integer>     Reference number of sparse environments, used to calculate composition-weighted per-type caps (default: 2000, 0 = flat cap at min_envs)\n" );
+	pkprintf( "  -min_envs <integer>     Lower bound for the per-type cap (default: 500)\n" );
 
 	pkprintf( "\n" );
 }
@@ -205,10 +205,10 @@ int main( int argc, char *argv[] ) {
 	double thresh_dft = 0.01, thresh_env = 0.002;
 	int n_high_err = 0;
 	double err_thresh = 10.0;
-	bool cur = true;
-	int n_low = 200;
-	int cur_buffer = 100;
-	double leverage_score = 1.0e-08;
+	int cur_method = 1;
+	int cur_buffer = 400;
+	int avg_envs = 2000;
+	int min_envs = 500;
 	std::string restart;
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
@@ -640,25 +640,43 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			cur = (atoi( argv[z+1] ) != 0);
-			z += 2;
-			continue;
-		}
-
-		if (strcmp( argv[z], "-n_low" ) == 0) {
-			if (z+1 >= argc) {
-				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
-				return -1;
-			}
-			n_low = atoi( argv[z+1] );
-			if (n_low <= 0) {
+			cur_method = atoi( argv[z+1] );
+			if ((cur_method < 0) || (cur_method > 3)) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			z += 2;
 			continue;
 		}
-		
+
+		if (strcmp( argv[z], "-avg_envs" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			avg_envs = atoi( argv[z+1] );
+			if (avg_envs < 0) {
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+
+		if (strcmp( argv[z], "-min_envs" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			min_envs = atoi( argv[z+1] );
+			if (min_envs < 0) {
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+
 		if (strcmp( argv[z], "-cur_buffer" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
@@ -666,20 +684,6 @@ int main( int argc, char *argv[] ) {
 			}
 			cur_buffer = atoi( argv[z+1] );
 			if (cur_buffer <= 0) {
-				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
-				return -1;
-			}
-			z += 2;
-			continue;
-		}
-		
-		if (strcmp( argv[z], "-leverage_score" ) == 0) {
-			if (z+1 >= argc) {
-				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
-				return -1;
-			}
-			leverage_score = atof( argv[z+1] );
-			if (leverage_score <= 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
@@ -983,11 +987,14 @@ int main( int argc, char *argv[] ) {
 
 	pkprintf( "\n" );
 	pkprintf( "  CUR sparsification:     " );
-	if (cur) {
+	if (cur_method != 0) {
 		pkprintf( PK_COL_GREEN, "ON\n" );
-		pkprintf( "  CUR N_low:              %d\n", n_low );
+		pkprintf( "  CUR method:             %s\n", (cur_method == 3) ? "Kuu/Kuf-based (Kuu+KnK)" : (cur_method == 2) ? "Kuf-based (KnK)" : "Kuu-based" );
 		pkprintf( "  CUR Buffer:             %d\n", cur_buffer );
-		pkprintf( "  CUR Leverage score:     %E\n", leverage_score );
+		if (avg_envs > 0)
+			pkprintf( "  CUR env/type:           %d x per-type weight, floor %d\n", avg_envs, min_envs );
+		else
+			pkprintf( "  CUR env/type:           %d\n", min_envs );
 	} else {
 		pkprintf( PK_COL_RED, "OFF\n" );
 	}
@@ -1069,10 +1076,16 @@ int main( int argc, char *argv[] ) {
 		0.059                  // Stress noise (in kJ/A^3, so about 0.1 GPa)
 	);
 
-	ml->m_CUR = cur;
-	ml->m_n_low = n_low;
-	ml->m_cur_buffer = cur_buffer;
-	ml->m_leverage_score = leverage_score;
+	if ((avg_envs > 0) && (min_envs > avg_envs)) {
+		pkprintf_err( "Error: -min_envs (%d) must not exceed -avg_envs (%d).\n\n", min_envs, avg_envs );
+		return -1;
+	}
+
+	ml->m_bCUR = (cur_method != 0);
+	ml->m_iCURMethod = cur_method;
+	ml->m_iCURBuffer = cur_buffer;
+	ml->m_iAvgEnvPerType = avg_envs;
+	ml->m_iMinEnvPerType = min_envs;
 
 	if ((kernellist.size() != 0) || (descriptorlist.size() != 0)) {
 

@@ -995,9 +995,11 @@ void CMLModel::Initialize() {
 		m_fNoiseStress
 	);
 
-	m_pSGPModel->n_low = m_n_low;
-	m_pSGPModel->CUR_buffer_threshold = m_cur_buffer;
-	m_pSGPModel->leverage_score = m_leverage_score;
+	m_pSGPModel->CUR_method = m_iCURMethod;
+	m_pSGPModel->CUR_buffer_threshold = m_iCURBuffer;
+	m_pSGPModel->avg_env_per_type = m_iAvgEnvPerType;
+	m_pSGPModel->min_env_per_type = m_iMinEnvPerType;
+	m_pSGPModel->counts_per_type = m_pSystem->m_iaTypeCount;
 
 	m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
 
@@ -1073,7 +1075,7 @@ void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_re
 		fprintf( a, " pbc=\"T T T\"" );
 	else
 		fprintf( a, " pbc=\"F F F\"" );
-	fprintf( a, " Properties=species:S:1:pos:R:3:forces:R:3:pk_atom_type:I:1" );
+	fprintf( a, " Properties=species:S:1:pos:R:3:forces:R:3:pk_type:I:1" );
 	if (snap->m_iID != -1)
 		fprintf( a, " frame_index=%d", snap->m_iID+1 );
 	if (snap->m_bHaveEnergy)
@@ -1172,9 +1174,9 @@ void CMLModel::WriteNewRestart() {
 	//std::cout << "Writing new restart!" << std::endl;
 	for (std::size_t istr = 0; istr < m_oaTrainingStructures.size(); istr++) {
 		if (istr == 0)
-			WriteStructureToRestart ( m_oaTrainingStructures[ istr ], true );
+			WriteStructureToRestart( m_oaTrainingStructures[ istr ], true );
 		else
-			WriteStructureToRestart ( m_oaTrainingStructures[ istr ], false );
+			WriteStructureToRestart( m_oaTrainingStructures[ istr ], false );
 	}
 
 	m_pSGPModel->new_restart = false;
@@ -1344,10 +1346,10 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 			if ((int)high_err_atoms.size() > n_high_err)
 				high_err_atoms.resize( n_high_err );
 
-			m_pSGPModel->add_mix_environments( *str, n_added, thresholds, high_err_atoms, m_CUR );
+			m_pSGPModel->add_mix_environments( *str, n_added, thresholds, high_err_atoms, m_bCUR );
 
 		} else
-			m_pSGPModel->add_uncertain_environments( *str, n_added, thresholds, m_CUR );
+			m_pSGPModel->add_uncertain_environments( *str, n_added, thresholds, m_bCUR );
 
 	} else
 		// Add only high-error envs using err_threshold (triggered by a `thresh_env` < 1.0e-12)
@@ -1356,10 +1358,10 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 			std::vector<int> high_err_atoms;
 			snap->GetHighErrorAtomIndices( high_err_atoms, err_threshold );
 
-			m_pSGPModel->add_specific_environments( *str, high_err_atoms, m_CUR );
+			m_pSGPModel->add_specific_environments( *str, high_err_atoms, m_bCUR );
 
 		} else // Add all envs
-			m_pSGPModel->add_all_environments( *str, m_CUR );
+			m_pSGPModel->add_all_environments( *str, m_bCUR );
 
 	snap->m_iaEnvsAdded.assign( m_pSGPModel->m_iaEnvsAdded.begin(), m_pSGPModel->m_iaEnvsAdded.end() );
 
@@ -1455,7 +1457,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 		WriteNewRestart();
 
 	} else
-		WriteStructureToRestart ( snap );
+		WriteStructureToRestart( snap );
 
 	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
 }
@@ -1823,7 +1825,7 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 //
 //		t2 = PKGetTime();
 //
-//		m_pSGPModel->add_specific_environments( *str, iaenvs, m_CUR );
+//		m_pSGPModel->add_specific_environments( *str, iaenvs, m_bCUR );
 //
 //		pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs.size(), m_pSystem->m_iNOA );
 //
@@ -1873,9 +1875,9 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
 
 	// No CUR from restart file
-	const bool CUR_requested = m_CUR;
+	const bool CUR_requested = m_bCUR;
 	if (CUR_requested)
-		m_CUR = false;
+		m_bCUR = false;
 
 	// Reloaded frames already stored in the existing structures.xyz from the prior run
 	// flag the archive as started so subsequent adds append to it
@@ -1920,6 +1922,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		snap = new CSnapshot( m_pSystem );
 
 		if (!snap->ReadXYZ( a, false, true )) {
+			delete snap; // not stored in snaparr, free before leaving the loop
 			break;
 		}
 
@@ -1950,9 +1953,9 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
 
 		strcpy( buf, snap->m_sComment.c_str() );
-		p = strstr( buf, "Frame =" );
+		p = strstr( buf, "frame_index=" );
 		if (p != NULL) {
-			p += 7;
+			p += 12;
 			while ((*p == ' ') || (*p == '\t'))
 				p++;
 			q = p;
@@ -1966,22 +1969,32 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		} else
 			snap->m_iID = -1;
 
+		// How should the first copied frame handle an existing 'prokyon.restart' when restarting from a differently-named file?
+		// For the first copied frame, start a fresh 'prokyon.restart' (backs up any existing one) instead of appending to a
+		// stale file left by a previous run.
 		if (copy_restart_data)
-			WriteStructureToRestart( snap );
+			WriteStructureToRestart( snap, snaparr.size() == 1 );
 	}
 
 	pkprintf( "    Read " PK_PF_ST " frames in %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
 
 	fclose( a );
 
+	// No frames parsed: sparse_descriptors was never initialized, so the Kuu/Kuf
+	// rebuild below would index empty vectors. Abort with a clear message instead.
+	if (snaparr.empty()) {
+		pkprintf_err( "\nCMLModel::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n", fname );
+		PKABORT;
+	}
+
 	/*************************************************************************/
 
-	pkprintf( "(b) Adding environments...\n" );
+	pkprintf( "(b) Adding environments...\n\n" );
 
 	t1 = PKGetTime();
 
-	pkprintf( "      Frame   struct  add_t_s  add_env       #envs\n" );
-	pkprintf( "     -----------------------------------------------\n" );
+	pkprintf( "      Frame    comp_desc   add_envs  add_struc     #envs\n" );
+	pkprintf( "     ---------------------------------------------------\n" );
 
 	for (z=0;z<(int)snaparr.size();z++) {
 
@@ -2000,7 +2013,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		Structure *str;
 
-		t2 = PKGetTime();
+		t2 = PKGetTime(); // comp_desc: start (Structure build: descriptors + neighbor lists)
 
 		if (m_pSystem->m_bPeriodic)
 			str = new Structure(
@@ -2018,7 +2031,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 				m_oaDescriptors
 			);
 
-		pkprintf( "  %7.3f", PKGetTime()-t2 );
+		pkprintf( "      %7.3f", PKGetTime()-t2 ); // comp_desc: stop
 
 		snap->m_pStructure = (void*)str;
 
@@ -2026,12 +2039,16 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		for (z2=0;z2<3*m_pSystem->m_iNOA;z2++)
 			str->forces( z2 ) = snap->m_vaDFTForces[ z2/3 ][ z2%3 ] * m_fUnitFactor;
 
-		if (snap->m_bHaveEnergy) {
+		// Mirror the AddTrainingStructure: only attach an energy label when energy training is enabled for this run
+		if (m_bEnergy && snap->m_bHaveEnergy) {
 			str->energy.Resize( 1 );
 			str->energy( 0 ) = snap->m_fDFTEnergy * m_fUnitFactor;
-		}
+		} else
+			str->energy.Clear();
 
 		m_oaTrainingStructures.push_back( snap );
+
+		t2 = PKGetTime(); // add_env: start (gather + store sparse environments)
 
 		std::vector<std::vector<int> > iaenvs( m_pSGPModel->n_kernels );
 
@@ -2086,18 +2103,15 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		for (int i = 0; i < m_pSGPModel->n_kernels; i++)
 			m_pSGPModel->sparse_descriptors[ i ].add_clusters_by_type( str->descriptors[ i ], indices_1[ i ] );
 
-		t2 = PKGetTime();
+		pkprintf( "    %7.3f", PKGetTime()-t2 ); // add_env: stop
 
+		t2 = PKGetTime(); // add_struc: start (add_training_structure)
 
 		// Add training data without kernel update
 		m_pSGPModel->add_training_structure( *str, {-1}, 1.0, 1.0, 1.0, no_kernel_update );
 
-		pkprintf( "  %7.3f", PKGetTime()-t2 );
-
-		t2 = PKGetTime();
-
 		//pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[0].size(), m_pSystem->m_iNOA );
-		pkprintf( "  %7.3f     (", PKGetTime()-t2 );
+		pkprintf( "    %7.3f     (", PKGetTime()-t2 ); // add_struc: stop
 		for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++) {
 			if (ikernel != 0)
 				pkprintf( "," );
@@ -2111,7 +2125,8 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		m_pSGPModel->Kuu_kernels[ i ] = m_pSGPModel->kernels[ i ]->envs_envs( m_pSGPModel->sparse_descriptors[ i ], 
 																			  m_pSGPModel->sparse_descriptors[ i ], 
 																			  m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
-		//TODO the following is probably not necessary:
+		// Required: stack_Kuu()/stack_Kuf() below size Kuu and Kuf from n_sparse,
+		// (is 0 on entry: fresh model from Initialize(), untouched by the no_kernel_update adds above).
 		m_pSGPModel->n_sparse += m_pSGPModel->sparse_descriptors[ i ].n_clusters;
 	}
 
@@ -2123,18 +2138,19 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		const Structure *str = m_pSGPModel->training_structures[ i_str ];
 		const int n_atoms = str->noa;
-		const int n_energy = str->energy.GetDim(); //TODO Check behavior when no energy is given
+		const int n_energy = str->energy.GetDim();
 		const int n_force = str->forces.GetDim();
 		const int n_stress = str->stresses.GetDim();
-		const int n_struc_labels = n_energy + n_force + n_stress;
-		const int n_prev_labels = n_struc_labels * i_str;
+		// Use SparseGP's own label bookkeeping: label_count[ i_str ] is the true
+		// starting column of this structure and n_labels the true total width.
+		const int n_prev_labels = m_pSGPModel->label_count[ i_str ];
 
 		for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
 
 			const int n_sparse = m_pSGPModel->sparse_descriptors[ i ].n_clusters;
 
 			if (i_str == 0)
-				m_pSGPModel->Kuf_kernels[ i ].Resize( n_sparse, n_struc_labels * (int)m_pSGPModel->training_structures.size() );
+				m_pSGPModel->Kuf_kernels[ i ].Resize( n_sparse, m_pSGPModel->n_labels );
 
 			//TODO implement fast envs_struc?
 			CPKMatrixD envs_struc_kernels = m_pSGPModel->kernels[ i ]->envs_struc( m_pSGPModel->sparse_descriptors[ i ], 
@@ -2155,6 +2171,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 	//pkprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
 	//pkprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
+	pkprintf( "\n" );
 	pkprintf( "    The total number of restarted environments:\n" );
 
 	for (int ikernel=0; ikernel < m_pSGPModel->n_kernels; ikernel++) {
@@ -2170,6 +2187,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		pkprintf( "\n" );
 	}
 
+	pkprintf( "\n" );
 	pkprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	/*************************************************************************/
@@ -2192,7 +2210,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
 
 	if (CUR_requested)
-		m_CUR = true;
+		m_bCUR = true;
 
 	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
 }

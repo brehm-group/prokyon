@@ -123,8 +123,8 @@ void PK_MemLog_Report() {
 
 	pkprintf( PK_COL_WHITE, "\n\n>>> Memory Report >>>\n\n" );
 
-	pkprintf( "  Name                                     | Count |   Cumu |        CurrSize         |         MaxSize\n" );
-	pkprintf( " ------------------------------------------|-------|--------|-------------------------|-----------------\n" );
+	pkprintf( "  Name                                     |  Count  |   Cumu   |        CurrSize         |         MaxSize\n" );
+	pkprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
 
 	for (z=0;z<(int)g_oaPKMemLogSlots.size();z++) {
 
@@ -137,7 +137,7 @@ void PK_MemLog_Report() {
 			continue;
 
 		if (nl) {
-			pkprintf( "  %-40s | %5s | %6s | %11s             | %11s    \n", "", "", "", "", "" );
+			pkprintf( "  %-40s | %7s | %8s | %11s             | %11s    \n", "", "", "", "", "" );
 			nl = false;
 		}
 
@@ -153,9 +153,9 @@ void PK_MemLog_Report() {
 
 		pkprintf( col, "  %-40s", g_oaPKMemLogSlots[z]->m_sName.c_str() );
 		pkprintf( " | " );
-		pkprintf( col, "%5d", g_oaPKMemLogSlots[z]->m_iCounter );
+		pkprintf( col, "%7d", g_oaPKMemLogSlots[z]->m_iCounter );
 		pkprintf( " | " );
-		pkprintf( col, "%6d", g_oaPKMemLogSlots[z]->m_iCumulativeCounter );
+		pkprintf( col, "%8d", g_oaPKMemLogSlots[z]->m_iCumulativeCounter );
 		pkprintf( " | " );
 		pkprintf( col, "%11.3f MiB =%5.1f%%",
 			(double)g_oaPKMemLogSlots[z]->m_iCurrentSize/1024.0/1024.0,
@@ -166,8 +166,8 @@ void PK_MemLog_Report() {
 		pkprintf( "\n" );
 	}
 
-	pkprintf( " ------------------------------------------|-------|--------|-------------------------|-----------------\n" );
-	pkprintf( "  Name                                     | Count |   Cumu |        CurrSize         |         MaxSize\n" );
+	pkprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
+	pkprintf( "  Name                                     |  Count  |   Cumu   |        CurrSize         |         MaxSize\n" );
 
 	pkprintf( "\n\n" );
 	pkprintf( "  Current allocation: %11s\n", FormatBytes( (double)g_iPKMemlogTotal ).c_str() );

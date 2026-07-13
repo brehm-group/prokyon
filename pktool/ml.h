@@ -174,7 +174,7 @@ class CMLModel {
 public:
 
 	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), m_pSystem(sys), m_fMaxCutoff(0), m_fUnitFactor(1.0), m_bEnergy(false),
-		m_bNewQR(false), m_CUR(true) {
+		m_bNewQR(false), m_bCUR(true), m_iCURMethod(1), m_iAvgEnvPerType(2000), m_iMinEnvPerType(500) {
 	}
 
 	~CMLModel();
@@ -228,9 +228,9 @@ public:
 
 	void GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel=-1 ) const;
 
-	void WriteStructureToRestart ( const CSnapshot *snap, const bool new_restart = false );
+	void WriteStructureToRestart( const CSnapshot *snap, const bool new_restart = false );
 
-	void WriteStructureToArchive ( const CSnapshot *snap );
+	void WriteStructureToArchive( const CSnapshot *snap );
 
 	void WriteNewRestart();
 
@@ -257,10 +257,6 @@ public:
 
 	double m_fMaxCutoff;
 
-	int m_n_low;
-	int m_cur_buffer;
-	double m_leverage_score;
-
 	std::vector<Descriptor*> m_oaDescriptors;
 	std::vector<Kernel*> m_oaKernels;
 
@@ -278,7 +274,11 @@ public:
 
 	bool m_bNewQR;
 
-	bool m_CUR;
+	bool m_bCUR;
+	int m_iCURMethod;
+	int m_iCURBuffer;
+	int m_iAvgEnvPerType;
+	int m_iMinEnvPerType;
 
 	std::vector<std::pair<int,std::vector<double> > > m_oaKernelList;
 };

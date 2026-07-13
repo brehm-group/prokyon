@@ -19,6 +19,7 @@ list(FILTER test_sources EXCLUDE REGEX ".*pktool\\.cpp$")
 add_executable(pktests
 	test_main.cpp
 	test_dummy.cpp
+	test_linalg.cpp
 	flare/test_cutoffs.cpp
 	flare/test_radial.cpp
 	flare/test_y_grad.cpp

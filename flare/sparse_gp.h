@@ -23,6 +23,10 @@ public:
 	int n_kernels;
 	std::vector<std::vector <int> > CUR_buffer; //[kernel][type]
 	int CUR_buffer_threshold;
+	int CUR_method; // CUR method: 1 = Kuu, 2 = KnK (noise-weighted Kuf-row Gram), 3 = Kuu + KnK (normalized)
+	int avg_env_per_type; // CUR per-type cap mean-anchored by system composition (0 = all types capped at min_env_per_type)
+	int min_env_per_type; // lower bound for the per-type cap
+	std::vector<int> counts_per_type; // number of atoms per type in the system, to weight the per-type cap
 	double Kuu_jitter;
 	bool new_restart;
 
@@ -45,8 +49,8 @@ public:
 	CPKVectorD noise_vector, y, e_noise_one, f_noise_one, s_noise_one;
 	std::vector<int> label_count;
 	CPKVectorD inv_e_noise_one, inv_f_noise_one, inv_s_noise_one;
-	int n_energy_labels, n_force_labels, n_stress_labels, n_sparse, n_labels, n_strucs, n_low;
-	double energy_noise, force_noise, stress_noise, leverage_score;
+	int n_energy_labels, n_force_labels, n_stress_labels, n_sparse, n_labels, n_strucs;
+	double energy_noise, force_noise, stress_noise;
 
 	// Likelihood attributes.
 	double log_marginal_likelihood, data_fit, complexity_penalty, trace_term, constant_term;
@@ -95,7 +99,17 @@ public:
 
 	void stack_Kuf();
 
-	void cur_Kuu( const int max_n = 200, const double cutoff = 1.0e-10 );
+	void CUR_Kuu();
+
+	void CUR_KnK();
+
+	void CUR_Kuu_KnK();
+
+	void run_CUR();
+
+	std::vector<int> CUR_type_caps( const int ikernel );
+
+	void cap_sparse_envs( const int ikernel, const std::vector<double> & scores, const std::vector<int> & caps );
 
 	void remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel );
 

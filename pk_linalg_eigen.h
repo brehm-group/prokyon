@@ -65,6 +65,7 @@ public:
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI & );
 	friend void StableSortVector( CPKVectorD_Eigen_NI & vec, bool reverse );
 	friend void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI & );
+	friend CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI &, double );
 
 	CPKVectorD_Eigen_NI();
 
@@ -209,6 +210,8 @@ public:
 	friend void PK_Cholesky_Solve( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI & );
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI & );
 	friend void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI & );
+	friend CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI &, double );
+	friend double PK_MatMaxAbsRowSum( const CPKMatrixD_Eigen_NI & );
 
 	CPKMatrixD_Eigen_NI();
 
@@ -454,6 +457,10 @@ void PK_Cholesky_Solve( const CPKMatrixD_Eigen_NI & A, CPKMatrixD_Eigen_NI & L, 
 void StableSortVector( CPKVectorD_Eigen_NI & vec, bool reverse );
 
 void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI & );
+
+CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI & M, double shift );
+
+double PK_MatMaxAbsRowSum( const CPKMatrixD_Eigen_NI & M );
 
 
 

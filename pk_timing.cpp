@@ -150,7 +150,7 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_update_matrices_QR      );
 	ADD_TIMER( FLARE_update_matrices_QR2     );
 	ADD_TIMER( FLARE_STRUCT_constructor      );
-	ADD_TIMER( FLARE_CUR_Kuu                 );
+	ADD_TIMER( FLARE_CUR_K                   );
 
 	ADD_TIMER( FLARE_KERNEL_NDP_envs_envs      );
 	ADD_TIMER( FLARE_KERNEL_NDP_envs_struc     );
@@ -165,6 +165,7 @@ void PK_Timer_Init() {
 	ADD_TIMER( LINALG_QR          );
 	ADD_TIMER( LINALG_Cholesky    );
 	ADD_TIMER( LINALG_SelfAdjointEigenSolver );
+	ADD_TIMER( LINALG_DiagInverse );
 }
 
 
@@ -338,13 +339,13 @@ void HRTimer_Init() {
 
 	#else
 
-        struct timespec t, res;
+		struct timespec t, res;
 
-        clock_gettime( CLOCK_MONOTONIC_RAW, &t );
+		clock_gettime( CLOCK_MONOTONIC_RAW, &t );
 
-        g_iHRTimer_T0 = t.tv_sec;
+		g_iHRTimer_T0 = t.tv_sec;
 
-        clock_getres( CLOCK_MONOTONIC_RAW, &res );
+		clock_getres( CLOCK_MONOTONIC_RAW, &res );
 
 		g_fHRTimer_Frequency = res.tv_nsec * 1.0e-9;
 
@@ -383,11 +384,11 @@ double HRTimer_Get() {
 
 	#else
 
-        struct timespec t;
+		struct timespec t;
 
-        clock_gettime( CLOCK_MONOTONIC_RAW, &t );
+		clock_gettime( CLOCK_MONOTONIC_RAW, &t );
 
-        return (double)(t.tv_sec - g_iHRTimer_T0) + ((double)t.tv_nsec*1.0e-9);
+		return (double)(t.tv_sec - g_iHRTimer_T0) + ((double)t.tv_nsec*1.0e-9);
 
 	#endif
 }

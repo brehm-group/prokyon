@@ -100,7 +100,7 @@
 #define PK_TIMER_FLARE_update_matrices_QR         67
 #define PK_TIMER_FLARE_update_matrices_QR2        68
 #define PK_TIMER_FLARE_STRUCT_constructor         69
-#define PK_TIMER_FLARE_CUR_Kuu                    70
+#define PK_TIMER_FLARE_CUR_K                      70
 
 #define PK_TIMER_FLARE_KERNEL_NDP_envs_envs       80
 #define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      81
@@ -115,6 +115,7 @@
 #define PK_TIMER_LINALG_QR                        95
 #define PK_TIMER_LINALG_Cholesky                  96
 #define PK_TIMER_LINALG_SelfAdjointEigenSolver    97
+#define PK_TIMER_LINALG_DiagInverse               98
 
 // End for the individual timers
 
