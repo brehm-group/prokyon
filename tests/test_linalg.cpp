@@ -1,0 +1,190 @@
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <random>
+
+#include "../pk_linalg.h"
+
+
+
+namespace {
+
+// A deterministic n x m matrix with entries in [-1, 1)
+CPKMatrixD random_matrix(int n, int m, unsigned seed) {
+	std::mt19937 rng(seed);
+	std::uniform_real_distribution<double> dist(-1.0, 1.0);
+
+	CPKMatrixD a = CPKMatrixD::Zero(n, m);
+	for (int i = 0; i < n; i++)
+		for (int j = 0; j < m; j++)
+			a(i, j) = dist(rng);
+	return a;
+}
+
+
+// A symmetric PSD Gram matrix, M = A * A^T
+CPKMatrixD random_psd(int n, int rank, unsigned seed) {
+	return PK_MatMatMul_NT(random_matrix(n, rank, seed), random_matrix(n, rank, seed));
+}
+
+
+// The reference score CUR used before the Cholesky path:
+// diag((M + shift*I)^-1)_e = sum_i eigvec(e,i)^2 / (max(eigval_i, 0) + shift)
+CPKVectorD diag_inverse_via_eigen(const CPKMatrixD& m, double shift) {
+	CPKVectorD eigvals;
+	CPKMatrixD eigvecs;
+	PK_SelfAdjointEigenSolver(m, eigvecs, eigvals);
+
+	CPKVectorD out = CPKVectorD::Zero(m.GetRows());
+	for (int i = 0; i < eigvals.GetDim(); i++) {
+		const double w = 1.0 / (std::max(eigvals(i), 0.0) + shift);
+		for (int e = 0; e < m.GetRows(); e++)
+			out(e) += eigvecs(e, i) * eigvecs(e, i) * w;
+	}
+	return out;
+}
+
+
+double largest_eigenvalue(const CPKMatrixD& m) {
+	CPKVectorD eigvals;
+	CPKMatrixD eigvecs;
+	PK_SelfAdjointEigenSolver(m, eigvecs, eigvals);
+
+	double lmax = eigvals(0);
+	for (int i = 1; i < eigvals.GetDim(); i++)
+		if (eigvals(i) > lmax)
+			lmax = eigvals(i);
+	return lmax;
+}
+
+} // namespace
+
+
+
+// ------------------------------------------------------------
+// PK_MatMaxAbsRowSum (Gershgorin Bound)
+// ------------------------------------------------------------
+// CUR scales its regularizer by this value, so what matters is that it is an
+// upper bound on the largest eigenvalue and that it is tight at both extremes.
+
+TEST(LinalgMaxAbsRowSum, Identity) {
+	EXPECT_DOUBLE_EQ(PK_MatMaxAbsRowSum(CPKMatrixD::Identity(8, 8)), 1.0);
+}
+
+
+TEST(LinalgMaxAbsRowSum, AllOnes) {
+	// The all-ones matrix has lambda_max == n, so the bound is exact here too
+	const int n = 8;
+	EXPECT_DOUBLE_EQ(PK_MatMaxAbsRowSum(CPKMatrixD::Constant(n, n, 1.0)), (double)n);
+}
+
+
+TEST(LinalgMaxAbsRowSum, UsesAbsoluteValues) {
+	// Off-diagonal signs must not cancel: row 0 sums to |2| + |-3| + |1| == 6
+	CPKMatrixD m = CPKMatrixD::Zero(3, 3);
+	m(0, 0) =  2.0; m(0, 1) = -3.0; m(0, 2) =  1.0;
+	m(1, 0) = -3.0; m(1, 1) =  1.0; m(1, 2) =  0.0;
+	m(2, 0) =  1.0; m(2, 1) =  0.0; m(2, 2) =  1.0;
+
+	EXPECT_DOUBLE_EQ(PK_MatMaxAbsRowSum(m), 6.0);
+}
+
+
+TEST(LinalgMaxAbsRowSum, EmptyMatrix) {
+	CPKMatrixD m; // 0 x 0
+	EXPECT_DOUBLE_EQ(PK_MatMaxAbsRowSum(m), 0.0);
+}
+
+
+TEST(LinalgMaxAbsRowSum, BoundsLargestEigenvalue) {
+	// The `PK_MatMaxAbsRowSum` should return the upper bound on lambda_max
+	for (unsigned seed = 1; seed <= 4; seed++) {
+		const CPKMatrixD m = random_psd(40, 25, seed);
+		const double bound = PK_MatMaxAbsRowSum(m);
+		const double lmax  = largest_eigenvalue(m);
+
+		EXPECT_GE(bound, lmax) << "Gershgorin bound is below lambda_max, seed " << seed;
+
+		// A PSD matrix always satisfies max_diag <= lambda_max <= bound, so a
+		// diagonal-based scale can be orders of magnitude too small.
+		double max_diag = 0.0;
+		for (int i = 0; i < m.GetRows(); i++)
+			if (m(i, i) > max_diag)
+				max_diag = m(i, i);
+		EXPECT_LE(max_diag, lmax + 1.0e-12) << "seed " << seed;
+	}
+}
+
+
+
+// ------------------------------------------------------------
+// PK_DiagInverseSPD (Cholesky Diag-Inverse)
+// ------------------------------------------------------------
+// Given the same shift, the Cholesky path must reproduce the eigendecomposition.
+
+TEST(LinalgDiagInverseSPD, MatchesEigendecomp) {
+	const CPKMatrixD m = random_psd(30, 30, 7); // well conditioned
+	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(m);
+
+	const CPKVectorD chol = PK_DiagInverseSPD(m, shift);
+	const CPKVectorD eig  = diag_inverse_via_eigen(m, shift);
+
+	ASSERT_EQ(chol.GetDim(), eig.GetDim());
+	for (int i = 0; i < chol.GetDim(); i++)
+		EXPECT_NEAR(chol(i), eig(i), 1.0e-9 * std::fabs(eig(i)))
+			<< "Cholesky and eigendecomposition disagree at " << i;
+}
+
+
+TEST(LinalgDiagInverseSPD, MatchesEigendecompRankDeficient) {
+	// The case CUR actually hits: duplicate sparse envs make M singular, so the
+	// score is dominated by the near-zero spectrum and the shift sets its weight.
+	const int n = 24;
+	// `A` must be at least as wide as it is tall, so that the only null directions of M = A * A^T
+	// are the two the duplicate rows create. A narrower `A` would be rank deficient on its own.
+	CPKMatrixD A = random_matrix(n, n, 3);
+	for (int j = 0; j < A.GetCols(); j++) { // rows 0 and 1, and rows n-2 and n-1, become identical
+		A(1, j) = A(0, j);
+		A(n - 1, j) = A(n - 2, j);
+	}
+	const CPKMatrixD M = PK_MatMatMul_NT(A, A);
+
+	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(M);
+
+	const CPKVectorD chol = PK_DiagInverseSPD(M, shift);
+	const CPKVectorD eig  = diag_inverse_via_eigen(M, shift);
+
+	ASSERT_EQ(chol.GetDim(), eig.GetDim());
+	for (int i = 0; i < chol.GetDim(); i++)
+		EXPECT_NEAR(chol(i), eig(i), 1.0e-6 * std::fabs(eig(i)))
+			<< "Cholesky and eigendecomposition disagree at " << i;
+
+	// The duplicated envs are the most redundant, so they must score highest
+	for (int i = 2; i < n - 2; i++) {
+		EXPECT_GT(chol(0), chol(i)) << "Duplicate row 0 did not outscore row " << i;
+		EXPECT_GT(chol(1), chol(i)) << "Duplicate row 1 did not outscore row " << i;
+	}
+}
+
+
+TEST(LinalgDiagInverseSPD, RetriesWhenCholeskyFails) {
+	// A PSD matrix can come out numerically indefinite, in which case the shift
+	// may not be enough to restore the Cholesky's positivity test. Rather than
+	// abort, the shift is grown by 100x until the factorization succeeds.
+	CPKMatrixD m = CPKMatrixD::Zero(3, 3);
+	m(0, 0) =  1.0;
+	m(1, 1) =  1.0;
+	m(2, 2) = -1.0; // indefinite by far more than the shift
+
+	// Shifts tried: 3e-5, 3e-3, 0.3, 30 -> the fourth succeeds (-1 + 30 == 29)
+	const CPKVectorD d = PK_DiagInverseSPD(m, 3.0e-5);
+
+	ASSERT_EQ(d.GetDim(), 3);
+	for (int i = 0; i < 3; i++) {
+		EXPECT_TRUE(std::isfinite(d(i))) << "Entry " << i << " is not finite";
+		EXPECT_GT(d(i), 0.0) << "Entry " << i << " is not positive";
+	}
+	EXPECT_NEAR(d(0), 1.0 / 31.0, 1.0e-6);
+	EXPECT_NEAR(d(1), 1.0 / 31.0, 1.0e-6);
+	EXPECT_NEAR(d(2), 1.0 / 29.0, 1.0e-6);
+}
