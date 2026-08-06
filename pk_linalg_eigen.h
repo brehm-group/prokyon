@@ -212,6 +212,7 @@ public:
 	friend void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI & );
 	friend CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI &, double );
 	friend double PK_MatMaxAbsRowSum( const CPKMatrixD_Eigen_NI & );
+	friend std::vector<int> PK_SeqDiagInverseDiscard( const CPKMatrixD_Eigen_NI &, double, const std::vector<int> &, const std::vector<int> &, double );
 
 	CPKMatrixD_Eigen_NI();
 
@@ -461,6 +462,9 @@ void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI
 CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI & M, double shift );
 
 double PK_MatMaxAbsRowSum( const CPKMatrixD_Eigen_NI & M );
+
+std::vector<int> PK_SeqDiagInverseDiscard( const CPKMatrixD_Eigen_NI & M, double shift,
+		const std::vector<int> & env_type, const std::vector<int> & caps, double tie_rel_tol );
 
 
 

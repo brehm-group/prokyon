@@ -174,7 +174,7 @@ class CMLModel {
 public:
 
 	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), m_pSystem(sys), m_fMaxCutoff(0), m_fUnitFactor(1.0), m_bEnergy(false),
-		m_bNewQR(false), m_bCUR(true), m_iCURMethod(1), m_iAvgEnvPerType(2000), m_iMinEnvPerType(500) {
+		m_bNewQR(false), m_bCUR(true), m_bCURSeqScores(true), m_iCURMethod(1), m_iAvgEnvPerType(2000), m_iMinEnvPerType(500) {
 	}
 
 	~CMLModel();
@@ -275,6 +275,7 @@ public:
 	bool m_bNewQR;
 
 	bool m_bCUR;
+	bool m_bCURSeqScores;
 	int m_iCURMethod;
 	int m_iCURBuffer;
 	int m_iAvgEnvPerType;

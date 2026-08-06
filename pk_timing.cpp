@@ -166,6 +166,7 @@ void PK_Timer_Init() {
 	ADD_TIMER( LINALG_Cholesky    );
 	ADD_TIMER( LINALG_SelfAdjointEigenSolver );
 	ADD_TIMER( LINALG_DiagInverse );
+	ADD_TIMER( LINALG_SeqDiscard  );
 }
 
 

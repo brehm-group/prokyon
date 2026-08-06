@@ -80,9 +80,10 @@ The first three arguments are required, all the others are optional and have rea
   -n_high_err <integer>   Number of atom environments with highest force error to be added to the sparse set (default: 0)
   -err_thresh <real>      Error threshold for selecting high-error atom environments in kJ mol^-1 Angstrom^-1 (default: 10.0)
 
-  -cur <integer>          Use CUR sparsification { 0 = off, 1 = Kuu-based, 2 = Kuf-based (KnK), 3 = Kuu/Kuf-based (Kuu+KnK) } (default: 1)
+  -cur <integer>          CUR sparsification by ridge-leverage scores: { 0 = off, 1 = Kuu-based, 2 = Kuf-based (KnK), 3 = Kuu/Kuf-based (Kuu+KnK) } (default: 1)
+  -cur_seq_scores <int>   Update the scores after each removed environment, greedy sequential scoring (1 or 0, default: 1 = yes)
   -cur_buffer <integer>   Minimum number of newly collected sparse environments before performing CUR sparsification (default: 400)
-  -avg_envs <integer>     Reference number of sparse environments, to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_envs)
+  -avg_envs <integer>     Reference number of sparse environments; to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_envs)
   -min_envs <integer>     Lower bound for the per-type cap (default: 500)
 ```
 

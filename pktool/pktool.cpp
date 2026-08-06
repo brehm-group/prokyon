@@ -169,9 +169,10 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -cur <integer>          CUR sparsification: 0 = off, 1 = Kuu-based (default), 2 = Kuf-based (KnK), 3 = Kuu/Kuf-based (Kuu+KnK)\n" );
+	pkprintf( "  -cur <integer>          CUR sparsification by ridge-leverage scores: 0 = off, 1 = Kuu-based (default), 2 = Kuf-based (KnK), 3 = Kuu/Kuf-based (Kuu+KnK)\n" );
+	pkprintf( "  -cur_seq_scores <int>   Update the scores after each removed environment, greedy sequential scoring (1 or 0, default: 1 = yes\n" );
 	pkprintf( "  -cur_buffer <integer>   Minimum number of newly collected sparse environments before performing CUR sparsification (default: 400)\n" );
-	pkprintf( "  -avg_envs <integer>     Reference number of sparse environments, used to calculate composition-weighted per-type caps (default: 2000, 0 = flat cap at min_envs)\n" );
+	pkprintf( "  -avg_envs <integer>     Reference number of sparse environments; to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_envs)\n" );
 	pkprintf( "  -min_envs <integer>     Lower bound for the per-type cap (default: 500)\n" );
 
 	pkprintf( "\n" );
@@ -206,6 +207,7 @@ int main( int argc, char *argv[] ) {
 	int n_high_err = 0;
 	double err_thresh = 10.0;
 	int cur_method = 1;
+	int cur_seq_scores = 1;
 	int cur_buffer = 400;
 	int avg_envs = 2000;
 	int min_envs = 500;
@@ -649,6 +651,20 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
+		if (strcmp( argv[z], "-cur_seq_scores" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			cur_seq_scores = atoi( argv[z+1] );
+			if ((cur_seq_scores < 0) || (cur_seq_scores > 1)) {
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			z += 2;
+			continue;
+		}
+
 		if (strcmp( argv[z], "-avg_envs" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
@@ -989,12 +1005,13 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  CUR sparsification:     " );
 	if (cur_method != 0) {
 		pkprintf( PK_COL_GREEN, "ON\n" );
-		pkprintf( "  CUR method:             %s\n", (cur_method == 3) ? "Kuu/Kuf-based (Kuu+KnK)" : (cur_method == 2) ? "Kuf-based (KnK)" : "Kuu-based" );
-		pkprintf( "  CUR Buffer:             %d\n", cur_buffer );
+		pkprintf( "  CUR scoring matrix:     %s\n", (cur_method == 3) ? "Kuu+KnK" : (cur_method == 2) ? "KnK" : "Kuu" );
+		pkprintf( "  CUR scoring method:     %s\n", (cur_seq_scores != 0) ? "Sequential" : "One-shot" );
+		pkprintf( "  CUR buffer:             %d\n", cur_buffer );
 		if (avg_envs > 0)
-			pkprintf( "  CUR env/type:           %d x per-type weight, floor %d\n", avg_envs, min_envs );
+			pkprintf( "  CUR envs per type:      %d × per-type weight, floor %d\n", avg_envs, min_envs );
 		else
-			pkprintf( "  CUR env/type:           %d\n", min_envs );
+			pkprintf( "  CUR envs per type:      %d\n", min_envs );
 	} else {
 		pkprintf( PK_COL_RED, "OFF\n" );
 	}
@@ -1083,6 +1100,7 @@ int main( int argc, char *argv[] ) {
 
 	ml->m_bCUR = (cur_method != 0);
 	ml->m_iCURMethod = cur_method;
+	ml->m_bCURSeqScores = (cur_seq_scores != 0);
 	ml->m_iCURBuffer = cur_buffer;
 	ml->m_iAvgEnvPerType = avg_envs;
 	ml->m_iMinEnvPerType = min_envs;

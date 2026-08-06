@@ -1689,13 +1689,13 @@ CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI & M, double shi
 	// so retry with a larger shift instead of failing when that pushes A below the
 	// Cholesky's positivity test.
 	const int max_attempts = 5;
-	Eigen::LLT<Eigen::MatrixXd> llt;
+	Eigen::LLT<Eigen::MatrixXd> llt; // Eigen's Cholesky object for A = LLᵀ with L lower-triangular
 	for (int attempt = 0; ; attempt++) {
 
 		Eigen::MatrixXd A = mat;
 		A.diagonal().array() += shift;
 
-		llt.compute( A );
+		llt.compute( A ); // compute the Cholesky decomposition of A
 		if (llt.info() == Eigen::Success)
 			break;
 
@@ -1708,9 +1708,10 @@ CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI & M, double shi
 		pkprintf( "PK_DiagInverseSPD(): Cholesky failed, retrying with shift %.4g\n", shift );
 	}
 
-	// diag(A^-1)_i = || column i of L^-1 ||^2, since A^-1 = L^-T L^-1.
+	// L^-1 computed as L.solve(I), solving L·X = I by forward substitution.
 	const Eigen::MatrixXd L_inv = llt.matrixL().solve( Eigen::MatrixXd::Identity( n, n ) );
 
+	// diag(A^-1)_i = || column i of L^-1 ||^2, since A^-1 = L^-T L^-1.
 	CPKVectorD_Eigen_NI tmp;
 	*(Eigen::VectorXd*)tmp.m_pVector = L_inv.colwise().squaredNorm().transpose();
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
@@ -1721,13 +1722,177 @@ CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI & M, double shi
 
 
 
-// Returns max_i sum_j |M_ij|. By Gershgorin this bounds the largest eigenvalue of a symmetric PSD
-// matrix from above, so it is a factorization-free stand-in for lambda_max.
+// Returns max_i sum_j |M_ij|. By Gershgorin's theorem this bounds the largest eigenvalue of
+// a symmetric PSD matrix from above, so it is a factorization-free stand-in for lambda_max.
 double PK_MatMaxAbsRowSum( const CPKMatrixD_Eigen_NI & M ) {
 	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;
 	if (mat.rows() == 0)
 		return 0.0;
 	return mat.cwiseAbs().rowwise().sum().maxCoeff();
+}
+
+
+
+// Greedy sequential removal by largest diag((M + shift*I)^-1) - the exact
+// sequential counterpart of PK_DiagInverseSPD's one-shot scores.
+// After each removal the survivors' scores are re-computed via the Schur
+// identity: with W_cur the inverse of A = M + shift*I over the environments
+// still alive, deleting index e gives
+//     W_next = W_cur - w*w^T/w(e)   (w = W_cur.col(e), row/col e become 0),
+// so scores[j] -= w(j)^2/w(e). The initial inverse W = A^-1 is never modified;
+// the downdates are accumulated in factored form as columns u = w/sqrt(w(e))
+// of U, so that
+//     W_cur = W - U*U^T,   w = W.col(e) - U*U.row(e)^T
+// reconstructs only the one column needed per step. That keeps each step at
+// O(n*n_downdates) and avoids rewriting W every step.
+//
+// env_type[i] assigns index i to a type t; caps[t] is the survivor count type
+// t is reduced to (types at or below their cap lose nothing). Each step removes
+// the highest scoring environment among those still alive and belonging to a
+// type still over its cap;
+// among candidates whose score is within tie_rel_tol of that step's maximum,
+// the lowest index (i.e., oldest) is removed first.
+//
+// The pivot w(e) is the diagonal of an SPD inverse, hence positive in exact
+// arithmetic. Roundoff accumulated over many downdates can still drive it
+// non-positive, in which case the factorization is refreshed (re-inverted
+// over the surviving indices, U and the downdate count reset).
+//
+// Returns indices of the to be removed environments, ascending.
+std::vector<int> PK_SeqDiagInverseDiscard( const CPKMatrixD_Eigen_NI & M, double shift, const std::vector<int> & env_type, const std::vector<int> & caps, double tie_rel_tol ) {
+
+	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;
+	const int n = (int)mat.rows();
+	const int n_types = (int)caps.size();
+
+	if ((int)env_type.size() != n) {
+		pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: env_type size (%d) does not match the matrix size (%d).\n\n", (int)env_type.size(), n );
+		PKABORT;
+	}
+
+	// Number of removals each type requires
+	std::vector<int> survivors( n_types, 0 );
+	for (int i = 0; i < n; i++) {
+		if ((env_type[ i ] < 0) || (env_type[ i ] >= n_types)) {
+			pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: env_type[%d] = %d is out of range (%d types).\n\n", i, env_type[ i ], n_types );
+			PKABORT;
+		}
+		survivors[ env_type[ i ] ]++;
+	}
+	// Total number of removals
+	int k_total = 0;
+	for (int t = 0; t < n_types; t++)
+		k_total += std::max( 0, survivors[ t ] - caps[ t ] );
+	// No type is over its cap, returns empty
+	if (k_total == 0)
+		return std::vector<int>();
+
+	PK_TIMER_START_4( LINALG_SeqDiscard );
+
+	// (M + shift*I)^-1 over a set of original indices, with the same retry as PK_DiagInverseSPD
+	auto invert = [&mat]( const std::vector<int> & ids, double shift ) -> Eigen::MatrixXd {
+		const int m = (int)ids.size();
+		Eigen::MatrixXd A( m, m );
+		for (int c = 0; c < m; c++)
+			for (int r = 0; r < m; r++)
+				A( r, c ) = mat( ids[ r ], ids[ c ] );
+		const int max_attempts = 5;
+		Eigen::LLT<Eigen::MatrixXd> llt;
+		for (int attempt = 0; ; attempt++) {
+			Eigen::MatrixXd A_shifted = A;
+			A_shifted.diagonal().array() += shift;
+			llt.compute( A_shifted );
+			if (llt.info() == Eigen::Success)
+				break;
+			if (attempt == max_attempts) {
+				pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
+				PKABORT;
+			}
+			shift *= 100.0;
+			pkprintf( "PK_SeqDiagInverseDiscard(): Cholesky failed, retrying with shift %.4g\n", shift );
+		}
+		return llt.solve( Eigen::MatrixXd::Identity( m, m ) ); // return the full inverse W = A^-1 = L^-T L^-1
+	};
+
+	// `active` maps the rows/cols of W back to the original indices
+	std::vector<int> active( n );
+	for (int i = 0; i < n; i++)
+		active[ i ] = i;
+
+	Eigen::MatrixXd W = invert( active, shift ); // full inverse of current A formed by active ids
+	Eigen::MatrixXd U( n, k_total );  // factored downdates (accumulated corrections), U.col(i) = w_i/sqrt(w_i(e_i))
+	Eigen::VectorXd s = W.diagonal(); // running scores
+	std::vector<char> alive( n, 1 );  // per-envs flags (in the local index space of W)
+
+	std::vector<int> id_discard;
+	id_discard.reserve( k_total );
+
+	const int max_refreshes = 5; // max number of re-factorizations
+	int n_refreshes = 0; // number of re-factorizations
+	int n_downdates = 0; // downdates accumulated since the last (re)factorization
+
+	while ((int)id_discard.size() < k_total) {
+
+		const int m = (int)active.size();
+
+		// The highest score among alive envs of still-over-cap types ...
+		double smax = -1.0;
+		for (int i = 0; i < m; i++)
+			if (alive[ i ] && (survivors[ env_type[ active[ i ] ] ] > caps[ env_type[ active[ i ] ] ]) && (s( i ) > smax))
+				smax = s( i );
+		// ... then the lowest (oldest) index among its near-ties
+		int e = -1;
+		for (int i = 0; i < m; i++)
+			if (alive[ i ] && (survivors[ env_type[ active[ i ] ] ] > caps[ env_type[ active[ i ] ] ]) && (s( i ) >= smax * (1.0 - tie_rel_tol))) {
+				e = i;
+				break;
+			}
+		if (e < 0) {
+			pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: no removable environment found, this should not happen and signals a bug!\n\n" );
+			PKABORT;
+		}
+
+		// Reconstruct column e of the current (downdated) inverse, efficiently:
+		// column e of the current inverse = column e of the old inverse - U.leftCols(n_downdates) · U.leftCols(n_downdates)ᵀ
+		// w = W.col(e) − ( U.leftCols(n_downdates) * U.leftCols(n_downdates).transpose() ).col(e)
+		const Eigen::VectorXd w = W.col( e ) - U.leftCols( n_downdates ) * U.row( e ).head( n_downdates ).transpose();
+
+		// The pivot (current score of e), w(e) = [A⁻¹]_{ee}, must stay positive; roundoff can violate this after many downdates.
+		// Refresh: re-factorize over the surviving indices and continue.
+		if (w( e ) <= 0.0) {
+			if (n_refreshes == max_refreshes) {
+				pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: downdated scores lost positive definiteness after %d refreshes.\n\n", max_refreshes );
+				PKABORT;
+			}
+			n_refreshes++;
+			pkprintf( "PK_SeqDiagInverseDiscard(): refreshing the factorization (%d/%d)\n", n_refreshes, max_refreshes );
+			std::vector<int> next;
+			next.reserve( m );
+			for (int i = 0; i < m; i++)
+				if (alive[ i ])
+					next.push_back( active[ i ] );
+			active.swap( next );
+			W = invert( active, shift );
+			U.resize( (int)active.size(), k_total - (int)id_discard.size() );
+			s = W.diagonal();
+			alive.assign( active.size(), 1 );
+			n_downdates = 0;
+			continue;
+		}
+
+		// Downdate the scores, record the factored correction, and retire env e
+		s -= w.cwiseAbs2() / w( e );
+		U.col( n_downdates ) = w / std::sqrt( w( e ) );
+		n_downdates++;
+		alive[ e ] = 0;
+		survivors[ env_type[ active[ e ] ] ]--;
+		id_discard.push_back( active[ e ] );
+	}
+
+	std::sort( id_discard.begin(), id_discard.end() );
+
+	PK_TIMER_STOP_4( LINALG_SeqDiscard );
+	return id_discard;
 }
 
 

@@ -116,6 +116,7 @@
 #define PK_TIMER_LINALG_Cholesky                  96
 #define PK_TIMER_LINALG_SelfAdjointEigenSolver    97
 #define PK_TIMER_LINALG_DiagInverse               98
+#define PK_TIMER_LINALG_SeqDiscard                99
 
 // End for the individual timers
 

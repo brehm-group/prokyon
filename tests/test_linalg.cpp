@@ -57,6 +57,12 @@ double largest_eigenvalue(const CPKMatrixD& m) {
 	return lmax;
 }
 
+
+// A Gram matrix a * a^T whose duplicate rows make exact duplicate environments
+CPKMatrixD gram(const CPKMatrixD& a) {
+	return PK_MatMatMul_NT(a, a);
+}
+
 } // namespace
 
 
@@ -187,4 +193,90 @@ TEST(LinalgDiagInverseSPD, RetriesWhenCholeskyFails) {
 	EXPECT_NEAR(d(0), 1.0 / 31.0, 1.0e-6);
 	EXPECT_NEAR(d(1), 1.0 / 31.0, 1.0e-6);
 	EXPECT_NEAR(d(2), 1.0 / 29.0, 1.0e-6);
+}
+
+
+
+// ------------------------------------------------------------
+// PK_SeqDiagInverseDiscard (Sequential Greedy Selection)
+// ------------------------------------------------------------
+// Greedy removal by largest diag((M + shift*I)^-1), with the survivors re-scored
+// after every removal via rank-one downdates of the inverse. The distinguishing
+// behavior against one-shot scoring: a duplicate group loses exactly the copies
+// it must, never all of them.
+
+TEST(LinalgSeqDiscard, OneCopyPerPair) {
+	// Envs {0,1} and {2,3} are duplicate pairs; 4 and 5 are unique
+	CPKMatrixD a = random_matrix(6, 12, 11);
+	for (int j = 0; j < a.GetCols(); j++) {
+		a(1, j) = a(0, j);
+		a(3, j) = a(2, j);
+	}
+	const CPKMatrixD m = gram(a);
+	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(m);
+
+	// One group, capped at 4 -> two removals
+	const std::vector<int> env_type(6, 0);
+	const std::vector<int> caps(1, 4);
+
+	const std::vector<int> discard = PK_SeqDiagInverseDiscard(m, shift, env_type, caps, 1.0e-2);
+
+	// One copy per pair, the oldest of each: sequential re-scoring collapses the
+	// partner's score after the first removal, so the second removal moves to the
+	// other pair (one-shot scoring could delete both copies of one pair)
+	ASSERT_EQ((int)discard.size(), 2);
+	EXPECT_EQ(discard[0], 0);
+	EXPECT_EQ(discard[1], 2);
+}
+
+
+TEST(LinalgSeqDiscard, TripletAndPair) {
+	// Envs {0,1,2} are a duplicate triplet, {3,4} a pair; 5, 6, 7 are unique
+	CPKMatrixD a = random_matrix(8, 16, 12);
+	for (int j = 0; j < a.GetCols(); j++) {
+		a(1, j) = a(0, j);
+		a(2, j) = a(0, j);
+		a(4, j) = a(3, j);
+	}
+	const CPKMatrixD m = gram(a);
+	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(m);
+
+	// One group, capped at 5 -> three removals
+	const std::vector<int> env_type(8, 0);
+	const std::vector<int> caps(1, 5);
+
+	const std::vector<int> discard = PK_SeqDiagInverseDiscard(m, shift, env_type, caps, 1.0e-2);
+
+	// Two copies from the triplet and one from the pair
+	// (a one-shot ranking deletes the whole triplet, ids {0,1,2},
+	// erasing that environment while the pair stays duplicated)
+	ASSERT_EQ((int)discard.size(), 3);
+	EXPECT_EQ(discard[0], 0);
+	EXPECT_EQ(discard[1], 1);
+	EXPECT_EQ(discard[2], 3);
+}
+
+
+TEST(LinalgSeqDiscard, RespectsCaps) {
+	// Group 0: envs {0,1,2}, with {0,1} duplicates; group 1: envs {3,4}, duplicates
+	CPKMatrixD a = random_matrix(5, 10, 13);
+	for (int j = 0; j < a.GetCols(); j++) {
+		a(1, j) = a(0, j);
+		a(4, j) = a(3, j);
+	}
+	const CPKMatrixD m = gram(a);
+	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(m);
+
+	std::vector<int> env_type = {0, 0, 0, 1, 1};
+
+	// Group 0 is over its cap by one; group 1 is AT its cap and must lose nothing,
+	// even though it holds the most redundant envs of the whole set
+	std::vector<int> caps = {2, 2};
+	const std::vector<int> discard = PK_SeqDiagInverseDiscard(m, shift, env_type, caps, 1.0e-2);
+	ASSERT_EQ((int)discard.size(), 1);
+	EXPECT_EQ(discard[0], 0);
+
+	// No group over its cap -> nothing to do
+	caps = {3, 2};
+	EXPECT_TRUE(PK_SeqDiagInverseDiscard(m, shift, env_type, caps, 1.0e-2).empty());
 }

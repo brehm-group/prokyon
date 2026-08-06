@@ -995,6 +995,7 @@ void CMLModel::Initialize() {
 		m_fNoiseStress
 	);
 
+	m_pSGPModel->CUR_seq_scores = m_bCURSeqScores;
 	m_pSGPModel->CUR_method = m_iCURMethod;
 	m_pSGPModel->CUR_buffer_threshold = m_iCURBuffer;
 	m_pSGPModel->avg_env_per_type = m_iAvgEnvPerType;

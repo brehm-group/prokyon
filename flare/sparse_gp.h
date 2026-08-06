@@ -24,8 +24,11 @@ public:
 	std::vector<std::vector <int> > CUR_buffer; //[kernel][type]
 	int CUR_buffer_threshold;
 	int CUR_method; // CUR method: 1 = Kuu, 2 = KnK (noise-weighted Kuf-row Gram), 3 = Kuu + KnK (normalized)
+	bool CUR_seq_scores; // update the scores after each removed env (sequential greedy selection)
 	int avg_env_per_type; // CUR per-type cap mean-anchored by system composition (0 = all types capped at min_env_per_type)
 	int min_env_per_type; // lower bound for the per-type cap
+	double eps_floor; // floor for the CUR score regularizer
+	double tie_rel_tol; // CUR scores within this relative tolerance are ties, resolved oldest-first
 	std::vector<int> counts_per_type; // number of atoms per type in the system, to weight the per-type cap
 	double Kuu_jitter;
 	bool new_restart;
@@ -98,6 +101,8 @@ public:
 	void stack_Kuu();
 
 	void stack_Kuf();
+
+	void CUR_Kuu_legacy( const int max_n = 200, const double cutoff = 1.0e-10 );
 
 	void CUR_Kuu();
 
