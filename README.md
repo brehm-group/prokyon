@@ -53,7 +53,7 @@ The first three arguments are required, all the others are optional and have rea
   -restart <string>       Reads the specified restart file of reference structures and environments
   -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)
   -noise_f <real>         Specify the force noise in kJ mol^-1 angstrom^-1 (default: 0.5)
-  -newqr <integer>        Use new QR decomposition approach (1 or 0, default: 0 = no)
+  -newqr <integer>        Use Cholesky QR decomposition approach (1 or 0, default: 0 = no)
   -threads <integer>      Sets the number of OpenMP threads to use, overrides OMP_NUM_THREAD
 
   -kernel <string>        Add a new kernel. Available: { ndp }
@@ -78,7 +78,7 @@ The first three arguments are required, all the others are optional and have rea
   -thresh_dft <real>      Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)
   -thresh_env <real>      Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)
   -n_high_err <integer>   Number of atom environments with highest force error to be added to the sparse set (default: 0)
-  -err_thresh <real>      Error threshold for selecting high-error atom environments in kJ mol^-1 Angstrom^-1 (default: 10.0)
+  -err_thresh <real>      Error threshold for selecting high-error atom environments in kJ mol^-1 Angstrom^-1 (default: 20.0)
 
   -cur <integer>          CUR sparsification by ridge-leverage scores: { 0 = off, 1 = Kuu-based, 2 = Kuf-based (KnK), 3 = Kuu/Kuf-based (Kuu+KnK) } (default: 1)
   -cur_seq_scores <int>   Update the scores after each removed environment, greedy sequential scoring (1 or 0, default: 1 = yes)

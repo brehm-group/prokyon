@@ -61,8 +61,9 @@ public:
 	friend CPKVectorD_Eigen_NI PK_VecScale( double, const CPKVectorD_Eigen_NI & );
 	friend CPKVectorD_Eigen_NI PK_VecKeepVals( const CPKVectorD_Eigen_NI &, std::vector<int> & );
 	friend void PK_QR_Stuff( const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, bool );
-	friend void PK_QR_Stuff2( const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI &, bool );
+	friend bool PK_QR_Cholesky( const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, bool );
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI & );
+	friend void PK_Form_M_Matrix( CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI & );
 	friend void StableSortVector( CPKVectorD_Eigen_NI & vec, bool reverse );
 	friend void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI & );
 	friend CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI &, double );
@@ -206,9 +207,10 @@ public:
 	friend CPKMatrixD_Eigen_NI PK_MatKeepCols( const CPKMatrixD_Eigen_NI &, std::vector<int> & );
 	friend CPKMatrixD_Eigen_NI PK_MatKeepRowsCols( const CPKMatrixD_Eigen_NI &, std::vector<int> &, std::vector<int> & );
 	friend void PK_QR_Stuff( const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, bool );
-	friend void PK_QR_Stuff2( const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI &, bool );
+	friend bool PK_QR_Cholesky( const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, bool );
 	friend void PK_Cholesky_Solve( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI & );
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI & );
+	friend void PK_Form_M_Matrix( CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKMatrixD_Eigen_NI &, const CPKVectorD_Eigen_NI &, const CPKMatrixD_Eigen_NI & );
 	friend void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen_NI &, CPKMatrixD_Eigen_NI &, CPKVectorD_Eigen_NI & );
 	friend CPKVectorD_Eigen_NI PK_DiagInverseSPD( const CPKMatrixD_Eigen_NI &, double );
 	friend double PK_MatMaxAbsRowSum( const CPKMatrixD_Eigen_NI & );
@@ -448,10 +450,12 @@ CPKMatrixD_Eigen_NI PK_MatKeepRowsCols( const CPKMatrixD_Eigen_NI & m, std::vect
 void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, CPKVectorD_Eigen_NI & Q_b, const CPKMatrixD_Eigen_NI & Kuu_eye,
 		CPKMatrixD_Eigen_NI & R_inv, bool silent );
 
-void PK_QR_Stuff2( const CPKMatrixD_Eigen_NI & Kuu, const CPKMatrixD_Eigen_NI & Kuf, const CPKVectorD_Eigen_NI & noise_vector, const CPKVectorD_Eigen_NI & y,
-		CPKVectorD_Eigen_NI & alpha, CPKMatrixD_Eigen_NI & sigma, CPKVectorD_Eigen_NI & r_inv_diag, bool silent );
+bool PK_QR_Cholesky( const CPKMatrixD_Eigen_NI & M, const CPKVectorD_Eigen_NI & b, CPKVectorD_Eigen_NI & Q_b, const CPKMatrixD_Eigen_NI & Kuu_eye,
+		CPKMatrixD_Eigen_NI & R_inv, bool silent );
 
 void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI & A, const CPKMatrixD_Eigen_NI & Kuu, const CPKMatrixD_Eigen_NI & Kuf, const CPKVectorD_Eigen_NI & noise_vector_sqrt, const CPKMatrixD_Eigen_NI & L );
+
+void PK_Form_M_Matrix( CPKMatrixD_Eigen_NI & M, const CPKMatrixD_Eigen_NI & Kuu, const CPKMatrixD_Eigen_NI & Kuf, const CPKVectorD_Eigen_NI & noise_vector, const CPKMatrixD_Eigen_NI & L );
 
 void PK_Cholesky_Solve( const CPKMatrixD_Eigen_NI & A, CPKMatrixD_Eigen_NI & L, const CPKMatrixD_Eigen_NI & in, CPKMatrixD_Eigen_NI & out );
 

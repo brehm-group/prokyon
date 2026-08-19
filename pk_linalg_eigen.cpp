@@ -1487,6 +1487,7 @@ CPKMatrixD_Eigen_NI PK_MatKeepRowsCols( const CPKMatrixD_Eigen_NI & m, std::vect
 
 
 
+// Forms A = [ D^1/2 Kuf^T ; L^T ]  →  A^T A = L * L^T + Kuf * D * Kuf^T  →  A^T A = Kuu + Kuf * D * Kuf^T  →  A^T A = Σ^-1 (i.e. the inverse posterior covariance).
 void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI & A, const CPKMatrixD_Eigen_NI & Kuu, const CPKMatrixD_Eigen_NI & Kuf, const CPKVectorD_Eigen_NI & noise_vector_sqrt, const CPKMatrixD_Eigen_NI & L ) {
 	PK_MEMLOG_FREE_VAR( A.m_iMemLogID, ((Eigen::MatrixXd*)A.m_pMatrix)->rows() * ((Eigen::MatrixXd*)A.m_pMatrix)->cols()*sizeof(double) );
 	*(Eigen::MatrixXd*)A.m_pMatrix = Eigen::MatrixXd::Zero( Kuf.GetCols() + Kuu.GetCols(), Kuu.GetCols() );
@@ -1500,7 +1501,8 @@ void PK_Form_A_Matrix( CPKMatrixD_Eigen_NI & A, const CPKMatrixD_Eigen_NI & Kuu,
 void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, CPKVectorD_Eigen_NI & Q_b, const CPKMatrixD_Eigen_NI & Kuu_eye,
 		CPKMatrixD_Eigen_NI & R_inv, bool silent ) {
 	PK_TIMER_START_4( LINALG_QR );
-	#if 0 // Print parts of matrix A
+	#if 0
+		// Print parts of matrix A
 		// 1537 x 384
 		pkprintf( "@ %d x %d\n", A.GetRows(), A.GetCols() );
 		FILE *a;
@@ -1545,13 +1547,17 @@ void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, 
 
 	if (!silent) {
 		// Determine absolute value of determinant to check for singularity...
+		// The test is now on the mean over the diagonal, not on the bare sum:
+		// the sum has one term per row, so it grows without bound as the
+		// sparse set grows even when every entry is perfectly healthy.
 		const Eigen::VectorXd tv = qr.matrixQR().diagonal();
 		double logdet = 0.0;
 		for (int z=0;z<tv.rows();z++)
 			logdet += log10( fabs( tv( z ) ) );
+		const double logdet_mean = (tv.rows() > 0) ? (logdet / tv.rows()) : 0.0;
 		//pkprintf( "@ LogDet %f\n", logdet );
-		if ((logdet < -8.0) || !CheckFinite( logdet ))
-			pkprintf( PK_COL_PINK, "PK_QR_Stuff(): Warning: Determinant of QR input matrix is very small (log10( |det| ) = %f), maybe the matrix is singular.\n", logdet );
+		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
+			pkprintf( PK_COL_PINK, "PK_QR_Stuff(): Warning: Diagonal of the QR input matrix is very small (mean log10( |R_ii| ) = %f, log10( |det R| ) = %f), maybe the matrix is singular.\n", logdet_mean, logdet );
 	}
 
 	*(Eigen::VectorXd*)Q_b.m_pVector = qr.householderQ().transpose() * *(Eigen::VectorXd*)b.m_pVector;
@@ -1564,59 +1570,72 @@ void PK_QR_Stuff( const CPKMatrixD_Eigen_NI & A, const CPKVectorD_Eigen_NI & b, 
 
 
 
-void PK_QR_Stuff2(
-		const CPKMatrixD_Eigen_NI & Kuu,            // Input
-		const CPKMatrixD_Eigen_NI & Kuf,            // Input
-		const CPKVectorD_Eigen_NI & noise_vector,   // Input
-		const CPKVectorD_Eigen_NI & y,              // Input
-		CPKVectorD_Eigen_NI & alpha,                // Output
-		CPKMatrixD_Eigen_NI & sigma,                // Output
-		CPKVectorD_Eigen_NI & r_inv_diag,           // Output
-		bool silent
-	) {
+// Forms M = (Kuu + jitter * I) + (Kuf * D * Kuf^T), with D = diag( noise_vector ) and Kuu + jitter * I = L * L^T.
+// M is A^T A for the tall matrix A = [ D^1/2 Kuf^T ; L^T ] that PK_Form_A_Matrix() builds, i.e. the inverse posterior covariance Sigma^-1.
+// Only the lower triangle of M is filled, PK_QR_Cholesky() reads only that one.
+void PK_Form_M_Matrix( CPKMatrixD_Eigen_NI & M, const CPKMatrixD_Eigen_NI & Kuu, const CPKMatrixD_Eigen_NI & Kuf, const CPKVectorD_Eigen_NI & noise_vector, const CPKMatrixD_Eigen_NI & L ) {
+
+	PK_MEMLOG_FREE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
+
+	*(Eigen::MatrixXd*)M.m_pMatrix = Eigen::MatrixXd::Zero( Kuu.GetCols(), Kuu.GetCols() );
+	// Lower block of A: L^T, contributing L * L^T.
+	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)L.m_pMatrix );
+	// Upper block of A: D^1/2 Kuf^T, contributing Kuf * D * Kuf^T.
+	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt().asDiagonal() );
+
+	PK_MEMLOG_ALLOCATE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
+}
+
+
+
+// One-pass CholeskyQR. Drop-in replacement for PK_QR_Stuff(), with M = A^T A in place
+// of A, and b = A^T b in place of b.
+//
+// Since M = L * L^T, the factor R = L^T is exactly the upper triangular factor that
+// PK_QR_Stuff() obtains from the QR of A ( R^T R = A^T A = M ). Both outputs therefore
+// mean the same thing as in the Householder path, and the caller's post-processing is
+// unchanged.
+//
+// The price of not touching the tall matrix is that M is formed explicitly, so
+// cond( M ) = cond( A )^2. The Cholesky fails once that becomes too large, which is
+// what the return value reports, the caller should then fall back to PK_QR_Stuff().
+bool PK_QR_Cholesky( const CPKMatrixD_Eigen_NI & M, const CPKVectorD_Eigen_NI & b, CPKVectorD_Eigen_NI & Q_b, const CPKMatrixD_Eigen_NI & Kuu_eye,
+		CPKMatrixD_Eigen_NI & R_inv, bool silent ) {
 
 	PK_TIMER_START_4( LINALG_QR );
 
-	Eigen::HouseholderQR<Eigen::MatrixXd> myqr(
-		*(Eigen::MatrixXd*)Kuu.m_pMatrix +
-		(*(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)Kuf.m_pMatrix)->transpose())
-	);
+	const Eigen::LLT<Eigen::MatrixXd, Eigen::Lower> llt( *(Eigen::MatrixXd*)M.m_pMatrix );
+
+	if (llt.info() != Eigen::Success) {
+		PK_TIMER_STOP_4( LINALG_QR );
+		return false;
+	}
+
+	const Eigen::MatrixXd L = llt.matrixL();   // M = L * L^T, so R = L^T
 
 	if (!silent) {
 		// Determine absolute value of determinant to check for singularity...
-		const Eigen::VectorXd tv = myqr.matrixQR().diagonal();
+		// diag( R ) == diag( L^T ) == diag( L ), so this is the same quantity that PK_QR_Stuff() reports.
+		// log₁₀ |det R| = log₁₀ |Πᵢ Rᵢᵢ| = log₁₀ Πᵢ|Rᵢᵢ| = Σᵢ log₁₀|Rᵢᵢ|
 		double logdet = 0.0;
-		for (int z=0;z<tv.rows();z++)
-			logdet += log10( fabs( tv( z ) ) );
+		for (int z=0;z<L.rows();z++)
+			logdet += log10( fabs( L( z, z ) ) );
+		const double logdet_mean = (L.rows() > 0) ? (logdet / L.rows()) : 0.0;
 		//pkprintf( "@ LogDet %f\n", logdet );
-		if ((logdet < -8.0) || !CheckFinite( logdet ))
-			pkprintf( PK_COL_PINK, "PK_QR_Stuff2(): Warning: Determinant of QR input matrix is very small (log10( |det| ) = %f), maybe the matrix is singular.\n", logdet );
+		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
+			pkprintf( PK_COL_PINK, "PK_QR_Cholesky(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n", logdet_mean );
 	}
 
-	const Eigen::MatrixXd myR_inv = myqr.matrixQR().triangularView<Eigen::Upper>().solve( Eigen::MatrixXd::Identity( Kuu.GetRows(), Kuu.GetCols() ) );
+	// The leading entries of Q^T b are R^-T * (A^T b), and "b" already is A^T b here.
+	*(Eigen::VectorXd*)Q_b.m_pVector = L.triangularView<Eigen::Lower>().solve( *(Eigen::VectorXd*)b.m_pVector );
 
-	//CPKMatrixD_Eigen_NI tmp;
-	//*(Eigen::MatrixXd*)tmp.m_pMatrix = myR_inv;
-	//tmp.Print( 12, 12 );
-
-	// Scale the vector y component-wise with the noise
-	Eigen::VectorXd y2 = ((Eigen::VectorXd*)y.m_pVector)->cwiseProduct( *(Eigen::VectorXd*)noise_vector.m_pVector );
-
-	PK_MEMLOG_FREE_VAR( alpha.m_iMemLogID, ((Eigen::VectorXd*)alpha.m_pVector)->rows()*sizeof(double) );
-	PK_MEMLOG_FREE_VAR( sigma.m_iMemLogID, ((Eigen::MatrixXd*)sigma.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sigma.m_pMatrix)->cols()*sizeof(double) );
-	PK_MEMLOG_FREE_VAR( r_inv_diag.m_iMemLogID, ((Eigen::VectorXd*)r_inv_diag.m_pVector)->rows()*sizeof(double) );
-
-	*(Eigen::VectorXd*)alpha.m_pVector = myR_inv * myqr.householderQ().transpose() * (*(Eigen::MatrixXd*)Kuf.m_pMatrix * y2);
-
-	*(Eigen::MatrixXd*)sigma.m_pMatrix = myR_inv * myR_inv.transpose();
-
-	*(Eigen::VectorXd*)r_inv_diag.m_pVector = myR_inv.diagonal();
-
-	PK_MEMLOG_ALLOCATE_VAR( alpha.m_iMemLogID, ((Eigen::VectorXd*)alpha.m_pVector)->rows()*sizeof(double) );
-	PK_MEMLOG_ALLOCATE_VAR( sigma.m_iMemLogID, ((Eigen::MatrixXd*)sigma.m_pMatrix)->rows() * ((Eigen::MatrixXd*)sigma.m_pMatrix)->cols()*sizeof(double) );
-	PK_MEMLOG_ALLOCATE_VAR( r_inv_diag.m_iMemLogID, ((Eigen::VectorXd*)r_inv_diag.m_pVector)->rows()*sizeof(double) );
+	PK_MEMLOG_FREE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
+	*(Eigen::MatrixXd*)R_inv.m_pMatrix = L.transpose().triangularView<Eigen::Upper>().solve( *(Eigen::MatrixXd*)Kuu_eye.m_pMatrix );
+	PK_MEMLOG_ALLOCATE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
 
 	PK_TIMER_STOP_4( LINALG_QR );
+
+	return true;
 }
 
 
@@ -1822,7 +1841,7 @@ std::vector<int> PK_SeqDiagInverseDiscard( const CPKMatrixD_Eigen_NI & M, double
 	Eigen::MatrixXd W = invert( active, shift ); // full inverse of current A formed by active ids
 	Eigen::MatrixXd U( n, k_total );  // factored downdates (accumulated corrections), U.col(i) = w_i/sqrt(w_i(e_i))
 	Eigen::VectorXd s = W.diagonal(); // running scores
-	std::vector<char> alive( n, 1 );  // per-envs flags (in the local index space of W)
+	std::vector<char> alive( n, 1 );  // per-env flags (in the local index space of W)
 
 	std::vector<int> id_discard;
 	id_discard.reserve( k_total );

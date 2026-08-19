@@ -6,6 +6,7 @@
 #include "structure.h"
 #include <vector>
 #include "../pk_linalg.h"
+#include "../pk_random.h"
 
 
 
@@ -62,6 +63,11 @@ public:
 	std::vector<unsigned int> m_iaEnvsAdded;
 
 	double m_fEnergyUnitFactor;
+
+	// RNG used by add_random_environments(). Left unseeded it falls back to the fixed
+	// mt19937 default seed, so the selection is reproducible across runs; call
+	// m_oRandom.srand( seed ) to draw a different stream
+	CPKRandom m_oRandom;
 
 
 	// Constructors.
@@ -122,7 +128,7 @@ public:
 
 	void update_matrices_QR( bool silent=true );
 
-	void update_matrices_QR2( bool silent=true );
+	void update_matrices_QR_Cholesky( bool silent=true );
 
 	void predict_mean( Structure & structure );
 

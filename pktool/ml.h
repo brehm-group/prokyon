@@ -216,7 +216,7 @@ public:
 
 	void Initialize();
 
-	void AddTrainingStructure( CSnapshot *snap, const int nenvs=0, const std::vector<double> & threshold=std::vector<double>(), const int n_high_err=0, const double err_threshold=10.0 );
+	void AddTrainingStructure( CSnapshot *snap, const int nenvs=0, const std::vector<double> & threshold=std::vector<double>(), const int n_high_err=0, const double err_threshold=20.0 );
 
 	void PrepareStructure( CSnapshot *snap );
 
@@ -263,6 +263,7 @@ public:
 	std::vector<CSnapshot*> m_oaTrainingStructures;
 
 	bool m_bArchiveStarted;
+	bool m_bRestartStarted;
 
 	double m_fNoiseEnergy;
 	double m_fNoiseForce;

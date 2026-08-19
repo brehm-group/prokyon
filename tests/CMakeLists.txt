@@ -35,6 +35,8 @@ add_executable(pktests
 	flare/test_kern_ndp_icm.cpp
 	flare/test_kern_se.cpp
 	flare/test_sparse_gp.cpp
+	flare/test_sgp_qr.cpp
+	flare/test_sgp_chol.cpp
 
 	${CMAKE_SOURCE_DIR}/pk_engine.cpp
 	${CMAKE_SOURCE_DIR}/pk_linalg_eigen.cpp

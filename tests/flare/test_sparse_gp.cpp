@@ -1,222 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "test_kernels.h"
-#include "../../flare/descriptors/b1.h"
-#include "../../flare/descriptors/b3.h"
-#include "../../flare/kernels/normalized_dot_product.h"
-#include "../../flare/kernels/norm_dot_icm.h"
-#include "../../flare/sparse_gp.h"
+#include "test_sparse_gp.h"
 
-
-
-class SparseGPTest : public KernelTest {
-protected:
-	double sigma_e, sigma_f, sigma_s;
-	CPKMatrixD icm_coeffs;
-
-	B1* descriptor_2 = nullptr;
-
-	NormalizedDotProduct* kernel_1 = nullptr;
-	NormalizedDotProduct* kernel_2 = nullptr;
-
-	// NormalizedDotProduct_ICM* kernel_1 = nullptr;
-	// NormalizedDotProduct_ICM* kernel_2 = nullptr;
-
-	std::vector<Kernel*> kernels;
-
-	SparseGP* sparse_gp = nullptr;
-
-	void SetUp() override {
-		// Run KernelTest SetUP (Structure -> Descriptor (B2))
-		KernelTest::SetUp();
-
-		// Initialize a second descriptor (B1)
-		int N = 12;
-		std::vector<int> settings = {nos, N};
-		descriptor_2 = new B1(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
-
-		// Initialize a second descriptor (B3)
-		// int N    = 4;
-		// int lmax = 3;
-		// std::vector<int> settings = {nos, N, lmax};
-		// descriptor_2 = new B3(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
-
-		// Re-initialize structures with two descriptors
-		// Structure constructor will automatically compute both descriptors!
-		std::vector<Descriptor*> calcs_2 = {descriptor, descriptor_2};
-		// Positions from the KernelTest Setup
-		struc_1 = Structure(cell, species, struc_1.positions, cutoff, calcs_2);
-		struc_2 = Structure(cell, species, struc_2.positions, cutoff, calcs_2);
-
-		// Setup an ICM coefficients matrix for NDP_ICM kernel
-		int n_types = descriptor->compute_struc(struc_1).n_types;
-		icm_coeffs = CPKMatrixD::Identity(n_types, n_types);
-		// Set the cross-species coefficients
-		for (int i = 0; i < n_types; i++)
-			for (int j = 0; j < n_types; j++)
-				if (i != j)
-					icm_coeffs(i, j) += 0.01;
-
-		// Initialize 2 Kernels (one for each descriptor)
-		double sigma = 1.0, power = 2.0; // kernel hyps
-		kernel_1 = new NormalizedDotProduct(sigma, power);
-		kernel_2 = new NormalizedDotProduct(sigma, power);
-
-		// For using kernels other than (Normalized)DotProduct, comment-out the `PrecomputedKnK` test!
-		// kernel_1 = new NormalizedDotProduct_ICM(sigma, power, icm_coeffs);
-		// kernel_2 = new NormalizedDotProduct_ICM(sigma, power, icm_coeffs);
-
-		kernels = {kernel_1, kernel_2};
-
-		// Baseline noise hyperparameters
-		sigma_e = 0.5;
-		sigma_f = 0.1;
-		sigma_s = 0.3;
-
-		// Initialize GP
-		sparse_gp = new SparseGP(kernels, sigma_e, sigma_f, sigma_s);
-
-		// Attach labels to the structures
-		// - Initialize deterministic random number generator
-		std::mt19937 rng(42);
-		std::uniform_real_distribution<double> dist(-1.0, 1.0);
-
-		// - Helper to generate random force and stress labels
-		auto gen_rand_vec = [&rng, &dist](int size) {
-			CPKVectorD vec = CPKVectorD::Constant(size, 0.0);
-			for (int i = 0; i < size; ++i) {
-				vec(i) = dist(rng);
-			}
-			return vec;
-		};
-
-		// - Labels for Structure 1 from StructureTest:SetUp()
-		struc_1.energy   = energy;
-		struc_1.forces   = forces;
-		struc_1.stresses = stress;
-
-		// - Labels for Structure 2 (randomly shift Structure 1 labels)
-		struc_2.energy   = PK_VecAdd(energy, CPKVectorD::Constant(1, 15.0));
-		struc_2.forces   = PK_VecAdd(forces, gen_rand_vec(struc_1.noa * 3));
-		struc_2.stresses = PK_VecAdd(stress, gen_rand_vec(6));
-
-		// - Random labels for Structure 1
-		// struc_1.energy   = CPKVectorD::Constant(1, -150.0);
-		// struc_1.forces   = gen_rand_vec(struc_1.noa * 3);
-		// struc_1.stresses = PK_VecScale(2.0, gen_rand_vec(6));
-
-		// - Random labels for Structure 2
-		// struc_2.energy   = CPKVectorD::Constant(1, -145.0);
-		// struc_2.forces   = gen_rand_vec(struc_2.noa * 3);
-		// struc_2.stresses = PK_VecScale(2.0, gen_rand_vec(6));
-	}
-
-	void TearDown() override {
-		delete sparse_gp;
-		delete kernel_1;
-		delete kernel_2;
-		delete descriptor_2;
-		KernelTest::TearDown();
-	}
-
-	// Helper Functions -------------------------------------------
-
-	// Sparse envs per-atom-type for one kernel
-	std::vector<int> counts(int k) const {
-		return sparse_gp->sparse_descriptors[k].n_clusters_by_type;
-	}
-
-	// The most populated atom type (ties resolve to the lowest type index)
-	static int argmax_type(const std::vector<int>& c) {
-		int best = 0;
-		for (size_t t = 1; t < c.size(); t++)
-			if (c[t] > c[best])
-				best = (int)t;
-		return best;
-	}
-
-	// The least populated atom type that is actually present
-	static int argmin_present_type(const std::vector<int>& c) {
-		int best = -1;
-		for (size_t t = 0; t < c.size(); t++)
-			if ((c[t] > 0) && ((best < 0) || (c[t] < c[best])))
-				best = (int)t;
-		return best;
-	}
-
-	// Number of present atom types
-	static int count_present_types(const std::vector<int>& c) {
-		int n = 0;
-		for (size_t t = 0; t < c.size(); t++)
-			if (c[t] > 0)
-				n++;
-		return n;
-	}
-
-	// The index of the first atom of the given type, or -1 if the structure has none
-	static int first_atom_of_type(const Structure& s, int type) {
-		for (size_t i = 0; i < s.species.size(); i++)
-			if (s.species[i] == type)
-				return (int)i;
-		return -1;
-	}
-
-	// The indices of all atoms of the given type
-	static std::vector<int> atoms_of_type(const Structure& s, int type) {
-		std::vector<int> atoms;
-		for (size_t i = 0; i < s.species.size(); i++)
-			if (s.species[i] == type)
-				atoms.push_back((int)i);
-		return atoms;
-	}
-
-	// Whether row `ia` of `a` and row `ib` of `b` hold identical entries
-	static bool rows_equal(const CPKMatrixD& a, int ia, const CPKMatrixD& b, int ib) {
-		if (a.GetCols() != b.GetCols())
-			return false;
-		for (int c = 0; c < a.GetCols(); c++)
-			if (a(ia, c) != b(ib, c))
-				return false;
-		return true;
-	}
-
-	// Do the two matrices hold the same rows, ignoring order?
-	static bool same_row_multiset(const CPKMatrixD& a, const CPKMatrixD& b) {
-		if ((a.GetRows() != b.GetRows()) || (a.GetCols() != b.GetCols()))
-			return false;
-		std::vector<bool> taken(b.GetRows(), false);
-		for (int ia = 0; ia < a.GetRows(); ia++) {
-			int match = -1;
-			for (int ib = 0; ib < b.GetRows(); ib++)
-				if (!taken[ib] && rows_equal(a, ia, b, ib)) {
-					match = ib;
-					break;
-				}
-			if (match < 0)
-				return false;
-			taken[match] = true;
-		}
-		return true;
-	}
-
-	// How many rows of `a` are identical to row `ib` of `b`?
-	static int count_rows_equal_to(const CPKMatrixD& a, const CPKMatrixD& b, int ib) {
-		int count = 0;
-		for (int ia = 0; ia < a.GetRows(); ia++)
-			if (rows_equal(a, ia, b, ib))
-				count++;
-		return count;
-	}
-
-	// Does the matrix hold two identical rows?
-	static bool has_duplicate_rows(const CPKMatrixD& a) {
-		for (int i = 0; i < a.GetRows(); i++)
-			for (int j = i + 1; j < a.GetRows(); j++)
-				if (rows_equal(a, i, a, j))
-					return true;
-		return false;
-	}
-};
 
 
 // ------------------------------------------------------------
@@ -270,297 +55,6 @@ TEST_F(SparseGPTest, AddOrderCommutativity) {
 
 	// out_file.close();
 
-}
-
-
-// ------------------------------------------------------------
-// Matrix Dimensionality
-// ------------------------------------------------------------
-// Verifies that matrices stay completely empty until explicitly updated, and
-// that adding selected subsets of environments properly sizes the Kuu and Sigma
-// matrices based on the total number of clusters.
-TEST_F(SparseGPTest, MatUpdateAndDimension) {
-
-	sparse_gp->add_training_structure(struc_1);
-
-	// Before matrix update, global matrices should be uninitialized
-	EXPECT_EQ(sparse_gp->Sigma.GetRows(), 0) << "Uninitialized Sigma matrix is not empty!";
-	EXPECT_EQ(sparse_gp->Kuu_inverse.GetRows(), 0) << "Uninitialized Kuu_inverse matrix is not empty!";
-
-	// Add specified subset of environments
-	std::vector<int> atoms = {0, 2, 4};
-	sparse_gp->add_specific_environments(struc_1, atoms, false); // No CUR
-	sparse_gp->update_matrices_QR();
-
-	// The total number of sparse envs should be the sum of clusters across all kernels
-	int sparse_size = sparse_gp->sparse_descriptors[0].n_clusters +
-					  sparse_gp->sparse_descriptors[1].n_clusters;
-
-	EXPECT_EQ(sparse_gp->Sigma.GetRows(), sparse_size) << "Incorrect Sigma matrix dimensionality!";
-	EXPECT_EQ(sparse_gp->Kuu_inverse.GetRows(), sparse_size) << "Incorrect Kuu_inverse matrix dimensionality!";
-}
-
-
-// ------------------------------------------------------------
-// Positive Variances
-// ------------------------------------------------------------
-// Constructs a GP on Structure 1, and predicts the energy/forces/stress
-// uncertainties on Structure 2. Variances and cluster uncertainties must
-// be strictly positive.
-TEST_F(SparseGPTest, PositiveUncertainties) {
-
-	sparse_gp->add_training_structure(struc_1);
-	sparse_gp->add_all_environments(struc_1, false); // No CUR
-	sparse_gp->update_matrices_QR();
-
-	// Predict variances on Structure 2
-	sparse_gp->predict_SOR(struc_2); // or predict_DTC
-
-	// std::string filename = "test_sgp_positive_var.csv";
-	// std::ofstream out_file(filename, std::ios::app);
-	// out_file << std::fixed << std::setprecision(15);
-	// out_file << "Variance\n";
-
-	// Check that variances on all labels are positive
-	int size = struc_2.variance_efs.GetDim();
-	for (int i = 0; i < size; i++) {
-		EXPECT_GE(struc_2.variance_efs(i), 0.0) << "Negative variance at index " << i;
-		// out_file << struc_2.variance_efs(i) << "\n";
-	}
-
-	// out_file << "Variance\n";
-
-	// Compute cluster uncertainties
-	std::vector<CPKVectorD> cluster_variances = sparse_gp->compute_cluster_uncertainties(struc_2);
-
-	for (int i = 0; i < (int)cluster_variances.size(); i++) {
-		for (int j = 0; j < cluster_variances[i].GetDim(); j++) {
-			EXPECT_GE(cluster_variances[i](j), 0.0)
-				<< "Negative cluster variance at (" << i << "," << j << ")";
-			// out_file << cluster_variances[i](j) << "\n";
-		}
-	}
-
-	// out_file.close();
-}
-
-
-// ------------------------------------------------------------
-// Uncertainty Sorting
-// ------------------------------------------------------------
-// Verifies that the index sorting function produces a strictly monotonically
-// decreasing list of uncertainties.
-TEST_F(SparseGPTest, SortClustersByUncertainty) {
-
-	sparse_gp->add_training_structure(struc_1);
-	sparse_gp->add_all_environments(struc_1, false); // No CUR
-	sparse_gp->update_matrices_QR();
-
-	// Calculate and sort uncertainties for Structure 2
-	std::vector<CPKVectorD> variances;
-	std::vector<std::vector<int>> sorted_indices = sparse_gp->sort_clusters_by_uncertainty(struc_2, variances);
-
-	// Ensure we got a sorting array for each kernel
-	ASSERT_EQ(sorted_indices.size(), kernels.size());
-	ASSERT_EQ(variances.size(),      kernels.size());
-
-	// std::string filename = "test_sgp_sort_uncertain.csv";
-	// std::ofstream out_file(filename, std::ios::app);
-	// out_file << std::fixed << std::setprecision(15);
-	// out_file << "Variance, Variance\n";
-
-	// Validate the sorting for each kernel
-	for (size_t k = 0; k < kernels.size(); k++) {
-		int n_clusters = sorted_indices[k].size();
-		ASSERT_EQ(n_clusters, variances[k].GetDim());
-
-		for (int i = 0; i < n_clusters - 1; i++) {
-			int curr_idx = sorted_indices[k][i];
-			int next_idx = sorted_indices[k][i+1];
-
-			EXPECT_GE(variances[k](curr_idx), 0.0);
-
-			// Assert monotonically decreasing variances
-			EXPECT_GE(variances[k](curr_idx), variances[k](next_idx))
-				<< "Sorting failed for kernel " << k << " at rank " << i;
-			// out_file << variances[k](curr_idx) << ", " << variances[k](next_idx) << "\n";
-		}
-	}
-
-	// out_file.close();
-}
-
-
-// ------------------------------------------------------------
-// Set Hyperparameters
-// ------------------------------------------------------------
-TEST_F(SparseGPTest, SetHyperparameters) {
-
-	// GP1
-	sparse_gp->add_training_structure(struc_1);
-	sparse_gp->add_all_environments(struc_1, false); // No CUR
-	sparse_gp->update_matrices_QR();
-	sparse_gp->compute_likelihood_stable();
-
-	double likelihood_1 = sparse_gp->log_marginal_likelihood;
-
-	// Initialize a second GP with different noise hyperparameters
-	SparseGP sparse_gp_2(kernels, sigma_e + 0.5, sigma_f + 0.5, sigma_s + 0.5);
-
-	sparse_gp_2.add_training_structure(struc_1);
-	sparse_gp_2.add_all_environments(struc_1, false); // No CUR
-	sparse_gp_2.update_matrices_QR();
-	sparse_gp_2.compute_likelihood_stable();
-
-	double likelihood_2 = sparse_gp_2.log_marginal_likelihood;
-
-	// std::string filename = "test_sgp_set_hyps.csv";
-	// std::ofstream out_file(filename, std::ios::app);
-	// out_file << std::fixed << std::setprecision(15);
-	// out_file << "likelihood_1, likelihood_2\n";
-
-	EXPECT_NE(likelihood_1, likelihood_2);
-	// out_file << likelihood_1 << ", " << likelihood_2 << "\n";
-
-	// Set GP2 hyperparameters equal to GP1
-	std::vector<double> gp1_hyps = sparse_gp->hyperparameters;
-	sparse_gp_2.set_hyperparameters(gp1_hyps);
-
-	sparse_gp_2.update_matrices_QR();
-	sparse_gp_2.compute_likelihood_stable();
-
-	double likelihood_new = sparse_gp_2.log_marginal_likelihood;
-
-	double tolerance = 1e-10;
-
-	EXPECT_NEAR(likelihood_1, likelihood_new, tolerance);
-	// out_file << likelihood_1 << ", " << likelihood_new << "\n";
-
-	// out_file.close();
-}
-
-
-// ------------------------------------------------------------
-// Likelihood Gradient Stable
-// ------------------------------------------------------------
-// Central Finite Difference check on the log-marginal-likelihood gradient.
-TEST_F(SparseGPTest, LikelihoodGradientStable) {
-
-	sparse_gp->add_training_structure(struc_1);
-	sparse_gp->add_all_environments(struc_1, false); // No CUR
-
-	std::vector<int> atoms = {0, 3, 4};
-	sparse_gp->add_training_structure(struc_2);
-	sparse_gp->add_specific_environments(struc_2, atoms, false); // No CUR
-
-	sparse_gp->update_matrices_QR();
-
-	// Compute analytical gradient
-	sparse_gp->compute_likelihood_gradient_stable(false); // No precomputed KnK
-	CPKVectorD anal_grad = sparse_gp->likelihood_gradient;
-
-	// Setup Finite Difference
-	std::vector<double> base_hyps = sparse_gp->hyperparameters;
-
-	ASSERT_EQ(anal_grad.GetDim(), base_hyps.size())
-		<< "Gradient dimension mismatch!";
-
-	double delta         = 1e-4;
-	double abs_tolerance = 1e-5;
-	double rel_tolerance = 1e-3;
-
-	// std::string filename = "test_sgp_likelihood_grad.csv";
-	// std::ofstream out_file(filename, std::ios::app);
-	// out_file << std::fixed << std::setprecision(15);
-	// out_file << "Analytical, Numerical, Difference\n";
-
-	// Loop over every hyperparameter (Kernels + Noises)
-	for (size_t i = 0; i < base_hyps.size(); i++) {
-
-		// Forward step
-		std::vector<double> hyps_frwd = base_hyps;
-		hyps_frwd[i] += delta;
-		sparse_gp->set_hyperparameters(hyps_frwd);
-		sparse_gp->update_matrices_QR();
-		sparse_gp->compute_likelihood_stable();
-		double likelihood_frwd = sparse_gp->log_marginal_likelihood;
-
-		// Backward step
-		std::vector<double> hyps_bkwd = base_hyps;
-		hyps_bkwd[i] -= delta;
-		sparse_gp->set_hyperparameters(hyps_bkwd);
-		sparse_gp->update_matrices_QR();
-		sparse_gp->compute_likelihood_stable();
-		double likelihood_bkwd = sparse_gp->log_marginal_likelihood;
-
-		// Central Finite Difference
-		double num_grad = (likelihood_frwd - likelihood_bkwd) / (2.0 * delta);
-
-		// Compute a dynamic tolerance (some gradient values are very large!)
-		double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_grad(i));
-
-		// Compare analytical and numerical gradients
-		EXPECT_NEAR(anal_grad(i), num_grad, tolerance)
-			<< "Gradient mismatch on hyperparameter index " << i;
-		// out_file << anal_grad(i) << ", " << num_grad <<  ", " << std::abs(anal_grad(i) - num_grad) << "\n";
-	}
-
-	// out_file.close();
-}
-
-
-// ------------------------------------------------------------
-// Precomputed KnK
-// ------------------------------------------------------------
-// Verifies that the `precomputed_KnK` optimization yields the exact same
-// log-marginal-likelihood and gradients as the standard path.
-// NOTE: This test only works with the DotProduct and NormalizedDotProduct kernels.
-TEST_F(SparseGPTest, PrecomputedKnK) {
-
-	sparse_gp->add_training_structure(struc_1);
-	sparse_gp->add_all_environments(struc_1, false); // No CUR
-
-	std::vector<int> atoms = {0, 3, 4};
-	sparse_gp->add_training_structure(struc_2);
-	sparse_gp->add_specific_environments(struc_2, atoms, false); // No CUR
-
-	sparse_gp->update_matrices_QR();
-
-	// Precompute the KnK matrices
-	sparse_gp->precompute_KnK();
-
-	// Standard path (precomputed_KnK = false)
-	sparse_gp->compute_likelihood_gradient_stable(false);
-	double likelihood_standard = sparse_gp->log_marginal_likelihood;
-	CPKVectorD grad_standard = sparse_gp->likelihood_gradient;
-
-	// Precomputed path (precomputed_KnK = true)
-	sparse_gp->compute_likelihood_gradient_stable(true);
-	double likelihood_precomputed = sparse_gp->log_marginal_likelihood;
-	CPKVectorD grad_precomputed = sparse_gp->likelihood_gradient;
-
-	double tolerance = 1e-5;
-
-	// std::string filename = "test_sgp_precompute_knk.csv";
-	// std::ofstream out_file(filename, std::ios::app);
-	// out_file << std::fixed << std::setprecision(15);
-	// out_file << "Standard, Precomputed, Difference\n";
-
-	// Assert Log Marginal Likelihoods match
-	EXPECT_NEAR(likelihood_standard, likelihood_precomputed, tolerance)
-		<< "Log Marginal Likelihood mismatch between standard and precomputed paths!";
-	// out_file << likelihood_standard << ", " << likelihood_precomputed <<  ", " << std::abs(likelihood_standard - likelihood_precomputed) << "\n";
-
-	// Assert Gradients match
-	ASSERT_EQ(grad_standard.GetDim(), grad_precomputed.GetDim())
-		<< "Gradient dimensions do not match!";
-
-	for (int i = 0; i < grad_standard.GetDim(); i++) {
-		EXPECT_NEAR(grad_standard(i), grad_precomputed(i), tolerance)
-			<< "Gradient mismatch at index " << i;
-		// out_file << grad_standard(i) << ", " << grad_precomputed(i) <<  ", " << std::abs(grad_standard(i) - grad_precomputed(i)) << "\n";
-	}
-	// out_file.close();
 }
 
 
@@ -812,8 +306,9 @@ TEST_F(SparseGPTest, AddUncertainEnvsThreshold) {
 // ------------------------------------------------------------
 // Intentionally forces the specific addition of the MOST uncertain atom.
 // Verifies that the function recognizes the overlap, skips adding it a
-// second time, and successfully pulls the next most uncertain atom to
-// fulfill the max uncertain limit.
+// second time, and successfully pulls the next most uncertain atoms to
+// fulfill the max uncertain limit. The skipped overlap must NOT consume
+// the n_added budget, so the full quota of uncertain envs is still added.
 TEST_F(SparseGPTest, AddMixEnvsOverlap) {
 
 	// Build the GP using the first structure and all its atoms/envs
@@ -849,9 +344,11 @@ TEST_F(SparseGPTest, AddMixEnvsOverlap) {
 	// Add mixed two most uncertain and the given atom (with overlap) from the second structure
 	sparse_gp->add_mix_environments(struc_2, n_added, thresholds, atoms, false); // No CUR
 
-	// Expecting exactly 2 new envs for first kernel:
-	// (1 given [atom_idx]) + (1 uncertain [second_candidate])
-	EXPECT_EQ(sparse_gp->sparse_descriptors[0].n_clusters, struc_1.noa + 2) << "Overlap logic failed!";
+	// Expecting exactly 3 new envs for first kernel:
+	// (1 given [atom_idx]) + (2 uncertain [second and third candidates]).
+	// The top candidate overlaps the given list and is skipped, but it does not
+	// count against n_added, so both remaining slots are still filled
+	EXPECT_EQ(sparse_gp->sparse_descriptors[0].n_clusters, struc_1.noa + 3) << "Overlap logic failed!";
 
 	// Verify the overlap was handled correctly and the quota was refilled
 	const std::vector<int>& frame0 = sparse_gp->sparse_indices[0].back();
@@ -866,6 +363,7 @@ TEST_F(SparseGPTest, AddMixEnvsOverlap) {
 		<< "Kernel-0 bit not set for the specified atom!";
 
 	// The function should have pulled the NEXT uncertain candidate to fill the quota
+	// (the third candidate fills the slot freed by the skipped overlap)
 	const int second_cluster = sorted_indices[0][1];
 	int second_atom = -1;
 	for (int t = 0; t < struc_2.descriptors[0].n_types; t++) {
@@ -885,7 +383,7 @@ TEST_F(SparseGPTest, AddMixEnvsOverlap) {
 	// its overlap depends on kernel 1's own uncertainty ranking, which differs.
 
 	// Verify Kuu and Kuf dimensions
-	int sparse_count = struc_1.noa + 2 + 1; // At least one added cluster for kernel 1
+	int sparse_count = struc_1.noa + 3 + 1; // At least one added cluster for kernel 1
 	int labels_count = 1 + (struc_1.noa * 3) + 6; // Per structure
 
 	EXPECT_GE(sparse_gp->Kuu.GetRows(), sparse_count);
@@ -1999,6 +1497,105 @@ TEST_F(SparseGPTest, RemoveSparseEnvsMultiFrameIndices) {
 	EXPECT_EQ(total_indices, sd.n_clusters);
 
 	// Kuu/Kuf shrink with the counts; the label columns (both frames) are untouched
+	EXPECT_EQ(sparse_gp->Kuu_kernels[k].GetRows(), sd.n_clusters);
+	EXPECT_EQ(sparse_gp->Kuu_kernels[k].GetCols(), sd.n_clusters);
+	EXPECT_EQ(sparse_gp->Kuf_kernels[k].GetRows(), sd.n_clusters);
+	EXPECT_EQ(sparse_gp->Kuf_kernels[k].GetCols(), sparse_gp->n_labels);
+}
+
+
+// ------------------------------------------------------------
+// Remove Sparse Environments (Several Envs of One Type in One Frame)
+// ------------------------------------------------------------
+// Discarding more than one environment of the same type from the same frame is
+// the case the per-type location map and the deferred compaction have to get
+// right: every marked entry must leave the frame, no marker may survive, and the
+// surviving atoms must be exactly the complement, in their original order.
+TEST_F(SparseGPTest, RemoveSparseEnvsSameFrameSameType) {
+
+	const int k = 0; // Kernel ID
+
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_all_environments(struc_1, false); // frame 0
+	sparse_gp->add_training_structure(struc_2);
+	sparse_gp->add_all_environments(struc_2, false); // frame 1
+
+	ClusterDescriptor& sd = sparse_gp->sparse_descriptors[k];
+	ASSERT_EQ((int)sparse_gp->sparse_indices[k].size(), 2);
+
+	// The most populated type. add_all_environments() appends per type, so within that
+	// type's block frame 0's envs come before frame 1's
+	int t1 = 0;
+	for (int i = 1; i < sd.n_types; i++)
+		if (sd.n_clusters_by_type[i] > sd.n_clusters_by_type[t1])
+			t1 = i;
+
+	int n_frame0_t1 = 0;
+	for (size_t i = 0; i < sparse_gp->sparse_indices[k][0].size(); i++)
+		if (struc_1.species[sparse_gp->sparse_indices[k][0][i]] == t1)
+			n_frame0_t1++;
+	ASSERT_GE(n_frame0_t1, 2) << "Need at least two envs of one type in one frame";
+
+	// A second populated type, so the removal spans more than one type block
+	int t2 = -1;
+	for (int i = 0; i < sd.n_types; i++)
+		if ((i != t1) && (sd.n_clusters_by_type[i] > 0)) {
+			t2 = i;
+			break;
+		}
+	ASSERT_GE(t2, 0);
+
+	// Several frame-0 envs of t1, plus the first frame-0 env of t2
+	const int n_same = (n_frame0_t1 < 3) ? n_frame0_t1 : 3;
+
+	std::vector<int> id_discard;
+	for (int i = 0; i < n_same; i++)
+		id_discard.push_back(sd.cumulative_type_count[t1] + i);
+	id_discard.push_back(sd.cumulative_type_count[t2]);
+	std::sort(id_discard.begin(), id_discard.end()); // remove_sparse_envs wants them ascending
+
+	const int n_removed  = (int)id_discard.size();
+	const int old_frame0 = (int)sparse_gp->sparse_indices[k][0].size();
+	const int old_frame1 = (int)sparse_gp->sparse_indices[k][1].size();
+
+	// Snapshot frame 0 to derive the expected survivors
+	const std::vector<int> old_indices_0 = sparse_gp->sparse_indices[k][0];
+
+	// Remove the sparse envs
+	sparse_gp->remove_sparse_envs(id_discard, k);
+
+	// Only frame 0 shrinks, by exactly the number discarded
+	EXPECT_EQ((int)sparse_gp->sparse_indices[k][0].size(), old_frame0 - n_removed);
+	EXPECT_EQ((int)sparse_gp->sparse_indices[k][1].size(), old_frame1);
+
+	// No compaction marker may survive, in any frame
+	for (size_t f = 0; f < sparse_gp->sparse_indices[k].size(); f++)
+		for (size_t i = 0; i < sparse_gp->sparse_indices[k][f].size(); i++)
+			EXPECT_GE(sparse_gp->sparse_indices[k][f][i], 0)
+				<< "A compaction marker survived in frame " << f;
+
+	// The survivors are the original frame-0 list minus the first n_same envs of type t1
+	// and the first env of type t2, with the relative order preserved
+	std::vector<int> expected;
+	int seen_t1 = 0, seen_t2 = 0;
+	for (size_t i = 0; i < old_indices_0.size(); i++) {
+		const int sp = struc_1.species[old_indices_0[i]];
+		if ((sp == t1) && (seen_t1 < n_same)) { seen_t1++; continue; }
+		if ((sp == t2) && (seen_t2 < 1))      { seen_t2++; continue; }
+		expected.push_back(old_indices_0[i]);
+	}
+	EXPECT_EQ(sparse_gp->sparse_indices[k][0], expected) << "The wrong frame-0 envs were removed!";
+
+	// Total indices stay consistent with the cluster count
+	int total_indices = 0;
+	for (size_t i = 0; i < sparse_gp->sparse_indices[k].size(); i++)
+		total_indices += (int)sparse_gp->sparse_indices[k][i].size();
+	EXPECT_EQ(total_indices, sd.n_clusters);
+
+	// Discarding an earlier frame's env must request a new restart
+	EXPECT_TRUE(sparse_gp->new_restart);
+
+	// Kuu/Kuf shrink with the counts
 	EXPECT_EQ(sparse_gp->Kuu_kernels[k].GetRows(), sd.n_clusters);
 	EXPECT_EQ(sparse_gp->Kuu_kernels[k].GetCols(), sd.n_clusters);
 	EXPECT_EQ(sparse_gp->Kuf_kernels[k].GetRows(), sd.n_clusters);

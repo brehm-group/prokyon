@@ -128,7 +128,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -restart <string>       Reads the specified restart file of reference structures and environments\n" );
 	pkprintf( "  -noise_e <real>         Specify the energy noise in kJ mol^-1 atom^-1 (default: 0.5)\n" );
 	pkprintf( "  -noise_f <real>         Specify the force noise in kJ mol^-1 Angstrom^-1 (default: 0.5)\n" );
-	pkprintf( "  -newqr <integer>        Use new QR decomposition approach (1 or 0, default: 0 = no)\n" );
+	pkprintf( "  -newqr <integer>        Use Cholesky QR decomposition approach (1 or 0, default: 0 = no)\n" );
 #if defined(PK_USE_OMP) && defined(_OPENMP)
 	pkprintf( "  -threads <integer>      Sets the number of OpenMP threads to use, overrides OMP_NUM_THREAD\n" );
 #endif
@@ -165,7 +165,7 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -thresh_dft <real>      Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)\n" );
 	pkprintf( "  -thresh_env <real>      Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)\n" );
 	pkprintf( "  -n_high_err <integer>   Number of atomic environments with highest force error to be added to the sparse set (default: 0)\n" );
-	pkprintf( "  -err_thresh <real>      Error threshold for selecting high-error atomic environments in kJ mol^-1 Angstrom^-1 (default: 10.0)\n" );
+	pkprintf( "  -err_thresh <real>      Error threshold for selecting high-error atomic environments in kJ mol^-1 Angstrom^-1 (default: 20.0)\n" );
 
 	pkprintf( "\n" );
 
@@ -205,7 +205,7 @@ int main( int argc, char *argv[] ) {
 	bool newqr = false;
 	double thresh_dft = 0.01, thresh_env = 0.002;
 	int n_high_err = 0;
-	double err_thresh = 10.0;
+	double err_thresh = 20.0;
 	int cur_method = 1;
 	int cur_seq_scores = 1;
 	int cur_buffer = 400;
@@ -896,9 +896,9 @@ int main( int argc, char *argv[] ) {
 
 	pkprintf( "  QR decomp. approach:    " );
 	if (newqr)
-		pkprintf( PK_COL_GREEN, "NEW" );
+		pkprintf( "Cholesky" );
 	else
-		pkprintf( PK_COL_RED, "OLD" );
+		pkprintf( "Householder" );
 	pkprintf( "\n" );
 
 	pkprintf( "  Robert's optimizations: " );

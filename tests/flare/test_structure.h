@@ -48,7 +48,8 @@ protected:
 
 		cutoff = 2.5;
 
-		// Atom positions (CH3OH)
+		// ---- CH3OH -----------------------------------------------
+		// Atom positions
 		positions.push_back(CPKVector3(1.5, 2.5, 2.5));
 		positions.push_back(CPKVector3(2.7, 2.5, 2.5));
 		positions.push_back(CPKVector3(1.5, 4.0, 2.5));
@@ -56,10 +57,10 @@ protected:
 		positions.push_back(CPKVector3(5.4, 1.0, 2.5));
 		positions.push_back(CPKVector3(6.0, 0.5, 1.5));
 
-		// Total energy (CH3OH)
+		// Total energy
 		energy = CPKVectorD::Constant(1, -648.6);
 
-		// Atomic forces (CH3OH)
+		// Atomic forces
 		forces = CPKVectorD(species.size() * 3);
 		std::vector<double> f = {
 			-2.531001, -1.780552, -1.484800,
@@ -72,7 +73,7 @@ protected:
 		for (size_t i = 0; i < species.size() * 3; i++)
 			forces(i) = f[i];
 
-		// Stress tensor (CH3OH)
+		// Stress tensor
 		stress = CPKVectorD(6);
 		std::vector<double> s = {
 			-0.06319821, -0.03438321,  0.01854060,
@@ -80,9 +81,9 @@ protected:
 		};
 		for (size_t i = 0; i < 6; i++)
 			stress(i) = s[i];
-
 /*
-		// Atom positions (4 x H2O)
+		// ---- 4 x H2O ---------------------------------------------
+		// Atom positions
 		positions.push_back(CPKVector3( 2.092034, 3.308193, 1.477771 ));
 		positions.push_back(CPKVector3( 1.945145, 4.136920, 0.769740 ));
 		positions.push_back(CPKVector3( 1.340079, 3.731337, 2.160651 ));
@@ -96,10 +97,10 @@ protected:
 		positions.push_back(CPKVector3( 5.028476, 0.726505, 2.029443 ));
 		positions.push_back(CPKVector3( 4.432453, 1.390832, 0.737676 ));
 
-		// Total energy (4 x H2O)
+		// Total energy
 		energy = CPKVectorD::Constant(1, -1867.5);
 
-		// Atomic forces (4 x H2O)
+		// Atomic forces
 		forces = CPKVectorD(species.size() * 3);
 		std::vector<double> f = {
 			 0.850038, -3.390768,  2.519991,
@@ -118,7 +119,7 @@ protected:
 		for (size_t i = 0; i < species.size() * 3; i++)
 			forces(i) = f[i];
 
-		// Stress tensor (4 x H2O)
+		// Stress tensor
 		stress = CPKVectorD(6);
 		std::vector<double> s = {
 			-0.06177408,  0.04428150,  0.00709666,

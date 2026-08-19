@@ -98,9 +98,8 @@
 #define PK_TIMER_FLARE_add_random_envs            65
 #define PK_TIMER_FLARE_add_mix_envs               66
 #define PK_TIMER_FLARE_update_matrices_QR         67
-#define PK_TIMER_FLARE_update_matrices_QR2        68
-#define PK_TIMER_FLARE_STRUCT_constructor         69
-#define PK_TIMER_FLARE_CUR_K                      70
+#define PK_TIMER_FLARE_STRUCT_constructor         68
+#define PK_TIMER_FLARE_CUR_K                      69
 
 #define PK_TIMER_FLARE_KERNEL_NDP_envs_envs       80
 #define PK_TIMER_FLARE_KERNEL_NDP_envs_struc      81

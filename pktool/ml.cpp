@@ -146,7 +146,14 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force, bool restart ) {
 					}
 				} else {
 					nc = z2;
-					if ((nc != 4) && (nc != 7) && ((nc != 8) || !restart)) {
+					// A restart file has to carry the 8th column, which holds the m_iaEnvsAdded bitmask.
+					if (restart) {
+						if (nc != 8) {
+							pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: A restart file needs 8 columns, but %d were found.\n\n", nc );
+							PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+							return false;
+						}
+					} else if ((nc != 4) && (nc != 7)) {
 						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n", nc );
 						PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
 						return false;
@@ -1005,6 +1012,7 @@ void CMLModel::Initialize() {
 	m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
 
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
+	m_bRestartStarted = false; // prokyon.restart is started on the first write
 }
 
 
@@ -1039,7 +1047,10 @@ void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_re
 	FILE *a;
 	int z;
 
-	if (new_restart) {
+	// On the first write of a _fresh_ run, back up any existing prokyon.restart and
+	// start a clean one. So this does not append to a file from a previous run.
+	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
+	if (new_restart || !m_bRestartStarted) {
 
 		if ((a = fopen( "prokyon.restart", "rb" )) != NULL) {
 			FILE *backup = fopen( "prokyon-bkup-1.restart", "wb" );
@@ -1052,17 +1063,17 @@ void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_re
 		a = fopen( "prokyon.restart", "wb" );
 		if (a == NULL) {
 			pkprintf_err( "Unable to create restart file!\n" );
-			fclose( a );
 			PKABORT;
 		}
-		} else {
-			a = fopen( "prokyon.restart", "a+b" );
-			if (a == NULL) {
-				pkprintf_err( "Unable to write to restart file!\n" );
-				fclose( a );
-				PKABORT;
+	} else {
+		a = fopen( "prokyon.restart", "a+b" );
+		if (a == NULL) {
+			pkprintf_err( "Unable to write to restart file!\n" );
+			PKABORT;
 		}
 	}
+
+	m_bRestartStarted = true;
 
 
 
@@ -1113,9 +1124,9 @@ void CMLModel::WriteStructureToArchive( const CSnapshot *snap ) {
 	FILE *a;
 	int z;
 
-	// On the first write of a fresh run, back up any existing structures.xyz and
+	// On the first write of a _fresh_ run, back up any existing structures.xyz and
 	// start a clean one. So this does not append to a file from a previous run.
-	// A restart pre-sets a flag, so a continued run keeps appending to the existing file
+	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
 	if (!m_bArchiveStarted) {
 		if ((a = fopen( "structures.xyz", "rb" )) != NULL) {
 			FILE *backup = fopen( "structures-bkup-1.xyz", "wb" );
@@ -1596,9 +1607,9 @@ void CMLModel::UpdateModel() {
 	PK_TIMER_START_1( FLARE_ML_UpdateModel );
 
 	if (m_bNewQR)
-		m_pSGPModel->update_matrices_QR2();
+		m_pSGPModel->update_matrices_QR_Cholesky( false /* silent */ );
 	else
-		m_pSGPModel->update_matrices_QR();
+		m_pSGPModel->update_matrices_QR( false /* silent */ );
 
 	PK_TIMER_STOP_1( FLARE_ML_UpdateModel );
 }
@@ -1772,7 +1783,7 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 //		else
 //			last = false;*/
 //
-//		pkprintf( "      %5d", z+1 ); 
+//		pkprintf( "      %5d", z+1 );
 //
 //		snap = snaparr[ z ];
 //
@@ -1854,7 +1865,7 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 //	t1 = PKGetTime();
 //
 //	if (m_bNewQR)
-//		m_pSGPModel->update_matrices_QR2();
+//		m_pSGPModel->update_matrices_QR_Cholesky();
 //	else
 //		m_pSGPModel->update_matrices_QR();
 //
@@ -1880,9 +1891,10 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 	if (CUR_requested)
 		m_bCUR = false;
 
-	// Reloaded frames already stored in the existing structures.xyz from the prior run
-	// flag the archive as started so subsequent adds append to it
+	// Reloaded frames are already stored in the existing "structures.xyz"/"prokyon.restart" from
+	// a prior run, flag the archive/restart file as started so subsequent writes append to it
 	m_bArchiveStarted = true;
+	m_bRestartStarted = true;
 
 	FILE *a;
 	char buf[1024], *p, *q;
@@ -1994,8 +2006,8 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 	t1 = PKGetTime();
 
-	pkprintf( "      Frame    comp_desc   add_envs  add_struc     #envs\n" );
-	pkprintf( "     ---------------------------------------------------\n" );
+	pkprintf( "     Frame    comp_desc   add_envs  add_struc     #envs\n" );
+	pkprintf( "    ---------------------------------------------------\n" );
 
 	for (z=0;z<(int)snaparr.size();z++) {
 
@@ -2008,7 +2020,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 			last = false;
 		*/
 
-		pkprintf( "      %5d", z+1 ); 
+		pkprintf( "     %5d", z+1 );
 
 		snap = snaparr[ z ];
 
@@ -2061,7 +2073,6 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		//========================================================================
 
-
 		const bool no_kernel_update = true;
 
 		// Add sparse envs
@@ -2074,8 +2085,6 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		for (int ikernel = 0; ikernel < m_pSGPModel->n_kernels; ikernel++) {
 
-			m_pSGPModel->sparse_indices[ ikernel ].push_back( iaenvs[ ikernel ] );
-
 			const int n_types = str->descriptors[ ikernel ].n_types;
 			std::vector<std::vector<int> > indices_2;
 			for (int j = 0; j < n_types; j++) {
@@ -2084,10 +2093,12 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 				std::vector<int> indices_3;
 				for (int k = 0; k < n_clusters; k++) {
 					const int atom_index_1 = str->descriptors[ ikernel ].atom_indices[ j ][ k ];
-					for (int l = 0; l < (int)iaenvs[ikernel].size(); l++) {
-						const int atom_index_2 = iaenvs[ikernel][ l ];
-						if (atom_index_1 == atom_index_2)
+					for (int l = 0; l < (int)iaenvs[ ikernel ].size(); l++) {
+						const int atom_index_2 = iaenvs[ ikernel ][ l ];
+						if (atom_index_1 == atom_index_2) {
 							indices_3.push_back( k );
+							break; // A repeated atom must not add the same cluster twice
+						}
 					}
 				}
 				indices_2.push_back( indices_3 );
@@ -2101,8 +2112,22 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		//		cluster_descriptors.push_back( ClusterDescriptor( str->descriptors[ i ], indices_1[ i ] ) );
 
 		// Store sparse environments.
-		for (int i = 0; i < m_pSGPModel->n_kernels; i++)
+		for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
+
 			m_pSGPModel->sparse_descriptors[ i ].add_clusters_by_type( str->descriptors[ i ], indices_1[ i ] );
+
+			// Recover the atom indices from `indices_1`, in the same per-type order
+			// in which the clusters were just appended to sparse_descriptors.
+			std::vector<int> added_indices;
+			for (int j = 0; j < str->descriptors[ i ].n_types; j++) {
+				for (int k = 0; k < (int)indices_1[ i ][ j ].size(); k++) {
+					const int rel_index = indices_1[ i ][ j ][ k ];
+					added_indices.push_back( str->descriptors[ i ].atom_indices[ j ][ rel_index ] );
+				}
+			}
+
+			m_pSGPModel->sparse_indices[ i ].push_back( added_indices );
+		}
 
 		pkprintf( "    %7.3f", PKGetTime()-t2 ); // add_env: stop
 
@@ -2121,10 +2146,33 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		pkprintf( ") / %4d\n", m_pSystem->m_iNOA );
 	}
 
+	// Restore m_iaEnvsAdded from the last frame
+	m_pSGPModel->m_iaEnvsAdded.assign( snaparr.back()->m_iaEnvsAdded.begin(), snaparr.back()->m_iaEnvsAdded.end() );
+
+	// Restore the stable frame ids from the "frame_index" comment tags, so
+	// the indices of frames dropped by CUR remain consistent across restarts.
+	bool have_all_ids = true;
+	for (z=0;z<(int)snaparr.size();z++)
+		if (snaparr[ z ]->m_iID < 0) {
+			have_all_ids = false;
+			break;
+		}
+
+	if (have_all_ids) {
+		int max_id = -1;
+		for (z=0;z<(int)snaparr.size();z++) {
+			m_pSGPModel->ref_frame_ids[ z ] = snaparr[ z ]->m_iID;
+			if (snaparr[ z ]->m_iID > max_id)
+				max_id = snaparr[ z ]->m_iID;
+		}
+		m_pSGPModel->frame_id_counter = max_id + 1; // Frames added later continue after the restored ones
+	} else
+		pkprintf( PK_COL_PINK, "\n    Warning: Not all frames carry a \"frame_index\" tag, the restored frames are re-numbered from 0.\n" );
+
 	// Restart Kuu
 	for (int i = 0; i < m_pSGPModel->n_kernels; i++) {
-		m_pSGPModel->Kuu_kernels[ i ] = m_pSGPModel->kernels[ i ]->envs_envs( m_pSGPModel->sparse_descriptors[ i ], 
-																			  m_pSGPModel->sparse_descriptors[ i ], 
+		m_pSGPModel->Kuu_kernels[ i ] = m_pSGPModel->kernels[ i ]->envs_envs( m_pSGPModel->sparse_descriptors[ i ],
+																			  m_pSGPModel->sparse_descriptors[ i ],
 																			  m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
 		// Required: stack_Kuu()/stack_Kuf() below size Kuu and Kuf from n_sparse,
 		// (is 0 on entry: fresh model from Initialize(), untouched by the no_kernel_update adds above).
@@ -2140,7 +2188,9 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 		const Structure *str = m_pSGPModel->training_structures[ i_str ];
 		const int n_atoms = str->noa;
 		const int n_energy = str->energy.GetDim();
-		const int n_force = str->forces.GetDim();
+		// Only the atoms that actually carry force labels, exactly as update_Kuf() does it
+		const std::vector<int> & atom_indices = m_pSGPModel->training_atom_indices[ i_str ];
+		const int n_force = (int)atom_indices.size() * 3;
 		const int n_stress = str->stresses.GetDim();
 		// Use SparseGP's own label bookkeeping: label_count[ i_str ] is the true
 		// starting column of this structure and n_labels the true total width.
@@ -2154,17 +2204,16 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 				m_pSGPModel->Kuf_kernels[ i ].Resize( n_sparse, m_pSGPModel->n_labels );
 
 			//TODO implement fast envs_struc?
-			CPKMatrixD envs_struc_kernels = m_pSGPModel->kernels[ i ]->envs_struc( m_pSGPModel->sparse_descriptors[ i ], 
+			CPKMatrixD envs_struc_kernels = m_pSGPModel->kernels[ i ]->envs_struc( m_pSGPModel->sparse_descriptors[ i ],
 																				   str->descriptors[ i ],
 																				   m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
 
 			m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_prev_labels );
 			m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, n_prev_labels + n_energy + n_force );
 
-			//NOTE assumes that we always add all the atoms, _for_now_ this is probably a safe assumption
-			for (int a = 0; a < n_atoms; a++)
+			for (int a = 0; a < (int)atom_indices.size(); a++)
 				// if n_energy=0 we can not use n_energy but 1
-				m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + a * 3, 0, n_prev_labels + n_energy + a * 3 );
+				m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atom_indices[ a ] * 3, 0, n_prev_labels + n_energy + a * 3 );
 		}
 		//m_pSGPModel->stack_Kuf();
 	}
@@ -2198,7 +2247,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 	t1 = PKGetTime();
 
 	if (m_bNewQR)
-		m_pSGPModel->update_matrices_QR2();
+		m_pSGPModel->update_matrices_QR_Cholesky();
 	else
 		m_pSGPModel->update_matrices_QR();
 
@@ -2222,10 +2271,10 @@ void CMLModel::SetHyperparameters( const std::vector<double> & hyps ) {
 
 	m_pSGPModel->set_hyperparameters( hyps );
 
-	//if (m_bNewQR)
-	//	m_pSGPModel->update_matrices_QR2( true /* silent */ );
-	//else
-		m_pSGPModel->update_matrices_QR( false /* silent */ );
+	if (m_bNewQR)
+		m_pSGPModel->update_matrices_QR_Cholesky( true /* silent */ );
+	else
+		m_pSGPModel->update_matrices_QR( true /* silent */ );
 }
 
 

@@ -299,8 +299,8 @@ void compute_b2(
 		//double *sbfd = ((Eigen::MatrixXd*)single_bond_force_dervs.m_pMatrix)->data();
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
 		const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		const int sbv_y = single_bond_vals.GetRows();
-		const int sbfd_y = single_bond_force_dervs.GetRows();
+		const size_t sbv_y = (size_t)single_bond_vals.GetRows();
+		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
 	#endif
 
 PK_PRAGMA_OMP( "omp parallel for" )
@@ -811,17 +811,17 @@ CPKMatrixD B2::compute_force_dot(
 			//double *sbfd = ((Eigen::MatrixXd*)desc.single_bond_force_dervs.m_pMatrix)->data();
 			const double *sbv = desc.single_bond_vals.GetRawPointer_CM_Const();
 			const double *sbfd = desc.single_bond_force_dervs.GetRawPointer_CM_Const();
-			const int sbv_y = desc.single_bond_vals.GetRows();
-			const int sbfd_y = desc.single_bond_force_dervs.GetRows();
+			const size_t sbv_y = (size_t)desc.single_bond_vals.GetRows();
+			const size_t sbfd_y = (size_t)desc.single_bond_force_dervs.GetRows();
 			//double *dfd = ((Eigen::MatrixXd*)descriptor_force_dervs.m_pMatrix)->data();
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
-			const int dfd_y = descriptor_force_dervs.GetRows();
+			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 		#else
 			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
 		#endif
 
-		if (n_d*n_neighbors*3 > g_iLowMemMaxLocal)
-			g_iLowMemMaxLocal = n_d*n_neighbors*3;
+		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
+			g_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>(n_d) * n_neighbors * 3);
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
@@ -1100,16 +1100,16 @@ CPKMatrixD B2::compute_force_dervs(
 			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( n_neighbors*3, n_d ); // (forces x features)
 			const double *sbv = desc.single_bond_vals.GetRawPointer_CM_Const();
 			const double *sbfd = desc.single_bond_force_dervs.GetRawPointer_CM_Const();
-			const int sbv_y = desc.single_bond_vals.GetRows();
-			const int sbfd_y = desc.single_bond_force_dervs.GetRows();
+			const size_t sbv_y = (size_t)desc.single_bond_vals.GetRows();
+			const size_t sbfd_y = (size_t)desc.single_bond_force_dervs.GetRows();
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
-			const int dfd_y = descriptor_force_dervs.GetRows();
+			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 		#else
 			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_neighbors*3, n_d );
 		#endif
 
-		if (n_d*n_neighbors*3 > g_iLowMemMaxLocal)
-			g_iLowMemMaxLocal = n_d*n_neighbors*3;
+		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
+			g_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>(n_d) * n_neighbors * 3);
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
