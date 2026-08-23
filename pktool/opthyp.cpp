@@ -253,6 +253,8 @@ void CMLModel::Optimize_Hyperparameters() {
 
 void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double trust_radius,
 		const std::vector<double> *lower_bounds, const std::vector<double> *upper_bounds ) {
+	
+	UNUSED(trust_radius);
 
 	double f;
 	long int m, n;
@@ -675,6 +677,10 @@ double CG_Callback( int n, const double *x, double *dx, void *p, double ls_step 
 void CMLModel::Optimize_Hyperparameters_CG( int nsteps, double thresh, double trust_radius,
 		const std::vector<double> *lower_bounds, const std::vector<double> *upper_bounds ) {
 
+	UNUSED(trust_radius);
+	UNUSED(upper_bounds);
+	UNUSED(lower_bounds);
+	
 	double f;
 	long int /*m,*/ n;
 
@@ -831,7 +837,8 @@ void CMLModel::Optimize_Hyperparameters_CG( int nsteps, double thresh, double tr
 
 	f = nlcg_optimize( x, g );
 
-
+	// CG_Callback minimizes the negative log marginal likelihood, so f is its converged value.
+	pkprintf( "\n    Final objective = %f\n\n", f );
 
 	delete[] x;
 }

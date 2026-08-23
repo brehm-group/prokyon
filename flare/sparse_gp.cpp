@@ -2371,7 +2371,7 @@ double SparseGP::compute_likelihood_gradient( const std::vector<double> & hyperp
 
 	// Compute log determinant from the diagonal of U.
 	complexity_penalty = 0;
-#PK_PRAGMA_OMP( "omp parallel for reduction(+:complexity_penalty)" )
+PK_PRAGMA_OMP( "omp parallel for reduction(+:complexity_penalty)" )
 	for (int i = 0; i < Qff_plus_lambda.GetRows(); i++) {
 		complexity_penalty += -log(abs(Qff_plus_lambda(i, i)));
 	}
@@ -2438,8 +2438,8 @@ void SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 			PK_VecScale( 1.0 / (stress_noise * stress_noise), s_noise_one ) );
 
 	// Update remaining matrices.
-	//update_matrices_QR( true /* silent */ );
 	// This is now the responsibility of the caller!
+	//update_matrices_QR( true /* silent */ );
 }
 
 

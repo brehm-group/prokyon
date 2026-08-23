@@ -314,6 +314,8 @@ public:
 
 	static CPKMatrixD_Eigen_NI Zero( int r, int c, CPKMemLogID id );
 
+	static CPKMatrixD_Eigen_NI Unset( int r, int c, CPKMemLogID id );
+
 
 private:
 	/* Eigen::MatrixXd* */ void *m_pMatrix;

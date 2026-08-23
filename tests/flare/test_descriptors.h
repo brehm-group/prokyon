@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
 
@@ -364,6 +365,150 @@ protected:
 		} // species
 
 		// out_file.close();
+	}
+
+
+	// ------------------------------------------------------------
+	// Normalization
+	// ------------------------------------------------------------
+	// Checks a normalizing descriptor against its unnormalized counterpart.
+	template <typename NormalizedType, typename UnnormalizedType>
+	void check_normalization(NormalizedType& norm_desc, UnnormalizedType& raw_desc) {
+
+		std::vector<Descriptor*> norm_calcs = {&norm_desc};
+		std::vector<Descriptor*> raw_calcs  = {&raw_desc};
+
+		Structure struc_norm(cell, species, positions, cutoff, norm_calcs);
+		Structure struc_raw(cell, species, positions, cutoff, raw_calcs);
+
+		DescriptorValues desc_norm = norm_desc.compute_struc(struc_norm);
+		DescriptorValues desc_raw  = raw_desc.compute_struc(struc_raw);
+
+		ASSERT_EQ(desc_norm.n_types, desc_raw.n_types)
+			<< "The two descriptors disagree on the number of species.";
+		ASSERT_EQ(desc_norm.n_descriptors, desc_raw.n_descriptors)
+			<< "The two descriptors disagree on the feature count.";
+
+		// A normalized descriptor has to retain the norm it divided by, otherwise the
+		// on-demand force derivatives have no way to reconstruct it.
+		ASSERT_EQ(static_cast<int>(desc_norm.unnormalized_norms.size()), desc_norm.n_types)
+			<< "unnormalized_norms was not populated by compute_struc().";
+
+		const int n_d = desc_norm.n_descriptors;
+		const double empty_thresh = 1.0e-8;
+
+		for (int s = 0; s < desc_norm.n_types; s++) {
+
+			ASSERT_EQ(desc_norm.n_clusters_by_type[s], desc_raw.n_clusters_by_type[s])
+				<< "Cluster count mismatch for species " << s;
+
+			if (desc_norm.n_clusters_by_type[s] == 0)
+				continue;
+
+			for (int a = 0; a < desc_norm.n_clusters_by_type[s]; a++) {
+
+				// Both descriptors must enumerate atoms in the same order for the rows to line up.
+				ASSERT_EQ(desc_norm.atom_indices[s][a], desc_raw.atom_indices[s][a])
+					<< "Atom ordering differs for species " << s << ", cluster " << a;
+
+				// Norm of the unnormalized descriptor, recomputed here from its own features
+				// rather than trusted from descriptor_norms.
+				double raw_norm_sq = 0.0;
+				for (int n = 0; n < n_d; n++)
+					raw_norm_sq += desc_raw.descriptors[s](a, n) * desc_raw.descriptors[s](a, n);
+				const double raw_norm = std::sqrt(raw_norm_sq);
+
+				// An atom with no neighbors has no direction to normalize. Both descriptors
+				// must then report an all-zero row, and the norm must be zero rather than one
+				// so the kernels skip it.
+				if (raw_norm < empty_thresh) {
+					EXPECT_DOUBLE_EQ(desc_norm.descriptor_norms[s](a), 0.0)
+						<< "Empty environment reports a non-zero norm, species " << s << ", cluster " << a;
+					EXPECT_DOUBLE_EQ(desc_norm.unnormalized_norms[s](a), 0.0)
+						<< "Empty environment reports a non-zero unnormalized norm, species " << s << ", cluster " << a;
+					for (int n = 0; n < n_d; n++)
+						EXPECT_DOUBLE_EQ(desc_norm.descriptors[s](a, n), 0.0)
+							<< "Empty environment has feature " << n << " non-zero, species " << s;
+					continue;
+				}
+
+				// 1. The retained norm is the norm of the unnormalized descriptor.
+				EXPECT_NEAR(desc_norm.unnormalized_norms[s](a), raw_norm, tolerance * raw_norm)
+					<< "unnormalized_norms does not match ||B||, species " << s << ", cluster " << a;
+
+				// 2. The stored features are a unit vector.
+				double norm_sq = 0.0;
+				for (int n = 0; n < n_d; n++)
+					norm_sq += desc_norm.descriptors[s](a, n) * desc_norm.descriptors[s](a, n);
+				EXPECT_NEAR(std::sqrt(norm_sq), 1.0, tolerance)
+					<< "Stored descriptor is not unit length, species " << s << ", cluster " << a;
+
+				// 3. descriptor_norms is what the kernels divide by, so it has to agree with
+				// the descriptors actually stored.
+				EXPECT_NEAR(desc_norm.descriptor_norms[s](a), 1.0, tolerance)
+					<< "descriptor_norms disagrees with the stored descriptor, species " << s << ", cluster " << a;
+
+				// 4. Direction is preserved: scaling back by the retained norm reproduces the
+				// unnormalized descriptor feature by feature. Catches a normalization that
+				// used the wrong atom's norm, or that perturbed the direction.
+				for (int n = 0; n < n_d; n++) {
+					const double restored = desc_norm.descriptors[s](a, n) * desc_norm.unnormalized_norms[s](a);
+					EXPECT_NEAR(restored, desc_raw.descriptors[s](a, n), tolerance * raw_norm)
+						<< "Rescaled feature " << n << " does not reproduce the unnormalized "
+						<< "descriptor, species " << s << ", cluster " << a;
+				}
+			} // cluster
+
+			// 5. ||B_hat|| is 1 for every configuration, so differentiating gives 2 * B_hat . grad B_hat == 0.
+			// That is an exact identity, so it pins the quotient rule and it is what lets the force dot products
+			// below be left at zero.
+#ifdef PK_FLARE_LOWMEM
+			CPKMatrixD identity_env = CPKMatrixD::Identity(n_d, n_d);
+			// Transposed layout: (n_d) x (n_neighbors * 3)
+			CPKMatrixD grad = norm_desc.compute_force_dot(identity_env, desc_norm, s);
+#endif
+			for (int a = 0; a < desc_norm.n_clusters_by_type[s]; a++) {
+
+				if (desc_norm.descriptor_norms[s](a) < empty_thresh)
+					continue;
+
+				const int n_neighbors   = desc_norm.neighbor_counts[s][a];
+				const int cum_neighbors = desc_norm.cumulative_neighbor_counts[s][a];
+
+				for (int neighbor_idx = 0; neighbor_idx < n_neighbors; neighbor_idx++) {
+					for (int comp = 0; comp < 3; comp++) {
+
+						const int force_row = (cum_neighbors + neighbor_idx) * 3 + comp;
+
+						double dot = 0.0, grad_norm_sq = 0.0;
+						for (int n = 0; n < n_d; n++) {
+#ifdef PK_FLARE_LOWMEM
+							const double g = grad(n, force_row);
+#else
+							const double g = desc_norm.descriptor_force_dervs[s](force_row, n);
+#endif
+							dot += g * desc_norm.descriptors[s](a, n);
+							grad_norm_sq += g * g;
+						}
+
+						// Scale the bound by ||grad B_hat||: the gradient magnitude grows as
+						// 1/||B||, so a fixed absolute bound would be meaningless.
+						const double bound = tolerance * std::max(1.0, std::sqrt(grad_norm_sq));
+
+						EXPECT_NEAR(dot, 0.0, bound)
+							<< "grad B_hat is not orthogonal to B_hat, species " << s
+							<< ", cluster " << a << ", force row " << force_row;
+					} // comp
+				} // neighbor
+			} // cluster
+
+			// 6. The same identity means the stored force dot products, B_hat . grad B_hat,
+			// must vanish. Both descriptor paths rely on this.
+			for (int k = 0; k < desc_norm.descriptor_force_dots[s].GetDim(); k++)
+				EXPECT_NEAR(desc_norm.descriptor_force_dots[s](k), 0.0, tolerance)
+					<< "Non-zero force dot product for a normalized descriptor, species " << s << ", entry " << k;
+
+		} // species
 	}
 
 };

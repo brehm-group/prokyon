@@ -49,6 +49,7 @@ public:
 void compute_b2_norm(
 	CPKMatrixD & B2_vals, CPKMatrixD & B2_force_dervs,
 	CPKVectorD & B2_norms, CPKVectorD & B2_force_dots,
+	CPKVectorD & B2_unnorm_norms,
 	const CPKMatrixD & single_bond_vals,
 	const CPKMatrixD & single_bond_force_dervs,
 	const std::vector<int> & unique_neighbor_count,

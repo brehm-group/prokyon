@@ -105,24 +105,29 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_B1_compute_b1      );
 	ADD_TIMER( FLARE_B1_compute_struc   );
 	ADD_TIMER( FLARE_B1_compute_force_dot );
+	ADD_TIMER( FLARE_B1_compute_force_dervs );
 
 	ADD_TIMER( FLARE_B2_single_bond_mul_cut );
 	ADD_TIMER( FLARE_B2_compute_b2      );
 	ADD_TIMER( FLARE_B2_compute_struc   );
 	ADD_TIMER( FLARE_B2_compute_force_dot );
+	ADD_TIMER( FLARE_B2_compute_force_dervs );
 
 	ADD_TIMER( FLARE_B2_Norm_comp_b2_norm      );
 	ADD_TIMER( FLARE_B2_Norm_compute_struc   );
 	ADD_TIMER( FLARE_B2_Norm_comp_force_dot );
+	ADD_TIMER( FLARE_B2_Norm_comp_force_dervs );
 
 	ADD_TIMER( FLARE_B2_Simple_comp_b2_simple      );
 	ADD_TIMER( FLARE_B2_Simple_compute_struc   );
 	ADD_TIMER( FLARE_B2_Simple_comp_force_dot );
+	ADD_TIMER( FLARE_B2_Simple_comp_force_dervs );
 
 	ADD_TIMER( FLARE_B3_single_bond_mul_cut );
 	ADD_TIMER( FLARE_B3_compute_b3      );
 	ADD_TIMER( FLARE_B3_compute_struc   );
 	ADD_TIMER( FLARE_B3_compute_force_dot );
+	ADD_TIMER( FLARE_B3_compute_force_dervs );
 
 
 	ADD_TIMER( FLARE_calculate_radial   );

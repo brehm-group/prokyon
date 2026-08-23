@@ -21,7 +21,11 @@
 // See compute_wigner.py for the calculation of these coefficients.
 CPKVectorD compute_coeffs( int lmax ) {
 
-	CPKVectorD wigner3j_coeffs = CPKVectorD::Zero( (int)std::pow( (lmax + 1), 6 ) );
+	// Flat 6D array over (l1, l2, l3, m1, m2, m3). Sized in integer arithmetic to match
+	// the strides B3::precompute_angular_indices() uses to index it.
+	const int lp1_2 = (lmax + 1) * (lmax + 1);
+
+	CPKVectorD wigner3j_coeffs = CPKVectorD::Zero( lp1_2 * lp1_2 * lp1_2 );
 
 	if (lmax == 0) {
 		wigner3j_coeffs(     0 ) =  1.0;

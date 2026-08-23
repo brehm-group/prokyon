@@ -827,6 +827,14 @@ CPKMatrixD_Eigen_NI CPKMatrixD_Eigen_NI::Zero( int r, int c, CPKMemLogID id ) {
 }
 
 
+CPKMatrixD_Eigen_NI CPKMatrixD_Eigen_NI::Unset( int r, int c, CPKMemLogID id ) {
+	CPKMatrixD_Eigen_NI tmp( id );
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd( r, c );
+	PK_MEMLOG_ALLOCATE_VAR( id.m_iID, r*c*sizeof(double) );
+	return tmp;
+}
+
+
 // Get raw data pointer (read/write access) for column-major memory layout
 double* CPKMatrixD_Eigen_NI::GetRawPointer_CM_RW() {
 	return ((Eigen::MatrixXd*)m_pMatrix)->data();

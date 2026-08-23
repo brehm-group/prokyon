@@ -16,12 +16,17 @@ cmake -S . -B build
 
 Configure with tests
 ```bash
-cmake -S . -B build -DCMAKE_CXX_STANDARD=17 -DBUILD_TESTS=ON -DBUILD_GMOCK=OFF
+cmake -S . -B build -DBUILD_TESTS=ON
 ```
 
 Build
 ```bash
 cmake --build build -j 4
+```
+
+Install to a custom location (default = `bin/`)
+```bash
+cmake --install build --prefix /your-custom-path/
 ```
 
 Run the tests

@@ -1,57 +1,166 @@
-cmake_minimum_required(VERSION 3.14)
-PROJECT(prokyon)
+cmake_minimum_required(VERSION 3.18)
+project(prokyon LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD 11 CACHE STRING "C++ standard")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Default to Debug unless the user asked for something else (-DCMAKE_BUILD_TYPE=Release).
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+	set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
+endif()
+
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+	set(CMAKE_INSTALL_PREFIX ${CMAKE_SOURCE_DIR} CACHE PATH "Install prefix" FORCE)
+endif()
+
+option(BUILD_TESTS      "Build the unit tests"                             OFF)
+option(USE_MARCH_NATIVE "Build prokyon.omp and pktests with -march=native"  ON)
+
+# ---------------------------------------------------------------------------
+# Dependencies
+# ---------------------------------------------------------------------------
 find_package(OpenMP REQUIRED)
+find_package(Threads REQUIRED)
 
-set (CMAKE_INSTALL_PREFIX ${CMAKE_SOURCE_DIR}/bin)
-set (EXECUTABLE_OUTPUT_PATH ${CMAKE_SOURCE_DIR}/bin)
-set (CMAKE_VERBOSE_MAKEFILE on)
-set (CMAKE_BUILD_TYPE DEBUG)
-# set (CMAKE_CXX_COMPILER g++)
-# set (CMAKE_C_COMPILER gcc)
+# Prefer OpenBLAS.
+include(CheckFunctionExists)
+find_package(OpenBLAS QUIET CONFIG)
+set(PROKYON_BLAS_TARGET "")
+if(TARGET OpenBLAS::OpenBLAS)
+	set(PROKYON_BLAS_TARGET OpenBLAS::OpenBLAS)
+elseif(OpenBLAS_FOUND AND OpenBLAS_LIBRARIES)
+	set(CMAKE_REQUIRED_LIBRARIES ${OpenBLAS_LIBRARIES})
+	check_function_exists(dgemm_ OPENBLAS_CONFIG_USABLE)
+	unset(CMAKE_REQUIRED_LIBRARIES)
+	if(OPENBLAS_CONFIG_USABLE)
+		set(PROKYON_BLAS_TARGET ${OpenBLAS_LIBRARIES})
+	endif()
+endif()
 
-include_directories(${CMAKE_SOURCE_DIR})
-include_directories(${CMAKE_SOURCE_DIR}/pktool)
-include_directories(${CMAKE_SOURCE_DIR}/flare)
-include_directories(${CMAKE_SOURCE_DIR}/flare/kernels)
-include_directories(${CMAKE_SOURCE_DIR}/flare/descriptors)
-include_directories(${CMAKE_SOURCE_DIR}/contrib/Eigen)
-include_directories(${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c)
-include_directories(${CMAKE_SOURCE_DIR}/contrib/cg)
+# Fall back to BLAS/LAPACK/LAPACKE.
+if(NOT PROKYON_BLAS_TARGET)
+	find_package(BLAS REQUIRED)
+	find_package(LAPACK REQUIRED)
+	set(CMAKE_REQUIRED_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+	check_function_exists(LAPACKE_dgeqrf LAPACK_HAS_LAPACKE)
+	unset(CMAKE_REQUIRED_LIBRARIES)
+	if(LAPACK_HAS_LAPACKE)
+		set(PROKYON_BLAS_TARGET ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+	else()
+		find_library(LAPACKE_LIBRARY NAMES lapacke REQUIRED)
+		set(PROKYON_BLAS_TARGET ${LAPACKE_LIBRARY} ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+	endif()
+endif()
 
-#include_directories(${CMAKE_SOURCE_DIR}/contrib/flare_lammps)
+message(STATUS "Prokyon BLAS backend: ${PROKYON_BLAS_TARGET}")
 
-find_package(BLAS REQUIRED)
-find_package(LAPACK REQUIRED)
-find_package(LAPACKE REQUIRED)
+# ---------------------------------------------------------------------------
+# Common settings shared by every target
+# ---------------------------------------------------------------------------
+add_library(prokyon_common INTERFACE)
 
+target_include_directories(prokyon_common INTERFACE
+	${CMAKE_SOURCE_DIR}
+	${CMAKE_SOURCE_DIR}/pktool
+	${CMAKE_SOURCE_DIR}/flare
+	${CMAKE_SOURCE_DIR}/flare/kernels
+	${CMAKE_SOURCE_DIR}/flare/descriptors
+	${CMAKE_SOURCE_DIR}/contrib/Eigen
+	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c
+	${CMAKE_SOURCE_DIR}/contrib/cg)
 
-add_definitions( "-g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -O3 -fsigned-char" )
+target_compile_options(prokyon_common INTERFACE
+	-Wall -Wextra -Wundef -Wformat -Wformat-security -pedantic -fsigned-char
+	# "DEBUG" mode with -O3. Debug keeps -g and the live asserts, but stays optimised.
+	$<$<CONFIG:Debug>:-O3>)
 
-file(GLOB_RECURSE sources
+# Probed once here so tests/CMakeLists.txt can reuse the result.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-march=native PROKYON_HAS_MARCH_NATIVE)
+
+# ---------------------------------------------------------------------------
+# Sources
+# ---------------------------------------------------------------------------
+set(prokyon_core_sources
+	pktool/pktool.cpp
+	pk_engine.cpp
+	pk_linalg_eigen.cpp
+	pk_math.cpp
+	pk_memlog.cpp
+	pk_misc.cpp
+	pk_model.cpp
+	pk_model_flare.cpp
+	pk_random.cpp
+	pk_timing.cpp
+	pk_tools.cpp)
+
+file(GLOB_RECURSE prokyon_glob_sources CONFIGURE_DEPENDS
 	${CMAKE_SOURCE_DIR}/flare/*.cpp
 	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c/*.cpp
 	${CMAKE_SOURCE_DIR}/contrib/cg/*.c
-	${CMAKE_SOURCE_DIR}/pktool/*.cpp
-)
-list(FILTER sources EXCLUDE REGEX ".*notused.*")
+	${CMAKE_SOURCE_DIR}/pktool/*.cpp)
+list(FILTER prokyon_glob_sources EXCLUDE REGEX ".*notused.*")
 
-# --- Standard Executable ---
-ADD_EXECUTABLE(prokyon pktool/pktool.cpp pk_engine.cpp pk_linalg_eigen.cpp pk_math.cpp pk_memlog.cpp pk_misc.cpp pk_model.cpp pk_model_flare.cpp pk_random.cpp pk_timing.cpp pk_tools.cpp ${sources})
-install(TARGETS prokyon RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX})
+set(prokyon_sources ${prokyon_core_sources} ${prokyon_glob_sources})
 
-# --- OpenMP Executable ---
-ADD_EXECUTABLE(prokyon.omp pktool/pktool.cpp pk_engine.cpp pk_linalg_eigen.cpp pk_math.cpp pk_memlog.cpp pk_misc.cpp pk_model.cpp pk_model_flare.cpp pk_random.cpp pk_timing.cpp pk_tools.cpp ${sources})
-target_link_libraries(prokyon.omp PRIVATE OpenMP::OpenMP_CXX ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${LAPACKE_LIBRARIES})
-target_compile_definitions(prokyon.omp PRIVATE EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
-target_compile_options(prokyon.omp PRIVATE "-march=native")
-install(TARGETS prokyon.omp RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX})
+# Everything except the pktool main(). prokyon.omp and pktests build these with
+# identical flags, so they are compiled once into an object library and shared.
+set(prokyon_shared_sources ${prokyon_sources})
+list(FILTER prokyon_shared_sources EXCLUDE REGEX "(^|/)pktool\\.cpp$")
 
-# --- Testing Infrastructure ---
-option(BUILD_TESTS "Build the unit tests" OFF)
+# Suppresses -Warray-bounds for the f2c 1-based indexing idiom (--iwa, then iwa[1..n]).
+set_source_files_properties(
+	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c/lbfgsbc.cpp
+	PROPERTIES COMPILE_OPTIONS "-Wno-array-bounds")
+
+# Suppresses the dead f_hi/df_hi/interpolate_qls warnings left by the commented-out interpolation.
+set_source_files_properties(
+	${CMAKE_SOURCE_DIR}/contrib/cg/cg.c
+	PROPERTIES COMPILE_OPTIONS "-Wno-unused-but-set-parameter;-Wno-unused-function")
+
+# ---------------------------------------------------------------------------
+# Targets
+# ---------------------------------------------------------------------------
+# The serial build has its own flags (no OpenMP, no BLAS, no -march=native).
+add_executable(prokyon ${prokyon_sources})
+target_link_libraries(prokyon PRIVATE prokyon_common)
+
+# Objects shared by prokyon.omp and pktests, which keeps the tests byte-identical
+# to the binary they test.
+add_library(prokyon_core OBJECT ${prokyon_shared_sources})
+target_link_libraries(prokyon_core PUBLIC
+	prokyon_common
+	OpenMP::OpenMP_CXX
+	${PROKYON_BLAS_TARGET}
+	Threads::Threads)
+target_compile_definitions(prokyon_core PUBLIC EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
+
+if(USE_MARCH_NATIVE AND PROKYON_HAS_MARCH_NATIVE)
+	target_compile_options(prokyon_core PUBLIC -march=native)
+endif()
+
+# pktests links these objects and GoogleTest >= 1.13 requires C++17.
+if(BUILD_TESTS)
+	target_compile_features(prokyon_core PUBLIC cxx_std_17)
+	if(CMAKE_CXX_STANDARD LESS 17)
+		message(STATUS
+			"BUILD_TESTS=ON: raising prokyon.omp from C++${CMAKE_CXX_STANDARD} "
+			"to C++17 to match GoogleTest and pktests")
+	endif()
+endif()
+
+add_executable(prokyon.omp pktool/pktool.cpp)
+target_link_libraries(prokyon.omp PRIVATE prokyon_core)
+
+# These are the targets that actually get installed, so they are the ones that
+# need to keep an RPATH to a non-system BLAS.
+set_target_properties(prokyon prokyon.omp PROPERTIES
+	INSTALL_RPATH_USE_LINK_PATH ON)
+
+include(GNUInstallDirs)
+install(TARGETS prokyon prokyon.omp RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# ---------------------------------------------------------------------------
 if(BUILD_TESTS)
 	enable_testing()
 	add_subdirectory(tests)

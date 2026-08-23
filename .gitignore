@@ -1,5 +1,7 @@
 *~
 *.o
 Makefile
-docs/build
+/docs/build/
+/build/
+/bin/
 .vscode

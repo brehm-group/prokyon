@@ -72,7 +72,8 @@ void compute_b2(
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
-	int nos, int N, int lmax
+	int nos, int N, int lmax,
+	bool with_force_dervs = true
 );
 
 

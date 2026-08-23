@@ -1,21 +1,18 @@
 include(FetchContent)
 
-# Fetch GoogleTest from GitHub
+set(gtest_force_shared_crt ON  CACHE BOOL "" FORCE)
+set(BUILD_GMOCK            OFF CACHE BOOL "" FORCE)
+set(INSTALL_GTEST          OFF CACHE BOOL "" FORCE)
+
 FetchContent_Declare(
 	googletest
 	GIT_REPOSITORY https://github.com/google/googletest.git
-	GIT_TAG        v1.17.0  # GoogleTest now (v1.17.x) requires at least C++17
-#	GIT_TAG        v1.12.0  # This is the last release to support C++11
+	GIT_TAG        v1.17.0  # v1.12.0 is the last release to support C++11
 )
-# For Windows: Prevent overriding the parent project's compiler/linker settings
-set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
-# Remove pktool.cpp from the sources list so we don't compile two main() functions
-set(test_sources ${sources})
-list(FILTER test_sources EXCLUDE REGEX ".*pktool\\.cpp$")
-
-# Define the test executable
+# Only the test sources are listed here. Everything else arrives through
+# prokyon_core, so the tests cannot drift out of sync with prokyon.omp.
 add_executable(pktests
 	test_main.cpp
 	test_dummy.cpp
@@ -37,24 +34,11 @@ add_executable(pktests
 	flare/test_sparse_gp.cpp
 	flare/test_sgp_qr.cpp
 	flare/test_sgp_chol.cpp
-
-	${CMAKE_SOURCE_DIR}/pk_engine.cpp
-	${CMAKE_SOURCE_DIR}/pk_linalg_eigen.cpp
-	${CMAKE_SOURCE_DIR}/pk_math.cpp
-	${CMAKE_SOURCE_DIR}/pk_memlog.cpp
-	${CMAKE_SOURCE_DIR}/pk_misc.cpp
-	${CMAKE_SOURCE_DIR}/pk_model.cpp
-	${CMAKE_SOURCE_DIR}/pk_model_flare.cpp
-	${CMAKE_SOURCE_DIR}/pk_random.cpp
-	${CMAKE_SOURCE_DIR}/pk_timing.cpp
-	${CMAKE_SOURCE_DIR}/pk_tools.cpp
-
-	${test_sources}
 )
 
-target_link_libraries(pktests PRIVATE gtest OpenMP::OpenMP_CXX ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${LAPACKE_LIBRARIES})
-target_compile_definitions(pktests PRIVATE EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
-target_compile_options(pktests PRIVATE "-march=native")
+target_include_directories(pktests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+target_link_libraries(pktests PRIVATE prokyon_core gtest)
 
 # Register tests
 include(GoogleTest)

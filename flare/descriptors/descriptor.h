@@ -58,6 +58,11 @@ public:
 
 	std::vector<CPKVectorD> descriptor_norms, descriptor_force_dots, cutoff_values, cutoff_dervs;
 
+	// For normalizing descriptors (B2_Norm), the divisor ||B|| used to normalize each stored descriptor.
+	// This exists so that the on-demand force derivatives (compute_force_dervs / compute_force_dot)
+	// reuse the norm made once in compute_struc, instead of recomputing it.
+	std::vector<CPKVectorD> unnormalized_norms;
+
 #ifdef PK_FLARE_LOWMEM
 	CPKMatrixD single_bond_vals;
 	CPKMatrixD single_bond_force_dervs;

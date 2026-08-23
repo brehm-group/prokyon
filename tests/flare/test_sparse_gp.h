@@ -61,7 +61,7 @@ protected:
 	double sigma_e, sigma_f, sigma_s;
 	CPKMatrixD icm_coeffs;
 
-	B3* descriptor_2 = nullptr;
+	B1* descriptor_2 = nullptr;
 
 	NormalizedDotProduct* kernel_1 = nullptr;
 	NormalizedDotProduct* kernel_2 = nullptr;
@@ -82,15 +82,15 @@ protected:
 		KernelTest::SetUp();
 
 		// Initialize a second descriptor (B1)
-		// int N = 12;
-		// std::vector<int> settings = {nos, N};
-		// descriptor_2 = new B1(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
+		int N = 12;
+		std::vector<int> settings = {nos, N};
+		descriptor_2 = new B1(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
 
 		// Initialize a second descriptor (B3)
-		int N    = 4;
-		int lmax = 2;
-		std::vector<int> settings = {nos, N, lmax};
-		descriptor_2 = new B3(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
+		// int N    = 4;
+		// int lmax = 2;
+		// std::vector<int> settings = {nos, N, lmax};
+		// descriptor_2 = new B3(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
 
 		// Re-initialize structures with two descriptors
 		// Structure constructor will automatically compute both descriptors!

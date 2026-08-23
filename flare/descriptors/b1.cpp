@@ -187,7 +187,6 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 	desc.n_atoms = noa;
 	desc.volume = structure.volume;
 	desc.cumulative_type_count.push_back( 0 );
-	desc.n_neighbor_total = 0;
 
 	for (int s = 0; s < nos; s++) {
 
@@ -202,7 +201,8 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 // #ifndef PK_FLARE_LOWMEM
-		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		// Unset rather than Zero: the assignment loop below covers every row of this matrix
+		desc.descriptor_force_dervs.push_back( CPKMatrixD::Unset( n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 // #endif
 
 		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
@@ -219,15 +219,31 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 	}
 
 	// Assign to structure.
-	std::vector<int> species_counter( nos, 0 );
-	std::vector<int> neighbor_counter( nos, 0 );
+	std::vector<int> atom_s_count( noa, 0 ); // index of atom i within its own species
+	std::vector<int> atom_n_count( noa, 0 ); // neighbor offset of atom i within its own species
 
+	{
+		std::vector<int> species_counter( nos, 0 );
+		std::vector<int> neighbor_counter( nos, 0 );
+
+		for (int i = 0; i < noa; i++) {
+			const int s = structure.species[ i ];
+			atom_s_count[ i ] = species_counter[ s ]++;
+			atom_n_count[ i ] = neighbor_counter[ s ];
+			neighbor_counter[ s ] += unique_neighbor_count[ i ];
+		}
+	}
+
+	// Total over all atoms, which cumulative_neighbor_count already accumulated.
+	desc.n_neighbor_total = cumulative_neighbor_count[ noa ];
+
+PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < noa; i++) {
 
 		const int s = structure.species[ i ];
-		const int s_count = species_counter[ s ];
+		const int s_count = atom_s_count[ i ];
 		const int n_neigh = unique_neighbor_count[ i ];
-		const int n_count = neighbor_counter[ s ];
+		const int n_count = atom_n_count[ i ];
 		const int cum_neigh = cumulative_neighbor_count[ i ];
 
 		desc.descriptors[ s ].AssignRow( B1_vals, i, s_count );
@@ -246,10 +262,6 @@ DescriptorValues B1::compute_struc( Structure & structure ) {
 
 		for (int z=0;z<n_neigh;z++)
 			desc.neighbor_indices[ s ][ n_count + z ] = descriptor_indices[ cum_neigh + z ];
-
-		species_counter[ s ]++;
-		neighbor_counter[ s ] += n_neigh;
-		desc.n_neighbor_total += n_neigh;
 	}
 
 	PK_TIMER_STOP_3( FLARE_B1_compute_struc );
@@ -385,7 +397,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 #ifdef PK_FLARE_LOWMEM
 
-// The old implementation actually uses more memory than the baseline Flare!
+// The old implementation of compute_force_dot/dervs (commented-out bellow) actually use more memory than the baseline Flare!
 CPKMatrixD B1::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) {
@@ -397,6 +409,21 @@ CPKMatrixD B1::compute_force_dot(
 	PK_TIMER_STOP_2( FLARE_B1_compute_force_dot );
 
 	return force_dot;
+}
+
+
+
+CPKMatrixD B1::compute_force_dervs(
+		const DescriptorValues & desc, const int species
+	) {
+
+	PK_TIMER_START_2( FLARE_B1_compute_force_dervs );
+
+	const CPKMatrixD descriptor_force_dervs = desc.descriptor_force_dervs[species];
+
+	PK_TIMER_STOP_2( FLARE_B1_compute_force_dervs );
+
+	return descriptor_force_dervs;
 }
 
 
@@ -543,24 +570,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	#endif
 }
-*/
 
 
-CPKMatrixD B1::compute_force_dervs(
-		const DescriptorValues & desc, const int species
-	) {
 
-	// PK_TIMER_START_2( FLARE_B1_compute_force_dervs );
-
-	const CPKMatrixD descriptor_force_dervs = desc.descriptor_force_dervs[species];
-
-	// PK_TIMER_STOP_2( FLARE_B1_compute_force_dervs );
-
-	return descriptor_force_dervs;
-}
-
-
-/*
 CPKMatrixD B1::compute_force_dervs(
 		const DescriptorValues & desc, const int species
 	) {
@@ -572,6 +584,8 @@ CPKMatrixD B1::compute_force_dervs(
 	const int n_neighbors = desc.n_neighbors_by_type[ species ];
 	const int n_radial = nos * N;
 	const int n_d = n_radial;
+
+	#ifdef LOWMEM_MATRIX
 
 	#ifdef PK_OPT_RS
 		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( n_neighbors*3, n_d );
@@ -625,6 +639,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	// PK_TIMER_STOP_2( FLARE_B1_compute_force_dervs );
 
 	return descriptor_force_dervs;
+
+	#else // not LOWMEM_MATRIX
+
+		pkprintf_err( "\nB1::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		PKABORT;
+
+	#endif
 }
 */
 

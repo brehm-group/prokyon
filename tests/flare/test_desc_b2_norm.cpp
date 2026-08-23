@@ -54,3 +54,12 @@ TEST_F(B2NormTest, PermutationInvariance) {
 TEST_F(B2NormTest, DescriptorGradient) {
 	check_gradient(descriptor);
 }
+
+
+TEST_F(B2NormTest, Normalization) {
+
+	// The unnormalized counterpart, same settings, to normalize against.
+	B2 raw_descriptor(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+
+	check_normalization(descriptor, raw_descriptor);
+}
