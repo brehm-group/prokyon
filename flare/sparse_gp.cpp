@@ -3234,12 +3234,15 @@ void SparseGP::run_CUR() {
  *
  * With avg_env_per_type == 0 every type is capped at min_env_per_type. Otherwise the
  * cap is mean-anchored by the system composition (sqrt, floored):
- *     S_avg  = mean_t sqrt(N_t),
- *     cap[t] = max( min_env_per_type, round( avg_env_per_type * sqrt(N_t) / S_avg ) ),
+ *     p_t    = N_t / sum_u N_u,
+ *     s_avg  = sum_t p_t * sqrt(N_t),
+ *     cap[t] = max( min_env_per_type, round( avg_env_per_type * sqrt(N_t) / s_avg ) ),
  * with N_t = counts_per_type[t]. An average-abundance type keeps ~avg_env_per_type;
- * more/less abundant types keep proportionally more/less.
- * Falls back to a uniform cap[t] = avg_env_per_type when the counts_per_type size does not
- * match the descriptor's type count.
+ * more/less abundant types keep proportionally more/less. The anchor s_avg is the mean
+ * of sqrt(N_t) weighted by abundance.
+ *
+ * Falls back to a uniform cap[t] = avg_env_per_type when the counts_per_type size does
+ * not match the descriptor's type count, or when the composition holds no atoms.
  *
  * @param ikernel  Kernel id.
  * @return         Per-type caps, size sparse_descriptors[ikernel].n_types.
@@ -3248,7 +3251,7 @@ std::vector<int> SparseGP::CUR_type_caps( const int ikernel ) {
 
 	// TODO: Make the avg/min_env_per_type kernel specific?
 
-	const int n_types = sparse_descriptors[ ikernel ].n_types;
+	const int n_types = sparse_descriptors.empty() ? (int)counts_per_type.size() : sparse_descriptors[ ikernel ].n_types;
 
 	// avg_env_per_type == 0: cap at the floor for every type
 	if (avg_env_per_type == 0)
@@ -3257,14 +3260,26 @@ std::vector<int> SparseGP::CUR_type_caps( const int ikernel ) {
 	std::vector<int> cap( n_types, avg_env_per_type );
 
 	if ((int)counts_per_type.size() == n_types) {
-		double s_sum = 0.0;
+
+		// Total atom count of the system
+		double n_sum = 0.0;
 		for (int t = 0; t < n_types; t++)
-			s_sum += sqrt( (double)std::max( counts_per_type[ t ], 0 ) );
-		const double s_avg = s_sum / n_types;
-		if (s_avg > 0.0) {
+			n_sum += (double)std::max( counts_per_type[ t ], 0 );
+
+		if (n_sum > 0.0) {
+
+			// Abundance-weighted mean of sqrt(N_t)
+			double s_avg = 0.0;
 			for (int t = 0; t < n_types; t++) {
-				const double c = avg_env_per_type * sqrt( (double)std::max( counts_per_type[ t ], 0 ) ) / s_avg;
-				cap[ t ] = std::max( min_env_per_type, (int)lround( c ) );
+				const double n_t = (double)std::max( counts_per_type[ t ], 0 );
+				s_avg += (n_t / n_sum) * sqrt( n_t );
+			}
+
+			if (s_avg > 0.0) {
+				for (int t = 0; t < n_types; t++) {
+					const double c = avg_env_per_type * sqrt( (double)std::max( counts_per_type[ t ], 0 ) ) / s_avg;
+					cap[ t ] = std::max( min_env_per_type, (int)lround( c ) );
+				}
 			}
 		}
 	}

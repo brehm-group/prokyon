@@ -172,8 +172,8 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -cur <integer>          CUR sparsification by ridge-leverage scores: 0 = off, 1 = Kuu-based (default), 2 = Kuf-based (KnK), 3 = Kuu/Kuf-based (Kuu+KnK)\n" );
 	pkprintf( "  -cur_seq_scores <int>   Update the scores after each removed environment, greedy sequential scoring (1 or 0, default: 1 = yes\n" );
 	pkprintf( "  -cur_buffer <integer>   Minimum number of newly collected sparse environments before performing CUR sparsification (default: 400)\n" );
-	pkprintf( "  -avg_envs <integer>     Reference number of sparse environments; to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_envs)\n" );
-	pkprintf( "  -min_envs <integer>     Lower bound for the per-type cap (default: 500)\n" );
+	pkprintf( "  -avg_nenvs <integer>    Reference number of sparse environments; to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_nenvs)\n" );
+	pkprintf( "  -min_nenvs <integer>    Lower bound for the per-type cap (default: 500)\n" );
 
 	pkprintf( "\n" );
 }
@@ -209,8 +209,8 @@ int main( int argc, char *argv[] ) {
 	int cur_method = 1;
 	int cur_seq_scores = 1;
 	int cur_buffer = 400;
-	int avg_envs = 2000;
-	int min_envs = 500;
+	int avg_nenvs = 2000;
+	int min_nenvs = 500;
 	std::string restart;
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
@@ -665,13 +665,13 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
-		if (strcmp( argv[z], "-avg_envs" ) == 0) {
+		if (strcmp( argv[z], "-avg_nenvs" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			avg_envs = atoi( argv[z+1] );
-			if (avg_envs < 0) {
+			avg_nenvs = atoi( argv[z+1] );
+			if (avg_nenvs < 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
@@ -679,13 +679,13 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
-		if (strcmp( argv[z], "-min_envs" ) == 0) {
+		if (strcmp( argv[z], "-min_nenvs" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			min_envs = atoi( argv[z+1] );
-			if (min_envs < 0) {
+			min_nenvs = atoi( argv[z+1] );
+			if (min_nenvs < 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
@@ -1008,10 +1008,10 @@ int main( int argc, char *argv[] ) {
 		pkprintf( "  CUR scoring matrix:     %s\n", (cur_method == 3) ? "Kuu+KnK" : (cur_method == 2) ? "KnK" : "Kuu" );
 		pkprintf( "  CUR scoring method:     %s\n", (cur_seq_scores != 0) ? "Sequential" : "One-shot" );
 		pkprintf( "  CUR buffer:             %d\n", cur_buffer );
-		if (avg_envs > 0)
-			pkprintf( "  CUR envs per type:      %d × per-type weight, floor %d\n", avg_envs, min_envs );
+		if (avg_nenvs > 0)
+			pkprintf( "  CUR envs per type:      %d × per-type weight, floor %d\n", avg_nenvs, min_nenvs );
 		else
-			pkprintf( "  CUR envs per type:      %d\n", min_envs );
+			pkprintf( "  CUR envs per type:      %d\n", min_nenvs );
 	} else {
 		pkprintf( PK_COL_RED, "OFF\n" );
 	}
@@ -1093,8 +1093,8 @@ int main( int argc, char *argv[] ) {
 		0.059                  // Stress noise (in kJ/A^3, so about 0.1 GPa)
 	);
 
-	if ((avg_envs > 0) && (min_envs > avg_envs)) {
-		pkprintf_err( "Error: -min_envs (%d) must not exceed -avg_envs (%d).\n\n", min_envs, avg_envs );
+	if ((avg_nenvs > 0) && (min_nenvs > avg_nenvs)) {
+		pkprintf_err( "Error: -min_nenvs (%d) must not exceed -avg_nenvs (%d).\n\n", min_nenvs, avg_nenvs );
 		return -1;
 	}
 
@@ -1102,8 +1102,8 @@ int main( int argc, char *argv[] ) {
 	ml->m_iCURMethod = cur_method;
 	ml->m_bCURSeqScores = (cur_seq_scores != 0);
 	ml->m_iCURBuffer = cur_buffer;
-	ml->m_iAvgEnvPerType = avg_envs;
-	ml->m_iMinEnvPerType = min_envs;
+	ml->m_iAvgEnvPerType = avg_nenvs;
+	ml->m_iMinEnvPerType = min_nenvs;
 
 	if ((kernellist.size() != 0) || (descriptorlist.size() != 0)) {
 
@@ -1169,6 +1169,27 @@ int main( int argc, char *argv[] ) {
 		otf_thresholds.push_back( thresh_env );
 
 	ml->Initialize();
+
+	// Report the per-type sparse environment caps for CUR
+	if (cur_method != 0) {
+
+		std::vector<int> caps = ml->m_pSGPModel->CUR_type_caps( 0 );
+
+		int cap_total = 0;
+		for (z=0;z<(int)caps.size();z++)
+			cap_total  += caps[ z ];
+
+		pkprintf( "Maximum number of retained sparse environments per type:\n" );
+		for (z=0;z<(int)caps.size();z++)
+			pkprintf( "    Type %2d:  %-8s  (%6d envs)\n",
+				z+1,
+				sys->m_saTypes[ z ].c_str(),
+				caps[ z ]
+			);
+		pkprintf( "    ---------------------------------\n" );
+		pkprintf( "    Total:    %-8s  (%6d envs)\n", "", cap_total );
+		pkprintf( "\n\n" );
+	}
 
 	if (restart.length() != 0)
 		ml->ReadRestartFile( restart.c_str() );

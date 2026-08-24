@@ -538,8 +538,9 @@ TEST_F(SparseGPTest, CURTypeCapsFlatWhenAvgZero) {
 // ------------------------------------------------------------
 // CUR Per-Type Caps (All-Zero Composition)
 // ------------------------------------------------------------
-// A composition of the right size but with no atoms leaves the mean weight at
-// zero; the caps must fall back to the reference value rather than divide by 0.
+// A composition of the right size but with no atoms leaves both the atom count and
+// the mean weight at zero; the caps must fall back to the reference value rather
+// than divide by 0.
 TEST_F(SparseGPTest, CURTypeCapsAllZeroCounts) {
 
 	sparse_gp->add_training_structure(struc_1);
@@ -561,8 +562,9 @@ TEST_F(SparseGPTest, CURTypeCapsAllZeroCounts) {
 // ------------------------------------------------------------
 // CUR Per-Type Caps (An Average Type Keeps avg_env_per_type)
 // ------------------------------------------------------------
-// The weighting is mean-anchored: with a perfectly uniform composition every
-// sqrt(N_t) equals the mean, so every cap lands exactly on avg_env_per_type.
+// The weighting is anchored on the abundance-weighted mean of sqrt(N_t): with a
+// perfectly uniform composition every sqrt(N_t) equals that mean, whatever weights
+// it carries, so every cap lands exactly on avg_env_per_type.
 TEST_F(SparseGPTest, CURTypeCapsAnchorsAtMean) {
 
 	sparse_gp->add_training_structure(struc_1);
@@ -624,10 +626,10 @@ TEST_F(SparseGPTest, CURTypeCapsFloorBites) {
 	if (n_types < 2)
 		GTEST_SKIP() << "Needs at least 2 atom types";
 
-	sparse_gp->avg_env_per_type = 10;
-	sparse_gp->min_env_per_type = 10;
+	sparse_gp->avg_env_per_type = 100;
+	sparse_gp->min_env_per_type = 20;
 	sparse_gp->counts_per_type = std::vector<int>(n_types, 1);
-	sparse_gp->counts_per_type[0] = 100; // one dominant type drags s_avg above 1
+	sparse_gp->counts_per_type[0] = 100; // one dominant type carries s_avg close to sqrt(100)
 
 	const std::vector<int> caps = sparse_gp->CUR_type_caps(0);
 
