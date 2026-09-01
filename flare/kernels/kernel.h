@@ -34,9 +34,7 @@ public:
 
 	virtual CPKVectorD self_kernel_struc( const DescriptorValues & struc, const std::vector<double> & hyps ) = 0;
 
-#ifdef UNUSED_CODE
 	virtual CPKMatrixD struc_struc( const DescriptorValues & struc1, const DescriptorValues & struc2, const std::vector<double> & hyps ) = 0;
-#endif
 
 	virtual CPKMatrixD compute_mapping_coefficients( const SparseGP & gp_model, int kernel_index ) = 0;
 
@@ -49,6 +47,9 @@ public:
 	virtual std::vector<CPKMatrixD> Kuf_grad( const ClusterDescriptor & envs, const std::vector<const Structure*> & strucs, int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & hyps );
 
 	virtual void set_hyperparameters( std::vector<double> hyps ) = 0;
+
+	// Does this kernel put non-zero entries in the cross-species blocks of Kuu?
+	virtual bool couples_types() const { return false; }
 
 	virtual ~Kernel() = default;
 };

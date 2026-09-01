@@ -1095,6 +1095,71 @@ TEST_F(SparseGPTest, RunCURRespectsCapsAllMethods) {
 
 
 // ------------------------------------------------------------
+// CUR Buffer (Only the Kernels With a Full Buffer Are Pruned)
+// ------------------------------------------------------------
+// The CUR buffer is tracked per kernel, and CUR_buffer_threshold applies to each kernel
+// individually. A kernel whose own buffer has not filled up yet keeps every sparse env,
+// even while another kernel of the same model is being sparsified.
+TEST_F(SparseGPTest, CURPrunesKernelsWithFullBuffer) {
+
+	ASSERT_GE((int)kernels.size(), 2) << "Needs at least two kernels";
+
+	sparse_gp->add_training_structure(struc_1);
+	sparse_gp->add_all_environments(struc_1, false); // No CUR
+
+	// Kernel 0 counts as full, kernel 1 as empty
+	int buffer_0 = 0;
+	for (size_t t = 0; t < sparse_gp->CUR_buffer[0].size(); t++)
+		buffer_0 += sparse_gp->CUR_buffer[0][t];
+	ASSERT_GT(buffer_0, 0) << "add_all_environments() did not fill the buffer of kernel 0";
+	sparse_gp->CUR_buffer_threshold = buffer_0;
+	std::fill(sparse_gp->CUR_buffer[1].begin(), sparse_gp->CUR_buffer[1].end(), 0);
+
+	const std::vector<bool> prune_kernel = sparse_gp->CUR_full_buffer();
+	ASSERT_EQ((int)prune_kernel.size(), (int)kernels.size());
+	EXPECT_TRUE(prune_kernel[0])  << "Kernel 0 is at the threshold, it must be pruned";
+	EXPECT_FALSE(prune_kernel[1]) << "The buffer of kernel 1 is empty, it must not be pruned";
+
+	const std::vector<int> before_0 = counts(0);
+	const std::vector<int> before_1 = counts(1);
+	if (before_0[argmax_type(before_0)] < 2)
+		GTEST_SKIP() << "Needs a type with at least 2 atoms (environments)";
+	const CPKMatrixD old_Kuu_1 = sparse_gp->Kuu_kernels[1];
+
+	// Flat cap of one env per type
+	sparse_gp->avg_env_per_type = 0;
+	sparse_gp->min_env_per_type = 1;
+
+	sparse_gp->run_CUR(prune_kernel);
+
+	// Kernel 0 is pruned down to the cap
+	const std::vector<int> after_0 = counts(0);
+	for (size_t t = 0; t < after_0.size(); t++)
+		EXPECT_LE(after_0[t], 1) << "Kernel 0 exceeded the cap for type " << t;
+	EXPECT_EQ(sparse_gp->sparse_descriptors[0].n_clusters, count_present_types(before_0));
+
+	// Kernel 1 is left untouched
+	EXPECT_EQ(counts(1), before_1) << "Kernel 1 was pruned although its buffer is not full";
+	ASSERT_EQ(sparse_gp->Kuu_kernels[1].GetRows(), old_Kuu_1.GetRows());
+	ASSERT_EQ(sparse_gp->Kuu_kernels[1].GetCols(), old_Kuu_1.GetCols());
+	for (int i = 0; i < old_Kuu_1.GetRows(); i++)
+		for (int j = 0; j < old_Kuu_1.GetCols(); j++)
+			EXPECT_DOUBLE_EQ(sparse_gp->Kuu_kernels[1](i, j), old_Kuu_1(i, j))
+				<< "Kuu of kernel 1 changed at (" << i << "," << j << ")";
+
+	// The global restack still lines up when only one kernel was pruned
+	int sum_clusters = 0;
+	for (size_t k = 0; k < kernels.size(); k++)
+		sum_clusters += sparse_gp->sparse_descriptors[k].n_clusters;
+
+	EXPECT_EQ(sparse_gp->n_sparse, sum_clusters)      << "Number of clusters do not match";
+	EXPECT_EQ(sparse_gp->Kuu.GetRows(), sum_clusters) << "Number of Kuu rows do not match";
+	EXPECT_EQ(sparse_gp->Kuf.GetRows(), sum_clusters) << "Number of Kuf rows do not match";
+	EXPECT_EQ(sparse_gp->Kuf.GetCols(), sparse_gp->n_labels) << "Number of Kuf cols do not match";
+}
+
+
+// ------------------------------------------------------------
 // One-Shot CUR (Erases a Whole Duplicate Group)
 // ------------------------------------------------------------
 // The limitation that motivates sequential scoring. Re-adding atom X twice and atom Y

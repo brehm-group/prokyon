@@ -50,6 +50,7 @@ const char *GetSourceVersion_opthyp() {
 
 #include "ml.h"
 #include "../flare/sparse_gp.h"
+#include "../flare/kernels/norm_dot_icm.h"
 #include <vector>
 
 
@@ -253,8 +254,6 @@ void CMLModel::Optimize_Hyperparameters() {
 
 void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double trust_radius,
 		const std::vector<double> *lower_bounds, const std::vector<double> *upper_bounds ) {
-	
-	UNUSED(trust_radius);
 
 	double f;
 	long int m, n;
@@ -305,8 +304,15 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 
 	std::vector<double> local_hyps = m_pSGPModel->hyperparameters;
 
+	// Marks which hyperparameters take part in the optimization, in the same order as salabels.
+	std::vector<int> hyp_free;
+
 	for (z=0;z<m_pSGPModel->n_kernels;z++) {
-		for (z2=0;z2<(int)m_pSGPModel->kernels[ z ]->kernel_hyperparameters.size();z2++) {
+
+		const Kernel *kern = m_pSGPModel->kernels[ z ];
+		const int n_kernel_hyps = (int)kern->kernel_hyperparameters.size();
+
+		for (z2=0;z2<n_kernel_hyps;z2++) {
 			salabels.push_back( "" );
 			if (m_pSGPModel->n_kernels > 1) {
 				sprintf( buf, "K%d_", z+1 );
@@ -318,13 +324,39 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 				sprintf( buf, "P%d", z2+1 );
 			salabels.back() += (const char*)buf;
 		}
+
+		const int hyp_base = (int)hyp_free.size();
+		hyp_free.resize( hyp_base + n_kernel_hyps, 1 );
+
+		const NormalizedDotProduct_ICM *icm = dynamic_cast<const NormalizedDotProduct_ICM*>( kern );
+
+		if (icm != NULL) {
+
+			// Only the off-diagonal ICM coefficients, which carry the cross-species coupling, stay free.
+			int icm_counter = 0;
+			for (int i = 0; i < icm->no_types; i++) {
+				for (int j = i; j < icm->no_types; j++) {
+					if (i == j)
+						hyp_free[ hyp_base + 1 + icm_counter ] = 0;
+					icm_counter++;
+				}
+			}
+		}
 	}
 	salabels.push_back( "N(E)" );
 	salabels.push_back( "N(F)" );
 	salabels.push_back( "N(S)" );
 
+	hyp_free.resize( hyp_free.size() + 3, 1 ); // Energy, force and stress noise
 
-	flags = std::vector<int>( m_pSGPModel->hyperparameters.size(), 1 );
+	if (hyp_free.size() != m_pSGPModel->hyperparameters.size()) {
+		pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: Built " PK_PF_ST " flags for " PK_PF_ST " hyperparameters.\n\n",
+			hyp_free.size(), m_pSGPModel->hyperparameters.size() );
+		PKABORT;
+	}
+
+
+	flags = hyp_free;
 
 	if (!m_bEnergy)
 		flags[ flags.size()-3 ] = 0; // No energies: exclude energy noise
@@ -361,15 +393,12 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 		}
 		local_lower_bounds.assign( lower_bounds->begin(), lower_bounds->end() );
 	} else { // Default hard limits
-		local_lower_bounds = std::vector<double>( n, 0.0 );
-		local_lower_bounds[ 0 ] = 0.01; // Lower Limit Kernel Sigma
-		if (m_bEnergy)
-			local_lower_bounds[ local_lower_bounds.size()-2 ] = 0.01; // Lower Limit Energy Noise
-		local_lower_bounds[ local_lower_bounds.size()-1 ] = 0.01; // Lower Limit Force Noise
+		// Every slot needs a valid range
+		local_lower_bounds = std::vector<double>( n, 0.01 );
 	}
 
 
-	if (upper_bounds != NULL) {// User specified hard limits 
+	if (upper_bounds != NULL) {// User specified hard limits
 		if ((int)upper_bounds->size() != n) {
 			pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: The supplied upper_bounds array has the wrong size (" PK_PF_ST " != %ld).\n\n",
 				upper_bounds->size(), n );
@@ -377,11 +406,8 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 		}
 		local_upper_bounds.assign( upper_bounds->begin(), upper_bounds->end() );
 	} else { // Default hard limits
-		local_upper_bounds = std::vector<double>( n, 0.0 );
+		local_upper_bounds = std::vector<double>( n, 1000.0 );
 		local_upper_bounds[ 0 ] = 5.0; // Upper Limit Kernel Sigma
-		if (m_bEnergy)
-			local_upper_bounds[ local_upper_bounds.size()-2 ] = 1000.0; // Upper Limit Energy Noise
-		local_upper_bounds[ local_upper_bounds.size()-1 ] = 1000.0; // Upper Limit Force Noise
 	}
 
 	for (z=0;z<n;z++) {
@@ -435,13 +461,19 @@ _retry:
 
 		// Bounds:  0 - unbounded,  1 - only lower bound,  2 - lower and upper bound,  3 - only upper bound
 
-		// Currently no bounds (trust radius disabled)...
+		// Currently no bounds. Setting nbd to 2 enables the hard parameter limits, which the trust
+		// radius then narrows further whenever that is enabled too.
 		nbd[ z ] = 0;
-		l[ z ]   = 0.0;
-		u[ z ]   = 0.0;
+		l[ z ]   = log( local_lower_bounds[ z ] );
+		u[ z ]   = log( local_upper_bounds[ z ] );
 	}
 
 	LocalHyps_To_Opt( local_hyps, x, hypidx );
+
+	// log() of a hyperparameter that is legitimately zero gives -inf
+	for (z=0;z<n;z++)
+		if (x[ z ] < l[ z ])
+			x[ z ] = l[ z ];
 
 	pkprintf( "\n\n" );
 
@@ -466,17 +498,21 @@ _retry:
 _next:
 
 
-	// Disable trust radius for now, as it is not working as expected
-
-/*	// Handle trust radius and hard parameter limits
+	// Handle trust radius and hard parameter limits. Both are inert while nbd is 0 above, since
+	// setulb() then ignores l and u; set nbd to 2 to put them into effect.
+	//
+	// Both are expressed in the space the optimizer works in, which is log( hyperparameter ),
+	// so the limits have to go through log().
 	for (z=0;z<n;z++) {
-		l[ z ] = x[ z ] - trust_radius;
-		u[ z ] = x[ z ] + trust_radius;
-		if (local_lower_bounds[ z ] > l[ z ])
-			l[ z ] = local_lower_bounds[ z ];
-		if (local_upper_bounds[ z ] < u[ z ])
-			u[ z ] = local_upper_bounds[ z ];
-	}*/
+		l[ z ] = log( local_lower_bounds[ z ] );
+		u[ z ] = log( local_upper_bounds[ z ] );
+		if (trust_radius >= 0) {
+			if (x[ z ] - trust_radius > l[ z ])
+				l[ z ] = x[ z ] - trust_radius;
+			if (x[ z ] + trust_radius < u[ z ])
+				u[ z ] = x[ z ] + trust_radius;
+		}
+	}
 
 
 	// This is the call to the L-BFGS-B code.

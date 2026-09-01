@@ -23,6 +23,23 @@
 
 
 
+/*
+This kernel is k = sigma^2 * ( d_i . d_j )^power, where d_i is the raw descriptor vector of
+environment i. It is not normalized, so an environment's prior variance is sigma^2 * ||d_i||^(2*power)
+instead of a constant. Every descriptor here is a sum over neighbors, so ||d|| tracks the coordination
+number, and that spread propagates:
+
+  - Kuu = D * Kuu_ndp * D exactly, with D = diag( ||d_i||^power ), so the condition number is
+    multiplied by ( max||d|| / min||d|| )^(2*power).
+  - Local uncertainties carry the same factor and are not comparable to the NDP ones.
+  - Kuu_jitter and the sparsification thresholds are absolute constants calibrated against the
+    NDP diagonal of sigma^2, so they no longer regularize or discriminate as intended.
+  - Uncertainty-driven sparsification then ranks environments by descriptor magnitude rather
+    than by novelty, since the prior variance grows with ||d|| however well sampled they are.
+
+A self-normalizing descriptor (B2_Norm is the only one) removes all of this, but the result is
+then identical to NormalizedDotProduct on the raw descriptors.
+*/
 DotProduct::DotProduct() {
 }
 
@@ -104,6 +121,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				// Energy kernel.
 				double norm_dot = dot_vals(i, j);
+
+				if ((norm_dot < 0.0) && (power != std::floor( power ))) {
+					pkprintf_err( "\nDotProduct::envs_envs(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+						norm_dot, power );
+					PKABORT;
+				}
+
 				kern_mat(ind1, ind2) += sig_sq * pow(norm_dot, power);
 			}
 		}
@@ -179,7 +203,7 @@ CPKMatrixD DotProduct::envs_struc( const ClusterDescriptor & envs, const Descrip
 		const CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[ s ], struc.descriptor_force_dervs[ s ] );
 #endif
 
-		CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
+		//CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
 
 		// Compute kernels. Can parallelize over environments.
 		int n_sparse = envs.n_clusters_by_type[s];
@@ -209,7 +233,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				// Energy kernel.
 				double norm_dot = dot_vals(i, j); // / norm_ij;
-				double dval = power * pow(norm_dot, power - 1);
+
+				if ((norm_dot < 0.0) && (power != std::floor( power ))) {
+					pkprintf_err( "\nDotProduct::envs_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+						norm_dot, power );
+					PKABORT;
+				}
+
+				double dval = (power == 0.0) ? 0.0 : power * pow(norm_dot, power - 1);
 				kern_mat(sparse_index, 0) += sig_sq * pow(norm_dot, power);
 
 				// Force kernel.
@@ -314,8 +345,8 @@ CPKMatrixD DotProduct::struc_struc( const DescriptorValues & struc1, const Descr
 		// CPKMatrixD force_dot_2 = PK_MatMatMul_NT( struc2.descriptor_force_dervs[s], struc1.descriptors[s] );
 		// CPKMatrixD force_force = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s], struc2.descriptor_force_dervs[s] );
 
-		CPKVectorD struc_force_dot_1 = struc1.descriptor_force_dots[s];
-		CPKVectorD struc_force_dot_2 = struc2.descriptor_force_dots[s];
+		//CPKVectorD struc_force_dot_1 = struc1.descriptor_force_dots[s];
+		//CPKVectorD struc_force_dot_2 = struc2.descriptor_force_dots[s];
 
 		// Compute kernels.
 		int n_struc1 = struc1.n_clusters_by_type[s];
@@ -351,13 +382,25 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// Energy/energy kernel.
 				double norm_dot = dot_vals(i, j); // / norm_ij;
 
-				if (abs(norm_dot) < empty_thresh && power < 2) {
+				if ((norm_dot < 0.0) && (power != std::floor( power ))) {
+					pkprintf_err( "\nDotProduct::struc_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+						norm_dot, power );
+					PKABORT;
+				}
+
+				// A zero prefactor (power 0 or 1) means the derivative vanishes identically, so the
+				// negative exponent must not be evaluated: 0 * pow( 0, -1 ) is NaN, not 0.
+				// Only 1 < power < 2 makes c1 genuinely diverge as norm_dot -> 0. The threshold is
+				// relative to norm_i * norm_j because norm_dot here is an unnormalized dot product.
+				double c1_prefactor = (power - 1) * power;
+
+				if ((c1_prefactor != 0.0) && (power < 2) && (std::fabs( norm_dot ) < empty_thresh * norm_i * norm_j)) {
 					pkprintf_err( "\nDotProduct::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 					PKABORT;
 				}
 
-				double c1 = (power - 1) * power * pow(norm_dot, power - 2);
-				double c2 = power * pow(norm_dot, power - 1);
+				double c1 = (c1_prefactor == 0.0) ? 0.0 : c1_prefactor * pow(norm_dot, power - 2);
+				double c2 = (power == 0.0)        ? 0.0 : power * pow(norm_dot, power - 1);
 				par_mat[i](0, 0) += sig_sq * pow(norm_dot, power);
 
 				int n_neigh_1 = struc1.neighbor_counts[s][i];
@@ -568,7 +611,7 @@ CPKVectorD DotProduct::self_kernel_struc( const DescriptorValues & struc, const 
 		const CPKMatrixD force_dot   = PK_MatMatMul_NT( force_dervs, struc.descriptors[s] );
 		const CPKMatrixD force_force = PK_MatMatMul_NT( force_dervs, force_dervs );
 
-		CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
+		//CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
 
 		// Compute kernels.
 		int n_struc = struc.n_clusters_by_type[s];
@@ -609,13 +652,21 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// Energy kernel.
 				double norm_dot = dot_vals(i, j); // / norm_ij;
 
-				if (abs(norm_dot) < empty_thresh && power < 2) {
+				if ((norm_dot < 0.0) && (power != std::floor( power ))) {
+					pkprintf_err( "\nDotProduct::self_kernel_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+						norm_dot, power );
+					PKABORT;
+				}
+
+				double c1_prefactor = (power - 1) * power;
+
+				if ((c1_prefactor != 0.0) && (power < 2) && (std::fabs( norm_dot ) < empty_thresh * norm_i * norm_j)) {
 					pkprintf_err( "\nDotProduct::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 					PKABORT;
 				}
 
-				double c1 = (power - 1) * power * pow(norm_dot, power - 2);
-				double c2 = power * pow(norm_dot, power - 1);
+				double c1 = (c1_prefactor == 0.0) ? 0.0 : c1_prefactor * pow(norm_dot, power - 2);
+				double c2 = (power == 0.0)        ? 0.0 : power * pow(norm_dot, power - 1);
 				par_mat(i, 0) += sig_sq * mult_fac * pow(norm_dot, power);
 
 				// Force kernel.

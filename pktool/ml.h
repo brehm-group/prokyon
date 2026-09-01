@@ -54,7 +54,9 @@ bool SkipXYZ( FILE *f );
 
 
 
-#define FLARE_KERNEL_NORMALIZED_DOT_PRODUCT 1
+#define FLARE_KERNEL_NORMALIZED_DOT_PRODUCT     1
+#define FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM 2
+#define FLARE_KERNEL_SQUARED_EXPONENTIAL        3
 
 
 
@@ -180,10 +182,23 @@ public:
 	~CMLModel();
 
 
-	void AddKernel( int id, double sigma, double power ) {
+	// hyp_2 is the exponent for the dot product kernels and the length scale for the squared exponential.
+	void AddKernel( int id, double sigma, double hyp_2 ) {
+		m_oaKernelList.push_back( std::pair<int,std::vector<double> >( id, std::vector<double>() ) );
+		m_oaKernelList.back().second.push_back( sigma );
+		m_oaKernelList.back().second.push_back( hyp_2 );
+	}
+
+
+	// ICM variant: the trailing values are the off-diagonal coregionalization coefficients,
+	// in the order ( 0,1 ), ( 0,2 ), ... ( 0,n-1 ), ( 1,2 ), ... ( n-2,n-1 ). An empty list
+	// leaves the coregionalization matrix as the identity.
+	void AddKernel( int id, double sigma, double power, const std::vector<double> & icm_coeffs ) {
 		m_oaKernelList.push_back( std::pair<int,std::vector<double> >( id, std::vector<double>() ) );
 		m_oaKernelList.back().second.push_back( sigma );
 		m_oaKernelList.back().second.push_back( power );
+		for (int z = 0; z < (int)icm_coeffs.size(); z++)
+			m_oaKernelList.back().second.push_back( icm_coeffs[ z ] );
 	}
 
 

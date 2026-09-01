@@ -29,8 +29,6 @@ SquaredExponential::SquaredExponential( double sigma, double ls ) {
 
 	this->sigma = sigma;
 	this->ls = ls;
-	sig2 = sigma * sigma;
-	ls2 = ls * ls;
 	kernel_name = "SquaredExponential";
 
 	// Set kernel hyperparameters.
@@ -43,6 +41,8 @@ SquaredExponential::SquaredExponential( double sigma, double ls ) {
 
 
 CPKMatrixD SquaredExponential::envs_envs( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
+
+	PK_TIMER_START_2( FLARE_KERNEL_SE_envs_envs );
 
 	double sig2 = hyps[ 0 ] * hyps[ 0 ];
 	double ls2 = hyps[ 1 ] * hyps[ 1 ];
@@ -59,6 +59,8 @@ CPKMatrixD SquaredExponential::envs_envs( const ClusterDescriptor & envs1, const
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
 	int n_types = n_types_1;
+
+	double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types; s++) {
 
@@ -80,6 +82,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_sparse_1; i++) {
 
 			double norm_i = envs1.descriptor_norms[s](i);
+
+			// Continue if environment i has no neighbors.
+			if (norm_i < empty_thresh)
+				continue;
+
 			double norm_i2 = norm_i * norm_i;
 			double cut_i = envs1.cutoff_values[s](i);
 			int ind1 = c_sparse_1 + i;
@@ -87,6 +94,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			for (int j = 0; j < n_sparse_2; j++) {
 
 				double norm_j = envs2.descriptor_norms[s](j);
+
+				// Continue if environment j has no neighbors.
+				if (norm_j < empty_thresh)
+					continue;
+
 				double norm_j2 = norm_j * norm_j;
 				double cut_j = envs2.cutoff_values[s](j);
 				int ind2 = c_sparse_2 + j;
@@ -97,6 +109,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			}
 		}
 	}
+
+	PK_TIMER_STOP_2( FLARE_KERNEL_SE_envs_envs );
 
 	return kern_mat;
 }
@@ -126,6 +140,8 @@ std::vector<CPKMatrixD> SquaredExponential::envs_envs_grad( const ClusterDescrip
 	CPKMatrixD sig_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
 	CPKMatrixD ls_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
 
+	double empty_thresh = 1.0e-8;
+
 	for (int s = 0; s < n_types; s++) {
 
 		if ((envs1.descriptors[s].GetRows() == 0) || (envs1.descriptors[s].GetCols() == 0) ||
@@ -146,6 +162,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_sparse_1; i++) {
 
 			double norm_i = envs1.descriptor_norms[s](i);
+
+			// Continue if environment i has no neighbors.
+			if (norm_i < empty_thresh)
+				continue;
+
 			double norm_i2 = norm_i * norm_i;
 			double cut_i = envs1.cutoff_values[s](i);
 			int ind1 = c_sparse_1 + i;
@@ -153,6 +174,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			for (int j = 0; j < n_sparse_2; j++) {
 
 				double norm_j = envs2.descriptor_norms[s](j);
+
+				// Continue if environment j has no neighbors.
+				if (norm_j < empty_thresh)
+					continue;
+
 				double norm_j2 = norm_j * norm_j;
 				double cut_j = envs2.cutoff_values[s](j);
 				int ind2 = c_sparse_2 + j;
@@ -181,6 +207,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 CPKMatrixD SquaredExponential::envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps ) {
 
+	PK_TIMER_START_2( FLARE_KERNEL_SE_envs_struc );
+
 	double sig2 = hyps[0] * hyps[0];
 	double ls2 = hyps[1] * hyps[1];
 
@@ -197,6 +225,8 @@ CPKMatrixD SquaredExponential::envs_struc( const ClusterDescriptor & envs, const
 	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs.n_clusters, 1 + struc.n_atoms * 3 + 6);
 
 	int n_types = envs.n_types;
+
+	double empty_thresh = 1.0e-8;
 
 	#ifdef PK_FLARE_STRESS
 		double vol_inv = 1.0 / struc.volume;
@@ -218,7 +248,7 @@ CPKMatrixD SquaredExponential::envs_struc( const ClusterDescriptor & envs, const
 		CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[s], struc.descriptor_force_dervs[s] );
 #endif
 
-		CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
+		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[s];
 
 		// Compute kernels, parallelizing over environments.
 		int n_sparse = envs.n_clusters_by_type[s];
@@ -229,13 +259,26 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_sparse; i++) {
 
 			double norm_i = envs.descriptor_norms[s](i);
+
+			// Continue if sparse environment i has no neighbors.
+			if (norm_i < empty_thresh)
+				continue;
+
 			double norm_i2 = norm_i * norm_i;
 			double cut_i = envs.cutoff_values[s](i);
 			int sparse_index = c_sparse + i;
 
+			// Accumulate the row contiguously here and write it out once at the end.
+			std::vector<double> row(1 + struc.n_atoms * 3 + 6, 0.0);
+
 			for (int j = 0; j < n_struc; j++) {
 
 				double norm_j = struc.descriptor_norms[s](j);
+
+				// Continue if atom j has no neighbors.
+				if (norm_j < empty_thresh)
+					continue;
+
 				double norm_j2 = norm_j * norm_j;
 				double cut_j = struc.cutoff_values[s](j);
 
@@ -243,7 +286,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				double exp_arg = (norm_i2 + norm_j2 - 2 * dot_vals(i, j)) / (2 * ls2);
 				double exp_val = exp(-exp_arg);
 				double en_kern = sig2 * exp_val * cut_i * cut_j;
-				kern_mat(sparse_index, 0) += en_kern;
+				row[0] += en_kern;
 
 				// Force kernel.
 				int n_neigh = struc.neighbor_counts[s][j];
@@ -267,21 +310,27 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						double f3 = (f1 - f2) / ls2;
 						double force_kern_val = sig2 * exp_val * cut_i * (f3 * cut_j + cut_derv);
 
-						kern_mat(sparse_index, 1 + 3 * neighbor_index + comp) -= force_kern_val;
-						kern_mat(sparse_index, 1 + 3 * atom_index + comp) += force_kern_val;
+						row[1 + 3 * neighbor_index + comp] -= force_kern_val;
+						row[1 + 3 * atom_index + comp] += force_kern_val;
 
 						#ifdef PK_FLARE_STRESS
 							for (int comp2 = comp; comp2 < 3; comp2++) {
 								double coord = struc.neighbor_coordinates[s](ind, comp2);
-								kern_mat(sparse_index, 1 + 3 * struc.n_atoms + stress_counter) -= force_kern_val * coord * vol_inv;
+								row[1 + 3 * struc.n_atoms + stress_counter] -= force_kern_val * coord * vol_inv;
 								stress_counter++;
 							}
 						#endif
 					}
 				}
 			}
+
+			// sparse_index belongs to exactly one species, so no other pass of the s loop writes this row.
+			for (int c = 0; c < 1 + struc.n_atoms * 3 + 6; c++)
+				kern_mat(sparse_index, c) = row[c];
 		}
 	}
+
+	PK_TIMER_STOP_2( FLARE_KERNEL_SE_envs_struc );
 
 	return kern_mat;
 }
@@ -312,6 +361,8 @@ std::vector<CPKMatrixD> SquaredExponential::envs_struc_grad( const ClusterDescri
 
 	int n_types = envs.n_types;
 
+	double empty_thresh = 1.0e-8;
+
 	#ifdef PK_FLARE_STRESS
 		double vol_inv = 1.0 / struc.volume;
 	#endif
@@ -332,7 +383,7 @@ std::vector<CPKMatrixD> SquaredExponential::envs_struc_grad( const ClusterDescri
 		CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[s], struc.descriptor_force_dervs[s] );
 #endif
 
-		CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
+		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[s];
 
 		// Compute kernels, parallelizing over environments.
 		int n_sparse = envs.n_clusters_by_type[s];
@@ -343,6 +394,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_sparse; i++) {
 
 			double norm_i = envs.descriptor_norms[s](i);
+
+			// Continue if sparse environment i has no neighbors.
+			if (norm_i < empty_thresh)
+				continue;
+
 			double norm_i2 = norm_i * norm_i;
 			double cut_i = envs.cutoff_values[s](i);
 			int sparse_index = c_sparse + i;
@@ -350,6 +406,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			for (int j = 0; j < n_struc; j++) {
 
 				double norm_j = struc.descriptor_norms[s](j);
+
+				// Continue if atom j has no neighbors.
+				if (norm_j < empty_thresh)
+					continue;
+
 				double norm_j2 = norm_j * norm_j;
 				double cut_j = struc.cutoff_values[s](j);
 
@@ -424,6 +485,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, const DescriptorValues & struc2, const std::vector<double> & hyps ) {
 
+	PK_TIMER_START_2( FLARE_KERNEL_SE_struc_struc );
+
 	double sig2 = hyps[0] * hyps[0];
 	double ls2 = hyps[1] * hyps[1];
 
@@ -477,8 +540,8 @@ CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, con
 		CPKMatrixD force_dot_2 = PK_MatMatMul_NT( force_dervs_2, struc1.descriptors[s] );
 		CPKMatrixD force_force = PK_MatMatMul_NT( force_dervs_1, force_dervs_2 );
 
-		CPKVectorD struc_force_dot_1 = struc1.descriptor_force_dots[s];
-		CPKVectorD struc_force_dot_2 = struc2.descriptor_force_dots[s];
+		const CPKVectorD & struc_force_dot_1 = struc1.descriptor_force_dots[s];
+		const CPKVectorD & struc_force_dot_2 = struc2.descriptor_force_dots[s];
 
 		// Compute kernels.
 		int n_struc1 = struc1.n_clusters_by_type[s];
@@ -680,15 +743,43 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	}
 
+	PK_TIMER_STOP_2( FLARE_KERNEL_SE_struc_struc );
+
 	return kernel_matrix;
+}
+
+
+
+// One entry of the force_dervs * force_dervs^T product, computed on demand from a cached
+// transpose so that the full (3 * n_neighbors)^2 matrix never has to be formed.
+static inline double force_force_entry( const double *fdT, size_t n_desc, int a, int b ) {
+
+	const double *p1 = fdT + (size_t)a * n_desc;
+	const double *p2 = fdT + (size_t)b * n_desc;
+
+	double d0 = 0.0, d1 = 0.0, d2 = 0.0, d3 = 0.0;
+	const size_t n_quads = n_desc / 4;
+
+	for (size_t c = 0; c < n_quads * 4; c += 4) {
+		d0 += p1[ c ]     * p2[ c ];
+		d1 += p1[ c + 1 ] * p2[ c + 1 ];
+		d2 += p1[ c + 2 ] * p2[ c + 2 ];
+		d3 += p1[ c + 3 ] * p2[ c + 3 ];
+	}
+
+	for (size_t c = n_quads * 4; c < n_desc; c++)
+		d0 += p1[ c ] * p2[ c ];
+
+	return ( d0 + d1 ) + ( d2 + d3 );
 }
 
 
 
 CPKVectorD SquaredExponential::self_kernel_struc( const DescriptorValues & struc, const std::vector<double> & hyps ) {
 
-	// Note: This can be made slightly faster by ignoring off-diagonal
-	// kernel values (see normalized dot product implementation))
+	PK_TIMER_START_2( FLARE_KERNEL_SE_self_k_struc );
+
+	// Superseded by the faster route below that ignores off-diagonal kernel values
 	//int n_elements = 1 + 3 * struc.n_atoms + 6;
 	// CPKMatrixD kernel_matrix = struc_struc( struc, struc, hyps );
 	//CPKVectorD kernel_vector = kernel_matrix.diagonal();
@@ -723,10 +814,19 @@ CPKVectorD SquaredExponential::self_kernel_struc( const DescriptorValues & struc
 		const CPKMatrixD & force_dervs = struc.descriptor_force_dervs[s];
 #endif
 
-		CPKMatrixD force_dot   = PK_MatMatMul_NT( force_dervs, struc.descriptors[s] );
-		CPKMatrixD force_force = PK_MatMatMul_NT( force_dervs, force_dervs );
+		CPKMatrixD force_dot = PK_MatMatMul_NT( force_dervs, struc.descriptors[s] );
 
-		CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
+#ifdef PK_FLARE_STRESS
+		CPKMatrixD force_force = PK_MatMatMul_NT( force_dervs, force_dervs );
+#else
+		// Only the (k,l) pairs kept by the test in the inner loop are ever read, a fraction
+		// of the (3 * n_neigh_total)^2 entries, so the full product is never formed.
+		const CPKMatrixD force_dervs_T = force_dervs.Transpose();
+		const double * const fdT = force_dervs_T.GetRawPointer_CM_Const();
+		const size_t n_desc = (size_t)force_dervs_T.GetRows();
+#endif
+
+		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[s];
 
 		int n_struc = struc.n_clusters_by_type[s];
 
@@ -784,6 +884,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						int ind2 = c_neigh_2 + l;
 						int n_ind_2 = struc.neighbor_indices[s][ind2];
 
+						#ifndef PK_FLARE_STRESS
+							// kern_val is consumed only by the four index tests below, so a (k,l) pair that matches
+							// none of them contributes nothing. Skipping here leaves the result unchanged.
+							if ((c_ind_1 != c_ind_2) && (c_ind_1 != n_ind_2) && (n_ind_1 != c_ind_2) && (n_ind_1 != n_ind_2))
+								continue;
+						#endif
+
 						for (int m = 0; m < 3; m++) {
 
 							int f_ind_1 = 3 * ind1 + m;
@@ -794,7 +901,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 							double v1 = (force_dot(f_ind_1, j) - struc_force_dot(f_ind_1)) / ls2;
 							double v2 = (force_dot(f_ind_2, i) - struc_force_dot(f_ind_2)) / ls2;
-							double v3 = force_force(f_ind_1, f_ind_2) / ls2;
+							#ifdef PK_FLARE_STRESS
+								double v3 = force_force(f_ind_1, f_ind_2) / ls2;
+							#else
+								double v3 = force_force_entry( fdT, n_desc, f_ind_1, f_ind_2 ) / ls2;
+							#endif
 
 							double v4 = cut_i * cut_derv_2 * v1;
 							double v5 = cut_derv_1 * cut_j * v2;
@@ -839,6 +950,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	}
 
+	PK_TIMER_STOP_2( FLARE_KERNEL_SE_self_k_struc );
+
 	return kernel_vector;
 }
 
@@ -848,8 +961,6 @@ void SquaredExponential::set_hyperparameters( std::vector<double> hyps ) {
 
 	sigma = hyps[0];
 	ls = hyps[1];
-	sig2 = sigma * sigma;
-	ls2 = ls * ls;
 	kernel_hyperparameters = hyps;
 }
 

@@ -135,9 +135,12 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -kernel <string>        Add a new kernel. Available: { ndp }\n" );
+	pkprintf( "  -kernel <string>        Add a new kernel. Available: { ndp, ndp_icm, se } (default/recommended: ndp)\n" );
 	pkprintf( "  -kernel_sig <real>      Specify the kernel Sigma value (default: 2.0)\n" );
-	pkprintf( "  -kernel_pow <integer>   Specify the kernel exponent (1 or 2, default: 2)\n" );
+	pkprintf( "  -kernel_pow <integer>   Specify the kernel exponent (1 or 2, default: 2), not used by \"se\"\n" );
+	pkprintf( "  -kernel_ls <real>       Specify the length scale (default: 1.0), only used by \"se\"\n" );
+	pkprintf( "  -kernel_icm <reals> --  ICM off-diagonal coefficients, e.g. \"c_12 c_13 c_23\" for 3 species\n" );
+	pkprintf( "                          (default: identity, i.e. no cross-species coupling)\n" );
 
 	pkprintf( "\n" );
 
@@ -148,9 +151,9 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -custom_cutoff ...      Specify name of custom cutoff function, followed by hyperparameters, then \"--\".\n" );
+	pkprintf( "  -custom_cutoff ... --   Specify name of custom cutoff function, followed by hyperparameters, then \"--\".\n" );
 	pkprintf( "                            (available: quadratic, hard, cosine, polynomial, power)\n" );
-	pkprintf( "  -custom_radial ...      Specify name of custom radial basis, followed by hyperparameters, then \"--\".\n" );
+	pkprintf( "  -custom_radial ... --   Specify name of custom radial basis, followed by hyperparameters, then \"--\".\n" );
 	pkprintf( "                            (available: chebyshev, weighted_chebyshev, equispaced_gaussians, weighted_positive_chebyshev,\n" );
 	pkprintf( "                                        positive_chebyshev, bessel, fourier_quarter, fourier_half, fourier)\n" );
 
@@ -171,7 +174,7 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "  -cur <integer>          CUR sparsification by ridge-leverage scores: 0 = off, 1 = Kuu-based (default), 2 = Kuf-based (KnK), 3 = Kuu/Kuf-based (Kuu+KnK)\n" );
 	pkprintf( "  -cur_seq_scores <int>   Update the scores after each removed environment, greedy sequential scoring (1 or 0, default: 1 = yes\n" );
-	pkprintf( "  -cur_buffer <integer>   Minimum number of newly collected sparse environments before performing CUR sparsification (default: 400)\n" );
+	pkprintf( "  -cur_buffer <integer>   Minimum number of newly collected sparse environments per kernel before performing CUR sparsification (default: 400)\n" );
 	pkprintf( "  -avg_nenvs <integer>    Reference number of sparse environments; to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_nenvs)\n" );
 	pkprintf( "  -min_nenvs <integer>    Lower bound for the per-type cap (default: 500)\n" );
 
@@ -195,6 +198,7 @@ int main( int argc, char *argv[] ) {
 	int nstride = 1;
 	int nbas_rad = 12, nbas_ang = 3;
 	double kernel_sig = 2.0, cutoff = 3.7;
+	double kernel_ls = 1.0;
 	int kernel_pow = 2;
 	double noise_e = 0.5, noise_f = 0.5;
 	double t0;
@@ -215,6 +219,7 @@ int main( int argc, char *argv[] ) {
 	std::string postrj, frctrj;
 	std::string custom_cutoff, custom_radial;
 	std::vector<double> custom_cutoff_hyps, custom_radial_hyps;
+	std::vector<double> kernel_icm;
 	std::vector<std::pair<int,std::vector<double> > > descriptorlist;
 	std::vector<std::pair<int,std::vector<double> > > kernellist;
 
@@ -415,8 +420,26 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
-			if (kernellist.size() != 0)
+			// The second slot holds the length scale for "se", which this option does not set.
+			if ((kernellist.size() != 0) && (kernellist.back().first != FLARE_KERNEL_SQUARED_EXPONENTIAL))
 				kernellist.back().second[1] = kernel_pow;
+			z += 2;
+			continue;
+		}
+
+		if (strcmp( argv[z], "-kernel_ls" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			kernel_ls = atof( argv[z+1] );
+			if (kernel_ls <= 0) {
+				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
+				return -1;
+			}
+			// Only "se" keeps a length scale in the second slot; the other kernels keep the exponent.
+			if ((kernellist.size() != 0) && (kernellist.back().first == FLARE_KERNEL_SQUARED_EXPONENTIAL))
+				kernellist.back().second[1] = kernel_ls;
 			z += 2;
 			continue;
 		}
@@ -794,6 +817,20 @@ int main( int argc, char *argv[] ) {
 			continue;
 		}
 
+		if (strcmp( argv[z], "-kernel_icm" ) == 0) {
+			z++;
+			while ((z < argc) && (strcmp( argv[z], "--" ) != 0)) {
+				kernel_icm.push_back( atof( argv[z] ) );
+				z++;
+			}
+			if (z >= argc) {
+				pkprintf_err( "Error: Unclosed \"-kernel_icm\" block, missing \"--\" at the end.\n\n" );
+				return -1;
+			}
+			z++;
+			continue;
+		}
+
 		if (strcmp( argv[z], "-kernel" ) == 0) {
 			if (z+1 >= argc) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
@@ -805,6 +842,16 @@ int main( int argc, char *argv[] ) {
 				kernellist.back().first = FLARE_KERNEL_NORMALIZED_DOT_PRODUCT;
 				kernellist.back().second.push_back( kernel_sig );
 				kernellist.back().second.push_back( kernel_pow );
+			} else if ((strcmp_nocase( argv[z+1], "NORMALIZED_DOT_PRODUCT_ICM" ) == 0) ||
+				(strcmp_nocase( argv[z+1], "ndp_icm" ) == 0)) {
+				kernellist.back().first = FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM;
+				kernellist.back().second.push_back( kernel_sig );
+				kernellist.back().second.push_back( kernel_pow );
+			} else if ((strcmp_nocase( argv[z+1], "SQUARED_EXPONENTIAL" ) == 0) ||
+				(strcmp_nocase( argv[z+1], "se" ) == 0)) {
+				kernellist.back().first = FLARE_KERNEL_SQUARED_EXPONENTIAL;
+				kernellist.back().second.push_back( kernel_sig );
+				kernellist.back().second.push_back( kernel_ls );
 			} else {
 				pkprintf_err( "Error: Invalid kernel name \"%s\".\n\n", argv[ z+1 ] );
 				return -1;
@@ -926,10 +973,27 @@ int main( int argc, char *argv[] ) {
 			pkprintf( "    Kernel:               " );
 			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
 				pkprintf( "NORMALIZED_DOT_PRODUCT" );
+			else if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM)
+				pkprintf( "NORMALIZED_DOT_PRODUCT_ICM" );
+			else if (kernellist[ z ].first == FLARE_KERNEL_SQUARED_EXPONENTIAL)
+				pkprintf( "SQUARED_EXPONENTIAL" );
 			pkprintf( "\n" );
 
+			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) {
+				pkprintf( "    ICM coefficients:     " );
+				if (kernel_icm.size() == 0)
+					pkprintf( "Identity (no cross-species coupling)" );
+				else
+					for (int y = 0; y < (int)kernel_icm.size(); y++)
+						pkprintf( "%.2f ", kernel_icm[ y ] );
+				pkprintf( "\n" );
+			}
+
 			pkprintf( "    Kernel Sigma:         %f\n", kernellist[ z ].second[ 0 ] );
-			pkprintf( "    Kernel exponent:      %f\n", kernellist[ z ].second[ 1 ] );
+			if (kernellist[ z ].first == FLARE_KERNEL_SQUARED_EXPONENTIAL)
+				pkprintf( "    Kernel length scale:  %f\n", kernellist[ z ].second[ 1 ] );
+			else
+				pkprintf( "    Kernel exponent:      %f\n", kernellist[ z ].second[ 1 ] );
 
 			pkprintf( "    Descriptor set:       " );
 			if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B1)
@@ -1117,6 +1181,10 @@ int main( int argc, char *argv[] ) {
 
 			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
 				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
+			else if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM)
+				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM, kernel_sig, kernel_pow, kernel_icm );
+			else if (kernellist[ z ].first == FLARE_KERNEL_SQUARED_EXPONENTIAL)
+				ml->AddKernel( FLARE_KERNEL_SQUARED_EXPONENTIAL, kernel_sig, kernel_ls );
 			else
 				PKABORT;
 
@@ -1179,7 +1247,8 @@ int main( int argc, char *argv[] ) {
 		for (z=0;z<(int)caps.size();z++)
 			cap_total  += caps[ z ];
 
-		pkprintf( "Maximum number of retained sparse environments per type:\n" );
+		pkprintf( "Maximum number of retained sparse environments per type%s:\n",
+			(ml->m_pSGPModel->n_kernels > 1) ? " for each kernel" : "" );
 		for (z=0;z<(int)caps.size();z++)
 			pkprintf( "    Type %2d:  %-8s  (%6d envs)\n",
 				z+1,
@@ -1218,7 +1287,7 @@ int main( int argc, char *argv[] ) {
 
 			if ((iopthyp > 0) && (z == iopthyp)) {
 				pkprintf( "\nPerforming hyperparameter optimization...\n\n" );
-				ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, 0.1 /*trust_radius*/ );
+				ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, -1.0 /*trust_radius, disabled*/ );
 
 				pkprintf( "    Structures   Environments           MAE           MSE    Max. Error    t_train       t_QR     t_pred\n" );
 				pkprintf( "    ------------------------------------------------------------------------------------------------------------\n" );
@@ -1587,7 +1656,7 @@ int main( int argc, char *argv[] ) {
 
 				pkprintf( "\nPerforming hyperparameter optimization...\n\n" );
 
-				ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, 0.1 /*trust_radius*/ );
+				ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, -1.0 /*trust_radius, disabled*/ );
 
 				pkprintf( "\n\n" );
 
@@ -1711,7 +1780,7 @@ int main( int argc, char *argv[] ) {
 
 		pkprintf( "\nPerforming hyperparameter optimization...\n\n" );
 
-		ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, 0.1 /*trust_radius*/ );
+		ml->Optimize_Hyperparameters( 25 /*max_steps*/, 10.0 /*thresh*/, -1.0 /*trust_radius, disabled*/ );
 
 
 		std::vector<CSnapshot*> tval;

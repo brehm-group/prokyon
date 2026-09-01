@@ -38,6 +38,8 @@ public:
 
 	void set_hyperparameters( std::vector<double> new_hyps );
 
+	bool couples_types() const;
+
 	CPKMatrixD compute_mapping_coefficients( const SparseGP & gp_model, int kernel_index );
 
 	CPKMatrixD compute_varmap_coefficients( const SparseGP & gp_model, int kernel_index );

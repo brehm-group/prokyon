@@ -213,6 +213,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			const int sparse_index = c_sparse + i;
 
+			std::vector<double> row( 1 + struc.n_atoms * 3 + 6, 0.0 );
+
 			for (int j = 0; j < n_struc; j++) {
 
 				const double norm_j = struc.descriptor_norms[ s ]( j );
@@ -230,10 +232,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				#ifdef KERNEL_POWER_HARDCODED_2
 					const double dval = 2.0 * norm_dot;
-					kern_mat( sparse_index, 0 ) += sig_sq * norm_dot * norm_dot;
+					row[ 0 ] += sig_sq * norm_dot * norm_dot;
 				#else
 					const double dval = power * pow( norm_dot, power - 1 );
-					kern_mat( sparse_index, 0 ) += sig_sq * pow( norm_dot, power );
+					row[ 0 ] += sig_sq * pow( norm_dot, power );
 				#endif
 
 				const double sigsq_dval = sig_sq * dval;
@@ -260,13 +262,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						const double f3 = f1 - f2;
 						const double force_kern_val = sigsq_dval * f3;
 
-						kern_mat( sparse_index, neighbor_index_3 /*+ comp + 1*/ ) -= force_kern_val;
-						kern_mat( sparse_index, atom_index_3 /*+ comp + 1*/ ) += force_kern_val;
+						row[ neighbor_index_3 /*+ comp + 1*/ ] -= force_kern_val;
+						row[ atom_index_3 /*+ comp + 1*/ ] += force_kern_val;
 
 						#ifdef PK_FLARE_STRESS
 							for (int comp2 = comp; comp2 < 3; comp2++) {
 								const double coord = struc.neighbor_coordinates[ s ]( ind, comp2 );
-								kern_mat( sparse_index, 1 + 3 * struc.n_atoms + stress_counter ) -= force_kern_val * coord * vol_inv;
+								row[ 1 + 3 * struc.n_atoms + stress_counter ] -= force_kern_val * coord * vol_inv;
 								stress_counter++;
 							}
 						#endif
@@ -277,6 +279,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					}
 				}
 			}
+
+			for (int c = 0; c < 1 + struc.n_atoms * 3 + 6; c++)
+				kern_mat( sparse_index, c ) = row[ c ];
 		}
 	}
 
@@ -285,10 +290,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	return kern_mat;
 }
 
-
-
-
-#ifdef UNUSED_CODE
 
 
 CPKMatrixD NormalizedDotProduct::struc_struc( const DescriptorValues & struc1, const DescriptorValues & struc2, const std::vector<double> & hyps ) {
@@ -555,7 +556,38 @@ PK_PRAGMA_OMP( "omp parallel for" )
 }
 
 
-#endif // UNUSED_CODE
+
+#ifndef PK_FLARE_STRESS
+
+// One entry of force_force, i.e. the dot product of two rows of the
+// force-derivative matrix, formed on demand from its transpose.
+static inline double force_force_entry( const double *fdT, size_t n_desc, int a, int b ) {
+
+	const double *p1 = fdT + (size_t)a * n_desc;
+	const double *p2 = fdT + (size_t)b * n_desc;
+
+	// double d = 0.0;
+	// for (size_t c = 0; c < n_desc; c++)
+	// 	d += p1[ c ] * p2[ c ];
+	// return d;
+
+	double d0 = 0.0, d1 = 0.0, d2 = 0.0, d3 = 0.0;
+	const size_t n_quads = n_desc / 4;
+
+	for (size_t c = 0; c < n_quads * 4; c += 4) {
+		d0 += p1[ c ]     * p2[ c ];
+		d1 += p1[ c + 1 ] * p2[ c + 1 ];
+		d2 += p1[ c + 2 ] * p2[ c + 2 ];
+		d3 += p1[ c + 3 ] * p2[ c + 3 ];
+	}
+
+	for (size_t c = n_quads * 4; c < n_desc; c++)
+		d0 += p1[ c ] * p2[ c ];
+
+	return ( d0 + d1 ) + ( d2 + d3 );
+}
+
+#endif
 
 
 
@@ -594,7 +626,15 @@ CPKVectorD NormalizedDotProduct::self_kernel_struc( const DescriptorValues & str
 #endif
 
 		const CPKMatrixD force_dot   = PK_MatMatMul_NT( force_dervs, struc.descriptors[ s ] );
+#ifdef PK_FLARE_STRESS
 		const CPKMatrixD force_force = PK_MatMatMul_NT( force_dervs, force_dervs );
+#else
+		// Only the (k,l) pairs kept by the test in the inner loop are ever read, a fraction
+		// of the (3 * n_neigh_total)^2 entries, so the full product is never formed.
+		const CPKMatrixD force_dervs_T = force_dervs.Transpose();
+		const double * const fdT = force_dervs_T.GetRawPointer_CM_Const();
+		const size_t n_desc = (size_t)force_dervs_T.GetRows();
+#endif
 
 		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[ s ];
 
@@ -670,6 +710,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						const int ind2 = c_neigh_2 + l;
 						const int n_ind_2 = struc.neighbor_indices[ s ][ ind2 ];
 
+						#ifndef PK_FLARE_STRESS
+							// kern_val is consumed only by the four index tests below, so a (k,l) pair that matches
+							// none of them contributes nothing. Skipping here leaves the result unchanged.
+							if ((c_ind_1 != c_ind_2) && (c_ind_1 != n_ind_2) && (n_ind_1 != c_ind_2) && (n_ind_1 != n_ind_2))
+								continue;
+						#endif
+
 						#ifdef PK_FLARE_STRESS
 							int stress_counter = 0;
 						#endif
@@ -680,7 +727,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							const int f_ind_2 = 3 * ind2 + m;
 							const double v1 = force_dot( f_ind_1, j ) / norm_ij - norm_dot * struc_force_dot( f_ind_1 ) / norm_i2;
 							const double v2 = force_dot( f_ind_2, i ) / norm_ij - norm_dot * struc_force_dot( f_ind_2 ) / norm_j2;
-							const double v3 = force_force( f_ind_1, f_ind_2 ) / norm_ij;
+							#ifdef PK_FLARE_STRESS
+								const double v3 = force_force( f_ind_1, f_ind_2 ) / norm_ij;
+							#else
+								const double v3 = force_force_entry( fdT, n_desc, f_ind_1, f_ind_2 ) / norm_ij;
+							#endif
 							const double v4 = struc_force_dot( f_ind_1 ) * force_dot( f_ind_2, i ) / ( norm_i3 * norm_j );
 							const double v5 = struc_force_dot( f_ind_2 ) * force_dot( f_ind_1, j ) / ( norm_i * norm_j3 );
 							const double v6 = struc_force_dot( f_ind_1 ) * struc_force_dot( f_ind_2 ) * norm_dot / ( norm_i2 * norm_j2 );

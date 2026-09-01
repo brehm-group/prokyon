@@ -22,8 +22,8 @@ public:
 	std::vector<CPKMatrixD> Kuf_e_noise_Kfu, Kuf_f_noise_Kfu, Kuf_s_noise_Kfu;
 	CPKMatrixD KnK_e, KnK_f, KnK_s;
 	int n_kernels;
-	std::vector<std::vector <int> > CUR_buffer; //[kernel][type]
-	int CUR_buffer_threshold;
+	std::vector<std::vector <int> > CUR_buffer; //[kernel][type] envs added to a kernel since its last prune
+	int CUR_buffer_threshold; // applied to each kernel individually
 	int CUR_method; // CUR method: 1 = Kuu, 2 = KnK (noise-weighted Kuf-row Gram), 3 = Kuu + KnK (normalized)
 	bool CUR_seq_scores; // update the scores after each removed env (sequential greedy selection)
 	int avg_env_per_type; // CUR per-type cap mean-anchored by system composition (0 = all types capped at min_env_per_type)
@@ -110,13 +110,15 @@ public:
 
 	void CUR_Kuu_legacy( const int max_n = 200, const double cutoff = 1.0e-10 );
 
-	void CUR_Kuu();
+	void CUR_Kuu( const std::vector<bool> & prune_kernel = {} );
 
-	void CUR_KnK();
+	void CUR_KnK( const std::vector<bool> & prune_kernel = {} );
 
-	void CUR_Kuu_KnK();
+	void CUR_Kuu_KnK( const std::vector<bool> & prune_kernel = {} );
 
-	void run_CUR();
+	void run_CUR( const std::vector<bool> & prune_kernel = {} );
+
+	std::vector<bool> CUR_full_buffer() const;
 
 	std::vector<int> CUR_type_caps( const int ikernel );
 
@@ -143,6 +145,8 @@ public:
 	void compute_likelihood_stable();
 
 	double compute_likelihood_gradient_stable( bool precomputed_KnK = false );
+
+	bool KnK_cache_usable() const;
 
 	void precompute_KnK();
 

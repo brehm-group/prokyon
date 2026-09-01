@@ -61,18 +61,21 @@ The first three arguments are required, all the others are optional and have rea
   -newqr <integer>        Use Cholesky QR decomposition approach (1 or 0, default: 0 = no)
   -threads <integer>      Sets the number of OpenMP threads to use, overrides OMP_NUM_THREAD
 
-  -kernel <string>        Add a new kernel. Available: { ndp }
+  -kernel <string>        Add a new kernel. Available: { ndp, ndp_icm, se } (default/recommended: ndp)
   -kernel_sig <real>      Specify the kernel Sigma value (default: 2.0)
-  -kernel_pow <integer>   Specify the kernel exponent (1 or 2, default: 2)
+  -kernel_pow <integer>   Specify the kernel exponent (1 or 2, default: 2), not used by se kernel
+  -kernel_ls <real>       Specify the length scale (default: 1.0), only used by se kernel
+  -kernel_icm <reals> --  ICM off-diagonal coefficients, e.g. c_12 c_13 c_23 for 3 species, for ndp_icm kernel
+                          (default: identity, i.e. no cross-species coupling)
 
   -descriptor <string>    Add a new descriptor set. Available: { b1, b2, b2_simple, b2_norm, b3, 2body, 3body, 3body_w, 4body }
   -nbas_rad <integer>     Number of radial basis functions to use (default: 12)
   -nbas_ang <integer>     Specify the L_max for the angular basis (default: 3)
   -cutoff <real>          Specify the cutoff radius in Angstrom (default: 3.7)
 
-  -custom_cutoff ...      Specify name of custom cutoff function, followed by hyperparameters, then "--".
+  -custom_cutoff ... --   Specify name of custom cutoff function, followed by hyperparameters, then "--".
                             (available: quadratic, hard, cosine, polynomial, power)
-  -custom_radial ...      Specify name of custom radial basis, followed by hyperparameters, then "--".
+  -custom_radial ... --   Specify name of custom radial basis, followed by hyperparameters, then "--".
                             (available: chebyshev, weighted_chebyshev, equispaced_gaussians, weighted_positive_chebyshev,
                                         positive_chebyshev, bessel, fourier_quarter, fourier_half, fourier)
 
@@ -87,7 +90,7 @@ The first three arguments are required, all the others are optional and have rea
 
   -cur <integer>          CUR sparsification by ridge-leverage scores: { 0 = off, 1 = Kuu-based, 2 = Kuf-based (KnK), 3 = Kuu/Kuf-based (Kuu+KnK) } (default: 1)
   -cur_seq_scores <int>   Update the scores after each removed environment, greedy sequential scoring (1 or 0, default: 1 = yes)
-  -cur_buffer <integer>   Minimum number of newly collected sparse environments before performing CUR sparsification (default: 400)
+  -cur_buffer <integer>   Minimum number of newly collected sparse environments per kernel before performing CUR sparsification (default: 400)
   -avg_nenvs <integer>    Reference number of sparse environments; to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_nenvs)
   -min_nenvs <integer>    Lower bound for the per-type cap (default: 500)
 ```
@@ -103,5 +106,5 @@ prokyon -postrj pos.xyz -frctrj frc.xyz -cell 15.00
 Using multi descriptors (B1 + B2) and custom descriptor parameters:
 
 ```bash
-prokyon -postrj pos.xyz -frctrj frc.xyz -cell 15.00 -mode 3 -descriptor b1 -cutoff 7.0 -nbas_rad 24 -thresh_env 0.0005 -kernel ndp -descriptor b2 -cutoff 3.7 -nbas_rad 12 -thresh_env 0.001 -kernel ndp
+prokyon -postrj pos.xyz -frctrj frc.xyz -cell 15.00 -mode 3 -descriptor b1 -cutoff 7.0 -nbas_rad 28 -thresh_env 0.0005 -kernel ndp -descriptor b2 -cutoff 3.7 -nbas_rad 12 -thresh_env 0.001 -kernel ndp
 ```

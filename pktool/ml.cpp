@@ -61,6 +61,8 @@ const char *GetSourceVersion_ml() {
 #include "../flare/descriptors/three_body_wide.h"
 #include "../flare/descriptors/four_body.h"
 #include "../flare/kernels/normalized_dot_product.h"
+#include "../flare/kernels/norm_dot_icm.h"
+#include "../flare/kernels/squared_exponential.h"
 #include "../flare/sparse_gp.h"
 
 #include <random>
@@ -379,6 +381,8 @@ void CSnapshot::WritePDB( const char *s ) {
 	}
 
 	fprintf( f, "END\n" );
+
+	fclose( f );
 }
 
 
@@ -985,6 +989,41 @@ void CMLModel::Initialize() {
 			case FLARE_KERNEL_NORMALIZED_DOT_PRODUCT:
 				m_oaKernels.push_back( new NormalizedDotProduct( m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
 				break;
+
+			case FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM: {
+
+				const int n_types = m_pSystem->m_iNSpecies;
+				const int n_off   = n_types * ( n_types - 1 ) / 2;
+				const int n_given = (int)m_oaKernelList[z].second.size() - 2;
+
+				if ((n_given != 0) && (n_given != n_off)) {
+					pkprintf_err( "\nCMLModel::Initialize(): Error: The ICM kernel needs %d off-diagonal coefficient(s) for %d species, but %d were given.\n\n",
+						n_off, n_types, n_given );
+					PKABORT;
+				}
+
+				// Symmetric, unit diagonal; the identity when no coefficients were supplied.
+				CPKMatrixD icm_coeffs = CPKMatrixD::Identity( n_types, n_types );
+
+				int counter = 0;
+				for (int a = 0; a < n_types; a++) {
+					for (int b = a + 1; b < n_types; b++) {
+						if (n_given != 0) {
+							icm_coeffs( a, b ) = m_oaKernelList[z].second[ 2 + counter ];
+							icm_coeffs( b, a ) = m_oaKernelList[z].second[ 2 + counter ];
+						}
+						counter++;
+					}
+				}
+
+				m_oaKernels.push_back( new NormalizedDotProduct_ICM( m_oaKernelList[z].second[0], m_oaKernelList[z].second[1], icm_coeffs ) );
+				break;
+			}
+
+			case FLARE_KERNEL_SQUARED_EXPONENTIAL:
+				m_oaKernels.push_back( new SquaredExponential( m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
+				break;
+
 			default:
 				pkprintf_err( "\nCMLModel::Initialize(): Error: Unknown kernel type: %d.\n\n",
 					m_oaKernelList[z].first );

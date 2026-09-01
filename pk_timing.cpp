@@ -161,6 +161,16 @@ void PK_Timer_Init() {
 	ADD_TIMER( FLARE_KERNEL_NDP_struc_struc    );
 	ADD_TIMER( FLARE_KERNEL_NDP_self_k_struc   );
 
+	ADD_TIMER( FLARE_KERNEL_ICM_envs_envs      );
+	ADD_TIMER( FLARE_KERNEL_ICM_envs_struc     );
+	ADD_TIMER( FLARE_KERNEL_ICM_struc_struc    );
+	ADD_TIMER( FLARE_KERNEL_ICM_self_k_struc   );
+
+	ADD_TIMER( FLARE_KERNEL_SE_envs_envs      );
+	ADD_TIMER( FLARE_KERNEL_SE_envs_struc     );
+	ADD_TIMER( FLARE_KERNEL_SE_struc_struc    );
+	ADD_TIMER( FLARE_KERNEL_SE_self_k_struc   );
+
 	ADD_TIMER( LINALG_Mat_Mat_Mul );
 	ADD_TIMER( LINALG_Mat_Vec_Mul );
 	ADD_TIMER( LINALG_DotP        );

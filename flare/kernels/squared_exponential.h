@@ -17,7 +17,7 @@ class ClusterDescriptor;
 class SquaredExponential : public Kernel {
 public:
 
-	double sigma, ls, sig2, ls2;
+	double sigma, ls;
 
 	SquaredExponential();
 

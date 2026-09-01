@@ -106,10 +106,20 @@
 #define PK_TIMER_FLARE_STRUCT_constructor           68
 #define PK_TIMER_FLARE_CUR_K                        69
 
-#define PK_TIMER_FLARE_KERNEL_NDP_envs_envs         80
-#define PK_TIMER_FLARE_KERNEL_NDP_envs_struc        81
-#define PK_TIMER_FLARE_KERNEL_NDP_struc_struc       82
-#define PK_TIMER_FLARE_KERNEL_NDP_self_k_struc      83
+#define PK_TIMER_FLARE_KERNEL_NDP_envs_envs         75
+#define PK_TIMER_FLARE_KERNEL_NDP_envs_struc        76
+#define PK_TIMER_FLARE_KERNEL_NDP_struc_struc       77
+#define PK_TIMER_FLARE_KERNEL_NDP_self_k_struc      78
+
+#define PK_TIMER_FLARE_KERNEL_ICM_envs_envs         80
+#define PK_TIMER_FLARE_KERNEL_ICM_envs_struc        81
+#define PK_TIMER_FLARE_KERNEL_ICM_struc_struc       82
+#define PK_TIMER_FLARE_KERNEL_ICM_self_k_struc      83
+
+#define PK_TIMER_FLARE_KERNEL_SE_envs_envs          85
+#define PK_TIMER_FLARE_KERNEL_SE_envs_struc         86
+#define PK_TIMER_FLARE_KERNEL_SE_struc_struc        87
+#define PK_TIMER_FLARE_KERNEL_SE_self_k_struc       88
 
 #define PK_TIMER_LINALG_Mat_Mat_Mul                 90
 #define PK_TIMER_LINALG_Mat_Vec_Mul                 91

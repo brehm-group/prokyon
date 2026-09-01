@@ -313,23 +313,16 @@ void SparseGP::add_specific_environments( const Structure& structure, const std:
 	if (cur && (n_added_total == 0))
 		cur = false;
 
-	// check CUR buffer size
+	// Check the CUR buffer of each kernel
+	std::vector<bool> prune_kernel;
 	if (cur) {
-		int CUR_buffer_count = 0;
-		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
-			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-
-		if (CUR_buffer_count < CUR_buffer_threshold) {
-			cur = false;
-			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
-		} else {
-			pkprintf( "CUR: buffer is full, running sparsification...\n" );
-		}
+		prune_kernel = CUR_full_buffer();
+		cur = std::any_of( prune_kernel.begin(), prune_kernel.end(), []( bool full ) { return full; } );
 	}
 
 	// CUR sparsification
 	if (cur)
-		run_CUR();
+		run_CUR( prune_kernel );
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -515,23 +508,16 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 	// }
 
 
-	// check CUR buffer size
+	// Check the CUR buffer of each kernel
+	std::vector<bool> prune_kernel;
 	if (cur) {
-		int CUR_buffer_count = 0;
-		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
-			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-
-		if (CUR_buffer_count < CUR_buffer_threshold) {
-			cur = false;
-			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
-		} else {
-			pkprintf( "CUR: buffer is full, running sparsification...\n" );
-		}
+		prune_kernel = CUR_full_buffer();
+		cur = std::any_of( prune_kernel.begin(), prune_kernel.end(), []( bool full ) { return full; } );
 	}
 
 	// CUR sparsification
 	if (cur)
-		run_CUR();
+		run_CUR( prune_kernel );
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -640,24 +626,16 @@ void SparseGP::add_uncertain_environments( const Structure& structure, const std
 		// }
 	}
 
-	// check CUR buffer size
+	// Check the CUR buffer of each kernel
+	std::vector<bool> prune_kernel;
 	if (cur) {
-		int CUR_buffer_count = 0;
-		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
-			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-
-		if (CUR_buffer_count < CUR_buffer_threshold) {
-			cur = false;
-			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
-		} else {
-			pkprintf( "CUR: buffer is full, running sparsification...\n" );
-		}
+		prune_kernel = CUR_full_buffer();
+		cur = std::any_of( prune_kernel.begin(), prune_kernel.end(), []( bool full ) { return full; } );
 	}
-
 
 	// CUR sparsification
 	if (cur)
-		run_CUR();
+		run_CUR( prune_kernel );
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -872,22 +850,15 @@ void SparseGP::add_mix_environments(
 	if (cur && (n_added_total == 0))
 		cur = false;
 
-	// check CUR buffer size
+	// Check the CUR buffer of each kernel
+	std::vector<bool> prune_kernel;
 	if (cur) {
-		int CUR_buffer_count = 0;
-		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
-			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-
-		if (CUR_buffer_count < CUR_buffer_threshold) {
-			cur = false;
-			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
-		} else {
-			pkprintf( "CUR: buffer is full, running sparsification...\n" );
-		}
+		prune_kernel = CUR_full_buffer();
+		cur = std::any_of( prune_kernel.begin(), prune_kernel.end(), []( bool full ) { return full; } );
 	}
 
 	if (cur)
-		run_CUR();
+		run_CUR( prune_kernel );
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -997,23 +968,16 @@ void SparseGP::add_random_environments( const Structure & structure, const std::
 		// }
 	}
 
-	// check CUR buffer size
+	// Check the CUR buffer of each kernel
+	std::vector<bool> prune_kernel;
 	if (cur) {
-		int CUR_buffer_count = 0;
-		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
-			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-
-		if (CUR_buffer_count < CUR_buffer_threshold) {
-			cur = false;
-			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
-		} else {
-			pkprintf( "CUR: buffer is full, running sparsification...\n" );
-		}
+		prune_kernel = CUR_full_buffer();
+		cur = std::any_of( prune_kernel.begin(), prune_kernel.end(), []( bool full ) { return full; } );
 	}
 
 	// CUR sparsification
 	if (cur)
-		run_CUR();
+		run_CUR( prune_kernel );
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -1082,23 +1046,16 @@ void SparseGP::add_all_environments( const Structure & structure, bool cur ) {
 		sparse_indices[ i ].push_back( added_indices );
 	}
 
-	// check CUR buffer size
+	// Check the CUR buffer of each kernel
+	std::vector<bool> prune_kernel;
 	if (cur) {
-		int CUR_buffer_count = 0;
-		for (std::size_t i = 0; i < CUR_buffer.size(); i++)
-			CUR_buffer_count += std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
-
-		if (CUR_buffer_count < CUR_buffer_threshold) {
-			cur = false;
-			pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
-		} else {
-			pkprintf( "CUR: buffer is full, running sparsification...\n" );
-		}
+		prune_kernel = CUR_full_buffer();
+		cur = std::any_of( prune_kernel.begin(), prune_kernel.end(), []( bool full ) { return full; } );
 	}
 
 	// CUR sparsification
 	if (cur)
-		run_CUR();
+		run_CUR( prune_kernel );
 	else {
 		stack_Kuu();
 		stack_Kuf();
@@ -1950,6 +1907,9 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 
 	PK_TIMER_START_2( FLARE_compute_lkh_grad_stable );
 
+	// Only when precompute_KnK() actually filled the cache
+	precomputed_KnK = precomputed_KnK && KnK_cache_usable();
+
 	// Compute training data fitting loss
 	const CPKVectorD K_alpha = PK_MatVecMul_T( Kuf, alpha );
 	const CPKVectorD y_K_alpha = PK_VecDiff( y, K_alpha );
@@ -2093,24 +2053,41 @@ double SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
 
 
 
+bool SparseGP::KnK_cache_usable() const {
+
+	// precompute_KnK() divides Kuf * N * Kfu by sig^4 and compute_KnK() multiplies it back at
+	// the current signal variance. That reconstructs the right matrix only when sigma is the
+	// kernel's sole hyperparameter.
+	for (int i = 0; i < n_kernels; i++)
+		if (kernels[ i ]->kernel_hyperparameters.size() != 1)
+			return false;
+
+	return ((int)Kuf_e_noise_Kfu.size() == n_kernels * n_kernels);
+}
+
+
+
 void SparseGP::precompute_KnK() {
 
-	// For NormalizedDotProduct kernel, since the signal variance is just a prefactor, we can
-	// save some intermediate matrices without the prefactor. Here we save
+	// For NormalizedDotProduct kernel, since the signal variance is just a prefactor,
+	// we can save some intermediate matrices without the prefactor. Here we save
 	// Kuf * energy_noise_vector_one * Kfu / sig^4
 	Kuf_e_noise_Kfu.clear();
 	Kuf_f_noise_Kfu.clear();
 	Kuf_s_noise_Kfu.clear();
 
+	// Leave the cache empty for kernels the scheme does not apply to
+	for (int i = 0; i < n_kernels; i++)
+		if (kernels[ i ]->kernel_hyperparameters.size() != 1)
+			return;
+
 	for (int i = 0; i < n_kernels; i++) {
 
 		const std::vector<double> hyps_i = kernels[ i ]->kernel_hyperparameters;
-		assert( hyps_i.size() == 1 );
 
 		for (int j = 0; j < n_kernels; j++) {
 
 			const std::vector<double> hyps_j = kernels[ j ]->kernel_hyperparameters;
-			assert( hyps_j.size() == 1 );
 
 			const double sig4 = hyps_i[ 0 ] * hyps_i[ 0 ] * hyps_j[ 0 ] * hyps_j[ 0 ];
 
@@ -2127,6 +2104,9 @@ void SparseGP::precompute_KnK() {
 
 
 void SparseGP::compute_KnK( bool precomputed ) {
+
+	// Only if the cache is valid
+	precomputed = precomputed && KnK_cache_usable();
 
 	// Compute Kuf * noise_vector * Kfu separately for energy, force and stress noises
 	if (precomputed) {
@@ -2849,8 +2829,11 @@ void SparseGP::CUR_Kuu_legacy( const int max_n, const double cutoff ) {
  * This version uses the block-diagonal shape of Kuu (scores are computed per type-block).
  * In the sequential path the survivors are re-scored after each removal (sequential greedy
  * selection via rank-one downdates of the block inverse).
+ *
+ * @param prune_kernel  Per-kernel mask of the kernels to prune (size n_kernels), an empty
+ *                      mask prunes every kernel.
  */
-void SparseGP::CUR_Kuu() {
+void SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 
 	PK_TIMER_START_2( FLARE_CUR_K );
 
@@ -2858,6 +2841,10 @@ void SparseGP::CUR_Kuu() {
 	removed_frames.clear();
 
 	for (int ikernel = 0; ikernel < (int)Kuu_kernels.size(); ikernel++) {
+
+		// Only prune the kernels whose own CUR buffer is full (an empty mask prunes every kernel)
+		if (!prune_kernel.empty() && !prune_kernel[ ikernel ])
+			continue;
 
 		// Skip the factorization if no type is over its cap!
 		const std::vector<int> caps = CUR_type_caps( ikernel );
@@ -2871,6 +2858,10 @@ void SparseGP::CUR_Kuu() {
 			pkprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
 			continue;
 		}
+
+		// TODO: Fall back to use dense Kuu when the kernel couples species (e.g. NDP ICM)
+		if (kernels[ ikernel ]->couples_types())
+			pkprintf( PK_COL_YELLOW, "CUR: kernel %d has non-zero cross-species Kuu blocks; they are not considered for the CUR scores.\n", ikernel );
 
 		// Env ids to discard (for sequential scoring)
 		std::vector<int> id_discard;
@@ -2912,17 +2903,6 @@ void SparseGP::CUR_Kuu() {
 					id_discard.push_back( type_offset + block_ids[ i ] );
 
 			} else {
-
-				// --- Old path: score this block via a full eigendecomposition ---
-				// scores[j] = Σ_i v_i(j)² / (λ_i + ε),    v_i(j) = eigvecs(j, i).
-				// CPKVectorD type_eigvals;
-				// CPKMatrixD type_eigvecs;
-				// PK_SelfAdjointEigenSolver( type_block, type_eigvecs, type_eigvals );
-				// for (int i = 0; i < type_size; i++) {
-				// 	const double w = 1.0 / (std::max( type_eigvals( i ), 0.0 ) + eps);
-				// 	for (int j = 0; j < type_size; j++)
-				// 		scores[ type_offset + j ] += type_eigvecs( j, i ) * type_eigvecs( j, i ) * w;
-				// }
 
 				// --- One-shot path: Cholesky diag-inverse ---
 				// (Kuu_block + εI) = LLᵀ -> scores[j] = [ (Kuu_block + εI)⁻¹ ]_{jj} = Σ_k (L⁻¹)²_{kj} = ‖column j of L⁻¹‖²
@@ -2987,8 +2967,11 @@ void SparseGP::CUR_Kuu() {
  * (noise-weighted) training data barely constrains (the highest diag((KnK+εI)⁻¹) scores).
  * KnK is not block-diagonal by type (labels couple all species), so a single Cholesky per
  * kernel gives the per-env redundancy scores.
+ *
+ * @param prune_kernel  Per-kernel mask of the kernels to prune (size n_kernels), an empty
+ *                      mask prunes every kernel.
  */
-void SparseGP::CUR_KnK() {
+void SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 
 	PK_TIMER_START_2( FLARE_CUR_K );
 
@@ -2996,6 +2979,10 @@ void SparseGP::CUR_KnK() {
 	removed_frames.clear();
 
 	for (int ikernel = 0; ikernel < (int)Kuf_kernels.size(); ikernel++) {
+
+		// Only prune the kernels whose own CUR buffer is full (an empty mask prunes every kernel)
+		if (!prune_kernel.empty() && !prune_kernel[ ikernel ])
+			continue;
 
 		// Skip a kernel with no sparse envs!
 		if (Kuf_kernels[ ikernel ].GetRows() == 0)
@@ -3044,17 +3031,6 @@ void SparseGP::CUR_KnK() {
 			remove_sparse_envs( id_discard, ikernel );
 			continue;
 		}
-
-		// --- Old path: score via a full eigendecomposition ---
-		// CPKVectorD eigvals;
-		// CPKMatrixD eigvecs;
-		// PK_SelfAdjointEigenSolver( KnK, eigvecs, eigvals );
-		// std::vector<double> scores( eigvecs.GetRows(), 0.0 );
-		// for (int i = 0; i < eigvals.GetDim(); i++) {
-		// 	const double w = 1.0 / (std::max( eigvals( i ), 0.0 ) + eps);
-		// 	for (int j = 0; j < (int)scores.size(); j++)
-		// 		scores[ j ] += eigvecs( j, i ) * eigvecs( j, i ) * w;
-		// }
 
 		// --- One-shot path: Cholesky diag-inverse ---
 		const CPKVectorD diag_inv = PK_DiagInverseSPD( KnK, eps );
@@ -3109,8 +3085,11 @@ void SparseGP::CUR_KnK() {
  * M is a symmetric PSD matrix; a single Cholesky per kernel gives the per-env redundancy
  * scores diag((M+εI)⁻¹). Envs redundant under the prior (Kuu) and unconstrained by the data
  * (KnK) score highest and are dropped first when a type is over its cap.
+ *
+ * @param prune_kernel  Per-kernel mask of the kernels to prune (size n_kernels), an empty
+ *                      mask prunes every kernel.
  */
-void SparseGP::CUR_Kuu_KnK() {
+void SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 
 	PK_TIMER_START_2( FLARE_CUR_K );
 
@@ -3118,6 +3097,10 @@ void SparseGP::CUR_Kuu_KnK() {
 	removed_frames.clear();
 
 	for (int ikernel = 0; ikernel < (int)Kuf_kernels.size(); ikernel++) {
+
+		// Only prune the kernels whose own CUR buffer is full (an empty mask prunes every kernel)
+		if (!prune_kernel.empty() && !prune_kernel[ ikernel ])
+			continue;
 
 		// Skip a kernel with no sparse envs!
 		if (Kuf_kernels[ ikernel ].GetRows() == 0)
@@ -3217,14 +3200,60 @@ void SparseGP::CUR_Kuu_KnK() {
  * @brief Dispatch CUR sparsification to the selected method.
  *
  * `CUR_method` selects the scoring matrix used to rank redundancy of sparse environments.
+ *
+ * @param prune_kernel  Per-kernel mask of the kernels to prune, as returned by
+ *                      CUR_full_buffer() (size n_kernels). An empty mask prunes every kernel.
  */
-void SparseGP::run_CUR() {
+void SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
+
+	if (!prune_kernel.empty() && ((int)prune_kernel.size() != n_kernels)) {
+		pkprintf_err( "\nSparseGP::run_CUR(): Error: The prune mask holds %d entries, but the model has %d kernel(s).\n\n",
+			(int)prune_kernel.size(), n_kernels );
+		PKABORT;
+	}
+
 	if (CUR_method == 3)
-		CUR_Kuu_KnK();
+		CUR_Kuu_KnK( prune_kernel );
 	else if (CUR_method == 2)
-		CUR_KnK();
+		CUR_KnK( prune_kernel );
 	else if (CUR_method == 1)
-		CUR_Kuu();
+		CUR_Kuu( prune_kernel );
+}
+
+
+
+/**
+ * @brief Per-kernel CUR buffer state: which kernels have collected enough new sparse
+ * environments to be pruned.
+ *
+ * A kernel is pruned once its own buffer, i.e. the number of sparse envs added to it
+ * since its last prune, reaches CUR_buffer_threshold. The threshold applies to each
+ * kernel individually.
+ *
+ * @return  Per-kernel mask (size n_kernels), an all-false mask means no kernel buffer is full.
+ */
+std::vector<bool> SparseGP::CUR_full_buffer() const {
+
+	std::vector<bool> full( n_kernels, false );
+	std::vector<int>  full_ids;
+
+	for (int i = 0; (i < n_kernels) && (i < (int)CUR_buffer.size()); i++) {
+		const int count = std::accumulate( CUR_buffer[ i ].begin(), CUR_buffer[ i ].end(), 0 );
+		full[ i ] = (count >= CUR_buffer_threshold);
+		if (full[ i ])
+			full_ids.push_back( i );
+	}
+
+	if (full_ids.empty())
+		pkprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
+	else {
+		pkprintf( "CUR: buffer is full for kernel(s)" );
+		for (int i = 0; i < (int)full_ids.size(); i++)
+			pkprintf( "  %d", full_ids[ i ] );
+		pkprintf( ", running sparsification...\n" );
+	}
+
+	return full;
 }
 
 
@@ -3483,9 +3512,8 @@ void SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const int
 	for (int i = 0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)
 		sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
+	//pkprintf( "CUR: new cluster counts for kernel %d: ", ikernel );
 	pkprintf( "CUR: number of discarded environments per species for kernel %d: ", ikernel );
-	//pkprintf( "CUR: New cluster counts Kernel %d: ", ikernel );
-	//pkprintf( "CUR: New cluster counts Kernel %s: ", (training_structures[ 0 ])->descriptor_calculators[ ikernel ]->descriptor_name.c_str());
 	for (int i = 0; i < (int)sparse_descriptors[ ikernel ].n_clusters_by_type.size(); i++)
 		//pkprintf( "  %d", sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] );
 		pkprintf( "  %d", n_removed_by_type[ i ] );
