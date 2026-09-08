@@ -17,6 +17,9 @@
 
 
 FourBody::FourBody() {
+
+	descriptor_name = "FourBody";
+	cutoff = 0;
 }
 
 
@@ -24,6 +27,8 @@ FourBody::FourBody() {
 FourBody::FourBody( double cutoff, int n_species,
 	const std::string & cutoff_name,
 	const std::vector<double> & cutoff_hyps ) {
+
+	descriptor_name = "FourBody";
 
 	this->cutoff = cutoff;
 	this->n_species = n_species;

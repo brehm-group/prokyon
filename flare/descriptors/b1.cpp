@@ -27,6 +27,8 @@
 
 
 B1::B1() {
+
+	descriptor_name = "B1";
 }
 
 
@@ -37,6 +39,8 @@ B1::B1(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
 	) {
+
+	descriptor_name = "B1";
 
 	this->radial_basis = radial_basis;
 	this->cutoff_function = cutoff_function;
@@ -63,6 +67,8 @@ B1::B1(
 		const CPKMatrixD & cutoffs
 	) {
 
+	descriptor_name = "B1";
+
 	this->radial_basis = radial_basis;
 	this->cutoff_function = cutoff_function;
 	this->radial_hyps = radial_hyps;
@@ -73,7 +79,15 @@ B1::B1(
 	set_cutoff( cutoff_function, this->cutoff_pointer );
 
 	// Assign cutoff matrix.
+	validate_cutoff_matrix( cutoffs, descriptor_settings[ 0 ], descriptor_name.c_str() );
 	this->cutoffs = cutoffs;
+}
+
+
+
+double B1::max_cutoff() const {
+
+	return ::max_cutoff( cutoffs );
 }
 
 

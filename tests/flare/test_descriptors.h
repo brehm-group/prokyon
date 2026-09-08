@@ -36,6 +36,39 @@ protected:
 	}
 
 
+	// Helper Functions -------------------------------------------
+
+	// The species actually occurring in the test structure, ascending.
+	std::vector<int> present_species() const {
+		std::vector<int> present(species);
+		std::sort(present.begin(), present.end());
+		present.erase(std::unique(present.begin(), present.end()), present.end());
+		return present;
+	}
+
+
+	// A "per neighbor type" cutoff matrix: each species present has its own visibility range,
+	// whatever the central atom is.
+	// The matrix is deliberately non-symmetric -- species A sees B at a range at which B does
+	// not see A.
+	// The largest entry stays equal to the fixture cutoff, since a descriptor may not reach
+	// past the neighbor list the Structure is built with.
+	CPKMatrixD asymmetric_cutoffs() const {
+		const std::vector<int> present = present_species();
+		const int n_present = (int)present.size();
+
+		CPKMatrixD cutoffs = CPKMatrixD::Constant(nos, nos, cutoff);
+
+		for (int k = 0; k < n_present; k++) {
+			const double range = cutoff * (1.0 - 0.3 * k / (double)std::max(1, n_present - 1));
+			for (int i = 0; i < nos; i++)
+				cutoffs(i, present[k]) = range;
+		}
+
+		return cutoffs;
+	}
+
+
 	// ------------------------------------------------------------
 	// Descriptor Dimensionality
 	// ------------------------------------------------------------
@@ -63,10 +96,19 @@ protected:
 	void check_isolated_atom(DescriptorType& desc) {
 		std::vector<Descriptor*> calcs = {&desc};
 
-		// Locally override the cutoff so no atoms see each other
-		double cutoff = 0.5;
+		// Pull the atoms apart so that none of them sees another
+		const double scale = 6.0;
 
-		Structure struc(cell, species, positions, cutoff, calcs);
+		std::vector<CPKVector3> spread_positions;
+		for (const auto& pos : positions)
+			spread_positions.push_back(CPKVector3(pos[0] * scale, pos[1] * scale, pos[2] * scale));
+
+		CPKMatrix3 spread_cell;
+		for (int i = 0; i < 3; i++)
+			for (int j = 0; j < 3; j++)
+				spread_cell(i, j) = cell(i, j) * scale;
+
+		Structure struc(spread_cell, species, spread_positions, cutoff, calcs);
 		DescriptorValues desc_vals = desc.compute_struc(struc);
 
 		// Global check: no neighbors anywhere

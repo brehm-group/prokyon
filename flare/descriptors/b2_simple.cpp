@@ -26,6 +26,8 @@
 
 
 B2_Simple::B2_Simple() {
+
+	descriptor_name = "B2_Simple";
 }
 
 
@@ -37,6 +39,8 @@ B2_Simple::B2_Simple(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
 	) {
+
+	descriptor_name = "B2_Simple";
 
 	this->radial_basis = radial_basis;
 	this->cutoff_function = cutoff_function;
@@ -64,6 +68,8 @@ B2_Simple::B2_Simple(
 		const CPKMatrixD & cutoffs
 	) {
 
+	descriptor_name = "B2_Simple";
+
 	this->radial_basis = radial_basis;
 	this->cutoff_function = cutoff_function;
 	this->radial_hyps = radial_hyps;
@@ -74,7 +80,15 @@ B2_Simple::B2_Simple(
 	set_cutoff( cutoff_function, this->cutoff_pointer );
 
 	// Assign cutoff matrix.
+	validate_cutoff_matrix( cutoffs, descriptor_settings[ 0 ], descriptor_name.c_str() );
 	this->cutoffs = cutoffs;
+}
+
+
+
+double B2_Simple::max_cutoff() const {
+
+	return ::max_cutoff( cutoffs );
 }
 
 

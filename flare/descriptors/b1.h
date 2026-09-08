@@ -22,8 +22,6 @@ public:
 	//const int K = 1; // Body order
 	CPKMatrixD cutoffs;
 
-	std::string descriptor_name = "B1";
-
 	B1();
 
 	B1(
@@ -43,6 +41,8 @@ public:
 	);
 
 	DescriptorValues compute_struc( Structure & structure );
+
+	double max_cutoff() const;
 
 	void write_to_file( std::ofstream & coeff_file, int coeff_size );
 

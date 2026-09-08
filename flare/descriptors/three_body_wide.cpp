@@ -17,6 +17,9 @@
 
 
 ThreeBodyWide::ThreeBodyWide() {
+
+	descriptor_name = "ThreeBodyWide";
+	cutoff = 0;
 }
 
 
@@ -24,6 +27,8 @@ ThreeBodyWide::ThreeBodyWide() {
 ThreeBodyWide::ThreeBodyWide( double cutoff, int n_species,
 	const std::string & cutoff_name,
 	const std::vector<double> & cutoff_hyps ) {
+
+	descriptor_name = "ThreeBodyWide";
 
 	this->cutoff = cutoff;
 	this->n_species = n_species;

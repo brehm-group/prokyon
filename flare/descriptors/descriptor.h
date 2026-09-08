@@ -10,6 +10,17 @@ class DescriptorValues;
 
 
 
+// Largest entry of a cutoff matrix. Returns 0 for an empty matrix.
+double max_cutoff( const CPKMatrixD & cutoffs );
+
+
+
+// Abort unless "cutoffs" is a valid per-type-pair cutoff matrix for n_species
+// species: square, of the expected size, and with every entry finite and > 0.
+void validate_cutoff_matrix( const CPKMatrixD & cutoffs, int n_species, const char *desc_name );
+
+
+
 #if defined(PK_FLARE_LOWMEM) && defined(LOWMEM_MATRIX)
 	extern int g_iLowMemMaxLocal;
 #endif
@@ -26,6 +37,8 @@ public:
 	std::vector<double> radial_hyps;
 
 	virtual DescriptorValues compute_struc( Structure & structure ) = 0;
+
+	virtual double max_cutoff() const = 0;
 
 	virtual ~Descriptor() = default;
 

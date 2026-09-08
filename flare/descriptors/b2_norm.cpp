@@ -23,6 +23,8 @@
 
 
 B2_Norm::B2_Norm() {
+
+	descriptor_name = "B2_Norm";
 }
 
 
@@ -33,6 +35,8 @@ B2_Norm::B2_Norm( const std::string & radial_basis,
 	const std::vector<double> & cutoff_hyps,
 	const std::vector<int> & descriptor_settings )
 		: B2( radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings ) {
+
+	descriptor_name = "B2_Norm";
 }
 
 
@@ -44,6 +48,8 @@ B2_Norm::B2_Norm( const std::string & radial_basis,
 	const std::vector<int> & descriptor_settings,
 	const CPKMatrixD & cutoffs )
 		: B2( radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs ) {
+
+	descriptor_name = "B2_Norm";
 }
 
 

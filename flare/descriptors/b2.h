@@ -19,8 +19,6 @@ public:
 	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
-	std::string descriptor_name = "B2";
-
 	/** Matrix of cutoff values, with element (i, j) corresponding to the cutoff
 	* assigned to the species pair (i, j), where i is the central species
 	* and j is the environment species.
@@ -49,6 +47,8 @@ public:
 	);
 
 	DescriptorValues compute_struc( Structure & structure );
+
+	double max_cutoff() const;
 
 	void write_to_file( std::ofstream & coeff_file, int coeff_size );
 

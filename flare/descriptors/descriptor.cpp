@@ -32,6 +32,42 @@ Descriptor::Descriptor() {
 
 
 
+double max_cutoff( const CPKMatrixD & cutoffs ) {
+
+	double max = 0;
+
+	for (int i = 0; i < cutoffs.GetRows(); i++)
+		for (int j = 0; j < cutoffs.GetCols(); j++)
+			if (cutoffs( i, j ) > max)
+				max = cutoffs( i, j );
+
+	return max;
+}
+
+
+
+void validate_cutoff_matrix( const CPKMatrixD & cutoffs, int n_species, const char *desc_name ) {
+
+	if ((cutoffs.GetRows() != n_species) || (cutoffs.GetCols() != n_species)) {
+		pkprintf_err( "\nvalidate_cutoff_matrix(): Error: %s expects a %d x %d cutoff matrix, but a %d x %d one was given.\n\n",
+			desc_name, n_species, n_species, cutoffs.GetRows(), cutoffs.GetCols() );
+		PKABORT;
+	}
+
+	for (int i = 0; i < n_species; i++) {
+		for (int j = 0; j < n_species; j++) {
+			const double c = cutoffs( i, j );
+			if (!std::isfinite( c ) || (c <= 0)) {
+				pkprintf_err( "\nvalidate_cutoff_matrix(): Error: %s cutoff matrix element (%d, %d) is %f; every cutoff must be finite and positive.\n\n",
+					desc_name, i, j, c );
+				PKABORT;
+			}
+		}
+	}
+}
+
+
+
 void Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 	UNUSED(coeff_file); UNUSED(coeff_size);

@@ -15,7 +15,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 project = 'prokyon'
 copyright = f"{datetime.now().date().year}, prokyon developers"
-author = 'Hossam Elgabarty, Omid Shayestehpour, Martin Brehm'
+author = 'Omid Shayestehpour, Hossam Elgabarty, Robert Schade, Martin Brehm'
 release = '0.0.1'
 
 # -- General configuration ---------------------------------------------------
@@ -77,8 +77,8 @@ copybutton_prompt_text = (
 copybutton_prompt_is_regexp = True
 # copybutton_selector = "div.copy-button pre"
 
-highlight_colour = "#F54927"
-code_color = "#F54927"
+highlight_colour = "#DE0A75"
+code_color = "#DE0A75"
 
 html_theme_options = {
     "sidebar_hide_name": True,

@@ -27,10 +27,12 @@ add_executable(pktests
 	flare/test_desc_b2_norm.cpp
 	flare/test_desc_b2_simple.cpp
 	flare/test_desc_b3.cpp
+	flare/test_desc_multicutoff.cpp
 	flare/test_kern_dp.cpp
 	flare/test_kern_ndp.cpp
 	flare/test_kern_ndp_icm.cpp
 	flare/test_kern_se.cpp
+	flare/test_kern_multicutoff.cpp
 	flare/test_sparse_gp.cpp
 	flare/test_sgp_qr.cpp
 	flare/test_sgp_chol.cpp

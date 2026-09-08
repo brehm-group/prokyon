@@ -43,6 +43,8 @@ public:
 
 	DescriptorValues compute_struc( Structure & structure );
 
+	double max_cutoff() const;
+
 	void write_to_file( std::ofstream & coeff_file, int coeff_size );
 
 #ifdef PK_FLARE_LOWMEM

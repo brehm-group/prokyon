@@ -72,6 +72,16 @@ The first three arguments are required, all the others are optional and have rea
   -nbas_rad <integer>     Number of radial basis functions to use (default: 12)
   -nbas_ang <integer>     Specify the L_max for the angular basis (default: 3)
   -cutoff <real>          Specify the cutoff radius in Angstrom (default: 3.7)
+  -cutoff <reals> --      Specify one cutoff per entry of the cutoff matrix, as required by "-cutoff_mode".
+  -cutoff_mode <integer>  How the cutoff matrix is built from those values:
+                            1 = uniform (default), a single value for all pairs
+                            2 = per-pair, n*(n+1)/2 values, upper triangle incl. diagonal, e.g. "c_11 c_12 c_13 c_22 c_23 c_33" for 3 species
+                            3 = per-central-type, n values, the cutoff of each species as the central atom
+                            4 = per-neighbor-type, n values, the cutoff of each species as a neighbor
+                          Species are ordered by first appearance in the trajectory, as listed at startup.
+                          Only the B-family descriptors support the non-uniform modes.
+                          The "ndp_icm" kernel supports only modes 1 and 4, the ones that leave every
+                          central species on the same radial basis per neighbor species.
 
   -custom_cutoff ... --   Specify name of custom cutoff function, followed by hyperparameters, then "--".
                             (available: quadratic, hard, cosine, polynomial, power)
@@ -95,7 +105,7 @@ The first three arguments are required, all the others are optional and have rea
   -min_nenvs <integer>    Lower bound for the per-type cap (default: 500)
 ```
 
-### Example
+### Examples
 
 Using the default (B2) descriptor and default parameters:
 
@@ -107,4 +117,12 @@ Using multi descriptors (B1 + B2) and custom descriptor parameters:
 
 ```bash
 prokyon -postrj pos.xyz -frctrj frc.xyz -cell 15.00 -mode 3 -descriptor b1 -cutoff 7.0 -nbas_rad 28 -thresh_env 0.0005 -kernel ndp -descriptor b2 -cutoff 3.7 -nbas_rad 12 -thresh_env 0.001 -kernel ndp
+```
+
+Giving each species (here 3) a visibility range as a *neighbor*, which applies no matter what the central atom is.
+The species are numbered in order of first appearance in the trajectory, and the resolved cutoff matrix is printed
+at startup so the ordering can be checked:
+
+```bash
+prokyon -postrj pos.xyz -frctrj frc.xyz -cell 15.00 -cutoff_mode 4 -cutoff 4.5 2.0 3.5 -- -nbas_rad 14
 ```

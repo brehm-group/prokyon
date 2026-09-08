@@ -25,6 +25,12 @@ protected:
 	DescriptorValues desc_2{nullptr};  // descriptor values for 2nd structure
 	ClusterDescriptor envs;  // descriptor values for sparse environments
 
+	// The descriptor the whole fixture is built on. Overridable so that a derived fixture
+	// can swap in a differently configured one and reuse every check below unchanged.
+	virtual B2* make_descriptor( const std::vector<int> & descriptor_settings ) {
+		return new B2( radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings );
+	}
+
 	void SetUp() override {
 		// 1. The parent setups to initialize baseline structure, and radial/cutoff functions
 		DescriptorTest::SetUp();
@@ -34,7 +40,7 @@ protected:
 		int lmax = 2; // Maximum spherical harmonic degree
 		std::vector<int> descriptor_settings = {nos, N, lmax};
 
-		descriptor = new B2(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+		descriptor = make_descriptor(descriptor_settings);
 
 		std::vector<Descriptor*> calcs = {descriptor};
 

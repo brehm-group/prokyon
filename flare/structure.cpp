@@ -22,6 +22,26 @@ Structure::Structure() {
 
 
 
+// The neighbor list is built once, from a single scalar cutoff, and every descriptor then
+// filters it down to its own cutoffs. A descriptor reaching past the neighbor list would
+// silently see a truncated environment, so refuse to build the structure in that case.
+static void check_descriptor_cutoffs( const std::vector<Descriptor*> & descriptor_calculators, double cutoff ) {
+
+	for (int i = 0; i < (int)descriptor_calculators.size(); i++) {
+
+		const double desc_cutoff = descriptor_calculators[ i ]->max_cutoff();
+
+		if (desc_cutoff > cutoff) {
+			pkprintf_err( "\nStructure::Structure(): Error: Descriptor %d (%s) requires a cutoff of %f Angstrom, "
+				"but the neighbor list only reaches %f Angstrom.\n\n",
+				i + 1, descriptor_calculators[ i ]->descriptor_name.c_str(), desc_cutoff, cutoff );
+			PKABORT;
+		}
+	}
+}
+
+
+
 Structure::Structure( const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions ) {
 
 	m_bPeriodic = true;
@@ -50,6 +70,8 @@ Structure::Structure(
 	{
 
 	PK_TIMER_START_2( FLARE_STRUCT_constructor );
+
+	check_descriptor_cutoffs( descriptor_calculators, cutoff );
 
 	this->cutoff = cutoff;
 	this->descriptor_calculators = descriptor_calculators;
@@ -96,6 +118,8 @@ Structure::Structure(
 	PK_TIMER_START_2( FLARE_STRUCT_constructor );
 
 	// Non-periodic constructor
+
+	check_descriptor_cutoffs( descriptor_calculators, cutoff );
 
 	this->cutoff = cutoff;
 	this->descriptor_calculators = descriptor_calculators;

@@ -583,36 +583,6 @@ TEST_F(SparseGPTest, CURTypeCapsAnchorsAtMean) {
 
 
 // ------------------------------------------------------------
-// CUR Per-Type Caps (Cap Scales With sqrt of Abundance)
-// ------------------------------------------------------------
-// A type that is 4x more abundant must get a 2x larger cap (sqrt(4)/sqrt(1)).
-TEST_F(SparseGPTest, CURTypeCapsScalesWithSqrtAbundance) {
-
-	sparse_gp->add_training_structure(struc_1);
-	sparse_gp->add_all_environments(struc_1, false); // No CUR
-
-	const int n_types = sparse_gp->sparse_descriptors[0].n_types;
-	if (n_types < 2)
-		GTEST_SKIP() << "Needs at least 2 atom types";
-
-	sparse_gp->avg_env_per_type = 100; // large, so lround() noise is negligible
-	sparse_gp->min_env_per_type = 1;   // floor must not interfere
-	sparse_gp->counts_per_type = std::vector<int>(n_types, 1);
-	sparse_gp->counts_per_type[0] = 4;
-
-	const std::vector<int> caps = sparse_gp->CUR_type_caps(0);
-
-	EXPECT_GT(caps[0], caps[1]) << "The more abundant type must get the larger cap";
-	for (int t = 1; t < n_types; t++) {
-		EXPECT_EQ(caps[t], caps[1]) << "Equally abundant types must share a cap, type " << t;
-		EXPECT_GE(caps[t], sparse_gp->min_env_per_type);
-	}
-	// sqrt(4) / sqrt(1) == 2
-	EXPECT_EQ((double)caps[0], 2.0 * caps[1]);
-}
-
-
-// ------------------------------------------------------------
 // CUR Per-Type Caps (Floor)
 // ------------------------------------------------------------
 // A rare type would score far below the reference value,

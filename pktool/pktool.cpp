@@ -111,6 +111,33 @@ double GetRelTime() {
 
 
 
+/** True for the B-family descriptors, which carry a radial basis, an L_max, a
+* per-descriptor uncertainty threshold, and a per-type-pair cutoff matrix. The
+* n-body descriptors carry only a single scalar cutoff.
+*/
+static bool IsBFamilyDescriptor( int id ) {
+
+	return (id == FLARE_DESCRIPTOR_B1) || (id == FLARE_DESCRIPTOR_B2) ||
+		(id == FLARE_DESCRIPTOR_B2_SIMPLE) || (id == FLARE_DESCRIPTOR_B2_NORM) ||
+		(id == FLARE_DESCRIPTOR_B3);
+}
+
+
+
+/** Name of a cutoff mode, for printing and error messages. */
+static const char *CutoffModeName( int mode ) {
+
+	switch( mode ) {
+		case FLARE_CUTOFF_MODE_UNIFORM:           return "uniform";
+		case FLARE_CUTOFF_MODE_PER_PAIR:          return "per-pair";
+		case FLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:  return "per-central-type";
+		case FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE: return "per-neighbor-type";
+	}
+	return "unknown";
+}
+
+
+
 void PrintCmdLineHelp() {
 
 	pkprintf( "Command line options:\n\n" );
@@ -148,6 +175,16 @@ void PrintCmdLineHelp() {
 	pkprintf( "  -nbas_rad <integer>     Number of radial basis functions to use (default: 12)\n" );
 	pkprintf( "  -nbas_ang <integer>     Specify the L_max for the angular basis (default: 3)\n" );
 	pkprintf( "  -cutoff <real>          Specify the cutoff radius in Angstrom (default: 3.7)\n" );
+	pkprintf( "  -cutoff <reals> --      Specify one cutoff per entry of the cutoff matrix, as required by \"-cutoff_mode\".\n" );
+	pkprintf( "  -cutoff_mode <integer>  How the cutoff matrix is built from those values:\n" );
+	pkprintf( "                            1 = uniform (default), a single value for all pairs\n" );
+	pkprintf( "                            2 = per-pair, n*(n+1)/2 values, upper triangle incl. diagonal, e.g. \"c_11 c_12 c_13 c_22 c_23 c_33\" for 3 species\n" );
+	pkprintf( "                            3 = per-central-type, n values, the cutoff of each species as the central atom\n" );
+	pkprintf( "                            4 = per-neighbor-type, n values, the cutoff of each species as a neighbor\n" );
+	pkprintf( "                          Species are ordered by first appearance in the trajectory, as listed at startup.\n" );
+	pkprintf( "                          Only the B-family descriptors support the non-uniform modes.\n" );
+	pkprintf( "                          The \"ndp_icm\" kernel supports only modes 1 and 4, the ones that leave every\n" );
+	pkprintf( "                          central species on the same radial basis per neighbor species.\n" );
 
 	pkprintf( "\n" );
 
@@ -222,6 +259,9 @@ int main( int argc, char *argv[] ) {
 	std::vector<double> kernel_icm;
 	std::vector<std::pair<int,std::vector<double> > > descriptorlist;
 	std::vector<std::pair<int,std::vector<double> > > kernellist;
+	std::vector<std::pair<int,std::vector<double> > > cutoffmodelist;
+	int cutoff_mode = 1;
+	std::vector<double> cutoff_list;
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		int threads = -1;
@@ -341,19 +381,21 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			nbas_rad = atoi( argv[z+1] );
-			if (nbas_rad < 1) {
+			int nbas_rad_val = atoi( argv[z+1] );
+			if (nbas_rad_val < 1) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
+			// Applies to the descriptor it follows; given before the first one it sets the default
 			if (descriptorlist.size() != 0) {
 				// Only the B-family descriptors have a radial-basis param
-				if (descriptorlist.back().second.size() < 4) {
+				if (!IsBFamilyDescriptor( descriptorlist.back().first )) {
 					pkprintf_err( "Error: This descriptor has no radial basis setting.\n\n" );
 					return -1;
 				}
-				descriptorlist.back().second[1] = nbas_rad;
-			}
+				descriptorlist.back().second[1] = nbas_rad_val;
+			} else
+				nbas_rad = nbas_rad_val;
 			z += 2;
 			continue;
 		}
@@ -363,19 +405,21 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			nbas_ang = atoi( argv[z+1] );
-			if (nbas_ang < 0) {
+			int nbas_ang_val = atoi( argv[z+1] );
+			if (nbas_ang_val < 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
+			// Applies to the descriptor it follows; given before the first one it sets the default
 			if (descriptorlist.size() != 0) {
 				// Only the B-family descriptors have an L_max param (B1 carries a dummy L_max=0)
-				if (descriptorlist.back().second.size() < 4) {
+				if (!IsBFamilyDescriptor( descriptorlist.back().first )) {
 					pkprintf_err( "Error: This descriptor has no L_max setting.\n\n" );
 					return -1;
 				}
-				descriptorlist.back().second[2] = nbas_ang;
-			}
+				descriptorlist.back().second[2] = nbas_ang_val;
+			} else
+				nbas_ang = nbas_ang_val;
 			z += 2;
 			continue;
 		}
@@ -399,13 +443,16 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			kernel_sig = atof( argv[z+1] );
-			if (kernel_sig <= 0) {
+			double kernel_sig_val = atof( argv[z+1] );
+			if (kernel_sig_val <= 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
+			// Applies to the kernel it follows; given before the first one it sets the default
 			if (kernellist.size() != 0)
-				kernellist.back().second[0] = kernel_sig;
+				kernellist.back().second[0] = kernel_sig_val;
+			else
+				kernel_sig = kernel_sig_val;
 			z += 2;
 			continue;
 		}
@@ -415,14 +462,21 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			kernel_pow = atoi( argv[z+1] );
-			if ((kernel_pow != 1) && (kernel_pow != 2)) {
+			int kernel_pow_val = atoi( argv[z+1] );
+			if ((kernel_pow_val != 1) && (kernel_pow_val != 2)) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
-			// The second slot holds the length scale for "se", which this option does not set.
-			if ((kernellist.size() != 0) && (kernellist.back().first != FLARE_KERNEL_SQUARED_EXPONENTIAL))
-				kernellist.back().second[1] = kernel_pow;
+			// Applies to the kernel it follows; given before the first one it sets the default.
+			// The second slot holds the length scale for "se", so this option does not apply there.
+			if (kernellist.size() != 0) {
+				if (kernellist.back().first == FLARE_KERNEL_SQUARED_EXPONENTIAL) {
+					pkprintf_err( "Error: The \"se\" kernel has no exponent, did you mean \"-kernel_ls\" instead.\n\n" );
+					return -1;
+				}
+				kernellist.back().second[1] = kernel_pow_val;
+			} else
+				kernel_pow = kernel_pow_val;
 			z += 2;
 			continue;
 		}
@@ -432,14 +486,21 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			kernel_ls = atof( argv[z+1] );
-			if (kernel_ls <= 0) {
+			double kernel_ls_val = atof( argv[z+1] );
+			if (kernel_ls_val <= 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
-			// Only "se" keeps a length scale in the second slot; the other kernels keep the exponent.
-			if ((kernellist.size() != 0) && (kernellist.back().first == FLARE_KERNEL_SQUARED_EXPONENTIAL))
-				kernellist.back().second[1] = kernel_ls;
+			// Applies to the kernel it follows; given before the first one it sets the default.
+			// Only "se" keeps a length scale in the second slot, the DP kernels keep the exponent there.
+			if (kernellist.size() != 0) {
+				if (kernellist.back().first != FLARE_KERNEL_SQUARED_EXPONENTIAL) {
+					pkprintf_err( "Error: Only the \"se\" kernel has a length scale, did you mean \"-kernel_pow\" instead.\n\n" );
+					return -1;
+				}
+				kernellist.back().second[1] = kernel_ls_val;
+			} else
+				kernel_ls = kernel_ls_val;
 			z += 2;
 			continue;
 		}
@@ -615,19 +676,21 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			thresh_env = atof( argv[z+1] );
-			if (thresh_env <= 0) {
+			double thresh_env_val = atof( argv[z+1] );
+			if (thresh_env_val <= 0) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
+			// Applies to the descriptor it follows; given before the first one it sets the default
 			if (descriptorlist.size() != 0) {
 				// Only the B-family descriptors have a threshold param
-				if (descriptorlist.back().second.size() < 4) {
+				if (!IsBFamilyDescriptor( descriptorlist.back().first )) {
 					pkprintf_err( "Error: This descriptor has no threshold setting.\n\n" );
 					return -1;
 				}
-				descriptorlist.back().second[ 3 ] = thresh_env;
-			}
+				descriptorlist.back().second[ 3 ] = thresh_env_val;
+			} else
+				thresh_env = thresh_env_val;
 			z += 2;
 			continue;
 		}
@@ -735,13 +798,71 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
 				return -1;
 			}
-			cutoff = atof( argv[z+1] );
-			if (cutoff <= 0) {
+
+			const bool list_form = (z+2 < argc) &&
+				(IsValidFloat( argv[z+2] ) || (strcmp( argv[z+2], "--" ) == 0));
+
+			std::vector<double> cutoff_val;
+
+			if (list_form) {
+				z++;
+				while ((z < argc) && (strcmp( argv[z], "--" ) != 0)) {
+					cutoff_val.push_back( atof( argv[z] ) );
+					z++;
+				}
+				if (z >= argc) {
+					pkprintf_err( "Error: Unclosed \"-cutoff\" block, missing \"--\" at the end.\n\n" );
+					return -1;
+				}
+				z++;
+			} else {
+				cutoff_val.push_back( atof( argv[z+1] ) );
+				z += 2;
+			}
+
+			for (z2 = 0; z2 < (int)cutoff_val.size(); z2++) {
+				if (cutoff_val[ z2 ] <= 0) {
+					pkprintf_err( "Error: Invalid cutoff value \"%f\"; every cutoff must be positive.\n\n", cutoff_val[ z2 ] );
+					return -1;
+				}
+			}
+
+			// The matrix entries are the given values, so the largest one is the descriptor's overall cutoff.
+			double cutoff_max = cutoff_val[ 0 ];
+			for (z2 = 1; z2 < (int)cutoff_val.size(); z2++)
+				if (cutoff_val[ z2 ] > cutoff_max)
+					cutoff_max = cutoff_val[ z2 ];
+
+			// Applies to the descriptor it follows; given before the first one it sets the default
+			if (descriptorlist.size() != 0) {
+				descriptorlist.back().second[0] = cutoff_max;
+				cutoffmodelist.back().second = cutoff_val;
+			} else {
+				cutoff = cutoff_max;
+				cutoff_list = cutoff_val;
+			}
+			continue;
+		}
+
+		if (strcmp( argv[z], "-cutoff_mode" ) == 0) {
+			if (z+1 >= argc) {
+				pkprintf_err( "Error: Missing value after \"%s\".\n\n", argv[z] );
+				return -1;
+			}
+			int cutoff_mode_val = atoi( argv[z+1] );
+			if ((cutoff_mode_val < FLARE_CUTOFF_MODE_UNIFORM) || (cutoff_mode_val > FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE)) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
-			if (descriptorlist.size() != 0)
-				descriptorlist.back().second[0] = cutoff;
+			// Applies to the descriptor it follows; given before the first one it sets the default
+			if (descriptorlist.size() != 0) {
+				if ((cutoff_mode_val != FLARE_CUTOFF_MODE_UNIFORM) && !IsBFamilyDescriptor( descriptorlist.back().first )) {
+					pkprintf_err( "Error: This descriptor only supports the \"uniform\" cutoff mode.\n\n" );
+					return -1;
+				}
+				cutoffmodelist.back().first = cutoff_mode_val;
+			} else
+				cutoff_mode = cutoff_mode_val;
 			z += 2;
 			continue;
 		}
@@ -813,20 +934,44 @@ int main( int argc, char *argv[] ) {
 				pkprintf_err( "Error: Invalid descriptor name \"%s\".\n\n", argv[z+1] );
 				return -1;
 			}
+
+			// Seed the cutoff scheme from the defaults, in lockstep with descriptorlist.
+			if ((cutoff_mode != FLARE_CUTOFF_MODE_UNIFORM) && !IsBFamilyDescriptor( descriptorlist.back().first )) {
+				pkprintf_err( "Error: Descriptor \"%s\" only supports the \"uniform\" cutoff mode, "
+					"but \"%s\" is the default.\n\n", argv[z+1], CutoffModeName( cutoff_mode ) );
+				return -1;
+			}
+			cutoffmodelist.push_back( std::pair<int,std::vector<double> >( cutoff_mode, cutoff_list ) );
+			if (cutoffmodelist.back().second.size() == 0)
+				cutoffmodelist.back().second.push_back( cutoff );
+
 			z += 2;
 			continue;
 		}
 
 		if (strcmp( argv[z], "-kernel_icm" ) == 0) {
 			z++;
+			std::vector<double> kernel_icm_val;
 			while ((z < argc) && (strcmp( argv[z], "--" ) != 0)) {
-				kernel_icm.push_back( atof( argv[z] ) );
+				kernel_icm_val.push_back( atof( argv[z] ) );
 				z++;
 			}
 			if (z >= argc) {
 				pkprintf_err( "Error: Unclosed \"-kernel_icm\" block, missing \"--\" at the end.\n\n" );
 				return -1;
 			}
+			// Applies to the kernel it follows; given before the first one it sets the default.
+			// The coefficients follow Sigma and the exponent in the entry's hyperparameter list.
+			if (kernellist.size() != 0) {
+				if (kernellist.back().first != FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) {
+					pkprintf_err( "Error: Only the \"ndp_icm\" kernel takes ICM coefficients.\n\n" );
+					return -1;
+				}
+				kernellist.back().second.resize( 2 );
+				for (int y = 0; y < (int)kernel_icm_val.size(); y++)
+					kernellist.back().second.push_back( kernel_icm_val[ y ] );
+			} else
+				kernel_icm = kernel_icm_val;
 			z++;
 			continue;
 		}
@@ -847,6 +992,8 @@ int main( int argc, char *argv[] ) {
 				kernellist.back().first = FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM;
 				kernellist.back().second.push_back( kernel_sig );
 				kernellist.back().second.push_back( kernel_pow );
+				for (int y = 0; y < (int)kernel_icm.size(); y++)
+					kernellist.back().second.push_back( kernel_icm[ y ] );
 			} else if ((strcmp_nocase( argv[z+1], "SQUARED_EXPONENTIAL" ) == 0) ||
 				(strcmp_nocase( argv[z+1], "se" ) == 0)) {
 				kernellist.back().first = FLARE_KERNEL_SQUARED_EXPONENTIAL;
@@ -981,11 +1128,11 @@ int main( int argc, char *argv[] ) {
 
 			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) {
 				pkprintf( "    ICM coefficients:     " );
-				if (kernel_icm.size() == 0)
+				if (kernellist[ z ].second.size() <= 2)
 					pkprintf( "Identity (no cross-species coupling)" );
 				else
-					for (int y = 0; y < (int)kernel_icm.size(); y++)
-						pkprintf( "%.2f ", kernel_icm[ y ] );
+					for (int y = 2; y < (int)kernellist[ z ].second.size(); y++)
+						pkprintf( "%.2f ", kernellist[ z ].second[ y ] );
 				pkprintf( "\n" );
 			}
 
@@ -1010,13 +1157,23 @@ int main( int argc, char *argv[] ) {
 				pkprintf( "2BODY" );
 			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_THREEBODY)
 				pkprintf( "3BODY" );
-			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_THREEBODY)
+			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_THREEBODY_WIDE)
 				pkprintf( "3BODY_W" );
 			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_FOURBODY)
 				pkprintf( "4BODY" );
 			pkprintf( "\n" );
 
-			pkprintf( "    Cutoff radius:        %f Angstrom\n", descriptorlist[ z ].second[ 0 ] );
+			pkprintf( "    Max cutoff radius:    %f Angstrom\n", descriptorlist[ z ].second[ 0 ] );
+
+			// The resolved matrix is printed later, once the species are known.
+			if (cutoffmodelist[ z ].first != FLARE_CUTOFF_MODE_UNIFORM) {
+				pkprintf( "    Cutoff mode:          %s\n", CutoffModeName( cutoffmodelist[ z ].first ) );
+				pkprintf( "    Cutoff values:        " );
+				for (z2 = 0; z2 < (int)cutoffmodelist[ z ].second.size(); z2++)
+					pkprintf( "%.2f ", cutoffmodelist[ z ].second[ z2 ] );
+				pkprintf( "\n" );
+			}
+
 			// Only the B-family carry radial/angular/threshold params
 			if (descriptorlist[ z ].second.size() >= 4) {
 				pkprintf( "    Radial basis fncts:   %.0f\n", descriptorlist[ z ].second[ 1 ] );
@@ -1179,25 +1336,78 @@ int main( int argc, char *argv[] ) {
 
 		for (z=0;z<(int)kernellist.size();z++) {
 
+			const std::vector<double> & kernel_hyps = kernellist[ z ].second;
+
+			// The ICM kernel couples clusters of different central species. Cutoff modes 2
+			// and 3 make the cutoff depend on the central species, so those clusters end up
+			// on different radial basis and the coupling would compare unlike quantities.
+			if ((kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) &&
+				(cutoffmodelist[ z ].first != FLARE_CUTOFF_MODE_UNIFORM) &&
+				(cutoffmodelist[ z ].first != FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE)) {
+				pkprintf_err( "\nError: Kernel %d of " PK_PF_ST ": The \"ndp_icm\" kernel only supports cutoff modes 1 (uniform) "
+					"and 4 (per_neighbor_type), but mode %d (%s) was given.\n\n",
+					z+1, kernellist.size(), cutoffmodelist[ z ].first, CutoffModeName( cutoffmodelist[ z ].first ) );
+				return -1;
+			}
+
 			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
-				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
+				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
 			else if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM)
-				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM, kernel_sig, kernel_pow, kernel_icm );
+				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM, kernel_hyps[ 0 ], kernel_hyps[ 1 ],
+					std::vector<double>( kernel_hyps.begin() + 2, kernel_hyps.end() ) );
 			else if (kernellist[ z ].first == FLARE_KERNEL_SQUARED_EXPONENTIAL)
-				ml->AddKernel( FLARE_KERNEL_SQUARED_EXPONENTIAL, kernel_sig, kernel_ls );
+				ml->AddKernel( FLARE_KERNEL_SQUARED_EXPONENTIAL, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
 			else
 				PKABORT;
 
-			if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B1)
-				ml->AddDescriptor_B1( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ] );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2)
-				ml->AddDescriptor_B2( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_SIMPLE)
-				ml->AddDescriptor_B2_Simple( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_NORM)
-				ml->AddDescriptor_B2_Norm( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B3)
-				ml->AddDescriptor_B3( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
+			// A non-uniform cutoff mode resolves into a matrix here, where the
+			// species (and hence the expected number of values) are known.
+			const bool matrix_cutoffs = (cutoffmodelist[ z ].first != FLARE_CUTOFF_MODE_UNIFORM);
+			CPKMatrixD desc_cutoffs;
+
+			if (!matrix_cutoffs && (cutoffmodelist[ z ].second.size() != 1)) {
+				pkprintf_err( "\nError: Descriptor %d of " PK_PF_ST ": Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
+					z+1, descriptorlist.size(), cutoffmodelist[ z ].second.size() );
+				return -1;
+			}
+
+			if (matrix_cutoffs) {
+				std::string err;
+				if (!ml->BuildCutoffMatrix( cutoffmodelist[ z ].first, cutoffmodelist[ z ].second, desc_cutoffs, err )) {
+					pkprintf_err( "\nError: Descriptor %d of " PK_PF_ST ": %s\n\n", z+1, descriptorlist.size(), err.c_str() );
+					return -1;
+				}
+				pkprintf( "  Descriptor %d of " PK_PF_ST ", cutoff mode \"%s\":\n", z+1, descriptorlist.size(),
+					CutoffModeName( cutoffmodelist[ z ].first ) );
+				ml->PrintCutoffMatrix( desc_cutoffs );
+			}
+
+			if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B1) {
+				if (matrix_cutoffs)
+					ml->AddDescriptor_B1( desc_cutoffs, (int)descriptorlist[ z ].second[ 1 ] );
+				else
+					ml->AddDescriptor_B1( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ] );
+			} else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2) {
+				if (matrix_cutoffs)
+					ml->AddDescriptor_B2( desc_cutoffs, (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
+				else
+					ml->AddDescriptor_B2( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
+			} else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_SIMPLE) {
+				if (matrix_cutoffs)
+					ml->AddDescriptor_B2_Simple( desc_cutoffs, (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
+				else
+					ml->AddDescriptor_B2_Simple( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
+			} else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_NORM) {
+				if (matrix_cutoffs)
+					ml->AddDescriptor_B2_Norm( desc_cutoffs, (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
+				else
+					ml->AddDescriptor_B2_Norm( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
+			} else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B3) {
+				if (matrix_cutoffs)
+					ml->AddDescriptor_B3( desc_cutoffs, (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
+				else
+					ml->AddDescriptor_B3( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
+			}
 			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_TWOBODY)
 				ml->AddDescriptor_TwoBody( descriptorlist[ z ].second[ 0 ] );
 			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_THREEBODY)
@@ -1216,9 +1426,30 @@ int main( int argc, char *argv[] ) {
 
 		ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
 
-		if ((custom_cutoff.length() != 0) || (custom_radial.length() != 0))
+		if ((custom_cutoff.length() != 0) || (custom_radial.length() != 0)) {
+			// A custom radial basis brings its own hyperparameters, which the
+			// cutoff matrix would have to stay consistent with.
+			if (cutoff_mode != FLARE_CUTOFF_MODE_UNIFORM) {
+				pkprintf_err( "\nError: \"-cutoff_mode %s\" cannot be combined with \"-custom_cutoff\" or \"-custom_radial\".\n\n",
+					CutoffModeName( cutoff_mode ) );
+				return -1;
+			}
 			ml->AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
-		else
+		} else if (cutoff_mode != FLARE_CUTOFF_MODE_UNIFORM) {
+			CPKMatrixD desc_cutoffs;
+			std::string err;
+			if (!ml->BuildCutoffMatrix( cutoff_mode, cutoff_list, desc_cutoffs, err )) {
+				pkprintf_err( "\nError: %s\n\n", err.c_str() );
+				return -1;
+			}
+			pkprintf( "Cutoff mode \"%s\":\n", CutoffModeName( cutoff_mode ) );
+			ml->PrintCutoffMatrix( desc_cutoffs );
+			ml->AddDescriptor_B2( desc_cutoffs, nbas_rad, nbas_ang );
+		} else if (cutoff_list.size() > 1) {
+			pkprintf_err( "\nError: Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
+				cutoff_list.size() );
+			return -1;
+		} else
 			ml->AddDescriptor_B2( cutoff, nbas_rad, nbas_ang );
 
 		pkprintf( "Added one kernel (default NDP/B2).\n\n\n" );
@@ -1228,7 +1459,7 @@ int main( int argc, char *argv[] ) {
 	std::vector<double> otf_thresholds;
 	if (descriptorlist.size() != 0) {
 		for (z=0;z<(int)descriptorlist.size();z++) {
-			if (descriptorlist[ z ].second.size() >= 4)
+			if (IsBFamilyDescriptor( descriptorlist[ z ].first ))
 				otf_thresholds.push_back( descriptorlist[ z ].second[ 3 ] );
 			else
 				otf_thresholds.push_back( thresh_env );
@@ -1471,7 +1702,7 @@ int main( int argc, char *argv[] ) {
 
 		if (ml->m_oaKernels.size() > 1)
 			for (z=0;z<(int)ml->m_oaKernels.size();z++)
-				pkprintf( "  Kernel %d: Cutoff %.3f Angstrom, total neighbors found: %6d (%8.3f per atom)\n",
+				pkprintf( "  Kernel %d: Max cutoff %.3f Angstrom, total neighbors found: %6d (%8.3f per atom)\n",
 					z+1, ((Structure*)training[ 0 ]->m_pStructure)->descriptor_calculators[ z ]->radial_hyps[ 1 ],
 					((Structure*)training[ 0 ]->m_pStructure)->descriptors[ z ].n_neighbor_total,
 					(double)((Structure*)training[ 0 ]->m_pStructure)->descriptors[z].n_neighbor_total / ml->m_pSystem->m_iNOA );

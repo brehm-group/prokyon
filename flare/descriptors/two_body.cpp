@@ -17,12 +17,17 @@
 
 
 TwoBody::TwoBody() {
+
+	descriptor_name = "TwoBody";
+	cutoff = 0;
 }
 
 
 
 TwoBody::TwoBody( double cutoff, int n_species, const std::string & cutoff_name,
 	const std::vector<double> & cutoff_hyps ) {
+
+	descriptor_name = "TwoBody";
 
 	this->cutoff = cutoff;
 	this->n_species = n_species;

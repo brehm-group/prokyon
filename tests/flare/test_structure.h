@@ -35,20 +35,20 @@ protected:
 		// CH3OH
 		species = {6, 1, 1, 1, 8, 1};
 
-		// 4 x H2O
-		// species = {8, 1, 1, 8, 1, 1, 8, 1, 1, 8, 1, 1};
+		// LiN(F3CSO2)2 + 2 x CO(NH2)2
+		// species = {6, 9, 9, 9, 16, 8, 8, 7, 16, 8, 8, 6, 9, 9, 9, 3, 8, 6, 7, 1, 1, 7, 1, 1, 8, 6, 7, 1, 1, 7, 1, 1};
 
 		auto max_it = std::max_element(species.begin(), species.end());
 		nos = (*max_it) + 1;
 
+		// ---- CH3OH -----------------------------------------------
 		// Define a cubic unit cell of 5.0 x 5.0 x 5.0
 		cell(0, 0) = 5.0; cell(0, 1) = 0.0; cell(0, 2) = 0.0;
 		cell(1, 0) = 0.0; cell(1, 1) = 5.0; cell(1, 2) = 0.0;
 		cell(2, 0) = 0.0; cell(2, 1) = 0.0; cell(2, 2) = 5.0;
 
-		cutoff = 2.5;
+		cutoff = 2.8;
 
-		// ---- CH3OH -----------------------------------------------
 		// Atom positions
 		positions.push_back(CPKVector3(1.5, 2.5, 2.5));
 		positions.push_back(CPKVector3(2.7, 2.5, 2.5));
@@ -82,39 +82,86 @@ protected:
 		for (size_t i = 0; i < 6; i++)
 			stress(i) = s[i];
 /*
-		// ---- 4 x H2O ---------------------------------------------
+		// ---- LiN(F3CSO2)2 + 2 x CO(NH2)2 -------------------------
+		// Define a cubic unit cell of 10.0 x 10.0 x 10.0
+		cell(0, 0) = 10.0; cell(0, 1) =  0.0; cell(0, 2) =  0.0;
+		cell(1, 0) =  0.0; cell(1, 1) = 10.0; cell(1, 2) =  0.0;
+		cell(2, 0) =  0.0; cell(2, 1) =  0.0; cell(2, 2) = 10.0;
+
+		cutoff = 4.0;
+
 		// Atom positions
-		positions.push_back(CPKVector3( 2.092034, 3.308193, 1.477771 ));
-		positions.push_back(CPKVector3( 1.945145, 4.136920, 0.769740 ));
-		positions.push_back(CPKVector3( 1.340079, 3.731337, 2.160651 ));
-		positions.push_back(CPKVector3( 4.236741, 3.082391, 3.502556 ));
-		positions.push_back(CPKVector3( 3.251164, 3.323726, 3.060203 ));
-		positions.push_back(CPKVector3( 4.287453, 4.080002, 3.965404 ));
-		positions.push_back(CPKVector3( 1.432954, 2.623546, 4.622087 ));
-		positions.push_back(CPKVector3( 2.309800, 1.959292, 4.707194 ));
-		positions.push_back(CPKVector3( 0.836883, 1.808791, 4.184603 ));
-		positions.push_back(CPKVector3( 4.845966, 0.402835, 0.992946 ));
-		positions.push_back(CPKVector3( 5.028476, 0.726505, 2.029443 ));
-		positions.push_back(CPKVector3( 4.432453, 1.390832, 0.737676 ));
+		positions.push_back(CPKVector3( 3.387230, 4.693780, 5.146790 ));
+		positions.push_back(CPKVector3( 3.479540, 5.007780, 3.755810 ));
+		positions.push_back(CPKVector3( 2.051780, 4.490700, 5.318610 ));
+		positions.push_back(CPKVector3( 3.686170, 5.809320, 5.891160 ));
+		positions.push_back(CPKVector3( 4.469330, 3.250840, 5.586200 ));
+		positions.push_back(CPKVector3( 3.836610, 2.569510, 6.717670 ));
+		positions.push_back(CPKVector3( 4.576580, 2.497780, 4.318570 ));
+		positions.push_back(CPKVector3( 5.847760, 4.087150, 5.802700 ));
+		positions.push_back(CPKVector3( 7.048870, 3.612900, 6.765830 ));
+		positions.push_back(CPKVector3( 7.800070, 2.509980, 6.244650 ));
+		positions.push_back(CPKVector3( 6.601880, 3.523100, 8.185310 ));
+		positions.push_back(CPKVector3( 8.064840, 5.075540, 6.872140 ));
+		positions.push_back(CPKVector3( 9.070740, 4.753230, 7.832970 ));
+		positions.push_back(CPKVector3( 8.783850, 5.406250, 5.764520 ));
+		positions.push_back(CPKVector3( 7.443820, 6.195270, 7.378330 ));
+		positions.push_back(CPKVector3( 7.305840, 8.715580, 2.680170 ));
+		positions.push_back(CPKVector3( 8.767770, 1.393920, 2.144070 ));
+		positions.push_back(CPKVector3( 7.605980, 1.801610, 1.954480 ));
+		positions.push_back(CPKVector3( 7.157280, 2.623450, 0.931290 ));
+		positions.push_back(CPKVector3( 6.620080, 1.539760, 3.897530 ));
+		positions.push_back(CPKVector3( 5.549510, 1.447610, 2.683490 ));
+		positions.push_back(CPKVector3( 6.538470, 1.267380, 2.898290 ));
+		positions.push_back(CPKVector3( 7.583680, 2.574420, 0.038220 ));
+		positions.push_back(CPKVector3( 6.127610, 2.740290, 0.829190 ));
+		positions.push_back(CPKVector3( 1.407550, 7.185360, 7.967530 ));
+		positions.push_back(CPKVector3( 2.225610, 8.092290, 7.865080 ));
+		positions.push_back(CPKVector3( 3.262250, 8.361740, 8.785460 ));
+		positions.push_back(CPKVector3( 4.236140, 8.570390, 8.700420 ));
+		positions.push_back(CPKVector3( 2.954320, 8.010090, 9.755530 ));
+		positions.push_back(CPKVector3( 2.299910, 8.855980, 6.627780 ));
+		positions.push_back(CPKVector3( 1.579720, 8.626380, 5.955640 ));
+		positions.push_back(CPKVector3( 2.416030, 9.950310, 6.620120 ));
 
 		// Total energy
-		energy = CPKVectorD::Constant(1, -1867.5);
+		energy = CPKVectorD::Constant(1, -9223.24);
 
 		// Atomic forces
 		forces = CPKVectorD(species.size() * 3);
 		std::vector<double> f = {
-			 0.850038, -3.390768,  2.519991,
-			 2.665616, -2.150416, -2.132167,
-			-4.014372,  5.527969,  0.071893,
-			 3.265421, -1.419441,  0.733303,
-			 0.370069, -4.142607, -1.287034,
-			 0.384664, -8.263959, -4.059042,
-			-3.034383,  3.111171,  0.055222,
-			 1.824064,  3.588606,  1.230187,
-			-0.985124,  5.337170,  3.187090,
-			-0.545473, -1.506162, -4.002712,
-			 1.649449, -3.599905,  0.587347,
-			-0.007236, -0.011010, -0.013335
+			 0.544157, -0.357170,  2.289509,
+			 1.340309, -0.565931,  0.180027,
+			 0.015262, -1.237271, -1.079789,
+			-3.960773, -1.240340,  2.319777,
+			 0.836102,  0.924126, -1.039038,
+			-0.579812,  0.659973,  1.505239,
+			-1.808892,  2.373873, -1.221110,
+			 1.089020, -1.151349, -0.540324,
+			 0.621959,  0.075952, -0.305273,
+			 0.919727, -0.092478, -1.870332,
+			 3.537042,  2.118552,  1.624620,
+			-1.787507,  0.224122, -1.394610,
+			-1.223211, -0.123431,  0.457632,
+			 0.331297, -1.428648, -1.058140,
+			 0.512768, -0.031738, -0.918714,
+			-0.068743, -0.310193,  0.307919,
+			-0.247934, -1.050745,  0.922493,
+			 0.887442,  0.153772, -0.851339,
+			-1.950658,  0.765122, -0.632398,
+			 0.657503,  0.367364, -0.193408,
+			-1.614898, -1.009103,  1.920342,
+			 1.223599, -0.062174,  0.286858,
+			 0.745561, -0.167579, -0.821158,
+			 0.486413,  0.911515,  0.680063,
+			 1.006967,  0.485130, -2.478974,
+			-2.971683, -1.107228,  2.685001,
+			 0.034017,  0.295201, -0.849297,
+			 1.038461,  0.552057, -2.241345,
+			 0.498159,  2.232693,  1.206811,
+			-0.112946, -0.379730,  0.367009,
+			 0.054269, -2.910577,  0.585403,
+			 0.039344, -0.037278, -0.016619
 		};
 		for (size_t i = 0; i < species.size() * 3; i++)
 			forces(i) = f[i];
@@ -122,8 +169,8 @@ protected:
 		// Stress tensor
 		stress = CPKVectorD(6);
 		std::vector<double> s = {
-			-0.06177408,  0.04428150,  0.00709666,
-			-0.11900714,  0.00320767, -0.02615204
+			-0.01837629, -0.00045216, -0.00136638,
+			-0.01592033,  0.00311926, -0.02374864
 		};
 		for (size_t i = 0; i < 6; i++)
 			stress(i) = s[i];

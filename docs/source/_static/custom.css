@@ -25,7 +25,7 @@ img {
 }
 
 .sidebar-logo {
-    max-width: 60%;
+    max-width: 100%;
 }
 
 /* anything that lives in a span wrapped by a .sphinx-codeautolink-a */

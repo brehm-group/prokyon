@@ -30,6 +30,8 @@
 
 
 B3::B3() {
+
+	descriptor_name = "B3";
 }
 
 
@@ -40,6 +42,8 @@ B3::B3(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
 	) {
+
+	descriptor_name = "B3";
 
 	this->radial_basis = radial_basis;
 	this->cutoff_function = cutoff_function;
@@ -71,6 +75,8 @@ B3::B3(
 		const CPKMatrixD & cutoffs
 	) {
 
+	descriptor_name = "B3";
+
 	this->radial_basis = radial_basis;
 	this->cutoff_function = cutoff_function;
 	this->radial_hyps = radial_hyps;
@@ -83,10 +89,18 @@ B3::B3(
 	set_cutoff( cutoff_function, this->cutoff_pointer );
 
 	// Assign cutoff matrix.
+	validate_cutoff_matrix( cutoffs, descriptor_settings[ 0 ], descriptor_name.c_str() );
 	this->cutoffs = cutoffs;
 
 	// Pre-computing angular indices.
 	this->precompute_angular_indices( descriptor_settings[ 2 ] );
+}
+
+
+
+double B3::max_cutoff() const {
+
+	return ::max_cutoff( cutoffs );
 }
 
 

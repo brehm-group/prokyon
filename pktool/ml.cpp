@@ -728,6 +728,122 @@ CPKVector3 CSystem::WrapVector( CPKVector3 v ) const {
 
 
 
+bool CMLModel::BuildCutoffMatrix(
+		int mode, const std::vector<double> & values, CPKMatrixD & cutoffs, std::string & err
+	) const {
+
+	char buf[ 256 ];
+
+	const int n_types = m_pSystem->m_iNSpecies;
+	const int n_given = (int)values.size();
+
+	int n_needed; // how many values this mode expects
+	const char *mode_name;
+
+	switch( mode ) {
+		case FLARE_CUTOFF_MODE_UNIFORM:
+			n_needed = 1;
+			mode_name = "uniform";
+			break;
+		case FLARE_CUTOFF_MODE_PER_PAIR:
+			n_needed = n_types * ( n_types + 1 ) / 2;
+			mode_name = "per-pair";
+			break;
+		case FLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
+			n_needed = n_types;
+			mode_name = "per-central-type";
+			break;
+		case FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
+			n_needed = n_types;
+			mode_name = "per-neighbor-type";
+			break;
+		default:
+			snprintf( buf, sizeof(buf), "Unknown cutoff mode %d.", mode );
+			err = buf;
+			return false;
+	}
+
+	if (n_given != n_needed) {
+		snprintf( buf, sizeof(buf), "Cutoff mode \"%s\" needs %d value(s) for %d species, but %d were given.",
+			mode_name, n_needed, n_types, n_given );
+		err = buf;
+		return false;
+	}
+
+	for (int z = 0; z < n_given; z++) {
+		if (!std::isfinite( values[ z ] ) || (values[ z ] <= 0)) {
+			snprintf( buf, sizeof(buf), "Cutoff value %d is %f; every cutoff must be finite and positive.",
+				z + 1, values[ z ] );
+			err = buf;
+			return false;
+		}
+	}
+
+	cutoffs = CPKMatrixD::Zero( n_types, n_types );
+
+	switch( mode ) {
+
+		case FLARE_CUTOFF_MODE_UNIFORM:
+			cutoffs = CPKMatrixD::Constant( n_types, n_types, values[ 0 ] );
+			break;
+
+		// Row-major upper triangle including the diagonal:
+		// ( 0,0 ), ( 0,1 ), ... ( 0,n-1 ), ( 1,1 ), ... ( n-1,n-1 ).
+		case FLARE_CUTOFF_MODE_PER_PAIR: {
+			int counter = 0;
+			for (int a = 0; a < n_types; a++) {
+				for (int b = a; b < n_types; b++) {
+					cutoffs( a, b ) = values[ counter ];
+					cutoffs( b, a ) = values[ counter ];
+					counter++;
+				}
+			}
+			break;
+		}
+
+		// Depends on the central species only, i.e. every column is identical.
+		case FLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
+			for (int a = 0; a < n_types; a++)
+				for (int b = 0; b < n_types; b++)
+					cutoffs( a, b ) = values[ a ];
+			break;
+
+		// Depends on the neighbor species only, i.e. every row is identical.
+		case FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
+			for (int a = 0; a < n_types; a++)
+				for (int b = 0; b < n_types; b++)
+					cutoffs( a, b ) = values[ b ];
+			break;
+	}
+
+	return true;
+}
+
+
+
+void CMLModel::PrintCutoffMatrix( const CPKMatrixD & cutoffs ) const {
+
+	const int n_types = m_pSystem->m_iNSpecies;
+
+	pkprintf( "Cutoff matrix (rows: central atom type, columns: neighbor atom type), in Angstrom:\n" );
+
+	pkprintf( "        %-4s", "" );
+	for (int b = 0; b < n_types; b++)
+		pkprintf( "%8s", m_pSystem->m_saTypes[ b ].c_str() );
+	pkprintf( "\n" );
+
+	for (int a = 0; a < n_types; a++) {
+		pkprintf( "        %-4s", m_pSystem->m_saTypes[ a ].c_str() );
+		for (int b = 0; b < n_types; b++)
+			pkprintf( "%8.3f", cutoffs( a, b ) );
+		pkprintf( "\n" );
+	}
+
+	pkprintf( "\n\n" );
+}
+
+
+
 void CMLModel::AddDescriptor_B1( double cutoff, int n_rad ) {
 
 	std::vector<double> radial_hyps;
@@ -750,6 +866,39 @@ void CMLModel::AddDescriptor_B1( double cutoff, int n_rad ) {
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
+	) );
+}
+
+
+
+void CMLModel::AddDescriptor_B1( const CPKMatrixD & cutoffs, int n_rad ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	// The neighbor list has to reach the largest pair cutoff, and radial_hyps[1]
+	// is only the fallback endpoint of the radial basis (each pair overrides it
+	// with its own cutoff), so the maximum is the honest value for both.
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
+
+	m_oaDescriptors.push_back( new B1(
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
 	) );
 }
 
@@ -782,6 +931,36 @@ void CMLModel::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
 
 
 
+void CMLModel::AddDescriptor_B2( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_oaDescriptors.push_back( new B2(
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
+	) );
+}
+
+
+
 void CMLModel::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
@@ -804,6 +983,36 @@ void CMLModel::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
+	) );
+}
+
+
+
+void CMLModel::AddDescriptor_B2_Simple( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_oaDescriptors.push_back( new B2_Simple(
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
 	) );
 }
 
@@ -836,6 +1045,36 @@ void CMLModel::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max ) {
 
 
 
+void CMLModel::AddDescriptor_B2_Norm( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_oaDescriptors.push_back( new B2_Norm(
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
+	) );
+}
+
+
+
 void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
@@ -858,6 +1097,36 @@ void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
+	) );
+}
+
+
+
+void CMLModel::AddDescriptor_B3( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( m_pSystem->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_oaDescriptors.push_back( new B3(
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
 	) );
 }
 

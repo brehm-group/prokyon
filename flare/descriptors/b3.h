@@ -22,8 +22,6 @@ public:
 	std::vector<int> descriptor_settings;
 	CPKVectorD wigner3j_coeffs;
 
-	std::string descriptor_name = "B3";
-
 	CPKMatrixD cutoffs;
 
 	B3();
@@ -45,6 +43,8 @@ public:
 	);
 
 	DescriptorValues compute_struc( Structure & structure );
+
+	double max_cutoff() const;
 
 	void write_to_file( std::ofstream & coeff_file, int coeff_size );
 
