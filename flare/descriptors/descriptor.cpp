@@ -82,6 +82,9 @@ DescriptorValues::DescriptorValues( Descriptor *desc ) :
 	#ifdef PK_FLARE_LOWMEM
 		single_bond_vals( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
 		single_bond_force_dervs( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
+		// B3 stores complex single bond arrays
+		complex_single_bond_vals( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
+		complex_single_bond_force_dervs( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
 	#endif
 	m_pDescriptor(desc) {
 }
