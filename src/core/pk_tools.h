@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -24,8 +24,8 @@
 //>>>HEADER
 
 
-#ifndef __PK_TOOLS_H
-#define __PK_TOOLS_H
+#ifndef INC__PK_TOOLS_H
+#define INC__PK_TOOLS_H
 
 
 // This file must always be the first include
@@ -73,6 +73,41 @@ class CPKFile;
 #define PK_PL_MEDIUM          2
 #define PK_PL_HIGH            3
 #define PK_PL_DEBUG           4 
+
+
+
+#define PK_SUCCESS                   0
+#define PK_ERR_UNKNOWN              -1
+#define PK_ERR_GENERIC              -2
+#define PK_ERR_INVALID_CALL         -3
+#define PK_ERR_INVALID_PARAMETER    -4
+#define PK_ERR_NOT_IMPLEMENTED      -5
+#define PK_ERR_NOT_SUPPORTED        -6
+#define PK_ERR_INTERNAL             -7
+#define PK_ERR_OUT_OF_MEMORY        -8
+#define PK_ERR_FILE_NOT_FOUND       -9
+#define PK_ERR_ACCESS_DENIED       -10
+
+
+
+
+inline const char* PK_GetErrorIDString( int ret ) {
+	switch( ret ) {
+		case PK_SUCCESS:                return "PK_SUCCESS";
+		case PK_ERR_GENERIC:            return "PK_ERR_GENERIC";
+		case PK_ERR_INVALID_CALL:       return "PK_ERR_INVALID_CALL";
+		case PK_ERR_INVALID_PARAMETER:  return "PK_ERR_INVALID_PARAMETER";
+		case PK_ERR_NOT_IMPLEMENTED:    return "PK_ERR_NOT_IMPLEMENTED";
+		case PK_ERR_NOT_SUPPORTED:      return "PK_ERR_NOT_SUPPORTED";
+		case PK_ERR_INTERNAL:           return "PK_ERR_INTERNAL";
+		case PK_ERR_OUT_OF_MEMORY:      return "PK_ERR_OUT_OF_MEMORY";
+		case PK_ERR_FILE_NOT_FOUND:     return "PK_ERR_FILE_NOT_FOUND";
+		case PK_ERR_ACCESS_DENIED:      return "PK_ERR_ACCESS_DENIED";
+		case PK_ERR_UNKNOWN: default:   return "PK_ERR_UNKNOWN";
+	}
+}
+
+
 
 
 #ifndef UNUSED
@@ -207,45 +242,22 @@ class CPKFile;
 
 
 extern int g_iPKPrintLevel;
-extern int g_iParserVerbose;
-extern bool g_bParserAutoDecl;
-extern bool g_bParserOnlyParse;
-extern bool g_bParserShortSyntax;
-extern bool g_bParserStaticVars;
-extern bool g_bParserDynType;
-extern int g_iParserMaxRecDepth;
-extern int g_iParserMaxNestDepth;
-extern int g_iParserSyntaxHL;
-extern bool g_bParserSyntaxHLSpace;
-extern int g_iExecuteVerbose;
-extern char g_sExeName[256];
-extern char g_sExeNameShort[256];
 extern FILE *g_fPKLog;
 extern bool g_bNoConsoleColor;
 extern bool g_bNoConsoleErrColor;
-extern bool g_bNoConsoleColorP;
 extern int g_iColorIntensity; // 1 = bright, 2 = dim
-extern char g_sLogFileName[512];
 
 extern bool g_bShowLibraryCredits;
-extern bool g_bCmdLineFlagE;
-extern bool g_bCmdLineFlagS;
-extern bool g_bCmdLineFlagNoColor;
-extern int g_iCmdLineFlagVerbose;
-extern bool g_bCmdLineFlagCrash;
-extern bool g_bCmdLineFlagTestColor;
-extern bool g_bCmdLineFlagRevision;
-extern bool g_bCmdLineFlagI;
-extern bool g_bCmdLineExecVM;
-extern bool g_bDefaultExecVM;
-extern int g_iCmdLineExecO;
-
-extern std::string g_sCmdLineCode;
 
 extern FILE *g_fStreamOut;
 extern bool g_bTTYOut;
 extern FILE *g_fStreamError;
 extern bool g_bTTYError;
+extern void (*g_pFuncOut)( const char *s, va_list args );
+extern void (*g_pFuncError)( const char *s, va_list args );
+
+extern char g_sExeName[512];
+extern char g_sExeNameShort[512];
 
 //>>>BETA
 extern bool g_bBetaMode;
@@ -266,7 +278,7 @@ bool FileExists( const char *s );
 
 int StringReplaceAll( std::string & str, const std::string & from, const std::string & to );
 
-void WriteHeader( int argc, char *argv[] );
+void WriteHeader();
 
 void PK_InstallSignalHandler();
 
@@ -379,7 +391,7 @@ void TextNormalErr();
 	int pkprintf(                                           const char *s, ... )      __attribute__ (( format( printf, 1, 2 ) ));
 	int pkprintf_onlylog(                                   const char *s, ... )      __attribute__ (( format( printf, 1, 2 ) ));
 
-	int pkprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 3, 4 ) ));
+//	int pkprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 3, 4 ) ));
 	int pkprintf(                    PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
 
 	int pkprintf_err(                                       const char *s, ... )      __attribute__ (( format( printf, 1, 2 ) ));
@@ -426,7 +438,7 @@ void TextNormalErr();
 	int pkprintf(                                           const char *s, ... );
 	int pkprintf_onlylog(                                   const char *s, ... );
 
-	int pkprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... );
+//	int pkprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... );
 	int pkprintf(                    PK_CONSOLE_COLOR col,  const char *s, ... );
 
 	int pkprintf_err(                                       const char *s, ... );
@@ -502,6 +514,13 @@ inline double pow5( double x ) { return (x*x*x)*(x*x); }
 inline int    pow2n( int   n ) { return 1<<n; }
 
 
+inline int PeriodicImage1D( double val, double mi, double ma ) {
+
+	return (int)floor( (val-mi) / (ma-mi) );
+}
+
+
+
 // See  https://stackoverflow.com/a/47990
 
 inline void bit_set_inplace( unsigned int & number, int n ) {
@@ -509,7 +528,7 @@ inline void bit_set_inplace( unsigned int & number, int n ) {
 }
 
 
-inline bool bit_check( unsigned int number, int n ) {
+inline bool bit_check( const unsigned int number, int n ) {
 	return (number >> n) & (unsigned int)1;
 }
 
@@ -518,17 +537,26 @@ inline bool bit_check( unsigned int number, int n ) {
 //    return number & ~((unsigned int)1 << n);
 // }
 
-inline unsigned int bit_toggle(unsigned int number, unsigned int n) {
-    return number ^ ((unsigned int )1 << n);
+
+inline unsigned int bit_toggle( const unsigned int number, unsigned int n ) {
+	return number ^ ((unsigned int )1 << n);
 }
 
-inline unsigned int bit_set_to(unsigned int number, unsigned int n, bool x) {
-     return (number & ~((unsigned int)1 << n)) | ((unsigned int)x << n);
+
+inline unsigned int bit_set_to( const unsigned int number, unsigned int n, bool x ) {
+	return (number & ~((unsigned int)1 << n)) | ((unsigned int)x << n);
 }
 
-inline void bit_clear(unsigned int number, unsigned int n) {
-    	number |= ((unsigned int)0 << n);
+
+inline unsigned int bit_clear( const unsigned int number, unsigned int n ) {
+	return number | ((unsigned int)0 << n);
 }
+
+
+inline void bit_clear_inplace( unsigned int & number, unsigned int n ) {
+	number |= ((unsigned int)0 << n);
+}
+
 
 int strcmp_nocase( const char *s1, const char *s2 );
 int strcmp_nocase( const char *s1, const char *s2, unsigned long n );
@@ -547,14 +575,14 @@ bool pk_str_to_double( const char *str, double &f, bool silent=false );
 
 void StringExplode( const std::string & sin, const std::vector<std::string> & sdelim, std::vector<std::string> & arrout, bool nocase );
 
-void StringExplode( const std::string & sin, const std::string & sdelim, std::vector<std::string> & arrout, bool nocase );
+//void StringExplode( const std::string & sin, const std::string & sdelim, std::vector<std::string> & arrout, bool nocase );
 
-void StringExplode( const std::string & sin, char sdelim, std::vector<std::string> & arrout );
+//void StringExplode( const std::string & sin, char sdelim, std::vector<std::string> & arrout );
 
 
-void HighlightString( std::string s, int from, int to, PK_CONSOLE_COLOR col );
+//void HighlightString( std::string s, int from, int to, PK_CONSOLE_COLOR col );
 
-void HighlightStringErr( std::string s, int from, int to, PK_CONSOLE_COLOR col );
+//void HighlightStringErr( std::string s, int from, int to, PK_CONSOLE_COLOR col );
 
 double PKGetTime();
 
@@ -562,17 +590,17 @@ std::string FormatTime( double seconds );
 
 std::string FormatTime_NoMS( double seconds );
 
-double NormalDistIntegral( double x );
+//double NormalDistIntegral( double x );
 
-double GammaLn( double xx );
+//double GammaLn( double xx );
 
-double FactorialLn( PK_INT_TYPE n );
+//double FactorialLn( PK_INT_TYPE n );
 
-double BinomialCoeff( PK_INT_TYPE n, PK_INT_TYPE k );
+//double BinomialCoeff( PK_INT_TYPE n, PK_INT_TYPE k );
 
 char* pk_strrstr( char *haystack, const char *needle );
 
-bool FindLastLine( const char *fname, const char *pattern, char *outbuf, int buflen, int maxscan=-1 );
+//bool FindLastLine( const char *fname, const char *pattern, char *outbuf, int buflen, int maxscan=-1 );
 
 std::string FormatList( const std::vector<int> &list, bool sort );
 

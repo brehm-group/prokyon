@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -24,8 +24,8 @@
 //>>>HEADER
 
 
-#ifndef __PK_RANDOM_H
-#define __PK_RANDOM_H
+#ifndef INC__PK_RANDOM_H
+#define INC__PK_RANDOM_H
 
 // This file must always be the first include
 #include "../pk_config.h"

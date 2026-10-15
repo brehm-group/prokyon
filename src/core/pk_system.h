@@ -1,0 +1,223 @@
+/*########################################################################
+######       ______               _                                 ######
+######       | ___ \             | |                                ######
+######       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ######
+######       |  __/ | '__| / _ \ | |/ /| | | | / _ \ | '_ \         ######
+######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
+######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
+######                                   __/ |                      ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
+######                                                              ######
+######    https://prokyon-lib.org/                                  ######
+######                                                              ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
+######        2024 - 2026                                           ######
+######        Paderborn University, Germany                         ######
+######                                                              ######
+######    Free software under MIT license                           ######
+######                                                              ######
+########################################################################*/
+
+
+//>>>HEADER
+
+
+#ifndef INC__PK_SYSTEM_H
+#define INC__PK_SYSTEM_H
+
+// This file must always be the first include
+#include "../pk_config.h"
+
+#include "pk_math.h"
+#include "pk_instance.h"
+
+#include <vector>
+
+
+
+class CPKSystem;
+
+
+
+
+class CPKSnapshot {
+
+	friend class CPKSystem;
+	friend class CPKModel_XFlare;
+	friend class CPKSnapshot_XFlare;
+
+public:
+
+	~CPKSnapshot() {
+	}
+
+
+	void SetCellVectors( CPKVector3 a, CPKVector3 b, CPKVector3 c );
+
+
+	void SetCellOrtho( double x, double y, double z );
+
+
+	CPKVector3 WrapVector( CPKVector3 v ) const;
+
+
+	CPKVector3 WrapVector_Positive( CPKVector3 v ) const;
+
+
+	double Wrapped_Length( CPKVector3 v ) const {
+
+		return WrapVector( v ).GetLength();
+	}
+
+
+	CPKVector3 Wrapped_Position( int i ) const {
+
+		return WrapVector( m_vaPositions[ i ] );
+	}
+
+
+	double Wrapped_Distance( int i, int j ) const {
+
+		return WrapVector( m_vaPositions[ i ] - m_vaPositions[ j ] ).GetLength();
+	}
+
+
+	int CalcForceDeviation( double & mae, double & rmse, double & max ) const;
+
+
+	int CalcAtomForceDeviation( std::vector<double> & atomic ) const;
+
+	
+	int GetHighErrorAtomIndices( std::vector<int> & indices, double threshold ) const;
+
+
+	CPKInstance & m_IN;
+	CPKSystem & m_SYS;
+
+	int m_iID;
+
+	std::vector<CPKVector3> m_vaPositions;
+	std::vector<CPKVector3> m_vaReferenceForces;
+	std::vector<CPKVector3> m_vaPredictedForces;
+
+	double m_fReferenceEnergy;
+	double m_fReferenceEnergy_Original;
+	double m_fPredictedEnergy;
+
+	bool m_bCellOrtho;
+	CPKMatrix3 m_mCell;
+	CPKMatrix3 m_mCellInverse;
+
+	std::string m_sComment;
+
+	bool m_bPositionsSet;
+	bool m_bCellSet;
+	bool m_bRefEnergySet;
+	bool m_bRefForcesSet;
+	bool m_bSnapshotLoaded;
+	bool m_bSnapshotPredicted;
+
+
+private:
+	explicit CPKSnapshot( CPKSystem & sys );
+
+	CPKSnapshot() = delete;
+};
+
+
+
+
+class CPKSystem {
+public:
+
+	explicit CPKSystem( CPKInstance & inst ) : m_IN( inst ), m_iAtomCount(0), m_iNSpecies(0), m_bPeriodicitySet(false), m_fReferenceEnergyOffset(0) {
+		m_iPeriodic[ 0 ] = 0;
+		m_iPeriodic[ 1 ] = 0;
+		m_iPeriodic[ 2 ] = 0;
+	}
+
+	
+	~CPKSystem() {
+	}
+
+
+	void SetAtomCount( int i ) {
+		m_iAtomCount = i;
+	}
+
+
+	int GetAtomCount() const {
+		return m_iAtomCount;
+	}
+
+
+	void SetAtomLabels( std::vector<std::string> salabels ) {
+		m_saLabels.assign( salabels.begin(), salabels.end() );
+	}
+
+
+	void BuildAtomTypes();
+
+
+	void PrintTypeInfo() const;
+
+
+	void SetPeriodicity( bool px, bool py, bool pz ) {
+		m_iPeriodic[ 0 ] = px ? 1 : 0;
+		m_iPeriodic[ 1 ] = py ? 1 : 0;
+		m_iPeriodic[ 2 ] = pz ? 1 : 0;
+	}
+
+
+	void SetPeriodicity( bool p ) {
+		m_iPeriodic[ 0 ] = p ? 1 : 0;
+		m_iPeriodic[ 1 ] = p ? 1 : 0;
+		m_iPeriodic[ 2 ] = p ? 1 : 0;
+	}
+
+
+	bool IsPeriodic() const {
+		if ((m_iPeriodic[ 0 ] != 0) || (m_iPeriodic[ 1 ] != 0) || (m_iPeriodic[ 2 ] != 0))
+			return true;
+		else
+			return false;
+	}
+
+
+	bool IsAtomFrozen( int idx ) const {
+		return ((m_iaAtomState[ idx ] & 1) != 0);
+	}
+
+
+	int SetFrozenAtomList( std::vector<int> idx_frozen );
+
+
+
+	//std::vector<CPKSnapshot*> m_oaSnapshots;
+
+	CPKInstance & m_IN;
+
+	int m_iAtomCount;
+
+	std::vector<std::string> m_saLabels;
+	std::vector<int> m_iaType;
+	std::vector<std::string> m_saTypes;
+	std::vector<int> m_iaTypeCount;
+	std::vector<unsigned int> m_iaAtomState; // Bitfield per atom. 1 = Frozen, 2 = ...
+	int m_iNSpecies;
+
+	int m_iPeriodic[3];
+	bool m_bPeriodicitySet;
+
+	double m_fReferenceEnergyOffset;
+};
+
+
+
+
+#endif
+
+
+

@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -24,11 +24,11 @@
 //>>>HEADER
 
 
-#ifndef __PK_GLOBAL_H
-#define __PK_GLOBAL_H
+#ifndef INC__PK_GLOBAL_H
+#define INC__PK_GLOBAL_H
 
 
-#ifndef __PK_CONFIG_H
+#ifndef INC__PK_CONFIG_H
 	#include "../pk_config.h"
 #endif
 
@@ -65,7 +65,7 @@
 		#pragma warning(disable:4786) // Warning "Debug Info truncated to 255 characters"
 	#endif
 
-#elif defined(PK_COMPILATION_UNIT_FLARE)
+#elif defined(PK_COMPILATION_UNIT_XFLARE)
 
 #elif defined(PK_COMPILATION_UNIT_L_BFGS_B_C)
 

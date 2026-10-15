@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -74,40 +74,24 @@ const char *GetSourceVersion_pk_tools() {
 
 
 int g_iPKPrintLevel;
-int g_iParserVerbose;
-bool g_bParserAutoDecl;
-bool g_bParserOnlyParse;
-bool g_bParserShortSyntax;
-bool g_bParserStaticVars;
-bool g_bParserDynType;
-int g_iParserMaxRecDepth;
-int g_iParserMaxNestDepth;
-int g_iParserSyntaxHL;
-bool g_bParserSyntaxHLSpace;
-int g_iExecuteVerbose;
-char g_sExeName[256];
-char g_sExeNameShort[256];
 FILE *g_fPKLog = NULL;
-char g_sLogFileName[512];
-bool g_bCmdLineFlagE = false;
-bool g_bCmdLineFlagNoColor = false;
-unsigned long g_iCheckExitTime = 0;
 bool g_bNoConsoleColor = false;
 bool g_bNoConsoleErrColor = false;
-bool g_bNoConsoleColorP = false;
 int g_iColorIntensity = 1; // 1 = bright, 2 = dim
 
 bool g_bShowLibraryCredits;
 
-std::string g_sCmdLineCode;
 
-FILE *g_fStreamOut = NULL;
+FILE *g_fStreamOut = stdout;
 void (*g_pFuncOut)( const char *s, va_list args ) = NULL;
 bool g_bTTYOut = true;
 
-FILE *g_fStreamError = NULL;
+FILE *g_fStreamError = stderr;
 void (*g_pFuncError)( const char *s, va_list args ) = NULL;
 bool g_bTTYError = true;
+
+char g_sExeName[512];
+char g_sExeNameShort[512];
 
 
 std::vector<CPKLibraryCredits*> g_oaLibraryCredits;
@@ -510,13 +494,13 @@ bool IsTTY( FILE *f ) {
 
 
 		void InitColor() {
-			if (g_bCmdLineFlagE) {
+		/*	if (g_bCmdLineFlagE) {
 				g_hConsole = GetStdHandle( STD_ERROR_HANDLE );
 				g_hConsoleErr = GetStdHandle( STD_ERROR_HANDLE );
-			} else {
+			} else {*/
 				g_hConsole = GetStdHandle( STD_OUTPUT_HANDLE );
 				g_hConsoleErr = GetStdHandle( STD_ERROR_HANDLE );
-			}
+			//}
 		}
 
 
@@ -1733,8 +1717,7 @@ void Crash() {
 	#endif*/
 	PK_UninstallSignalHandler();
 	pkprintf_err( "Prokyon apparently has crashed :-( Sorry.\n" );
-	pkprintf_err( "Please send the log file (\"%s\") to the developers, enabling them to fix this error.\n",
-		g_sLogFileName );
+	pkprintf_err( "Please send the log file to the developers, enabling them to fix this error.\n" );
 	DumpLinuxBacktrace();
 	pkprintf_err( "Delivering control to calling process.\n" );
 	abort();
@@ -1909,8 +1892,6 @@ void PK_InstallSignalHandler() {
 
 
 
-const char* GetRevisionInfo_pk_engine( unsigned int len );
-const char* GetSourceVersion_pk_engine();
 const char* GetRevisionInfo_pk_math( unsigned int len );
 const char* GetSourceVersion_pk_math();
 const char* GetRevisionInfo_pk_memlog( unsigned int len );
@@ -1927,17 +1908,17 @@ const char* GetRevisionInfo_pk_tools( unsigned int len );
 const char* GetSourceVersion_pk_tools();
 
 
-#ifdef PK_MODEL_FLARE
-	const char* GetRevisionInfo_pk_model_flare( unsigned int len );
-	const char* GetSourceVersion_pk_model_flare();
+#ifdef PK_MODEL_XFLARE
+	const char* GetRevisionInfo_pk_model_xflare( unsigned int len );
+	const char* GetSourceVersion_pk_model_xflare();
 #endif
 
 
-#ifdef BUILD_PKTOOL
+#ifdef BUILD_OLD_PKTOOL
 	const char* GetRevisionInfo_ml( unsigned int len );
 	const char* GetSourceVersion_ml();
-	const char* GetRevisionInfo_pktool( unsigned int len );
-	const char* GetSourceVersion_pktool();
+	const char* GetRevisionInfo_old_pktool( unsigned int len );
+	const char* GetSourceVersion_old_pktool();
 #endif
 
 
@@ -1954,7 +1935,6 @@ void WriteRevisionInfo() {
 
 _begin:
 
-	sa.push_back( GetRevisionInfo_pk_engine( len ) );
 	sa.push_back( GetRevisionInfo_pk_math( len ) );
 	sa.push_back( GetRevisionInfo_pk_memlog( len ) );
 	sa.push_back( GetRevisionInfo_pk_misc( len ) );
@@ -1963,13 +1943,13 @@ _begin:
 	sa.push_back( GetRevisionInfo_pk_timing( len ) );
 	sa.push_back( GetRevisionInfo_pk_tools( len ) );
 
-	#ifdef PK_MODEL_FLARE
-		sa.push_back( GetRevisionInfo_pk_model_flare( len ) );
+	#ifdef PK_MODEL_XFLARE
+		sa.push_back( GetRevisionInfo_pk_model_xflare( len ) );
 	#endif
 
-	#ifdef BUILD_PKTOOL
+	#ifdef BUILD_OLD_PKTOOL
 		sa.push_back( GetRevisionInfo_ml( len ) );
-		sa.push_back( GetRevisionInfo_pktool( len ) );
+		sa.push_back( GetRevisionInfo_old_pktool( len ) );
 	#endif
 
 	if (len == 0) {
@@ -1998,7 +1978,6 @@ void CheckSourceVersion() {
 
 	p = GetSourceVersion_pk_tools();
 
-	if (strcmp( p, GetSourceVersion_pk_engine() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_math() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_memlog() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_misc() ) != 0) b = true;
@@ -2006,13 +1985,13 @@ void CheckSourceVersion() {
 	if (strcmp( p, GetSourceVersion_pk_random() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_timing() ) != 0) b = true;
 
-	#ifdef PK_MODEL_FLARE
-		if (strcmp( p, GetSourceVersion_pk_model_flare() ) != 0) b = true;
+	#ifdef PK_MODEL_XFLARE
+		if (strcmp( p, GetSourceVersion_pk_model_xflare() ) != 0) b = true;
 	#endif
 
-	#ifdef BUILD_PKTOOL
+	#ifdef BUILD_OLD_PKTOOL
 		if (strcmp( p, GetSourceVersion_ml() ) != 0) b = true;
-		if (strcmp( p, GetSourceVersion_pktool() ) != 0) b = true;
+		if (strcmp( p, GetSourceVersion_old_pktool() ) != 0) b = true;
 	#endif
 
 

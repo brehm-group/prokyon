@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -44,34 +44,37 @@ const char *GetSourceVersion_pk_memlog() {
 
 #include "pk_memlog.h"
 
-
-
-std::vector<CPKMemLogSlot*> g_oaPKMemLogSlots;
-
-PK_INT_TYPE g_iPKMemlogTotal = 0;
-PK_INT_TYPE g_iPKMemlogTotalMax = 0;
-
-
-
-#if defined(PK_USE_OMP) && defined(_OPENMP)
-	omp_lock_t g_pPKMemlogOMPLock;
-#endif
+#include "pk_instance.h"
 
 
 
 
-void AddMemLogSlot( const char *name, int id ) {
+
+
+CPKMemLogEngine::CPKMemLogEngine( CPKInstance & inst ) : m_IN( inst ), m_iMemlogTotal( 0 ), m_iMemlogTotalMax( 0 ) {
+}
+
+
+
+
+CPKMemLogEngine::~CPKMemLogEngine() {
+}
+
+
+
+
+void CPKMemLogEngine::AddMemLogSlot( const char *name, int id ) {
 
 	CPKMemLogSlot *t;
 
-	t = new CPKMemLogSlot();
+	t = new CPKMemLogSlot( *this );
 	t->m_iID = id;
 	t->m_sName = name;
 
-	if ((int)g_oaPKMemLogSlots.size() <= id)
-		g_oaPKMemLogSlots.resize( id+1 );
+	if ((int)m_oaMemLogSlots.size() <= id)
+		m_oaMemLogSlots.resize( id+1 );
 
-	g_oaPKMemLogSlots[ id ] = t;
+	m_oaMemLogSlots[ id ] = t;
 }
 
 
@@ -81,7 +84,7 @@ void AddMemLogSlot( const char *name, int id ) {
 
 
 
-void PK_MemLog_Init() {
+void CPKMemLogEngine::Initialize() {
 
 	ADD_MEMLOG( OTHER );
 
@@ -109,72 +112,74 @@ void PK_MemLog_Init() {
 	ADD_MEMLOG( MAT_STRUCTURE_relative_positions );
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
-		omp_init_lock( &g_pPKMemlogOMPLock );
+		omp_init_lock( &m_pMemlogOMPLock );
 	#endif
 }
 
 
 
-void PK_MemLog_Report() {
+
+void CPKMemLogEngine::Report() {
 
 	int z;
 	bool nl=false;
 
 
-	pkprintf( PK_COL_WHITE, "\n\n>>> Memory Report >>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>> Memory Report >>>\n\n" );
 
-	pkprintf( "  Name                                     |  Count  |   Cumu   |        CurrSize         |         MaxSize\n" );
-	pkprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
+	m_IN.pkiprintf( "  Name                                     |  Count  |   Cumu   |        CurrSize         |         MaxSize\n" );
+	m_IN.pkiprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
 
-	for (z=0;z<(int)g_oaPKMemLogSlots.size();z++) {
+	for (z=0;z<(int)m_oaMemLogSlots.size();z++) {
 
-		if (g_oaPKMemLogSlots[z] == NULL) {
+		if (m_oaMemLogSlots[z] == NULL) {
 			nl = true;
 			continue;
 		}
 
-		if (g_oaPKMemLogSlots[z]->m_iCumulativeCounter == 0)
+		if (m_oaMemLogSlots[z]->m_iCumulativeCounter == 0)
 			continue;
 
 		if (nl) {
-			pkprintf( "  %-40s | %7s | %8s | %11s             | %11s    \n", "", "", "", "", "" );
+			m_IN.pkiprintf( "  %-40s | %7s | %8s | %11s             | %11s    \n", "", "", "", "", "" );
 			nl = false;
 		}
 
 		PK_CONSOLE_COLOR col;
-		if (((double)g_oaPKMemLogSlots[z]->m_iCurrentSize/g_iPKMemlogTotal >= 0.1) ||
-			((double)g_oaPKMemLogSlots[z]->m_iMaxSize/g_iPKMemlogTotalMax >= 0.1))
+		if (((double)m_oaMemLogSlots[z]->m_iCurrentSize/m_iMemlogTotal >= 0.1) ||
+			((double)m_oaMemLogSlots[z]->m_iMaxSize/m_iMemlogTotalMax >= 0.1))
 			col = PK_COL_RED;
-		else if (((double)g_oaPKMemLogSlots[z]->m_iCurrentSize/g_iPKMemlogTotal >= 0.01) ||
-			((double)g_oaPKMemLogSlots[z]->m_iMaxSize/g_iPKMemlogTotalMax >= 0.01))
+		else if (((double)m_oaMemLogSlots[z]->m_iCurrentSize/m_iMemlogTotal >= 0.01) ||
+			((double)m_oaMemLogSlots[z]->m_iMaxSize/m_iMemlogTotalMax >= 0.01))
 			col = PK_COL_YELLOW;
 		else
 			col = PK_COL_NORMAL;
 
-		pkprintf( col, "  %-40s", g_oaPKMemLogSlots[z]->m_sName.c_str() );
-		pkprintf( " | " );
-		pkprintf( col, "%7d", g_oaPKMemLogSlots[z]->m_iCounter );
-		pkprintf( " | " );
-		pkprintf( col, "%8d", g_oaPKMemLogSlots[z]->m_iCumulativeCounter );
-		pkprintf( " | " );
-		pkprintf( col, "%11.3f MiB =%5.1f%%",
-			(double)g_oaPKMemLogSlots[z]->m_iCurrentSize/1024.0/1024.0,
-			(double)g_oaPKMemLogSlots[z]->m_iCurrentSize/g_iPKMemlogTotal*100.0
+		m_IN.pkiprintf( col, "  %-40s", m_oaMemLogSlots[z]->m_sName.c_str() );
+		m_IN.pkiprintf( " | " );
+		m_IN.pkiprintf( col, "%7d", m_oaMemLogSlots[z]->m_iCounter );
+		m_IN.pkiprintf( " | " );
+		m_IN.pkiprintf( col, "%8d", m_oaMemLogSlots[z]->m_iCumulativeCounter );
+		m_IN.pkiprintf( " | " );
+		m_IN.pkiprintf( col, "%11.3f MiB =%5.1f%%",
+			(double)m_oaMemLogSlots[z]->m_iCurrentSize/1024.0/1024.0,
+			(double)m_oaMemLogSlots[z]->m_iCurrentSize/m_iMemlogTotal*100.0
 		);
-		pkprintf( " | " );
-		pkprintf( col, "%11.3f MiB", (double)g_oaPKMemLogSlots[z]->m_iMaxSize/1024.0/1024.0 );
-		pkprintf( "\n" );
+		m_IN.pkiprintf( " | " );
+		m_IN.pkiprintf( col, "%11.3f MiB", (double)m_oaMemLogSlots[z]->m_iMaxSize/1024.0/1024.0 );
+		m_IN.pkiprintf( "\n" );
 	}
 
-	pkprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
-	pkprintf( "  Name                                     |  Count  |   Cumu   |        CurrSize         |         MaxSize\n" );
+	m_IN.pkiprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
+	m_IN.pkiprintf( "  Name                                     |  Count  |   Cumu   |        CurrSize         |         MaxSize\n" );
 
-	pkprintf( "\n\n" );
-	pkprintf( "  Current allocation: %11s\n", FormatBytes( (double)g_iPKMemlogTotal ).c_str() );
-	pkprintf( "  Maximum allocation: %11s\n", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
+	m_IN.pkiprintf( "\n\n" );
+	m_IN.pkiprintf( "  Current allocation: %11s\n", FormatBytes( (double)m_iMemlogTotal ).c_str() );
+	m_IN.pkiprintf( "  Maximum allocation: %11s\n", FormatBytes( (double)m_iMemlogTotalMax ).c_str() );
 
-	pkprintf( PK_COL_WHITE, "\n<<< Memory Report <<<\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<< Memory Report <<<\n\n" );
 }
+
 
 
 
@@ -182,27 +187,30 @@ void PK_MemLog_Report() {
 
 
 
-void MemLog_Test() {
 
-	PK_MemLog_Report();
+void CPKMemLogEngine::MemLog_Test() {
+
+	Report();
 
 	std::vector<CPKMatrixD> matarr;
 
-	PK_MemLog_Report();
+	Report();
 
 	for (int z=0;z<4;z++)
-		matarr.push_back( CPKMatrixD::Zero( 23, 42 ) );
+		matarr.push_back( CPKMatrixD::Zero( m_IN, 23, 42 ) );
 
-	PK_MemLog_Report();
+	Report();
 
 	for (int z=0;z<4;z++)
-		matarr.push_back( CPKMatrixD::Zero( 23, 42, (CPKMemLogID)PK_MEMLOG_MAT_OTHER ) );
+		matarr.push_back( CPKMatrixD::Zero( m_IN, 23, 42, (CPKMemLogID)PK_MEMLOG_MAT_OTHER ) );
 
-	PK_MemLog_Report();
+	Report();
 
 	matarr.clear();
 
-	PK_MemLog_Report();
+	Report();
 }
+
+
 
 

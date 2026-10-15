@@ -1,0 +1,291 @@
+/*########################################################################
+######       ______               _                                 ######
+######       | ___ \             | |                                ######
+######       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ######
+######       |  __/ | '__| / _ \ | |/ /| | | | / _ \ | '_ \         ######
+######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
+######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
+######                                   __/ |                      ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
+######                                                              ######
+######    https://prokyon-lib.org/                                  ######
+######                                                              ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
+######        2024 - 2026                                           ######
+######        Paderborn University, Germany                         ######
+######                                                              ######
+######    Free software under MIT license                           ######
+######                                                              ######
+########################################################################*/
+
+
+//>>>HEADER
+
+
+#ifndef INC__PK_MODEL_XFLARE_H
+#define INC__PK_MODEL_XFLARE_H
+
+// This file must always be the first include
+#include "../pk_config.h"
+
+#include "pk_model.h"
+#include "pk_instance.h"
+#include "pk_system.h"
+#include "pk_math.h"
+#include "pk_linalg.h"
+
+#include <vector>
+
+
+
+
+// Use PIMPL idiom to hide flare-internal data types from the header
+class CPKModel_XFlare_Implementation;
+
+
+
+
+class CPKSnapshot_XFlare : public CPKSnapshot {
+
+	friend class CPKModel_XFlare;
+
+public:
+
+	~CPKSnapshot_XFlare() {
+		FreeData();
+	}
+
+
+	int ReadXYZ( FILE *f, bool force, bool restart );
+
+
+	int WritePDB_LocalUncertainty( const char *s ) const;
+
+
+	void FreeData();
+
+
+	int GetDescriptorCount( int kernel ) const;
+
+
+	/* Structure* */ void *m_pStructure;
+
+	std::vector<unsigned int> m_iaEnvsAdded;
+
+	std::vector<double> m_faSOR;
+	std::vector<double> m_faDTC;
+	std::vector<double> m_faLoc;
+	std::vector<std::vector<double> > m_faaLoc;
+
+private:
+	explicit CPKSnapshot_XFlare( CPKSystem & sys ) : CPKSnapshot( sys ), m_pStructure( NULL ) {
+	}
+};
+
+
+
+
+
+class CPKModel_XFlare : public CPKModel {
+public:
+
+	CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys );
+
+
+	~CPKModel_XFlare();
+
+
+	int InitializeModel() override;
+
+
+	int ReleaseModel() override;
+
+
+	CPKSnapshot_XFlare* CreateSnapshot() override;
+
+
+	int SetModelParameter_Process() override;
+
+
+	int QueryModelStatus_Int( const char *s, int idx, int *presult ) override;
+
+
+	int QueryModelStatus_Real( const char *s, int idx, double *presult ) override;
+
+
+	int QueryModelStatus_String( const char *s, int idx, std::string *presult ) override;
+
+
+	int LoadSnapshot( CPKSnapshot *s ) override;
+
+
+	int ReceiveCanPredict( int & i ) override;
+
+
+	int Predict() override;
+
+
+	int TrainOnSnapshot() override;
+
+
+	//////////////////////////
+
+
+	void SetNoise( double ne, double nf, double ns ) {
+		m_fNoiseEnergy = ne;
+		m_fNoiseForce = nf;
+		m_fNoiseStress = ns;
+	}
+
+
+private:
+
+	int AddKernel( int id, double sigma, double hyp_2 );
+
+
+	int AddKernel( int id, double sigma, double power, const std::vector<double> & icm_coeffs );
+
+
+	int AddDescriptor_B1( double cutoff, int n_rad );
+
+
+	int AddDescriptor_B1( const CPKMatrixD & cutoffs, int n_rad );
+
+
+	int AddDescriptor_B2( double cutoff, int n_rad, int l_max );
+
+
+	int AddDescriptor_B2( const CPKMatrixD & cutoffs, int n_rad, int l_max );
+
+
+	int AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max );
+
+
+	int AddDescriptor_B2_Simple( const CPKMatrixD & cutoffs, int n_rad, int l_max );
+
+
+	int AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max );
+
+
+	int AddDescriptor_B2_Norm( const CPKMatrixD & cutoffs, int n_rad, int l_max );
+
+
+	int AddDescriptor_B3( double cutoff, int n_rad, int l_max );
+
+
+	int AddDescriptor_B3( const CPKMatrixD & cutoffs, int n_rad, int l_max );
+
+
+	int AddDescriptor_TwoBody( double cutoff );
+
+
+	int AddDescriptor_ThreeBody( double cutoff );
+
+
+	int AddDescriptor_ThreeBody_Wide( double cutoff );
+
+
+	int AddDescriptor_FourBody( double cutoff );
+
+
+	int AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std::string custom_cut, std::vector<double> custom_cut_hyps, std::string custom_rad, std::vector<double> custom_rad_hyps );
+
+
+	int UpdateModel();
+
+
+	int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int nenvs=0, const std::vector<double> & threshold=std::vector<double>(), const int n_high_err=0, const double err_threshold=20.0 );
+
+
+	int AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const int nenvs, const std::vector<double> & threshold, const int n_high_err, const double err_threshold );
+
+
+	int UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str );
+
+
+	int WriteStructureToArchive( const CPKSnapshot_XFlare *snap );
+
+
+	int WriteStructureToRestart( const CPKSnapshot_XFlare *snap, const bool new_restart = false );
+
+
+	int ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_restart = false );
+
+
+	int WriteNewRestart();
+
+
+	int BuildCutoffMatrix( int mode, const std::vector<double> & values, CPKMatrixD & cutoffs, std::string & err ) const;
+
+
+	void PrintCutoffMatrix( const CPKMatrixD & cutoffs ) const;
+
+
+	int GetNumEnvironments() const;
+
+
+	void GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel ) const;
+
+
+	int ReadRestartFile( const char *fname );
+
+
+	int SetHyperparameters( const std::vector<double> & hyps );
+
+
+	int Scan_Hyperparameters( CPKSnapshot_XFlare *snap );
+
+
+	double m_fUnitFactor;
+
+	double m_fMaxCutoff;
+
+	double m_fDefaultKernelSigma;
+	int m_iDefaultKernelPower;
+	double m_fDefaultCutoff;
+	int m_iDefault_NBas_Rad;
+	int m_iDefault_LMax;
+
+	double m_fThresh_Predict;
+	double m_fThresh_Env;
+
+	int m_i_n_high_err;
+	double m_f_err_thresh;
+
+	std::vector<double> m_faThres_OTF;
+
+	double m_fNoiseEnergy; 
+	double m_fNoiseForce;
+	double m_fNoiseStress; 
+
+	std::vector<std::pair<int,std::vector<double> > > m_oaDescriptorList;
+	std::vector<std::pair<int,std::vector<double> > > m_oaKernelList;
+	std::vector<std::pair<int,std::vector<double> > > m_oaCutoffModeList;
+
+	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;
+
+	bool m_bArchiveStarted;
+	bool m_bRestartStarted;
+
+	bool m_bNewQR;
+
+	bool m_bCUR;
+	bool m_bCURSeqScores;
+	int m_iCURMethod;
+	int m_iCURBuffer;
+	int m_iAvgEnvPerType;
+	int m_iMinEnvPerType;
+
+	bool m_bPredictEnergy;
+
+	// PIMPL idiom
+	CPKModel_XFlare_Implementation *m_pImpl;
+};
+
+
+
+#endif
+
+

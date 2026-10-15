@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -47,85 +47,91 @@ const char *GetSourceVersion_pk_misc() {
 #include "pk_tools.h"
 #include "pk_timing.h"
 #include "pk_memlog.h"
+#include "pk_instance.h"
 
 
 
 
-void InitProkyon( int argc, char *argv[] ) {
+int InitializeProkyon_Early() {
 
-	PK_InstallSignalHandler();
+	// ...
 
-	strcpy( g_sExeName, argv[0] );
+	gpk_iPKInitialized = 1; // Set to "early"
 
-	const char *p;
-
-	if ((p = strrchr( g_sExeName, '/' )) != NULL)
-		p++;
-	else if ((p = strrchr( g_sExeName, '\\' )) != NULL)
-		p++;
-	else
-		p = g_sExeName;
-
-	strcpy( g_sExeNameShort, p );
-
-	if (strlen(g_sExeNameShort) > 4)
-		if (strcmp_nocase( &g_sExeNameShort[ strlen(g_sExeNameShort)-4 ], ".exe" ) == 0)
-			g_sExeNameShort[ strlen(g_sExeNameShort)-4 ] = 0;
-
-
-	AddLibraryCredits();
-
-	InitColor();
-
-	g_fStreamOut = stdout;
-	g_fStreamError = stderr;
-
-	g_bTTYOut = IsTTY( g_fStreamOut );
-	g_bTTYError = IsTTY( g_fStreamError );
-
-	g_iPKPrintLevel = PK_PL_HIGH;
-
-
-	if (g_bTTYOut && !g_bCmdLineFlagNoColor)
-		g_bNoConsoleColor = false;
-	else
-		g_bNoConsoleColor = true;
-
-	if (g_bTTYError && !g_bCmdLineFlagNoColor)
-		g_bNoConsoleErrColor = false;
-	else
-		g_bNoConsoleErrColor = true;
-
-	g_bNoConsoleColorP = g_bCmdLineFlagNoColor;
-
-
-	sprintf( g_sLogFileName, "prokyon.log" );
-
-	g_fPKLog = fopen( g_sLogFileName, "wb" );
-
-	if (g_fPKLog == NULL)
-		pkprintf_err( PK_COL_PINK, "\nWarning: Could not open \"%s\" for writing; will not write log file.\n", g_sLogFileName );
-	else
-		pkprintf( "\nWill write log file to \"%s\".\n", g_sLogFileName );
-
-	PK_Timer_Init();
-
-	#ifdef PK_MEMLOG
-		PK_MemLog_Init();
-	#endif
-
-	//MemLog_Test();
-	//exit(0);
-
-
-	WriteHeader( argc, argv );
-
-
-	CheckSourceVersion();
+	return PK_SUCCESS;
 }
 
 
 
+
+int FinalizeProkyon() {
+
+	int z;
+
+	for (z=0;z<(int)gpk_oaPKInstances.size();z++) {
+		if (gpk_oaPKInstances[ z ] != NULL) {
+			pkprintf_err( "\nprokyon_finalize(): Error: There are still open instances (ID %d).\n\n",
+				gpk_oaPKInstances[ z ]->GetInstanceID() );
+			return PK_ERR_INVALID_CALL;
+		}
+	}
+
+	gpk_oaPKInstances.clear();
+
+	gpk_iPKInitialized = 0;
+
+	// ...
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CreateProkyonInstance( CPKInstance **ppinst ) {
+
+	if (ppinst == NULL) {
+		pkprintf_err( "\nCreateProkyonInstance(): Error: ppinst == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi = new CPKInstance();
+
+	gpk_oaPKInstances.push_back( pi );
+
+	pi->m_iInstanceID = (int)gpk_oaPKInstances.size();
+
+	*ppinst = pi;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int DestroyProkyonInstance( int instance ) {
+
+	if ((instance < 1) || (instance > (int)gpk_oaPKInstances.size())) {
+		pkprintf_err( "\nDestroyProkyonInstance(): Error: Invalid instance ID: %d.\n\n", instance );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (gpk_oaPKInstances[ instance-1 ] == NULL) {
+		pkprintf_err( "\nDestroyProkyonInstance(): Error: Instance with ID %d is already released.\n\n", instance );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (!gpk_oaPKInstances[ instance-1 ]->IsInitialized()) {
+		pkprintf_err( "\nDestroyProkyonInstance(): Error: Instance with ID %d is not initialized.\n\n", instance );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	gpk_oaPKInstances[ instance-1 ]->DestroyInstance();
+	delete gpk_oaPKInstances[ instance-1 ];
+	gpk_oaPKInstances[ instance-1 ] = NULL;
+
+	return PK_SUCCESS;
+}
 
 
 
@@ -164,8 +170,7 @@ void InitProkyon( int argc, char *argv[] ) {
 
 
 
-
-void WriteHeader( int argc, char *argv[] ) {
+void WriteHeader() {
 
 	bool b;
 	struct tm *today;
@@ -178,11 +183,6 @@ void WriteHeader( int argc, char *argv[] ) {
 
 
 
-	pkprintf( "\n" );
-	pkprintf( "Command line: " );
-	for (z=0;z<argc;z++)
-		pkprintf( " %s", argv[z] );
-	pkprintf( "\n" );
 	pkprintf( "\n" );
 	pkprintf( "-------------------------------------------------------------------------------------------\n" );
 	pkprintf( "\n" );
@@ -197,8 +197,8 @@ void WriteHeader( int argc, char *argv[] ) {
 	pkprintf( PK_COL_WHITE, "  ##       | |    | |   | (_) ||   < | |_| || (_) || | | |        ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##       |_|    |_|    \\___/ |_|\\_\\ \\__, | \\___/ |_| |_|        ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                   __/ |                      ##\n" );
-	pkprintf( PK_COL_WHITE, "  ##    On-the-fly machine learning   |___/                       ##\n" );
-	pkprintf( PK_COL_WHITE, "  ##        force field library                                   ##\n" );
+	pkprintf( PK_COL_WHITE, "  ##    On-the-fly Machine Learning   |___/                       ##\n" );
+	pkprintf( PK_COL_WHITE, "  ##        Force Field Library                                   ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##    https://prokyon-lib.org/                                  ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
@@ -207,7 +207,7 @@ void WriteHeader( int argc, char *argv[] ) {
 	pkprintf( PK_COL_WHITE, "  ##        2024 - 2026                                           ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##        Paderborn University, Germany                         ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
-	pkprintf( PK_COL_WHITE, "  ##    Free software, licensed under GNU L-GPL v3                ##\n" );
+	pkprintf( PK_COL_WHITE, "  ##    Free software under MIT license                           ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##################################################################\n" );
 
@@ -248,11 +248,8 @@ void WriteHeader( int argc, char *argv[] ) {
 
 	//>>>>>>>>>>>>>>>  Features >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 	tsa.clear();
-	#ifdef PK_MODEL_FLARE
-		tsa.push_back( "FLARE" );
-	#endif
-	#ifdef PK_FLARE_LOWMEM
-		tsa.push_back( "FLARE_LOWMEM" );
+	#ifdef PK_MODEL_XFLARE
+		tsa.push_back( "XFLARE" );
 	#endif
 	#ifdef PK_BUILD_PKTOOL
 		tsa.push_back( "PKTOOL" );
@@ -320,9 +317,10 @@ void WriteHeader( int argc, char *argv[] ) {
 		cwd = NULL;
 	#endif
 
-
-	pkprintf( PK_COL_WHITE, "  * " );
-	pkprintf( "Executable name: \"%s\"\n", g_sExeName );
+	if (strlen( g_sExeName ) != 0) {
+		pkprintf( PK_COL_WHITE, "  * " );
+		pkprintf( "Executable name: \"%s\"\n", g_sExeName );
+	}
 
 	pkprintf( PK_COL_WHITE, "  * " );
 
@@ -429,6 +427,8 @@ void WriteHeader( int argc, char *argv[] ) {
 				// or   https://docs.microsoft.com/de-de/cpp/preprocessor/predefined-macros?view=vs-2019
 				// or   https://learn.microsoft.com/vi-vn/cpp/overview/compiler-versions?view=msvc-170
 				switch( _MSC_VER ) {
+					case 1952: pkprintf( "18.x, VS 2026" ); break;
+					case 1951: pkprintf( "18.1-18.6, VS 2026" ); break;
 					case 1950: pkprintf( "18.0, VS 2026" ); break;
 					case 1944: pkprintf( "17.14, VS 2022" ); break;
 					case 1943: pkprintf( "17.13, VS 2022" ); break;
@@ -860,6 +860,13 @@ void WriteHeader( int argc, char *argv[] ) {
 			pkprintf( "  To show a list of included libraries with their credits, add \"-credits\" to the command line.\n\n" );
 	}
 }
+
+
+
+
+
+
+
 
 
 

@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -47,37 +47,32 @@ const char *GetSourceVersion_pk_timing() {
 
 #include "pk_timing.h"
 #include "pk_tools.h"
+#include "pk_instance.h"
 
 
 
-std::vector<CPKTimerSlot*> g_oaPKTimerSlots;
 
-#ifdef PK_OPT_RS
-	std::vector<CPKTimerSlot*> g_oaPKCPUTimerSlots;
-#endif
 
-#ifdef PK_TIMING_SELF_TIME
-	std::vector<CPKTimerSlot*> g_oaPKTimerSlotStack;
-	#ifdef PK_OPT_RS
-		std::vector<CPKTimerSlot*> g_oaPKCPUTimerSlotStack;
-	#endif
-#endif
+CPKTimerEngine::CPKTimerEngine( CPKInstance & inst ) : m_IN( inst ) {
+}
 
 
 
-void AddTimerSlot( const char *name, int id ) {
+
+void CPKTimerEngine::AddTimerSlot( const char *name, int id ) {
 
 	CPKTimerSlot *t;
 
-	t = new CPKTimerSlot();
+	t = new CPKTimerSlot( *this );
 	t->m_iID = id;
 	t->m_sName = name;
 
-	if ((int)g_oaPKTimerSlots.size() <= id)
-		g_oaPKTimerSlots.resize( id+1 );
+	if ((int)m_oaTimerSlots.size() <= id)
+		m_oaTimerSlots.resize( id+1 );
 
-	g_oaPKTimerSlots[ id ] = t;
+	m_oaTimerSlots[ id ] = t;
 }
+
 
 
 
@@ -86,90 +81,90 @@ void AddTimerSlot( const char *name, int id ) {
 
 
 
-void PK_Timer_Init() {
+void CPKTimerEngine::Initialize() {
 
 	HRTimer_Init();
 
 	ADD_TIMER( ALL );
 
-	ADD_TIMER( FLARE_ML_AddTrainingStructure );
-	ADD_TIMER( FLARE_ML_PredictStructure );
-	ADD_TIMER( FLARE_ML_UpdateModel );
-	ADD_TIMER( FLARE_ML_WriteRestartData );
-	ADD_TIMER( FLARE_ML_ReadRestartFile );
-	ADD_TIMER( FLARE_ML_ReadTrajectory );
-	ADD_TIMER( FLARE_ML_ReadXYZ );
-	ADD_TIMER( FLARE_ML_ExportClusters );
+	ADD_TIMER( XFLARE_ML_AddTrainingStructure );
+	ADD_TIMER( XFLARE_ML_PredictStructure );
+	ADD_TIMER( XFLARE_ML_UpdateModel );
+	ADD_TIMER( XFLARE_ML_WriteRestartData );
+	ADD_TIMER( XFLARE_ML_ReadRestartFile );
+	ADD_TIMER( XFLARE_ML_ReadTrajectory );
+	ADD_TIMER( XFLARE_ML_ReadXYZ );
+	ADD_TIMER( XFLARE_ML_ExportClusters );
 
 
-	ADD_TIMER( FLARE_B1_compute_b1      );
-	ADD_TIMER( FLARE_B1_compute_struc   );
-	ADD_TIMER( FLARE_B1_compute_force_dot );
-	ADD_TIMER( FLARE_B1_compute_force_dervs );
+	ADD_TIMER( XFLARE_B1_compute_b1      );
+	ADD_TIMER( XFLARE_B1_compute_struc   );
+	ADD_TIMER( XFLARE_B1_compute_force_dot );
+	ADD_TIMER( XFLARE_B1_compute_force_dervs );
 
-	ADD_TIMER( FLARE_B2_single_bond_mul_cut );
-	ADD_TIMER( FLARE_B2_compute_b2      );
-	ADD_TIMER( FLARE_B2_compute_struc   );
-	ADD_TIMER( FLARE_B2_compute_force_dot );
-	ADD_TIMER( FLARE_B2_compute_force_dervs );
+	ADD_TIMER( XFLARE_B2_single_bond_mul_cut );
+	ADD_TIMER( XFLARE_B2_compute_b2      );
+	ADD_TIMER( XFLARE_B2_compute_struc   );
+	ADD_TIMER( XFLARE_B2_compute_force_dot );
+	ADD_TIMER( XFLARE_B2_compute_force_dervs );
 
-	ADD_TIMER( FLARE_B2_Norm_comp_b2_norm      );
-	ADD_TIMER( FLARE_B2_Norm_compute_struc   );
-	ADD_TIMER( FLARE_B2_Norm_comp_force_dot );
-	ADD_TIMER( FLARE_B2_Norm_comp_force_dervs );
+	ADD_TIMER( XFLARE_B2_Norm_comp_b2_norm      );
+	ADD_TIMER( XFLARE_B2_Norm_compute_struc   );
+	ADD_TIMER( XFLARE_B2_Norm_comp_force_dot );
+	ADD_TIMER( XFLARE_B2_Norm_comp_force_dervs );
 
-	ADD_TIMER( FLARE_B2_Simple_comp_b2_simple      );
-	ADD_TIMER( FLARE_B2_Simple_compute_struc   );
-	ADD_TIMER( FLARE_B2_Simple_comp_force_dot );
-	ADD_TIMER( FLARE_B2_Simple_comp_force_dervs );
+	ADD_TIMER( XFLARE_B2_Simple_comp_b2_simple      );
+	ADD_TIMER( XFLARE_B2_Simple_compute_struc   );
+	ADD_TIMER( XFLARE_B2_Simple_comp_force_dot );
+	ADD_TIMER( XFLARE_B2_Simple_comp_force_dervs );
 
-	ADD_TIMER( FLARE_B3_single_bond_mul_cut );
-	ADD_TIMER( FLARE_B3_compute_b3      );
-	ADD_TIMER( FLARE_B3_compute_struc   );
-	ADD_TIMER( FLARE_B3_compute_force_dot );
-	ADD_TIMER( FLARE_B3_compute_force_dervs );
+	ADD_TIMER( XFLARE_B3_single_bond_mul_cut );
+	ADD_TIMER( XFLARE_B3_compute_b3      );
+	ADD_TIMER( XFLARE_B3_compute_struc   );
+	ADD_TIMER( XFLARE_B3_compute_force_dot );
+	ADD_TIMER( XFLARE_B3_compute_force_dervs );
 
 
-	ADD_TIMER( FLARE_calculate_radial   );
-	ADD_TIMER( FLARE_get_Y              );
-	ADD_TIMER( FLARE_get_complex_Y      );
-	ADD_TIMER( FLARE_compute_neighbors  );
+	ADD_TIMER( XFLARE_calculate_radial   );
+	ADD_TIMER( XFLARE_get_Y              );
+	ADD_TIMER( XFLARE_get_complex_Y      );
+	ADD_TIMER( XFLARE_compute_neighbors  );
 
-	ADD_TIMER( FLARE_predict_mean            );
-	ADD_TIMER( FLARE_predict_local_uncert    );
-	ADD_TIMER( FLARE_predict_SOR             );
-	ADD_TIMER( FLARE_predict_multiple        );
-	ADD_TIMER( FLARE_predict_DTC             );
-	ADD_TIMER( FLARE_compute_lkh_stable      );
-	ADD_TIMER( FLARE_compute_lkh_grad_stable );
-	ADD_TIMER( FLARE_update_Kuu              );
-	ADD_TIMER( FLARE_update_Kuf              );
-	ADD_TIMER( FLARE_add_training_structure  );
-	ADD_TIMER( FLARE_stack_Kuu               );
-	ADD_TIMER( FLARE_stack_Kuf               );
-	ADD_TIMER( FLARE_add_specific_envs       );
-	ADD_TIMER( FLARE_add_all_envs            );
-	ADD_TIMER( FLARE_add_uncertain_envs      );
-	ADD_TIMER( FLARE_add_random_envs         );
-	ADD_TIMER( FLARE_add_mix_envs            );
-	ADD_TIMER( FLARE_update_matrices_QR      );
-	ADD_TIMER( FLARE_STRUCT_constructor      );
-	ADD_TIMER( FLARE_CUR_K                   );
+	ADD_TIMER( XFLARE_predict_mean            );
+	ADD_TIMER( XFLARE_predict_local_uncert    );
+	ADD_TIMER( XFLARE_predict_SOR             );
+	ADD_TIMER( XFLARE_predict_multiple        );
+	ADD_TIMER( XFLARE_predict_DTC             );
+	ADD_TIMER( XFLARE_compute_lkh_stable      );
+	ADD_TIMER( XFLARE_compute_lkh_grad_stable );
+	ADD_TIMER( XFLARE_update_Kuu              );
+	ADD_TIMER( XFLARE_update_Kuf              );
+	ADD_TIMER( XFLARE_add_training_structure  );
+	ADD_TIMER( XFLARE_stack_Kuu               );
+	ADD_TIMER( XFLARE_stack_Kuf               );
+	ADD_TIMER( XFLARE_add_specific_envs       );
+	ADD_TIMER( XFLARE_add_all_envs            );
+	ADD_TIMER( XFLARE_add_uncertain_envs      );
+	ADD_TIMER( XFLARE_add_random_envs         );
+	ADD_TIMER( XFLARE_add_mix_envs            );
+	ADD_TIMER( XFLARE_update_matrices_QR      );
+	ADD_TIMER( XFLARE_STRUCT_constructor      );
+	ADD_TIMER( XFLARE_CUR_K                   );
 
-	ADD_TIMER( FLARE_KERNEL_NDP_envs_envs      );
-	ADD_TIMER( FLARE_KERNEL_NDP_envs_struc     );
-	ADD_TIMER( FLARE_KERNEL_NDP_struc_struc    );
-	ADD_TIMER( FLARE_KERNEL_NDP_self_k_struc   );
+	ADD_TIMER( XFLARE_KERNEL_NDP_envs_envs      );
+	ADD_TIMER( XFLARE_KERNEL_NDP_envs_struc     );
+	ADD_TIMER( XFLARE_KERNEL_NDP_struc_struc    );
+	ADD_TIMER( XFLARE_KERNEL_NDP_self_k_struc   );
 
-	ADD_TIMER( FLARE_KERNEL_ICM_envs_envs      );
-	ADD_TIMER( FLARE_KERNEL_ICM_envs_struc     );
-	ADD_TIMER( FLARE_KERNEL_ICM_struc_struc    );
-	ADD_TIMER( FLARE_KERNEL_ICM_self_k_struc   );
+	ADD_TIMER( XFLARE_KERNEL_ICM_envs_envs      );
+	ADD_TIMER( XFLARE_KERNEL_ICM_envs_struc     );
+	ADD_TIMER( XFLARE_KERNEL_ICM_struc_struc    );
+	ADD_TIMER( XFLARE_KERNEL_ICM_self_k_struc   );
 
-	ADD_TIMER( FLARE_KERNEL_SE_envs_envs      );
-	ADD_TIMER( FLARE_KERNEL_SE_envs_struc     );
-	ADD_TIMER( FLARE_KERNEL_SE_struc_struc    );
-	ADD_TIMER( FLARE_KERNEL_SE_self_k_struc   );
+	ADD_TIMER( XFLARE_KERNEL_SE_envs_envs      );
+	ADD_TIMER( XFLARE_KERNEL_SE_envs_struc     );
+	ADD_TIMER( XFLARE_KERNEL_SE_struc_struc    );
+	ADD_TIMER( XFLARE_KERNEL_SE_self_k_struc   );
 
 	ADD_TIMER( LINALG_Mat_Mat_Mul );
 	ADD_TIMER( LINALG_Mat_Vec_Mul );
@@ -186,7 +181,7 @@ void PK_Timer_Init() {
 
 
 
-void PK_Timer_Report() {
+void CPKTimerEngine::Report() {
 
 	int z, ti;
 	PK_CONSOLE_COLOR col;
@@ -194,114 +189,114 @@ void PK_Timer_Report() {
 	bool nl;
 
 
-	ttot = g_oaPKTimerSlots[ PK_TIMER_ALL ]->m_fTime;
+	ttot = m_oaTimerSlots[ PK_TIMER_ALL ]->m_fTime;
 
-	pkprintf( PK_COL_WHITE, "\n\n>>>>>>>>> Timing Report >>>>>>>>>>>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>>>>>>>> Timing Report >>>>>>>>>>>>\n\n" );
 
-	if (g_oaPKTimerSlotStack.size() != 0) {
-		pkprintf_err( PK_COL_PINK, "Warning: Timer stack is not empty.\n" );
-		for (z=0;z<(int)g_oaPKTimerSlotStack.size();z++)
-			pkprintf( "    %d.) %s\n", z+1, g_oaPKTimerSlotStack[z]->m_sName.c_str() );
-		pkprintf( "\n\n" );
+	if (m_oaTimerSlotStack.size() != 0) {
+		m_IN.pkiprintf_err( PK_COL_PINK, "Warning: Timer stack is not empty.\n" );
+		for (z=0;z<(int)m_oaTimerSlotStack.size();z++)
+			m_IN.pkiprintf( "    %d.) %s\n", z+1, m_oaTimerSlotStack[z]->m_sName.c_str() );
+		m_IN.pkiprintf( "\n\n" );
 	}
 
 	#ifdef PK_TIMING_SELF_TIME
 		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
-		pkprintf( "  Name                               |    Count |    Total Time         |     Self Time         |     Self Min |     Self Max\n" );
-		pkprintf( " ------------------------------------|----------|-----------------------|-----------------------|--------------|---------------\n" );
+		m_IN.pkiprintf( "  Name                               |    Count |    Total Time         |     Self Time         |     Self Min |     Self Max\n" );
+		m_IN.pkiprintf( " ------------------------------------|----------|-----------------------|-----------------------|--------------|---------------\n" );
 	#else
 		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX
-		pkprintf( "  Name                               |    Count |    Total Time\n" );
-		pkprintf( " ------------------------------------|----------|------------------------\n" );
+		m_IN.pkiprintf( "  Name                               |    Count |    Total Time\n" );
+		m_IN.pkiprintf( " ------------------------------------|----------|------------------------\n" );
 	#endif
 
 	ti = 0;
 	nl = false;
 
-	for (z=0;z<(int)g_oaPKTimerSlots.size();z++) {
+	for (z=0;z<(int)m_oaTimerSlots.size();z++) {
 
-		if (g_oaPKTimerSlots[z] == NULL) {
+		if (m_oaTimerSlots[z] == NULL) {
 			nl = true;
 			continue;
 		}
 
-		if (g_oaPKTimerSlots[z]->m_iCounter == 0)
+		if (m_oaTimerSlots[z]->m_iCounter == 0)
 			continue;
 
 		// For readability: empty line after each new timer category
 		if (nl) {
 			nl = false;
-			pkprintf( "  %-35s|%9s |%14s  %5s ", "", "", "", "" );
+			m_IN.pkiprintf( "  %-35s|%9s |%14s  %5s ", "", "", "", "" );
 			#ifdef PK_TIMING_SELF_TIME
-				pkprintf( " |%14s  %5s  |%13s |%13s", "", "", "", "" );
+				m_IN.pkiprintf( " |%14s  %5s  |%13s |%13s", "", "", "", "" );
 			#endif
-			pkprintf( "\n" );
+			m_IN.pkiprintf( "\n" );
 		}
 
-		if (g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 >= 10.0)
+		if (m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 >= 10.0)
 			col = PK_COL_RED;
-		else if (g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 >= 1.0)
+		else if (m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 >= 1.0)
 			col = PK_COL_YELLOW;
 		else
 			col = PK_COL_NORMAL;
 
-		pkprintf( col, "  %-35s", g_oaPKTimerSlots[z]->m_sName.c_str() );
-		pkprintf( "|" );
-		pkprintf( col, "%9d", g_oaPKTimerSlots[z]->m_iCounter );
-		pkprintf( " |" );
+		m_IN.pkiprintf( col, "  %-35s", m_oaTimerSlots[z]->m_sName.c_str() );
+		m_IN.pkiprintf( "|" );
+		m_IN.pkiprintf( col, "%9d", m_oaTimerSlots[z]->m_iCounter );
+		m_IN.pkiprintf( " |" );
 		#ifdef PK_OPT_RS
-			pkprintf( "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fCPUTime/g_oaPKTimerSlots[z]->m_fTime );
+			m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fTime, m_oaTimerSlots[z]->m_fCPUTime/m_oaTimerSlots[z]->m_fTime );
 		#else
-			pkprintf( "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fTime, g_oaPKTimerSlots[z]->m_fTime/ttot*100.0 );
+			m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fTime, m_oaTimerSlots[z]->m_fTime/ttot*100.0 );
 		#endif
 
 		#ifdef PK_TIMING_SELF_TIME
-			pkprintf( " |" );
-			if ((g_oaPKTimerSlots[z]->m_fSelfTime < 0) || (g_oaPKTimerSlots[z]->m_fSelfTime > 1.0e6)) {
-				pkprintf( col, "%14.7f        ", -1.0 );
-				pkprintf( " |" );
-				pkprintf( col, "%13s", "" );
-				pkprintf( " |" );
-				pkprintf( col, "%13s", "" );
+			m_IN.pkiprintf( " |" );
+			if ((m_oaTimerSlots[z]->m_fSelfTime < 0) || (m_oaTimerSlots[z]->m_fSelfTime > 1.0e6)) {
+				m_IN.pkiprintf( col, "%14.7f        ", -1.0 );
+				m_IN.pkiprintf( " |" );
+				m_IN.pkiprintf( col, "%13s", "" );
+				m_IN.pkiprintf( " |" );
+				m_IN.pkiprintf( col, "%13s", "" );
 			} else {
 				#ifdef PK_OPT_RS
-					double c = g_oaPKTimerSlots[z]->m_fSelfCPUTime/g_oaPKTimerSlots[z]->m_fSelfTime;
+					double c = m_oaTimerSlots[z]->m_fSelfCPUTime/m_oaTimerSlots[z]->m_fSelfTime;
 					if (c > 10000000)
-						pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, c*0 );
+						m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, c*0 );
 					else
-						pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, c );
+						m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, c );
 				#else
-					pkprintf( col, "%14.7f =%5.1f%%", g_oaPKTimerSlots[z]->m_fSelfTime, g_oaPKTimerSlots[z]->m_fSelfTime/ttot*100.0 );
+					m_IN.pkprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 );
 				#endif
-				pkprintf( " |" );
-				if (g_oaPKTimerSlots[z]->m_iCounter > 1)
-					pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMin );
+				m_IN.pkiprintf( " |" );
+				if (m_oaTimerSlots[z]->m_iCounter > 1)
+					m_IN.pkiprintf( col, "%13.7f", m_oaTimerSlots[z]->m_fSelfMin );
 				else
-					pkprintf( col, "%13s", "" );
-				pkprintf( " |" );
-				if (g_oaPKTimerSlots[z]->m_iCounter > 1)
-					pkprintf( col, "%13.7f", g_oaPKTimerSlots[z]->m_fSelfMax );
+					m_IN.pkiprintf( col, "%13s", "" );
+				m_IN.pkiprintf( " |" );
+				if (m_oaTimerSlots[z]->m_iCounter > 1)
+					m_IN.pkiprintf( col, "%13.7f", m_oaTimerSlots[z]->m_fSelfMax );
 				else
-					pkprintf( col, "%13s", "" );
+					m_IN.pkiprintf( col, "%13s", "" );
 			}
 		#endif
 
-		pkprintf( "\n" );
+		m_IN.pkiprintf( "\n" );
 
 		ti++;
 	}
 
 	#ifdef PK_TIMING_SELF_TIME
 		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
-		pkprintf( " ------------------------------------|----------|-----------------------|-----------------------|--------------|---------------\n" );
-		pkprintf( "  Name                               |    Count |    Total Time         |     Self Time         |     Self Min |     Self Max\n" );
+		m_IN.pkiprintf( " ------------------------------------|----------|-----------------------|-----------------------|--------------|---------------\n" );
+		m_IN.pkiprintf( "  Name                               |    Count |    Total Time         |     Self Time         |     Self Min |     Self Max\n" );
 	#else
 		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX
-		pkprintf( " ------------------------------------|----------|------------------------\n" );
-		pkprintf( "  Name                               |    Count |    Total Time\n" );
+		m_IN.pkiprintf( " ------------------------------------|----------|------------------------\n" );
+		m_IN.pkiprintf( "  Name                               |    Count |    Total Time\n" );
 	#endif
 
-	pkprintf( PK_COL_WHITE, "\n<<<<<<<<< Timing Report <<<<<<<<<<<<\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<<<<< Timing Report <<<<<<<<<<<<\n\n" );
 }
 
 
@@ -338,7 +333,7 @@ void PK_Timer_Report() {
 
 
 
-void HRTimer_Init() {
+void CPKTimerEngine::HRTimer_Init() {
 
 	#ifdef _MSC_VER
 
@@ -369,7 +364,7 @@ void HRTimer_Init() {
 
 
 
-double HRTimer_QueryResolution() {
+double CPKTimerEngine::HRTimer_QueryResolution() {
 
 	#ifdef _MSC_VER
 
@@ -384,7 +379,7 @@ double HRTimer_QueryResolution() {
 
 
 
-double HRTimer_Get() {
+double CPKTimerEngine::HRTimer_Get() {
 
 	#ifdef _MSC_VER
 
