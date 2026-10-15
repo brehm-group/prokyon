@@ -1,13 +1,43 @@
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
 
 
 // This file always needs to be the first include file
 // for "contrib" compilation units (.cpp/.c)
-#define PK_COMPILATION_UNIT_FLARE
+#define PK_COMPILATION_UNIT_XFLARE
 #define PK_COMPILATION_LANG_CPP
 #include "../../core/pk_global.h"
 
 // Build this module?
-#ifdef PK_MODEL_FLARE
+#ifdef PK_MODEL_XFLARE
 
 
 #include "descriptor.h"
@@ -15,8 +45,10 @@
 #include "../radial.h"
 #include "../structure.h"
 #include "b2.h"
+
 #include <cmath>
 #include <iostream>
+
 
 
 
@@ -27,8 +59,9 @@
 
 
 
-Descriptor::Descriptor() {
+Descriptor::Descriptor( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ) {
 }
+
 
 
 
@@ -43,6 +76,7 @@ double max_cutoff( const CPKMatrixD & cutoffs ) {
 
 	return max;
 }
+
 
 
 
@@ -68,6 +102,7 @@ void validate_cutoff_matrix( const CPKMatrixD & cutoffs, int n_species, const ch
 
 
 
+
 void Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 	UNUSED(coeff_file); UNUSED(coeff_size);
@@ -78,42 +113,50 @@ void Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 
 
-DescriptorValues::DescriptorValues( Descriptor *desc ) :
-	#ifdef PK_FLARE_LOWMEM
-		single_bond_vals( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
-		single_bond_force_dervs( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
+
+DescriptorValues::DescriptorValues( CPKInstance & inst, Descriptor *desc ) : m_IN( inst ), m_pDescriptor( desc )
+	#ifdef PK_XFLARE_LOWMEM
+		, single_bond_vals( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
+		single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
 		// B3 stores complex single bond arrays
-		complex_single_bond_vals( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
-		complex_single_bond_force_dervs( (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
+		complex_single_bond_vals( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
+		complex_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs )
 	#endif
-	m_pDescriptor(desc) {
+	{
 }
 
 
 
-ClusterDescriptor::ClusterDescriptor() {
+
+ClusterDescriptor::ClusterDescriptor( CPKInstance & inst ) : m_IN( inst ) {
 }
 
 
 
-ClusterDescriptor::ClusterDescriptor( const DescriptorValues & structure ) {
+
+ClusterDescriptor::ClusterDescriptor( CPKInstance & inst, const DescriptorValues & structure ) : m_IN( inst ) {
 
 	add_all_clusters( structure );
 }
 
 
 
-ClusterDescriptor::ClusterDescriptor( const DescriptorValues & structure, const std::vector<std::vector<int> > & clusters ) {
+
+ClusterDescriptor::ClusterDescriptor( CPKInstance & inst, const DescriptorValues & structure,
+		const std::vector<std::vector<int> > & clusters ) : m_IN( inst ) {
 
 	add_clusters_by_type( structure, clusters );
 }
 
 
 
-ClusterDescriptor::ClusterDescriptor( const DescriptorValues & structure, const std::vector<int> & clusters ) {
+
+ClusterDescriptor::ClusterDescriptor( CPKInstance & inst, const DescriptorValues & structure,
+		const std::vector<int> & clusters ) : m_IN( inst ) {
 
 	add_clusters( structure, clusters );
 }
+
 
 
 
@@ -126,13 +169,14 @@ void ClusterDescriptor::initialize_cluster( int n_types, int n_descriptors ) {
 	this->n_descriptors = n_descriptors;
 
 	for (int s = 0; s < n_types; s++) {
-		descriptors.push_back( CPKMatrixD( (CPKMemLogID)PK_MEMLOG_MAT_CLDESC_descriptors ) );
-		descriptor_norms.push_back( CPKVectorD() );
-		cutoff_values.push_back( CPKVectorD() );
+		descriptors.push_back( CPKMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_CLDESC_descriptors ) );
+		descriptor_norms.push_back( CPKVectorD( m_IN ) );
+		cutoff_values.push_back( CPKVectorD( m_IN ) );
 		n_clusters_by_type.push_back( 0 );
 		cumulative_type_count.push_back( 0 );
 	}
 }
+
 
 
 
@@ -153,7 +197,7 @@ void ClusterDescriptor::add_clusters( const DescriptorValues & structure, const 
 				goto _found;
 			}
 		}
-		pkprintf_err( "\nClusterDescriptor::add_clusters(): Error: Type not found.\n\n" );
+		m_IN.pkiprintf_err( "\nClusterDescriptor::add_clusters(): Error: Type not found.\n\n" );
 		PKABORT;
 _found:
 		clusters_by_type[ type ].push_back( val );
@@ -162,6 +206,7 @@ _found:
 	// Add clusters.
 	add_clusters_by_type( structure, clusters_by_type );
 }
+
 
 
 
@@ -196,6 +241,7 @@ void ClusterDescriptor::add_clusters_by_type( const DescriptorValues & structure
 
 
 
+
 void ClusterDescriptor::add_all_clusters( const DescriptorValues & structure ) {
 
 	initialize_cluster( structure.n_types, structure.n_descriptors );
@@ -224,6 +270,7 @@ void ClusterDescriptor::add_all_clusters( const DescriptorValues & structure ) {
 			cumulative_type_count[ s ] = cumulative_type_count[ s - 1 ] + n_clusters_by_type[ s - 1 ];
 	}
 }
+
 
 
 

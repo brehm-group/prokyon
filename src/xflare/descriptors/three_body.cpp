@@ -1,22 +1,54 @@
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
 
 
 // This file always needs to be the first include file
 // for "contrib" compilation units (.cpp/.c)
-#define PK_COMPILATION_UNIT_FLARE
+#define PK_COMPILATION_UNIT_XFLARE
 #define PK_COMPILATION_LANG_CPP
 #include "../../core/pk_global.h"
 
 // Build this module?
-#ifdef PK_MODEL_FLARE
+#ifdef PK_MODEL_XFLARE
 
 
 #include "three_body.h"
 #include "../cutoffs.h"
+
 #include <iostream>
 
 
 
-ThreeBody::ThreeBody() {
+
+ThreeBody::ThreeBody( CPKInstance & inst ) : Descriptor( inst ) {
 
 	descriptor_name = "ThreeBody";
 	cutoff = 0;
@@ -24,9 +56,9 @@ ThreeBody::ThreeBody() {
 
 
 
-ThreeBody::ThreeBody( double cutoff, int n_species,
+ThreeBody::ThreeBody( CPKInstance & inst, double cutoff, int n_species,
 	const std::string & cutoff_name,
-	const std::vector<double> & cutoff_hyps ) {
+	const std::vector<double> & cutoff_hyps ) : Descriptor( inst ) {
 
 	descriptor_name = "ThreeBody";
 
@@ -43,7 +75,7 @@ ThreeBody::ThreeBody( double cutoff, int n_species,
 
 DescriptorValues ThreeBody::compute_struc( Structure & structure ) {
 
-	#ifdef PK_FLARE_LOWMEM
+	#ifdef PK_XFLARE_LOWMEM
 
 		UNUSED( structure );
 
@@ -273,7 +305,7 @@ DescriptorValues ThreeBody::compute_struc( Structure & structure ) {
 
 
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 
 CPKMatrixD ThreeBody::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species

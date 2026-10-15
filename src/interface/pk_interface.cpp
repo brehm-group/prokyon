@@ -1,0 +1,1690 @@
+/*########################################################################
+######       ______               _                                 ######
+######       | ___ \             | |                                ######
+######       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ######
+######       |  __/ | '__| / _ \ | |/ /| | | | / _ \ | '_ \         ######
+######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
+######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
+######                                   __/ |                      ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
+######                                                              ######
+######    https://prokyon-lib.org/                                  ######
+######                                                              ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
+######        2024 - 2026                                           ######
+######        Paderborn University, Germany                         ######
+######                                                              ######
+######    Free software under MIT license                           ######
+######                                                              ######
+########################################################################*/
+
+
+//>>>HEADER
+
+
+// This file must always be the first include
+#include "../pk_config.h"
+
+
+const char *GetRevisionInfo_pk_interface( unsigned int len ) {
+	static char buf[256];
+	GET_REVISION_INFO( buf, len );
+	return buf;
+}
+
+
+const char *GetSourceVersion_pk_interface() {
+	static char buf[256];
+	GET_SOURCE_VERSION( buf );
+	return buf;
+}
+
+
+
+
+
+#include "../core/pk_tools.h"
+#include "../core/pk_misc.h"
+#include "../core/pk_instance.h"
+#include "../core/pk_system.h"
+#include "../core/pk_model.h"
+
+
+#include <stdio.h>
+
+
+// The C Interface
+
+
+// Prints all interface function calls together with all sent/received data on screen
+#define PK_DEBUG_INTERFACE
+
+
+
+/*
+
+Here is my proposed protocol for communication between CP2k and Prokyon:
+
+(*) All interface functions return "int". They return 0 on success, or otherwise on error.
+    Actual "values" are never communicated via function return value, this is reserved
+    for error checking.
+
+(*) When CP2k detects the presence of an input section requiring Prokyon,
+    it should call "prokyon_initialize()" once (only once!) in the beginning.
+
+(*) At the very end, when CP2k is leaving, it should call "prokyon_finalize()"
+    once if "prokyon_initialize()" had been called before.
+
+(*) Directly after this, it should call "prokyon_create_instance()" to create a new instance
+    and store the returned instance id - it will be needed in every call from now on. After creating
+    the instance, it should call "prokyon_set_host_is_cp2k()" to let Prokyon know that it is CP2k.
+
+(*) At the very end, before calling "prokyon_finalize()", each created instance should be released
+    via calling "prokyon_destroy_instance()".
+
+(*) Before using Prokyon for the first time, CP2k should first communicate the
+    total atom count via calling "prokyon_set_atom_count()", and then the atom labels
+    via calling "prokyon_set_atom_labels()"
+
+(*) All interface functions which work on arrays (both directions: both sending and receiving)
+    take the array base pointer as first argument, and the entry count as
+    second argument. This is even the case when the expected entry count is already
+    known. It is a safeguard to avoid reading/writing from/to uninitialized memory.
+
+(*) After the atoms have been communicated, CP2k should tell Prokyon which directions
+    are periodic by calling "prokyon_set_periodicity()" with three integer arguments
+    (1=periodic, 0=non-periodic) for X, Y, and Z direction. In case of periodic systems,
+    a call to "prokyon_set_cell_vectors()" should follow. For now, we only implement
+    fully periodic systems, where we can send all nine cell vector components to this method.
+
+(*) In each time step, CP2k calls "prokyon_send_positions()" to tell Prokyon the current positions.
+
+(*) Then, CP2k calls "prokyon_receive_can_predict()" to query if Prokyon can reliably predict
+    this frame (1=yes, 0=no).
+
+(*) If no, CP2k does the QM calculation and sends the reference forces and energy to Prokyon
+    via calling "prokyon_send_ref_forces()" and "prokyon_send_ref_energy()".
+
+(*) If yes, CP2k calls "prokyon_predict()", and subsequently receives the predicted forces
+    and energy via calling "prokyon_receive_predicted_forces()" and "prokyon_receive_predicted_energy()".
+
+*/
+
+
+
+
+
+#define PK_INTERFACE_CHECK_INIT( fname )                                             \
+		if (gpk_iPKInitialized < 2) {                                                \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );     \
+			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );  \
+			return PK_ERR_INVALID_CALL;                                              \
+		}
+
+
+
+#define PK_INTERFACE_CHECK_INIT_EARLY( fname )                                       \
+		if (gpk_iPKInitialized < 1) {                                                \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );     \
+			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );  \
+			return PK_ERR_INVALID_CALL;                                              \
+		}
+
+
+
+#define PK_INTERFACE_CHECK_INSTANCE( fname, instid )                                                        \
+		if (gpk_iPKInitialized < 2) {                                                                       \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );                            \
+			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );                         \
+			return PK_ERR_INVALID_CALL;                                                                     \
+		}                                                                                                   \
+		if ((instance < 1) || (instance > (int)gpk_oaPKInstances.size())) {                                 \
+			pkprintf_err( "\n%s: Error: Invalid instance ID: %d.\n\n", fname, instid );                     \
+			return PK_ERR_INVALID_PARAMETER;                                                                \
+		}                                                                                                   \
+		if (gpk_oaPKInstances[ instance-1 ] == NULL) {                                                      \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is already released.\n\n", fname, instance );   \
+			return PK_ERR_INVALID_CALL;                                                                     \
+		}                                                                                                   \
+		if (!gpk_oaPKInstances[ instance-1 ]->IsInitialized()) {                                            \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is not initialized.\n\n", fname, instance );    \
+			return PK_ERR_INVALID_CALL;                                                                     \
+		}
+
+
+
+#define PK_INTERFACE_GET_INSTANCE( fname, instid, pi )                                                      \
+		if (gpk_iPKInitialized < 2) {                                                                       \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );                            \
+			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );                         \
+			return PK_ERR_INVALID_CALL;                                                                     \
+		}                                                                                                   \
+		if ((instance < 1) || (instance > (int)gpk_oaPKInstances.size())) {                                 \
+			pkprintf_err( "\n%s: Error: Invalid instance ID: %d.\n\n", fname, instid );                     \
+			return PK_ERR_INVALID_PARAMETER;                                                                \
+		}                                                                                                   \
+		if (gpk_oaPKInstances[ instance-1 ] == NULL) {                                                      \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is already released.\n\n", fname, instance );   \
+			return PK_ERR_INVALID_CALL;                                                                     \
+		}                                                                                                   \
+		if (!gpk_oaPKInstances[ instance-1 ]->IsInitialized()) {                                            \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is not initialized.\n\n", fname, instance );    \
+			return PK_ERR_INVALID_CALL;                                                                     \
+		}                                                                                                   \
+        pi = gpk_oaPKInstances[ instance-1 ];
+
+
+
+#define PK_INTERFACE_GET_INSTANCE_NOINIT( fname, instid, pi )                                               \
+		if (gpk_iPKInitialized < 1) {                                                                       \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );                            \
+			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );                         \
+			return PK_ERR_INVALID_CALL;                                                                     \
+		}                                                                                                   \
+		if ((instance < 1) || (instance > (int)gpk_oaPKInstances.size())) {                                 \
+			pkprintf_err( "\n%s: Error: Invalid instance ID: %d.\n\n", fname, instid );                     \
+			return PK_ERR_INVALID_PARAMETER;                                                                \
+		}                                                                                                   \
+		if (gpk_oaPKInstances[ instance-1 ] == NULL) {                                                      \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is already released.\n\n", fname, instance );   \
+			return PK_ERR_INVALID_CALL;                                                                     \
+		}                                                                                                   \
+        pi = gpk_oaPKInstances[ instance-1 ];
+
+
+
+
+
+extern "C" int prokyon_initialize() {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_initialize() >>>\n" );
+	#endif
+
+	// No Prokyon instance exists here yet.
+	// So no log file / output settings are available here.
+
+	if (gpk_iPKInitialized != 0) {
+		pkprintf_err( "\nprokyon_initialize(): Error: Prokyon is already initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	int ret = InitializeProkyon_Early();
+	
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_initialize() <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_finalize() {
+
+	PK_INTERFACE_CHECK_INIT( "prokyon_finalize()" );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_finalize() <<<\n" );
+	#endif
+
+	int ret = FinalizeProkyon();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_finalize <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_create_instance( int *pinstance ) {
+
+	PK_INTERFACE_CHECK_INIT( "prokyon_create_instance()" );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_create_instance() >>>\n" );
+	#endif
+
+	if (pinstance == NULL) {
+		pkprintf_err( "\nprokyon_create_instance(): Error: pinstance == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+	
+	int ret = CreateProkyonInstance( &pi );
+
+	*pinstance = pi->m_iInstanceID;
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "    Return value: %d\n", *pinstance );
+		pkprintf( "<<< prokyon_create_instance <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_initialize_instance( const int instance ) {
+
+	PK_INTERFACE_CHECK_INIT( "prokyon_initialize_instance()" );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_initialize_instance( %d ) <<<\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_initialize_instance()", instance, pi );
+
+	bool first = (gpk_oaPKInstances.size() == 1);
+
+	int ret = pi->InitializeInstance( first );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_initialize_instance <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_destroy_instance( const int instance ) {
+
+	PK_INTERFACE_CHECK_INIT( "prokyon_destroy_instance()" );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_destroy_instance( %d ) <<<\n", instance );
+	#endif
+
+	PK_INTERFACE_CHECK_INSTANCE( "prokyon_destroy_instance()", instance );
+
+	int ret = DestroyProkyonInstance( instance );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_destroy_instance <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_set_max_threads( const int instance, const int i ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_max_threads( %d, %d ) <<<\n", instance, i );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_max_threads()", instance, pi );
+
+	pi->SetMaxThreadCount( i );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_printlevel( const int instance, const int i ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_printlevel( %d, %d ) <<<\n", instance, i );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_printlevel()", instance, pi );
+
+	pi->SetPrintLevel( i );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_console_color( const int instance, const int i ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_console_color( %d, %d ) <<<\n", instance, i );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_console_color()", instance, pi );
+
+	pi->SetUseConsoleColor( (i != 0) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_basename( const int instance, const char *s ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_basename( %d, \"%s\" ) <<<\n", instance, s );
+	#endif
+
+	if (s == NULL) {
+		pkprintf_err( "\nprokyon_set_basename(): Error: s == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_basename()", instance, pi );
+
+	pi->SetBaseName( s );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_logfile_name( const int instance, const char *s ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_logfile_name( %d, \"%s\" ) <<<\n", instance, s );
+	#endif
+
+	if (s == NULL) {
+		pkprintf_err( "\nprokyon_set_logfile_name(): Error: s == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_logfile_name()", instance, pi );
+
+	pi->SetLogFileName( s );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_input_file_name( const int instance, const char *s ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_input_file_name( %d, \"%s\" ) <<<\n", instance, s );
+	#endif
+
+	if (s == NULL) {
+		pkprintf_err( "\nprokyon_set_input_file_name(): Error: s == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_input_file_name()", instance, pi );
+
+	pi->SetInputFileName( s );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_restart_file_name( const int instance, const char *s ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_restart_file_name( %d, \"%s\" ) <<<\n", instance, s );
+	#endif
+
+	if (s == NULL) {
+		pkprintf_err( "\nprokyon_set_restart_file_name(): Error: s == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_restart_file_name()", instance, pi );
+
+	pi->SetRestartFileName( s );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_restart( const int instance, const int i ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_restart( %d, %d ) <<<\n", instance, i );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_restart()", instance, pi );
+
+	pi->SetRestart( i );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_host_is_cp2k( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_host_is_cp2k( %d ) <<<\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_host_is_cp2k()", instance, pi );
+
+	pi->SetHostSoftware( PK_HOST_CP2K );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_atom_count( const int instance, const int count ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_atom_count( %d, %d ) >>>\n", instance, count );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_atom_count()", instance, pi );
+
+	CPKSystem *sys = pi->GetSystem();
+
+	sys->SetAtomCount( count );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_atom_count <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_atom_labels( const int instance, const int nlabels, const char **pplabels ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_atom_labels( %d, %d, %p ) >>>\n", instance, nlabels, pplabels );
+		for (int z=0;z<nlabels;z++)
+			pkprintf( "   %6d.) \"%s\"\n", z+1, pplabels[ z ] );
+	#endif
+
+	if (pplabels == NULL) {
+		pkprintf_err( "\nprokyon_set_atom_labels(): Error: pplabels == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_atom_labels()", instance, pi );
+
+	CPKSystem *sys = pi->GetSystem();
+
+	if (sys->GetAtomCount() == 0) {
+		pi->pkiprintf_err( "\nprokyon_set_atom_labels(): Error: Atom count needs to be set before.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (nlabels != sys->GetAtomCount()) {
+		pi->pkiprintf_err( "\nprokyon_set_atom_labels(): Error: Label count mismatch: %d != %d.\n\n",
+			nlabels, sys->GetAtomCount() );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	std::vector<std::string> tsa;
+
+	tsa.resize( sys->GetAtomCount() );
+
+	for (int z=0;z<sys->GetAtomCount();z++)
+		tsa[ z ] = pplabels[ z ];
+
+	sys->SetAtomLabels( tsa );
+	sys->BuildAtomTypes();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_atom_labels <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_periodicity( const int instance, const int px, const int py, const int pz ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_periodicity( %d, %d, %d, %d ) >>>\n", instance, px, py, pz );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_periodicity()", instance, pi );
+
+	int ret = pi->SetPeriodicity( px, py, pz );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_periodicity <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_next_snapshot( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_next_snapshot( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_next_snapshot()", instance, pi );
+
+	int ret = pi->NextSnapshot();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_next_snapshot <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, const double *pval ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_cell_vectors( %d, %d, %p ) >>>\n", instance, nval, pval );
+		for (int z=0;z<nval;z++)
+			pkprintf( "   %2d.)  %12.9f\n", z+1, pval[z] );
+	#endif
+
+	if (pval == NULL) {
+		pkprintf_err( "\nprokyon_set_cell_vectors(): Error: pval == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (nval != 9) {
+		pkprintf_err( "\nprokyon_set_cell_vectors(): Error: nval != 9.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_cell_vectors()", instance, pi );
+
+	int ret = pi->SetCellVectors(
+		CPKVector3( pval[0], pval[1], pval[2] ),
+		CPKVector3( pval[3], pval[4], pval[5] ),
+		CPKVector3( pval[6], pval[7], pval[8] )
+	);
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_cell_vectors <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_set_cell_ortho( const int instance, const double px, const double py, const double pz ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_cell_ortho( %d, %.16E, %.16E, %.16E ) >>>\n", instance, px, py, pz );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_cell_ortho()", instance, pi );
+
+	int ret = pi->SetCellOrtho( px, py, pz );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_cell_ortho <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_send_positions( const int instance, const int npos, const double *ppos ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_send_positions( %d, %d, %p ) >>>\n", instance, npos, ppos );
+		for (int z=0;z<npos/3;z++)
+			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, ppos[z*3], ppos[z*3+1], ppos[z*3+2] );
+	#endif
+
+	if (ppos == NULL) {
+		pkprintf_err( "\nprokyon_send_positions(): Error: ppos == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_send_positions()", instance, pi );
+
+	if (npos != pi->GetSystem()->GetAtomCount()*3) {
+		pi->pkiprintf_err( "\nprokyon_send_positions(): Error: Array size mismatch: %d != %d.\n\n",
+			npos, pi->GetSystem()->GetAtomCount()*3 );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	std::vector<CPKVector3> tv( npos/3 );
+
+	for (int z=0;z<npos/3;z++)
+		tv[ z ] = CPKVector3( ppos[ z*3 ], ppos[ z*3+1], ppos[ z*3+2 ] );
+
+	int ret = pi->SetPositions( tv );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_send_positions <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_frozen_atoms( %d, %d, %p ) >>>\n", instance, nidx, pidx );
+		for (int z=0;z<nidx;z++)
+			pkprintf( "   %6d.)  %6d\n", z+1, pidx[ z ] );
+	#endif
+
+	if (pidx == NULL) {
+		pkprintf_err( "\nprokyon_set_frozen_atoms(): Error: pidx == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_frozen_atoms()", instance, pi );
+
+	std::vector<int> tia( nidx );
+
+	for (int z=0;z<nidx;z++)
+		tia[ z ] = pidx[ z ];
+
+	int ret = pi->SetFrozenAtoms( tia );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_frozen_atoms <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_send_ref_energy( const int instance, const double ener ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_send_ref_energy( %d, %.12f ) <<<\n", instance, ener );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_send_ref_energy()", instance, pi );
+
+	int ret = pi->SetReferenceEnergy( ener );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_send_ref_energy <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_send_ref_forces( const int instance, const int nfrc, const double *pfrc ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_send_ref_forces( %d, %d, %p ) >>>\n", instance, nfrc, pfrc );
+		for (int z=0;z<nfrc/3;z++)
+			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, pfrc[z*3], pfrc[z*3+1], pfrc[z*3+2] );
+	#endif
+
+	if (pfrc == NULL) {
+		pkprintf_err( "\nprokyon_send_ref_forces(): Error: pfrc == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_send_ref_forces()", instance, pi );
+
+	if (nfrc != pi->GetSystem()->GetAtomCount()*3) {
+		pi->pkiprintf_err( "\nprokyon_send_ref_forces(): Error: Array size mismatch: %d != %d.\n\n",
+			nfrc, pi->GetSystem()->GetAtomCount()*3 );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	std::vector<CPKVector3> tv( nfrc/3 );
+
+	for (int z=0;z<nfrc/3;z++)
+		tv[ z ] = CPKVector3( pfrc[ z*3 ], pfrc[ z*3+1], pfrc[ z*3+2 ] );
+
+	int ret = pi->SetReferenceForces( tv );
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_send_ref_forces <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_receive_can_predict( const int instance, int *nres ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_receive_can_predict( %d ) >>>\n", instance );
+	#endif
+
+	if (nres == NULL) {
+		pkprintf_err( "\nprokyon_receive_can_predict(): Error: nres == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_receive_can_predict()", instance, pi );
+
+	int ti;
+
+	int ret = pi->ReceiveCanPredict( ti );
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	*nres = ti;
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "    Return value: %d\n", *nres );
+		pkprintf( "<<< prokyon_receive_can_predict <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_predict( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_predict( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_predict()", instance, pi );
+
+	int ret = pi->Predict();
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_predict <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_load_snapshot( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_load_snapshot( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_load_snapshot()", instance, pi );
+
+	int ret = pi->LoadSnapshot();
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_load_snapshot <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_train_on_snapshot( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_train_on_snapshot( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_train_on_snapshot()", instance, pi );
+
+	int ret = pi->TrainOnSnapshot();
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_train_on_snapshot <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_receive_predicted_forces( const int instance, const int nfrc, double *pfrc ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_receive_predicted_forces( %d, %d, %p ) >>>\n", instance, nfrc, pfrc );
+	#endif
+
+	if (pfrc == NULL) {
+		pkprintf_err( "\nprokyon_receive_predicted_forces(): Error: pfrc == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_receive_predicted_forces()", instance, pi );
+
+	if (nfrc != pi->GetSystem()->GetAtomCount()*3) {
+		pkprintf_err( "\nprokyon_receive_predicted_forces(): Error: Force buffer size mismatch: %d != %d.\n\n",
+			nfrc, pi->GetSystem()->GetAtomCount()*3 );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	std::vector<CPKVector3> tva;
+
+	int ret = pi->ReceivePredictedForces( tva );
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	for (int z=0;z<nfrc/3;z++) {
+		pfrc[ z*3   ] = tva[ z ][ 0 ];
+		pfrc[ z*3+1 ] = tva[ z ][ 1 ];
+		pfrc[ z*3+2 ] = tva[ z ][ 2 ];
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		for (int z=0;z<nfrc/3;z++)
+			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, pfrc[z*3], pfrc[z*3+1], pfrc[z*3+2] );
+		pkprintf( "<<< prokyon_receive_predicted_forces <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_receive_predicted_energy( const int instance, double *penergy ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_receive_predicted_energy( %d ) >>>\n", instance );
+	#endif
+
+	if (penergy == NULL) {
+		pkprintf_err( "\nprokyon_receive_predicted_energy(): Error: penergy == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_receive_predicted_energy()", instance, pi );
+
+	double tf;
+
+	int ret = pi->ReceivePredictedEnergy( tf );
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	*penergy = tf;
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "    Return value: %.12f\n", *penergy );
+		pkprintf( "<<< prokyon_receive_predicted_energy <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_model_select( const int instance, const char *model ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_select( %d, \"%s\" ) >>>\n", instance, model );
+	#endif
+
+	if (model == NULL) {
+		pkprintf_err( "\nprokyon_model_select(): Error: model == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_select()", instance, pi );
+
+	int ret = pi->SelectModel( model );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_select <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_inline( const int instance, const char *str ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_inline( %d, \"%s\" ) >>>\n", instance, str );
+	#endif
+
+	if (str == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_inline(): Error: str == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_inline()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Inline( str );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_inline <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter( const int instance, const char *parmname ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter( %d, \"%s\" ) >>>\n", instance, parmname );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter( parmname );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_int( const int instance, const char *parmname, const int parmval ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_int( %d, \"%s\", %d ) >>>\n", instance, parmname, parmval );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_int(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_int()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Int( parmname, parmval );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_int <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_real( const int instance, const char *parmname, const double parmval ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_real( %d, \"%s\", %.16E ) >>>\n", instance, parmname, parmval );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_real(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_real()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Real( parmname, parmval );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_real <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_string( const int instance, const char *parmname, const char *parmval ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_string( %d, \"%s\", \"%s\" ) >>>\n", instance, parmname, parmval );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_string(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (parmval == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_string(): Error: parmval == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_string()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_String( parmname, parmval );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_string <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_flag( const int instance, const char *parmname, const char *parmval ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_flag( %d, \"%s\", \"%s\" ) >>>\n", instance, parmname, parmval );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_flag(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (parmval == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_flag(): Error: parmval == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_flag()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Flag( parmname, parmval );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_flag <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_bool( const int instance, const char *parmname, const int parmval ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_bool( %d, \"%s\", %d ) >>>\n", instance, parmname, parmval );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_bool(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_bool()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Bool( parmname, (parmval != 0) );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_bool <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_intarray( const int instance, const char *parmname, const int nentries, const int *parray ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_intarray( %d, \"%s\", %d, %p ) >>>\n", instance, parmname, nentries, parray );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_intarray(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (parray == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_intarray(): Error: parray == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_intarray()", instance, pi );
+
+	std::vector<int> ta( nentries );
+
+	for (int z=0;z<nentries;z++)
+		ta[ z ] = parray[ z ];
+
+	int ret = pi->Model()->SetModelParameter_IntArray( parmname, ta );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_intarray <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_realarray( const int instance, const char *parmname, const int nentries, const double *parray ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_realarray( %d, \"%s\", %d, %p ) >>>\n", instance, parmname, nentries, parray );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_realarray(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (parray == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_realarray(): Error: parray == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_realarray()", instance, pi );
+
+	std::vector<double> ta( nentries );
+
+	for (int z=0;z<nentries;z++)
+		ta[ z ] = parray[ z ];
+
+	int ret = pi->Model()->SetModelParameter_RealArray( parmname, ta );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_realarray <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_block_begin( const int instance, const char *parmname ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_block_begin( %d, \"%s\" ) >>>\n", instance, parmname );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_begin(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_begin()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Block_Begin( parmname );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_block_begin <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_block_int( const int instance, const int value ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_block_int( %d, %d ) >>>\n", instance, value );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_int()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Block_Int( value );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_block_int <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_block_real( const int instance, const double value ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_block_real( %d, %.16E ) >>>\n", instance, value );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_real()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Block_Real( value );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_block_real <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_block_string( const int instance, const char *pvalue ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_block_string( %d, \"%s\" ) >>>\n", instance, pvalue );
+	#endif
+
+	if (pvalue == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_string(): Error: pvalue == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_string()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Block_String( pvalue );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_block_string <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_block_flag( const int instance, const char *pvalue ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_block_flag( %d, \"%s\" ) >>>\n", instance, pvalue );
+	#endif
+
+	if (pvalue == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_flag(): Error: pvalue == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_flag()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Block_Flag( pvalue );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_block_flag <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_block_bool( const int instance, const int value ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_block_bool( %d, %d ) >>>\n", instance, value );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_bool()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Block_Bool( value );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_block_bool <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_block_intarray( const int instance, const int nentries, const int *parray ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_block_intarray( %d, %d, %p ) >>>\n", instance, nentries, parray );
+	#endif
+
+	if (parray == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_intarray(): Error: pvalue == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (nentries < 1) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_intarray(): Error: nentries < 1 (%d).\n\n", nentries );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_intarray()", instance, pi );
+
+	std::vector<int> ta( nentries );
+
+	for (int z=0;z<nentries;z++)
+		ta[ z ] = parray[ z ];
+
+	int ret = pi->Model()->SetModelParameter_Block_IntArray( ta );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_block_intarray <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_block_realarray( const int instance, const int nentries, const double *parray ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_block_realarray( %d, %d, %p ) >>>\n", instance, nentries, parray );
+	#endif
+
+	if (parray == NULL) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_realarray(): Error: pvalue == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (nentries < 1) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_realarray(): Error: nentries < 1 (%d).\n\n", nentries );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_realarray()", instance, pi );
+
+	std::vector<double> ta( nentries );
+
+	for (int z=0;z<nentries;z++)
+		ta[ z ] = parray[ z ];
+
+	int ret = pi->Model()->SetModelParameter_Block_RealArray( ta );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_block_realarray <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_setparameter_block_end( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_setparameter_block_end( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_end()", instance, pi );
+
+	int ret = pi->Model()->SetModelParameter_Block_End();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_setparameter_block_end <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_initialize( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_initialize( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_initialize()", instance, pi );
+
+	int ret = pi->Model()->InitializeModel();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_initialize <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_querystatus_int( const int instance, const char *parmname, const int idx, int *parmval ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_querystatus_int( %d, \"%s\", %d, %p ) >>>\n", instance, parmname, idx, parmval );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_int(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (parmval == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_int(): Error: parmval == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_int()", instance, pi );
+
+	int ret = pi->Model()->QueryModelStatus_Int( parmname, idx, parmval );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_querystatus_int <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_querystatus_real( const int instance, const char *parmname, const int idx, double *parmval ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_querystatus_real( %d, \"%s\", %d, %p ) >>>\n", instance, parmname, idx, parmval );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_real(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (parmval == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_real(): Error: parmval == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_real()", instance, pi );
+
+	int ret = pi->Model()->QueryModelStatus_Real( parmname, idx, parmval );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_querystatus_real <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_model_querystatus_string( const int instance, const char *parmname, const int idx, int nbuflen, char *pbuf ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_querystatus_string( %d, \"%s\", %d, %d, %p ) >>>\n", instance, parmname, idx, nbuflen, pbuf );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (pbuf == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: parmval == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_string()", instance, pi );
+
+	std::string ts;
+
+	int ret = pi->Model()->QueryModelStatus_String( parmname, idx, &ts );
+
+	if ((int)ts.length()+1 >= nbuflen) {
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	strcpy( pbuf, ts.c_str() );
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_querystatus_string <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+

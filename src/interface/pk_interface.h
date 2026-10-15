@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -24,11 +24,84 @@
 //>>>HEADER
 
 
-#ifndef __PK_INTERFACE_H
-#define __PK_INTERFACE_H
+#ifndef INC__PK_INTERFACE_H
+#define INC__PK_INTERFACE_H
 
 
 
+extern "C" int prokyon_initialize();
+extern "C" int prokyon_finalize();
+
+extern "C" int prokyon_create_instance( int *pinstance );
+extern "C" int prokyon_destroy_instance( const int instance );
+
+extern "C" int prokyon_set_host_is_cp2k( const int instance );
+
+extern "C" int prokyon_set_max_threads( const int instance, const int i );
+extern "C" int prokyon_set_printlevel( const int instance, const int i );
+extern "C" int prokyon_set_console_color( const int instance, const int i );
+extern "C" int prokyon_set_basename( const int instance, const char *s );
+extern "C" int prokyon_set_logfile_name( const int instance, const char *s );
+extern "C" int prokyon_set_input_file_name( const int instance, const char *s );
+extern "C" int prokyon_set_restart_file_name( const int instance, const char *s );
+extern "C" int prokyon_set_restart( const int instance, const int i );
+
+extern "C" int prokyon_initialize_instance( const int instance );
+
+extern "C" int prokyon_set_atom_count( const int instance, const int count );
+extern "C" int prokyon_set_atom_labels( const int instance, const int nlabels, const char **pplabels );
+extern "C" int prokyon_set_periodicity( const int instance, const int px, const int py, const int pz );
+
+extern "C" int prokyon_next_snapshot( const int instance );
+extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, const double *pval );
+extern "C" int prokyon_set_cell_ortho( const int instance, const double px, const double py, const double pz );
+extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx );
+
+extern "C" int prokyon_send_positions( const int instance, const int npos, const double *ppos );
+extern "C" int prokyon_load_snapshot( const int instance );
+extern "C" int prokyon_send_ref_forces( const int instance, const int nfrc, const double *pfrc );
+extern "C" int prokyon_send_ref_energy( const int instance, const double ener );
+extern "C" int prokyon_train_on_snapshot( const int instance );
+
+extern "C" int prokyon_receive_can_predict( const int instance, int *nres );
+extern "C" int prokyon_predict( const int instance );
+
+extern "C" int prokyon_receive_predicted_forces( const int instance, const int nfrc, double *pfrc );
+extern "C" int prokyon_receive_predicted_energy( const int instance, double *penergy );
+
+
+extern "C" int prokyon_model_select( const int instance, const char *model );
+extern "C" int prokyon_model_initialize( const int instance );
+
+extern "C" int prokyon_model_setparameter_inline( const int instance, const char *str );
+
+extern "C" int prokyon_model_setparameter( const int instance, const char *parmname );
+extern "C" int prokyon_model_setparameter_int( const int instance, const char *parmname, const int parmval );
+extern "C" int prokyon_model_setparameter_real( const int instance, const char *parmname, const double parmval );
+extern "C" int prokyon_model_setparameter_string( const int instance, const char *parmname, const char *parmval );
+extern "C" int prokyon_model_setparameter_flag( const int instance, const char *parmname, const char *parmval );
+extern "C" int prokyon_model_setparameter_bool( const int instance, const char *parmname, const int parmval );
+extern "C" int prokyon_model_setparameter_intarray( const int instance, const char *parmname, const int nentries, const int *parray );
+extern "C" int prokyon_model_setparameter_realarray( const int instance, const char *parmname, const int nentries, const double *parray );
+
+extern "C" int prokyon_model_setparameter_block_begin( const int instance, const char *parmname );
+extern "C" int prokyon_model_setparameter_block_int( const int instance, const int value );
+extern "C" int prokyon_model_setparameter_block_real( const int instance, const double value );
+extern "C" int prokyon_model_setparameter_block_string( const int instance, const char *pvalue );
+extern "C" int prokyon_model_setparameter_block_flag( const int instance, const char *pvalue );
+extern "C" int prokyon_model_setparameter_block_bool( const int instance, const int value );
+extern "C" int prokyon_model_setparameter_block_intarray( const int instance, const int nentries, const int *parray );
+extern "C" int prokyon_model_setparameter_block_realarray( const int instance, const int nentries, const double *parray );
+extern "C" int prokyon_model_setparameter_block_end( const int instance );
+
+
+extern "C" int prokyon_model_querystatus_int( const int instance, const char *parmname, const int idx, int *parmval );
+extern "C" int prokyon_model_querystatus_real( const int instance, const char *parmname, const int idx, double *parmval );
+extern "C" int prokyon_model_querystatus_string( const int instance, const char *parmname, const int idx, int nbuflen, char *buf );
+
+// These functions need to be implemented on the host side, they are merely declared here...
+extern "C" int prokyon_hostprint( const int instance, const char *s );
+extern "C" int prokyon_hostprint_noprefix( const int instance, const char *s );
 
 
 #endif

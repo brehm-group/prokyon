@@ -1,21 +1,55 @@
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
 
 
 // This file always needs to be the first include file
 // for "contrib" compilation units (.cpp/.c)
-#define PK_COMPILATION_UNIT_FLARE
+#define PK_COMPILATION_UNIT_XFLARE
 #define PK_COMPILATION_LANG_CPP
 #include "../core/pk_global.h"
 
 // Build this module?
-#ifdef PK_MODEL_FLARE
+#ifdef PK_MODEL_XFLARE
 
 
 #include "y_grad.h"
-#include <cmath>
-#include <complex>
 
 #include "../core/pk_timing.h"
 #include "../core/pk_math.h"
+#include "../core/pk_instance.h"
+
+#include <cmath>
+#include <complex>
+
+
 
 
 static const double two_pi = 2.0 * Pi;
@@ -40,11 +74,12 @@ static const std::complex<double> cc2 = std::complex<double>( 0, -1.0 );
 
 
 void get_Y(
+		CPKInstance & inst,
 		std::vector<double> & Y, std::vector<double> & Yx, std::vector<double> & Yy, std::vector<double> & Yz,
 		const double x, const double y, const double z, const int l
 	) {
 
-	PK_TIMER_START_3( FLARE_get_Y );
+	PK_TIMER_START_3B( inst, XFLARE_get_Y );
 
 	unsigned int counter = 0;
 
@@ -58,7 +93,7 @@ void get_Y(
 	}
 
 	if (l == 0) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -103,7 +138,7 @@ void get_Y(
 	}
 
 	if (l == 1) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -141,7 +176,7 @@ void get_Y(
 	}
 
 	if (l == 2) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -191,7 +226,7 @@ void get_Y(
 	}
 
 	if (l == 3) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -278,7 +313,7 @@ void get_Y(
 	}
 
 	if (l == 4) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -352,7 +387,7 @@ void get_Y(
 	}
 
 	if (l == 5) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -438,7 +473,7 @@ void get_Y(
 	}
 
 	if (l == 6) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -536,7 +571,7 @@ void get_Y(
 	}
 
 	if (l == 7) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -646,7 +681,7 @@ void get_Y(
 	}
 
 	if (l == 8) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -768,7 +803,7 @@ void get_Y(
 	}
 
 	if (l == 9) {
-		PK_TIMER_STOP_3( FLARE_get_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -901,18 +936,19 @@ void get_Y(
 		counter++;
 	}
 
-	PK_TIMER_STOP_3( FLARE_get_Y );
+	PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
 }
 
 
 
 
 void get_complex_Y(
+		CPKInstance & inst,
 		CPKVectorC & Y, CPKVectorC & Yx, CPKVectorC & Yy, CPKVectorC & Yz,
 		const double x, const double y, const double z, const int l
 	) {
 
-	PK_TIMER_START_3( FLARE_get_complex_Y );
+	PK_TIMER_START_3B( inst, XFLARE_get_complex_Y );
 
 	unsigned int counter = 0;
 
@@ -936,10 +972,10 @@ void get_complex_Y(
 	const std::complex<double> xmiy3 = xmiy2 * xmiy;
 	const std::complex<double> xpiy3 = xpiy2 * xpiy;
 
-	Y  = CPKVectorC::Zero( (l + 1) * (l + 1) );
-	Yx = CPKVectorC::Zero( (l + 1) * (l + 1) );
-	Yy = CPKVectorC::Zero( (l + 1) * (l + 1) );
-	Yz = CPKVectorC::Zero( (l + 1) * (l + 1) );
+	Y  = CPKVectorC::Zero( inst, (l + 1) * (l + 1) );
+	Yx = CPKVectorC::Zero( inst, (l + 1) * (l + 1) );
+	Yy = CPKVectorC::Zero( inst, (l + 1) * (l + 1) );
+	Yz = CPKVectorC::Zero( inst, (l + 1) * (l + 1) );
 
 	Y(  counter ) = 1.0 / (2.0 * sqrt(Pi));
 	Yx( counter ) = 0;
@@ -948,7 +984,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 0) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 
@@ -969,7 +1005,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 1) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 
@@ -1000,7 +1036,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 2) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 
@@ -1041,7 +1077,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 3) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 
@@ -1092,7 +1128,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 4) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 	
@@ -1153,7 +1189,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 5) {
-		PK_TIMER_STOP_3( FLARE_get_complex_Y );
+		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 	
@@ -1223,7 +1259,7 @@ void get_complex_Y(
 	Yz( counter ) = (-3.0 * sqrt(3003 / Pi) * pow(x + cc1 * y, 6) * z) / (32.0 * r8);
 	counter++;
 
-	PK_TIMER_STOP_3( FLARE_get_complex_Y );
+	PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
 }
 
 

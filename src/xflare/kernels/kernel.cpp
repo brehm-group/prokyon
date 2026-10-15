@@ -1,34 +1,67 @@
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
 
 
 // This file always needs to be the first include file
 // for "contrib" compilation units (.cpp/.c)
-#define PK_COMPILATION_UNIT_FLARE
+#define PK_COMPILATION_UNIT_XFLARE
 #define PK_COMPILATION_LANG_CPP
 #include "../../core/pk_global.h"
 
 // Build this module?
-#ifdef PK_MODEL_FLARE
+#ifdef PK_MODEL_XFLARE
 
 
 #include "kernel.h"
 #include "../cutoffs.h"
-#include <cmath>
-#include <iostream>
 #include "normalized_dot_product.h"
 //#include "norm_dot_icm.h"
 //#include "squared_exponential.h"
 //#include "dot_product.h"
+
 #include "../../core/pk_linalg.h"
 #include "../../core/pk_tools.h"
 
+#include <cmath>
+#include <iostream>
 
 
-Kernel::Kernel() {
+
+
+Kernel::Kernel( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ) {
 }
 
 
 
-Kernel::Kernel( std::vector<double> kernel_hyperparameters ) {
+Kernel::Kernel( CPKInstance & inst, std::vector<double> kernel_hyperparameters ) : m_IN( inst ), m_LA( inst.m_LA ) {
 
 	this->kernel_hyperparameters = kernel_hyperparameters;
 }
@@ -81,7 +114,7 @@ std::vector<CPKMatrixD> Kernel::Kuf_grad(
 	// Initialize gradient matrices.
 	std::vector<CPKMatrixD> Kuf_grad;
 	for (int i = 0; i < n_hyps + 1; i++)
-		Kuf_grad.push_back( CPKMatrixD::Zero( n_sparse, n_labels ) );
+		Kuf_grad.push_back( CPKMatrixD::Zero( m_IN, n_sparse, n_labels ) );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < (int)strucs.size(); i++) {

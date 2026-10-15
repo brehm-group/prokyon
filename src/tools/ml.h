@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -24,13 +24,14 @@
 //>>>HEADER
 
 
-#ifndef __ML_H
-#define __ML_H
+#ifndef INC__ML_H
+#define INC__ML_H
 
 
 #include "../core/pk_tools.h"
 #include "../core/pk_math.h"
 #include "../core/pk_linalg.h"
+#include "../core/pk_instance.h"
 
 #include <cstdio>
 
@@ -54,38 +55,38 @@ bool SkipXYZ( FILE *f );
 
 
 
-#define FLARE_KERNEL_NORMALIZED_DOT_PRODUCT     1
-#define FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM 2
-#define FLARE_KERNEL_SQUARED_EXPONENTIAL        3
+#define XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT     1
+#define XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM 2
+#define XFLARE_KERNEL_SQUARED_EXPONENTIAL        3
 
 
 
-#define FLARE_DESCRIPTOR_B1 1
-#define FLARE_DESCRIPTOR_B2 2
-#define FLARE_DESCRIPTOR_B2_SIMPLE 3
-#define FLARE_DESCRIPTOR_B2_NORM 4
-#define FLARE_DESCRIPTOR_B3 5
-#define FLARE_DESCRIPTOR_TWOBODY 6
-#define FLARE_DESCRIPTOR_THREEBODY 7
-#define FLARE_DESCRIPTOR_THREEBODY_WIDE 8
-#define FLARE_DESCRIPTOR_FOURBODY 9
+#define XFLARE_DESCRIPTOR_B1 1
+#define XFLARE_DESCRIPTOR_B2 2
+#define XFLARE_DESCRIPTOR_B2_SIMPLE 3
+#define XFLARE_DESCRIPTOR_B2_NORM 4
+#define XFLARE_DESCRIPTOR_B3 5
+#define XFLARE_DESCRIPTOR_TWOBODY 6
+#define XFLARE_DESCRIPTOR_THREEBODY 7
+#define XFLARE_DESCRIPTOR_THREEBODY_WIDE 8
+#define XFLARE_DESCRIPTOR_FOURBODY 9
 
 
 
 // How the per-type-pair cutoff matrix is built from the values given on the
 // command line. Element (i, j) of the matrix is the cutoff for a central atom
 // of species i and a neighbor of species j.
-#define FLARE_CUTOFF_MODE_UNIFORM           1  // One value for every pair.
-#define FLARE_CUTOFF_MODE_PER_PAIR          2  // Symmetric; n*(n+1)/2 values, upper triangle incl. diagonal.
-#define FLARE_CUTOFF_MODE_PER_CENTRAL_TYPE  3  // n values c_i, matrix(i, j) = c_i (every column identical).
-#define FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE 4  // n values c_j, matrix(i, j) = c_j (every row identical).
+#define XFLARE_CUTOFF_MODE_UNIFORM           1  // One value for every pair.
+#define XFLARE_CUTOFF_MODE_PER_PAIR          2  // Symmetric; n*(n+1)/2 values, upper triangle incl. diagonal.
+#define XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE  3  // n values c_i, matrix(i, j) = c_i (every column identical).
+#define XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE 4  // n values c_j, matrix(i, j) = c_j (every row identical).
 
 
 
 class CSnapshot {
 public:
 
-	CSnapshot( CSystem *sys ) : m_pSystem(sys), m_pStructure(NULL), m_fDFTEnergy(0),
+	CSnapshot( CPKInstance & inst, CSystem *sys ) : m_IN( inst ), m_pSystem(sys), m_pStructure(NULL), m_fDFTEnergy(0),
 		m_fMLEnergy(0), m_bHaveEnergy(false), m_iID(0) {
 	}
 
@@ -106,6 +107,8 @@ public:
 
 	int GetDescriptorCount( int kernel );
 
+
+	CPKInstance & m_IN;
 
 	CSystem *m_pSystem;
 	/* Structure* */ void *m_pStructure;
@@ -141,7 +144,7 @@ public:
 class CSystem {
 public:
 
-	CSystem() : m_bPeriodic(false), m_iNOA(0), m_iNSpecies(0), m_fDFTEnergyOffset(0) {
+	CSystem( CPKInstance & inst ) : m_IN( inst ), m_bPeriodic(false), m_iNOA(0), m_iNSpecies(0), m_fDFTEnergyOffset(0) {
 	}
 
 	~CSystem();
@@ -158,6 +161,8 @@ public:
 
 	CPKVector3 WrapVector( CPKVector3 v ) const;
 
+
+	CPKInstance & m_IN;
 
 	std::vector<CSnapshot*> m_oaSnapshots;
 
@@ -185,7 +190,7 @@ public:
 class CMLModel {
 public:
 
-	CMLModel( CSystem *sys ) : m_pSGPModel(NULL), m_pSystem(sys), m_fMaxCutoff(0), m_fUnitFactor(1.0), m_bEnergy(false),
+	CMLModel( CPKInstance & inst, CSystem *sys ) : m_IN( inst ), m_pSGPModel(NULL), m_pSystem(sys), m_fMaxCutoff(0), m_fUnitFactor(1.0), m_bEnergy(false),
 		m_bNewQR(false), m_bCUR(true), m_bCURSeqScores(true), m_iCURMethod(1), m_iAvgEnvPerType(2000), m_iMinEnvPerType(500) {
 	}
 
@@ -292,6 +297,8 @@ public:
 	void Optimize_Hyperparameters_CG( int nsteps, double thresh, double trust_radius,
 		const std::vector<double> *lower_bounds=NULL, const std::vector<double> *upper_bounds=NULL );
 
+
+	CPKInstance & m_IN;
 
 	SparseGP *m_pSGPModel;
 	CSystem *m_pSystem;

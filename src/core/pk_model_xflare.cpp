@@ -1,0 +1,2695 @@
+/*########################################################################
+######       ______               _                                 ######
+######       | ___ \             | |                                ######
+######       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ######
+######       |  __/ | '__| / _ \ | |/ /| | | | / _ \ | '_ \         ######
+######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
+######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
+######                                   __/ |                      ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
+######                                                              ######
+######    https://prokyon-lib.org/                                  ######
+######                                                              ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
+######        2024 - 2026                                           ######
+######        Paderborn University, Germany                         ######
+######                                                              ######
+######    Free software under MIT license                           ######
+######                                                              ######
+########################################################################*/
+
+
+//>>>HEADER
+
+
+// This file must always be the first include
+#include "../pk_config.h"
+
+#include "pk_model.h"
+#include "pk_tools.h"
+
+
+
+#ifdef PK_MODEL_XFLARE
+
+
+
+const char *GetRevisionInfo_pk_model_xflare( unsigned int len ) {
+	static char buf[256];
+	GET_REVISION_INFO( buf, len );
+	return buf;
+}
+
+
+const char *GetSourceVersion_pk_model_xflare() {
+	static char buf[256];
+	GET_SOURCE_VERSION( buf );
+	return buf;
+}
+
+
+
+#include "pk_model_xflare.h"
+
+#include "pk_tools.h"
+
+
+#include "../xflare/descriptors/b1.h"
+#include "../xflare/descriptors/b2.h"
+#include "../xflare/descriptors/b2_simple.h"
+#include "../xflare/descriptors/b2_norm.h"
+#include "../xflare/descriptors/b3.h"
+#include "../xflare/descriptors/two_body.h"
+#include "../xflare/descriptors/three_body.h"
+#include "../xflare/descriptors/three_body_wide.h"
+#include "../xflare/descriptors/four_body.h"
+#include "../xflare/kernels/normalized_dot_product.h"
+#include "../xflare/kernels/norm_dot_icm.h"
+#include "../xflare/kernels/squared_exponential.h"
+#include "../xflare/sparse_gp.h"
+
+
+
+
+#define XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT       1
+#define XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM   2
+#define XFLARE_KERNEL_SQUARED_EXPONENTIAL          3
+
+
+
+#define XFLARE_DESCRIPTOR_B1               1
+#define XFLARE_DESCRIPTOR_B2               2
+#define XFLARE_DESCRIPTOR_B2_SIMPLE        3
+#define XFLARE_DESCRIPTOR_B2_NORM          4
+#define XFLARE_DESCRIPTOR_B3               5
+#define XFLARE_DESCRIPTOR_TWOBODY          6
+#define XFLARE_DESCRIPTOR_THREEBODY        7
+#define XFLARE_DESCRIPTOR_THREEBODY_WIDE   8
+#define XFLARE_DESCRIPTOR_FOURBODY         9
+
+
+
+// How the per-type-pair cutoff matrix is built from the values given on the
+// command line. Element (i, j) of the matrix is the cutoff for a central atom
+// of species i and a neighbor of species j.
+#define XFLARE_CUTOFF_MODE_UNIFORM             1  // One value for every pair.
+#define XFLARE_CUTOFF_MODE_PER_PAIR            2  // Symmetric; n*(n+1)/2 values, upper triangle incl. diagonal.
+#define XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE    3  // n values c_i, matrix(i, j) = c_i (every column identical).
+#define XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE   4  // n values c_j, matrix(i, j) = c_j (every row identical).
+
+
+
+
+/** True for the B-family descriptors, which carry a radial basis, an L_max, a
+* per-descriptor uncertainty threshold, and a per-type-pair cutoff matrix. The
+* n-body descriptors carry only a single scalar cutoff.
+*/
+static bool IsBFamilyDescriptor( int id ) {
+	return (id == XFLARE_DESCRIPTOR_B1) || (id == XFLARE_DESCRIPTOR_B2) ||
+		(id == XFLARE_DESCRIPTOR_B2_SIMPLE) || (id == XFLARE_DESCRIPTOR_B2_NORM) ||
+		(id == XFLARE_DESCRIPTOR_B3);
+}
+
+
+
+
+/** Name of a cutoff mode, for printing and error messages. */
+static const char* CutoffModeName( int mode ) {
+	switch( mode ) {
+		case XFLARE_CUTOFF_MODE_UNIFORM:           return "uniform";
+		case XFLARE_CUTOFF_MODE_PER_PAIR:          return "per-pair";
+		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:  return "per-central-type";
+		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE: return "per-neighbor-type";
+	}
+	return "unknown";
+}
+
+
+
+
+
+class CPKModel_XFlare_Implementation {
+public:
+
+	CPKModel_XFlare_Implementation() : m_pSGPModel( NULL ) {
+	}
+
+	std::vector<Descriptor*> m_oaDescriptors;
+	std::vector<Kernel*> m_oaKernels;
+	SparseGP *m_pSGPModel;
+};
+
+
+
+
+/******************************************************************************************************
+****    Initialization and Release    *****************************************************************
+******************************************************************************************************/
+
+
+
+
+CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ), m_fUnitFactor( 0.01 ), m_fMaxCutoff( 0.0 ),
+		m_fDefaultKernelSigma( 2.0 ), m_iDefaultKernelPower( 2 ), m_fDefaultCutoff( 3.7 ), m_iDefault_NBas_Rad( 12 ),
+		m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.01 ), m_fThresh_Env( 0.002 ), m_i_n_high_err( 0 ),
+		m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
+		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_bPredictEnergy( true ), m_pImpl( NULL ) {
+
+	// PIMPL idiom
+	m_pImpl = new CPKModel_XFlare_Implementation();
+
+	// Default noise
+
+	SetNoise(
+		0.5 * GetAtomCount(), // Energy noise (in kJ/mol, so about 5 meV/atom)
+		0.5,                  // Force noise (in kJ/mol/A, so about 5 meV/A)
+		0.059                 // Stress noise (in kJ/A^3, so about 0.1 GPa)
+	);
+}
+
+
+
+
+CPKModel_XFlare::~CPKModel_XFlare() {
+
+	int i;
+
+	for (i=0;i<(int)m_pImpl->m_oaKernels.size();i++)
+		delete m_pImpl->m_oaKernels[ i ];
+	m_pImpl->m_oaKernels.clear();
+
+	for (i=0;i<(int)m_pImpl->m_oaDescriptors.size();i++)
+		delete m_pImpl->m_oaDescriptors[ i ];
+	m_pImpl->m_oaDescriptors.clear();
+
+	if (m_pImpl->m_pSGPModel != NULL) {
+		delete m_pImpl->m_pSGPModel;
+		m_pImpl->m_pSGPModel = NULL;
+	}
+
+	for (i=0;i<(int)m_oaTrainingStructures.size();i++)
+		delete m_oaTrainingStructures[ i ];
+	m_oaTrainingStructures.clear();
+
+	if (m_pImpl != NULL) {
+		delete m_pImpl;
+		m_pImpl = NULL;
+	}
+}
+
+
+
+
+int CPKModel_XFlare::InitializeModel() {
+
+	int z, ret;
+
+	if ((ret = InitializeModel_Before()) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error before model initialization.\n\n" );
+		return ret;
+	}
+
+	m_sModelName = "XFlare";
+
+
+
+	//////////////// This code is from pktool.cpp
+
+	if ((m_oaKernelList.size() != 0) || (m_oaDescriptorList.size() != 0)) {
+
+		if (m_oaKernelList.size() != m_oaDescriptorList.size()) {
+			pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Number of kernel entries (" PK_PF_ST ") and descriptor entries (" PK_PF_ST ") does not match.\n\n",
+				m_oaKernelList.size(), m_oaDescriptorList.size() );
+			return -1;
+		}
+
+		for (z=0;z<(int)m_oaKernelList.size();z++) {
+
+			const std::vector<double> & kernel_hyps = m_oaKernelList[ z ].second;
+
+			// The ICM kernel couples clusters of different central species. Cutoff modes 2
+			// and 3 make the cutoff depend on the central species, so those clusters end up
+			// on different radial basis and the coupling would compare unlike quantities.
+			if ((m_oaKernelList[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) &&
+				(m_oaCutoffModeList[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM) &&
+				(m_oaCutoffModeList[ z ].first != XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE)) {
+				pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Kernel %d of " PK_PF_ST ": The \"ndp_icm\" kernel only supports cutoff modes 1 (uniform) "
+					"and 4 (per_neighbor_type), but mode %d (%s) was given.\n\n",
+					z+1, m_oaKernelList.size(), m_oaCutoffModeList[ z ].first, CutoffModeName( m_oaCutoffModeList[ z ].first ) );
+				return -1;
+			}
+
+			if (m_oaKernelList[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
+				AddKernel( XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
+			else if (m_oaKernelList[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM)
+				AddKernel( XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM, kernel_hyps[ 0 ], kernel_hyps[ 1 ],
+					std::vector<double>( kernel_hyps.begin() + 2, kernel_hyps.end() ) );
+			else if (m_oaKernelList[ z ].first == XFLARE_KERNEL_SQUARED_EXPONENTIAL)
+				AddKernel( XFLARE_KERNEL_SQUARED_EXPONENTIAL, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
+			else {
+				return -1;
+			}
+
+			// A non-uniform cutoff mode resolves into a matrix here, where the
+			// species (and hence the expected number of values) are known.
+			const bool matrix_cutoffs = (m_oaCutoffModeList[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM);
+			CPKMatrixD desc_cutoffs( m_IN );
+
+			if (!matrix_cutoffs && (m_oaCutoffModeList[ z ].second.size() != 1)) {
+				pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Descriptor %d of " PK_PF_ST ": Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
+					z+1, m_oaDescriptorList.size(), m_oaCutoffModeList[ z ].second.size() );
+				return -1;
+			}
+
+			if (matrix_cutoffs) {
+				std::string err;
+				if (BuildCutoffMatrix( m_oaCutoffModeList[ z ].first, m_oaCutoffModeList[ z ].second, desc_cutoffs, err ) != PK_SUCCESS) {
+					pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Descriptor %d of " PK_PF_ST ": %s\n\n", z+1, m_oaDescriptorList.size(), err.c_str() );
+					return -1;
+				}
+				pkprintf( "  Descriptor %d of " PK_PF_ST ", cutoff mode \"%s\":\n", z+1, m_oaDescriptorList.size(),
+					CutoffModeName( m_oaCutoffModeList[ z ].first ) );
+				PrintCutoffMatrix( desc_cutoffs );
+			}
+
+			if (m_oaDescriptorList[ z ].first == XFLARE_DESCRIPTOR_B1) {
+				if (matrix_cutoffs)
+					AddDescriptor_B1( desc_cutoffs, (int)m_oaDescriptorList[ z ].second[ 1 ] );
+				else
+					AddDescriptor_B1( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[ z ].second[ 1 ] );
+			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_B2) {
+				if (matrix_cutoffs)
+					AddDescriptor_B2( desc_cutoffs, (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
+				else
+					AddDescriptor_B2( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
+			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_B2_SIMPLE) {
+				if (matrix_cutoffs)
+					AddDescriptor_B2_Simple( desc_cutoffs, (int)m_oaDescriptorList[z].second[ 1 ], (int)m_oaDescriptorList[ z ].second[2] );
+				else
+					AddDescriptor_B2_Simple( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[z].second[ 1 ], (int)m_oaDescriptorList[ z ].second[2] );
+			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_B2_NORM) {
+				if (matrix_cutoffs)
+					AddDescriptor_B2_Norm( desc_cutoffs, (int)m_oaDescriptorList[z].second[ 1 ], (int)m_oaDescriptorList[ z ].second[2] );
+				else
+					AddDescriptor_B2_Norm( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[z].second[ 1 ], (int)m_oaDescriptorList[ z ].second[2] );
+			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_B3) {
+				if (matrix_cutoffs)
+					AddDescriptor_B3( desc_cutoffs, (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
+				else
+					AddDescriptor_B3( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
+			}
+			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_TWOBODY)
+				AddDescriptor_TwoBody( m_oaDescriptorList[ z ].second[ 0 ] );
+			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_THREEBODY)
+				AddDescriptor_ThreeBody( m_oaDescriptorList[ z ].second[ 0 ] );
+			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_THREEBODY_WIDE)
+				AddDescriptor_ThreeBody_Wide( m_oaDescriptorList[ z ].second[ 0 ] );
+			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_FOURBODY)
+				AddDescriptor_FourBody( m_oaDescriptorList[ z ].second[ 0 ] );
+			else
+				PKABORT;
+		}
+
+		pkprintf( "Added " PK_PF_ST " kernel(s) as specified in the command line.\n\n\n", m_oaKernelList.size() );
+		
+	} else { // Not specified: Use defaults
+
+		AddKernel( XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT, m_fDefaultKernelSigma, m_iDefaultKernelPower );
+
+/*		if ((custom_cutoff.length() != 0) || (custom_radial.length() != 0)) {
+			// A custom radial basis brings its own hyperparameters, which the
+			// cutoff matrix would have to stay consistent with.
+			if (cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) {
+				pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"-cutoff_mode %s\" cannot be combined with \"-custom_cutoff\" or \"-custom_radial\".\n\n",
+					CutoffModeName( cutoff_mode ) );
+				return -1;
+			}
+			AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
+		} else if (cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) {
+			CPKMatrixD desc_cutoffs;
+			std::string err;
+			if (BuildCutoffMatrix( cutoff_mode, cutoff_list, desc_cutoffs, err ) != PK_SUCCESS) {
+				pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: %s\n\n", err.c_str() );
+				return -1;
+			}
+			pkprintf( "Cutoff mode \"%s\":\n", CutoffModeName( cutoff_mode ) );
+			PrintCutoffMatrix( desc_cutoffs );
+			AddDescriptor_B2( desc_cutoffs, nbas_rad, nbas_ang );
+		} else if (cutoff_list.size() > 1) {
+			pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
+				cutoff_list.size() );
+			return -1;
+		} else*/
+			AddDescriptor_B2( m_fDefaultCutoff, m_iDefault_NBas_Rad, m_iDefault_LMax );
+
+		pkprintf( "Added one kernel (default NDP/B2).\n\n\n" );
+	}
+
+
+	// Per-descriptor uncertainty thresholds (one per kernel)
+	if (m_oaDescriptorList.size() != 0) {
+		for (z=0;z<(int)m_oaDescriptorList.size();z++) {
+			if (IsBFamilyDescriptor( m_oaDescriptorList[ z ].first ))
+				m_faThres_OTF.push_back( m_oaDescriptorList[ z ].second[ 3 ] );
+			else
+				m_faThres_OTF.push_back( m_fThresh_Env );
+		}
+	} else
+		m_faThres_OTF.push_back( m_fThresh_Env );
+
+
+
+	///////  This is the code from CMLModel::Initialize()
+
+	if (m_pImpl->m_oaDescriptors.size() != m_oaKernelList.size()) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Number of descriptors (" PK_PF_ST ") does not match number of kernels (" PK_PF_ST ").\n\n",
+			m_pImpl->m_oaDescriptors.size(), m_oaKernelList.size() );
+		PKABORT;
+	}
+
+	for (z=0;z<(int)m_oaKernelList.size();z++) {
+
+		switch( m_oaKernelList[z].first ) {
+
+			case XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT:
+				m_pImpl->m_oaKernels.push_back( new NormalizedDotProduct( m_IN, m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
+				break;
+
+			case XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM: {
+
+				const int n_types = GetSystem()->m_iNSpecies;
+				const int n_off   = n_types * ( n_types - 1 ) / 2;
+				const int n_given = (int)m_oaKernelList[z].second.size() - 2;
+
+				if ((n_given != 0) && (n_given != n_off)) {
+					m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: The ICM kernel needs %d off-diagonal coefficient(s) for %d species, but %d were given.\n\n",
+						n_off, n_types, n_given );
+					PKABORT;
+				}
+
+				// Symmetric, unit diagonal; the identity when no coefficients were supplied.
+				CPKMatrixD icm_coeffs = CPKMatrixD::Identity( m_IN, n_types, n_types );
+
+				int counter = 0;
+				for (int a = 0; a < n_types; a++) {
+					for (int b = a + 1; b < n_types; b++) {
+						if (n_given != 0) {
+							icm_coeffs( a, b ) = m_oaKernelList[z].second[ 2 + counter ];
+							icm_coeffs( b, a ) = m_oaKernelList[z].second[ 2 + counter ];
+						}
+						counter++;
+					}
+				}
+
+				m_pImpl->m_oaKernels.push_back( new NormalizedDotProduct_ICM( m_IN, m_oaKernelList[z].second[0], m_oaKernelList[z].second[1], icm_coeffs ) );
+				break;
+			}
+
+			case XFLARE_KERNEL_SQUARED_EXPONENTIAL:
+				m_pImpl->m_oaKernels.push_back( new SquaredExponential( m_IN, m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
+				break;
+
+			default:
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown kernel type: %d.\n\n",
+					m_oaKernelList[z].first );
+				PKABORT;
+		}
+	}
+
+	m_pImpl->m_pSGPModel = new SparseGP(
+		m_IN,
+		m_pImpl->m_oaKernels,
+		//m_fNoiseEnergy * m_fUnitFactor,
+		//m_fNoiseForce * m_fUnitFactor,
+		//m_fNoiseStress * m_fUnitFactor
+		m_fNoiseEnergy,
+		m_fNoiseForce,
+		m_fNoiseStress
+	);
+
+	m_pImpl->m_pSGPModel->CUR_seq_scores = m_bCURSeqScores;
+	m_pImpl->m_pSGPModel->CUR_method = m_iCURMethod;
+	m_pImpl->m_pSGPModel->CUR_buffer_threshold = m_iCURBuffer;
+	m_pImpl->m_pSGPModel->avg_env_per_type = m_iAvgEnvPerType;
+	m_pImpl->m_pSGPModel->min_env_per_type = m_iMinEnvPerType;
+	m_pImpl->m_pSGPModel->counts_per_type = GetSystem()->m_iaTypeCount;
+
+	m_pImpl->m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
+
+	m_bArchiveStarted = false; // structures.xyz is started on the first write
+	m_bRestartStarted = false; // prokyon.restart is started on the first write
+
+
+	//////////////////////////////////
+
+
+	if ((ret = InitializeModel_After()) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error after model initialization.\n\n" );
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::ReleaseModel() {
+
+	int ret;
+
+	if (!m_bModelInitialized)
+		return PK_SUCCESS;
+
+	if ((ret = ReleaseModel_Before()) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error before model release.\n\n" );
+		return ret;
+	}
+
+	// ...
+
+	if ((ret = ReleaseModel_After()) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error after model release.\n\n" );
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+/******************************************************************************************************
+****    Miscellaneous    ******************************************************************************
+******************************************************************************************************/
+
+
+
+
+CPKSnapshot_XFlare* CPKModel_XFlare::CreateSnapshot() {
+
+	CPKSnapshot_XFlare *ps = new CPKSnapshot_XFlare( m_SYS );
+	//m_SYS.m_oaSnapshots.push_back( ps );
+	return ps;
+}
+
+
+
+
+/******************************************************************************************************
+****    Set Model Parameters    ***********************************************************************
+******************************************************************************************************/
+
+
+
+
+int CPKModel_XFlare::SetModelParameter_Process() {
+
+	return PK_SUCCESS;
+}
+
+
+
+
+/******************************************************************************************************
+****    Querying Model Statistics    ******************************************************************
+******************************************************************************************************/
+
+
+
+
+int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int *presult ) {
+
+	if (strcmp_nocase( s, "Bla" ) == 0) {
+
+		if (presult != NULL)
+			*presult = 0;
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_Int(): Error: Status integer \"%s\" is unknown.\n\n", s );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::QueryModelStatus_Real( const char *s, int idx, double *presult ) {
+
+	if (strcmp_nocase( s, "Bla" ) == 0) {
+
+		if (presult != NULL)
+			*presult = 0.0;
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_Real(): Error: Status real \"%s\" is unknown.\n\n", s );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::QueryModelStatus_String( const char *s, int idx, std::string *presult ) {
+
+	if (strcmp_nocase( s, "Bla" ) == 0) {
+
+		if (presult != NULL)
+			*presult = "";
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_String(): Error: Status string \"%s\" is unknown.\n\n", s );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
+
+	m_pCurrentSnapshot = s;
+
+	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
+
+	Structure *str;
+
+	if (GetSystem()->IsPeriodic())
+		str = new Structure(
+			m_IN,
+			pfs->m_mCell,
+			GetSystem()->m_iaType,
+			pfs->m_vaPositions,
+			m_fMaxCutoff,
+			m_pImpl->m_oaDescriptors
+		);
+	else
+		str = new Structure(
+			m_IN,
+			GetSystem()->m_iaType,
+			pfs->m_vaPositions,
+			m_fMaxCutoff,
+			m_pImpl->m_oaDescriptors
+		);
+
+	pfs->m_pStructure = (void*)str;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
+
+	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
+
+	if (!pfs->m_bSnapshotLoaded) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	int ret = Predict();
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	// ...
+
+	i = 0;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::Predict() {
+
+	const bool mean = true;
+	const bool local = true;
+	const bool sor = true;
+	const bool dtc = true;
+
+	const bool energy = false;
+
+	int z, z2;
+
+	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
+
+	if (!pfs->m_bSnapshotLoaded) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (pfs->m_bSnapshotPredicted)
+		return PK_SUCCESS;
+
+	Structure *str = (Structure*)pfs->m_pStructure;
+
+	m_pImpl->m_pSGPModel->predict_multiple( *str, mean, local, sor );
+
+	if (mean) {
+
+		pfs->m_vaPredictedForces.resize( GetSystem()->m_iAtomCount );
+
+		if (energy)
+			pfs->m_fPredictedEnergy = str->mean_efs( 0 ) / m_fUnitFactor;
+
+		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
+			pfs->m_vaPredictedForces[ z ][ 0 ] = str->mean_efs( z*3+1 ) / m_fUnitFactor;
+			pfs->m_vaPredictedForces[ z ][ 1 ] = str->mean_efs( z*3+2 ) / m_fUnitFactor;
+			pfs->m_vaPredictedForces[ z ][ 2 ] = str->mean_efs( z*3+3 ) / m_fUnitFactor;
+		}
+	}
+
+
+	if (local) {
+
+		pfs->m_faLoc.resize( GetSystem()->m_iAtomCount );
+		pfs->m_faaLoc.resize( str->local_uncertainties.size() );
+		for (z=0;z<(int)str->local_uncertainties.size();z++)
+			pfs->m_faaLoc[ z ].resize( GetSystem()->m_iAtomCount );
+
+		// These seem to exist only once per atom (not per Cartesian direction), and it starts at index 0 (no total energy)...
+
+		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
+			pfs->m_faLoc[ z ] = 0;
+			for (z2=0;z2<(int)str->local_uncertainties.size();z2++)
+				pfs->m_faaLoc[ z2 ][ z ] = 0;
+		}
+
+		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
+			for (z2=0;z2<(int)str->local_uncertainties.size();z2++) {
+				if (str->local_uncertainties[ z2 ]( z ) > pfs->m_faLoc[ z ])
+					pfs->m_faLoc[ z ] = str->local_uncertainties[ z2 ]( z );
+				if (str->local_uncertainties[ z2 ]( z ) > pfs->m_faaLoc[ z2 ][ z ])
+					pfs->m_faaLoc[ z2 ][ z ] = str->local_uncertainties[ z2 ]( z );
+			}
+		}
+	}
+
+
+	if (sor) { // SOR = "Subset of Regressors"
+
+		pfs->m_faSOR.resize( GetSystem()->m_iAtomCount );
+
+		for (z=0;z<GetSystem()->m_iAtomCount;z++)
+			pfs->m_faSOR[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) ) / m_fUnitFactor;
+	}
+
+
+	if (dtc) { // DTC = "Deterministic Training Conditional"
+
+		pfs->m_faDTC.resize( GetSystem()->m_iAtomCount );
+
+		m_pImpl->m_pSGPModel->predict_DTC( *str );
+
+		for (z=0;z<GetSystem()->m_iAtomCount;z++)
+			pfs->m_faDTC[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) ) / m_fUnitFactor;
+	}
+
+	pfs->m_bSnapshotPredicted = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::TrainOnSnapshot() {
+
+	int ret;
+
+	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
+
+	if (!pfs->m_bSnapshotLoaded) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: No snapshot loaded.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_oaTrainingStructures.size() != 0)
+		ret = AddTrainingStructure( pfs, 0, m_faThres_OTF, m_i_n_high_err, m_f_err_thresh );
+	else
+		ret = AddTrainingStructure( pfs, 0, { 0.0 } );
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Could not add training structure (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	ret = UpdateModel();
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Could not update model (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int nenvs, const std::vector<double> & threshold, const int n_high_err, const double err_threshold ) {
+
+	int ret, z;
+
+	Structure *str = (Structure*)pfs->m_pStructure;
+
+	m_oaTrainingStructures.push_back( pfs );
+
+	// Store every reference frame as added, before any later CUR can drop it from the active model/restart
+	ret = WriteStructureToArchive( pfs );
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not write structure to archive (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	m_pImpl->m_pSGPModel->add_training_structure( *str );
+
+
+	ret = AddEnvironments( pfs, str, nenvs, threshold, n_high_err, err_threshold );
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not add environments (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+
+	pfs->m_iaEnvsAdded.assign( m_pImpl->m_pSGPModel->m_iaEnvsAdded.begin(), m_pImpl->m_pSGPModel->m_iaEnvsAdded.end() );
+
+	// Mark all atoms which are part of some cluster
+
+	if (str->m_iaaaClusters.size() > 0) {
+		for (z=0; z<(int)str->m_iaaaClusters[0].size(); z++) {
+			if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2) 
+				continue;
+			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) { // cluster atoms
+				//pkprintf( " %d", z2 );
+				if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
+					pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
+			}
+		}
+	}
+
+	#ifdef PK_STORE_CLUSTERS
+		// Export clusters to Pseudo-XYZ file
+		if ((str->m_iaaaClusters.size() > 0) && (m_pImpl->m_pSGPModel->new_restart == false)) {
+			ret = ExportClusters( pfs, "clusters.xyz" );
+			if (ret != PK_SUCCESS) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not export clusters (%s).\n\n",
+					PK_GetErrorIDString( ret ) );
+				return ret;
+			}
+		}
+	#endif
+
+
+	ret = UpdateRestartFile( pfs, str );
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not update restart file (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void *str, const int nenvs, const std::vector<double> & threshold, const int n_high_err, const double err_threshold ) {
+
+	// Build the per-kernel uncertainty thresholds. A single value is replicated across
+	// all kernels, otherwise a per-kernel vector populated from descriptor-specific inputs
+	std::vector<double> thresholds;
+
+	if (threshold.size() == 1)
+		thresholds.assign( m_pImpl->m_pSGPModel->n_kernels, threshold[ 0 ] );
+	else
+		thresholds = threshold;
+
+	// Highest threshold over all kernels
+	double max_threshold = 0.0;
+
+	for (std::size_t i = 0; i < thresholds.size(); i++)
+		if (thresholds[ i ] > max_threshold)
+			max_threshold = thresholds[ i ];
+
+	// Add uncertain envs
+	if ((nenvs != 0) || (max_threshold >= 1.0e-12)) {
+
+		std::vector<int> n_added( m_pImpl->m_pSGPModel->n_kernels, nenvs );
+
+		// Also add N highest-error envs
+		if (n_high_err > 0) {
+
+			std::vector<int> high_err_atoms;
+			pfs->GetHighErrorAtomIndices( high_err_atoms, err_threshold );
+
+			if ((int)high_err_atoms.size() > n_high_err)
+				high_err_atoms.resize( n_high_err );
+
+			m_pImpl->m_pSGPModel->add_mix_environments( *(Structure*)str, n_added, thresholds, high_err_atoms, m_bCUR );
+
+		} else
+			m_pImpl->m_pSGPModel->add_uncertain_environments( *(Structure*)str, n_added, thresholds, m_bCUR );
+
+	} else {
+
+		// Add only high-error envs using err_threshold (triggered by a `thresh_env` < 1.0e-12)
+		if (n_high_err > 0) {
+
+			std::vector<int> high_err_atoms;
+			pfs->GetHighErrorAtomIndices( high_err_atoms, err_threshold );
+
+			m_pImpl->m_pSGPModel->add_specific_environments( *(Structure*)str, high_err_atoms, m_bCUR );
+
+		} else // Add all envs
+			m_pImpl->m_pSGPModel->add_all_environments( *(Structure*)str, m_bCUR );
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/void *str ) {
+
+	// WARNING if not PK_STORE_CLUSTERS then the first bit of m_iaEnvsAdded is potentially left in a dirty state
+
+	if (m_pImpl->m_pSGPModel->new_restart == true) {
+
+		// Mirror any frames removed by cur_Kuu/remove_reference_strucs:
+		// erase the same training structures here (descending, pre-removal indices)
+		// so m_oaTrainingStructures stays parallel to the SparseGP arrays before the
+		// recompute loop below and WriteNewRestart
+		for (int r = (int)m_pImpl->m_pSGPModel->removed_frames.size() - 1; r >= 0; r--)
+			m_oaTrainingStructures.erase( m_oaTrainingStructures.begin() + m_pImpl->m_pSGPModel->removed_frames[ r ] );
+
+		m_pImpl->m_pSGPModel->removed_frames.clear();
+
+		// recompute m_iaEnvsAdded for all training structures
+		for (int ikernel = 0; ikernel < (int)m_pImpl->m_pSGPModel->sparse_indices.size(); ikernel++) {
+
+			// last structure already taken care of while cleaning after CUR
+			for (int istr =0; istr < (int)m_pImpl->m_pSGPModel->sparse_indices[ikernel].size()-1; istr++) { 
+
+				// clear the bit
+				for (int ienv=0; ienv < GetSystem()->GetAtomCount() ; ienv++)
+					m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ienv ] = bit_set_to( m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ienv ], ikernel+1, 0 );
+
+				if (m_pImpl->m_pSGPModel->sparse_indices[ ikernel ][ istr ].size() == 0)
+					continue;
+
+				for (int ienv=0; ienv < GetSystem()->GetAtomCount(); ienv++) {
+
+					for (int index=0; index < (int)m_pImpl->m_pSGPModel->sparse_indices[ ikernel ][ istr ].size(); index++ ) {
+						if (ienv == m_pImpl->m_pSGPModel->sparse_indices[ ikernel ][ istr ].at( index )) {
+							m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ienv ] = bit_set_to( m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ienv ], ikernel+1, 1 );
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		// recompute first bit in m_iaEnvsAdded
+		for (int istr=0; istr < (int)m_pImpl->m_pSGPModel->sparse_indices[ 0 ].size()-1; istr++) {
+			if ((m_pImpl->m_pSGPModel->sparse_indices[ 0 ][ istr ].size() > 0) && (((Structure*)str)->m_iaaaClusters.size() > 0)) {
+				for (int ienv=0; ienv<(int)((Structure*)str)->m_iaaaClusters[ 0 ].size(); ienv++) {
+					if (m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ((Structure*)str)->m_iaaaClusters[ 0 ][ ienv ][ 0 ] ] < 2) {
+						//std::cout << "structure " << istr << " skipping " << ienv << std::endl;
+						continue;
+					}
+					for (int z2=0;z2<(int)((Structure*)str)->m_iaaaClusters[ 0 ][ ienv ].size();z2++)
+						if (m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ((Structure*)str)->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] == 0)
+							m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ((Structure*)str)->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] = 1;
+				}
+			}
+
+			#ifdef PK_STORE_CLUSTERS
+				// Export clusters to Pseudo-XYZ file
+				if (((Structure*)str)->m_iaaaClusters.size() > 0) {
+					if (istr == 0)
+						ExportClusters( m_oaTrainingStructures[ istr ], "clusters.xyz", true );
+					else
+						ExportClusters( m_oaTrainingStructures[ istr ], "clusters.xyz", false );
+				}
+			#endif
+		}
+
+		// write last frame clusters
+		#ifdef PK_STORE_CLUSTERS
+			if (((Structure*)str)->m_iaaaClusters.size() > 0 )
+				ExportClusters( m_oaTrainingStructures.back(), "clusters.xyz", false );
+		#endif
+
+		WriteNewRestart();
+
+	} else
+		WriteStructureToRestart( pfs );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::WriteNewRestart() {
+
+	//std::cout << "Writing new restart!" << std::endl;
+	for (std::size_t istr = 0; istr < m_oaTrainingStructures.size(); istr++) {
+		if (istr == 0)
+			WriteStructureToRestart( m_oaTrainingStructures[ istr ], true );
+		else
+			WriteStructureToRestart( m_oaTrainingStructures[ istr ], false );
+	}
+
+	m_pImpl->m_pSGPModel->new_restart = false;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_restart ) {
+
+	PK_TIMER_START_1( XFLARE_ML_ExportClusters );
+
+	FILE *a;
+	int z, z0, ti, ti2;
+	const Structure *str;
+
+
+	// Export clusters to Pseudo-XYZ file
+
+	str = (Structure*)snap->m_pStructure;
+
+	if (str == NULL) {
+		return -1;
+	}
+
+	if (new_restart) {
+		if ((a = fopen( s, "rb" )) != NULL) {
+			FILE *backup = fopen( "clusters-bkup-1.restart", "wb" );
+			char ch;
+			while ((ch = fgetc(a)) != EOF)
+				fputc( ch, backup );
+			fclose( a );
+			fclose( backup );
+		}
+		a = fopen( s, "wb" );
+		if (a == NULL) {
+			pkprintf_err( "Unable to create restart file!\n" );
+			fclose( a );
+			PKABORT;
+		}
+	} else {
+		a = fopen( s, "a+b" );
+		if (a == NULL) {
+			pkprintf_err( "Unable to write to restart file!\n" );
+			fclose( a );
+			PKABORT;
+		}
+	}
+
+	for (z0=0;z0<(int)str->m_iaaaClusters.size();z0++) {
+
+		ti = 0;
+		for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++)
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] > 1)
+				ti++;
+
+		ti2 = 0;
+		for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++) {
+
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] < 2)
+				continue;
+
+			fprintf( a, "%d\n", (int)str->m_iaaaClusters[ z0 ][ z ].size() );
+
+			fprintf( a, "# Frame %d, Kernel %d / " PK_PF_ST ", Cluster %d / %d, Central atom %s, ID %d, Forces in CP2k units\n",
+				snap->m_iID+1,
+				z0+1, str->m_iaaaClusters.size(),
+				ti2+1, ti,
+				GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ].c_str(),
+				str->m_iaaaClusters[ z0 ][ z ][ 0 ]+1
+			);
+
+			for (int z2=0;z2<(int)str->m_iaaaClusters[ z0 ][ z ].size();z2++) {
+				const CPKVector3 tv = snap->WrapVector(
+					snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ] -
+					snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] );
+				fprintf( a, "%2s  %13.9f  %13.9f  %13.9f  %12.9f  %12.9f  %12.9f\n",
+					GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ].c_str(),
+					tv[ 0 ], tv[ 1 ], tv[ 2 ],
+					snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 0 ],
+					snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 1 ],
+					snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 2 ]
+				);
+			}
+
+			ti2++;
+		}
+	}
+
+	fclose( a );
+
+	PK_TIMER_STOP_1( XFLARE_ML_ExportClusters );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::UpdateModel() {
+
+	if (m_bNewQR)
+		m_pImpl->m_pSGPModel->update_matrices_QR_Cholesky( false /* silent */ );
+	else
+		m_pImpl->m_pSGPModel->update_matrices_QR( false /* silent */ );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+/**
+ * @brief Append one reference frame to the `structures.xyz` archive.
+ *
+ * Unlike `prokyon.restart` (which is kept consistent with the active model and
+ * loses frames pruned by CUR), this archive keeps every training structure ever
+ * added, for future use. It is plain XYZ with no `m_iaEnvsAdded` bitmask column.
+ * Called at add-time, before any later pruning can drop the frame.
+ */
+int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
+
+	PK_TIMER_START_1( XFLARE_ML_WriteRestartData );
+
+	FILE *a;
+	int z;
+
+	// On the first write of a _fresh_ run, back up any existing structures.xyz and
+	// start a clean one. So this does not append to a file from a previous run.
+	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
+	if (!m_bArchiveStarted) {
+		if ((a = fopen( "structures.xyz", "rb" )) != NULL) {
+			FILE *backup = fopen( "structures-bkup-1.xyz", "wb" );
+			char ch;
+			while ((ch = fgetc(a)) != EOF)
+				fputc( ch, backup );
+			fclose( a );
+			fclose( backup );
+		}
+		a = fopen( "structures.xyz", "wb" );
+		if (a == NULL) {
+			pkprintf_err( "Unable to create structures archive file!\n" );
+			PKABORT;
+		}
+		m_bArchiveStarted = true;
+	} else {
+		a = fopen( "structures.xyz", "a+b" );
+		if (a == NULL) {
+			pkprintf_err( "Unable to write to structures archive file!\n" );
+			PKABORT;
+		}
+	}
+
+	fprintf( a, "%d\n", GetSystem()->GetAtomCount() );
+	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
+			 snap->m_mCell[0], snap->m_mCell[1], snap->m_mCell[2],
+			 snap->m_mCell[3], snap->m_mCell[4], snap->m_mCell[5],
+			 snap->m_mCell[6], snap->m_mCell[7], snap->m_mCell[8]
+	);
+	if (GetSystem()->IsPeriodic())
+		fprintf( a, " pbc=\"T T T\"" );
+	else
+		fprintf( a, " pbc=\"F F F\"" );
+	fprintf( a, " Properties=species:S:1:pos:R:3:forces:R:3" );
+	if (snap->m_iID != -1)
+		fprintf( a, " frame_index=%d", snap->m_iID+1 );
+	if (snap->m_bRefEnergySet)
+		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy_Original );
+	fprintf( a, "\n" );
+
+	for (z=0;z<GetSystem()->GetAtomCount();z++)
+		fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f\n",
+				 GetSystem()->m_saLabels[ z ].c_str(),
+				 snap->m_vaPositions[ z ][ 0 ], snap->m_vaPositions[ z ][ 1 ], snap->m_vaPositions[ z ][ 2 ],
+				 snap->m_vaReferenceForces[ z ][ 0 ], snap->m_vaReferenceForces[ z ][ 1 ], snap->m_vaReferenceForces[ z ][ 2 ]
+		);
+
+	fclose( a );
+
+	PK_TIMER_STOP_1( XFLARE_ML_WriteRestartData );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, const bool new_restart ) {
+
+	// #ifdef PK_OPT_RS
+	// 	return;
+	// #endif
+
+	PK_TIMER_START_1( XFLARE_ML_WriteRestartData );
+
+	FILE *a;
+	int z;
+
+	// On the first write of a _fresh_ run, back up any existing prokyon.restart and
+	// start a clean one. So this does not append to a file from a previous run.
+	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
+	if (new_restart || !m_bRestartStarted) {
+
+		if ((a = fopen( "prokyon.restart", "rb" )) != NULL) {
+			FILE *backup = fopen( "prokyon-bkup-1.restart", "wb" );
+			char ch;
+			while ((ch = fgetc(a)) != EOF)
+				fputc( ch, backup );
+			fclose( a );
+			fclose( backup );
+		}
+		a = fopen( "prokyon.restart", "wb" );
+		if (a == NULL) {
+			pkprintf_err( "Unable to create restart file!\n" );
+			PKABORT;
+		}
+	} else {
+		a = fopen( "prokyon.restart", "a+b" );
+		if (a == NULL) {
+			pkprintf_err( "Unable to write to restart file!\n" );
+			PKABORT;
+		}
+	}
+
+	m_bRestartStarted = true;
+
+
+
+	fprintf( a, "%d\n", GetSystem()->GetAtomCount() );
+	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
+			 snap->m_mCell[0], snap->m_mCell[1], snap->m_mCell[2],
+			 snap->m_mCell[3], snap->m_mCell[4], snap->m_mCell[5],
+			 snap->m_mCell[6], snap->m_mCell[7], snap->m_mCell[8]
+	);
+	if (GetSystem()->IsPeriodic())
+		fprintf( a, " pbc=\"T T T\"" );
+	else
+		fprintf( a, " pbc=\"F F F\"" );
+	fprintf( a, " Properties=species:S:1:pos:R:3:forces:R:3:pk_type:I:1" );
+	if (snap->m_iID != -1)
+		fprintf( a, " frame_index=%d", snap->m_iID+1 );
+	if (snap->m_bRefEnergySet)
+		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy_Original );
+	fprintf( a, "\n" );
+
+	for (z=0;z<GetSystem()->GetAtomCount();z++)
+		fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %d\n",
+				 GetSystem()->m_saLabels[ z ].c_str(),
+				 snap->m_vaPositions[ z ][ 0 ], snap->m_vaPositions[ z ][ 1 ], snap->m_vaPositions[ z ][ 2 ],
+				 snap->m_vaReferenceForces[ z ][ 0 ], snap->m_vaReferenceForces[ z ][ 1 ], snap->m_vaReferenceForces[ z ][ 2 ],
+				 snap->m_iaEnvsAdded[ z ]
+		);
+
+	fclose( a );
+
+	PK_TIMER_STOP_1( XFLARE_ML_WriteRestartData );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddKernel( int id, double sigma, double hyp_2 ) {
+
+	m_oaKernelList.push_back( std::pair<int,std::vector<double> >( id, std::vector<double>() ) );
+	m_oaKernelList.back().second.push_back( sigma );
+	m_oaKernelList.back().second.push_back( hyp_2 );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+// ICM variant: the trailing values are the off-diagonal coregionalization coefficients,
+// in the order ( 0,1 ), ( 0,2 ), ... ( 0,n-1 ), ( 1,2 ), ... ( n-2,n-1 ). An empty list
+// leaves the coregionalization matrix as the identity.
+int CPKModel_XFlare::AddKernel( int id, double sigma, double power, const std::vector<double> & icm_coeffs ) {
+
+	m_oaKernelList.push_back( std::pair<int,std::vector<double> >( id, std::vector<double>() ) );
+	m_oaKernelList.back().second.push_back( sigma );
+	m_oaKernelList.back().second.push_back( power );
+
+	for (int z = 0; z < (int)icm_coeffs.size(); z++)
+		m_oaKernelList.back().second.push_back( icm_coeffs[ z ] );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
+
+	m_pImpl->m_oaDescriptors.push_back( new B1(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B1( const CPKMatrixD & cutoffs, int n_rad ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	// The neighbor list has to reach the largest pair cutoff, and radial_hyps[1]
+	// is only the fallback endpoint of the radial basis (each pair overrides it
+	// with its own cutoff), so the maximum is the honest value for both.
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
+
+	m_pImpl->m_oaDescriptors.push_back( new B1(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_pImpl->m_oaDescriptors.push_back( new B2(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B2( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_pImpl->m_oaDescriptors.push_back( new B2(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_pImpl->m_oaDescriptors.push_back( new B2_Simple(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_pImpl->m_oaDescriptors.push_back( new B2_Simple(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_pImpl->m_oaDescriptors.push_back( new B2_Norm(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_pImpl->m_oaDescriptors.push_back( new B2_Norm(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_pImpl->m_oaDescriptors.push_back( new B3(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B3( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_pImpl->m_oaDescriptors.push_back( new B3(
+		m_IN,
+		"chebyshev", // Radial basis set
+		"quadratic", // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings,
+		cutoffs
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_TwoBody( double cutoff ) {
+
+	std::vector<double> cutoff_hyps;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	m_pImpl->m_oaDescriptors.push_back( new TwoBody(
+		m_IN,
+		cutoff,
+		GetSystem()->m_iNSpecies,
+		"quadratic", // Cutoff function
+		cutoff_hyps
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_ThreeBody( double cutoff ) {
+
+	std::vector<double> cutoff_hyps;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	m_pImpl->m_oaDescriptors.push_back( new ThreeBody(
+		m_IN,
+		cutoff,
+		GetSystem()->m_iNSpecies,
+		"quadratic", // Cutoff function
+		cutoff_hyps
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_ThreeBody_Wide( double cutoff ) {
+
+	std::vector<double> cutoff_hyps;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	m_pImpl->m_oaDescriptors.push_back( new ThreeBodyWide(
+		m_IN,
+		cutoff,
+		GetSystem()->m_iNSpecies,
+		"quadratic", // Cutoff function
+		cutoff_hyps
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_FourBody( double cutoff ) {
+
+	std::vector<double> cutoff_hyps;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	m_pImpl->m_oaDescriptors.push_back( new FourBody(
+		m_IN,
+		cutoff,
+		GetSystem()->m_iNSpecies,
+		"quadratic", // Cutoff function
+		cutoff_hyps
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std::string custom_cut, std::vector<double> custom_cut_hyps, std::string custom_rad, std::vector<double> custom_rad_hyps ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	if (custom_cut.length() != 0) {
+		cutoff_hyps = custom_cut_hyps;
+	} else {
+		custom_cut = "quadratic";
+	}
+
+	if (custom_rad.length() != 0) {
+		if (custom_rad_hyps.size() != 0)
+			radial_hyps = custom_rad_hyps;
+		else {
+			radial_hyps.push_back( 0 );
+			radial_hyps.push_back( cutoff );
+		}
+	} else {
+		custom_rad = "chebyshev";
+		radial_hyps.push_back( 0 );
+		radial_hyps.push_back( cutoff );
+	}
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	m_pImpl->m_oaDescriptors.push_back( new B2(
+		m_IN,
+		custom_rad, // Radial basis set
+		custom_cut, // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	) );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::BuildCutoffMatrix(
+		int mode, const std::vector<double> & values, CPKMatrixD & cutoffs, std::string & err
+	) const {
+
+	char buf[ 256 ];
+
+	const int n_types = GetSystem()->m_iNSpecies;
+	const int n_given = (int)values.size();
+
+	int n_needed; // how many values this mode expects
+	const char *mode_name;
+
+	switch( mode ) {
+		case XFLARE_CUTOFF_MODE_UNIFORM:
+			n_needed = 1;
+			mode_name = "uniform";
+			break;
+		case XFLARE_CUTOFF_MODE_PER_PAIR:
+			n_needed = n_types * ( n_types + 1 ) / 2;
+			mode_name = "per-pair";
+			break;
+		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
+			n_needed = n_types;
+			mode_name = "per-central-type";
+			break;
+		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
+			n_needed = n_types;
+			mode_name = "per-neighbor-type";
+			break;
+		default:
+			snprintf( buf, sizeof(buf), "Unknown cutoff mode %d.", mode );
+			err = buf;
+			return -1;
+	}
+
+	if (n_given != n_needed) {
+		snprintf( buf, sizeof(buf), "Cutoff mode \"%s\" needs %d value(s) for %d species, but %d were given.",
+			mode_name, n_needed, n_types, n_given );
+		err = buf;
+		return -1;
+	}
+
+	for (int z = 0; z < n_given; z++) {
+		if (!std::isfinite( values[ z ] ) || (values[ z ] <= 0)) {
+			snprintf( buf, sizeof(buf), "Cutoff value %d is %f; every cutoff must be finite and positive.",
+				z + 1, values[ z ] );
+			err = buf;
+			return -1;
+		}
+	}
+
+	cutoffs = CPKMatrixD::Zero( m_IN, n_types, n_types );
+
+	switch( mode ) {
+
+		case XFLARE_CUTOFF_MODE_UNIFORM:
+			cutoffs = CPKMatrixD::Constant( m_IN, n_types, n_types, values[ 0 ] );
+			break;
+
+		// Row-major upper triangle including the diagonal:
+		// ( 0,0 ), ( 0,1 ), ... ( 0,n-1 ), ( 1,1 ), ... ( n-1,n-1 ).
+		case XFLARE_CUTOFF_MODE_PER_PAIR: {
+			int counter = 0;
+			for (int a = 0; a < n_types; a++) {
+				for (int b = a; b < n_types; b++) {
+					cutoffs( a, b ) = values[ counter ];
+					cutoffs( b, a ) = values[ counter ];
+					counter++;
+				}
+			}
+			break;
+		}
+
+		// Depends on the central species only, i.e. every column is identical.
+		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
+			for (int a = 0; a < n_types; a++)
+				for (int b = 0; b < n_types; b++)
+					cutoffs( a, b ) = values[ a ];
+			break;
+
+		// Depends on the neighbor species only, i.e. every row is identical.
+		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
+			for (int a = 0; a < n_types; a++)
+				for (int b = 0; b < n_types; b++)
+					cutoffs( a, b ) = values[ b ];
+			break;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+void CPKModel_XFlare::PrintCutoffMatrix( const CPKMatrixD & cutoffs ) const {
+
+	const int n_types = GetSystem()->m_iNSpecies;
+
+	pkprintf( "Cutoff matrix (rows: central atom type, columns: neighbor atom type), in Angstrom:\n" );
+
+	pkprintf( "        %-4s", "" );
+	for (int b = 0; b < n_types; b++)
+		pkprintf( "%8s", GetSystem()->m_saTypes[ b ].c_str() );
+	pkprintf( "\n" );
+
+	for (int a = 0; a < n_types; a++) {
+		pkprintf( "        %-4s", GetSystem()->m_saTypes[ a ].c_str() );
+		for (int b = 0; b < n_types; b++)
+			pkprintf( "%8.3f", cutoffs( a, b ) );
+		pkprintf( "\n" );
+	}
+
+	pkprintf( "\n\n" );
+}
+
+
+
+
+int CPKModel_XFlare::GetNumEnvironments() const {
+
+//	int z, z2, nenv;
+//
+//	nenv = 0;
+//
+//	for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++)
+//		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++)
+//			nenv += (int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();
+//
+//	return nenv;
+
+	return m_pImpl->m_pSGPModel->n_sparse;
+}
+
+
+
+
+void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel ) const {
+
+	int z /*, z2, z3, idx*/;
+
+	res.resize( GetSystem()->m_iNSpecies );
+	for (z=0;z<GetSystem()->m_iNSpecies;z++)
+		res[ z ] = 0;
+
+	for (z=0;z<GetSystem()->m_iNSpecies;z++) {
+		if (kernel == -1) {
+			res[ z ] = m_pImpl->m_pSGPModel->sparse_descriptors[ 0 ].n_clusters_by_type[ z ];
+			//for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
+			//	for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++) {
+			//		for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();z3++) {
+			//			idx = m_pSGPModel->sparse_indices[ z ][ z2 ][ z3 ];
+			//			res[ m_pSystem->m_iaType[ idx ] ]++;
+			//		}
+			//		res[ z ] = m_pSGPModel->sparse_descriptors[0].n_clusters_by_type[z];
+			//	}
+			//}
+		} else {
+			res[ z ] = m_pImpl->m_pSGPModel->sparse_descriptors[ kernel ].n_clusters_by_type[ z ];
+			//for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ kernel ].size();z2++) {
+			//	for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ kernel ][ z2 ].size();z3++) {
+			//		idx = m_pSGPModel->sparse_indices[ kernel ][ z2 ][ z3 ];
+			//		res[ m_pSystem->m_iaType[ idx ] ]++;
+			//	}
+			//	//pkprintf( "NC0 %d %d\n", z2, res[z2] );
+			//	//pkprintf( "NC1 %d %d\n", z2, m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z2] );
+			//}
+		}
+	}
+}
+
+
+
+
+int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
+
+	PK_TIMER_START_1( XFLARE_ML_ReadRestartFile );
+
+	// No CUR from restart file
+	const bool CUR_requested = m_bCUR;
+	if (CUR_requested)
+		m_bCUR = false;
+
+	// Reloaded frames are already stored in the existing "structures.xyz"/"prokyon.restart" from
+	// a prior run, flag the archive/restart file as started so subsequent writes append to it
+	m_bArchiveStarted = true;
+	m_bRestartStarted = true;
+
+	FILE *a;
+	char buf[1024], *p, *q;
+	CPKSnapshot_XFlare *snap;
+	std::vector<CPKSnapshot_XFlare*> snaparr;
+	double t0, t1, t2;
+	int z, z2;
+	bool copy_restart_data;
+
+
+	t0 = PKGetTime();
+
+	pkprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
+
+	if (strcmp_nocase( fname, "prokyon.restart" ) == 0) {
+		pkprintf( "Input and output restart file name is identical, will append this file...\n\n" );
+		copy_restart_data = false;
+	} else {
+		pkprintf( "Copying restart data to new restart file...\n\n" );
+		copy_restart_data = true;
+	}
+
+	a = fopen( fname, "rb" );
+
+	if (a == NULL) {
+		pkprintf_err( "\nCMLModel::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n", fname );
+		PKABORT;
+	}
+
+	/*************************************************************************/
+
+	pkprintf( "(a) Reading...\n" );
+
+	t1 = PKGetTime();
+
+	while (true) {
+
+		//snap = new CPKSnapshot_XFlare( m_pSystem );
+		snap = CreateSnapshot();
+
+		if (!snap->ReadXYZ( a, false, true )) {
+			delete snap; // not stored in snaparr, free before leaving the loop
+			break;
+		}
+
+		snaparr.push_back( snap );
+
+		strcpy( buf, snap->m_sComment.c_str() );
+		p = strstr( buf, "energy=" );
+		if (p != NULL) {
+			p += 7;
+			while ((*p == ' ') || (*p == '\t'))
+				p++;
+			q = p;
+			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+				q++;
+			*q = 0;
+			if (IsValidFloat( p )) {
+				snap->m_fReferenceEnergy_Original = atof( p );
+				if (GetSystem()->m_fReferenceEnergyOffset == 0) {
+					GetSystem()->m_fReferenceEnergyOffset = snap->m_fReferenceEnergy_Original * ENER_HARTREE2KJMOL + 70.0*GetSystem()->GetAtomCount();
+					pkprintf( "    Set DFT energy offset to %f\n", GetSystem()->m_fReferenceEnergyOffset );
+					snap->m_fReferenceEnergy = -70.0*GetSystem()->GetAtomCount();
+				} else
+					snap->m_fReferenceEnergy = (snap->m_fReferenceEnergy_Original * ENER_HARTREE2KJMOL) - GetSystem()->m_fReferenceEnergyOffset;
+				snap->m_bRefEnergySet = true;
+			} else
+				pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
+		} else
+			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
+
+		strcpy( buf, snap->m_sComment.c_str() );
+		p = strstr( buf, "frame_index=" );
+		if (p != NULL) {
+			p += 12;
+			while ((*p == ' ') || (*p == '\t'))
+				p++;
+			q = p;
+			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+				q++;
+			*q = 0;
+			if (IsValidInteger( p ))
+				snap->m_iID = atoi( p ) - 1;
+			else
+				pkprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", p );
+		} else
+			snap->m_iID = -1;
+
+		// How should the first copied frame handle an existing 'prokyon.restart' when restarting from a differently-named file?
+		// For the first copied frame, start a fresh 'prokyon.restart' (backs up any existing one) instead of appending to a
+		// stale file left by a previous run.
+		if (copy_restart_data)
+			WriteStructureToRestart( snap, snaparr.size() == 1 );
+	}
+
+	pkprintf( "    Read " PK_PF_ST " frames in %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
+
+	fclose( a );
+
+	// No frames parsed: sparse_descriptors was never initialized, so the Kuu/Kuf
+	// rebuild below would index empty vectors. Abort with a clear message instead.
+	if (snaparr.empty()) {
+		pkprintf_err( "\nCMLModel::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n", fname );
+		PKABORT;
+	}
+
+	/*************************************************************************/
+
+	pkprintf( "(b) Adding environments...\n\n" );
+
+	t1 = PKGetTime();
+
+	pkprintf( "     Frame    comp_desc   add_envs  add_struc     #envs\n" );
+	pkprintf( "    ---------------------------------------------------\n" );
+
+	for (z=0;z<(int)snaparr.size();z++) {
+
+		/*
+		bool last;
+
+		if (z+1 == (int)snaparr.size())
+			last = true;
+		else
+			last = false;
+		*/
+
+		pkprintf( "     %5d", z+1 );
+
+		snap = snaparr[ z ];
+
+		Structure *str;
+
+		t2 = PKGetTime(); // comp_desc: start (Structure build: descriptors + neighbor lists)
+
+		if (GetSystem()->IsPeriodic())
+			str = new Structure(
+				m_IN,
+				snap->m_mCell,
+				GetSystem()->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_pImpl->m_oaDescriptors
+			);
+		else
+			str = new Structure(
+				m_IN,
+				GetSystem()->m_iaType,
+				snap->m_vaPositions,
+				m_fMaxCutoff,
+				m_pImpl->m_oaDescriptors
+			);
+
+		pkprintf( "      %7.3f", PKGetTime()-t2 ); // comp_desc: stop
+
+		snap->m_pStructure = (void*)str;
+
+		str->forces.Resize( 3*GetSystem()->GetAtomCount() );
+		for (z2=0;z2<3*GetSystem()->GetAtomCount();z2++)
+			str->forces( z2 ) = snap->m_vaReferenceForces[ z2/3 ][ z2%3 ] * m_fUnitFactor;
+
+		// Mirror the AddTrainingStructure: only attach an energy label when energy training is enabled for this run
+		if (m_bPredictEnergy && snap->m_bRefEnergySet) {
+			str->energy.Resize( 1 );
+			str->energy( 0 ) = snap->m_fReferenceEnergy * m_fUnitFactor;
+		} else
+			str->energy.Clear();
+
+		m_oaTrainingStructures.push_back( snap );
+
+		t2 = PKGetTime(); // add_env: start (gather + store sparse environments)
+
+		std::vector<std::vector<int> > iaenvs( m_pImpl->m_pSGPModel->n_kernels );
+
+		//iaenvs.clear();
+		for (z2=0;z2<GetSystem()->GetAtomCount();z2++)
+			for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->n_kernels; ikernel++)
+				if (bit_check( snap->m_iaEnvsAdded[ z2 ], ikernel+1 ))
+					iaenvs[ ikernel ].push_back( z2 );
+
+		//========================================================================
+
+		const bool no_kernel_update = true;
+
+		// Add sparse envs
+
+		//TODO call function only if sparse_set.size != 0
+		m_pImpl->m_pSGPModel->initialize_sparse_descriptors( *str );
+
+		// Gather clusters with central atom in the given list.
+		std::vector<std::vector<std::vector<int> > > indices_1;
+
+		for (int ikernel = 0; ikernel < m_pImpl->m_pSGPModel->n_kernels; ikernel++) {
+
+			const int n_types = str->descriptors[ ikernel ].n_types;
+			std::vector<std::vector<int> > indices_2;
+			for (int j = 0; j < n_types; j++) {
+				const int n_clusters = str->descriptors[ ikernel ].n_clusters_by_type[ j ];
+				//std::cout << "type " << j << " n_clusters " << n_clusters << std::endl;
+				std::vector<int> indices_3;
+				for (int k = 0; k < n_clusters; k++) {
+					const int atom_index_1 = str->descriptors[ ikernel ].atom_indices[ j ][ k ];
+					for (int l = 0; l < (int)iaenvs[ ikernel ].size(); l++) {
+						const int atom_index_2 = iaenvs[ ikernel ][ l ];
+						if (atom_index_1 == atom_index_2) {
+							indices_3.push_back( k );
+							break; // A repeated atom must not add the same cluster twice
+						}
+					}
+				}
+				indices_2.push_back( indices_3 );
+			}
+			indices_1.push_back( indices_2 );
+		}
+
+		//	// Create cluster descriptors.
+		//	std::vector<ClusterDescriptor> cluster_descriptors;
+		//	for (int i = 0; i < m_pSGPModel->n_kernels; i++)
+		//		cluster_descriptors.push_back( ClusterDescriptor( str->descriptors[ i ], indices_1[ i ] ) );
+
+		// Store sparse environments.
+		for (int i = 0; i < m_pImpl->m_pSGPModel->n_kernels; i++) {
+
+			m_pImpl->m_pSGPModel->sparse_descriptors[ i ].add_clusters_by_type( str->descriptors[ i ], indices_1[ i ] );
+
+			// Recover the atom indices from `indices_1`, in the same per-type order
+			// in which the clusters were just appended to sparse_descriptors.
+			std::vector<int> added_indices;
+			for (int j = 0; j < str->descriptors[ i ].n_types; j++) {
+				for (int k = 0; k < (int)indices_1[ i ][ j ].size(); k++) {
+					const int rel_index = indices_1[ i ][ j ][ k ];
+					added_indices.push_back( str->descriptors[ i ].atom_indices[ j ][ rel_index ] );
+				}
+			}
+
+			m_pImpl->m_pSGPModel->sparse_indices[ i ].push_back( added_indices );
+		}
+
+		pkprintf( "    %7.3f", PKGetTime()-t2 ); // add_env: stop
+
+		t2 = PKGetTime(); // add_struc: start (add_training_structure)
+
+		// Add training data without kernel update
+		m_pImpl->m_pSGPModel->add_training_structure( *str, {-1}, 1.0, 1.0, 1.0, no_kernel_update );
+
+		//pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[0].size(), m_pSystem->m_iNOA );
+		pkprintf( "    %7.3f     (", PKGetTime()-t2 ); // add_struc: stop
+		for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->n_kernels; ikernel++) {
+			if (ikernel != 0)
+				pkprintf( "," );
+			pkprintf( PK_PFN_ST(4), iaenvs[ ikernel ].size() );
+		}
+		pkprintf( ") / %4d\n", GetSystem()->GetAtomCount() );
+	}
+
+	// Restore m_iaEnvsAdded from the last frame
+	m_pImpl->m_pSGPModel->m_iaEnvsAdded.assign( snaparr.back()->m_iaEnvsAdded.begin(), snaparr.back()->m_iaEnvsAdded.end() );
+
+	// Restore the stable frame ids from the "frame_index" comment tags, so
+	// the indices of frames dropped by CUR remain consistent across restarts.
+	bool have_all_ids = true;
+	for (z=0;z<(int)snaparr.size();z++)
+		if (snaparr[ z ]->m_iID < 0) {
+			have_all_ids = false;
+			break;
+		}
+
+	if (have_all_ids) {
+		int max_id = -1;
+		for (z=0;z<(int)snaparr.size();z++) {
+			m_pImpl->m_pSGPModel->ref_frame_ids[ z ] = snaparr[ z ]->m_iID;
+			if (snaparr[ z ]->m_iID > max_id)
+				max_id = snaparr[ z ]->m_iID;
+		}
+		m_pImpl->m_pSGPModel->frame_id_counter = max_id + 1; // Frames added later continue after the restored ones
+	} else
+		pkprintf( PK_COL_PINK, "\n    Warning: Not all frames carry a \"frame_index\" tag, the restored frames are re-numbered from 0.\n" );
+
+	// Restart Kuu
+	for (int i = 0; i < m_pImpl->m_pSGPModel->n_kernels; i++) {
+		m_pImpl->m_pSGPModel->Kuu_kernels[ i ] = m_pImpl->m_pSGPModel->kernels[ i ]->envs_envs( m_pImpl->m_pSGPModel->sparse_descriptors[ i ],
+																			  m_pImpl->m_pSGPModel->sparse_descriptors[ i ],
+																			  m_pImpl->m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
+		// Required: stack_Kuu()/stack_Kuf() below size Kuu and Kuf from n_sparse,
+		// (is 0 on entry: fresh model from Initialize(), untouched by the no_kernel_update adds above).
+		m_pImpl->m_pSGPModel->n_sparse += m_pImpl->m_pSGPModel->sparse_descriptors[ i ].n_clusters;
+	}
+
+	m_pImpl->m_pSGPModel->stack_Kuu();
+
+
+	// Restart Kuf
+	for (int i_str=0; i_str < (int)m_pImpl->m_pSGPModel->training_structures.size(); i_str++) {
+
+		const Structure *str = m_pImpl->m_pSGPModel->training_structures[ i_str ];
+		const int n_atoms = str->noa;
+		const int n_energy = str->energy.GetDim();
+		// Only the atoms that actually carry force labels, exactly as update_Kuf() does it
+		const std::vector<int> & atom_indices = m_pImpl->m_pSGPModel->training_atom_indices[ i_str ];
+		const int n_force = (int)atom_indices.size() * 3;
+		const int n_stress = str->stresses.GetDim();
+		// Use SparseGP's own label bookkeeping: label_count[ i_str ] is the true
+		// starting column of this structure and n_labels the true total width.
+		const int n_prev_labels = m_pImpl->m_pSGPModel->label_count[ i_str ];
+
+		for (int i = 0; i < m_pImpl->m_pSGPModel->n_kernels; i++) {
+
+			const int n_sparse = m_pImpl->m_pSGPModel->sparse_descriptors[ i ].n_clusters;
+
+			if (i_str == 0)
+				m_pImpl->m_pSGPModel->Kuf_kernels[ i ].Resize( n_sparse, m_pImpl->m_pSGPModel->n_labels );
+
+			//TODO implement fast envs_struc?
+			CPKMatrixD envs_struc_kernels = m_pImpl->m_pSGPModel->kernels[ i ]->envs_struc( m_pImpl->m_pSGPModel->sparse_descriptors[ i ],
+																				   str->descriptors[ i ],
+																				   m_pImpl->m_pSGPModel->kernels[ i ]->kernel_hyperparameters );
+
+			m_pImpl->m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_prev_labels );
+			m_pImpl->m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, n_prev_labels + n_energy + n_force );
+
+			for (int a = 0; a < (int)atom_indices.size(); a++)
+				// if n_energy=0 we can not use n_energy but 1
+				m_pImpl->m_pSGPModel->Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atom_indices[ a ] * 3, 0, n_prev_labels + n_energy + a * 3 );
+		}
+		//m_pSGPModel->stack_Kuf();
+	}
+	m_pImpl->m_pSGPModel->stack_Kuf();
+	//pkprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
+	//pkprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
+
+	pkprintf( "\n" );
+	pkprintf( "    The total number of restarted environments:\n" );
+
+	for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->n_kernels; ikernel++) {
+		std::vector<int> iaenvs_kernel;// = iaenvs[ikernel];
+
+		GetNumEnvironmentsBySpecies( iaenvs_kernel, ikernel );
+		pkprintf( "      Kernel %d:  ", ikernel );
+		for (z2=0;z2<GetSystem()->m_iNSpecies;z2++) {
+			if (z2 != 0)
+				pkprintf ( " , " );
+			pkprintf( "%s %4d", GetSystem()->m_saTypes[ z2 ].c_str(), iaenvs_kernel[ z2 ] );
+		}
+		pkprintf( "\n" );
+	}
+
+	pkprintf( "\n" );
+	pkprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
+
+	/*************************************************************************/
+
+	pkprintf( "(c) Re-building model...\n" );
+
+	t1 = PKGetTime();
+
+	if (m_bNewQR)
+		m_pImpl->m_pSGPModel->update_matrices_QR_Cholesky();
+	else
+		m_pImpl->m_pSGPModel->update_matrices_QR();
+
+	pkprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
+
+	/*************************************************************************/
+
+	pkprintf( "The total restart time: %.3f seconds.\n", PKGetTime()-t0 );
+
+	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
+
+	if (CUR_requested)
+		m_bCUR = true;
+
+	PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
+
+	m_pImpl->m_pSGPModel->set_hyperparameters( hyps );
+
+	if (m_bNewQR)
+		m_pImpl->m_pSGPModel->update_matrices_QR_Cholesky( true /* silent */ );
+	else
+		m_pImpl->m_pSGPModel->update_matrices_QR( true /* silent */ );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
+
+	int z, z2;
+
+
+	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Scan >>>>>>\n\n" );
+
+	//m_pSGPModel->m_fEnergyUnitFactor = 0.5 * m_fUnitFactor * 100.0; // Work with eV internally
+	m_pImpl->m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
+
+	pkprintf( "Current values:\n" );
+	for (z=0;z<(int)m_pImpl->m_pSGPModel->hyperparameters.size();z++)
+		pkprintf( "%3d:  %f\n", z+1, m_pImpl->m_pSGPModel->hyperparameters[ z ] );
+
+	m_pImpl->m_pSGPModel->compute_likelihood_stable();
+
+	pkprintf( "\nLog likelihood: %f\n", m_pImpl->m_pSGPModel->log_marginal_likelihood );
+
+	m_pImpl->m_pSGPModel->compute_likelihood_gradient_stable( false );
+
+	pkprintf( "Log likelihood: %f\n", m_pImpl->m_pSGPModel->log_marginal_likelihood );
+
+	pkprintf( "\n" );
+
+	pkprintf( "Gradient:\n" );
+	for (z=0;z<(int)m_pImpl->m_pSGPModel->hyperparameters.size();z++)
+		pkprintf( "%3d:  %f\n", z+1, m_pImpl->m_pSGPModel->likelihood_gradient( z ) );
+
+	std::vector<double> local_hyps = m_pImpl->m_pSGPModel->hyperparameters;
+
+
+	/*************************************************************/
+
+	//local_hyps[ 0 ] = 2.7;
+	//local_hyps[ 1 ] = 220.0;
+	//local_hyps[ 2 ] = 0.17;
+
+	pkprintf( "-------------------------------------------------------------------------\n" );
+
+	const int steps = 50;
+	const double fn_min = 0.1;
+	const double fn_max = 10.0;
+	double factor = pow( fn_max / fn_min, 1.0 / (steps-1) );
+	double fn = fn_min;
+	double mae = 0.0, rmse = 0.0, max = 0.0;
+
+	m_pImpl->m_pSGPModel->precompute_KnK();
+
+	for (z=0;z<steps;z++) {
+
+		//local_hyps[ 2 ] = fn * m_fUnitFactor;
+		//local_hyps[ 2 ] = fn;
+		local_hyps[ 0 ] = fn;
+
+		SetHyperparameters( local_hyps );
+
+		//pkprintf( "\nNew values:\n" );
+		//for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
+		//	pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->hyperparameters[ z ] );
+
+		//pkprintf( "A\n" );
+
+		if (snap != NULL) {
+
+			m_pImpl->m_pSGPModel->predict_multiple( *(Structure*)snap->m_pStructure, true, false, false );
+
+			snap->m_vaPredictedForces.resize( GetSystem()->GetAtomCount() );
+
+			for (z2=0;z2<GetSystem()->GetAtomCount();z2++) {
+				snap->m_vaPredictedForces[ z2 ][ 0 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+1 ) / m_fUnitFactor;
+				snap->m_vaPredictedForces[ z2 ][ 1 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+2 ) / m_fUnitFactor;
+				snap->m_vaPredictedForces[ z2 ][ 2 ] = ((Structure*)snap->m_pStructure)->mean_efs( z2*3+3 ) / m_fUnitFactor;
+			}
+
+			//pkprintf( "B\n" );
+
+			snap->CalcForceDeviation( mae, rmse, max );
+		}
+
+		//pkprintf( "C\n" );
+
+		//m_pSGPModel->compute_likelihood_stable();
+		m_pImpl->m_pSGPModel->compute_likelihood_gradient_stable( true );
+
+	/*	pkprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
+
+		pkprintf( "\n" );
+
+		pkprintf( "Gradient:\n" );
+		for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
+			pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );*/
+
+		pkprintf( "%10.6f  %20.6f  %20.6f", fn, m_pImpl->m_pSGPModel->log_marginal_likelihood, m_pImpl->m_pSGPModel->likelihood_gradient( 0 ) );
+
+		if (snap != NULL)
+			pkprintf( "  %9.3f  %9.3f  %9.3f", mae, rmse, max );
+
+		pkprintf( "\n" );
+
+		fn *= factor;
+	}
+
+	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Scan <<<<<<\n\n\n" );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+
+/**************************************************************************************
+****                                        *******************************************
+****    CPKSnapshot_XFlare implementation   *******************************************
+****                                        *******************************************
+**************************************************************************************/
+
+
+
+
+int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
+
+	// Based on the file format description found on
+	// ftp://ftp.wwpdb.org/pub/pdb/doc/format_descriptions/Format_v33_A4.pdf
+
+	int z;
+	time_t now;
+	struct tm *tm_now;
+	const char *month;
+	char elStr[5];
+	FILE *f;
+
+
+	f = fopen( s, "a+b" );
+
+	if (f == NULL) {
+		pkprintf_err( "\nCSnapshot::WritePDB(): Error: Could not open \"%s\" for writing.\n\n", s );
+		return PK_ERR_ACCESS_DENIED;
+	}
+
+	now = time( NULL );
+	tm_now = localtime( &now );
+
+	switch(tm_now->tm_mon) {
+		case  0: month = "JAN"; break;
+		case  1: month = "FEB"; break;
+		case  2: month = "MAR"; break;
+		case  3: month = "APR"; break;
+		case  4: month = "MAY"; break;
+		case  5: month = "JUN"; break;
+		case  6: month = "JUL"; break;
+		case  7: month = "AUG"; break;
+		case  8: month = "SEP"; break;
+		case  9: month = "OCT"; break;
+		case 10: month = "NOV"; break;
+		case 11: month = "DEC"; break;
+		default: month = "???";
+	}
+
+	fprintf(
+		f,
+		"HEADER    %-40s%02d-%3s-%02d   1ORC\n",
+		"Prokyon ML Trajectory Frame",
+		tm_now->tm_mday,
+		month,
+		(tm_now->tm_year+1900)%100
+	);
+
+	fprintf( f, "TITLE     (no comment)\n" );
+
+	fprintf( f, "COMPND    UNNAMED\n" );
+
+	fprintf( f, "AUTHOR    GENERATED BY Prokyon\n" );
+
+	for (z=0;z<m_SYS.GetAtomCount();z++) {
+
+		sprintf( elStr, "%2s", m_SYS.m_saLabels[z].c_str() );
+
+		double tf;
+
+		if (m_faLoc.size() != 0)
+			tf = m_faLoc[z] * 50.0; // To fill the "%6.2f" format...
+		else
+			tf = 0;
+
+		fprintf(
+			f,
+			"HETATM%5d %3s  LIG  %4d    %8.3f%8.3f%8.3f%6.2f%6.2f          %2s  \n",
+			z+1,
+			m_SYS.m_saLabels[z].c_str(),
+			1,
+			m_vaPositions[z][0],
+			m_vaPositions[z][1],
+			m_vaPositions[z][2],
+			0.0,
+			tf,
+			elStr
+		);
+	}
+
+	fprintf( f, "END\n" );
+
+	fclose( f );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+void CPKSnapshot_XFlare::FreeData() {
+
+	if (m_pStructure != NULL) {
+		delete (Structure*)m_pStructure;
+		m_pStructure = NULL;
+	}
+}
+
+
+
+
+int CPKSnapshot_XFlare::GetDescriptorCount( int kernel ) const {
+
+	return ((Structure*)m_pStructure)->descriptors[ kernel ].n_descriptors;
+}
+
+
+
+
+int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
+
+	PK_TIMER_START_1( XFLARE_ML_ReadXYZ );
+
+	char buf[1024], *p, *q;
+	int n, z, z2, nc;
+	bool needlabels;
+
+
+	if (f == NULL) {
+		pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: File handle is NULL.\n\n" );
+		PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+		return -1;
+	}
+
+	fgets( buf, 1023, f );
+
+	if (feof(f)) {
+		PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+		return -1;
+	}
+
+	n = atoi( buf );
+
+	fgets( buf, 1023, f );
+
+	if (!force || restart)
+		m_sComment = (const char*)buf;
+
+	if (!restart && (m_SYS.GetAtomCount() == 0)) {
+		m_SYS.m_iAtomCount = n;
+		m_SYS.m_saLabels.resize( n );
+		needlabels = true;
+	} else {
+		if (m_SYS.GetAtomCount() != n) {
+			pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected atom count %d != %d.\n\n",
+				n, m_SYS.GetAtomCount() );
+			PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+			return -1;
+		}
+		needlabels = false;
+	}
+
+	m_vaPositions.resize( n );
+	m_vaReferenceForces.resize( n );
+
+	if (restart)
+		m_iaEnvsAdded.resize( n );
+
+	nc = 0;
+
+	for (z=0;z<n;z++) {
+		fgets( buf, 1023, f );
+		if (feof( f )) {
+			pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n", z+1, n );
+			PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+			return false;
+		}
+		p = buf;
+		for (z2=0;z2<8;z2++) {
+			while ((*p == ' ') || (*p == '\t'))
+				p++;
+			q = p;
+			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+				q++;
+			if ((*q == 0) || (q == p)) {
+				if (z != 0) {
+					if (nc != z2) {
+						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns (%d != %d) in line %d.\n\n", z2, nc, z+1 );
+						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+						return false;
+					}
+				} else {
+					nc = z2;
+					// A restart file has to carry the 8th column, which holds the m_iaEnvsAdded bitmask.
+					if (restart) {
+						if (nc != 8) {
+							pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: A restart file needs 8 columns, but %d were found.\n\n", nc );
+							PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+							return false;
+						}
+					} else if ((nc != 4) && (nc != 7)) {
+						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n", nc );
+						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+						return false;
+					}
+				}
+				break;
+			}
+			*q = 0;
+			switch(z2) {
+				case 0:
+					if (needlabels)
+						m_SYS.m_saLabels[z] = (const char*)p;
+					else if (strcmp( p, m_SYS.m_saLabels[z].c_str() ) != 0) {
+						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected label at position %d/%d: \"%s\" != \"%s\".\n\n",
+							z+1, n, p, m_SYS.m_saLabels[z].c_str() );
+						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+						return false;
+					}
+					break;
+				case 1:
+					if (force)
+						m_vaReferenceForces[z][0] = atof( p );
+					else
+						m_vaPositions[z][0] = atof( p );
+					break;
+				case 2:
+					if (force)
+						m_vaReferenceForces[z][1] = atof( p );
+					else
+						m_vaPositions[z][1] = atof( p );
+					break;
+				case 3:
+					if (force)
+						m_vaReferenceForces[z][2] = atof( p );
+					else
+						m_vaPositions[z][2] = atof( p );
+					break;
+				case 4:
+					m_vaReferenceForces[z][0] = atof( p );
+					break;
+				case 5:
+					m_vaReferenceForces[z][1] = atof( p );
+					break;
+				case 6:
+					m_vaReferenceForces[z][2] = atof( p );
+					break;
+				case 7:
+					if (restart)
+						m_iaEnvsAdded[z] = atoi( p );
+					break;
+			}
+			p = q+1;
+		}
+	}
+
+	PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+#endif
+
+
+

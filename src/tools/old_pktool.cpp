@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -33,18 +33,18 @@
 // -postrj Test/si64-pos.xyz -frctrj Test/si64-frc.xyz -cell 10.86 -nsteps 1 -mode 3 -kernel ndp -descriptor b1 -cutoff 7.0 -nbas_rad 64
 
 
-#ifdef PK_BUILD_PKTOOL
+#ifdef PK_BUILD_OLD_PKTOOL
 
 
 
-const char *GetRevisionInfo_pktool( unsigned int len ) {
+const char *GetRevisionInfo_old_pktool( unsigned int len ) {
 	static char buf[256];
 	GET_REVISION_INFO( buf, len );
 	return buf;
 }
 
 
-const char *GetSourceVersion_pktool() {
+const char *GetSourceVersion_old_pktool() {
 	static char buf[256];
 	GET_SOURCE_VERSION( buf );
 	return buf;
@@ -52,15 +52,15 @@ const char *GetSourceVersion_pktool() {
 
 
 
-#include <stdio.h>
 #include "ml.h"
 #include "../xflare/sparse_gp.h"
 #include "../xflare/kernels/normalized_dot_product.h"
-#include <iostream>
-#include <string>
-
 #include "../core/pk_misc.h"
 #include "../core/pk_timing.h"
+
+#include <iostream>
+#include <string>
+#include <stdio.h>
 
 #ifdef _MSC_VER
 	#include <windows.h>
@@ -117,9 +117,9 @@ double GetRelTime() {
 */
 static bool IsBFamilyDescriptor( int id ) {
 
-	return (id == FLARE_DESCRIPTOR_B1) || (id == FLARE_DESCRIPTOR_B2) ||
-		(id == FLARE_DESCRIPTOR_B2_SIMPLE) || (id == FLARE_DESCRIPTOR_B2_NORM) ||
-		(id == FLARE_DESCRIPTOR_B3);
+	return (id == XFLARE_DESCRIPTOR_B1) || (id == XFLARE_DESCRIPTOR_B2) ||
+		(id == XFLARE_DESCRIPTOR_B2_SIMPLE) || (id == XFLARE_DESCRIPTOR_B2_NORM) ||
+		(id == XFLARE_DESCRIPTOR_B3);
 }
 
 
@@ -128,10 +128,10 @@ static bool IsBFamilyDescriptor( int id ) {
 static const char *CutoffModeName( int mode ) {
 
 	switch( mode ) {
-		case FLARE_CUTOFF_MODE_UNIFORM:           return "uniform";
-		case FLARE_CUTOFF_MODE_PER_PAIR:          return "per-pair";
-		case FLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:  return "per-central-type";
-		case FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE: return "per-neighbor-type";
+		case XFLARE_CUTOFF_MODE_UNIFORM:           return "uniform";
+		case XFLARE_CUTOFF_MODE_PER_PAIR:          return "per-pair";
+		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:  return "per-central-type";
+		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE: return "per-neighbor-type";
 	}
 	return "unknown";
 }
@@ -270,7 +270,13 @@ int main( int argc, char *argv[] ) {
 
 	t0 = PKGetTime();
 
-	InitProkyon( argc, argv );
+	//InitProkyon_Legacy( argc, argv );
+
+	CPKInstance m_IN;
+
+	m_IN.SetHostSoftware( PK_HOST_STANDALONE );
+
+	m_IN.InitializeInstance( true, argv[ 0 ] );
 
 	PK_TIMER_START_1( ALL );
 
@@ -470,7 +476,7 @@ int main( int argc, char *argv[] ) {
 			// Applies to the kernel it follows; given before the first one it sets the default.
 			// The second slot holds the length scale for "se", so this option does not apply there.
 			if (kernellist.size() != 0) {
-				if (kernellist.back().first == FLARE_KERNEL_SQUARED_EXPONENTIAL) {
+				if (kernellist.back().first == XFLARE_KERNEL_SQUARED_EXPONENTIAL) {
 					pkprintf_err( "Error: The \"se\" kernel has no exponent, did you mean \"-kernel_ls\" instead.\n\n" );
 					return -1;
 				}
@@ -494,7 +500,7 @@ int main( int argc, char *argv[] ) {
 			// Applies to the kernel it follows; given before the first one it sets the default.
 			// Only "se" keeps a length scale in the second slot, the DP kernels keep the exponent there.
 			if (kernellist.size() != 0) {
-				if (kernellist.back().first != FLARE_KERNEL_SQUARED_EXPONENTIAL) {
+				if (kernellist.back().first != XFLARE_KERNEL_SQUARED_EXPONENTIAL) {
 					pkprintf_err( "Error: Only the \"se\" kernel has a length scale, did you mean \"-kernel_pow\" instead.\n\n" );
 					return -1;
 				}
@@ -850,13 +856,13 @@ int main( int argc, char *argv[] ) {
 				return -1;
 			}
 			int cutoff_mode_val = atoi( argv[z+1] );
-			if ((cutoff_mode_val < FLARE_CUTOFF_MODE_UNIFORM) || (cutoff_mode_val > FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE)) {
+			if ((cutoff_mode_val < XFLARE_CUTOFF_MODE_UNIFORM) || (cutoff_mode_val > XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE)) {
 				pkprintf_err( "Error: Invalid value \"%s\" after \"%s\".\n\n", argv[z+1], argv[z] );
 				return -1;
 			}
 			// Applies to the descriptor it follows; given before the first one it sets the default
 			if (descriptorlist.size() != 0) {
-				if ((cutoff_mode_val != FLARE_CUTOFF_MODE_UNIFORM) && !IsBFamilyDescriptor( descriptorlist.back().first )) {
+				if ((cutoff_mode_val != XFLARE_CUTOFF_MODE_UNIFORM) && !IsBFamilyDescriptor( descriptorlist.back().first )) {
 					pkprintf_err( "Error: This descriptor only supports the \"uniform\" cutoff mode.\n\n" );
 					return -1;
 				}
@@ -889,46 +895,46 @@ int main( int argc, char *argv[] ) {
 			}
 			descriptorlist.push_back( std::pair<int,std::vector<double> >() );
 			if (strcmp_nocase( argv[z+1], "B1" ) == 0) {
-				descriptorlist.back().first = FLARE_DESCRIPTOR_B1;
+				descriptorlist.back().first = XFLARE_DESCRIPTOR_B1;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( 0 );
 				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "B2" ) == 0) {
-				descriptorlist.back().first = FLARE_DESCRIPTOR_B2;
+				descriptorlist.back().first = XFLARE_DESCRIPTOR_B2;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
 				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "B2_SIMPLE" ) == 0) {
-				descriptorlist.back().first = FLARE_DESCRIPTOR_B2_SIMPLE;
+				descriptorlist.back().first = XFLARE_DESCRIPTOR_B2_SIMPLE;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
 				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "B2_NORM" ) == 0) {
-				descriptorlist.back().first = FLARE_DESCRIPTOR_B2_NORM;
+				descriptorlist.back().first = XFLARE_DESCRIPTOR_B2_NORM;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
 				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "B3" ) == 0) {
-				descriptorlist.back().first = FLARE_DESCRIPTOR_B3;
+				descriptorlist.back().first = XFLARE_DESCRIPTOR_B3;
 				descriptorlist.back().second.push_back( cutoff );
 				descriptorlist.back().second.push_back( nbas_rad );
 				descriptorlist.back().second.push_back( nbas_ang );
 				descriptorlist.back().second.push_back( thresh_env );
 			} else if (strcmp_nocase( argv[z+1], "2BODY" ) == 0) {
-				descriptorlist.back().first = FLARE_DESCRIPTOR_TWOBODY;
+				descriptorlist.back().first = XFLARE_DESCRIPTOR_TWOBODY;
 				descriptorlist.back().second.push_back( cutoff );
 			} else if (strcmp_nocase( argv[z+1], "3BODY" ) == 0) {
-				descriptorlist.back().first = FLARE_DESCRIPTOR_THREEBODY;
+				descriptorlist.back().first = XFLARE_DESCRIPTOR_THREEBODY;
 				descriptorlist.back().second.push_back( cutoff );
 			} else if (strcmp_nocase( argv[z+1], "3BODY_W" ) == 0) {
-				descriptorlist.back().first = FLARE_DESCRIPTOR_THREEBODY_WIDE;
+				descriptorlist.back().first = XFLARE_DESCRIPTOR_THREEBODY_WIDE;
 				descriptorlist.back().second.push_back( cutoff );
 			} else if (strcmp_nocase( argv[z+1], "4BODY" ) == 0) {
-				descriptorlist.back().first = FLARE_DESCRIPTOR_FOURBODY;
+				descriptorlist.back().first = XFLARE_DESCRIPTOR_FOURBODY;
 				descriptorlist.back().second.push_back( cutoff );
 			} else {
 				pkprintf_err( "Error: Invalid descriptor name \"%s\".\n\n", argv[z+1] );
@@ -936,7 +942,7 @@ int main( int argc, char *argv[] ) {
 			}
 
 			// Seed the cutoff scheme from the defaults, in lockstep with descriptorlist.
-			if ((cutoff_mode != FLARE_CUTOFF_MODE_UNIFORM) && !IsBFamilyDescriptor( descriptorlist.back().first )) {
+			if ((cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) && !IsBFamilyDescriptor( descriptorlist.back().first )) {
 				pkprintf_err( "Error: Descriptor \"%s\" only supports the \"uniform\" cutoff mode, "
 					"but \"%s\" is the default.\n\n", argv[z+1], CutoffModeName( cutoff_mode ) );
 				return -1;
@@ -963,7 +969,7 @@ int main( int argc, char *argv[] ) {
 			// Applies to the kernel it follows; given before the first one it sets the default.
 			// The coefficients follow Sigma and the exponent in the entry's hyperparameter list.
 			if (kernellist.size() != 0) {
-				if (kernellist.back().first != FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) {
+				if (kernellist.back().first != XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) {
 					pkprintf_err( "Error: Only the \"ndp_icm\" kernel takes ICM coefficients.\n\n" );
 					return -1;
 				}
@@ -984,19 +990,19 @@ int main( int argc, char *argv[] ) {
 			kernellist.push_back( std::pair<int,std::vector<double> >() );
 			if ((strcmp_nocase( argv[z+1], "NORMALIZED_DOT_PRODUCT" ) == 0) ||
 				(strcmp_nocase( argv[z+1], "ndp" ) == 0)) {
-				kernellist.back().first = FLARE_KERNEL_NORMALIZED_DOT_PRODUCT;
+				kernellist.back().first = XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT;
 				kernellist.back().second.push_back( kernel_sig );
 				kernellist.back().second.push_back( kernel_pow );
 			} else if ((strcmp_nocase( argv[z+1], "NORMALIZED_DOT_PRODUCT_ICM" ) == 0) ||
 				(strcmp_nocase( argv[z+1], "ndp_icm" ) == 0)) {
-				kernellist.back().first = FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM;
+				kernellist.back().first = XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM;
 				kernellist.back().second.push_back( kernel_sig );
 				kernellist.back().second.push_back( kernel_pow );
 				for (int y = 0; y < (int)kernel_icm.size(); y++)
 					kernellist.back().second.push_back( kernel_icm[ y ] );
 			} else if ((strcmp_nocase( argv[z+1], "SQUARED_EXPONENTIAL" ) == 0) ||
 				(strcmp_nocase( argv[z+1], "se" ) == 0)) {
-				kernellist.back().first = FLARE_KERNEL_SQUARED_EXPONENTIAL;
+				kernellist.back().first = XFLARE_KERNEL_SQUARED_EXPONENTIAL;
 				kernellist.back().second.push_back( kernel_sig );
 				kernellist.back().second.push_back( kernel_ls );
 			} else {
@@ -1009,6 +1015,9 @@ int main( int argc, char *argv[] ) {
 
 		pkprintf_err( "Error: Unrecognized option \"%s\".\n\n", argv[ z ] );
 		PrintCmdLineHelp();
+
+		m_IN.DestroyInstance();
+
 		return -1;
 	}
 
@@ -1016,18 +1025,21 @@ int main( int argc, char *argv[] ) {
 	if (argc < 2) {
 		pkprintf_err( "No command line arguments specified.\n\n" );
 		PrintCmdLineHelp();
+		m_IN.DestroyInstance();
 		return -1;
 	}
 
 	if (postrj.length() == 0) {
 		pkprintf_err( "Error: You did not specify the position trajectory name.\n\n" );
 		PrintCmdLineHelp();
+		m_IN.DestroyInstance();
 		return -1;
 	}
 
 	if (frctrj.length() == 0) {
 		pkprintf_err( "Error: You did not specify the force trajectory name.\n\n" );
 		PrintCmdLineHelp();
+		m_IN.DestroyInstance();
 		return -1;
 	}
 
@@ -1076,7 +1088,7 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "  Force noise:            %f kJ mol^-1 Angstrom^-1\n", noise_f );
 
 	pkprintf( "  LowMem status:          " );
-	#ifdef PK_FLARE_LOWMEM
+	#ifdef PK_XFLARE_LOWMEM
 		pkprintf( PK_COL_GREEN, "ON" );
 		#ifdef LOWMEM_MATRIX
 			pkprintf( " (Matrix)" );
@@ -1118,15 +1130,15 @@ int main( int argc, char *argv[] ) {
 			pkprintf( "  Kernel %d/" PK_PF_ST ":\n", z+1, kernellist.size() );
 
 			pkprintf( "    Kernel:               " );
-			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
+			if (kernellist[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
 				pkprintf( "NORMALIZED_DOT_PRODUCT" );
-			else if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM)
+			else if (kernellist[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM)
 				pkprintf( "NORMALIZED_DOT_PRODUCT_ICM" );
-			else if (kernellist[ z ].first == FLARE_KERNEL_SQUARED_EXPONENTIAL)
+			else if (kernellist[ z ].first == XFLARE_KERNEL_SQUARED_EXPONENTIAL)
 				pkprintf( "SQUARED_EXPONENTIAL" );
 			pkprintf( "\n" );
 
-			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) {
+			if (kernellist[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) {
 				pkprintf( "    ICM coefficients:     " );
 				if (kernellist[ z ].second.size() <= 2)
 					pkprintf( "Identity (no cross-species coupling)" );
@@ -1137,36 +1149,36 @@ int main( int argc, char *argv[] ) {
 			}
 
 			pkprintf( "    Kernel Sigma:         %f\n", kernellist[ z ].second[ 0 ] );
-			if (kernellist[ z ].first == FLARE_KERNEL_SQUARED_EXPONENTIAL)
+			if (kernellist[ z ].first == XFLARE_KERNEL_SQUARED_EXPONENTIAL)
 				pkprintf( "    Kernel length scale:  %f\n", kernellist[ z ].second[ 1 ] );
 			else
 				pkprintf( "    Kernel exponent:      %f\n", kernellist[ z ].second[ 1 ] );
 
 			pkprintf( "    Descriptor set:       " );
-			if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B1)
+			if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_B1)
 				pkprintf( "B1" );
-			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B2)
+			else if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_B2)
 				pkprintf( "B2" );
-			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B2_SIMPLE)
+			else if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_B2_SIMPLE)
 				pkprintf( "B2_SIMPLE" );
-			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B2_NORM)
+			else if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_B2_NORM)
 				pkprintf( "B2_NORM" );
-			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B3)
+			else if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_B3)
 				pkprintf( "B3" );
-			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_TWOBODY)
+			else if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_TWOBODY)
 				pkprintf( "2BODY" );
-			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_THREEBODY)
+			else if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_THREEBODY)
 				pkprintf( "3BODY" );
-			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_THREEBODY_WIDE)
+			else if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_THREEBODY_WIDE)
 				pkprintf( "3BODY_W" );
-			else if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_FOURBODY)
+			else if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_FOURBODY)
 				pkprintf( "4BODY" );
 			pkprintf( "\n" );
 
 			pkprintf( "    Max cutoff radius:    %f Angstrom\n", descriptorlist[ z ].second[ 0 ] );
 
 			// The resolved matrix is printed later, once the species are known.
-			if (cutoffmodelist[ z ].first != FLARE_CUTOFF_MODE_UNIFORM) {
+			if (cutoffmodelist[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM) {
 				pkprintf( "    Cutoff mode:          %s\n", CutoffModeName( cutoffmodelist[ z ].first ) );
 				pkprintf( "    Cutoff values:        " );
 				for (z2 = 0; z2 < (int)cutoffmodelist[ z ].second.size(); z2++)
@@ -1250,7 +1262,7 @@ int main( int argc, char *argv[] ) {
 	#endif
 
 
-	sys = new CSystem();
+	sys = new CSystem( m_IN );
 
 	// CP2k: Hartree Bohr^-1  -->  kJ mol^-1 Angstrom^-1
 	sys->m_fForceUnit = ENER_HARTREE2KJMOL / (LEN_AU2PM / 100.0);
@@ -1299,7 +1311,7 @@ int main( int argc, char *argv[] ) {
 	pkprintf( "\n" );
 
 
-	ml = new CMLModel( sys );
+	ml = new CMLModel( m_IN, sys );
 
 	ml->m_bEnergy = energy;
 
@@ -1341,29 +1353,29 @@ int main( int argc, char *argv[] ) {
 			// The ICM kernel couples clusters of different central species. Cutoff modes 2
 			// and 3 make the cutoff depend on the central species, so those clusters end up
 			// on different radial basis and the coupling would compare unlike quantities.
-			if ((kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) &&
-				(cutoffmodelist[ z ].first != FLARE_CUTOFF_MODE_UNIFORM) &&
-				(cutoffmodelist[ z ].first != FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE)) {
+			if ((kernellist[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) &&
+				(cutoffmodelist[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM) &&
+				(cutoffmodelist[ z ].first != XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE)) {
 				pkprintf_err( "\nError: Kernel %d of " PK_PF_ST ": The \"ndp_icm\" kernel only supports cutoff modes 1 (uniform) "
 					"and 4 (per_neighbor_type), but mode %d (%s) was given.\n\n",
 					z+1, kernellist.size(), cutoffmodelist[ z ].first, CutoffModeName( cutoffmodelist[ z ].first ) );
 				return -1;
 			}
 
-			if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
-				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
-			else if (kernellist[ z ].first == FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM)
-				ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM, kernel_hyps[ 0 ], kernel_hyps[ 1 ],
+			if (kernellist[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
+				ml->AddKernel( XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
+			else if (kernellist[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM)
+				ml->AddKernel( XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM, kernel_hyps[ 0 ], kernel_hyps[ 1 ],
 					std::vector<double>( kernel_hyps.begin() + 2, kernel_hyps.end() ) );
-			else if (kernellist[ z ].first == FLARE_KERNEL_SQUARED_EXPONENTIAL)
-				ml->AddKernel( FLARE_KERNEL_SQUARED_EXPONENTIAL, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
+			else if (kernellist[ z ].first == XFLARE_KERNEL_SQUARED_EXPONENTIAL)
+				ml->AddKernel( XFLARE_KERNEL_SQUARED_EXPONENTIAL, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
 			else
 				PKABORT;
 
 			// A non-uniform cutoff mode resolves into a matrix here, where the
 			// species (and hence the expected number of values) are known.
-			const bool matrix_cutoffs = (cutoffmodelist[ z ].first != FLARE_CUTOFF_MODE_UNIFORM);
-			CPKMatrixD desc_cutoffs;
+			const bool matrix_cutoffs = (cutoffmodelist[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM);
+			CPKMatrixD desc_cutoffs( m_IN );
 
 			if (!matrix_cutoffs && (cutoffmodelist[ z ].second.size() != 1)) {
 				pkprintf_err( "\nError: Descriptor %d of " PK_PF_ST ": Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
@@ -1382,39 +1394,39 @@ int main( int argc, char *argv[] ) {
 				ml->PrintCutoffMatrix( desc_cutoffs );
 			}
 
-			if (descriptorlist[ z ].first == FLARE_DESCRIPTOR_B1) {
+			if (descriptorlist[ z ].first == XFLARE_DESCRIPTOR_B1) {
 				if (matrix_cutoffs)
 					ml->AddDescriptor_B1( desc_cutoffs, (int)descriptorlist[ z ].second[ 1 ] );
 				else
 					ml->AddDescriptor_B1( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ] );
-			} else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2) {
+			} else if (descriptorlist[z].first == XFLARE_DESCRIPTOR_B2) {
 				if (matrix_cutoffs)
 					ml->AddDescriptor_B2( desc_cutoffs, (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
 				else
 					ml->AddDescriptor_B2( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
-			} else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_SIMPLE) {
+			} else if (descriptorlist[z].first == XFLARE_DESCRIPTOR_B2_SIMPLE) {
 				if (matrix_cutoffs)
 					ml->AddDescriptor_B2_Simple( desc_cutoffs, (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
 				else
 					ml->AddDescriptor_B2_Simple( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
-			} else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B2_NORM) {
+			} else if (descriptorlist[z].first == XFLARE_DESCRIPTOR_B2_NORM) {
 				if (matrix_cutoffs)
 					ml->AddDescriptor_B2_Norm( desc_cutoffs, (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
 				else
 					ml->AddDescriptor_B2_Norm( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[z].second[ 1 ], (int)descriptorlist[ z ].second[2] );
-			} else if (descriptorlist[z].first == FLARE_DESCRIPTOR_B3) {
+			} else if (descriptorlist[z].first == XFLARE_DESCRIPTOR_B3) {
 				if (matrix_cutoffs)
 					ml->AddDescriptor_B3( desc_cutoffs, (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
 				else
 					ml->AddDescriptor_B3( descriptorlist[ z ].second[ 0 ], (int)descriptorlist[ z ].second[ 1 ], (int)descriptorlist[ z ].second[ 2 ] );
 			}
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_TWOBODY)
+			else if (descriptorlist[z].first == XFLARE_DESCRIPTOR_TWOBODY)
 				ml->AddDescriptor_TwoBody( descriptorlist[ z ].second[ 0 ] );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_THREEBODY)
+			else if (descriptorlist[z].first == XFLARE_DESCRIPTOR_THREEBODY)
 				ml->AddDescriptor_ThreeBody( descriptorlist[ z ].second[ 0 ] );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_THREEBODY_WIDE)
+			else if (descriptorlist[z].first == XFLARE_DESCRIPTOR_THREEBODY_WIDE)
 				ml->AddDescriptor_ThreeBody_Wide( descriptorlist[ z ].second[ 0 ] );
-			else if (descriptorlist[z].first == FLARE_DESCRIPTOR_FOURBODY)
+			else if (descriptorlist[z].first == XFLARE_DESCRIPTOR_FOURBODY)
 				ml->AddDescriptor_FourBody( descriptorlist[ z ].second[ 0 ] );
 			else
 				PKABORT;
@@ -1424,19 +1436,19 @@ int main( int argc, char *argv[] ) {
 		
 	} else {
 
-		ml->AddKernel( FLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
+		ml->AddKernel( XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_sig, kernel_pow );
 
 		if ((custom_cutoff.length() != 0) || (custom_radial.length() != 0)) {
 			// A custom radial basis brings its own hyperparameters, which the
 			// cutoff matrix would have to stay consistent with.
-			if (cutoff_mode != FLARE_CUTOFF_MODE_UNIFORM) {
+			if (cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) {
 				pkprintf_err( "\nError: \"-cutoff_mode %s\" cannot be combined with \"-custom_cutoff\" or \"-custom_radial\".\n\n",
 					CutoffModeName( cutoff_mode ) );
 				return -1;
 			}
 			ml->AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
-		} else if (cutoff_mode != FLARE_CUTOFF_MODE_UNIFORM) {
-			CPKMatrixD desc_cutoffs;
+		} else if (cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) {
+			CPKMatrixD desc_cutoffs( m_IN );
 			std::string err;
 			if (!ml->BuildCutoffMatrix( cutoff_mode, cutoff_list, desc_cutoffs, err )) {
 				pkprintf_err( "\nError: %s\n\n", err.c_str() );
@@ -1708,7 +1720,7 @@ int main( int argc, char *argv[] ) {
 					(double)((Structure*)training[ 0 ]->m_pStructure)->descriptors[z].n_neighbor_total / ml->m_pSystem->m_iNOA );
 
 /*
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 
 		pkprintf( "\n" );
 
@@ -1833,7 +1845,7 @@ int main( int argc, char *argv[] ) {
 					pkprintf( "  %9s  %9s  %9s", "", "", "" );
 
 				#ifdef PK_MEMLOG
-					pkprintf( "  %11s", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
+					pkprintf( "  %11s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
 				#endif
 
 				/*******************************************************/
@@ -1875,7 +1887,7 @@ int main( int argc, char *argv[] ) {
 				);
 
 				#ifdef PK_MEMLOG
-					pkprintf( "  %11s", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
+					pkprintf( "  %11s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
 				#endif
 
 				training[ z ]->FreeData();
@@ -1981,7 +1993,7 @@ int main( int argc, char *argv[] ) {
 			pkprintf( "  %9s  %9s  %9s", "", "", "" );
 
 			#ifdef PK_MEMLOG
-				pkprintf( "  %11s", FormatBytes( (double)g_iPKMemlogTotalMax ).c_str() );
+				pkprintf( "  %11s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
 			#endif
 
 			/*******************************************************/
@@ -2142,7 +2154,7 @@ int main( int argc, char *argv[] ) {
 	}
 
 	#ifdef PK_MEMLOG
-		PK_MemLog_Report();
+		m_IN.m_MemLog.Report();
 	#endif
 
 	delete ml;
@@ -2150,15 +2162,17 @@ int main( int argc, char *argv[] ) {
 
 	PK_TIMER_STOP_1( ALL );
 
-	PK_Timer_Report();
+	m_IN.m_Timer.Report();
 
-	#if defined(PK_FLARE_LOWMEM) && defined(LOWMEM_MATRIX)
+	#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
 		pkprintf( "\nLargest LOWMEM_MATRIX local storage was %s.\n\n", FormatBytes( g_iLowMemMaxLocal*8.0 ).c_str() );
 	#endif
 
 	pkprintf( "\nProgram was running for %.3f seconds.\n\n", PKGetTime() - t0 );
 
 	pkprintf( "\n---------------------------------------------------------------------------------\n\n" );
+
+	m_IN.DestroyInstance();
 
 	return 0;
 }

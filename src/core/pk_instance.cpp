@@ -1,0 +1,1201 @@
+/*########################################################################
+######       ______               _                                 ######
+######       | ___ \             | |                                ######
+######       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ######
+######       |  __/ | '__| / _ \ | |/ /| | | | / _ \ | '_ \         ######
+######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
+######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
+######                                   __/ |                      ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
+######                                                              ######
+######    https://prokyon-lib.org/                                  ######
+######                                                              ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
+######        Robert Schade, Martin Brehm                           ######
+######        2024 - 2026                                           ######
+######        Paderborn University, Germany                         ######
+######                                                              ######
+######    Free software under MIT license                           ######
+######                                                              ######
+########################################################################*/
+
+
+//>>>HEADER
+
+
+// This file must always be the first include
+#include "../pk_config.h"
+
+
+const char *GetRevisionInfo_pk_instance( unsigned int len ) {
+	static char buf[256];
+	GET_REVISION_INFO( buf, len );
+	return buf;
+}
+
+
+const char *GetSourceVersion_pk_instance() {
+	static char buf[256];
+	GET_SOURCE_VERSION( buf );
+	return buf;
+}
+
+
+
+#include "pk_instance.h"
+
+#include "pk_system.h"
+#include "pk_model.h"
+#include "pk_model_xflare.h"
+#include "pk_timing.h"
+#include "pk_memlog.h"
+#include "pk_linalg.h"
+
+
+
+
+
+std::vector<CPKInstance*> gpk_oaPKInstances;
+
+int gpk_iPKInitialized = 0; // 0 = no, 1 = early, 2 = initialized
+
+
+
+
+
+int CPKInstance::InitializeInstance( bool first, const char *exename ) {
+
+	m_fLogFile = fopen( m_sLogFileName.c_str(), "wb" );
+
+	if (m_fLogFile == NULL)
+		pkiprintf_err( PK_COL_PINK, "\nWarning: Could not open \"%s\" for writing; will not write log file.\n",
+			m_sLogFileName.c_str() );
+	else
+		pkiprintf( "\nWill write log file to \"%s\".\n", m_sLogFileName.c_str() );
+
+	m_fStreamOut = stdout;
+	m_fStreamError = stderr;
+	m_pFuncOut = NULL;
+	m_pFuncError = NULL;
+
+	m_bOutStreamIsTTY = IsTTY( m_fStreamOut );
+	m_bErrorStreamIsTTY = IsTTY( m_fStreamError );
+
+	if (!m_bOutStreamIsTTY)
+		m_bNoConsoleColor = true;
+
+	if (!m_bErrorStreamIsTTY)
+		m_bNoConsoleErrorColor = true;
+
+
+	#ifdef PK_TIMING_LEVEL
+		m_Timer.Initialize();
+	#endif
+
+	#ifdef PK_MEMLOG
+		m_MemLog.Initialize();
+	#endif
+
+
+
+	if (first) {
+
+		if (exename != NULL) {
+
+			strcpy( g_sExeName, exename );
+
+			const char *p;
+
+			if ((p = strrchr( g_sExeName, '/' )) != NULL)
+				p++;
+			else if ((p = strrchr( g_sExeName, '\\' )) != NULL)
+				p++;
+			else
+				p = g_sExeName;
+
+			strcpy( g_sExeNameShort, p );
+
+			if (strlen(g_sExeNameShort) > 4)
+				if (strcmp_nocase( &g_sExeNameShort[ strlen(g_sExeNameShort)-4 ], ".exe" ) == 0)
+					g_sExeNameShort[ strlen(g_sExeNameShort)-4 ] = 0;
+
+		} else {
+
+			g_sExeName[ 0 ] = 0;
+			g_sExeNameShort[ 0 ] = 0;
+		}
+
+		// *Don't* install signal handlers when inside other software!
+		if (m_iHostSoftware == PK_HOST_STANDALONE)
+			PK_InstallSignalHandler();
+
+		AddLibraryCredits();
+
+		InitColor();
+
+		// Set the global variables to those of the first instance
+		g_fPKLog = m_fLogFile;
+
+		g_fStreamOut = m_fStreamOut;
+		g_fStreamError = m_fStreamError;
+
+		g_bTTYOut = m_bOutStreamIsTTY;
+		g_bTTYError = m_bErrorStreamIsTTY;
+
+		g_iPKPrintLevel = m_iPrintLevel;
+
+		g_bNoConsoleColor = m_bNoConsoleColor;
+		g_bNoConsoleErrColor = m_bNoConsoleErrorColor;
+
+
+		WriteHeader();
+
+
+		CheckSourceVersion();
+
+		gpk_iPKInitialized = 2;
+	}
+
+
+	m_pSystem = new CPKSystem( *this );
+
+	m_bInitialized = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+void CPKInstance::DestroyInstance() {
+
+	if (m_pModel != NULL) {
+		m_pModel->ReleaseModel();
+		delete m_pModel;
+		m_pModel = NULL;
+	}
+
+	if (m_pSystem != NULL) {
+		delete m_pSystem;
+		m_pSystem = NULL;
+	}
+
+	m_bInitialized = false;
+}
+
+
+
+
+int CPKInstance::SetHostSoftware( int id ) {
+
+	m_iHostSoftware = id;
+
+	if (m_iHostSoftware == PK_HOST_CP2K) {
+
+		// Unit conversion is performed on the host side...
+
+/*
+		// CP2k Forces: Hartree Bohr^-1  -->  kJ mol^-1 Angstrom^-1
+		m_fHostForceFactor = 1.0 / (ENER_HARTREE2KJMOL / (LEN_AU2PM / 100.0));
+
+		// CP2k Energies: Hartree  -->  kJ mol^-1
+		m_fHostForceFactor = 1.0 / ENER_HARTREE2KJMOL;
+
+		// CP2k Positions: Bohr --> Angstrom
+		m_fHostPositionFactor = 1.0 / (LEN_AU2PM / 100.0);
+*/
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SelectModel( const char *s ) {
+
+	if (m_pSystem == NULL) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pModel != NULL) {
+		pkiprintf_err( "\nCPKInstance::SelectModel(): Error: A model was already selected before.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (strcmp_nocase( s, "xflare" ) == 0) {
+
+		m_pModel = new CPKModel_XFlare( *this, *m_pSystem );
+
+	} else {
+
+		pkiprintf_err( "\nCPKInstance::SelectModel(): Error: Model \"%s\" not known.\n\n", s );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetPeriodicity( bool px, bool py, bool pz ) {
+
+	if (m_pSystem->m_bPeriodicitySet) {
+		pkiprintf_err( "\nCPKInstance::SetPeriodicity(): Error: System periodicity was already set.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pSystem->SetPeriodicity( px, py, pz );
+
+	m_pSystem->m_bPeriodicitySet = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::NextSnapshot() {
+
+	m_pCurrentSnapshot = m_pModel->CreateSnapshot();
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetCellVectors( CPKVector3 va, CPKVector3 vb, CPKVector3 vc ) {
+
+	if (m_pCurrentSnapshot->m_bCellSet) {
+		pkiprintf_err( "\nCPKInstance::SetCellVectors(): Error: Cell vector already set for this snapshot.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pCurrentSnapshot->SetCellVectors( va, vb, vc );
+
+	m_pCurrentSnapshot->m_bCellSet = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetCellOrtho( double x, double y, double z ) {
+
+	if (m_pCurrentSnapshot->m_bCellSet) {
+		pkiprintf_err( "\nCPKInstance::SetCellOrtho(): Error: Cell vector already set for this snapshot.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pCurrentSnapshot->SetCellVectors(
+		CPKVector3( x, 0, 0 ),
+		CPKVector3( 0, y, 0 ),
+		CPKVector3( 0, 0, z )
+	);
+
+	m_pCurrentSnapshot->m_bCellSet = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetPositions( std::vector<CPKVector3> pos ) {
+
+	if (m_pCurrentSnapshot->m_bPositionsSet) {
+		pkiprintf_err( "\nCPKInstance::SetPositions(): Error: Positions already set for this snapshot.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if ((int)pos.size() != m_pSystem->GetAtomCount()) {
+		pkiprintf_err( "\nCPKInstance::SetPositions(): Error: Vector dimension mismatch: %d != %d.\n\n",
+			(int)pos.size(), m_pSystem->GetAtomCount() );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	m_pCurrentSnapshot->m_vaPositions.resize( m_pSystem->GetAtomCount() );
+
+	for (int z=0;z<m_pSystem->GetAtomCount();z++)
+		m_pCurrentSnapshot->m_vaPositions[ z ] = pos[ z ];
+
+	m_pCurrentSnapshot->m_bPositionsSet = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetFrozenAtoms( std::vector<int> idx_frozen ) {
+
+	int ret;
+
+	if (m_pSystem == NULL) {
+		pkiprintf_err( "\nCPKInstance::SetFrozenAtoms(): Error: m_pSystem == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	ret = m_pSystem->SetFrozenAtomList( idx_frozen );
+
+	return ret;
+}
+
+
+
+
+int CPKInstance::SetReferenceForces( std::vector<CPKVector3> frc ) {
+
+	if (m_pCurrentSnapshot->m_bRefForcesSet) {
+		pkiprintf_err( "\nCPKInstance::SetReferenceForces(): Error: Reference forces already set for this snapshot.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if ((int)frc.size() != m_pSystem->GetAtomCount()) {
+		pkiprintf_err( "\nCPKInstance::SetReferenceForces(): Error: Vector dimension mismatch: %d != %d.\n\n",
+			(int)frc.size(), m_pSystem->GetAtomCount() );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	m_pCurrentSnapshot->m_vaReferenceForces.resize( frc.size() );
+
+	for (int z=0;z<m_pSystem->GetAtomCount();z++)
+		m_pCurrentSnapshot->m_vaReferenceForces[ z ] = frc[ z ];
+
+	m_pCurrentSnapshot->m_bRefForcesSet = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetReferenceEnergy( double e ) {
+
+	if (m_pCurrentSnapshot->m_bRefEnergySet) {
+		pkiprintf_err( "\nCPKInstance::SetReferenceEnergy(): Error: Reference energy already set for this snapshot.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pCurrentSnapshot->m_fReferenceEnergy = e;
+
+	m_pCurrentSnapshot->m_bRefEnergySet = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::ReceiveCanPredict( int & i ) {
+
+	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	int ret = m_pModel->ReceiveCanPredict( i );
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::Predict() {
+
+	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	//if (m_pCurrentSnapshot->m_bSnapshotPredicted)
+	//	return PK_SUCCESS;
+
+	int ret = m_pModel->Predict();
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::LoadSnapshot() {
+
+	if (!m_pCurrentSnapshot->m_bPositionsSet) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (((m_pSystem->m_iPeriodic[ 0 ] != 0) || (m_pSystem->m_iPeriodic[ 1 ] != 0) || (m_pSystem->m_iPeriodic[ 2 ] != 0))
+		&& !m_pCurrentSnapshot->m_bCellSet) {
+		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: Cell vector needs to be set for periodic systems.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pCurrentSnapshot->m_bSnapshotLoaded) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	int ret = m_pModel->LoadSnapshot( m_pCurrentSnapshot );
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	m_pCurrentSnapshot->m_bSnapshotLoaded = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::TrainOnSnapshot() {
+
+	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	int ret = m_pModel->TrainOnSnapshot();
+
+	if (ret != PK_SUCCESS) {
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::ReceivePredictedForces( std::vector<CPKVector3> & va ) {
+
+	if (!m_pCurrentSnapshot->m_bSnapshotPredicted) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	va.resize( m_pCurrentSnapshot->m_vaPredictedForces.size() );
+
+	for (int z=0;z<(int)m_pCurrentSnapshot->m_vaPredictedForces.size();z++)
+		va[ z ] = m_pCurrentSnapshot->m_vaPredictedForces[ z ];
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::ReceivePredictedEnergy( double & f ) {
+
+	if (!m_pCurrentSnapshot->m_bSnapshotPredicted) {
+		return PK_ERR_INVALID_CALL;
+	}
+
+	f = m_pCurrentSnapshot->m_fPredictedEnergy;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+/*************************************************************************************
+******    Infrastructure Output    ***************************************************
+*************************************************************************************/
+
+
+
+
+int CPKInstance::pkiprintf( int level, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if ((level > g_iPKPrintLevel) || (level > m_iPrintLevel))
+		return 0;
+
+	if (m_fStreamOut != NULL) {
+		va_start( args, s );
+		i = vfprintf( m_fStreamOut, s, args );
+		va_end( args );
+		fflush( m_fStreamOut );
+	}
+
+	if (m_pFuncOut != NULL) {
+		va_start( args, s );
+		(*m_pFuncOut)( s, args );
+		va_end( args );
+	}
+
+	if (m_fLogFile != NULL) {
+		va_start( args, s );
+		vfprintf( m_fLogFile, s, args );
+		va_end( args );
+		fflush( m_fLogFile );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf_or_file( int level, FILE *a, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (a != NULL) {
+
+		va_start( args, s );
+		i = vfprintf( a, s, args );
+		va_end( args );
+		fflush( a );
+
+	} else {
+
+		if ((level > g_iPKPrintLevel) || (level > m_iPrintLevel))
+			return 0;
+
+		if (m_fStreamOut != NULL) {
+			va_start( args, s );
+			i = vfprintf( m_fStreamOut, s, args );
+			va_end( args );
+			fflush( m_fStreamOut );
+		}
+
+		if (m_pFuncOut != NULL) {
+			va_start( args, s );
+			(*m_pFuncOut)( s, args );
+			va_end( args );
+		}
+
+		if (m_fLogFile != NULL) {
+			va_start( args, s );
+			vfprintf( m_fLogFile, s, args );
+			va_end( args );
+			fflush( m_fLogFile );
+		}
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf( const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+		return 0;
+
+	if (m_fStreamOut != NULL) {
+		va_start( args, s );
+		i = vfprintf( m_fStreamOut, s, args );
+		va_end( args );
+		fflush( m_fStreamOut );
+	}
+
+	if (m_pFuncOut != NULL) {
+		va_start( args, s );
+		(*m_pFuncOut)( s, args );
+		va_end( args );
+	}
+
+	if (m_fLogFile != NULL) {
+		va_start( args, s );
+		vfprintf( m_fLogFile, s, args );
+		va_end( args );
+		fflush( m_fLogFile );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf_onlylog( const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+		return 0;
+
+	if (m_fLogFile != NULL) {
+		va_start( args, s );
+		i = vfprintf( m_fLogFile, s, args );
+		va_end( args );
+		fflush( m_fLogFile );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf_err( const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (m_fStreamError != NULL) {
+
+		if (m_bUseConsoleColor)
+			TextColorErr();
+
+		va_start( args, s );
+		i = vfprintf( m_fStreamError, s, args );
+		va_end( args );
+
+		if (m_bUseConsoleColor)
+			TextNormalErr();
+
+		fflush( m_fStreamError );
+	}
+
+	if (m_pFuncError != NULL) {
+		va_start( args, s );
+		(*m_pFuncError)( s, args );
+		va_end( args );
+	}
+
+	if (m_fLogFile != NULL) {
+		va_start( args, s );
+		vfprintf( m_fLogFile, s, args );
+		va_end( args );
+		fflush( m_fLogFile );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf_err( PK_CONSOLE_COLOR col, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (m_fStreamError != NULL) {
+
+		if (m_bUseConsoleColor && !m_bNoConsoleErrorColor)
+			TextColorErr( col );
+
+		va_start( args, s );
+		i = vfprintf( m_fStreamError, s, args );
+		va_end( args );
+
+		if (m_bUseConsoleColor && !m_bNoConsoleErrorColor)
+			TextNormalErr();
+
+		fflush( m_fStreamError );
+	}
+
+	if (m_pFuncError != NULL) {
+		va_start( args, s );
+		(*m_pFuncError)( s, args );
+		va_end( args );
+	}
+
+	if (m_fLogFile != NULL) {
+		va_start( args, s );
+		vfprintf( m_fLogFile, s, args );
+		va_end( args );
+		fflush( m_fLogFile );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf( PK_CONSOLE_COLOR col, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+		return 0;
+
+	if (m_fStreamOut != NULL) {
+
+		if (m_bUseConsoleColor && !m_bNoConsoleColor)
+			TextColor( col );
+
+		va_start( args, s );
+		i = vfprintf( m_fStreamOut, s, args );
+		va_end( args );
+
+		if (m_bUseConsoleColor && !m_bNoConsoleColor)
+			TextNormal();
+
+		fflush( m_fStreamOut );
+	}
+
+	if (m_pFuncOut != NULL) {
+		va_start( args, s );
+		(*m_pFuncOut)( s, args );
+		va_end( args );
+	}
+
+	if (m_fLogFile != NULL) {
+		va_start( args, s );
+		vfprintf( m_fLogFile, s, args );
+		va_end( args );
+		fflush( m_fLogFile );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf_or_file( FILE *a, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (a != NULL) {
+
+		va_start( args, s );
+		i = vfprintf( a, s, args );
+		va_end( args );
+		fflush( a );
+
+	} else {
+
+		if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+			return 0;
+
+		if (m_fStreamOut != NULL) {
+			va_start( args, s );
+			i = vfprintf( m_fStreamOut, s, args );
+			va_end( args );
+			fflush( m_fStreamOut );
+		}
+
+		if (m_pFuncOut != NULL) {
+			va_start( args, s );
+			(*m_pFuncOut)( s, args );
+			va_end( args );
+		}
+
+		if (m_fLogFile != NULL) {
+			va_start( args, s );
+			vfprintf( m_fLogFile, s, args );
+			va_end( args );
+			fflush( m_fLogFile );
+		}
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf_or_file( PK_CONSOLE_COLOR col, FILE *a, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (a != NULL) {
+
+		va_start( args, s );
+		i = vfprintf( a, s, args );
+		va_end( args );
+		fflush( a );
+
+	} else {
+
+		if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+			return 0;
+
+		if (m_fStreamOut != NULL) {
+
+			if (m_bUseConsoleColor && !m_bNoConsoleColor)
+				TextColor( col );
+
+			va_start( args, s );
+			i = vfprintf( m_fStreamOut, s, args );
+			va_end( args );
+
+			if (m_bUseConsoleColor && !m_bNoConsoleColor)
+				TextNormal();
+
+			fflush( m_fStreamOut );
+		}
+
+		if (m_pFuncOut != NULL) {
+			va_start( args, s );
+			(*m_pFuncOut)( s, args );
+			va_end( args );
+		}
+
+		if (m_fLogFile != NULL) {
+			va_start( args, s );
+			vfprintf( m_fLogFile, s, args );
+			va_end( args );
+			fflush( m_fLogFile );
+		}
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf( int level, const char *s, va_list args ) {
+
+	va_list args2, args3;
+	int i=0;
+
+	if ((level > g_iPKPrintLevel) || (level > m_iPrintLevel))
+		return 0;
+
+	va_copy( args2, args );
+	va_copy( args3, args );
+
+	if (m_fStreamOut != NULL) {
+		i = vfprintf( m_fStreamOut, s, args );
+		fflush( m_fStreamOut );
+	}
+
+	if (m_pFuncOut != NULL)
+		(*m_pFuncOut)( s, args2 );
+
+	if (m_fLogFile != NULL) {
+		vfprintf( m_fLogFile, s, args3 );
+		fflush( m_fLogFile );
+	}
+
+	va_end( args3 );
+	va_end( args2 );
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf_or_file( int level, FILE *a, const char *s, va_list args ) {
+
+	va_list args2, args3;
+	int i=0;
+
+	if (a != NULL) {
+
+		i = vfprintf( a, s, args );
+		fflush( a );
+
+	} else {
+
+		if ((level > g_iPKPrintLevel) || (level > m_iPrintLevel))
+			return 0;
+
+		va_copy( args2, args );
+		va_copy( args3, args );
+
+		if (m_fStreamOut != NULL) {
+			i = vfprintf( m_fStreamOut, s, args );
+			fflush( m_fStreamOut );
+		}
+
+		if (m_pFuncOut != NULL)
+			(*m_pFuncOut)( s, args2 );
+
+		if (m_fLogFile != NULL) {
+			vfprintf( m_fLogFile, s, args3 );
+			fflush( m_fLogFile );
+		}
+
+		va_end( args3 );
+		va_end( args2 );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf( const char *s, va_list args ) {
+
+	va_list args2, args3;
+	int i=0;
+
+	if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+		return 0;
+
+	va_copy( args2, args );
+	va_copy( args3, args );
+
+	if (m_fStreamOut != NULL) {
+		i = vfprintf( m_fStreamOut, s, args );
+		fflush( m_fStreamOut );
+	}
+
+	if (m_pFuncOut != NULL)
+		(*m_pFuncOut)( s, args2 );
+
+	if (m_fLogFile != NULL) {
+		vfprintf( m_fLogFile, s, args3 );
+		fflush( m_fLogFile );
+	}
+
+	va_end( args3 );
+	va_end( args2 );
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf_onlylog( const char *s, va_list args ) {
+
+	int i=0;
+
+	if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+		return 0;
+
+	if (m_fLogFile != NULL) {
+		i = vfprintf( m_fLogFile, s, args );
+		fflush( m_fLogFile );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf_err( const char *s, va_list args ) {
+
+	va_list args2, args3;
+	int i=0;
+
+	va_copy( args2, args );
+	va_copy( args3, args );
+
+	if (m_fStreamError != NULL) {
+
+		if (m_bUseConsoleColor)
+			TextColorErr();
+
+		i = vfprintf( m_fStreamError, s, args );
+
+		if (m_bUseConsoleColor)
+			TextNormalErr();
+
+		fflush( m_fStreamError );
+	}
+
+	if (m_pFuncError != NULL)
+		(*m_pFuncError)( s, args2 );
+
+	if (m_fLogFile != NULL) {
+		vfprintf( m_fLogFile, s, args3 );
+		fflush( m_fLogFile );
+	}
+
+	va_end( args3 );
+	va_end( args2 );
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf_err( PK_CONSOLE_COLOR col, const char *s, va_list args ) {
+
+	va_list args2, args3;
+	int i=0;
+
+	va_copy( args2, args );
+	va_copy( args3, args );
+
+	if (m_fStreamError != NULL) {
+
+		if (m_bUseConsoleColor && !m_bNoConsoleErrorColor)
+			TextColorErr( col );
+
+		i = vfprintf( m_fStreamError, s, args );
+
+		if (m_bUseConsoleColor && !m_bNoConsoleErrorColor)
+			TextNormalErr();
+
+		fflush( m_fStreamError );
+	}
+
+	if (m_pFuncError != NULL)
+		(*m_pFuncError)( s, args2 );
+
+	if (m_fLogFile != NULL) {
+		vfprintf( m_fLogFile, s, args3 );
+		fflush( m_fLogFile );
+	}
+
+	va_end( args3 );
+	va_end( args2 );
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf( PK_CONSOLE_COLOR col, const char *s, va_list args ) {
+
+	va_list args2, args3;
+	int i=0;
+
+	if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+		return 0;
+
+	va_copy( args2, args );
+	va_copy( args3, args );
+
+	if (m_fStreamOut != NULL) {
+
+		if (m_bUseConsoleColor && !m_bNoConsoleColor)
+			TextColor( col );
+
+		i = vfprintf( m_fStreamOut, s, args );
+
+		if (m_bUseConsoleColor && !m_bNoConsoleColor)
+			TextNormal();
+
+		fflush( m_fStreamOut );
+	}
+
+	if (m_pFuncOut != NULL)
+		(*m_pFuncOut)( s, args2 );
+
+	if (m_fLogFile != NULL) {
+		vfprintf( m_fLogFile, s, args3 );
+		fflush( m_fLogFile );
+	}
+
+	va_end( args3 );
+	va_end( args2 );
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf_or_file( FILE *a, const char *s, va_list args ) {
+
+	va_list args2, args3;
+	int i=0;
+
+	if (a != NULL) {
+
+		i = vfprintf( a, s, args );
+		fflush( a );
+
+	} else {
+
+		if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+			return 0;
+
+		va_copy( args2, args );
+		va_copy( args3, args );
+
+		if (m_fStreamOut != NULL) {
+			i = vfprintf( m_fStreamOut, s, args );
+			fflush( m_fStreamOut );
+		}
+
+		if (m_pFuncOut != NULL)
+			(*m_pFuncOut)( s, args2 );
+
+		if (m_fLogFile != NULL) {
+			vfprintf( m_fLogFile, s, args3 );
+			fflush( m_fLogFile );
+		}
+
+		va_end( args3 );
+		va_end( args2 );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf_or_file( PK_CONSOLE_COLOR col, FILE *a, const char *s, va_list args ) {
+
+	va_list args2, args3;
+	int i=0;
+
+	if (a != NULL) {
+
+		i = vfprintf( a, s, args );
+		fflush( a );
+
+	} else {
+
+		if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+			return 0;
+
+		va_copy( args2, args );
+		va_copy( args3, args );
+
+		if (m_fStreamOut != NULL) {
+
+			if (m_bUseConsoleColor && !m_bNoConsoleColor)
+				TextColor( col );
+
+			i = vfprintf( m_fStreamOut, s, args );
+
+			if (m_bUseConsoleColor && !m_bNoConsoleColor)
+				TextNormal();
+
+			fflush( m_fStreamOut );
+		}
+
+		if (m_pFuncOut != NULL)
+			(*m_pFuncOut)( s, args2 );
+
+		if (m_fLogFile != NULL) {
+			vfprintf( m_fLogFile, s, args3 );
+			fflush( m_fLogFile );
+		}
+
+		va_end( args3 );
+		va_end( args2 );
+	}
+
+	return i;
+}
+
+
+
+
+
+

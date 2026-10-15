@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -24,8 +24,8 @@
 //>>>HEADER
 
 
-#ifndef __PK_LINALG_H
-#define __PK_LINALG_H
+#ifndef INC__PK_LINALG_H
+#define INC__PK_LINALG_H
 
 // This file must always be the first include
 #include "../pk_config.h"
@@ -34,11 +34,14 @@
 
 #include "pk_linalg_eigen.h"
 
-typedef CPKVectorD_Eigen_NI CPKVectorD;
-typedef CPKVectorC_Eigen_NI CPKVectorC;
 
-typedef CPKMatrixD_Eigen_NI CPKMatrixD;
-typedef CPKMatrixC_Eigen_NI CPKMatrixC;
+typedef CPKLinAlg_Eigen CPKLinAlg;
+
+typedef CPKVectorD_Eigen CPKVectorD;
+typedef CPKVectorC_Eigen CPKVectorC;
+
+typedef CPKMatrixD_Eigen CPKMatrixD;
+typedef CPKMatrixC_Eigen CPKMatrixC;
 
 
 

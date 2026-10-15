@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -29,6 +29,7 @@
 
 #include "pk_model.h"
 #include "pk_tools.h"
+#include "pk_system.h"
 
 
 
@@ -44,6 +45,443 @@ const char *GetSourceVersion_pk_model() {
 	GET_SOURCE_VERSION( buf );
 	return buf;
 }
+
+
+
+
+CPKModel::CPKModel( CPKInstance & inst, CPKSystem & sys ) : m_IN( inst ), m_SYS( sys ), m_pTempParameter( NULL ), m_bParameterBlockOpen (false ),
+		m_bModelInitialized( false ), m_pCurrentSnapshot( NULL ) {
+}
+
+
+
+
+int CPKModel::InitializeModel_Before() {
+
+	if (m_bModelInitialized) {
+		m_IN.pkiprintf_err( "\nCPKModel::InitializeModel_Before(): Error: Model already initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::InitializeModel_After() {
+
+	m_bModelInitialized = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::ReleaseModel_Before() {
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::ReleaseModel_After() {
+
+	m_bModelInitialized = false;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::GetAtomCount() const {
+
+	return m_IN.GetSystem()->GetAtomCount();
+}
+
+
+
+
+int CPKModel::SetModelParameter( const char *s ) {
+
+	if (m_pTempParameter != NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter(): Error: m_pTempParameter != NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pTempParameter = new CPKModelParameter();
+	m_pTempParameter->m_sParameterName = s;
+
+	int ret = SetModelParameter_Process();
+
+	delete m_pTempParameter;
+	m_pTempParameter = NULL;
+
+	return ret;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Inline( const char *s ) {
+
+	m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Inline(): Error: Not yet implemented.\n\n" );
+	return PK_ERR_NOT_IMPLEMENTED;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Int( const char *s, int val ) {
+
+	if (m_pTempParameter != NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Int(): Error: m_pTempParameter != NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pTempParameter = new CPKModelParameter();
+	m_pTempParameter->m_sParameterName = s;
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_INT;
+	mpv->m_oValue.m_iValueInteger = val;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	int ret = SetModelParameter_Process();
+
+	delete m_pTempParameter;
+	m_pTempParameter = NULL;
+
+	return ret;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Real( const char *s, double val ) {
+
+	if (m_pTempParameter != NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Real(): Error: m_pTempParameter != NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pTempParameter = new CPKModelParameter();
+	m_pTempParameter->m_sParameterName = s;
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_REAL;
+	mpv->m_oValue.m_fValueReal = val;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	int ret = SetModelParameter_Process();
+
+	delete m_pTempParameter;
+	m_pTempParameter = NULL;
+
+	return ret;
+}
+
+
+
+
+int CPKModel::SetModelParameter_String( const char *s, const char *val ) {
+
+	if (m_pTempParameter != NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_String(): Error: m_pTempParameter != NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pTempParameter = new CPKModelParameter();
+	m_pTempParameter->m_sParameterName = s;
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_STRING;
+	std::string *pstr = new std::string();
+	*pstr = val;
+	mpv->m_oValue.m_pValuePointer = (void*)pstr;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	int ret = SetModelParameter_Process();
+
+	delete m_pTempParameter;
+	m_pTempParameter = NULL;
+
+	return ret;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Bool( const char *s, bool val ) {
+
+	if (m_pTempParameter != NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Bool(): Error: m_pTempParameter != NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pTempParameter = new CPKModelParameter();
+	m_pTempParameter->m_sParameterName = s;
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_BOOL;
+	mpv->m_oValue.m_iValueInteger = val ? 1 : 0;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	int ret = SetModelParameter_Process();
+
+	delete m_pTempParameter;
+	m_pTempParameter = NULL;
+
+	return ret;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Flag( const char *s, const char *val ) {
+
+	if (m_pTempParameter != NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Flag(): Error: m_pTempParameter != NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pTempParameter = new CPKModelParameter();
+	m_pTempParameter->m_sParameterName = s;
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_FLAG;
+	std::string *pstr = new std::string();
+	*pstr = val;
+	mpv->m_oValue.m_pValuePointer = (void*)pstr;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	int ret = SetModelParameter_Process();
+
+	delete m_pTempParameter;
+	m_pTempParameter = NULL;
+
+	return ret;
+}
+
+
+
+
+int CPKModel::SetModelParameter_IntArray( const char *s, const std::vector<int> & val ) {
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_RealArray( const char *s, const std::vector<double> & val ) {
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Block_Begin( const char *s ) {
+
+	if (m_bParameterBlockOpen) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Begin(): Error: Parameter block already open.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pTempParameter != NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Begin(): Error: m_pTempParameter != NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pTempParameter = new CPKModelParameter();
+	m_pTempParameter->m_sParameterName = s;
+
+	m_bParameterBlockOpen = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Block_Int( int val ) {
+
+	if (!m_bParameterBlockOpen) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Int(): Error: No parameter block is open.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pTempParameter == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Int(): Error: m_pTempParameter == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_INT;
+	mpv->m_oValue.m_iValueInteger = val;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Block_Real( double val ) {
+
+	if (!m_bParameterBlockOpen) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Real(): Error: No parameter block is open.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pTempParameter == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Real(): Error: m_pTempParameter == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_REAL;
+	mpv->m_oValue.m_fValueReal = val;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Block_String( const char *val ) {
+
+	if (!m_bParameterBlockOpen) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_String(): Error: No parameter block is open.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pTempParameter == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_String(): Error: m_pTempParameter == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_STRING;
+	std::string *pstr = new std::string();
+	*pstr = val;
+	mpv->m_oValue.m_pValuePointer = (void*)pstr;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Block_Bool( bool val ) {
+
+	if (!m_bParameterBlockOpen) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Bool(): Error: No parameter block is open.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pTempParameter == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Bool(): Error: m_pTempParameter == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_BOOL;
+	mpv->m_oValue.m_iValueInteger = val ? 1 : 0;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Block_Flag( const char *val ) {
+
+	if (!m_bParameterBlockOpen) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Flag(): Error: No parameter block is open.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pTempParameter == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Flag(): Error: m_pTempParameter == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_STRING;
+	std::string *pstr = new std::string();
+	*pstr = val;
+	mpv->m_oValue.m_pValuePointer = (void*)pstr;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Block_IntArray( const std::vector<int> & val ) {
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Block_RealArray( const std::vector<double> & val ) {
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel::SetModelParameter_Block_End() {
+
+	if (!m_bParameterBlockOpen) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_End(): Error: No parameter block is open.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pTempParameter == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_End(): Error: m_pTempParameter == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	int ret = SetModelParameter_Process();
+
+	delete m_pTempParameter;
+	m_pTempParameter = NULL;
+
+	return ret;
+}
+
+
+
+
+
+
+
+
+
+
 
 
 

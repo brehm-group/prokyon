@@ -1,12 +1,51 @@
-#ifndef B2_NORM_H
-#define B2_NORM_H
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
+
+
+#ifndef INC__B2_NORM_H
+#define INC__B2_NORM_H
+
+
+// This file must always be the first include
+#include "../../core/pk_global.h"
+
 
 #include "descriptor.h"
 #include "b2.h"
+
+#include "../../core/pk_linalg.h"
+
 #include <string>
 #include <vector>
 #include <functional>
-#include "../../core/pk_linalg.h"
 
 
 class Structure;
@@ -15,9 +54,10 @@ class Structure;
 class B2_Norm : public B2 {
 public:
 
-	B2_Norm();
+	B2_Norm( CPKInstance & inst );
 
 	B2_Norm(
+		CPKInstance & inst,
 		const std::string & radial_basis, const std::string & cutoff_function,
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
@@ -25,6 +65,7 @@ public:
 	);
 
 	B2_Norm(
+		CPKInstance & inst,
 		const std::string & radial_basis, const std::string & cutoff_function,
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
@@ -34,10 +75,11 @@ public:
 
 	DescriptorValues compute_struc( Structure & structure );
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 	CPKMatrixD compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	);
+
 	CPKMatrixD compute_force_dervs(
 		const DescriptorValues & desc, const int species
 	);
@@ -47,6 +89,7 @@ public:
 
 
 void compute_b2_norm(
+	CPKInstance & inst,
 	CPKMatrixD & B2_vals, CPKMatrixD & B2_force_dervs,
 	CPKVectorD & B2_norms, CPKVectorD & B2_force_dots,
 	CPKVectorD & B2_unnorm_norms,
