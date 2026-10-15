@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -29,7 +29,7 @@
 
 
 
-#ifdef PK_BUILD_PKTOOL
+#ifdef PK_BUILD_OLD_PKTOOL
 
 
 
@@ -91,7 +91,7 @@ void LocalHyps_To_Opt( const std::vector<double> & local_hyps, double *x_opt, co
 
 #if 0
 
-#include "../../contrib/lmfit/lmmin.h"
+#include "../contrib/lmfit/lmmin.h"
 
 
 struct lmmin_data {
@@ -186,7 +186,7 @@ void CMLModel::Optimize_Hyperparameters() {
 	if (!m_bEnergy)
 		flags[ flags.size()-3 ] = 0; // No energies: exclude energy noise
 
-	#ifndef PK_FLARE_STRESS
+	#ifndef PK_XFLARE_STRESS
 		flags[ flags.size()-1 ] = 0; // No stress training: exclude stress noise
 	#endif
 
@@ -361,7 +361,7 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 	if (!m_bEnergy)
 		flags[ flags.size()-3 ] = 0; // No energies: exclude energy noise
 
-	#ifndef PK_FLARE_STRESS
+	#ifndef PK_XFLARE_STRESS
 		flags[ flags.size()-1 ] = 0; // No stress training: exclude stress noise
 	#endif
 
@@ -772,7 +772,7 @@ void CMLModel::Optimize_Hyperparameters_CG( int nsteps, double thresh, double tr
 	if (!m_bEnergy)
 		flags[ flags.size()-3 ] = 0; // No energies: exclude energy noise
 
-	#ifndef PK_FLARE_STRESS
+	#ifndef PK_XFLARE_STRESS
 		flags[ flags.size()-1 ] = 0; // No stress training: exclude stress noise
 	#endif
 

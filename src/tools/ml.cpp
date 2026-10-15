@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -29,7 +29,7 @@
 #include <iostream>
 
 
-#ifdef PK_BUILD_PKTOOL
+#ifdef PK_BUILD_OLD_PKTOOL
 
 
 
@@ -50,6 +50,7 @@ const char *GetSourceVersion_ml() {
 
 #include "ml.h"
 #include "../core/pk_timing.h"
+#include "../core/pk_tools.h"
 
 #include "../xflare/descriptors/b1.h"
 #include "../xflare/descriptors/b2.h"
@@ -77,7 +78,7 @@ const char *GetSourceVersion_ml() {
 
 bool CSnapshot::ReadXYZ( FILE *f, bool force, bool restart ) {
 
-	PK_TIMER_START_1( FLARE_ML_ReadXYZ );
+	PK_TIMER_START_1( XFLARE_ML_ReadXYZ );
 
 	char buf[1024], *p, *q;
 	int n, z, z2, nc;
@@ -86,14 +87,14 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force, bool restart ) {
 
 	if (f == NULL) {
 		pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: File handle is NULL.\n\n" );
-		PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+		PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 		return false;
 	}
 
 	fgets( buf, 1023, f );
 
 	if (feof(f)) {
-		PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+		PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 		return false;
 	}
 
@@ -111,7 +112,7 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force, bool restart ) {
 	} else {
 		if (m_pSystem->m_iNOA != n) {
 			pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected atom count %d != %d.\n\n", n, m_pSystem->m_iNOA );
-			PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+			PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 			return false;
 		}
 		needlabels = false;
@@ -129,7 +130,7 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force, bool restart ) {
 		fgets( buf, 1023, f );
 		if (feof( f )) {
 			pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n", z+1, n );
-			PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+			PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 			return false;
 		}
 		p = buf;
@@ -143,7 +144,7 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force, bool restart ) {
 				if (z != 0) {
 					if (nc != z2) {
 						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns (%d != %d) in line %d.\n\n", z2, nc, z+1 );
-						PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 						return false;
 					}
 				} else {
@@ -152,12 +153,12 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force, bool restart ) {
 					if (restart) {
 						if (nc != 8) {
 							pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: A restart file needs 8 columns, but %d were found.\n\n", nc );
-							PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+							PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 							return false;
 						}
 					} else if ((nc != 4) && (nc != 7)) {
 						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n", nc );
-						PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 						return false;
 					}
 				}
@@ -171,7 +172,7 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force, bool restart ) {
 					else if (strcmp( p, m_pSystem->m_saLabels[z].c_str() ) != 0) {
 						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected label at position %d/%d: \"%s\" != \"%s\".\n\n",
 							z+1, n, p, m_pSystem->m_saLabels[z].c_str() );
-						PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 						return false;
 					}
 					break;
@@ -211,7 +212,7 @@ bool CSnapshot::ReadXYZ( FILE *f, bool force, bool restart ) {
 		}
 	}
 
-	PK_TIMER_STOP_1( FLARE_ML_ReadXYZ );
+	PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 
 	return true;
 }
@@ -491,7 +492,7 @@ void CSystem::PrintTypeInfo() const {
 
 void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energies, const int start, const int steps, const int stride ) {
 
-	PK_TIMER_START_1( FLARE_ML_ReadTrajectory );
+	PK_TIMER_START_1( XFLARE_ML_ReadTrajectory );
 
 	UNUSED(start);
 
@@ -511,7 +512,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 
 	if (fp == NULL) {
 		pkprintf_err( "ReadTrajectory(): Error: Could not open position trajectory \"%s\" for reading.\n\n", pos );
-		PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
+		PK_TIMER_STOP_1( XFLARE_ML_ReadTrajectory );
 		return;
 	}
 
@@ -521,7 +522,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 
 		if (ff == NULL) {
 			pkprintf_err( "ReadTrajectory(): Error: Could not open force trajectory \"%s\" for reading.\n\n", frc );
-			PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
+			PK_TIMER_STOP_1( XFLARE_ML_ReadTrajectory );
 			return;
 		}
 	}
@@ -530,7 +531,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 
 	while (!feof(fp)) {
 	
-		snap = new CSnapshot( this );
+		snap = new CSnapshot( m_IN, this );
 
 		if (!snap->ReadXYZ( fp )) {
 			delete snap;
@@ -540,7 +541,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 		if (frc != NULL) {
 			if (!snap->ReadXYZ( ff, true )) {
 				pkprintf_err( "ReadTrajectory(): Error: Could not read from force trajectory.\n\n" );
-				PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
+				PK_TIMER_STOP_1( XFLARE_ML_ReadTrajectory );
 				return;
 			}
 		}
@@ -584,7 +585,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 					// Only report error if it's NOT end-of-file
 					if (!feof(fp)) {
 						pkprintf_err( "ReadTrajectory(): Error: Could not skip in position trajectory.\n\n" );
-						PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
+						PK_TIMER_STOP_1( XFLARE_ML_ReadTrajectory );
 						return;
 					}
 					// If it's just EOF, break silently
@@ -595,7 +596,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 						// Only report error if it's NOT end-of-file
 						if (!feof(fp)) {
 							pkprintf_err( "ReadTrajectory(): Error: Could not skip in force trajectory.\n\n" );
-							PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
+							PK_TIMER_STOP_1( XFLARE_ML_ReadTrajectory );
 							return;
 						}
 						// If it's just EOF, break silently
@@ -639,7 +640,7 @@ void CSystem::ReadTrajectory( const char *pos, const char *frc, const bool energ
 
 	pkprintf( PK_COL_WHITE, "<<< Reading Trajectory Done <<<\n\n" );
 
-	PK_TIMER_STOP_1( FLARE_ML_ReadTrajectory );
+	PK_TIMER_STOP_1( XFLARE_ML_ReadTrajectory );
 }
 
 
@@ -694,10 +695,6 @@ CSystem::~CSystem() {
 
 
 
-static int PeriodicImage1D( double val, double mi, double ma ) {
-
-	return (int)floor( (val-mi) / (ma-mi) );
-}
 
 
 
@@ -741,19 +738,19 @@ bool CMLModel::BuildCutoffMatrix(
 	const char *mode_name;
 
 	switch( mode ) {
-		case FLARE_CUTOFF_MODE_UNIFORM:
+		case XFLARE_CUTOFF_MODE_UNIFORM:
 			n_needed = 1;
 			mode_name = "uniform";
 			break;
-		case FLARE_CUTOFF_MODE_PER_PAIR:
+		case XFLARE_CUTOFF_MODE_PER_PAIR:
 			n_needed = n_types * ( n_types + 1 ) / 2;
 			mode_name = "per-pair";
 			break;
-		case FLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
+		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
 			n_needed = n_types;
 			mode_name = "per-central-type";
 			break;
-		case FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
+		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
 			n_needed = n_types;
 			mode_name = "per-neighbor-type";
 			break;
@@ -779,17 +776,17 @@ bool CMLModel::BuildCutoffMatrix(
 		}
 	}
 
-	cutoffs = CPKMatrixD::Zero( n_types, n_types );
+	cutoffs = CPKMatrixD::Zero( m_IN, n_types, n_types );
 
 	switch( mode ) {
 
-		case FLARE_CUTOFF_MODE_UNIFORM:
-			cutoffs = CPKMatrixD::Constant( n_types, n_types, values[ 0 ] );
+		case XFLARE_CUTOFF_MODE_UNIFORM:
+			cutoffs = CPKMatrixD::Constant( m_IN, n_types, n_types, values[ 0 ] );
 			break;
 
 		// Row-major upper triangle including the diagonal:
 		// ( 0,0 ), ( 0,1 ), ... ( 0,n-1 ), ( 1,1 ), ... ( n-1,n-1 ).
-		case FLARE_CUTOFF_MODE_PER_PAIR: {
+		case XFLARE_CUTOFF_MODE_PER_PAIR: {
 			int counter = 0;
 			for (int a = 0; a < n_types; a++) {
 				for (int b = a; b < n_types; b++) {
@@ -802,14 +799,14 @@ bool CMLModel::BuildCutoffMatrix(
 		}
 
 		// Depends on the central species only, i.e. every column is identical.
-		case FLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
+		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
 			for (int a = 0; a < n_types; a++)
 				for (int b = 0; b < n_types; b++)
 					cutoffs( a, b ) = values[ a ];
 			break;
 
 		// Depends on the neighbor species only, i.e. every row is identical.
-		case FLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
+		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
 			for (int a = 0; a < n_types; a++)
 				for (int b = 0; b < n_types; b++)
 					cutoffs( a, b ) = values[ b ];
@@ -861,6 +858,7 @@ void CMLModel::AddDescriptor_B1( double cutoff, int n_rad ) {
 	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
 	m_oaDescriptors.push_back( new B1(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -893,6 +891,7 @@ void CMLModel::AddDescriptor_B1( const CPKMatrixD & cutoffs, int n_rad ) {
 	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
 	m_oaDescriptors.push_back( new B1(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -921,6 +920,7 @@ void CMLModel::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B2(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -950,6 +950,7 @@ void CMLModel::AddDescriptor_B2( const CPKMatrixD & cutoffs, int n_rad, int l_ma
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B2(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -978,6 +979,7 @@ void CMLModel::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B2_Simple(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -1007,6 +1009,7 @@ void CMLModel::AddDescriptor_B2_Simple( const CPKMatrixD & cutoffs, int n_rad, i
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B2_Simple(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -1035,6 +1038,7 @@ void CMLModel::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max ) {
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B2_Norm(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -1064,6 +1068,7 @@ void CMLModel::AddDescriptor_B2_Norm( const CPKMatrixD & cutoffs, int n_rad, int
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B2_Norm(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -1092,6 +1097,7 @@ void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B3(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -1121,6 +1127,7 @@ void CMLModel::AddDescriptor_B3( const CPKMatrixD & cutoffs, int n_rad, int l_ma
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B3(
+		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
@@ -1140,6 +1147,7 @@ void CMLModel::AddDescriptor_TwoBody( double cutoff ) {
 		m_fMaxCutoff = cutoff;
 
 	m_oaDescriptors.push_back( new TwoBody(
+		m_IN,
 		cutoff,
 		m_pSystem->m_iNSpecies,
 		"quadratic", // Cutoff function
@@ -1157,6 +1165,7 @@ void CMLModel::AddDescriptor_ThreeBody( double cutoff ) {
 		m_fMaxCutoff = cutoff;
 
 	m_oaDescriptors.push_back( new ThreeBody(
+		m_IN,
 		cutoff,
 		m_pSystem->m_iNSpecies,
 		"quadratic", // Cutoff function
@@ -1174,6 +1183,7 @@ void CMLModel::AddDescriptor_ThreeBody_Wide( double cutoff ) {
 		m_fMaxCutoff = cutoff;
 
 	m_oaDescriptors.push_back( new ThreeBodyWide(
+		m_IN,
 		cutoff,
 		m_pSystem->m_iNSpecies,
 		"quadratic", // Cutoff function
@@ -1191,6 +1201,7 @@ void CMLModel::AddDescriptor_FourBody( double cutoff ) {
 		m_fMaxCutoff = cutoff;
 
 	m_oaDescriptors.push_back( new FourBody(
+		m_IN,
 		cutoff,
 		m_pSystem->m_iNSpecies,
 		"quadratic", // Cutoff function
@@ -1233,6 +1244,7 @@ void CMLModel::AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std
 	descriptor_settings.push_back( l_max );
 
 	m_oaDescriptors.push_back( new B2(
+		m_IN,
 		custom_rad, // Radial basis set
 		custom_cut, // Cutoff function
 		radial_hyps,
@@ -1255,11 +1267,11 @@ void CMLModel::Initialize() {
 
 	for (z=0;z<(int)m_oaKernelList.size();z++) {
 		switch( m_oaKernelList[z].first ) {
-			case FLARE_KERNEL_NORMALIZED_DOT_PRODUCT:
-				m_oaKernels.push_back( new NormalizedDotProduct( m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
+			case XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT:
+				m_oaKernels.push_back( new NormalizedDotProduct( m_IN, m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
 				break;
 
-			case FLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM: {
+			case XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM: {
 
 				const int n_types = m_pSystem->m_iNSpecies;
 				const int n_off   = n_types * ( n_types - 1 ) / 2;
@@ -1272,7 +1284,7 @@ void CMLModel::Initialize() {
 				}
 
 				// Symmetric, unit diagonal; the identity when no coefficients were supplied.
-				CPKMatrixD icm_coeffs = CPKMatrixD::Identity( n_types, n_types );
+				CPKMatrixD icm_coeffs = CPKMatrixD::Identity( m_IN, n_types, n_types );
 
 				int counter = 0;
 				for (int a = 0; a < n_types; a++) {
@@ -1285,12 +1297,12 @@ void CMLModel::Initialize() {
 					}
 				}
 
-				m_oaKernels.push_back( new NormalizedDotProduct_ICM( m_oaKernelList[z].second[0], m_oaKernelList[z].second[1], icm_coeffs ) );
+				m_oaKernels.push_back( new NormalizedDotProduct_ICM( m_IN, m_oaKernelList[z].second[0], m_oaKernelList[z].second[1], icm_coeffs ) );
 				break;
 			}
 
-			case FLARE_KERNEL_SQUARED_EXPONENTIAL:
-				m_oaKernels.push_back( new SquaredExponential( m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
+			case XFLARE_KERNEL_SQUARED_EXPONENTIAL:
+				m_oaKernels.push_back( new SquaredExponential( m_IN, m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
 				break;
 
 			default:
@@ -1301,6 +1313,7 @@ void CMLModel::Initialize() {
 	}
 
 	m_pSGPModel = new SparseGP(
+		m_IN,
 		m_oaKernels,
 		//m_fNoiseEnergy * m_fUnitFactor,
 		//m_fNoiseForce * m_fUnitFactor,
@@ -1350,7 +1363,7 @@ void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_re
 	// 	return;
 	// #endif
 
-	PK_TIMER_START_1( FLARE_ML_WriteRestartData );
+	PK_TIMER_START_1( XFLARE_ML_WriteRestartData );
 
 	FILE *a;
 	int z;
@@ -1412,7 +1425,7 @@ void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_re
 
 	fclose( a );
 
-	PK_TIMER_STOP_1( FLARE_ML_WriteRestartData );
+	PK_TIMER_STOP_1( XFLARE_ML_WriteRestartData );
 }
 
 
@@ -1427,7 +1440,7 @@ void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_re
  */
 void CMLModel::WriteStructureToArchive( const CSnapshot *snap ) {
 
-	PK_TIMER_START_1( FLARE_ML_WriteRestartData );
+	PK_TIMER_START_1( XFLARE_ML_WriteRestartData );
 
 	FILE *a;
 	int z;
@@ -1484,7 +1497,7 @@ void CMLModel::WriteStructureToArchive( const CSnapshot *snap ) {
 
 	fclose( a );
 
-	PK_TIMER_STOP_1( FLARE_ML_WriteRestartData );
+	PK_TIMER_STOP_1( XFLARE_ML_WriteRestartData );
 }
 
 
@@ -1506,7 +1519,7 @@ void CMLModel::WriteNewRestart() {
 
 void CMLModel::ExportClusters( const CSnapshot *snap, const char *s, const bool new_restart ) {
 
-	PK_TIMER_START_1( FLARE_ML_ExportClusters );
+	PK_TIMER_START_1( XFLARE_ML_ExportClusters );
 
 	FILE *a;
 	int z, z0, ti, ti2;
@@ -1585,14 +1598,14 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s, const bool 
 
 	fclose( a );
 
-	PK_TIMER_STOP_1( FLARE_ML_ExportClusters );
+	PK_TIMER_STOP_1( XFLARE_ML_ExportClusters );
 }
 
 
 
 void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std::vector<double> & threshold, const int n_high_err, const double err_threshold ) {
 
-	PK_TIMER_START_1( FLARE_ML_AddTrainingStructure );
+	PK_TIMER_START_1( XFLARE_ML_AddTrainingStructure );
 
 	Structure *str;
 	int z;
@@ -1602,6 +1615,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 
 		if (m_pSystem->m_bPeriodic)
 			str = new Structure(
+				m_IN,
 				m_pSystem->m_mCell,
 				m_pSystem->m_iaType,
 				snap->m_vaPositions,
@@ -1610,6 +1624,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 			);
 		else
 			str = new Structure(
+				m_IN,
 				m_pSystem->m_iaType,
 				snap->m_vaPositions,
 				m_fMaxCutoff,
@@ -1779,7 +1794,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 	} else
 		WriteStructureToRestart( snap );
 
-	PK_TIMER_STOP_1( FLARE_ML_AddTrainingStructure );
+	PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
 }
 
 
@@ -1792,6 +1807,7 @@ void CMLModel::PrepareStructure( CSnapshot *snap ) {
 
 		if (m_pSystem->m_bPeriodic)
 			str = new Structure(
+				m_IN,
 				m_pSystem->m_mCell,
 				m_pSystem->m_iaType,
 				snap->m_vaPositions,
@@ -1800,6 +1816,7 @@ void CMLModel::PrepareStructure( CSnapshot *snap ) {
 			);
 		else
 			str = new Structure(
+				m_IN,
 				m_pSystem->m_iaType,
 				snap->m_vaPositions,
 				m_fMaxCutoff,
@@ -1814,7 +1831,7 @@ void CMLModel::PrepareStructure( CSnapshot *snap ) {
 
 void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool sor, bool dtc ) {
 
-	PK_TIMER_START_1( FLARE_ML_PredictStructure );
+	PK_TIMER_START_1( XFLARE_ML_PredictStructure );
 
 	int z, z2;
 	Structure *str;
@@ -1824,6 +1841,7 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 		if (m_pSystem->m_bPeriodic)
 			str = new Structure(
+				m_IN,
 				m_pSystem->m_mCell,
 				m_pSystem->m_iaType,
 				snap->m_vaPositions,
@@ -1832,6 +1850,7 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 			);
 		else
 			str = new Structure(
+				m_IN,
 				m_pSystem->m_iaType,
 				snap->m_vaPositions,
 				m_fMaxCutoff,
@@ -1905,21 +1924,21 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 			snap->m_faDTC[ z ] = sqrt( SQR(str->variance_efs( z*3+1 )) + SQR(str->variance_efs( z*3+2 )) + SQR(str->variance_efs( z*3+3 )) ) / m_fUnitFactor;
 	}
 
-	PK_TIMER_STOP_1( FLARE_ML_PredictStructure );
+	PK_TIMER_STOP_1( XFLARE_ML_PredictStructure );
 }
 
 
 
 void CMLModel::UpdateModel() {
 
-	PK_TIMER_START_1( FLARE_ML_UpdateModel );
+	PK_TIMER_START_1( XFLARE_ML_UpdateModel );
 
 	if (m_bNewQR)
 		m_pSGPModel->update_matrices_QR_Cholesky( false /* silent */ );
 	else
 		m_pSGPModel->update_matrices_QR( false /* silent */ );
 
-	PK_TIMER_STOP_1( FLARE_ML_UpdateModel );
+	PK_TIMER_STOP_1( XFLARE_ML_UpdateModel );
 }
 
 
@@ -1979,7 +1998,7 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 
 //void CMLModel::ReadRestartFile( const char *fname ) {
 //
-//	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
+//	PK_TIMER_START_1( XFLARE_ML_ReadRestartFile );
 //
 //	FILE *a;
 //	char buf[1024], *p, *q;
@@ -2185,14 +2204,14 @@ void CMLModel::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel )
 //
 //	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
 //
-//	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
+//	PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
 //}
 
 
 
 void CMLModel::ReadRestartFile( const char *fname ) {
 
-	PK_TIMER_START_1( FLARE_ML_ReadRestartFile );
+	PK_TIMER_START_1( XFLARE_ML_ReadRestartFile );
 
 	// No CUR from restart file
 	const bool CUR_requested = m_bCUR;
@@ -2240,7 +2259,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 	while (true) {
 
-		snap = new CSnapshot( m_pSystem );
+		snap = new CSnapshot( m_IN, m_pSystem );
 
 		if (!snap->ReadXYZ( a, false, true )) {
 			delete snap; // not stored in snaparr, free before leaving the loop
@@ -2338,6 +2357,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 
 		if (m_pSystem->m_bPeriodic)
 			str = new Structure(
+				m_IN,
 				m_pSystem->m_mCell,
 				m_pSystem->m_iaType,
 				snap->m_vaPositions,
@@ -2346,6 +2366,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 			);
 		else
 			str = new Structure(
+				m_IN,
 				m_pSystem->m_iaType,
 				snap->m_vaPositions,
 				m_fMaxCutoff,
@@ -2570,7 +2591,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 	if (CUR_requested)
 		m_bCUR = true;
 
-	PK_TIMER_STOP_1( FLARE_ML_ReadRestartFile );
+	PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
 }
 
 
