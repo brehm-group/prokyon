@@ -1,7 +1,7 @@
 #ifndef WIGNER3J
 #define WIGNER3J
 
-#include "../../pk_linalg.h"
+#include "../../core/pk_linalg.h"
 
 
 

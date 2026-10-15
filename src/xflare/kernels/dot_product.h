@@ -3,7 +3,7 @@
 
 #include "kernel.h"
 #include <vector>
-#include "../../pk_linalg.h"
+#include "../../core/pk_linalg.h"
 
 
 

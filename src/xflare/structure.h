@@ -4,8 +4,8 @@
 
 #include "descriptors/descriptor.h"
 #include <vector>
-#include "../pk_linalg.h"
-#include "../pk_math.h"
+#include "../core/pk_linalg.h"
+#include "../core/pk_math.h"
 
 
 

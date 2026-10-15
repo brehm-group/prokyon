@@ -4,8 +4,8 @@
 
 #include <gtest/gtest.h>
 
-#include "../../pk_math.h"
-#include "../../pk_linalg.h"
+#include "../../src/core/pk_math.h"
+#include "../../src/core/pk_linalg.h"
 
 
 

@@ -11,11 +11,11 @@
 #include <string>
 
 #include "test_kernels.h"
-#include "../../flare/descriptors/b1.h"
-#include "../../flare/descriptors/b3.h"
-#include "../../flare/kernels/normalized_dot_product.h"
-#include "../../flare/kernels/norm_dot_icm.h"
-#include "../../flare/sparse_gp.h"
+#include "../../src/xflare/descriptors/b1.h"
+#include "../../src/xflare/descriptors/b3.h"
+#include "../../src/xflare/kernels/normalized_dot_product.h"
+#include "../../src/xflare/kernels/norm_dot_icm.h"
+#include "../../src/xflare/sparse_gp.h"
 
 
 

@@ -54,13 +54,13 @@ const char *GetSourceVersion_pktool() {
 
 #include <stdio.h>
 #include "ml.h"
-#include "../flare/sparse_gp.h"
-#include "../flare/kernels/normalized_dot_product.h"
+#include "../xflare/sparse_gp.h"
+#include "../xflare/kernels/normalized_dot_product.h"
 #include <iostream>
 #include <string>
 
-#include "../pk_misc.h"
-#include "../pk_timing.h"
+#include "../core/pk_misc.h"
+#include "../core/pk_timing.h"
 
 #ifdef _MSC_VER
 	#include <windows.h>

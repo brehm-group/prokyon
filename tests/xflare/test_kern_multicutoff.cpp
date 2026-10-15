@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 
 #include "test_kernels.h"
-#include "../../flare/kernels/normalized_dot_product.h"
-#include "../../flare/kernels/norm_dot_icm.h"
-#include "../../flare/kernels/squared_exponential.h"
+#include "../../src/xflare/kernels/normalized_dot_product.h"
+#include "../../src/xflare/kernels/norm_dot_icm.h"
+#include "../../src/xflare/kernels/squared_exponential.h"
 
 
 

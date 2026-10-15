@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 #include <functional>
-#include "../../pk_linalg.h"
+#include "../../core/pk_linalg.h"
 
 
 

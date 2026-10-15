@@ -52,7 +52,7 @@ breathe_domain_by_extension = {
 breathe_default_members = ("members", "undoc-members")
 breathe_projects_source = {
     "prokyon" : (
-        ROOT, ["pk_misc.cpp"]
+        ROOT, ["src/core/pk_misc.cpp"]
     )
 }
 

@@ -9,8 +9,8 @@
 #include <iomanip>
 
 #include "test_structure.h"
-#include "../../flare/structure.h"
-#include "../../flare/descriptors/descriptor.h"
+#include "../../src/xflare/structure.h"
+#include "../../src/xflare/descriptors/descriptor.h"
 
 
 

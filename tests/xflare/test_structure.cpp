@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "../../pk_math.h"
-#include "../../flare/structure.h"
+#include "../../src/core/pk_math.h"
+#include "../../src/xflare/structure.h"
 
 
 

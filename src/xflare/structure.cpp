@@ -4,7 +4,7 @@
 // for "contrib" compilation units (.cpp/.c)
 #define PK_COMPILATION_UNIT_FLARE
 #define PK_COMPILATION_LANG_CPP
-#include "../pk_global.h"
+#include "../core/pk_global.h"
 
 // Build this module?
 #ifdef PK_MODEL_FLARE
@@ -13,7 +13,7 @@
 #include "structure.h"
 #include <fstream> // File operations
 #include <iostream>
-#include "../pk_tools.h"
+#include "../core/pk_tools.h"
 
 
 

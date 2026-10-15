@@ -5,7 +5,7 @@
 #include "../descriptors/descriptor.h"
 #include "../structure.h"
 #include <vector>
-#include "../../pk_linalg.h"
+#include "../../core/pk_linalg.h"
 
 
 class DescriptorValues;

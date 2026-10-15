@@ -49,8 +49,8 @@ const char *GetSourceVersion_opthyp() {
 
 
 #include "ml.h"
-#include "../flare/sparse_gp.h"
-#include "../flare/kernels/norm_dot_icm.h"
+#include "../xflare/sparse_gp.h"
+#include "../xflare/kernels/norm_dot_icm.h"
 #include <vector>
 
 
@@ -91,7 +91,7 @@ void LocalHyps_To_Opt( const std::vector<double> & local_hyps, double *x_opt, co
 
 #if 0
 
-#include "../contrib/lmfit/lmmin.h"
+#include "../../contrib/lmfit/lmmin.h"
 
 
 struct lmmin_data {
@@ -248,7 +248,7 @@ void CMLModel::Optimize_Hyperparameters() {
 #if 1
 
 
-#include "../contrib/l-bfgs-b-c/lbfgsbc.h"
+#include "../../contrib/l-bfgs-b-c/lbfgsbc.h"
 
 
 
@@ -650,7 +650,7 @@ _next:
 
 
 extern "C" {
-	#include "../contrib/cg/cg.h"
+	#include "../../contrib/cg/cg.h"
 }
 
 

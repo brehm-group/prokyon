@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "test_kernels.h"
-#include "../../flare/kernels/normalized_dot_product.h"
+#include "../../src/xflare/kernels/normalized_dot_product.h"
 
 
 

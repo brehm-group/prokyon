@@ -25,7 +25,7 @@
 
 
 // This file must always be the first include
-#include "pk_config.h"
+#include "../pk_config.h"
 
 
 const char *GetRevisionInfo_pk_linalg_eigen_ni( unsigned int len ) {
@@ -46,7 +46,7 @@ const char *GetSourceVersion_pk_linalg_eigen_ni() {
 #include "pk_timing.h"
 #include "pk_memlog.h"
 
-#include "contrib/Eigen/Dense"
+#include "../../contrib/Eigen/Dense"
 
 #include <algorithm>
 #include <numeric> // Iota

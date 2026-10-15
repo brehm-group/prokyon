@@ -8,10 +8,10 @@
 #include <iomanip>
 
 #include "test_descriptors.h"
-// #include "../../flare/descriptors/b1.h"
-#include "../../flare/descriptors/b2.h"
-// #include "../../flare/descriptors/b3.h"
-#include "../../flare/kernels/kernel.h"
+// #include "../../src/xflare/descriptors/b1.h"
+#include "../../src/xflare/descriptors/b2.h"
+// #include "../../src/xflare/descriptors/b3.h"
+#include "../../src/xflare/kernels/kernel.h"
 
 
 

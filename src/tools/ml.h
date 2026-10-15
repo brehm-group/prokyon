@@ -28,9 +28,9 @@
 #define __ML_H
 
 
-#include "../pk_tools.h"
-#include "../pk_math.h"
-#include "../pk_linalg.h"
+#include "../core/pk_tools.h"
+#include "../core/pk_math.h"
+#include "../core/pk_linalg.h"
 
 #include <cstdio>
 

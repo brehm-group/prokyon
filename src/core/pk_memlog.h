@@ -28,7 +28,7 @@
 #define __PK_MEMLOG_H
 
 // This file must always be the first include
-#include "pk_config.h"
+#include "../pk_config.h"
 
 #include "pk_tools.h"
 

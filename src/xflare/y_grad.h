@@ -2,7 +2,7 @@
 #define Y_GRAD_H
 
 
-#include "../pk_linalg.h"
+#include "../core/pk_linalg.h"
 #include <vector>
 
 

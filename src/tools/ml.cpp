@@ -49,21 +49,21 @@ const char *GetSourceVersion_ml() {
 
 
 #include "ml.h"
-#include "../pk_timing.h"
+#include "../core/pk_timing.h"
 
-#include "../flare/descriptors/b1.h"
-#include "../flare/descriptors/b2.h"
-#include "../flare/descriptors/b2_simple.h"
-#include "../flare/descriptors/b2_norm.h"
-#include "../flare/descriptors/b3.h"
-#include "../flare/descriptors/two_body.h"
-#include "../flare/descriptors/three_body.h"
-#include "../flare/descriptors/three_body_wide.h"
-#include "../flare/descriptors/four_body.h"
-#include "../flare/kernels/normalized_dot_product.h"
-#include "../flare/kernels/norm_dot_icm.h"
-#include "../flare/kernels/squared_exponential.h"
-#include "../flare/sparse_gp.h"
+#include "../xflare/descriptors/b1.h"
+#include "../xflare/descriptors/b2.h"
+#include "../xflare/descriptors/b2_simple.h"
+#include "../xflare/descriptors/b2_norm.h"
+#include "../xflare/descriptors/b3.h"
+#include "../xflare/descriptors/two_body.h"
+#include "../xflare/descriptors/three_body.h"
+#include "../xflare/descriptors/three_body_wide.h"
+#include "../xflare/descriptors/four_body.h"
+#include "../xflare/kernels/normalized_dot_product.h"
+#include "../xflare/kernels/norm_dot_icm.h"
+#include "../xflare/kernels/squared_exponential.h"
+#include "../xflare/sparse_gp.h"
 
 #include <random>
 #include <algorithm>

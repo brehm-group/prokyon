@@ -4,9 +4,9 @@
 #include <fstream>
 #include <iomanip>
 
-#include "../../pk_math.h"
-#include "../../pk_linalg.h"
-#include "../../flare/y_grad.h"
+#include "../../src/core/pk_math.h"
+#include "../../src/core/pk_linalg.h"
+#include "../../src/xflare/y_grad.h"
 
 
 

@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "test_kernels.h"
-#include "../../flare/kernels/squared_exponential.h"
+#include "../../src/xflare/kernels/squared_exponential.h"
 
 
 

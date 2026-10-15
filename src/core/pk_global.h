@@ -29,7 +29,7 @@
 
 
 #ifndef __PK_CONFIG_H
-	#include "pk_config.h"
+	#include "../pk_config.h"
 #endif
 
 

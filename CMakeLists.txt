@@ -60,11 +60,12 @@ message(STATUS "Prokyon BLAS backend: ${PROKYON_BLAS_TARGET}")
 add_library(prokyon_common INTERFACE)
 
 target_include_directories(prokyon_common INTERFACE
-	${CMAKE_SOURCE_DIR}
-	${CMAKE_SOURCE_DIR}/pktool
-	${CMAKE_SOURCE_DIR}/flare
-	${CMAKE_SOURCE_DIR}/flare/kernels
-	${CMAKE_SOURCE_DIR}/flare/descriptors
+	${CMAKE_SOURCE_DIR}/src
+	${CMAKE_SOURCE_DIR}/src/core
+	${CMAKE_SOURCE_DIR}/src/tools
+	${CMAKE_SOURCE_DIR}/src/xflare
+	${CMAKE_SOURCE_DIR}/src/xflare/kernels
+	${CMAKE_SOURCE_DIR}/src/xflare/descriptors
 	${CMAKE_SOURCE_DIR}/contrib/Eigen
 	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c
 	${CMAKE_SOURCE_DIR}/contrib/cg)
@@ -82,23 +83,23 @@ check_cxx_compiler_flag(-march=native PROKYON_HAS_MARCH_NATIVE)
 # Sources
 # ---------------------------------------------------------------------------
 set(prokyon_core_sources
-	pktool/pktool.cpp
-	pk_engine.cpp
-	pk_linalg_eigen.cpp
-	pk_math.cpp
-	pk_memlog.cpp
-	pk_misc.cpp
-	pk_model.cpp
-	pk_model_flare.cpp
-	pk_random.cpp
-	pk_timing.cpp
-	pk_tools.cpp)
+	src/tools/pktool.cpp
+	src/core/pk_engine.cpp
+	src/core/pk_linalg_eigen.cpp
+	src/core/pk_math.cpp
+	src/core/pk_memlog.cpp
+	src/core/pk_misc.cpp
+	src/core/pk_model.cpp
+	src/core/pk_model_flare.cpp
+	src/core/pk_random.cpp
+	src/core/pk_timing.cpp
+	src/core/pk_tools.cpp)
 
 file(GLOB_RECURSE prokyon_glob_sources CONFIGURE_DEPENDS
-	${CMAKE_SOURCE_DIR}/flare/*.cpp
+	${CMAKE_SOURCE_DIR}/src/xflare/*.cpp
 	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c/*.cpp
 	${CMAKE_SOURCE_DIR}/contrib/cg/*.c
-	${CMAKE_SOURCE_DIR}/pktool/*.cpp)
+	${CMAKE_SOURCE_DIR}/src/tools/*.cpp)
 list(FILTER prokyon_glob_sources EXCLUDE REGEX ".*notused.*")
 
 set(prokyon_sources ${prokyon_core_sources} ${prokyon_glob_sources})
@@ -149,7 +150,7 @@ if(BUILD_TESTS)
 	endif()
 endif()
 
-add_executable(prokyon.omp pktool/pktool.cpp)
+add_executable(prokyon.omp src/tools/pktool.cpp)
 target_link_libraries(prokyon.omp PRIVATE prokyon_core)
 
 # These are the targets that actually get installed, so they are the ones that

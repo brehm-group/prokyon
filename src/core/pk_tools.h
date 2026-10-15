@@ -29,7 +29,7 @@
 
 
 // This file must always be the first include
-#include "pk_config.h"
+#include "../pk_config.h"
 
 #include <stdio.h>
 #include <stdarg.h>

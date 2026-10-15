@@ -2,7 +2,7 @@
 #define DESCRIPTOR_H
 
 #include <vector>
-#include "../../pk_linalg.h"
+#include "../../core/pk_linalg.h"
 
 
 class Structure;

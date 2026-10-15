@@ -3,9 +3,9 @@
 #include <fstream>
 #include <iomanip>
 
-#include "../../pk_math.h"
-#include "../../flare/cutoffs.h"
-#include "../../flare/radial.h"
+#include "../../src/core/pk_math.h"
+#include "../../src/xflare/cutoffs.h"
+#include "../../src/xflare/radial.h"
 
 
 

@@ -3,7 +3,7 @@
 #include <cmath>
 #include <random>
 
-#include "../pk_linalg.h"
+#include "../src/core/pk_linalg.h"
 
 
 

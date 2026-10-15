@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "../../pk_math.h"
-#include "../../flare/cutoffs.h"
+#include "../../src/core/pk_math.h"
+#include "../../src/xflare/cutoffs.h"
 
 
 

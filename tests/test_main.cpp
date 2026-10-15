@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "../pk_timing.h"
-#include "../pk_memlog.h"
+#include "../src/core/pk_timing.h"
+#include "../src/core/pk_memlog.h"
 
 
 int main(int argc, char **argv) {

@@ -5,8 +5,8 @@
 #include "kernels/kernel.h"
 #include "structure.h"
 #include <vector>
-#include "../pk_linalg.h"
-#include "../pk_random.h"
+#include "../core/pk_linalg.h"
+#include "../core/pk_random.h"
 
 
 

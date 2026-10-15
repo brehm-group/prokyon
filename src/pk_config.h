@@ -100,7 +100,7 @@
 
 	#define PK_COMPILATION_UNIT_MAIN
 	#define PK_COMPILATION_LANG_CPP
-	#include "pk_global.h"
+	#include "core/pk_global.h"
 
 
 	#if !(defined(_MSC_VER) && (_MSC_VER < 1900))

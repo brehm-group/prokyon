@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "test_descriptors.h"
-#include "../../flare/descriptors/b2.h"
+#include "../../src/xflare/descriptors/b2.h"
 
 
 
