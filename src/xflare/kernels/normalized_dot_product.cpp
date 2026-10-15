@@ -7,14 +7,14 @@
 ######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
 ######                                                            ######
 ######         Machine Learning for Atomistic Simulation          ######
-######              using Sparse Gaussian Processes               ######
+######         using Sparse Gaussian Process Regression           ######
 ######                                                            ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
 ######        Robert Schade, Martin Brehm                         ######
 ######        2024 - 2026                                         ######
 ######        Paderborn University, Germany                       ######
 ######                                                            ######
-######    https://prokyon-lib.org/                                ######
+######    https://prokyon-lib.org/xflare                          ######
 ######                                                            ######
 ######    Free software under MIT license                         ######
 ######                                                            ######
@@ -70,7 +70,7 @@ NormalizedDotProduct::NormalizedDotProduct( CPKInstance & inst, double sigma, do
 
 	#ifdef KERNEL_POWER_HARDCODED_2
 		if (power != 2.0) {
-			pkprintf_err( "\nNormalizedDotProduct::NormalizedDotProduct(): Error: KERNEL_POWER_HARDCODED_2 is defined, but %f was specified.\n\n",
+			m_IN.pkiprintf_err( "\nNormalizedDotProduct::NormalizedDotProduct(): Error: KERNEL_POWER_HARDCODED_2 is defined, but %f was specified.\n\n",
 				power );
 			PKABORT;
 		}
@@ -418,7 +418,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// Energy/energy kernel.
 				const double norm_dot = dot_vals( i, j ) / norm_ij;
 				if ((abs(norm_dot) < empty_thresh) && (power < 2)) {
-					pkprintf_err( "\nNormalizedDotProduct::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
+					m_IN.pkiprintf_err( "\nNormalizedDotProduct::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 					PKABORT;
 				}
 				const double c1 = ( power - 1 ) * power * pow( norm_dot, power - 2 );
@@ -715,7 +715,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					par_mat( i, 0 ) += sig_sq * mult_fac * norm_dot * norm_dot;
 				#else
 					if ((abs(norm_dot) < empty_thresh) && (power < 2)) {
-						pkprintf_err( "\nNormalizedDotProduct::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
+						m_IN.pkiprintf_err( "\nNormalizedDotProduct::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 						PKABORT;
 					}
 					const double c1 = ( power - 1 ) * power * pow( norm_dot, power - 2 );
@@ -871,7 +871,7 @@ CPKMatrixD NormalizedDotProduct::compute_mapping_coefficients( const SparseGP & 
 	} else if (power == 2.0) {
 		mapping_coeffs = compute_map_coeff_pow2( gp_model, kernel_index );
 	} else {
-		pkprintf_err( "\nNormalizedDotProduct::compute_mapping_coefficients(): Error: Mapping coefficients of the normalized dot product kernel are implemented for power 1 or 2 only.\n\n" );
+		m_IN.pkiprintf_err( "\nNormalizedDotProduct::compute_mapping_coefficients(): Error: Mapping coefficients of the normalized dot product kernel are implemented for power 1 or 2 only.\n\n" );
 		PKABORT;
 	}
 
@@ -997,7 +997,7 @@ CPKMatrixD NormalizedDotProduct::compute_varmap_coefficients( const SparseGP & g
 	CPKMatrixD mapping_coeffs( m_IN );
 
 	if (power != 1) {
-		pkprintf_err( "\nNormalizedDotProduct::compute_varmap_coefficients(): Error: Mapping coefficients of the normalized dot product kernel are implemented for power 1 only.\n\n" );
+		m_IN.pkiprintf_err( "\nNormalizedDotProduct::compute_varmap_coefficients(): Error: Mapping coefficients of the normalized dot product kernel are implemented for power 1 only.\n\n" );
 		PKABORT;
 		//return mapping_coeffs;
 	}

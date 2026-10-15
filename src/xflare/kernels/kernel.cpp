@@ -7,14 +7,14 @@
 ######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
 ######                                                            ######
 ######         Machine Learning for Atomistic Simulation          ######
-######              using Sparse Gaussian Processes               ######
+######         using Sparse Gaussian Process Regression           ######
 ######                                                            ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
 ######        Robert Schade, Martin Brehm                         ######
 ######        2024 - 2026                                         ######
 ######        Paderborn University, Germany                       ######
 ######                                                            ######
-######    https://prokyon-lib.org/                                ######
+######    https://prokyon-lib.org/xflare                          ######
 ######                                                            ######
 ######    Free software under MIT license                         ######
 ######                                                            ######
@@ -43,9 +43,6 @@
 #include "kernel.h"
 #include "../cutoffs.h"
 #include "normalized_dot_product.h"
-//#include "norm_dot_icm.h"
-//#include "squared_exponential.h"
-//#include "dot_product.h"
 
 #include "../../core/pk_linalg.h"
 #include "../../core/pk_tools.h"

@@ -48,7 +48,7 @@ int CreateProkyonInstance( CPKInstance **ppinst );
 int DestroyProkyonInstance( int instance );
 
 
-void WriteHeader();
+void WriteHeader( CPKInstance & inst );
 
 
 

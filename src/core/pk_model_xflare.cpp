@@ -129,7 +129,7 @@ static const char* CutoffModeName( int mode ) {
 
 
 
-
+// PIMPL idiom
 class CPKModel_XFlare_Implementation {
 public:
 
@@ -151,17 +151,16 @@ public:
 
 
 
-CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ), m_fUnitFactor( 0.01 ), m_fMaxCutoff( 0.0 ),
-		m_fDefaultKernelSigma( 2.0 ), m_iDefaultKernelPower( 2 ), m_fDefaultCutoff( 3.7 ), m_iDefault_NBas_Rad( 12 ),
-		m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.01 ), m_fThresh_Env( 0.002 ), m_i_n_high_err( 0 ),
-		m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
+CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ), m_fUnitFactor( 0.01 ),
+		m_fMaxCutoff( 0.0 ), m_fDefaultKernelSigma( 2.0 ), m_iDefaultKernelPower( 2 ), m_fDefaultCutoff( 3.7 ),
+		m_iDefault_NBas_Rad( 12 ), m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.01 ), m_fThresh_Env( 0.002 ),
+		m_i_n_high_err( 0 ), m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_bPredictEnergy( true ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
 
 	// Default noise
-
 	SetNoise(
 		0.5 * GetAtomCount(), // Energy noise (in kJ/mol, so about 5 meV/atom)
 		0.5,                  // Force noise (in kJ/mol/A, so about 5 meV/A)
@@ -1039,14 +1038,14 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 		}
 		a = fopen( s, "wb" );
 		if (a == NULL) {
-			pkprintf_err( "Unable to create restart file!\n" );
+			pkprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Unable to create restart file.\n\n" );
 			fclose( a );
 			PKABORT;
 		}
 	} else {
 		a = fopen( s, "a+b" );
 		if (a == NULL) {
-			pkprintf_err( "Unable to write to restart file!\n" );
+			pkprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Unable to write to restart file.\n\n" );
 			fclose( a );
 			PKABORT;
 		}
@@ -1144,14 +1143,14 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 		}
 		a = fopen( "structures.xyz", "wb" );
 		if (a == NULL) {
-			pkprintf_err( "Unable to create structures archive file!\n" );
+			pkprintf_err( "\nCPKModel_XFlare::WriteStructureToArchive(): Error: Unable to create structures archive file.\n\n" );
 			PKABORT;
 		}
 		m_bArchiveStarted = true;
 	} else {
 		a = fopen( "structures.xyz", "a+b" );
 		if (a == NULL) {
-			pkprintf_err( "Unable to write to structures archive file!\n" );
+			pkprintf_err( "\nCPKModel_XFlare::WriteStructureToArchive(): Error: Unable to write to structures archive file.\n\n" );
 			PKABORT;
 		}
 	}
@@ -1216,13 +1215,13 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, co
 		}
 		a = fopen( "prokyon.restart", "wb" );
 		if (a == NULL) {
-			pkprintf_err( "Unable to create restart file!\n" );
+			pkprintf_err( "\nCPKModel_XFlare::WriteStructureToRestart(): Error: Unable to create restart file.\n\n" );
 			PKABORT;
 		}
 	} else {
 		a = fopen( "prokyon.restart", "a+b" );
 		if (a == NULL) {
-			pkprintf_err( "Unable to write to restart file!\n" );
+			pkprintf_err( "\nCPKModel_XFlare::WriteStructureToRestart(): Error: Unable to write to restart file.\n\n" );
 			PKABORT;
 		}
 	}
@@ -2002,7 +2001,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 				snap->m_fReferenceEnergy_Original = atof( p );
 				if (GetSystem()->m_fReferenceEnergyOffset == 0) {
 					GetSystem()->m_fReferenceEnergyOffset = snap->m_fReferenceEnergy_Original * ENER_HARTREE2KJMOL + 70.0*GetSystem()->GetAtomCount();
-					m_IN.pkiprintf( "    Set DFT energy offset to %f\n", GetSystem()->m_fReferenceEnergyOffset );
+					m_IN.pkiprintf( "    Set reference energy offset to %f\n", GetSystem()->m_fReferenceEnergyOffset );
 					snap->m_fReferenceEnergy = -70.0*GetSystem()->GetAtomCount();
 				} else
 					snap->m_fReferenceEnergy = (snap->m_fReferenceEnergy_Original * ENER_HARTREE2KJMOL) - GetSystem()->m_fReferenceEnergyOffset;

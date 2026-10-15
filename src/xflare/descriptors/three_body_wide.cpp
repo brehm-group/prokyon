@@ -7,14 +7,14 @@
 ######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
 ######                                                            ######
 ######         Machine Learning for Atomistic Simulation          ######
-######              using Sparse Gaussian Processes               ######
+######         using Sparse Gaussian Process Regression           ######
 ######                                                            ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
 ######        Robert Schade, Martin Brehm                         ######
 ######        2024 - 2026                                         ######
 ######        Paderborn University, Germany                       ######
 ######                                                            ######
-######    https://prokyon-lib.org/                                ######
+######    https://prokyon-lib.org/xflare                          ######
 ######                                                            ######
 ######    Free software under MIT license                         ######
 ######                                                            ######
@@ -79,7 +79,7 @@ DescriptorValues ThreeBodyWide::compute_struc( Structure & structure ) {
 
 		UNUSED( structure );
 
-		pkprintf_err( "\nThreeBodyWide::compute_struc(): Error: Not yet adapted for LOWMEM.\n\n" );
+		m_IN.pkiprintf_err( "\nThreeBodyWide::compute_struc(): Error: Not yet adapted for LOWMEM.\n\n" );
 		PKABORT;
 
 	#else
@@ -304,7 +304,7 @@ CPKMatrixD ThreeBodyWide::compute_force_dot(
 
 	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
 
-	pkprintf_err( "\nThreeBodyWide::compute_force_dot(): Error: ThreeBodyWide descriptor is not yet adapted for LOWMEM.\n\n" );
+	m_IN.pkiprintf_err( "\nThreeBodyWide::compute_force_dot(): Error: ThreeBodyWide descriptor is not yet adapted for LOWMEM.\n\n" );
 	PKABORT;
 }
 
@@ -316,7 +316,7 @@ CPKMatrixD ThreeBodyWide::compute_force_dervs(
 
 	UNUSED(desc); UNUSED(species);
 
-	pkprintf_err( "\nThreeBodyWide::compute_force_dervs(): Error: ThreeBodyWide descriptor is not yet adapted for LOWMEM.\n\n" );
+	m_IN.pkiprintf_err( "\nThreeBodyWide::compute_force_dervs(): Error: ThreeBodyWide descriptor is not yet adapted for LOWMEM.\n\n" );
 	PKABORT;
 }
 

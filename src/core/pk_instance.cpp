@@ -51,6 +51,7 @@ const char *GetSourceVersion_pk_instance() {
 #include "pk_timing.h"
 #include "pk_memlog.h"
 #include "pk_linalg.h"
+#include "pk_misc.h"
 
 
 
@@ -65,6 +66,9 @@ int gpk_iPKInitialized = 0; // 0 = no, 1 = early, 2 = initialized
 
 
 int CPKInstance::InitializeInstance( bool first, const char *exename ) {
+
+	if (m_sLogFileName.length() == 0)
+		m_sLogFileName = "prokyon.log";
 
 	m_fLogFile = fopen( m_sLogFileName.c_str(), "wb" );
 
@@ -149,7 +153,7 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 		g_bNoConsoleErrColor = m_bNoConsoleErrorColor;
 
 
-		WriteHeader();
+		WriteHeader( *this );
 
 
 		CheckSourceVersion();

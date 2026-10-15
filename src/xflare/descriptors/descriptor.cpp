@@ -7,14 +7,14 @@
 ######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
 ######                                                            ######
 ######         Machine Learning for Atomistic Simulation          ######
-######              using Sparse Gaussian Processes               ######
+######         using Sparse Gaussian Process Regression           ######
 ######                                                            ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
 ######        Robert Schade, Martin Brehm                         ######
 ######        2024 - 2026                                         ######
 ######        Paderborn University, Germany                       ######
 ######                                                            ######
-######    https://prokyon-lib.org/                                ######
+######    https://prokyon-lib.org/xflare                          ######
 ######                                                            ######
 ######    Free software under MIT license                         ######
 ######                                                            ######
@@ -107,7 +107,7 @@ void Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 	UNUSED(coeff_file); UNUSED(coeff_size);
 
-	pkprintf_err( "\nDescriptor::write_to_file(): Error: Mapping this descriptor is not implemented yet.\n\n" );
+	m_IN.pkiprintf_err( "\nDescriptor::write_to_file(): Error: Mapping this descriptor is not implemented yet.\n\n" );
 	PKABORT;
 }
 

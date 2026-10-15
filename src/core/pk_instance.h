@@ -126,6 +126,11 @@ public:
 	}
 
 
+	int GetHostSoftware() const {
+		return m_iHostSoftware;
+	}
+
+
 	CPKSystem* GetSystem() {
 		return m_pSystem;
 	}

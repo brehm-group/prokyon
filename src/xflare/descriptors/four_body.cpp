@@ -7,14 +7,14 @@
 ######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
 ######                                                            ######
 ######         Machine Learning for Atomistic Simulation          ######
-######              using Sparse Gaussian Processes               ######
+######         using Sparse Gaussian Process Regression           ######
 ######                                                            ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
 ######        Robert Schade, Martin Brehm                         ######
 ######        2024 - 2026                                         ######
 ######        Paderborn University, Germany                       ######
 ######                                                            ######
-######    https://prokyon-lib.org/                                ######
+######    https://prokyon-lib.org/xflare                          ######
 ######                                                            ######
 ######    Free software under MIT license                         ######
 ######                                                            ######
@@ -79,7 +79,7 @@ DescriptorValues FourBody::compute_struc( Structure & structure ) {
 
 		UNUSED( structure );
 
-		pkprintf_err( "\nFourBody::compute_struc(): Error: Not yet adapted for LOWMEM.\n\n" );
+		m_IN.pkiprintf_err( "\nFourBody::compute_struc(): Error: Not yet adapted for LOWMEM.\n\n" );
 		PKABORT;
 
 	#else
@@ -367,13 +367,14 @@ DescriptorValues FourBody::compute_struc( Structure & structure ) {
 
 #ifdef PK_XFLARE_LOWMEM
 
+
 CPKMatrixD FourBody::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) {
 
 	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
 
-	pkprintf_err( "\nFourBody::compute_force_dot(): Error: FourBody descriptor is not yet adapted for LOWMEM.\n\n" );
+	m_IN.pkiprintf_err( "\nFourBody::compute_force_dot(): Error: FourBody descriptor is not yet adapted for LOWMEM.\n\n" );
 	PKABORT;
 }
 
@@ -385,7 +386,7 @@ CPKMatrixD FourBody::compute_force_dervs(
 
 	UNUSED(desc); UNUSED(species);
 
-	pkprintf_err( "\nFourBody::compute_force_dervs(): Error: FourBody descriptor is not yet adapted for LOWMEM.\n\n" );
+	m_IN.pkiprintf_err( "\nFourBody::compute_force_dervs(): Error: FourBody descriptor is not yet adapted for LOWMEM.\n\n" );
 	PKABORT;
 }
 

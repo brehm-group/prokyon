@@ -127,7 +127,7 @@ CPKVectorD_Eigen::~CPKVectorD_Eigen() {
 
 CPKVectorD_Eigen & CPKVectorD_Eigen::operator = ( const CPKVectorD_Eigen & vec ) {
 	if (m_pVector == NULL) {
-		pkprintf_err( "\nCPKVectorD_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKVectorD_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
 		PKABORT;
 	}
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
@@ -251,7 +251,7 @@ void CPKVectorD_Eigen::Print( int maxentries, const char *fname, const char *tit
 	if (fname != NULL) {
 		f = fopen( fname, "a+b" );
 		if (f == NULL) {
-			pkprintf_err( "\nCPKVectorD_Eigen::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
+			m_IN.pkiprintf_err( "\nCPKVectorD_Eigen::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
 			PKABORT;
 		}
 		if (title != NULL)
@@ -399,7 +399,7 @@ CPKVectorC_Eigen::~CPKVectorC_Eigen() {
 
 CPKVectorC_Eigen & CPKVectorC_Eigen::operator = ( const CPKVectorC_Eigen & vec ) {
 	if (m_pVector == NULL) {
-		pkprintf_err( "\nCPKVectorC_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKVectorC_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
 		PKABORT;
 	}
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXcd*)m_pVector)->rows()*2*sizeof(double) );
@@ -605,7 +605,7 @@ CPKMatrixD_Eigen::~CPKMatrixD_Eigen() {
 
 CPKMatrixD_Eigen & CPKMatrixD_Eigen::operator = ( const CPKMatrixD_Eigen & mat ) {
 	if (m_pMatrix == NULL) {
-		pkprintf_err( "\nCPKMatrixD_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKMatrixD_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
 		PKABORT;
 	}
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
@@ -854,7 +854,7 @@ void CPKMatrixD_Eigen::Print( int maxrows, int maxcols, const char *fname, const
 	if (fname != NULL) {
 		f = fopen( fname, "a+b" );
 		if (f == NULL) {
-			pkprintf_err( "\nCPKMatrixD_Eigen::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
+			m_IN.pkiprintf_err( "\nCPKMatrixD_Eigen::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
 			PKABORT;
 		}
 		if (title != NULL)
@@ -1120,7 +1120,7 @@ CPKMatrixC_Eigen::~CPKMatrixC_Eigen() {
 
 CPKMatrixC_Eigen & CPKMatrixC_Eigen::operator = ( const CPKMatrixC_Eigen & mat ) {
 	if (m_pMatrix == NULL) {
-		pkprintf_err( "\nCPKMatrixC_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKMatrixC_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
 		PKABORT;
 	}
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double) );
@@ -1750,7 +1750,7 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKMatrixD_Eigen & A, const CPKVectorD_Eig
 	#if 0
 		// Print parts of matrix A
 		// 1537 x 384
-		pkprintf( "@ %d x %d\n", A.GetRows(), A.GetCols() );
+		m_IN.pkiprintf( "@ %d x %d\n", A.GetRows(), A.GetCols() );
 		FILE *a;
 		int r, c;
 		a = fopen( "mat_a.txt", "a+b" );
@@ -1803,7 +1803,7 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKMatrixD_Eigen & A, const CPKVectorD_Eig
 		const double logdet_mean = (tv.rows() > 0) ? (logdet / tv.rows()) : 0.0;
 		//pkprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
-			pkprintf( PK_COL_PINK, "PK_QR_Stuff(): Warning: Diagonal of the QR input matrix is very small (mean log10( |R_ii| ) = %f, log10( |det R| ) = %f), maybe the matrix is singular.\n", logdet_mean, logdet );
+			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::QR_Stuff(): Warning: Diagonal of the QR input matrix is very small (mean log10( |R_ii| ) = %f, log10( |det R| ) = %f), maybe the matrix is singular.\n", logdet_mean, logdet );
 	}
 
 	*(Eigen::VectorXd*)Q_b.m_pVector = qr.householderQ().transpose() * *(Eigen::VectorXd*)b.m_pVector;
@@ -1869,7 +1869,7 @@ bool CPKLinAlg_Eigen::QR_Cholesky( const CPKMatrixD_Eigen & M, const CPKVectorD_
 		const double logdet_mean = (L.rows() > 0) ? (logdet / L.rows()) : 0.0;
 		//pkprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
-			pkprintf( PK_COL_PINK, "PK_QR_Cholesky(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n", logdet_mean );
+			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::QR_Cholesky(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n", logdet_mean );
 	}
 
 	// The leading entries of Q^T b are R^-T * (A^T b), and "b" already is A^T b here.
@@ -1969,12 +1969,12 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::DiagInverseSPD( const CPKMatrixD_Eigen & M, do
 			break;
 
 		if (attempt == max_attempts) {
-			pkprintf_err( "\nPK_DiagInverseSPD(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::DiagInverseSPD(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
 			PKABORT;
 		}
 
 		shift *= 100.0;
-		pkprintf( "PK_DiagInverseSPD(): Cholesky failed, retrying with shift %.4g\n", shift );
+		m_IN.pkiprintf( "CPKLinAlg_Eigen::DiagInverseSPD(): Cholesky failed, retrying with shift %.4g\n", shift );
 	}
 
 	// L^-1 computed as L.solve(I), solving L·X = I by forward substitution.
@@ -2037,7 +2037,7 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKMatrixD_Eigen 
 	const int n_types = (int)caps.size();
 
 	if ((int)env_type.size() != n) {
-		pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: env_type size (%d) does not match the matrix size (%d).\n\n", (int)env_type.size(), n );
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: env_type size (%d) does not match the matrix size (%d).\n\n", (int)env_type.size(), n );
 		PKABORT;
 	}
 
@@ -2045,7 +2045,7 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKMatrixD_Eigen 
 	std::vector<int> survivors( n_types, 0 );
 	for (int i = 0; i < n; i++) {
 		if ((env_type[ i ] < 0) || (env_type[ i ] >= n_types)) {
-			pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: env_type[%d] = %d is out of range (%d types).\n\n", i, env_type[ i ], n_types );
+			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: env_type[%d] = %d is out of range (%d types).\n\n", i, env_type[ i ], n_types );
 			PKABORT;
 		}
 		survivors[ env_type[ i ] ]++;
@@ -2061,7 +2061,7 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKMatrixD_Eigen 
 	PK_TIMER_START_4( LINALG_SeqDiscard );
 
 	// (M + shift*I)^-1 over a set of original indices, with the same retry as PK_DiagInverseSPD
-	auto invert = [&mat]( const std::vector<int> & ids, double shift ) -> Eigen::MatrixXd {
+	auto invert = [&mat,this]( const std::vector<int> & ids, double shift ) -> Eigen::MatrixXd {
 		const int m = (int)ids.size();
 		Eigen::MatrixXd A( m, m );
 		for (int c = 0; c < m; c++)
@@ -2076,11 +2076,11 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKMatrixD_Eigen 
 			if (llt.info() == Eigen::Success)
 				break;
 			if (attempt == max_attempts) {
-				pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
+				m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
 				PKABORT;
 			}
 			shift *= 100.0;
-			pkprintf( "PK_SeqDiagInverseDiscard(): Cholesky failed, retrying with shift %.4g\n", shift );
+			pkprintf( "CPKLinAlg_Eigen::SeqDiagInverseDiscard(): Cholesky failed, retrying with shift %.4g\n", shift );
 		}
 		return llt.solve( Eigen::MatrixXd::Identity( m, m ) ); // return the full inverse W = A^-1 = L^-T L^-1
 	};
@@ -2119,7 +2119,7 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKMatrixD_Eigen 
 				break;
 			}
 		if (e < 0) {
-			pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: no removable environment found, this should not happen and signals a bug!\n\n" );
+			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: no removable environment found, this should not happen and signals a bug!\n\n" );
 			PKABORT;
 		}
 
@@ -2132,11 +2132,11 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKMatrixD_Eigen 
 		// Refresh: re-factorize over the surviving indices and continue.
 		if (w( e ) <= 0.0) {
 			if (n_refreshes == max_refreshes) {
-				pkprintf_err( "\nPK_SeqDiagInverseDiscard(): Error: downdated scores lost positive definiteness after %d refreshes.\n\n", max_refreshes );
+				m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: downdated scores lost positive definiteness after %d refreshes.\n\n", max_refreshes );
 				PKABORT;
 			}
 			n_refreshes++;
-			pkprintf( "PK_SeqDiagInverseDiscard(): refreshing the factorization (%d/%d)\n", n_refreshes, max_refreshes );
+			m_IN.pkiprintf( "CPKLinAlg_Eigen::SeqDiagInverseDiscard(): refreshing the factorization (%d/%d)\n", n_refreshes, max_refreshes );
 			std::vector<int> next;
 			next.reserve( m );
 			for (int i = 0; i < m; i++)

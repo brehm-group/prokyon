@@ -7,14 +7,14 @@
 ######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
 ######                                                            ######
 ######         Machine Learning for Atomistic Simulation          ######
-######              using Sparse Gaussian Processes               ######
+######         using Sparse Gaussian Process Regression           ######
 ######                                                            ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
 ######        Robert Schade, Martin Brehm                         ######
 ######        2024 - 2026                                         ######
 ######        Paderborn University, Germany                       ######
 ######                                                            ######
-######    https://prokyon-lib.org/                                ######
+######    https://prokyon-lib.org/xflare                          ######
 ######                                                            ######
 ######    Free software under MIT license                         ######
 ######                                                            ######
@@ -913,7 +913,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
 			if (col_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetCols()) {
-				pkprintf_err( "\nB2::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+				m_IN.pkiprintf_err( "\nB2::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
 					col_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetCols() );
 				PKABORT;
 			}
@@ -1051,7 +1051,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				const int force_start = str.cumulative_neighbor_count[atom] * 3;
 
 				if (col_counter + (str.neighbor_count[atom]-1)*3 + 2 >= force_dot.GetCols()) {
-					pkprintf_err( "\nB2::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+					m_IN.pkiprintf_err( "\nB2::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
 						col_counter + (str.neighbor_count[atom]-1)*3 + 2, force_dot.GetCols() );
 					PKABORT;
 				}
@@ -1156,7 +1156,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
 			if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
-				pkprintf_err( "\nB2::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
+				m_IN.pkiprintf_err( "\nB2::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
 					row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
 				PKABORT;
 			}
@@ -1214,7 +1214,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	#else // not LOWMEM_MATRIX
 
-		pkprintf_err( "\nB2::compute_force_dervs: Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		m_IN.pkiprintf_err( "\nB2::compute_force_dervs: Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
 		PKABORT;
 
 	#endif

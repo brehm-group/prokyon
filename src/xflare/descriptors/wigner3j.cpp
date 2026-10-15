@@ -7,14 +7,14 @@
 ######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
 ######                                                            ######
 ######         Machine Learning for Atomistic Simulation          ######
-######              using Sparse Gaussian Processes               ######
+######         using Sparse Gaussian Process Regression           ######
 ######                                                            ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
 ######        Robert Schade, Martin Brehm                         ######
 ######        2024 - 2026                                         ######
 ######        Paderborn University, Germany                       ######
 ######                                                            ######
-######    https://prokyon-lib.org/                                ######
+######    https://prokyon-lib.org/xflare                          ######
 ######                                                            ######
 ######    Free software under MIT license                         ######
 ######                                                            ######
@@ -44,6 +44,7 @@
 #include "wigner3j.h"
 
 #include "../../core/pk_tools.h"
+#include "../../core/pk_instance.h"
 
 #include <iostream>
 
@@ -2035,7 +2036,7 @@ CPKVectorD compute_coeffs( CPKInstance & inst, int lmax ) {
 		wigner3j_coeffs( 15572 ) = -sqrt(5005.0) / 429.0;
 		wigner3j_coeffs( 15580 ) =  sqrt(2002.0) / 429.0;
 	} else {
-		pkprintf_err( "\ncompute_coeffs(): Error: Case lmax=%d not implemented.\n\n", lmax );
+		inst.pkiprintf_err( "\ncompute_coeffs(): Error: Case lmax=%d not implemented.\n\n", lmax );
 		PKABORT;
 	}
 

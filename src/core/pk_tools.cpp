@@ -1892,6 +1892,12 @@ void PK_InstallSignalHandler() {
 
 
 
+const char* GetRevisionInfo_pk_instance( unsigned int len );
+const char* GetSourceVersion_pk_instance();
+const char* GetRevisionInfo_pk_interface( unsigned int len );
+const char* GetSourceVersion_pk_interface();
+const char* GetRevisionInfo_pk_linalg_eigen( unsigned int len );
+const char* GetSourceVersion_pk_linalg_eigen();
 const char* GetRevisionInfo_pk_math( unsigned int len );
 const char* GetSourceVersion_pk_math();
 const char* GetRevisionInfo_pk_memlog( unsigned int len );
@@ -1902,6 +1908,8 @@ const char* GetRevisionInfo_pk_model( unsigned int len );
 const char* GetSourceVersion_pk_model();
 const char* GetRevisionInfo_pk_random( unsigned int len );
 const char* GetSourceVersion_pk_random();
+const char* GetRevisionInfo_pk_system( unsigned int len );
+const char* GetSourceVersion_pk_system();
 const char* GetRevisionInfo_pk_timing( unsigned int len );
 const char* GetSourceVersion_pk_timing();
 const char* GetRevisionInfo_pk_tools( unsigned int len );
@@ -1914,7 +1922,7 @@ const char* GetSourceVersion_pk_tools();
 #endif
 
 
-#ifdef BUILD_OLD_PKTOOL
+#ifdef PK_BUILD_OLD_PKTOOL
 	const char* GetRevisionInfo_ml( unsigned int len );
 	const char* GetSourceVersion_ml();
 	const char* GetRevisionInfo_old_pktool( unsigned int len );
@@ -1935,11 +1943,15 @@ void WriteRevisionInfo() {
 
 _begin:
 
+	sa.push_back( GetRevisionInfo_pk_instance( len ) );
+	sa.push_back( GetRevisionInfo_pk_interface( len ) );
+	sa.push_back( GetRevisionInfo_pk_linalg_eigen( len ) );
 	sa.push_back( GetRevisionInfo_pk_math( len ) );
 	sa.push_back( GetRevisionInfo_pk_memlog( len ) );
 	sa.push_back( GetRevisionInfo_pk_misc( len ) );
 	sa.push_back( GetRevisionInfo_pk_model( len ) );
 	sa.push_back( GetRevisionInfo_pk_random( len ) );
+	sa.push_back( GetRevisionInfo_pk_system( len ) );
 	sa.push_back( GetRevisionInfo_pk_timing( len ) );
 	sa.push_back( GetRevisionInfo_pk_tools( len ) );
 
@@ -1947,7 +1959,7 @@ _begin:
 		sa.push_back( GetRevisionInfo_pk_model_xflare( len ) );
 	#endif
 
-	#ifdef BUILD_OLD_PKTOOL
+	#ifdef PK_BUILD_OLD_PKTOOL
 		sa.push_back( GetRevisionInfo_ml( len ) );
 		sa.push_back( GetRevisionInfo_old_pktool( len ) );
 	#endif
@@ -1978,18 +1990,22 @@ void CheckSourceVersion() {
 
 	p = GetSourceVersion_pk_tools();
 
+	if (strcmp( p, GetSourceVersion_pk_instance() ) != 0) b = true;
+	if (strcmp( p, GetSourceVersion_pk_interface() ) != 0) b = true;
+	if (strcmp( p, GetSourceVersion_pk_linalg_eigen() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_math() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_memlog() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_misc() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_model() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_random() ) != 0) b = true;
+	if (strcmp( p, GetSourceVersion_pk_system() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_timing() ) != 0) b = true;
 
 	#ifdef PK_MODEL_XFLARE
 		if (strcmp( p, GetSourceVersion_pk_model_xflare() ) != 0) b = true;
 	#endif
 
-	#ifdef BUILD_OLD_PKTOOL
+	#ifdef PK_BUILD_OLD_PKTOOL
 		if (strcmp( p, GetSourceVersion_ml() ) != 0) b = true;
 		if (strcmp( p, GetSourceVersion_old_pktool() ) != 0) b = true;
 	#endif
@@ -4642,6 +4658,7 @@ void DumpOSInfo( char *buf ) {
 						case 26100: s_os = "Windows 11"; s_sp = "24H2"; break;
 						case 26200: s_os = "Windows 11"; s_sp = "25H2"; break;
 						case 28000: s_os = "Windows 11"; s_sp = "26H1"; break;
+						case 26300: s_os = "Windows 11"; s_sp = "26H2"; break;
 
 						default:    sprintf( buf3, "Windows V%d.%d", mav, miv ); s_os = (const char*)buf3;
 					}

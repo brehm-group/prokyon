@@ -7,14 +7,14 @@
 ######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
 ######                                                            ######
 ######         Machine Learning for Atomistic Simulation          ######
-######              using Sparse Gaussian Processes               ######
+######         using Sparse Gaussian Process Regression           ######
 ######                                                            ######
 ######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
 ######        Robert Schade, Martin Brehm                         ######
 ######        2024 - 2026                                         ######
 ######        Paderborn University, Germany                       ######
 ######                                                            ######
-######    https://prokyon-lib.org/                                ######
+######    https://prokyon-lib.org/xflare                          ######
 ######                                                            ######
 ######    Free software under MIT license                         ######
 ######                                                            ######
@@ -160,6 +160,9 @@ void set_cutoff(
 		cutoff_pointer = polynomial_cutoff;
 	} else if (cutoff_function == "power") {
 		cutoff_pointer = power_cutoff;
+	} else {
+		pkprintf_err( "\nset_cutoff(): Error: Unknown cutoff mode \"%s\".\n\n", cutoff_function.c_str() );
+		PKABORT;
 	}
 }
 
