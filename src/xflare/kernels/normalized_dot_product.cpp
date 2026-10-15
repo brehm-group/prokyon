@@ -224,7 +224,7 @@ CPKMatrixD NormalizedDotProduct::envs_struc(
 #ifdef PK_XFLARE_LOWMEM
 		const CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[ s ], struc, s );
 #else
-		const CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[ s ], struc.descriptor_force_dervs[ s ] );
+		const CPKMatrixD force_dot = LA_MatMatMul_NT( envs.descriptors[ s ], struc.descriptor_force_dervs[ s ] );
 #endif
 
 		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[ s ];

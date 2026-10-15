@@ -207,7 +207,8 @@ int CPKModel_XFlare::InitializeModel() {
 	int z, ret;
 
 	if ((ret = InitializeModel_Before()) != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error before model initialization.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error before model initialization (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -220,9 +221,9 @@ int CPKModel_XFlare::InitializeModel() {
 	if ((m_oaKernelList.size() != 0) || (m_oaDescriptorList.size() != 0)) {
 
 		if (m_oaKernelList.size() != m_oaDescriptorList.size()) {
-			pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Number of kernel entries (" PK_PF_ST ") and descriptor entries (" PK_PF_ST ") does not match.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Number of kernel entries (" PK_PF_ST ") and descriptor entries (" PK_PF_ST ") does not match.\n\n",
 				m_oaKernelList.size(), m_oaDescriptorList.size() );
-			return -1;
+			return PK_ERR_INTERNAL;
 		}
 
 		for (z=0;z<(int)m_oaKernelList.size();z++) {
@@ -235,10 +236,10 @@ int CPKModel_XFlare::InitializeModel() {
 			if ((m_oaKernelList[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) &&
 				(m_oaCutoffModeList[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM) &&
 				(m_oaCutoffModeList[ z ].first != XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE)) {
-				pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Kernel %d of " PK_PF_ST ": The \"ndp_icm\" kernel only supports cutoff modes 1 (uniform) "
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Kernel %d of " PK_PF_ST ": The \"ndp_icm\" kernel only supports cutoff modes 1 (uniform) "
 					"and 4 (per_neighbor_type), but mode %d (%s) was given.\n\n",
 					z+1, m_oaKernelList.size(), m_oaCutoffModeList[ z ].first, CutoffModeName( m_oaCutoffModeList[ z ].first ) );
-				return -1;
+				return PK_ERR_NOT_SUPPORTED;
 			}
 
 			if (m_oaKernelList[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
@@ -249,7 +250,9 @@ int CPKModel_XFlare::InitializeModel() {
 			else if (m_oaKernelList[ z ].first == XFLARE_KERNEL_SQUARED_EXPONENTIAL)
 				AddKernel( XFLARE_KERNEL_SQUARED_EXPONENTIAL, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
 			else {
-				return -1;
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown kernel type %d.\n\n",
+					m_oaKernelList[ z ].first );
+				return PK_ERR_INVALID_PARAMETER;
 			}
 
 			// A non-uniform cutoff mode resolves into a matrix here, where the
@@ -258,18 +261,18 @@ int CPKModel_XFlare::InitializeModel() {
 			CPKMatrixD desc_cutoffs( m_IN );
 
 			if (!matrix_cutoffs && (m_oaCutoffModeList[ z ].second.size() != 1)) {
-				pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Descriptor %d of " PK_PF_ST ": Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Descriptor %d of " PK_PF_ST ": Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
 					z+1, m_oaDescriptorList.size(), m_oaCutoffModeList[ z ].second.size() );
-				return -1;
+				return PK_ERR_INVALID_PARAMETER;
 			}
 
 			if (matrix_cutoffs) {
 				std::string err;
 				if (BuildCutoffMatrix( m_oaCutoffModeList[ z ].first, m_oaCutoffModeList[ z ].second, desc_cutoffs, err ) != PK_SUCCESS) {
-					pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Descriptor %d of " PK_PF_ST ": %s\n\n", z+1, m_oaDescriptorList.size(), err.c_str() );
-					return -1;
+					m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Descriptor %d of " PK_PF_ST ": %s\n\n", z+1, m_oaDescriptorList.size(), err.c_str() );
+					return PK_ERR_INVALID_PARAMETER;
 				}
-				pkprintf( "  Descriptor %d of " PK_PF_ST ", cutoff mode \"%s\":\n", z+1, m_oaDescriptorList.size(),
+				m_IN.pkiprintf( "  Descriptor %d of " PK_PF_ST ", cutoff mode \"%s\":\n", z+1, m_oaDescriptorList.size(),
 					CutoffModeName( m_oaCutoffModeList[ z ].first ) );
 				PrintCutoffMatrix( desc_cutoffs );
 			}
@@ -299,8 +302,7 @@ int CPKModel_XFlare::InitializeModel() {
 					AddDescriptor_B3( desc_cutoffs, (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
 				else
 					AddDescriptor_B3( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
-			}
-			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_TWOBODY)
+			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_TWOBODY)
 				AddDescriptor_TwoBody( m_oaDescriptorList[ z ].second[ 0 ] );
 			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_THREEBODY)
 				AddDescriptor_ThreeBody( m_oaDescriptorList[ z ].second[ 0 ] );
@@ -308,11 +310,14 @@ int CPKModel_XFlare::InitializeModel() {
 				AddDescriptor_ThreeBody_Wide( m_oaDescriptorList[ z ].second[ 0 ] );
 			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_FOURBODY)
 				AddDescriptor_FourBody( m_oaDescriptorList[ z ].second[ 0 ] );
-			else
-				PKABORT;
+			else {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown descriptor type %d.\n\n",
+					m_oaDescriptorList[z].first );
+				return PK_ERR_INVALID_PARAMETER;
+			}
 		}
 
-		pkprintf( "Added " PK_PF_ST " kernel(s) as specified in the command line.\n\n\n", m_oaKernelList.size() );
+		m_IN.pkiprintf( "Added " PK_PF_ST " kernel(s) as specified in the command line.\n\n\n", m_oaKernelList.size() );
 		
 	} else { // Not specified: Use defaults
 
@@ -344,7 +349,7 @@ int CPKModel_XFlare::InitializeModel() {
 		} else*/
 			AddDescriptor_B2( m_fDefaultCutoff, m_iDefault_NBas_Rad, m_iDefault_LMax );
 
-		pkprintf( "Added one kernel (default NDP/B2).\n\n\n" );
+		m_IN.pkiprintf( "Added one kernel (default NDP/B2).\n\n\n" );
 	}
 
 
@@ -366,7 +371,7 @@ int CPKModel_XFlare::InitializeModel() {
 	if (m_pImpl->m_oaDescriptors.size() != m_oaKernelList.size()) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Number of descriptors (" PK_PF_ST ") does not match number of kernels (" PK_PF_ST ").\n\n",
 			m_pImpl->m_oaDescriptors.size(), m_oaKernelList.size() );
-		PKABORT;
+		return PK_ERR_INTERNAL;
 	}
 
 	for (z=0;z<(int)m_oaKernelList.size();z++) {
@@ -386,7 +391,7 @@ int CPKModel_XFlare::InitializeModel() {
 				if ((n_given != 0) && (n_given != n_off)) {
 					m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: The ICM kernel needs %d off-diagonal coefficient(s) for %d species, but %d were given.\n\n",
 						n_off, n_types, n_given );
-					PKABORT;
+					return PK_ERR_INVALID_PARAMETER;
 				}
 
 				// Symmetric, unit diagonal; the identity when no coefficients were supplied.
@@ -414,7 +419,7 @@ int CPKModel_XFlare::InitializeModel() {
 			default:
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown kernel type: %d.\n\n",
 					m_oaKernelList[z].first );
-				PKABORT;
+				return PK_ERR_INVALID_PARAMETER;
 		}
 	}
 
@@ -446,7 +451,8 @@ int CPKModel_XFlare::InitializeModel() {
 
 
 	if ((ret = InitializeModel_After()) != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error after model initialization.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error after model initialization (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -464,14 +470,16 @@ int CPKModel_XFlare::ReleaseModel() {
 		return PK_SUCCESS;
 
 	if ((ret = ReleaseModel_Before()) != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error before model release.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error before model release (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
 	// ...
 
 	if ((ret = ReleaseModel_After()) != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error after model release.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error after model release (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -522,6 +530,8 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int *presult ) {
 
+	UNUSED(idx);
+
 	if (strcmp_nocase( s, "Bla" ) == 0) {
 
 		if (presult != NULL)
@@ -541,6 +551,8 @@ int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int *presult 
 
 int CPKModel_XFlare::QueryModelStatus_Real( const char *s, int idx, double *presult ) {
 
+	UNUSED(idx);
+
 	if (strcmp_nocase( s, "Bla" ) == 0) {
 
 		if (presult != NULL)
@@ -559,6 +571,8 @@ int CPKModel_XFlare::QueryModelStatus_Real( const char *s, int idx, double *pres
 
 
 int CPKModel_XFlare::QueryModelStatus_String( const char *s, int idx, std::string *presult ) {
+
+	UNUSED(idx);
 
 	if (strcmp_nocase( s, "Bla" ) == 0) {
 
@@ -616,12 +630,16 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
 	if (!pfs->m_bSnapshotLoaded) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: No snapshot is loaded.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
+	// In XFlare, we actually predict to obtain the confidence...
 	int ret = Predict();
 
 	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: Could not determine confidence (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -640,7 +658,7 @@ int CPKModel_XFlare::Predict() {
 	const bool mean = true;
 	const bool local = true;
 	const bool sor = true;
-	const bool dtc = true;
+	const bool dtc = false;
 
 	const bool energy = false;
 
@@ -649,6 +667,7 @@ int CPKModel_XFlare::Predict() {
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
 	if (!pfs->m_bSnapshotLoaded) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: No snapshot is loaded.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -1768,14 +1787,14 @@ int CPKModel_XFlare::BuildCutoffMatrix(
 		default:
 			snprintf( buf, sizeof(buf), "Unknown cutoff mode %d.", mode );
 			err = buf;
-			return -1;
+			return PK_ERR_INVALID_PARAMETER;
 	}
 
 	if (n_given != n_needed) {
 		snprintf( buf, sizeof(buf), "Cutoff mode \"%s\" needs %d value(s) for %d species, but %d were given.",
 			mode_name, n_needed, n_types, n_given );
 		err = buf;
-		return -1;
+		return PK_ERR_INVALID_PARAMETER;
 	}
 
 	for (int z = 0; z < n_given; z++) {
@@ -1783,7 +1802,7 @@ int CPKModel_XFlare::BuildCutoffMatrix(
 			snprintf( buf, sizeof(buf), "Cutoff value %d is %f; every cutoff must be finite and positive.",
 				z + 1, values[ z ] );
 			err = buf;
-			return -1;
+			return PK_ERR_INVALID_PARAMETER;
 		}
 	}
 
@@ -1834,21 +1853,21 @@ void CPKModel_XFlare::PrintCutoffMatrix( const CPKMatrixD & cutoffs ) const {
 
 	const int n_types = GetSystem()->m_iNSpecies;
 
-	pkprintf( "Cutoff matrix (rows: central atom type, columns: neighbor atom type), in Angstrom:\n" );
+	m_IN.pkiprintf( "Cutoff matrix (rows: central atom type, columns: neighbor atom type), in Angstrom:\n" );
 
-	pkprintf( "        %-4s", "" );
+	m_IN.pkiprintf( "        %-4s", "" );
 	for (int b = 0; b < n_types; b++)
-		pkprintf( "%8s", GetSystem()->m_saTypes[ b ].c_str() );
-	pkprintf( "\n" );
+		m_IN.pkiprintf( "%8s", GetSystem()->m_saTypes[ b ].c_str() );
+	m_IN.pkiprintf( "\n" );
 
 	for (int a = 0; a < n_types; a++) {
-		pkprintf( "        %-4s", GetSystem()->m_saTypes[ a ].c_str() );
+		m_IN.pkiprintf( "        %-4s", GetSystem()->m_saTypes[ a ].c_str() );
 		for (int b = 0; b < n_types; b++)
-			pkprintf( "%8.3f", cutoffs( a, b ) );
-		pkprintf( "\n" );
+			m_IN.pkiprintf( "%8.3f", cutoffs( a, b ) );
+		m_IN.pkiprintf( "\n" );
 	}
 
-	pkprintf( "\n\n" );
+	m_IN.pkiprintf( "\n\n" );
 }
 
 
@@ -1934,26 +1953,26 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 
 	t0 = PKGetTime();
 
-	pkprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
 
 	if (strcmp_nocase( fname, "prokyon.restart" ) == 0) {
-		pkprintf( "Input and output restart file name is identical, will append this file...\n\n" );
+		m_IN.pkiprintf( "Input and output restart file name is identical, will append this file...\n\n" );
 		copy_restart_data = false;
 	} else {
-		pkprintf( "Copying restart data to new restart file...\n\n" );
+		m_IN.pkiprintf( "Copying restart data to new restart file...\n\n" );
 		copy_restart_data = true;
 	}
 
 	a = fopen( fname, "rb" );
 
 	if (a == NULL) {
-		pkprintf_err( "\nCMLModel::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n", fname );
+		m_IN.pkiprintf_err( "\nCMLModel::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n", fname );
 		PKABORT;
 	}
 
 	/*************************************************************************/
 
-	pkprintf( "(a) Reading...\n" );
+	m_IN.pkiprintf( "(a) Reading...\n" );
 
 	t1 = PKGetTime();
 
@@ -1983,15 +2002,15 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 				snap->m_fReferenceEnergy_Original = atof( p );
 				if (GetSystem()->m_fReferenceEnergyOffset == 0) {
 					GetSystem()->m_fReferenceEnergyOffset = snap->m_fReferenceEnergy_Original * ENER_HARTREE2KJMOL + 70.0*GetSystem()->GetAtomCount();
-					pkprintf( "    Set DFT energy offset to %f\n", GetSystem()->m_fReferenceEnergyOffset );
+					m_IN.pkiprintf( "    Set DFT energy offset to %f\n", GetSystem()->m_fReferenceEnergyOffset );
 					snap->m_fReferenceEnergy = -70.0*GetSystem()->GetAtomCount();
 				} else
 					snap->m_fReferenceEnergy = (snap->m_fReferenceEnergy_Original * ENER_HARTREE2KJMOL) - GetSystem()->m_fReferenceEnergyOffset;
 				snap->m_bRefEnergySet = true;
 			} else
-				pkprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
 		} else
-			pkprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
 
 		strcpy( buf, snap->m_sComment.c_str() );
 		p = strstr( buf, "frame_index=" );
@@ -2006,7 +2025,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 			if (IsValidInteger( p ))
 				snap->m_iID = atoi( p ) - 1;
 			else
-				pkprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", p );
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", p );
 		} else
 			snap->m_iID = -1;
 
@@ -2017,25 +2036,25 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 			WriteStructureToRestart( snap, snaparr.size() == 1 );
 	}
 
-	pkprintf( "    Read " PK_PF_ST " frames in %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
+	m_IN.pkiprintf( "    Read " PK_PF_ST " frames in %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
 
 	fclose( a );
 
 	// No frames parsed: sparse_descriptors was never initialized, so the Kuu/Kuf
 	// rebuild below would index empty vectors. Abort with a clear message instead.
 	if (snaparr.empty()) {
-		pkprintf_err( "\nCMLModel::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n", fname );
+		m_IN.pkiprintf_err( "\nCMLModel::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n", fname );
 		PKABORT;
 	}
 
 	/*************************************************************************/
 
-	pkprintf( "(b) Adding environments...\n\n" );
+	m_IN.pkiprintf( "(b) Adding environments...\n\n" );
 
 	t1 = PKGetTime();
 
-	pkprintf( "     Frame    comp_desc   add_envs  add_struc     #envs\n" );
-	pkprintf( "    ---------------------------------------------------\n" );
+	m_IN.pkiprintf( "     Frame    comp_desc   add_envs  add_struc     #envs\n" );
+	m_IN.pkiprintf( "    ---------------------------------------------------\n" );
 
 	for (z=0;z<(int)snaparr.size();z++) {
 
@@ -2048,7 +2067,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 			last = false;
 		*/
 
-		pkprintf( "     %5d", z+1 );
+		m_IN.pkiprintf( "     %5d", z+1 );
 
 		snap = snaparr[ z ];
 
@@ -2074,7 +2093,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 				m_pImpl->m_oaDescriptors
 			);
 
-		pkprintf( "      %7.3f", PKGetTime()-t2 ); // comp_desc: stop
+		m_IN.pkiprintf( "      %7.3f", PKGetTime()-t2 ); // comp_desc: stop
 
 		snap->m_pStructure = (void*)str;
 
@@ -2159,7 +2178,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 			m_pImpl->m_pSGPModel->sparse_indices[ i ].push_back( added_indices );
 		}
 
-		pkprintf( "    %7.3f", PKGetTime()-t2 ); // add_env: stop
+		m_IN.pkiprintf( "    %7.3f", PKGetTime()-t2 ); // add_env: stop
 
 		t2 = PKGetTime(); // add_struc: start (add_training_structure)
 
@@ -2167,13 +2186,13 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 		m_pImpl->m_pSGPModel->add_training_structure( *str, {-1}, 1.0, 1.0, 1.0, no_kernel_update );
 
 		//pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[0].size(), m_pSystem->m_iNOA );
-		pkprintf( "    %7.3f     (", PKGetTime()-t2 ); // add_struc: stop
+		m_IN.pkiprintf( "    %7.3f     (", PKGetTime()-t2 ); // add_struc: stop
 		for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->n_kernels; ikernel++) {
 			if (ikernel != 0)
-				pkprintf( "," );
-			pkprintf( PK_PFN_ST(4), iaenvs[ ikernel ].size() );
+				m_IN.pkiprintf( "," );
+			m_IN.pkiprintf( PK_PFN_ST(4), iaenvs[ ikernel ].size() );
 		}
-		pkprintf( ") / %4d\n", GetSystem()->GetAtomCount() );
+		m_IN.pkiprintf( ") / %4d\n", GetSystem()->GetAtomCount() );
 	}
 
 	// Restore m_iaEnvsAdded from the last frame
@@ -2197,7 +2216,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 		}
 		m_pImpl->m_pSGPModel->frame_id_counter = max_id + 1; // Frames added later continue after the restored ones
 	} else
-		pkprintf( PK_COL_PINK, "\n    Warning: Not all frames carry a \"frame_index\" tag, the restored frames are re-numbered from 0.\n" );
+		m_IN.pkiprintf( PK_COL_PINK, "\n    Warning: Not all frames carry a \"frame_index\" tag, the restored frames are re-numbered from 0.\n" );
 
 	// Restart Kuu
 	for (int i = 0; i < m_pImpl->m_pSGPModel->n_kernels; i++) {
@@ -2251,28 +2270,28 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	//pkprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
 	//pkprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
-	pkprintf( "\n" );
-	pkprintf( "    The total number of restarted environments:\n" );
+	m_IN.pkiprintf( "\n" );
+	m_IN.pkiprintf( "    The total number of restarted environments:\n" );
 
 	for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->n_kernels; ikernel++) {
 		std::vector<int> iaenvs_kernel;// = iaenvs[ikernel];
 
 		GetNumEnvironmentsBySpecies( iaenvs_kernel, ikernel );
-		pkprintf( "      Kernel %d:  ", ikernel );
+		m_IN.pkiprintf( "      Kernel %d:  ", ikernel );
 		for (z2=0;z2<GetSystem()->m_iNSpecies;z2++) {
 			if (z2 != 0)
-				pkprintf ( " , " );
-			pkprintf( "%s %4d", GetSystem()->m_saTypes[ z2 ].c_str(), iaenvs_kernel[ z2 ] );
+				m_IN.pkiprintf ( " , " );
+			m_IN.pkiprintf( "%s %4d", GetSystem()->m_saTypes[ z2 ].c_str(), iaenvs_kernel[ z2 ] );
 		}
-		pkprintf( "\n" );
+		m_IN.pkiprintf( "\n" );
 	}
 
-	pkprintf( "\n" );
-	pkprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
+	m_IN.pkiprintf( "\n" );
+	m_IN.pkiprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	/*************************************************************************/
 
-	pkprintf( "(c) Re-building model...\n" );
+	m_IN.pkiprintf( "(c) Re-building model...\n" );
 
 	t1 = PKGetTime();
 
@@ -2281,13 +2300,13 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	else
 		m_pImpl->m_pSGPModel->update_matrices_QR();
 
-	pkprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
+	m_IN.pkiprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	/*************************************************************************/
 
-	pkprintf( "The total restart time: %.3f seconds.\n", PKGetTime()-t0 );
+	m_IN.pkiprintf( "The total restart time: %.3f seconds.\n", PKGetTime()-t0 );
 
-	pkprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
 
 	if (CUR_requested)
 		m_bCUR = true;
@@ -2320,28 +2339,28 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 	int z, z2;
 
 
-	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Scan >>>>>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Scan >>>>>>\n\n" );
 
 	//m_pSGPModel->m_fEnergyUnitFactor = 0.5 * m_fUnitFactor * 100.0; // Work with eV internally
 	m_pImpl->m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
-	pkprintf( "Current values:\n" );
+	m_IN.pkiprintf( "Current values:\n" );
 	for (z=0;z<(int)m_pImpl->m_pSGPModel->hyperparameters.size();z++)
-		pkprintf( "%3d:  %f\n", z+1, m_pImpl->m_pSGPModel->hyperparameters[ z ] );
+		m_IN.pkiprintf( "%3d:  %f\n", z+1, m_pImpl->m_pSGPModel->hyperparameters[ z ] );
 
 	m_pImpl->m_pSGPModel->compute_likelihood_stable();
 
-	pkprintf( "\nLog likelihood: %f\n", m_pImpl->m_pSGPModel->log_marginal_likelihood );
+	m_IN.pkiprintf( "\nLog likelihood: %f\n", m_pImpl->m_pSGPModel->log_marginal_likelihood );
 
 	m_pImpl->m_pSGPModel->compute_likelihood_gradient_stable( false );
 
-	pkprintf( "Log likelihood: %f\n", m_pImpl->m_pSGPModel->log_marginal_likelihood );
+	m_IN.pkiprintf( "Log likelihood: %f\n", m_pImpl->m_pSGPModel->log_marginal_likelihood );
 
-	pkprintf( "\n" );
+	m_IN.pkiprintf( "\n" );
 
-	pkprintf( "Gradient:\n" );
+	m_IN.pkiprintf( "Gradient:\n" );
 	for (z=0;z<(int)m_pImpl->m_pSGPModel->hyperparameters.size();z++)
-		pkprintf( "%3d:  %f\n", z+1, m_pImpl->m_pSGPModel->likelihood_gradient( z ) );
+		m_IN.pkiprintf( "%3d:  %f\n", z+1, m_pImpl->m_pSGPModel->likelihood_gradient( z ) );
 
 	std::vector<double> local_hyps = m_pImpl->m_pSGPModel->hyperparameters;
 
@@ -2352,7 +2371,7 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 	//local_hyps[ 1 ] = 220.0;
 	//local_hyps[ 2 ] = 0.17;
 
-	pkprintf( "-------------------------------------------------------------------------\n" );
+	m_IN.pkiprintf( "-------------------------------------------------------------------------\n" );
 
 	const int steps = 50;
 	const double fn_min = 0.1;
@@ -2407,17 +2426,17 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 		for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
 			pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );*/
 
-		pkprintf( "%10.6f  %20.6f  %20.6f", fn, m_pImpl->m_pSGPModel->log_marginal_likelihood, m_pImpl->m_pSGPModel->likelihood_gradient( 0 ) );
+		m_IN.pkiprintf( "%10.6f  %20.6f  %20.6f", fn, m_pImpl->m_pSGPModel->log_marginal_likelihood, m_pImpl->m_pSGPModel->likelihood_gradient( 0 ) );
 
 		if (snap != NULL)
-			pkprintf( "  %9.3f  %9.3f  %9.3f", mae, rmse, max );
+			m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f", mae, rmse, max );
 
-		pkprintf( "\n" );
+		m_IN.pkiprintf( "\n" );
 
 		fn *= factor;
 	}
 
-	pkprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Scan <<<<<<\n\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Scan <<<<<<\n\n\n" );
 
 	return PK_SUCCESS;
 }
@@ -2451,7 +2470,7 @@ int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
 	f = fopen( s, "a+b" );
 
 	if (f == NULL) {
-		pkprintf_err( "\nCSnapshot::WritePDB(): Error: Could not open \"%s\" for writing.\n\n", s );
+		m_IN.pkiprintf_err( "\nCSnapshot::WritePDB(): Error: Could not open \"%s\" for writing.\n\n", s );
 		return PK_ERR_ACCESS_DENIED;
 	}
 
@@ -2554,9 +2573,9 @@ int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 
 
 	if (f == NULL) {
-		pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: File handle is NULL.\n\n" );
+		m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: File handle is NULL.\n\n" );
 		PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-		return -1;
+		return PK_ERR_FILE_NOT_FOUND;
 	}
 
 	fgets( buf, 1023, f );
@@ -2579,7 +2598,7 @@ int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 		needlabels = true;
 	} else {
 		if (m_SYS.GetAtomCount() != n) {
-			pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected atom count %d != %d.\n\n",
+			m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected atom count %d != %d.\n\n",
 				n, m_SYS.GetAtomCount() );
 			PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 			return -1;
@@ -2598,9 +2617,9 @@ int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 	for (z=0;z<n;z++) {
 		fgets( buf, 1023, f );
 		if (feof( f )) {
-			pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n", z+1, n );
+			m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n", z+1, n );
 			PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-			return false;
+			return -1;
 		}
 		p = buf;
 		for (z2=0;z2<8;z2++) {
@@ -2612,23 +2631,23 @@ int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 			if ((*q == 0) || (q == p)) {
 				if (z != 0) {
 					if (nc != z2) {
-						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns (%d != %d) in line %d.\n\n", z2, nc, z+1 );
+						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns (%d != %d) in line %d.\n\n", z2, nc, z+1 );
 						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-						return false;
+						return -1;
 					}
 				} else {
 					nc = z2;
 					// A restart file has to carry the 8th column, which holds the m_iaEnvsAdded bitmask.
 					if (restart) {
 						if (nc != 8) {
-							pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: A restart file needs 8 columns, but %d were found.\n\n", nc );
+							m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: A restart file needs 8 columns, but %d were found.\n\n", nc );
 							PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-							return false;
+							return -1;
 						}
 					} else if ((nc != 4) && (nc != 7)) {
-						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n", nc );
+						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n", nc );
 						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-						return false;
+						return -1;
 					}
 				}
 				break;
@@ -2639,10 +2658,10 @@ int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 					if (needlabels)
 						m_SYS.m_saLabels[z] = (const char*)p;
 					else if (strcmp( p, m_SYS.m_saLabels[z].c_str() ) != 0) {
-						pkprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected label at position %d/%d: \"%s\" != \"%s\".\n\n",
+						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected label at position %d/%d: \"%s\" != \"%s\".\n\n",
 							z+1, n, p, m_SYS.m_saLabels[z].c_str() );
 						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-						return false;
+						return -1;
 					}
 					break;
 				case 1:

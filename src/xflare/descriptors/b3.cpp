@@ -191,7 +191,7 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 		N, lmax, radial_hyps, cutoff_hyps, structure, cutoffs
 	);
 #else
-	CPKMatrixC single_bond_vals, force_dervs;
+	CPKMatrixC single_bond_vals( m_IN ), force_dervs( m_IN );
 
 	complex_single_bond_multiple_cutoffs(
 		m_IN,
@@ -215,7 +215,7 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 	);
 #else
 	compute_B3(
-		m_IN,
+		m_IN, m_IN.m_LA,
 		B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
 		force_dervs, unique_neighbor_count, cumulative_neighbor_count,
 		descriptor_indices, this->angular_basis, nos, N, lmax, wigner3j_coeffs
@@ -256,7 +256,7 @@ DescriptorValues B3::compute_struc( Structure & structure ) {
 
 #ifndef PK_XFLARE_LOWMEM
 		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.descriptor_force_dervs.push_back( CPKMatrixD::Unset( n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		desc.descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 #endif
 
 		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
@@ -375,13 +375,13 @@ void compute_B3(
 	#ifdef PK_OPT_RS
 		B3_vals = CPKMatrixD::Unset( inst, n_atoms, n_d );
 	#else
-		B3_vals = CPKMatrixD::Zero( n_atoms, n_d );
+		B3_vals = CPKMatrixD::Zero( inst, n_atoms, n_d );
 	#endif
 	B3_norms = CPKVectorD::Zero( inst, n_atoms );
 	B3_force_dots = CPKVectorD::Zero( inst, n_neighbors * 3 );
 
 	#ifndef PK_XFLARE_LOWMEM
-		B3_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
+		B3_force_dervs = CPKMatrixD::Zero( inst, n_neighbors * 3, n_d );
 	#endif
 
 	#ifdef PK_OPT_RS
@@ -519,7 +519,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		#ifndef PK_XFLARE_LOWMEM
 		if (n_atom_neighbors > 0) {
 			//B3_force_dots.segment(force_start, n_atom_neighbors * 3) = B3_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d ) * B3_vals.row(atom).transpose();
-			B3_force_dots.AssignSegment( PK_MatVecMul( B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B3_vals.GetRowVector( atom ) ),
+			B3_force_dots.AssignSegment( inst.m_LA.MatVecMul( B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B3_vals.GetRowVector( atom ) ),
 				n_atom_neighbors * 3, 0, force_start );
 		}
 		#endif
@@ -806,7 +806,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	#ifdef PK_OPT_RS
 		single_bond_vals = CPKMatrixC::Zero( inst, single_bond_size, n_atoms );
 	#else
-		single_bond_vals = CPKMatrixC::Zero( n_atoms, single_bond_size );
+		single_bond_vals = CPKMatrixC::Zero( inst, n_atoms, single_bond_size );
 	#endif
 	force_dervs = CPKMatrixC::Zero( inst, bond_neighbors * 3, single_bond_size );
 	neighbor_coordinates = CPKMatrixD::Zero( inst, bond_neighbors, 3 );
@@ -1001,7 +1001,7 @@ CPKMatrixD B3::compute_force_dot(
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
 			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 		#else
-			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
 		#endif
 
 		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
@@ -1021,7 +1021,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
 			if (col_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetCols()) {
-				pkprintf_err( "\nB3::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+				m_IN.pkiprintf_err( "\nB3::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
 					col_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetCols() );
 				PKABORT;
 			}
@@ -1117,7 +1117,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 	#else // not LOWMEM_MATRIX *********************************************************************************************************
 
-		pkprintf_err( "\nB3::compute_force_dot(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		m_IN.pkiprintf_err( "\nB3::compute_force_dot(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
 		PKABORT;
 
 	#endif
@@ -1333,7 +1333,7 @@ CPKMatrixD B3::compute_force_dervs(
 		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
 		const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 	#else
-		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_neighbors*3, n_d );
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_neighbors*3, n_d );
 	#endif
 
 	if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
@@ -1353,7 +1353,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 					force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
 		if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
-			pkprintf_err( "\nB3::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
+			m_IN.pkiprintf_err( "\nB3::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
 				row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
 			PKABORT;
 		}
@@ -1446,7 +1446,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 	#else // not LOWMEM_MATRIX
 
-		pkprintf_err( "\nB3::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		m_IN.pkiprintf_err( "\nB3::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
 		PKABORT;
 
 	#endif

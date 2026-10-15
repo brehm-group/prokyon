@@ -128,6 +128,8 @@ int CPKModel::SetModelParameter( const char *s ) {
 
 int CPKModel::SetModelParameter_Inline( const char *s ) {
 
+	UNUSED(s);
+
 	m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Inline(): Error: Not yet implemented.\n\n" );
 	return PK_ERR_NOT_IMPLEMENTED;
 }
@@ -276,6 +278,8 @@ int CPKModel::SetModelParameter_Flag( const char *s, const char *val ) {
 
 int CPKModel::SetModelParameter_IntArray( const char *s, const std::vector<int> & val ) {
 
+	UNUSED(s); UNUSED(val);
+
 	return PK_SUCCESS;
 }
 
@@ -283,6 +287,8 @@ int CPKModel::SetModelParameter_IntArray( const char *s, const std::vector<int> 
 
 
 int CPKModel::SetModelParameter_RealArray( const char *s, const std::vector<double> & val ) {
+
+	UNUSED(s); UNUSED(val);
 
 	return PK_SUCCESS;
 }
@@ -439,6 +445,8 @@ int CPKModel::SetModelParameter_Block_Flag( const char *val ) {
 
 int CPKModel::SetModelParameter_Block_IntArray( const std::vector<int> & val ) {
 
+	UNUSED(val);
+
 	return PK_SUCCESS;
 }
 
@@ -446,6 +454,8 @@ int CPKModel::SetModelParameter_Block_IntArray( const std::vector<int> & val ) {
 
 
 int CPKModel::SetModelParameter_Block_RealArray( const std::vector<double> & val ) {
+
+	UNUSED(val);
 
 	return PK_SUCCESS;
 }

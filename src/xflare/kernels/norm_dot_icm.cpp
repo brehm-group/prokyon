@@ -1010,8 +1010,8 @@ CPKVectorD NormalizedDotProduct_ICM::self_kernel_struc( const DescriptorValues &
 			// force_dervs_1 instead of deep-copying a (3 * n_neigh x n_descriptors) matrix.
 			CPKMatrixD force_dervs_2_storage( m_IN );
 			if (s1 != s2)
-				force_dervs_2_storage = struc.m_pDescriptor->compute_force_dervs(struc, s2);
-			const CPKMatrixD & force_dervs_2 = (s1 == s2) ? force_dervs_1 : force_dervs_2_storage;
+				force_dervs_2_storage = struc.m_pDescriptor->compute_force_dervs( struc, s2 );
+			const CPKMatrixD & force_dervs_2 = ((s1 == s2) ? force_dervs_1 : force_dervs_2_storage);
 #else
 			const CPKMatrixD & force_dervs_2 = struc.descriptor_force_dervs[s2];
 #endif
@@ -1022,7 +1022,7 @@ CPKVectorD NormalizedDotProduct_ICM::self_kernel_struc( const DescriptorValues &
 			CPKMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc.descriptors[s1] );
 
 #ifdef PK_XFLARE_STRESS
-			CPKMatrixD force_force = PK_MatMatMul_NT( force_dervs_1, force_dervs_2 );
+			CPKMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );
 #else
 			// Only the (k,l) pairs kept by the test in the inner loop are ever read, a fraction
 			// of the (3 * n_neigh_total)^2 entries, so the full product is never formed.

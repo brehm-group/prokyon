@@ -355,9 +355,9 @@ void compute_b2(
 
 #ifndef PK_XFLARE_LOWMEM
 	if (with_force_dervs)
-		B2_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
+		B2_force_dervs = CPKMatrixD::Zero( inst, n_neighbors * 3, n_d );
 	// Cannot use "Unset" here, because it is nowhere initialized below...
-	//B2_force_dervs = CPKMatrixD::Unset( n_neighbors * 3, n_d );
+	//B2_force_dervs = CPKMatrixD::Unset( inst, n_neighbors * 3, n_d );
 #endif
 
 	#ifdef PK_OPT_RS
@@ -481,7 +481,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( force_dervs_block, B2_vals.GetRowVector( atom ) ),
 				n_atom_neighbors * 3, 0, force_start );
 #else
-			B2_force_dots.AssignSegment( PK_MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B2_vals.GetRowVector( atom ) ),
+			B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B2_vals.GetRowVector( atom ) ),
 				n_atom_neighbors * 3, 0, force_start );
 #endif
 		}
@@ -893,7 +893,7 @@ CPKMatrixD B2::compute_force_dot(
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
 			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 		#else
-			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
 		#endif
 
 		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
@@ -978,7 +978,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		#ifdef MB_NEXT_TRY
 
-			CPKMatrixD force_dot = CPKMatrixD::Zero( env_descriptors.GetRows(), n_neighbors*3 );
+			CPKMatrixD force_dot = CPKMatrixD::Zero( m_IN, env_descriptors.GetRows(), n_neighbors*3 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 			for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
@@ -998,7 +998,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 						const int ind = force_start + n * 3 + comp;  // row of force_dervs
 						int counter = 0;  // descriptor, column of force_dervs
-						CPKVectorD descriptor_force_dervs_row = CPKVectorD::Zero( n_d );
+						CPKVectorD descriptor_force_dervs_row = CPKVectorD::Zero( m_IN, n_d );
 
 						// References to equations from Drautz PRB 99 014104 2019
 						for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42, giving n_d ~ n_radial**2 * lmax+1
@@ -1016,7 +1016,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							} // n2
 						} // n1
 
-						force_dot.AssignColumn( PK_MatVecMul( env_descriptors, descriptor_force_dervs_row ), col_counter + n * 3 + comp );
+						force_dot.AssignColumn( LA_MatVecMul( env_descriptors, descriptor_force_dervs_row ), col_counter + n * 3 + comp );
 
 					} // force component
 
@@ -1136,7 +1136,7 @@ CPKMatrixD B2::compute_force_dervs(
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
 			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 		#else
-			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_neighbors*3, n_d );
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_neighbors*3, n_d );
 		#endif
 
 		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))

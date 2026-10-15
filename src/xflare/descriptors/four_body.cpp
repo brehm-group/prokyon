@@ -85,7 +85,7 @@ DescriptorValues FourBody::compute_struc( Structure & structure ) {
 	#else
 
 	// Initialize descriptor values.
-	DescriptorValues desc = DescriptorValues( this );
+	DescriptorValues desc = DescriptorValues( m_IN, this );
 
 	desc.n_descriptors = 6;
 	desc.n_types = n_species * (n_species + 1) * (n_species + 2) * (n_species + 3) / (2 * 3 * 4);
@@ -176,14 +176,14 @@ DescriptorValues FourBody::compute_struc( Structure & structure ) {
 		desc.n_clusters += n_s;
 		desc.n_neighbors_by_type.push_back( n_neigh );
 
-		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d ) );
-		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( n_neigh * 3, n_d ) );
-		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3 ) );
+		desc.descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d ) );
+		desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( m_IN, n_neigh * 3, n_d ) );
+		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3 ) );
 
-		desc.descriptor_norms.push_back( CPKVectorD::Zero( n_s ) );
-		desc.descriptor_force_dots.push_back( CPKVectorD::Zero( n_neigh * 3 ) );
-		desc.cutoff_values.push_back( CPKVectorD::Zero( n_s ) );
-		desc.cutoff_dervs.push_back( CPKVectorD::Zero( n_neigh * 3 ) );
+		desc.descriptor_norms.push_back( CPKVectorD::Zero( m_IN, n_s ) );
+		desc.descriptor_force_dots.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
+		desc.cutoff_values.push_back( CPKVectorD::Zero( m_IN, n_s ) );
+		desc.cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
 
 		desc.neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
 		desc.cumulative_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
@@ -311,7 +311,7 @@ DescriptorValues FourBody::compute_struc( Structure & structure ) {
 
 						//desc.descriptor_force_dots[current_type](count * 3 * 3 + k) =
 						//	desc.descriptor_force_dervs[current_type].row(count * 3 * 3 + k).dot(desc.descriptors[current_type].row(count));
-						desc.descriptor_force_dots[ current_type ]( count * 3 * 3 + k ) = PK_DotP(
+						desc.descriptor_force_dots[ current_type ]( count * 3 * 3 + k ) = LA_DotP(
 							desc.descriptor_force_dervs[ current_type ].GetRowVector( count * 3 * 3 + k ),
 							desc.descriptors[ current_type ].GetRowVector( count ) );
 
@@ -325,7 +325,7 @@ DescriptorValues FourBody::compute_struc( Structure & structure ) {
 
 						//desc.descriptor_force_dots[current_type](count * 3 * 3 + 3 + k) =
 						//	desc.descriptor_force_dervs[current_type].row(count * 3 * 3 + 3 + k).dot(desc.descriptors[current_type].row(count));
-						desc.descriptor_force_dots[ current_type ]( count * 3 * 3 + 3 + k ) = PK_DotP(
+						desc.descriptor_force_dots[ current_type ]( count * 3 * 3 + 3 + k ) = LA_DotP(
 							desc.descriptor_force_dervs[ current_type ].GetRowVector( count * 3 * 3 + 3 + k ),
 							desc.descriptors[ current_type ].GetRowVector( count ) );
 
@@ -339,7 +339,7 @@ DescriptorValues FourBody::compute_struc( Structure & structure ) {
 
 						//desc.descriptor_force_dots[current_type](count * 3 * 3 + 6 + k) =
 						//	desc.descriptor_force_dervs[current_type].row(count * 3 * 3 + 6 + k).dot(desc.descriptors[current_type].row(count));
-						desc.descriptor_force_dots[ current_type ]( count * 3 * 3 + 6 + k ) = PK_DotP(
+						desc.descriptor_force_dots[ current_type ]( count * 3 * 3 + 6 + k ) = LA_DotP(
 							desc.descriptor_force_dervs[ current_type ].GetRowVector( count * 3 * 3 + 6 + k ),
 							desc.descriptors[ current_type ].GetRowVector( count ) );
 					}

@@ -261,6 +261,10 @@ int CPKInstance::NextSnapshot() {
 
 	m_pCurrentSnapshot = m_pModel->CreateSnapshot();
 
+	m_pCurrentSnapshot->m_iID = m_iSnapshotCounter;
+
+	m_iSnapshotCounter++;
+
 	return PK_SUCCESS;
 }
 
@@ -342,7 +346,13 @@ int CPKInstance::SetFrozenAtoms( std::vector<int> idx_frozen ) {
 
 	ret = m_pSystem->SetFrozenAtomList( idx_frozen );
 
-	return ret;
+	if (ret != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::SetFrozenAtoms(): Error: Could not set frozen atom list (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	return PK_SUCCESS;
 }
 
 
@@ -400,6 +410,8 @@ int CPKInstance::ReceiveCanPredict( int & i ) {
 	int ret = m_pModel->ReceiveCanPredict( i );
 
 	if (ret != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::ReceiveCanPredict(): Error: Could not query prediction confidence (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -421,6 +433,8 @@ int CPKInstance::Predict() {
 	int ret = m_pModel->Predict();
 
 	if (ret != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::Predict(): Error: Could not perform prediction (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -449,6 +463,8 @@ int CPKInstance::LoadSnapshot() {
 	int ret = m_pModel->LoadSnapshot( m_pCurrentSnapshot );
 
 	if (ret != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: Could not load snapshot (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -469,6 +485,8 @@ int CPKInstance::TrainOnSnapshot() {
 	int ret = m_pModel->TrainOnSnapshot();
 
 	if (ret != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::TrainOnSnapshot(): Error: Could not train on snapshot (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -481,6 +499,7 @@ int CPKInstance::TrainOnSnapshot() {
 int CPKInstance::ReceivePredictedForces( std::vector<CPKVector3> & va ) {
 
 	if (!m_pCurrentSnapshot->m_bSnapshotPredicted) {
+		pkiprintf_err( "\nCPKInstance::ReceivePredictedForces(): Error: Need to perform prediction first.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -498,6 +517,7 @@ int CPKInstance::ReceivePredictedForces( std::vector<CPKVector3> & va ) {
 int CPKInstance::ReceivePredictedEnergy( double & f ) {
 
 	if (!m_pCurrentSnapshot->m_bSnapshotPredicted) {
+		pkiprintf_err( "\nCPKInstance::ReceivePredictedEnergy(): Error: Need to perform prediction first.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 

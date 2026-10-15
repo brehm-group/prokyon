@@ -277,7 +277,7 @@ CPKMatrixD SquaredExponential::envs_struc( const ClusterDescriptor & envs, const
 #ifdef PK_XFLARE_LOWMEM
 		CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[s], struc, s );
 #else
-		CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[s], struc.descriptor_force_dervs[s] );
+		CPKMatrixD force_dot = LA_MatMatMul_NT( envs.descriptors[s], struc.descriptor_force_dervs[s] );
 #endif
 
 		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[s];
@@ -412,7 +412,7 @@ std::vector<CPKMatrixD> SquaredExponential::envs_struc_grad( const ClusterDescri
 #ifdef PK_XFLARE_LOWMEM
 		CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[s], struc, s );
 #else
-		CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[s], struc.descriptor_force_dervs[s] );
+		CPKMatrixD force_dot = LA_MatMatMul_NT( envs.descriptors[s], struc.descriptor_force_dervs[s] );
 #endif
 
 		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[s];

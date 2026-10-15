@@ -318,7 +318,7 @@ void compute_b2_simple(
 	#ifdef PK_OPT_RS
 		B2_vals = CPKMatrixD::Unset( inst, n_atoms, n_d );
 	#else
-		B2_vals = CPKMatrixD::Zero( n_atoms, n_d );
+		B2_vals = CPKMatrixD::Zero( inst, n_atoms, n_d );
 	#endif
 	B2_norms = CPKVectorD::Zero( inst, n_atoms );
 	B2_force_dots  = CPKVectorD::Zero( inst, n_neighbors * 3 );

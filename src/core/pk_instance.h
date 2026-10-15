@@ -39,8 +39,9 @@
 
 
 
-#define PK_HOST_STANDALONE   0
-#define PK_HOST_CP2K         1
+#define PK_HOST_UNKNOWN      0
+#define PK_HOST_STANDALONE   1
+#define PK_HOST_CP2K         2
 
 
 
@@ -84,37 +85,6 @@ class CPKInstance {
 	friend int prokyon_create_instance( int *pinstance );
 	friend int CreateProkyonInstance( CPKInstance **ppinst );
 
-
-/*	friend int prokyon_next_snapshot( const int instance );
-	friend int prokyon_set_cell_vectors( const int instance, int nval, const double *pval );
-	friend int prokyon_send_positions( const int instance, int npos, const double *ppos );
-	friend int prokyon_set_console_color( const int instance, const int i );
-	friend int prokyon_set_max_threads( const int instance, const int i );
-	friend int prokyon_set_printlevel( const int instance, const int i );
-
-	friend void compute_b2( CPKInstance &, CPKMatrixD &, CPKMatrixD &, CPKVectorD &, CPKVectorD &,
-			const CPKMatrixD &, const CPKMatrixD &, const std::vector<int> &, const std::vector<int> &,
-			const std::vector<int> &, int, int, int, bool );
-
-	friend void compute_b1( CPKInstance &, CPKMatrixD &, CPKMatrixD &, CPKVectorD &, CPKVectorD &,
-			const CPKMatrixD &, const CPKMatrixD &, const std::vector<int> &, const std::vector<int> &,
-			const std::vector<int> &, int, int, int );
-
-	friend void compute_b2_simple( CPKInstance &, CPKMatrixD &, CPKMatrixD &, CPKVectorD &, CPKVectorD &,
-			const CPKMatrixD &, const CPKMatrixD &, const std::vector<int> &, const std::vector<int> &,
-			const std::vector<int> &, int, int, int );
-
-	friend class CPKModel_XFlare;
-	friend class SparseGP;
-	friend class Structure;
-	friend class Kernel;
-	friend class Descriptor;
-	friend class B3;
-	friend class CPKVectorD_Eigen;
-	friend class CPKVectorC_Eigen;
-	friend class CPKMatrixD_Eigen;
-	friend class CPKMatrixC_Eigen;*/
-
 public:
 
 
@@ -125,11 +95,10 @@ public:
 			#ifdef PK_TIMING_LEVEL
 				m_Timer( *this ),
 			#endif
-			m_iInstanceID(-1), m_bInitialized(false), m_iHostSoftware(PK_HOST_STANDALONE), m_bUseConsoleColor(true),
+			m_iInstanceID(-1), m_bInitialized(false), m_iHostSoftware(PK_HOST_UNKNOWN), m_bUseConsoleColor(true),
 			m_iPrintLevel(PK_PL_HIGH), m_fLogFile(NULL), m_fStreamOut(stdout), m_pFuncOut(NULL), m_bOutStreamIsTTY(true),
 			m_bNoConsoleColor(false), m_fStreamError(stderr), m_pFuncError(NULL), m_bErrorStreamIsTTY(true), m_bNoConsoleErrorColor(false),
-			m_iDoRestart(0), m_iMaxThreadCount(0), m_pModel(NULL), m_pSystem(NULL), m_pCurrentSnapshot(NULL) /*, m_fHostForceFactor(1.0),
-			m_fHostPositionFactor(1.0), m_fHostEnergyFactor(1.0)*/ {
+			m_iDoRestart(0), m_iMaxThreadCount(0), m_pModel(NULL), m_pSystem(NULL), m_pCurrentSnapshot(NULL), m_iSnapshotCounter(0) {
 	}
 
 
@@ -294,7 +263,7 @@ public:
 		int pkiprintf(                                           const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
 		int pkiprintf_onlylog(                                   const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
 
-		int pkiprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 4, 5 ) ));
+//		int pkiprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 4, 5 ) ));
 		int pkiprintf(                    PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 3, 4 ) ));
 
 		int pkiprintf_err(                                       const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
@@ -311,7 +280,7 @@ public:
 		int pkiprintf(                                           const char *s, ... );
 		int pkiprintf_onlylog(                                   const char *s, ... );
 
-		int pkiprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... );
+//		int pkiprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... );
 		int pkiprintf(                    PK_CONSOLE_COLOR col,  const char *s, ... );
 
 		int pkiprintf_err(                                       const char *s, ... );
@@ -328,7 +297,7 @@ public:
 	int pkivprintf(                                           const char *s, va_list args );
 	int pkivprintf_onlylog(                                   const char *s, va_list args );
 
-	int pkivprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, va_list args );
+//	int pkivprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, va_list args );
 	int pkivprintf(                    PK_CONSOLE_COLOR col,  const char *s, va_list args );
 
 	int pkivprintf_err(                                       const char *s, va_list args );
@@ -354,7 +323,6 @@ public:
 
 
 private:
-
 
 	int m_iInstanceID;
 	bool m_bInitialized;
@@ -390,9 +358,7 @@ private:
 	CPKSystem *m_pSystem;
 	CPKSnapshot *m_pCurrentSnapshot;
 
-	//double m_fHostForceFactor;
-	//double m_fHostPositionFactor;
-	//double m_fHostEnergyFactor;
+	int m_iSnapshotCounter;
 
 };
 

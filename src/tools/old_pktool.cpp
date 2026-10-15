@@ -1930,7 +1930,7 @@ int main( int argc, char *argv[] ) {
 	} else if (mode == 4) {
 	/**************************************************************************************************************************/
 
-		int added = 0;
+		//int added = 0;
 		double t_train, t;
 		std::vector<int> iaenvs;
 
@@ -2014,7 +2014,7 @@ int main( int argc, char *argv[] ) {
 				}
 			}
 
-			added++;
+			//added++;
 
 			pkprintf( "\n" );
 		}

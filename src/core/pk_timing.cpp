@@ -183,7 +183,7 @@ void CPKTimerEngine::Initialize() {
 
 void CPKTimerEngine::Report() {
 
-	int z, ti;
+	int z /*, ti*/;
 	PK_CONSOLE_COLOR col;
 	double ttot;
 	bool nl;
@@ -210,7 +210,7 @@ void CPKTimerEngine::Report() {
 		m_IN.pkiprintf( " ------------------------------------|----------|------------------------\n" );
 	#endif
 
-	ti = 0;
+	//ti = 0;
 	nl = false;
 
 	for (z=0;z<(int)m_oaTimerSlots.size();z++) {
@@ -266,7 +266,7 @@ void CPKTimerEngine::Report() {
 					else
 						m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, c );
 				#else
-					m_IN.pkprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 );
+					m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 );
 				#endif
 				m_IN.pkiprintf( " |" );
 				if (m_oaTimerSlots[z]->m_iCounter > 1)
@@ -283,7 +283,7 @@ void CPKTimerEngine::Report() {
 
 		m_IN.pkiprintf( "\n" );
 
-		ti++;
+		//ti++;
 	}
 
 	#ifdef PK_TIMING_SELF_TIME

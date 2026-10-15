@@ -84,7 +84,7 @@ DescriptorValues TwoBody::compute_struc( Structure & structure ) {
 	#else
 
 		// Initialize descriptor values.
-		DescriptorValues desc = DescriptorValues( this );
+		DescriptorValues desc = DescriptorValues( m_IN, this );
 
 		desc.n_descriptors = 1;
 		desc.n_types = n_species * (n_species + 1) / 2;
@@ -129,14 +129,14 @@ DescriptorValues TwoBody::compute_struc( Structure & structure ) {
 			desc.n_clusters += n_s;
 			desc.n_neighbors_by_type.push_back( n_s );
 
-			desc.descriptors.push_back( CPKMatrixD::Zero( n_s, 1 ) );
-			desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( n_s * 3, 1 ) );
-			desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_s, 3 ) );
+			desc.descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, 1 ) );
+			desc.descriptor_force_dervs.push_back( CPKMatrixD::Zero( m_IN, n_s * 3, 1 ) );
+			desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_s, 3 ) );
 
-			desc.descriptor_norms.push_back( CPKVectorD::Zero( n_s ) );
-			desc.descriptor_force_dots.push_back( CPKVectorD::Zero( n_s * 3 ) );
-			desc.cutoff_values.push_back( CPKVectorD::Zero( n_s ) );
-			desc.cutoff_dervs.push_back( CPKVectorD::Zero( n_s * 3 ) );
+			desc.descriptor_norms.push_back( CPKVectorD::Zero( m_IN, n_s ) );
+			desc.descriptor_force_dots.push_back( CPKVectorD::Zero( m_IN, n_s * 3 ) );
+			desc.cutoff_values.push_back( CPKVectorD::Zero( m_IN, n_s ) );
+			desc.cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_s * 3 ) );
 
 			desc.neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
 			desc.cumulative_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );

@@ -114,8 +114,9 @@ DescriptorValues B2_Norm::compute_struc( Structure & structure ) {
 		cutoffs
 	);
 #else
-	CPKMatrixD single_bond_vals, force_dervs;
+	CPKMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
 	single_bond_multiple_cutoffs(
+		m_IN,
 		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
 		cumulative_neighbor_count, descriptor_indices, radial_pointer,
 		cutoff_pointer, nos, N, lmax, radial_hyps, cutoff_hyps, structure,
@@ -136,6 +137,7 @@ DescriptorValues B2_Norm::compute_struc( Structure & structure ) {
 	);
 #else
 	compute_b2_norm(
+		m_IN,
 		B2_vals, B2_force_dervs, B2_norms, B2_force_dots, B2_unnorm_norms,
 		single_bond_vals, force_dervs, unique_neighbor_count,
 		cumulative_neighbor_count, descriptor_indices, nos, N, lmax
@@ -176,7 +178,7 @@ DescriptorValues B2_Norm::compute_struc( Structure & structure ) {
 
 #ifndef PK_XFLARE_LOWMEM
 		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.descriptor_force_dervs.push_back( CPKMatrixD::Unset( n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		desc.descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 #endif
 
 		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
@@ -399,7 +401,7 @@ CPKMatrixD B2_Norm::compute_force_dot(
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
 			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 		#else
-			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_d, n_neighbors*3 );
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
 		#endif
 
 		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
@@ -569,7 +571,7 @@ CPKMatrixD B2_Norm::compute_force_dervs(
 		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
 		const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 	#else
-		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( n_neighbors*3, n_d );
+		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_neighbors*3, n_d );
 	#endif
 
 	if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))

@@ -530,7 +530,7 @@ extern "C" int prokyon_set_atom_count( const int instance, const int count ) {
 extern "C" int prokyon_set_atom_labels( const int instance, const int nlabels, const char **pplabels ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_set_atom_labels( %d, %d, %p ) >>>\n", instance, nlabels, pplabels );
+		pkprintf( ">>> prokyon_set_atom_labels( %d, %d, %p ) >>>\n", instance, nlabels, (void*)pplabels );
 		for (int z=0;z<nlabels;z++)
 			pkprintf( "   %6d.) \"%s\"\n", z+1, pplabels[ z ] );
 	#endif
@@ -624,7 +624,7 @@ extern "C" int prokyon_next_snapshot( const int instance ) {
 extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, const double *pval ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_set_cell_vectors( %d, %d, %p ) >>>\n", instance, nval, pval );
+		pkprintf( ">>> prokyon_set_cell_vectors( %d, %d, %p ) >>>\n", instance, nval, (void*)pval );
 		for (int z=0;z<nval;z++)
 			pkprintf( "   %2d.)  %12.9f\n", z+1, pval[z] );
 	#endif
@@ -684,7 +684,7 @@ extern "C" int prokyon_set_cell_ortho( const int instance, const double px, cons
 extern "C" int prokyon_send_positions( const int instance, const int npos, const double *ppos ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_send_positions( %d, %d, %p ) >>>\n", instance, npos, ppos );
+		pkprintf( ">>> prokyon_send_positions( %d, %d, %p ) >>>\n", instance, npos, (void*)ppos );
 		for (int z=0;z<npos/3;z++)
 			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, ppos[z*3], ppos[z*3+1], ppos[z*3+2] );
 	#endif
@@ -724,7 +724,7 @@ extern "C" int prokyon_send_positions( const int instance, const int npos, const
 extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_set_frozen_atoms( %d, %d, %p ) >>>\n", instance, nidx, pidx );
+		pkprintf( ">>> prokyon_set_frozen_atoms( %d, %d, %p ) >>>\n", instance, nidx, (void*)pidx );
 		for (int z=0;z<nidx;z++)
 			pkprintf( "   %6d.)  %6d\n", z+1, pidx[ z ] );
 	#endif
@@ -780,7 +780,7 @@ extern "C" int prokyon_send_ref_energy( const int instance, const double ener ) 
 extern "C" int prokyon_send_ref_forces( const int instance, const int nfrc, const double *pfrc ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_send_ref_forces( %d, %d, %p ) >>>\n", instance, nfrc, pfrc );
+		pkprintf( ">>> prokyon_send_ref_forces( %d, %d, %p ) >>>\n", instance, nfrc, (void*)pfrc );
 		for (int z=0;z<nfrc/3;z++)
 			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, pfrc[z*3], pfrc[z*3+1], pfrc[z*3+2] );
 	#endif
@@ -938,7 +938,7 @@ extern "C" int prokyon_train_on_snapshot( const int instance ) {
 extern "C" int prokyon_receive_predicted_forces( const int instance, const int nfrc, double *pfrc ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_receive_predicted_forces( %d, %d, %p ) >>>\n", instance, nfrc, pfrc );
+		pkprintf( ">>> prokyon_receive_predicted_forces( %d, %d, %p ) >>>\n", instance, nfrc, (void*)pfrc );
 	#endif
 
 	if (pfrc == NULL) {
@@ -1247,7 +1247,8 @@ extern "C" int prokyon_model_setparameter_bool( const int instance, const char *
 extern "C" int prokyon_model_setparameter_intarray( const int instance, const char *parmname, const int nentries, const int *parray ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_model_setparameter_intarray( %d, \"%s\", %d, %p ) >>>\n", instance, parmname, nentries, parray );
+		pkprintf( ">>> prokyon_model_setparameter_intarray( %d, \"%s\", %d, %p ) >>>\n",
+			instance, parmname, nentries, (void*)parray );
 	#endif
 
 	if (parmname == NULL) {
@@ -1284,7 +1285,8 @@ extern "C" int prokyon_model_setparameter_intarray( const int instance, const ch
 extern "C" int prokyon_model_setparameter_realarray( const int instance, const char *parmname, const int nentries, const double *parray ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_model_setparameter_realarray( %d, \"%s\", %d, %p ) >>>\n", instance, parmname, nentries, parray );
+		pkprintf( ">>> prokyon_model_setparameter_realarray( %d, \"%s\", %d, %p ) >>>\n",
+			instance, parmname, nentries, (void*)parray );
 	#endif
 
 	if (parmname == NULL) {
@@ -1468,7 +1470,8 @@ extern "C" int prokyon_model_setparameter_block_bool( const int instance, const 
 extern "C" int prokyon_model_setparameter_block_intarray( const int instance, const int nentries, const int *parray ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_model_setparameter_block_intarray( %d, %d, %p ) >>>\n", instance, nentries, parray );
+		pkprintf( ">>> prokyon_model_setparameter_block_intarray( %d, %d, %p ) >>>\n",
+			instance, nentries, (void*)parray );
 	#endif
 
 	if (parray == NULL) {
@@ -1505,7 +1508,8 @@ extern "C" int prokyon_model_setparameter_block_intarray( const int instance, co
 extern "C" int prokyon_model_setparameter_block_realarray( const int instance, const int nentries, const double *parray ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_model_setparameter_block_realarray( %d, %d, %p ) >>>\n", instance, nentries, parray );
+		pkprintf( ">>> prokyon_model_setparameter_block_realarray( %d, %d, %p ) >>>\n",
+			instance, nentries, (void*)parray );
 	#endif
 
 	if (parray == NULL) {
@@ -1586,7 +1590,8 @@ extern "C" int prokyon_model_initialize( const int instance ) {
 extern "C" int prokyon_model_querystatus_int( const int instance, const char *parmname, const int idx, int *parmval ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_model_querystatus_int( %d, \"%s\", %d, %p ) >>>\n", instance, parmname, idx, parmval );
+		pkprintf( ">>> prokyon_model_querystatus_int( %d, \"%s\", %d, %p ) >>>\n",
+			instance, parmname, idx, (void*)parmval );
 	#endif
 
 	if (parmname == NULL) {
@@ -1618,7 +1623,8 @@ extern "C" int prokyon_model_querystatus_int( const int instance, const char *pa
 extern "C" int prokyon_model_querystatus_real( const int instance, const char *parmname, const int idx, double *parmval ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_model_querystatus_real( %d, \"%s\", %d, %p ) >>>\n", instance, parmname, idx, parmval );
+		pkprintf( ">>> prokyon_model_querystatus_real( %d, \"%s\", %d, %p ) >>>\n",
+			instance, parmname, idx, (void*)parmval );
 	#endif
 
 	if (parmname == NULL) {
@@ -1650,7 +1656,8 @@ extern "C" int prokyon_model_querystatus_real( const int instance, const char *p
 extern "C" int prokyon_model_querystatus_string( const int instance, const char *parmname, const int idx, int nbuflen, char *pbuf ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_model_querystatus_string( %d, \"%s\", %d, %d, %p ) >>>\n", instance, parmname, idx, nbuflen, pbuf );
+		pkprintf( ">>> prokyon_model_querystatus_string( %d, \"%s\", %d, %d, %p ) >>>\n",
+			instance, parmname, idx, nbuflen, (void*)pbuf );
 	#endif
 
 	if (parmname == NULL) {
