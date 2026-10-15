@@ -1,23 +1,58 @@
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
 
 
 // This file always needs to be the first include file
 // for "contrib" compilation units (.cpp/.c)
-#define PK_COMPILATION_UNIT_FLARE
+#define PK_COMPILATION_UNIT_XFLARE
 #define PK_COMPILATION_LANG_CPP
 #include "../core/pk_global.h"
 
 // Build this module?
-#ifdef PK_MODEL_FLARE
+#ifdef PK_MODEL_XFLARE
 
 
 #include "structure.h"
-#include <fstream> // File operations
-#include <iostream>
+
 #include "../core/pk_tools.h"
 
+#include <fstream> // File operations
+#include <iostream>
 
 
-Structure::Structure() {
+
+
+Structure::Structure( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ), relative_positions( inst ),
+		energy( inst ), forces( inst ), stresses( inst ), mean_efs( inst ), variance_efs( inst ) {
+	
 }
 
 
@@ -42,7 +77,8 @@ static void check_descriptor_cutoffs( const std::vector<Descriptor*> & descripto
 
 
 
-Structure::Structure( const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions ) {
+Structure::Structure( CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species,
+		const std::vector<CPKVector3> & positions ) : Structure( inst ) {
 
 	m_bPeriodic = true;
 
@@ -64,12 +100,12 @@ Structure::Structure( const CPKMatrix3 & cell, const std::vector<int> & species,
 
 
 Structure::Structure(
-		const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
+		CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
 		double cutoff, std::vector<Descriptor*> descriptor_calculators )
-		: Structure( cell, species, positions )
+		: Structure( inst, cell, species, positions )
 	{
 
-	PK_TIMER_START_2( FLARE_STRUCT_constructor );
+	PK_TIMER_START_2( XFLARE_STRUCT_constructor );
 
 	check_descriptor_cutoffs( descriptor_calculators, cutoff );
 
@@ -85,12 +121,13 @@ Structure::Structure(
 
 	compute_descriptors();
 
-	PK_TIMER_STOP_2( FLARE_STRUCT_constructor );
+	PK_TIMER_STOP_2( XFLARE_STRUCT_constructor );
 }
 
 
 
-Structure::Structure( const std::vector<int> & species, const std::vector<CPKVector3> & positions ) {
+Structure::Structure( CPKInstance & inst, const std::vector<int> & species,
+		const std::vector<CPKVector3> & positions ) : Structure( inst ) {
 
 	// Non-periodic constructor
 
@@ -110,12 +147,12 @@ Structure::Structure( const std::vector<int> & species, const std::vector<CPKVec
 
 
 Structure::Structure(
-		const std::vector<int> & species, const std::vector<CPKVector3> & positions,
+		CPKInstance & inst, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
 		double cutoff, std::vector<Descriptor*> descriptor_calculators )
-		: Structure( species, positions )
+		: Structure( inst, species, positions )
 	{
 
-	PK_TIMER_START_2( FLARE_STRUCT_constructor );
+	PK_TIMER_START_2( XFLARE_STRUCT_constructor );
 
 	// Non-periodic constructor
 
@@ -133,7 +170,7 @@ Structure::Structure(
 
 	compute_descriptors();
 
-	PK_TIMER_STOP_2( FLARE_STRUCT_constructor );
+	PK_TIMER_STOP_2( XFLARE_STRUCT_constructor );
 }
 
 
@@ -149,7 +186,7 @@ void Structure::compute_descriptors() {
 
 void Structure::compute_neighbors() {
 
-	PK_TIMER_START_2( FLARE_compute_neighbors );
+	PK_TIMER_START_2( XFLARE_compute_neighbors );
 
 	if (m_bPeriodic) {
 
@@ -157,7 +194,7 @@ void Structure::compute_neighbors() {
 		// of all candidate neighbors.
 		const int sweep_unit = 2 * sweep + 1;
 		const int sweep_no = sweep_unit * sweep_unit * sweep_unit;
-		CPKMatrixD all_positions = CPKMatrixD::Zero( noa * noa * sweep_no, 4 );
+		CPKMatrixD all_positions = CPKMatrixD::Zero( m_IN, noa * noa * sweep_no, 4 );
 
 		std::vector<int> all_indices( noa * noa * sweep_no, 0 );
 
@@ -221,7 +258,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		// Store relative positions.
 		n_neighbors = cumulative_neighbor_count[ noa ];
 		relative_positions.SetID( PK_MEMLOG_MAT_STRUCTURE_relative_positions );
-		relative_positions = CPKMatrixD::Zero( n_neighbors, 4 );
+		relative_positions = CPKMatrixD::Zero( m_IN, n_neighbors, 4 );
 
 		structure_indices = std::vector<int>( n_neighbors, 0 );
 		neighbor_species  = std::vector<int>( n_neighbors, 0 );
@@ -244,7 +281,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		// Count the neighbors of each atom and compute the relative positions
 		// of all candidate neighbors.
-		CPKMatrixD all_positions = CPKMatrixD::Zero( noa * noa, 4 );
+		CPKMatrixD all_positions = CPKMatrixD::Zero( m_IN, noa * noa, 4 );
 		std::vector<int> all_indices( noa * noa, 0 );
 
 		const double cutoffsq = cutoff*cutoff;
@@ -285,7 +322,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		// Store relative positions.
 		n_neighbors = cumulative_neighbor_count[ noa ];
-		relative_positions = CPKMatrixD::Zero( n_neighbors, 4 );
+		relative_positions = CPKMatrixD::Zero( m_IN, n_neighbors, 4 );
 
 		structure_indices = std::vector<int>( n_neighbors, 0 );
 		neighbor_species  = std::vector<int>( n_neighbors, 0 );
@@ -306,16 +343,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	} // END IF non-periodic
 
-	PK_TIMER_STOP_2( FLARE_compute_neighbors );
+	PK_TIMER_STOP_2( XFLARE_compute_neighbors );
 }
 
 
-
+/*
 inline int PeriodicImage1D( double val, double mi, double ma ) {
 
 	return (int)floor( (val-mi) / (ma-mi) );
 }
-
+*/
 
 
 std::vector<CPKVector3> Structure::wrap_positions() const {

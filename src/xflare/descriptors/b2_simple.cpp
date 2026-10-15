@@ -1,13 +1,43 @@
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
 
 
 // This file always needs to be the first include file
 // for "contrib" compilation units (.cpp/.c)
-#define PK_COMPILATION_UNIT_FLARE
+#define PK_COMPILATION_UNIT_XFLARE
 #define PK_COMPILATION_LANG_CPP
 #include "../../core/pk_global.h"
 
 // Build this module?
-#ifdef PK_MODEL_FLARE
+#ifdef PK_MODEL_XFLARE
 
 
 #include "b2_simple.h"
@@ -17,15 +47,17 @@
 #include "../radial.h"
 #include "../structure.h"
 #include "../y_grad.h"
+
+#include "../../core/pk_tools.h"
+
 #include <fstream> // File operations
 #include <iomanip> // setprecision
 #include <iostream>
 
-#include "../../core/pk_tools.h"
 
 
 
-B2_Simple::B2_Simple() {
+B2_Simple::B2_Simple( CPKInstance & inst ) : Descriptor( inst ), cutoffs( inst ) {
 
 	descriptor_name = "B2_Simple";
 }
@@ -33,12 +65,13 @@ B2_Simple::B2_Simple() {
 
 
 B2_Simple::B2_Simple(
+		CPKInstance & inst,
 		const std::string & radial_basis,
 		const std::string & cutoff_function,
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) {
+	) : Descriptor( inst ), cutoffs( inst ) {
 
 	descriptor_name = "B2_Simple";
 
@@ -54,19 +87,20 @@ B2_Simple::B2_Simple(
 	// Create cutoff matrix.
 	const int n_species = descriptor_settings[ 0 ];
 	const double cutoff_val = radial_hyps[ 1 ];
-	cutoffs = CPKMatrixD::Constant( n_species, n_species, cutoff_val );
+	cutoffs = CPKMatrixD::Constant( m_IN, n_species, n_species, cutoff_val );
 }
 
 
 
 B2_Simple::B2_Simple(
+		CPKInstance & inst,
 		const std::string & radial_basis,
 		const std::string & cutoff_function,
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKMatrixD & cutoffs
-	) {
+	) : Descriptor( inst ), cutoffs( inst ) {
 
 	descriptor_name = "B2_Simple";
 
@@ -120,22 +154,23 @@ void B2_Simple::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 
-	PK_TIMER_START_3( FLARE_B2_Simple_compute_struc );
+	PK_TIMER_START_3( XFLARE_B2_Simple_compute_struc );
 
 	// Initialize descriptor values.
-	DescriptorValues desc = DescriptorValues( this );
+	DescriptorValues desc = DescriptorValues( m_IN, this );
 
 	// Compute single bond values.
-	CPKMatrixD neighbor_coords;
+	CPKMatrixD neighbor_coords( m_IN );
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	const int nos  = descriptor_settings[ 0 ];
 	const int N    = descriptor_settings[ 1 ];
 	const int lmax = descriptor_settings[ 2 ];
 
-	CPKMatrixD single_bond_vals, force_dervs;
+	CPKMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
 
 	single_bond_multiple_cutoffs(
+		m_IN,
 		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
 		cumulative_neighbor_count, descriptor_indices, radial_pointer,
 		cutoff_pointer, nos, N, lmax, radial_hyps, cutoff_hyps, structure,
@@ -143,10 +178,11 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 	);
 
 	// Compute descriptor values.
-	CPKMatrixD B2_vals, B2_force_dervs;
-	CPKVectorD B2_norms, B2_force_dots;
+	CPKMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
+	CPKVectorD B2_norms( m_IN ), B2_force_dots( m_IN );
 
 	compute_b2_simple(
+		m_IN,
 		B2_vals, B2_force_dervs, B2_norms, B2_force_dots,
 		single_bond_vals, force_dervs, unique_neighbor_count,
 		cumulative_neighbor_count, descriptor_indices, nos, N, lmax
@@ -182,17 +218,17 @@ DescriptorValues B2_Simple::compute_struc( Structure & structure ) {
 		desc.n_clusters += n_s;
 		desc.n_neighbors_by_type.push_back( n_neigh );
 
-		desc.descriptors.push_back( CPKMatrixD::Zero( n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		desc.descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.descriptor_force_dervs.push_back( CPKMatrixD::Unset( n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		desc.descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 
-		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
+		desc.neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
-		desc.cutoff_values.push_back( CPKVectorD::Ones( n_s ) );
-		desc.cutoff_dervs.push_back( CPKVectorD::Zero( n_neigh * 3 ) );
-		desc.descriptor_norms.push_back( CPKVectorD::Zero( n_s ) );
-		desc.descriptor_force_dots.push_back( CPKVectorD::Zero( n_neigh * 3 ) );
+		desc.cutoff_values.push_back( CPKVectorD::Ones( m_IN, n_s ) );
+		desc.cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
+		desc.descriptor_norms.push_back( CPKVectorD::Zero( m_IN, n_s ) );
+		desc.descriptor_force_dots.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
 
 		desc.neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
 		desc.cumulative_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
@@ -244,7 +280,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			desc.neighbor_indices[ s ][ n_count+z ] = descriptor_indices[ cum_neigh+z ];
 	}
 
-	PK_TIMER_STOP_3( FLARE_B2_Simple_compute_struc );
+	PK_TIMER_STOP_3( XFLARE_B2_Simple_compute_struc );
 
 	return desc;
 }
@@ -252,6 +288,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 void compute_b2_simple(
+		CPKInstance & inst,
 		CPKMatrixD & B2_vals,
 		CPKMatrixD & B2_force_dervs,
 		CPKVectorD & B2_norms, CPKVectorD & B2_force_dots,
@@ -265,7 +302,7 @@ void compute_b2_simple(
 
 	UNUSED(descriptor_indices);
 
-	PK_TIMER_START_3( FLARE_B2_Simple_comp_b2_simple );
+	PK_TIMER_START_3B( inst, XFLARE_B2_Simple_comp_b2_simple );
 
 	#ifdef PK_OPT_RS
 		const int n_atoms = single_bond_vals.GetCols();
@@ -279,13 +316,13 @@ void compute_b2_simple(
 
 	// Initialize arrays.
 	#ifdef PK_OPT_RS
-		B2_vals = CPKMatrixD::Unset( n_atoms, n_d );
+		B2_vals = CPKMatrixD::Unset( inst, n_atoms, n_d );
 	#else
 		B2_vals = CPKMatrixD::Zero( n_atoms, n_d );
 	#endif
-	B2_norms = CPKVectorD::Zero( n_atoms );
-	B2_force_dots  = CPKVectorD::Zero( n_neighbors * 3 );
-	B2_force_dervs = CPKMatrixD::Zero( n_neighbors * 3, n_d );
+	B2_norms = CPKVectorD::Zero( inst, n_atoms );
+	B2_force_dots  = CPKVectorD::Zero( inst, n_neighbors * 3 );
+	B2_force_dervs = CPKMatrixD::Zero( inst, n_neighbors * 3, n_d );
 
 
 	#ifdef PK_OPT_RS
@@ -351,16 +388,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 
 		// Compute descriptor norm and force dot products.
-		B2_norms(atom) = sqrt( PK_DotP( B2_vals.GetRowVector(atom), B2_vals.GetRowVector( atom ) ) );
+		B2_norms(atom) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector(atom), B2_vals.GetRowVector( atom ) ) );
 
 		if (n_atom_neighbors > 0) {
-			B2_force_dots.AssignSegment( PK_MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B2_vals.GetRowVector( atom ) ),
+			B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B2_vals.GetRowVector( atom ) ),
 				n_atom_neighbors * 3, 0, force_start );
 		}
 
 	}
 
-	PK_TIMER_STOP_3( FLARE_B2_Simple_comp_b2_simple );
+	PK_TIMER_STOP_3B( inst, XFLARE_B2_Simple_comp_b2_simple );
 }
 
 
@@ -368,18 +405,18 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 
 
 CPKMatrixD B2_Simple::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) {
 
-	PK_TIMER_START_2( FLARE_B2_Simple_comp_force_dot );
+	PK_TIMER_START_2( XFLARE_B2_Simple_comp_force_dot );
 
-	const CPKMatrixD force_dot = PK_MatMatMul_NT( env_descriptors, desc.descriptor_force_dervs[species] );
+	const CPKMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.descriptor_force_dervs[species] );
 
-	PK_TIMER_STOP_2( FLARE_B2_Simple_comp_force_dot );
+	PK_TIMER_STOP_2( XFLARE_B2_Simple_comp_force_dot );
 
 	return force_dot;
 }
@@ -390,17 +427,17 @@ CPKMatrixD B2_Simple::compute_force_dervs(
 		const DescriptorValues & desc, const int species
 	) {
 
-	PK_TIMER_START_2( FLARE_B2_Simple_comp_force_dervs );
+	PK_TIMER_START_2( XFLARE_B2_Simple_comp_force_dervs );
 
 	const CPKMatrixD descriptor_force_dervs = desc.descriptor_force_dervs[species];
 
-	PK_TIMER_STOP_2( FLARE_B2_Simple_comp_force_dervs );
+	PK_TIMER_STOP_2( XFLARE_B2_Simple_comp_force_dervs );
 
 	return descriptor_force_dervs;
 }
 
 
-#endif // #ifdef PK_FLARE_LOWMEM
+#endif // #ifdef PK_XFLARE_LOWMEM
 
 
 

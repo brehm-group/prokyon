@@ -1,18 +1,49 @@
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
 
 
 // This file always needs to be the first include file
 // for "contrib" compilation units (.cpp/.c)
-#define PK_COMPILATION_UNIT_FLARE
+#define PK_COMPILATION_UNIT_XFLARE
 #define PK_COMPILATION_LANG_CPP
 #include "../../core/pk_global.h"
 
 // Build this module?
-#ifdef PK_MODEL_FLARE
+#ifdef PK_MODEL_XFLARE
 
 
 #include "squared_exponential.h"
 #include "../descriptors/descriptor.h"
 #include "../structure.h"
+
 #include <iostream>
 #include <stdio.h>
 #include <assert.h>
@@ -20,12 +51,13 @@
 
 
 
-SquaredExponential::SquaredExponential() {
+
+SquaredExponential::SquaredExponential( CPKInstance & inst ) : Kernel( inst ) {
 }
 
 
 
-SquaredExponential::SquaredExponential( double sigma, double ls ) {
+SquaredExponential::SquaredExponential( CPKInstance & inst, double sigma, double ls ) : Kernel( inst ) {
 
 	this->sigma = sigma;
 	this->ls = ls;
@@ -42,7 +74,7 @@ SquaredExponential::SquaredExponential( double sigma, double ls ) {
 
 CPKMatrixD SquaredExponential::envs_envs( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
-	PK_TIMER_START_2( FLARE_KERNEL_SE_envs_envs );
+	PK_TIMER_START_2( XFLARE_KERNEL_SE_envs_envs );
 
 	double sig2 = hyps[ 0 ] * hyps[ 0 ];
 	double ls2 = hyps[ 1 ] * hyps[ 1 ];
@@ -57,7 +89,7 @@ CPKMatrixD SquaredExponential::envs_envs( const ClusterDescriptor & envs1, const
 	int n_descriptors_2 = envs2.n_descriptors;
 	assert(n_descriptors_1 == n_descriptors_2);
 
-	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
+	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.n_clusters, envs2.n_clusters );
 	int n_types = n_types_1;
 
 	double empty_thresh = 1.0e-8;
@@ -70,7 +102,7 @@ CPKMatrixD SquaredExponential::envs_envs( const ClusterDescriptor & envs1, const
 
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
-		CPKMatrixD dot_vals = PK_MatMatMul_NT( envs1.descriptors[s], envs2.descriptors[s] );
+		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs1.descriptors[s], envs2.descriptors[s] );
 
 		// Compute kernels.
 		int n_sparse_1 = envs1.n_clusters_by_type[s];
@@ -110,7 +142,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 	}
 
-	PK_TIMER_STOP_2( FLARE_KERNEL_SE_envs_envs );
+	PK_TIMER_STOP_2( XFLARE_KERNEL_SE_envs_envs );
 
 	return kern_mat;
 }
@@ -135,10 +167,10 @@ std::vector<CPKMatrixD> SquaredExponential::envs_envs_grad( const ClusterDescrip
 	int n_descriptors_2 = envs2.n_descriptors;
 	assert(n_descriptors_1 == n_descriptors_2);
 
-	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
+	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.n_clusters, envs2.n_clusters );
 	int n_types = n_types_1;
-	CPKMatrixD sig_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
-	CPKMatrixD ls_mat = CPKMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);
+	CPKMatrixD sig_mat = CPKMatrixD::Zero( m_IN, envs1.n_clusters, envs2.n_clusters );
+	CPKMatrixD ls_mat = CPKMatrixD::Zero( m_IN, envs1.n_clusters, envs2.n_clusters );
 
 	double empty_thresh = 1.0e-8;
 
@@ -150,7 +182,7 @@ std::vector<CPKMatrixD> SquaredExponential::envs_envs_grad( const ClusterDescrip
 
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
-		CPKMatrixD dot_vals = PK_MatMatMul_NT( envs1.descriptors[s], envs2.descriptors[s] );
+		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs1.descriptors[s], envs2.descriptors[s] );
 
 		// Compute kernels.
 		int n_sparse_1 = envs1.n_clusters_by_type[s];
@@ -207,7 +239,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 CPKMatrixD SquaredExponential::envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps ) {
 
-	PK_TIMER_START_2( FLARE_KERNEL_SE_envs_struc );
+	PK_TIMER_START_2( XFLARE_KERNEL_SE_envs_struc );
 
 	double sig2 = hyps[0] * hyps[0];
 	double ls2 = hyps[1] * hyps[1];
@@ -222,13 +254,13 @@ CPKMatrixD SquaredExponential::envs_struc( const ClusterDescriptor & envs, const
 	int n_descriptors_2 = struc.n_descriptors;
 	assert(n_descriptors_1 == n_descriptors_2);
 
-	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs.n_clusters, 1 + struc.n_atoms * 3 + 6);
+	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs.n_clusters, 1 + struc.n_atoms * 3 + 6 );
 
 	int n_types = envs.n_types;
 
 	double empty_thresh = 1.0e-8;
 
-	#ifdef PK_FLARE_STRESS
+	#ifdef PK_XFLARE_STRESS
 		double vol_inv = 1.0 / struc.volume;
 	#endif
 
@@ -240,9 +272,9 @@ CPKMatrixD SquaredExponential::envs_struc( const ClusterDescriptor & envs, const
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
 		//CPKMatrixD force_dot = envs.descriptors[s] * struc.descriptor_force_dervs[s].transpose();
-		CPKMatrixD dot_vals = PK_MatMatMul_NT( envs.descriptors[s], struc.descriptors[s] );
+		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs.descriptors[s], struc.descriptors[s] );
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 		CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[s], struc, s );
 #else
 		CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[s], struc.descriptor_force_dervs[s] );
@@ -296,7 +328,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int k = 0; k < n_neigh; k++) {
 
 					int neighbor_index = struc.neighbor_indices[s][c_neigh + k];
-					#ifdef PK_FLARE_STRESS
+					#ifdef PK_XFLARE_STRESS
 						int stress_counter = 0;
 					#endif
 					int ind = c_neigh + k;
@@ -313,7 +345,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						row[1 + 3 * neighbor_index + comp] -= force_kern_val;
 						row[1 + 3 * atom_index + comp] += force_kern_val;
 
-						#ifdef PK_FLARE_STRESS
+						#ifdef PK_XFLARE_STRESS
 							for (int comp2 = comp; comp2 < 3; comp2++) {
 								double coord = struc.neighbor_coordinates[s](ind, comp2);
 								row[1 + 3 * struc.n_atoms + stress_counter] -= force_kern_val * coord * vol_inv;
@@ -330,7 +362,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 	}
 
-	PK_TIMER_STOP_2( FLARE_KERNEL_SE_envs_struc );
+	PK_TIMER_STOP_2( XFLARE_KERNEL_SE_envs_struc );
 
 	return kern_mat;
 }
@@ -355,15 +387,15 @@ std::vector<CPKMatrixD> SquaredExponential::envs_struc_grad( const ClusterDescri
 	int n_descriptors_2 = struc.n_descriptors;
 	assert(n_descriptors_1 == n_descriptors_2);
 
-	CPKMatrixD kern_mat = CPKMatrixD::Zero(envs.n_clusters, 1 + struc.n_atoms * 3 + 6);
-	CPKMatrixD sig_mat = CPKMatrixD::Zero(envs.n_clusters, 1 + struc.n_atoms * 3 + 6);
-	CPKMatrixD ls_mat = CPKMatrixD::Zero(envs.n_clusters, 1 + struc.n_atoms * 3 + 6);
+	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs.n_clusters, 1 + struc.n_atoms * 3 + 6 );
+	CPKMatrixD sig_mat = CPKMatrixD::Zero( m_IN, envs.n_clusters, 1 + struc.n_atoms * 3 + 6 );
+	CPKMatrixD ls_mat = CPKMatrixD::Zero( m_IN, envs.n_clusters, 1 + struc.n_atoms * 3 + 6 );
 
 	int n_types = envs.n_types;
 
 	double empty_thresh = 1.0e-8;
 
-	#ifdef PK_FLARE_STRESS
+	#ifdef PK_XFLARE_STRESS
 		double vol_inv = 1.0 / struc.volume;
 	#endif
 
@@ -375,9 +407,9 @@ std::vector<CPKMatrixD> SquaredExponential::envs_struc_grad( const ClusterDescri
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
 		//CPKMatrixD force_dot = envs.descriptors[s] * struc.descriptor_force_dervs[s].transpose();
-		CPKMatrixD dot_vals = PK_MatMatMul_NT( envs.descriptors[s], struc.descriptors[s] );
+		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs.descriptors[s], struc.descriptors[s] );
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 		CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.descriptors[s], struc, s );
 #else
 		CPKMatrixD force_dot = PK_MatMatMul_NT( envs.descriptors[s], struc.descriptor_force_dervs[s] );
@@ -432,7 +464,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int k = 0; k < n_neigh; k++) {
 
 					int neighbor_index = struc.neighbor_indices[s][c_neigh + k];
-					#ifdef PK_FLARE_STRESS
+					#ifdef PK_XFLARE_STRESS
 						int stress_counter = 0;
 					#endif
 					int ind = c_neigh + k;
@@ -458,7 +490,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						ls_mat(sparse_index, 1 + 3 * neighbor_index + comp) -= ls_force_derv;
 						ls_mat(sparse_index, 1 + 3 * atom_index + comp) += ls_force_derv;
 
-						#ifdef PK_FLARE_STRESS
+						#ifdef PK_XFLARE_STRESS
 							for (int comp2 = comp; comp2 < 3; comp2++) {
 								double coord = struc.neighbor_coordinates[s](ind, comp2);
 								kern_mat(sparse_index, 1 + 3 * struc.n_atoms + stress_counter) -= force_kern_val * coord * vol_inv;
@@ -485,14 +517,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, const DescriptorValues & struc2, const std::vector<double> & hyps ) {
 
-	PK_TIMER_START_2( FLARE_KERNEL_SE_struc_struc );
+	PK_TIMER_START_2( XFLARE_KERNEL_SE_struc_struc );
 
 	double sig2 = hyps[0] * hyps[0];
 	double ls2 = hyps[1] * hyps[1];
 
 	int n_elements_1 = 1 + 3 * struc1.n_atoms + 6;
 	int n_elements_2 = 1 + 3 * struc2.n_atoms + 6;
-	CPKMatrixD kernel_matrix = CPKMatrixD::Zero(n_elements_1, n_elements_2);
+	CPKMatrixD kernel_matrix = CPKMatrixD::Zero( m_IN, n_elements_1, n_elements_2 );
 
 	// Check types.
 	int n_types_1 = struc1.n_types;
@@ -504,7 +536,7 @@ CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, con
 	int n_descriptors_2 = struc2.n_descriptors;
 	assert(n_descriptors_1 == n_descriptors_2);
 
-	#ifdef PK_FLARE_STRESS
+	#ifdef PK_XFLARE_STRESS
 		double vol_inv_1 = 1.0 / struc1.volume;
 		double vol_inv_2 = 1.0 / struc2.volume;
 		std::vector<int> stress_inds{0, 3, 5};
@@ -523,12 +555,12 @@ CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, con
 		//CPKMatrixD force_dot_1 = struc1.descriptor_force_dervs[s] * struc2.descriptors[s].transpose();
 		//CPKMatrixD force_dot_2 = struc2.descriptor_force_dervs[s] * struc1.descriptors[s].transpose();
 		//CPKMatrixD force_force = struc1.descriptor_force_dervs[s] * struc2.descriptor_force_dervs[s].transpose();
-		CPKMatrixD dot_vals = PK_MatMatMul_NT( struc1.descriptors[s], struc2.descriptors[s] );
+		CPKMatrixD dot_vals = LA_MatMatMul_NT( struc1.descriptors[s], struc2.descriptors[s] );
 		// CPKMatrixD force_dot_1 = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s], struc2.descriptors[s] );
 		// CPKMatrixD force_dot_2 = PK_MatMatMul_NT( struc2.descriptor_force_dervs[s], struc1.descriptors[s] );
 		// CPKMatrixD force_force = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s], struc2.descriptor_force_dervs[s] );
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 		CPKMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs( struc1, s );
 		CPKMatrixD force_dervs_2 = struc2.m_pDescriptor->compute_force_dervs( struc2, s );
 #else
@@ -536,9 +568,9 @@ CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, con
 		const CPKMatrixD & force_dervs_2 = struc2.descriptor_force_dervs[s];
 #endif
 
-		CPKMatrixD force_dot_1 = PK_MatMatMul_NT( force_dervs_1, struc2.descriptors[s] );
-		CPKMatrixD force_dot_2 = PK_MatMatMul_NT( force_dervs_2, struc1.descriptors[s] );
-		CPKMatrixD force_force = PK_MatMatMul_NT( force_dervs_1, force_dervs_2 );
+		CPKMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.descriptors[s] );
+		CPKMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.descriptors[s] );
+		CPKMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );
 
 		const CPKVectorD & struc_force_dot_1 = struc1.descriptor_force_dots[s];
 		const CPKVectorD & struc_force_dot_2 = struc2.descriptor_force_dots[s];
@@ -548,7 +580,7 @@ CPKMatrixD SquaredExponential::struc_struc( const DescriptorValues & struc1, con
 		int n_struc2 = struc2.n_clusters_by_type[s];
 
 		// Thread-safe accumulator matrix.
-		std::vector<CPKMatrixD> par_mat( n_struc1, CPKMatrixD::Zero( n_elements_1, n_elements_2 ) );
+		std::vector<CPKMatrixD> par_mat( n_struc1, CPKMatrixD::Zero( m_IN, n_elements_1, n_elements_2 ) );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_struc1; i++) {
@@ -592,7 +624,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 					int ind = c_neigh_2 + k;
 					int neighbor_index = struc2.neighbor_indices[s][ind];
-					#ifdef PK_FLARE_STRESS
+					#ifdef PK_XFLARE_STRESS
 						int stress_counter = 0;
 					#endif
 
@@ -609,7 +641,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						par_mat[i](0, 1 + 3 * neighbor_index + comp) -= force_kern_val;
 						par_mat[i](0, 1 + 3 * c_ind_2 + comp) += force_kern_val;
 
-						#ifdef PK_FLARE_STRESS
+						#ifdef PK_XFLARE_STRESS
 							// Energy/stress.
 							for (int comp2 = comp; comp2 < 3; comp2++) {
 								double coord = struc2.neighbor_coordinates[s](ind, comp2);
@@ -625,7 +657,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 					int ind = c_neigh_1 + k;
 					int neighbor_index = struc1.neighbor_indices[s][ind];
-					#ifdef PK_FLARE_STRESS
+					#ifdef PK_XFLARE_STRESS
 						int stress_counter = 0;
 					#endif
 
@@ -642,7 +674,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						par_mat[i](1 + 3 * neighbor_index + comp, 0) -= force_kern_val;
 						par_mat[i](1 + 3 * c_ind_1 + comp, 0) += force_kern_val;
 
-						#ifdef PK_FLARE_STRESS
+						#ifdef PK_XFLARE_STRESS
 							// Stress/energy.
 							for (int comp2 = comp; comp2 < 3; comp2++) {
 								double coord = struc1.neighbor_coordinates[s](ind, comp2);
@@ -692,7 +724,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								par_mat[i](1 + n_ind_1 * 3 + m, 1 + c_ind_2 * 3 + n) -= kern_val;
 								par_mat[i](1 + n_ind_1 * 3 + m, 1 + n_ind_2 * 3 + n) += kern_val;
 
-								#ifdef PK_FLARE_STRESS
+								#ifdef PK_XFLARE_STRESS
 
 									// Stress/force.
 									int stress_ind_1 = stress_inds[m];
@@ -743,7 +775,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	}
 
-	PK_TIMER_STOP_2( FLARE_KERNEL_SE_struc_struc );
+	PK_TIMER_STOP_2( XFLARE_KERNEL_SE_struc_struc );
 
 	return kernel_matrix;
 }
@@ -777,7 +809,7 @@ static inline double force_force_entry( const double *fdT, size_t n_desc, int a,
 
 CPKVectorD SquaredExponential::self_kernel_struc( const DescriptorValues & struc, const std::vector<double> & hyps ) {
 
-	PK_TIMER_START_2( FLARE_KERNEL_SE_self_k_struc );
+	PK_TIMER_START_2( XFLARE_KERNEL_SE_self_k_struc );
 
 	// Superseded by the faster route below that ignores off-diagonal kernel values
 	//int n_elements = 1 + 3 * struc.n_atoms + 6;
@@ -789,9 +821,9 @@ CPKVectorD SquaredExponential::self_kernel_struc( const DescriptorValues & struc
 	double ls2  = hyps[1] * hyps[1];
 
 	int n_elements = 1 + 3 * struc.n_atoms + 6;
-	CPKVectorD kernel_vector = CPKVectorD::Zero(n_elements);
+	CPKVectorD kernel_vector = CPKVectorD::Zero( m_IN, n_elements );
 
-	#ifdef PK_FLARE_STRESS
+	#ifdef PK_XFLARE_STRESS
 		double vol_inv = 1.0 / struc.volume;
 		std::vector<int> stress_inds{0, 3, 5};
 	#endif
@@ -802,22 +834,22 @@ CPKVectorD SquaredExponential::self_kernel_struc( const DescriptorValues & struc
 
 	for (int s = 0; s < n_types; s++) {
 
-		if ((struc.descriptors[s].GetRows() == 0) || (struc.descriptors[s].GetCols() == 0))
+		if ((struc.descriptors[ s ].GetRows() == 0) || (struc.descriptors[ s ].GetCols() == 0))
 			continue;
 
 		// Compute dot products.
-		CPKMatrixD dot_vals = PK_MatMatMul_NT( struc.descriptors[s], struc.descriptors[s] );
+		CPKMatrixD dot_vals = LA_MatMatMul_NT( struc.descriptors[ s ], struc.descriptors[ s ] );
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 		CPKMatrixD force_dervs = struc.m_pDescriptor->compute_force_dervs( struc, s );
 #else
-		const CPKMatrixD & force_dervs = struc.descriptor_force_dervs[s];
+		const CPKMatrixD & force_dervs = struc.descriptor_force_dervs[ s ];
 #endif
 
-		CPKMatrixD force_dot = PK_MatMatMul_NT( force_dervs, struc.descriptors[s] );
+		CPKMatrixD force_dot = LA_MatMatMul_NT( force_dervs, struc.descriptors[ s ] );
 
-#ifdef PK_FLARE_STRESS
-		CPKMatrixD force_force = PK_MatMatMul_NT( force_dervs, force_dervs );
+#ifdef PK_XFLARE_STRESS
+		CPKMatrixD force_force = LA_MatMatMul_NT( force_dervs, force_dervs );
 #else
 		// Only the (k,l) pairs kept by the test in the inner loop are ever read, a fraction
 		// of the (3 * n_neigh_total)^2 entries, so the full product is never formed.
@@ -826,12 +858,12 @@ CPKVectorD SquaredExponential::self_kernel_struc( const DescriptorValues & struc
 		const size_t n_desc = (size_t)force_dervs_T.GetRows();
 #endif
 
-		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[s];
+		const CPKVectorD & struc_force_dot = struc.descriptor_force_dots[ s ];
 
-		int n_struc = struc.n_clusters_by_type[s];
+		int n_struc = struc.n_clusters_by_type[ s ];
 
 		// Thread-safe accumulator matrix
-		CPKMatrixD par_mat = CPKMatrixD::Zero(n_struc, n_elements);
+		CPKMatrixD par_mat = CPKMatrixD::Zero( m_IN, n_struc, n_elements );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_struc; i++) {
@@ -884,7 +916,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						int ind2 = c_neigh_2 + l;
 						int n_ind_2 = struc.neighbor_indices[s][ind2];
 
-						#ifndef PK_FLARE_STRESS
+						#ifndef PK_XFLARE_STRESS
 							// kern_val is consumed only by the four index tests below, so a (k,l) pair that matches
 							// none of them contributes nothing. Skipping here leaves the result unchanged.
 							if ((c_ind_1 != c_ind_2) && (c_ind_1 != n_ind_2) && (n_ind_1 != c_ind_2) && (n_ind_1 != n_ind_2))
@@ -901,7 +933,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 							double v1 = (force_dot(f_ind_1, j) - struc_force_dot(f_ind_1)) / ls2;
 							double v2 = (force_dot(f_ind_2, i) - struc_force_dot(f_ind_2)) / ls2;
-							#ifdef PK_FLARE_STRESS
+							#ifdef PK_XFLARE_STRESS
 								double v3 = force_force(f_ind_1, f_ind_2) / ls2;
 							#else
 								double v3 = force_force_entry( fdT, n_desc, f_ind_1, f_ind_2 ) / ls2;
@@ -926,7 +958,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							if (n_ind_1 == n_ind_2)
 								par_mat(i, 1 + n_ind_1 * 3 + m) += kern_val_mult;
 
-							#ifdef PK_FLARE_STRESS
+							#ifdef PK_XFLARE_STRESS
 								// Stress variance
 								int stress_ind = stress_inds[m];
 								for (int p = m; p < 3; p++) {
@@ -950,7 +982,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	}
 
-	PK_TIMER_STOP_2( FLARE_KERNEL_SE_self_k_struc );
+	PK_TIMER_STOP_2( XFLARE_KERNEL_SE_self_k_struc );
 
 	return kernel_vector;
 }

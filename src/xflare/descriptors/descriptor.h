@@ -1,8 +1,46 @@
-#ifndef DESCRIPTOR_H
-#define DESCRIPTOR_H
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
+
+
+#ifndef INC__DESCRIPTOR_H
+#define INC__DESCRIPTOR_H
+
+
+// This file must always be the first include
+#include "../../core/pk_global.h"
+
+
+#include "../../core/pk_linalg.h"
 
 #include <vector>
-#include "../../core/pk_linalg.h"
 
 
 class Structure;
@@ -21,16 +59,19 @@ void validate_cutoff_matrix( const CPKMatrixD & cutoffs, int n_species, const ch
 
 
 
-#if defined(PK_FLARE_LOWMEM) && defined(LOWMEM_MATRIX)
+#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
 	extern int g_iLowMemMaxLocal;
 #endif
+
 
 
 
 class Descriptor {
 public:
 
-	Descriptor();
+	explicit Descriptor( CPKInstance & inst );
+
+	virtual ~Descriptor() = default;
 
 	std::string descriptor_name;
 
@@ -40,19 +81,27 @@ public:
 
 	virtual double max_cutoff() const = 0;
 
-	virtual ~Descriptor() = default;
-
 	virtual void write_to_file( std::ofstream & coeff_file, int coeff_size );
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 	virtual CPKMatrixD compute_force_dot(
 		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) = 0;
+
 	virtual CPKMatrixD compute_force_dervs(
 		const DescriptorValues & desc, const int species
 	) = 0;
 #endif
+
+
+	/**************************************************/
+
+
+	CPKInstance & m_IN;
+	CPKLinAlg & m_LA;
+
 };
+
 
 
 
@@ -60,7 +109,15 @@ public:
 class DescriptorValues {
 public:
 
-	DescriptorValues( Descriptor *desc );
+	DescriptorValues( CPKInstance & inst, Descriptor *desc );
+
+
+	/*************************************************************/
+
+
+	CPKInstance & m_IN;
+
+	Descriptor *m_pDescriptor;
 
 	// Descriptor attributes.
 	int n_descriptors, n_types, n_atoms;
@@ -76,7 +133,7 @@ public:
 	// reuse the norm made once in compute_struc, instead of recomputing it.
 	std::vector<CPKVectorD> unnormalized_norms;
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 	CPKMatrixD single_bond_vals;
 	CPKMatrixD single_bond_force_dervs;
 	CPKMatrixC complex_single_bond_vals;
@@ -91,8 +148,6 @@ public:
 
 	int n_clusters = 0;
 	std::vector<int> n_clusters_by_type, cumulative_type_count, n_neighbors_by_type;
-
-	Descriptor *m_pDescriptor;
 };
 
 
@@ -103,21 +158,15 @@ public:
 class ClusterDescriptor {
 public:
 
-	ClusterDescriptor();
+	explicit ClusterDescriptor( CPKInstance & inst );
 
-	ClusterDescriptor( const DescriptorValues & structure );
+	ClusterDescriptor( CPKInstance & inst, const DescriptorValues & structure );
 
 	// Specify clusters of each type.
-	ClusterDescriptor( const DescriptorValues & structure, const std::vector<std::vector<int> > & clusters );
+	ClusterDescriptor( CPKInstance & inst, const DescriptorValues & structure, const std::vector<std::vector<int> > & clusters );
 
 	// Specify clusters of any type.
-	ClusterDescriptor( const DescriptorValues & structure, const std::vector<int> & clusters );
-
-	std::vector<CPKMatrixD> descriptors;
-	std::vector<CPKVectorD> descriptor_norms, cutoff_values;
-	std::vector<int> n_clusters_by_type, cumulative_type_count;
-	int n_descriptors, n_types;
-	int n_clusters = 0;
+	ClusterDescriptor( CPKInstance & inst, const DescriptorValues & structure, const std::vector<int> & clusters );
 
 	void initialize_cluster( int n_types, int n_descriptors );
 
@@ -126,7 +175,20 @@ public:
 	void add_clusters( const DescriptorValues & structure, const std::vector<int> & clusters );
 
 	void add_all_clusters( const DescriptorValues & structure );
+
+
+	/**************************************************/
+
+	CPKInstance & m_IN;
+
+	std::vector<CPKMatrixD> descriptors;
+	std::vector<CPKVectorD> descriptor_norms, cutoff_values;
+	std::vector<int> n_clusters_by_type, cumulative_type_count;
+	int n_descriptors, n_types;
+	int n_clusters = 0;
+
 };
+
 
 
 

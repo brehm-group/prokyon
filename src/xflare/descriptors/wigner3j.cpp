@@ -1,31 +1,62 @@
+/*######################################################################
+######               _____   _       ___    _____   _____         ######
+######              |  ___| | |     / _ \  | ___ \ |  ___|        ######
+######       __  __ | |_    | |    / /_\ \ | |_/ / | |__          ######
+######       \ \/ / |  _|   | |    |  _  | |    /  |  __|         ######
+######        >  <  | |     | |__  | | | | | |\ \  | |___         ######
+######       /_/\_\ \_|     \____| \_| |_/ \_| \_| \____/         ######
+######                                                            ######
+######         Machine Learning for Atomistic Simulation          ######
+######              using Sparse Gaussian Processes               ######
+######                                                            ######
+######    (c) Hossam Elgabarty, Omid Shayestehpour,               ######
+######        Robert Schade, Martin Brehm                         ######
+######        2024 - 2026                                         ######
+######        Paderborn University, Germany                       ######
+######                                                            ######
+######    https://prokyon-lib.org/                                ######
+######                                                            ######
+######    Free software under MIT license                         ######
+######                                                            ######
+######    This code is based on the original FLARE library        ######
+######    from J. Vandermause and B. Kozinsky, see                ######
+######                                                            ######
+######      https://mir-group.github.io/flare/                    ######
+######      Nat. Commun. 2022, 13.1, 5183                         ######
+######                                                            ######
+######################################################################*/
+
+
+//>>>HEADER
 
 
 // This file always needs to be the first include file
 // for "contrib" compilation units (.cpp/.c)
-#define PK_COMPILATION_UNIT_FLARE
+#define PK_COMPILATION_UNIT_XFLARE
 #define PK_COMPILATION_LANG_CPP
 #include "../../core/pk_global.h"
 
 // Build this module?
-#ifdef PK_MODEL_FLARE
+#ifdef PK_MODEL_XFLARE
 
 
 
 #include "wigner3j.h"
-#include <iostream>
 
 #include "../../core/pk_tools.h"
+
+#include <iostream>
 
 
 
 // See compute_wigner.py for the calculation of these coefficients.
-CPKVectorD compute_coeffs( int lmax ) {
+CPKVectorD compute_coeffs( CPKInstance & inst, int lmax ) {
 
 	// Flat 6D array over (l1, l2, l3, m1, m2, m3). Sized in integer arithmetic to match
 	// the strides B3::precompute_angular_indices() uses to index it.
 	const int lp1_2 = (lmax + 1) * (lmax + 1);
 
-	CPKVectorD wigner3j_coeffs = CPKVectorD::Zero( lp1_2 * lp1_2 * lp1_2 );
+	CPKVectorD wigner3j_coeffs = CPKVectorD::Zero( inst, lp1_2 * lp1_2 * lp1_2 );
 
 	if (lmax == 0) {
 		wigner3j_coeffs(     0 ) =  1.0;
