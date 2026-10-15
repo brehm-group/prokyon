@@ -30,7 +30,7 @@ CXXFLAGS_CLANG    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -
 LDFLAGS     =
 
 SRCX  = $(wildcard src/core/*.cpp)
-
+SRCX += $(wildcard src/interface/*.cpp)
 SRCX += $(wildcard src/tools/*.cpp)
 SRCX += $(wildcard src/xflare/*.cpp)
 SRCX += $(wildcard src/xflare/descriptors/*.cpp)
@@ -38,7 +38,7 @@ SRCX += $(wildcard src/xflare/kernels/*.cpp)
 SRCX += $(wildcard contrib/l-bfgs-b-c/*.cpp)
 OBJX = $(SRCX:%.cpp=%.o)
 
-SRC  = $(wildcard src/interface/*.c)
+SRC  = $(wildcard contrib/cg/*.c)
 OBJ = $(SRC:%.c=%.o)
 
 BIN = prokyon
