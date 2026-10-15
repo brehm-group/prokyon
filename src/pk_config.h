@@ -6,8 +6,8 @@
 ######       | |    | |   | (_) ||   < | |_| || (_) || | | |        ######
 ######       |_|    |_|    \___/ |_|\_\ \__, | \___/ |_| |_|        ######
 ######                                   __/ |                      ######
-######    On-the-fly machine learning   |___/                       ######
-######        force field library                                   ######
+######    On-the-fly Machine Learning   |___/                       ######
+######        Force Field Library                                   ######
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
@@ -16,7 +16,7 @@
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
-######    Free software, licensed under GNU L-GPL v3                ######
+######    Free software under MIT license                           ######
 ######                                                              ######
 ########################################################################*/
 
@@ -24,29 +24,29 @@
 //>>>HEADER
 
 
-#ifndef __PK_CONFIG_H
-#define __PK_CONFIG_H
+#ifndef INC__PK_CONFIG_H
+#define INC__PK_CONFIG_H
 
 
 // This file is always included as first include file
 
 
 
-#define PK_SOURCE_VERSION "Feb 16 2026"
+#define PK_SOURCE_VERSION "Oct 15 2026"
 
 
 
-// Build the stand-alone executable?
-#define PK_BUILD_PKTOOL
+// Build the old stand-alone executable?
+#define PK_BUILD_OLD_PKTOOL
 
-// Build the Flare library?
-#define PK_MODEL_FLARE
+// Build the XFlare library?
+#define PK_MODEL_XFLARE
 
 // Use the Eigen linear algebra library?
 #define PK_BUILD_EIGEN
 
 // Use Hossam's low-memory implementation?
-#define PK_FLARE_LOWMEM
+#define PK_XFLARE_LOWMEM
 
 // MB 18.09.2025: Replace many Matrix-Vector products by one Matrix-Matrix product.
 // Faster, but slightly more (local) memory usage.
@@ -56,7 +56,7 @@
 #define PK_OPT_RS
 
 // Support for stress tensor prediction
-//#define PK_FLARE_STRESS
+//#define PK_XFLARE_STRESS
 
 // Store information about the individual clusters (e.g. for export)
 #define PK_STORE_CLUSTERS
@@ -95,7 +95,7 @@
 
 
 // This file was included from the Prokyon code, not from some contributed external library
-#if !defined(__PK_GLOBAL_H)
+#if !defined(INC__PK_GLOBAL_H)
 
 
 	#define PK_COMPILATION_UNIT_MAIN
