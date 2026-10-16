@@ -22,7 +22,7 @@
 ######    from J. Vandermause and B. Kozinsky, see                ######
 ######                                                            ######
 ######      https://mir-group.github.io/flare/                    ######
-######      Nat. Commun. 2022, 13.1, 5183                         ######
+######      Nat. Commun. 2022, 13(1), 5183.                       ######
 ######                                                            ######
 ######################################################################*/
 
@@ -43,8 +43,8 @@
 #include <vector>
 
 
-class Structure;
-class DescriptorValues;
+class CXF_Structure;
+class CXF_DescriptorValues;
 
 
 
@@ -66,18 +66,14 @@ void validate_cutoff_matrix( const CPKMatrixD & cutoffs, int n_species, const ch
 
 
 
-class Descriptor {
+class CXF_Descriptor {
 public:
 
-	explicit Descriptor( CPKInstance & inst );
+	explicit CXF_Descriptor( CPKInstance & inst );
 
-	virtual ~Descriptor() = default;
+	virtual ~CXF_Descriptor() = default;
 
-	std::string descriptor_name;
-
-	std::vector<double> radial_hyps;
-
-	virtual DescriptorValues compute_struc( Structure & structure ) = 0;
+	virtual CXF_DescriptorValues compute_struc( CXF_Structure & structure ) = 0;
 
 	virtual double max_cutoff() const = 0;
 
@@ -85,11 +81,11 @@ public:
 
 #ifdef PK_XFLARE_LOWMEM
 	virtual CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
+		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 	) = 0;
 
 	virtual CPKMatrixD compute_force_dervs(
-		const DescriptorValues & desc, const int species
+		const CXF_DescriptorValues & desc, const int species
 	) = 0;
 #endif
 
@@ -100,16 +96,20 @@ public:
 	CPKInstance & m_IN;
 	CPKLinAlg & m_LA;
 
+	std::string m_descriptor_name;
+
+	std::vector<double> m_radial_hyps;
+
 };
 
 
 
 
 // DescriptorValues holds the descriptor values for a single structure (i.e. MD frame).
-class DescriptorValues {
+class CXF_DescriptorValues {
 public:
 
-	DescriptorValues( CPKInstance & inst, Descriptor *desc );
+	CXF_DescriptorValues( CPKInstance & inst, CXF_Descriptor *desc );
 
 
 	/*************************************************************/
@@ -117,37 +117,37 @@ public:
 
 	CPKInstance & m_IN;
 
-	Descriptor *m_pDescriptor;
+	CXF_Descriptor *m_pDescriptor;
 
 	// Descriptor attributes.
-	int n_descriptors, n_types, n_atoms;
-	int n_neighbor_total;
-	double volume;
+	int m_n_descriptors, m_n_types, m_n_atoms;
+	int m_n_neighbor_total;
+	double m_volume;
 
-	std::vector<CPKMatrixD> descriptors, neighbor_coordinates;
+	std::vector<CPKMatrixD> m_descriptors, m_neighbor_coordinates;
 
-	std::vector<CPKVectorD> descriptor_norms, descriptor_force_dots, cutoff_values, cutoff_dervs;
+	std::vector<CPKVectorD> m_descriptor_norms, m_descriptor_force_dots, m_cutoff_values, m_cutoff_dervs;
 
 	// For normalizing descriptors (B2_Norm), the divisor ||B|| used to normalize each stored descriptor.
 	// This exists so that the on-demand force derivatives (compute_force_dervs / compute_force_dot)
 	// reuse the norm made once in compute_struc, instead of recomputing it.
-	std::vector<CPKVectorD> unnormalized_norms;
+	std::vector<CPKVectorD> m_unnormalized_norms;
 
 #ifdef PK_XFLARE_LOWMEM
-	CPKMatrixD single_bond_vals;
-	CPKMatrixD single_bond_force_dervs;
-	CPKMatrixC complex_single_bond_vals;
-	CPKMatrixC complex_single_bond_force_dervs;
-	std::vector<int> descriptor_settings;
+	CPKMatrixD m_single_bond_vals;
+	CPKMatrixD m_single_bond_force_dervs;
+	CPKMatrixC m_complex_single_bond_vals;
+	CPKMatrixC m_complex_single_bond_force_dervs;
+	std::vector<int> m_descriptor_settings;
 #endif
 
-	std::vector<CPKMatrixD> descriptor_force_dervs;
+	std::vector<CPKMatrixD> m_descriptor_force_dervs;
 
 	// neighbor_counts: a vector on integers for each chemical species
-	std::vector<std::vector<int> > neighbor_counts, cumulative_neighbor_counts, atom_indices, neighbor_indices;
+	std::vector<std::vector<int> > m_neighbor_counts, m_cumulative_neighbor_counts, m_atom_indices, m_neighbor_indices;
 
-	int n_clusters = 0;
-	std::vector<int> n_clusters_by_type, cumulative_type_count, n_neighbors_by_type;
+	int m_n_clusters = 0;
+	std::vector<int> m_n_clusters_by_type, m_cumulative_type_count, m_n_neighbors_by_type;
 };
 
 
@@ -155,37 +155,37 @@ public:
 
 // ClusterDescriptor holds the descriptor values for a collection of clusters
 // (excluding partial force derivatives).
-class ClusterDescriptor {
+class CXF_ClusterDescriptor {
 public:
 
-	explicit ClusterDescriptor( CPKInstance & inst );
+	explicit CXF_ClusterDescriptor( CPKInstance & inst );
 
-	ClusterDescriptor( CPKInstance & inst, const DescriptorValues & structure );
+	CXF_ClusterDescriptor( CPKInstance & inst, const CXF_DescriptorValues & structure );
 
 	// Specify clusters of each type.
-	ClusterDescriptor( CPKInstance & inst, const DescriptorValues & structure, const std::vector<std::vector<int> > & clusters );
+	CXF_ClusterDescriptor( CPKInstance & inst, const CXF_DescriptorValues & structure, const std::vector<std::vector<int> > & clusters );
 
 	// Specify clusters of any type.
-	ClusterDescriptor( CPKInstance & inst, const DescriptorValues & structure, const std::vector<int> & clusters );
+	CXF_ClusterDescriptor( CPKInstance & inst, const CXF_DescriptorValues & structure, const std::vector<int> & clusters );
 
 	void initialize_cluster( int n_types, int n_descriptors );
 
-	void add_clusters_by_type( const DescriptorValues & structure, const std::vector<std::vector<int> > & clusters );
+	void add_clusters_by_type( const CXF_DescriptorValues & structure, const std::vector<std::vector<int> > & clusters );
 
-	void add_clusters( const DescriptorValues & structure, const std::vector<int> & clusters );
+	void add_clusters( const CXF_DescriptorValues & structure, const std::vector<int> & clusters );
 
-	void add_all_clusters( const DescriptorValues & structure );
+	void add_all_clusters( const CXF_DescriptorValues & structure );
 
 
 	/**************************************************/
 
 	CPKInstance & m_IN;
 
-	std::vector<CPKMatrixD> descriptors;
-	std::vector<CPKVectorD> descriptor_norms, cutoff_values;
-	std::vector<int> n_clusters_by_type, cumulative_type_count;
-	int n_descriptors, n_types;
-	int n_clusters = 0;
+	std::vector<CPKMatrixD> m_descriptors;
+	std::vector<CPKVectorD> m_descriptor_norms, m_cutoff_values;
+	std::vector<int> m_n_clusters_by_type, m_cumulative_type_count;
+	int m_n_descriptors, m_n_types;
+	int m_n_clusters = 0;
 
 };
 

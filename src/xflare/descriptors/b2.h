@@ -22,7 +22,7 @@
 ######    from J. Vandermause and B. Kozinsky, see                ######
 ######                                                            ######
 ######      https://mir-group.github.io/flare/                    ######
-######      Nat. Commun. 2022, 13.1, 5183                         ######
+######      Nat. Commun. 2022, 13(1), 5183.                       ######
 ######                                                            ######
 ######################################################################*/
 
@@ -46,15 +46,15 @@
 #include <functional>
 
 
-class Structure;
+class CXF_Structure;
 
 
-class B2 : public Descriptor {
+class CXF_B2 : public CXF_Descriptor {
 public:
 
-	explicit B2( CPKInstance & inst );
+	explicit CXF_B2( CPKInstance & inst );
 
-	B2(
+	CXF_B2(
 		CPKInstance & inst,
 		const std::string & radial_basis, const std::string & cutoff_function,
 		const std::vector<double> & radial_hyps,
@@ -66,7 +66,7 @@ public:
 	/**
 	* Construct the B2 descriptor with distinct cutoffs for each pair of species.
 	*/
-	B2(
+	CXF_B2(
 		CPKInstance & inst,
 		const std::string & radial_basis, const std::string & cutoff_function,
 		const std::vector<double> & radial_hyps,
@@ -75,37 +75,37 @@ public:
 		const CPKMatrixD & cutoffs
 	);
 
-	DescriptorValues compute_struc( Structure & structure );
+	CXF_DescriptorValues compute_struc( CXF_Structure & structure ) override;
 
-	double max_cutoff() const;
+	double max_cutoff() const override;
 
-	void write_to_file( std::ofstream & coeff_file, int coeff_size );
+	void write_to_file( std::ofstream & coeff_file, int coeff_size ) override;
 
 #ifdef PK_XFLARE_LOWMEM
 	CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
-	);
+		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+	) override;
 
 	CPKMatrixD compute_force_dervs(
-		const DescriptorValues & desc, const int species
-	);
+		const CXF_DescriptorValues & desc, const int species
+	) override;
 #endif
 
 
 	/******************************************************/
 
 
-	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_pointer;
-	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_pointer;
-	std::string radial_basis, cutoff_function;
-	std::vector<double> cutoff_hyps;
-	std::vector<int> descriptor_settings;
+	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> m_radial_pointer;
+	std::function<void(std::vector<double> &, double, double, std::vector<double>)> m_cutoff_pointer;
+	std::string m_radial_basis, m_cutoff_function;
+	std::vector<double> m_cutoff_hyps;
+	std::vector<int> m_descriptor_settings;
 
 	/** Matrix of cutoff values, with element (i, j) corresponding to the cutoff
 	* assigned to the species pair (i, j), where i is the central species
 	* and j is the environment species.
 	*/
-	CPKMatrixD cutoffs;
+	CPKMatrixD m_cutoffs;
 
 };
 
@@ -140,7 +140,7 @@ void single_bond_multiple_cutoffs(
 	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_function,
 	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
 	int nos, int N, int lmax, const std::vector<double> & radial_hyps,
-	const std::vector<double> & cutoff_hyps, Structure & structure,
+	const std::vector<double> & cutoff_hyps, CXF_Structure & structure,
 	const CPKMatrixD & cutoffs
 );
 
@@ -160,7 +160,7 @@ void compute_single_bond(
 	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_function,
 	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
 	int nos, int N, int lmax, const std::vector<double> & radial_hyps,
-	const std::vector<double> & cutoff_hyps, const Structure & structure
+	const std::vector<double> & cutoff_hyps, const CXF_Structure & structure
 );
 #endif // UNUSED_CODE
 

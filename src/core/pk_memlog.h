@@ -142,7 +142,8 @@ private:
 class CPKMemLogSlot {
 public:
 
-	CPKMemLogSlot( CPKMemLogEngine & e ) : m_MLE( e ), m_iCounter(0), m_iCumulativeCounter(0), m_iCurrentSize(0), m_iMaxSize(0) {
+	explicit CPKMemLogSlot( CPKMemLogEngine & e ) : m_MLE( e ), m_iID( -1 ), m_iCounter( 0 ),
+			m_iCumulativeCounter( 0 ), m_iCurrentSize( 0 ), m_iMaxSize( 0 ) {
 	}
 
 

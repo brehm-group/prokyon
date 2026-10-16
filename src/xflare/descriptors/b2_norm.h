@@ -22,7 +22,7 @@
 ######    from J. Vandermause and B. Kozinsky, see                ######
 ######                                                            ######
 ######      https://mir-group.github.io/flare/                    ######
-######      Nat. Commun. 2022, 13.1, 5183                         ######
+######      Nat. Commun. 2022, 13(1), 5183.                       ######
 ######                                                            ######
 ######################################################################*/
 
@@ -48,15 +48,15 @@
 #include <functional>
 
 
-class Structure;
+class CXF_Structure;
 
 
-class B2_Norm : public B2 {
+class CXF_B2_Norm : public CXF_B2 {
 public:
 
-	B2_Norm( CPKInstance & inst );
+	explicit CXF_B2_Norm( CPKInstance & inst );
 
-	B2_Norm(
+	CXF_B2_Norm(
 		CPKInstance & inst,
 		const std::string & radial_basis, const std::string & cutoff_function,
 		const std::vector<double> & radial_hyps,
@@ -64,7 +64,7 @@ public:
 		const std::vector<int> & descriptor_settings
 	);
 
-	B2_Norm(
+	CXF_B2_Norm(
 		CPKInstance & inst,
 		const std::string & radial_basis, const std::string & cutoff_function,
 		const std::vector<double> & radial_hyps,
@@ -73,16 +73,16 @@ public:
 		const CPKMatrixD & cutoffs
 	);
 
-	DescriptorValues compute_struc( Structure & structure );
+	CXF_DescriptorValues compute_struc( CXF_Structure & structure ) override;
 
 #ifdef PK_XFLARE_LOWMEM
 	CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
-	);
+		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+	) override;
 
 	CPKMatrixD compute_force_dervs(
-		const DescriptorValues & desc, const int species
-	);
+		const CXF_DescriptorValues & desc, const int species
+	) override;
 #endif
 };
 

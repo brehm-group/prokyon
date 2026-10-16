@@ -22,7 +22,7 @@
 ######    from J. Vandermause and B. Kozinsky, see                ######
 ######                                                            ######
 ######      https://mir-group.github.io/flare/                    ######
-######      Nat. Commun. 2022, 13.1, 5183                         ######
+######      Nat. Commun. 2022, 13(1), 5183.                       ######
 ######                                                            ######
 ######################################################################*/
 
@@ -50,39 +50,46 @@
 
 
 
-class SparseGP {
+class CXF_SparseGP {
 public:
 
-	SparseGP( CPKInstance & inst, std::vector<Kernel*> kernels, double energy_noise, double force_noise, double stress_noise );
+	CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels, double energy_noise,
+		double force_noise, double stress_noise );
 
-	void initialize_sparse_descriptors( const Structure & structure );
+	void initialize_sparse_descriptors( const CXF_Structure & structure );
 
-	void add_all_environments( const Structure & structure, bool cur );
+	void add_all_environments( const CXF_Structure & structure, bool cur );
 
-	void add_specific_environments( const Structure & structure, const std::vector<int> atoms, bool cur, bool no_kernel_update = false );
+	void add_specific_environments( const CXF_Structure & structure, const std::vector<int> atoms,
+		bool cur, bool no_kernel_update = false );
 
-	void add_random_environments( const Structure & structure, const std::vector<int> & n_added, bool cur );
+	void add_random_environments( const CXF_Structure & structure, const std::vector<int> & n_added,
+		bool cur );
 
-	void add_uncertain_environments( const Structure & structure, const std::vector<int> & n_added, const std::vector<double> & uncert_threshold, bool cur );
+	void add_uncertain_environments( const CXF_Structure & structure, const std::vector<int> & n_added,
+		const std::vector<double> & uncert_threshold, bool cur );
 
-	void add_uncertain_environments( const Structure & structure, const std::vector<int> & n_added, bool cur );
+	void add_uncertain_environments( const CXF_Structure & structure, const std::vector<int> & n_added,
+		bool cur );
 
-	void add_mix_environments( const Structure & structure, const std::vector<int> & n_added, const std::vector<double> & uncert_threshold, const std::vector<int> & atoms, bool cur );
+	void add_mix_environments( const CXF_Structure & structure, const std::vector<int> & n_added,
+		const std::vector<double> & uncert_threshold, const std::vector<int> & atoms, bool cur );
 
-	std::vector<CPKVectorD> compute_cluster_uncertainties( const Structure & structure );
+	std::vector<CPKVectorD> compute_cluster_uncertainties( const CXF_Structure & structure );
 
-	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const Structure & structure, std::vector<CPKVectorD> & variances );
+	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const CXF_Structure & structure,
+		std::vector<CPKVectorD> & variances );
 
-	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const Structure & structure );
+	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const CXF_Structure & structure );
 
 	void add_training_structure(
-		const Structure & structure, const std::vector<int> atom_indices = {-1}, double rel_e_noise = 1,
+		const CXF_Structure & structure, const std::vector<int> atom_indices = {-1}, double rel_e_noise = 1,
 		double rel_f_noise = 1, double rel_s_noise = 1, bool no_kernel_update = false
 	);
 
-	void update_Kuu( const std::vector<ClusterDescriptor> & cluster_descriptors );
+	void update_Kuu( const std::vector<CXF_ClusterDescriptor> & cluster_descriptors );
 
-	void update_Kuf( const std::vector<ClusterDescriptor> & cluster_descriptors );
+	void update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluster_descriptors );
 
 	void stack_Kuu();
 
@@ -102,7 +109,8 @@ public:
 
 	std::vector<int> CUR_type_caps( const int ikernel );
 
-	void cap_sparse_envs( const int ikernel, const std::vector<double> & scores, const std::vector<int> & caps );
+	void cap_sparse_envs( const int ikernel, const std::vector<double> & scores,
+		const std::vector<int> & caps );
 
 	void remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel );
 
@@ -112,15 +120,15 @@ public:
 
 	void update_matrices_QR_Cholesky( bool silent=true );
 
-	void predict_mean( Structure & structure );
+	void predict_mean( CXF_Structure & structure );
 
-	void predict_local_uncertainties( Structure & structure );
+	void predict_local_uncertainties( CXF_Structure & structure );
 
-	void predict_SOR( Structure & structure );
+	void predict_SOR( CXF_Structure & structure );
 
-	void predict_multiple( Structure & structure, bool mean, bool local, bool sor );
+	void predict_multiple( CXF_Structure & structure, bool mean, bool local, bool sor );
 
-	void predict_DTC( Structure & structure );
+	void predict_DTC( CXF_Structure & structure );
 
 	void compute_likelihood_stable();
 
@@ -159,63 +167,63 @@ public:
 	/////////////////////////////
 
 
-	CPKMatrixD Kuu, Kuf;
-	CPKMatrixD KnK_e, KnK_f, KnK_s;
+	CPKMatrixD m_Kuu, m_Kuf;
+	CPKMatrixD m_KnK_e, m_KnK_f, m_KnK_s;
 
 	// Solution attributes.
-	CPKMatrixD Sigma, Kuu_inverse, R_inv, L_inv;
-	CPKVectorD alpha, R_inv_diag, L_diag;
+	CPKMatrixD m_Sigma, m_Kuu_inverse, m_R_inv, m_L_inv;
+	CPKVectorD m_alpha, m_R_inv_diag, m_L_diag;
 
 	// Label attributes.
-	CPKVectorD noise_vector, y, e_noise_one, f_noise_one, s_noise_one;
-	CPKVectorD inv_e_noise_one, inv_f_noise_one, inv_s_noise_one;
+	CPKVectorD m_noise_vector, m_y, m_e_noise_one, m_f_noise_one, m_s_noise_one;
+	CPKVectorD m_inv_e_noise_one, m_inv_f_noise_one, m_inv_s_noise_one;
 
 
-	CPKVectorD likelihood_gradient;
+	CPKVectorD m_likelihood_gradient;
 
 
 	/////////////////////////////
 
 
 
-	std::vector<double> hyperparameters;
+	std::vector<double> m_hyperparameters;
 
 	// Kernel attributes.
-	std::vector<Kernel*> kernels;
-	std::vector<CPKMatrixD> Kuu_kernels, Kuf_kernels;
-	std::vector<CPKMatrixD> Kuf_e_noise_Kfu, Kuf_f_noise_Kfu, Kuf_s_noise_Kfu;
-	int n_kernels;
-	std::vector<std::vector <int> > CUR_buffer; //[kernel][type] envs added to a kernel since its last prune
-	int CUR_buffer_threshold; // applied to each kernel individually
-	int CUR_method; // CUR method: 1 = Kuu, 2 = KnK (noise-weighted Kuf-row Gram), 3 = Kuu + KnK (normalized)
-	bool CUR_seq_scores; // update the scores after each removed env (sequential greedy selection)
-	int avg_env_per_type; // CUR per-type cap mean-anchored by system composition (0 = all types capped at min_env_per_type)
-	int min_env_per_type; // lower bound for the per-type cap
-	double eps_floor; // floor for the CUR score regularizer
-	double tie_rel_tol; // CUR scores within this relative tolerance are ties, resolved oldest-first
-	std::vector<int> counts_per_type; // number of atoms per type in the system, to weight the per-type cap
-	double Kuu_jitter;
-	bool new_restart;
+	std::vector<CXF_Kernel*> m_kernels;
+	std::vector<CPKMatrixD> m_Kuu_kernels, m_Kuf_kernels;
+	std::vector<CPKMatrixD> m_Kuf_e_noise_Kfu, m_Kuf_f_noise_Kfu, m_Kuf_s_noise_Kfu;
+	int m_n_kernels;
+	std::vector<std::vector <int> > m_CUR_buffer; //[kernel][type] envs added to a kernel since its last prune
+	int m_CUR_buffer_threshold; // applied to each kernel individually
+	int m_CUR_method; // CUR method: 1 = Kuu, 2 = KnK (noise-weighted Kuf-row Gram), 3 = Kuu + KnK (normalized)
+	bool m_CUR_seq_scores; // update the scores after each removed env (sequential greedy selection)
+	int m_avg_env_per_type; // CUR per-type cap mean-anchored by system composition (0 = all types capped at min_env_per_type)
+	int m_min_env_per_type; // lower bound for the per-type cap
+	double m_eps_floor; // floor for the CUR score regularizer
+	double m_tie_rel_tol; // CUR scores within this relative tolerance are ties, resolved oldest-first
+	std::vector<int> m_counts_per_type; // number of atoms per type in the system, to weight the per-type cap
+	double m_Kuu_jitter;
+	bool m_new_restart;
 
 
 	// Training and sparse points.
-	std::vector<ClusterDescriptor> sparse_descriptors;
-	std::vector<const Structure*> training_structures;
-	std::vector<std::vector<std::vector<int> > > sparse_indices; //[kernel][frame][atom id]
-	std::vector<std::vector<int> > training_atom_indices;
-	std::vector<int> removed_frames; // frame ids dropped by the last cur_Kuu (ascending)
-	std::vector<int> ref_frame_ids; // stable id per training frame (parallel to training_structures), assigned at add time
-	int frame_id_counter; // monotonic source of ref_frame_ids
-	//std::vector<std::vector<std::vector<int> > > cumulative_envs_count;  //[kernel][structure][count_per_type]
-	//std::vector<std::vector<std::vector<int> > > cumulative_training_type_count; //[kernel][structure][types]
+	std::vector<CXF_ClusterDescriptor> m_sparse_descriptors;
+	std::vector<const CXF_Structure*> m_training_structures;
+	std::vector<std::vector<std::vector<int> > > m_sparse_indices; //[kernel][frame][atom id]
+	std::vector<std::vector<int> > m_training_atom_indices;
+	std::vector<int> m_removed_frames; // frame ids dropped by the last cur_Kuu (ascending)
+	std::vector<int> m_ref_frame_ids; // stable id per training frame (parallel to training_structures), assigned at add time
+	int m_frame_id_counter; // monotonic source of ref_frame_ids
+	//std::vector<std::vector<std::vector<int> > > m_cumulative_envs_count;  //[kernel][structure][count_per_type]
+	//std::vector<std::vector<std::vector<int> > > m_cumulative_training_type_count; //[kernel][structure][types]
 
 	// Label attributes.
-	std::vector<int> label_count;
-	int n_energy_labels, n_force_labels, n_stress_labels, n_sparse, n_labels, n_strucs;
-	double energy_noise, force_noise, stress_noise;
+	std::vector<int> m_label_count;
+	int m_n_energy_labels, m_n_force_labels, m_n_stress_labels, m_n_sparse, m_n_labels, m_n_strucs;
+	double m_energy_noise, m_force_noise, m_stress_noise;
 
 	// Likelihood attributes.
-	double log_marginal_likelihood, data_fit, complexity_penalty, trace_term, constant_term;
+	double m_log_marginal_likelihood, m_data_fit, m_complexity_penalty, m_trace_term, m_constant_term;
 
 	std::vector<unsigned int> m_iaEnvsAdded;
 

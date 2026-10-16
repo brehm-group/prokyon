@@ -302,19 +302,19 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 	//m_pSGPModel->m_fEnergyUnitFactor = 5.5 * m_fUnitFactor * 100.0; // Work with eV internally
 	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
-	std::vector<double> local_hyps = m_pSGPModel->hyperparameters;
+	std::vector<double> local_hyps = m_pSGPModel->m_hyperparameters;
 
 	// Marks which hyperparameters take part in the optimization, in the same order as salabels.
 	std::vector<int> hyp_free;
 
-	for (z=0;z<m_pSGPModel->n_kernels;z++) {
+	for (z=0;z<m_pSGPModel->m_n_kernels;z++) {
 
-		const Kernel *kern = m_pSGPModel->kernels[ z ];
-		const int n_kernel_hyps = (int)kern->kernel_hyperparameters.size();
+		const CXF_Kernel *kern = m_pSGPModel->m_kernels[ z ];
+		const int n_kernel_hyps = (int)kern->m_kernel_hyperparameters.size();
 
 		for (z2=0;z2<n_kernel_hyps;z2++) {
 			salabels.push_back( "" );
-			if (m_pSGPModel->n_kernels > 1) {
+			if (m_pSGPModel->m_n_kernels > 1) {
 				sprintf( buf, "K%d_", z+1 );
 				salabels.back() += (const char*)buf;
 			}
@@ -328,14 +328,14 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 		const int hyp_base = (int)hyp_free.size();
 		hyp_free.resize( hyp_base + n_kernel_hyps, 1 );
 
-		const NormalizedDotProduct_ICM *icm = dynamic_cast<const NormalizedDotProduct_ICM*>( kern );
+		const CXF_NormalizedDotProduct_ICM *icm = dynamic_cast<const CXF_NormalizedDotProduct_ICM*>( kern );
 
 		if (icm != NULL) {
 
 			// Only the off-diagonal ICM coefficients, which carry the cross-species coupling, stay free.
 			int icm_counter = 0;
-			for (int i = 0; i < icm->no_types; i++) {
-				for (int j = i; j < icm->no_types; j++) {
+			for (int i = 0; i < icm->m_no_types; i++) {
+				for (int j = i; j < icm->m_no_types; j++) {
 					if (i == j)
 						hyp_free[ hyp_base + 1 + icm_counter ] = 0;
 					icm_counter++;
@@ -349,9 +349,9 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 
 	hyp_free.resize( hyp_free.size() + 3, 1 ); // Energy, force and stress noise
 
-	if (hyp_free.size() != m_pSGPModel->hyperparameters.size()) {
+	if (hyp_free.size() != m_pSGPModel->m_hyperparameters.size()) {
 		pkprintf_err( "\nCMLModel::Optimize_Hyperparameters(): Error: Built " PK_PF_ST " flags for " PK_PF_ST " hyperparameters.\n\n",
-			hyp_free.size(), m_pSGPModel->hyperparameters.size() );
+			hyp_free.size(), m_pSGPModel->m_hyperparameters.size() );
 		PKABORT;
 	}
 
@@ -537,23 +537,23 @@ _next:
 
 		m_pSGPModel->compute_likelihood_gradient_stable( true );
 
-		f = -m_pSGPModel->log_marginal_likelihood;
+		f = -m_pSGPModel->m_log_marginal_likelihood;
 
 		tf = 0;
 		for (z=0;z<n;z++) {
 			//g[ z ] = -m_pSGPModel->likelihood_gradient( hypidx[ z ] );
 			// Apply the chain rule to the gradient if using coordinate transformation
-			g[ z ] = -local_hyps[ hypidx[ z ] ] * m_pSGPModel->likelihood_gradient( hypidx[ z ] );
+			g[ z ] = -local_hyps[ hypidx[ z ] ] * m_pSGPModel->m_likelihood_gradient( hypidx[ z ] );
 			//pkprintf( "@ %d:%f\n", z+1, g[z] );
 			tf += SQR( g [ z ] );
 		}
 		tf = sqrt( tf );
 
 		pkprintf( "  %4d", steps );
-		if (fabs( m_pSGPModel->log_marginal_likelihood ) < 9900.0)
-			pkprintf( " | %10.4f", m_pSGPModel->log_marginal_likelihood );
+		if (fabs( m_pSGPModel->m_log_marginal_likelihood ) < 9900.0)
+			pkprintf( " | %10.4f", m_pSGPModel->m_log_marginal_likelihood );
 		else
-			pkprintf( " | %10.3E", m_pSGPModel->log_marginal_likelihood );
+			pkprintf( " | %10.3E", m_pSGPModel->m_log_marginal_likelihood );
 		for (z=0;z<n;z++)
 			pkprintf( " | %10.5f", local_hyps[ hypidx[ z ] ] );
 		if (fabs( tf ) < 9900.0)
@@ -679,11 +679,11 @@ double CG_Callback( int n, const double *x, double *dx, void *p, double ls_step 
 
 	pmod->m_pSGPModel->compute_likelihood_gradient_stable( true );
 
-	f = -pmod->m_pSGPModel->log_marginal_likelihood;
+	f = -pmod->m_pSGPModel->m_log_marginal_likelihood;
 
 	tf = 0;
 	for (z=0;z<n;z++) {
-		dx[ z ] = -pmod->m_pSGPModel->likelihood_gradient( hypidx[ z ] );
+		dx[ z ] = -pmod->m_pSGPModel->m_likelihood_gradient( hypidx[ z ] );
 		tf += SQR( dx[ z ] );
 	}
 	tf = sqrt( tf );
@@ -693,10 +693,10 @@ double CG_Callback( int n, const double *x, double *dx, void *p, double ls_step 
 		pkprintf( " | LS %6.4f", ls_step );
 	else
 		pkprintf( " | CG %6s", "" );
-	if (fabs( pmod->m_pSGPModel->log_marginal_likelihood ) < 9900.0)
-		pkprintf( " | %10.4f", pmod->m_pSGPModel->log_marginal_likelihood );
+	if (fabs( pmod->m_pSGPModel->m_log_marginal_likelihood ) < 9900.0)
+		pkprintf( " | %10.4f", pmod->m_pSGPModel->m_log_marginal_likelihood );
 	else
-		pkprintf( " | %10.3E", pmod->m_pSGPModel->log_marginal_likelihood );
+		pkprintf( " | %10.3E", pmod->m_pSGPModel->m_log_marginal_likelihood );
 	for (z=0;z<n;z++)
 		pkprintf( " | %10.5f", local_hyps[ hypidx[ z ] ] );
 	if (fabs( tf ) < 9900.0)
@@ -746,12 +746,12 @@ void CMLModel::Optimize_Hyperparameters_CG( int nsteps, double thresh, double tr
 	//m_pSGPModel->m_fEnergyUnitFactor = 5.5 * m_fUnitFactor * 100.0; // Work with eV internally
 	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
-	local_hyps = m_pSGPModel->hyperparameters;
+	local_hyps = m_pSGPModel->m_hyperparameters;
 
-	for (z=0;z<m_pSGPModel->n_kernels;z++) {
-		for (z2=0;z2<(int)m_pSGPModel->kernels[ z ]->kernel_hyperparameters.size();z2++) {
+	for (z=0;z<m_pSGPModel->m_n_kernels;z++) {
+		for (z2=0;z2<(int)m_pSGPModel->m_kernels[ z ]->m_kernel_hyperparameters.size();z2++) {
 			salabels.push_back( "" );
-			if (m_pSGPModel->n_kernels > 1) {
+			if (m_pSGPModel->m_n_kernels > 1) {
 				sprintf( buf, "K%d_", z+1 );
 				salabels.back() += (const char*)buf;
 			}
@@ -767,7 +767,7 @@ void CMLModel::Optimize_Hyperparameters_CG( int nsteps, double thresh, double tr
 	salabels.push_back( "N(S)" );
 
 
-	flags = std::vector<int>( m_pSGPModel->hyperparameters.size(), 1 );
+	flags = std::vector<int>( m_pSGPModel->m_hyperparameters.size(), 1 );
 
 	if (!m_bEnergy)
 		flags[ flags.size()-3 ] = 0; // No energies: exclude energy noise

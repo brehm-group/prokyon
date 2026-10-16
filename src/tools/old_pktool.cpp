@@ -1491,7 +1491,7 @@ int main( int argc, char *argv[] ) {
 			cap_total  += caps[ z ];
 
 		pkprintf( "Maximum number of retained sparse environments per type%s:\n",
-			(ml->m_pSGPModel->n_kernels > 1) ? " for each kernel" : "" );
+			(ml->m_pSGPModel->m_n_kernels > 1) ? " for each kernel" : "" );
 		for (z=0;z<(int)caps.size();z++)
 			pkprintf( "    Type %2d:  %-8s  (%6d envs)\n",
 				z+1,
@@ -1708,16 +1708,16 @@ int main( int argc, char *argv[] ) {
 		pkprintf( "\n" );
 
 		pkprintf( "Global cutoff %.3f Angstrom, total neighbors found: %6d (%8.3f per atom)\n",
-			((Structure*)training[ 0 ]->m_pStructure)->cutoff,
-			((Structure*)training[ 0 ]->m_pStructure)->n_neighbors,
-			(double)((Structure*)training[ 0 ]->m_pStructure)->n_neighbors / ml->m_pSystem->m_iNOA );
+			((CXF_Structure*)training[ 0 ]->m_pStructure)->m_cutoff,
+			((CXF_Structure*)training[ 0 ]->m_pStructure)->m_n_neighbors,
+			(double)((CXF_Structure*)training[ 0 ]->m_pStructure)->m_n_neighbors / ml->m_pSystem->m_iNOA );
 
 		if (ml->m_oaKernels.size() > 1)
 			for (z=0;z<(int)ml->m_oaKernels.size();z++)
 				pkprintf( "  Kernel %d: Max cutoff %.3f Angstrom, total neighbors found: %6d (%8.3f per atom)\n",
-					z+1, ((Structure*)training[ 0 ]->m_pStructure)->descriptor_calculators[ z ]->radial_hyps[ 1 ],
-					((Structure*)training[ 0 ]->m_pStructure)->descriptors[ z ].n_neighbor_total,
-					(double)((Structure*)training[ 0 ]->m_pStructure)->descriptors[z].n_neighbor_total / ml->m_pSystem->m_iNOA );
+					z+1, ((CXF_Structure*)training[ 0 ]->m_pStructure)->m_descriptor_calculators[ z ]->m_radial_hyps[ 1 ],
+					((CXF_Structure*)training[ 0 ]->m_pStructure)->m_descriptors[ z ].m_n_neighbor_total,
+					(double)((CXF_Structure*)training[ 0 ]->m_pStructure)->m_descriptors[z].m_n_neighbor_total / ml->m_pSystem->m_iNOA );
 
 /*
 #ifdef PK_XFLARE_LOWMEM

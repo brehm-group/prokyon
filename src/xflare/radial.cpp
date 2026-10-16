@@ -22,7 +22,7 @@
 ######    from J. Vandermause and B. Kozinsky, see                ######
 ######                                                            ######
 ######      https://mir-group.github.io/flare/                    ######
-######      Nat. Commun. 2022, 13.1, 5183                         ######
+######      Nat. Commun. 2022, 13(1), 5183.                       ######
 ######                                                            ######
 ######################################################################*/
 
@@ -56,16 +56,16 @@ void fourier(
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[ 0 ];
-	double r2 = radial_hyps[ 1 ];
-	double c = 1.0 / (r2 - r1);
-	double x = (r - r1) * c;
-	double fourier_factor = radial_hyps[ 2 ];
+	const double r1 = radial_hyps[ 0 ];
+	const double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
-	if ((r < r1) || (r > r2)) {
+	if ((r < r1) || (r > r2))
 		return;
-	}
+
+	const double c = 1.0 / (r2 - r1);
+	const double x = (r - r1) * c;
+	const double fourier_factor = radial_hyps[ 2 ];
 
 	int cos_count = 1;
 	int sin_count = 1;
@@ -73,14 +73,12 @@ void fourier(
 		if (n == 0) {
 			basis_vals[ n ] = 1;
 			basis_derivs[ n ] = 0;
-		}
-		else if ((n % 2) == 1) {
+		} else if ((n % 2) == 1) {
 			double c2 = (Pi * fourier_factor) * cos_count;
 			basis_vals[ n ] = cos( c2 * x );
 			basis_derivs[ n ] = -sin( c2 * x ) * c2 * c;
 			cos_count ++;
-		}
-		else if ((n % 2) == 0) {
+		} else if ((n % 2) == 0) {
 			double c2 = (Pi * fourier_factor) * sin_count;
 			basis_vals[ n ] = sin( c2 * x );
 			basis_derivs[ n ] = cos( c2 * x ) * c2 * c;
@@ -91,20 +89,21 @@ void fourier(
 
 
 
+
 void fourier_quarter(
 		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[ 0 ];
-	double r2 = radial_hyps[ 1 ];
-	double c = 1.0 / (r2 - r1);
-	double x = (r - r1) * c;
+	const double r1 = radial_hyps[ 0 ];
+	const double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
-	if ((r < r1) || (r > r2)) {
+	if ((r < r1) || (r > r2))
 		return;
-	}
+
+	const double c = 1.0 / (r2 - r1);
+	const double x = (r - r1) * c;
 
 	int cos_count = 1;
 	int sin_count = 1;
@@ -112,14 +111,12 @@ void fourier_quarter(
 		if (n == 0) {
 			basis_vals[ n ] = 1;
 			basis_derivs[ n ] = 0;
-		}
-		else if ((n % 2) == 1) {
+		} else if ((n % 2) == 1) {
 			double c2 = (Pi / 2) * cos_count;
 			basis_vals[ n ] = cos( c2 * x );
 			basis_derivs[ n ] = -sin( c2 * x ) * c2 * c;
 			cos_count ++;
-		}
-		else if ((n % 2) == 0) {
+		} else if ((n % 2) == 0) {
 			double c2 = (Pi / 2) * sin_count;
 			basis_vals[ n ] = sin( c2 * x );
 			basis_derivs[ n ] = cos( c2 * x ) * c2 * c;
@@ -130,20 +127,21 @@ void fourier_quarter(
 
 
 
+
 void fourier_half(
 		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[ 0 ];
-	double r2 = radial_hyps[ 1 ];
-	double c = 1.0 / (r2 - r1);
-	double x = (r - r1) * c;
+	const double r1 = radial_hyps[ 0 ];
+	const double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
-	if ((r < r1) || (r > r2)) {
+	if ((r < r1) || (r > r2))
 		return;
-	}
+
+	const double c = 1.0 / (r2 - r1);
+	const double x = (r - r1) * c;
 
 	int cos_count = 1;
 	int sin_count = 1;
@@ -151,14 +149,12 @@ void fourier_half(
 		if (n == 0) {
 			basis_vals[ n ] = 1;
 			basis_derivs[ n ] = 0;
-		}
-		else if ((n % 2) == 1) {
+		} else if ((n % 2) == 1) {
 			double c2 = Pi * cos_count;
 			basis_vals[ n ] = cos( c2 * x );
 			basis_derivs[ n ] = -sin( c2 * x ) * c2 * c;
 			cos_count ++;
-		}
-		else if ((n % 2) == 0) {
+		} else if ((n % 2) == 0) {
 			double c2 = Pi * sin_count;
 			basis_vals[ n ] = sin( c2 * x );
 			basis_derivs[ n ] = cos( c2 * x ) * c2 * c;
@@ -169,21 +165,22 @@ void fourier_half(
 
 
 
+
 void bessel(
 		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[ 0 ];
-	double r2 = radial_hyps[ 1 ];
-	double c = r2 - r1;
-	double c1 = sqrt( 2.0 / c );
-	double d = r - r1;
+	const double r1 = radial_hyps[ 0 ];
+	const double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
-	if ((r < r1) || (r > r2)) {
+	if ((r < r1) || (r > r2))
 		return;
-	}
+
+	const double c = r2 - r1;
+	const double c1 = sqrt( 2.0 / c );
+	const double d = r - r1;
 
 	for (int n = 0; n < N; n++) {
 		double c2 = Pi * (n + 1) * d;
@@ -196,21 +193,21 @@ void bessel(
 
 
 
+
 void chebyshev(
 		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[ 0 ];
-	double r2 = radial_hyps[ 1 ];
+	const double r1 = radial_hyps[ 0 ];
+	const double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
-	if ((r < r1) || (r > r2)) {
+	if ((r < r1) || (r > r2))
 		return;
-	}
 
-	double c = 1.0 / (r2 - r1);
-	double x = (r - r1) * c;
+	const double c = 1.0 / (r2 - r1);
+	const double x = (r - r1) * c;
 
 	for (int n = 0; n < N; n++) {
 		if (n == 0) {
@@ -219,10 +216,9 @@ void chebyshev(
 		} else if (n == 1) {
 			basis_vals[ n ] = x;
 			basis_derivs[ n ] = c;
-		}
-		// TODO: Check if using Chebyshev polynomials of the second kind improves
-		// the derivative.
-		else {
+		} else {
+			// TODO: Check if using Chebyshev polynomials of the second kind improves
+			// the derivative.
 			basis_vals[ n ] = 2.0 * x * basis_vals[ n - 1 ] - basis_vals[ n - 2 ];
 			basis_derivs[ n ] = 2.0 * basis_vals[ n - 1 ] * c + 2.0 * x * basis_derivs[ n - 1 ] - basis_derivs[ n - 2 ];
 		}
@@ -231,25 +227,25 @@ void chebyshev(
 
 
 
+
 void positive_chebyshev(
 		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[ 0 ];
-	double r2 = radial_hyps[ 1 ];
+	const double r1 = radial_hyps[ 0 ];
+	const double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
-	if ((r < r1) || (r > r2)) {
+	if ((r < r1) || (r > r2))
 		return;
-	}
 
 	std::vector<double> cheby_vals = std::vector<double>( N, 0 );
 	std::vector<double> cheby_derivs = std::vector<double>( N, 0 );
 
-	double c = 1.0 / (r2 - r1);
-	double x = (r - r1) * c;
-	double half = 1.0 / 2.0;
+	const double c = 1.0 / (r2 - r1);
+	const double x = (r - r1) * c;
+	const double half = 1.0 / 2.0;
 
 	for (int n = 0; n < N; n++) {
 		if (n == 0) {
@@ -276,26 +272,26 @@ void positive_chebyshev(
 
 
 
+
 void weighted_chebyshev(
 		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[ 0 ];
-	double r2 = radial_hyps[ 1 ];
-	double lambda = radial_hyps[ 2 ];
+	const double r1 = radial_hyps[ 0 ];
+	const double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
-	if ((r < r1) || (r > r2)) {
+	if ((r < r1) || (r > r2))
 		return;
-	}
 
-	double c = 1.0 / (r2 - r1);
-	double x = (r - r1) * c;
-	double exp_const = exp( -lambda * (x - 1.0) );
-	double lambda_const = exp( lambda ) - 1.0;
-	double x_weighted = 1.0 - 2.0 * (exp_const - 1.0) / lambda_const;
-	double dx_dr = 2.0 * c * lambda * exp_const / lambda_const;
+	const double lambda = radial_hyps[ 2 ];
+	const double c = 1.0 / (r2 - r1);
+	const double x = (r - r1) * c;
+	const double exp_const = exp( -lambda * (x - 1.0) );
+	const double lambda_const = exp( lambda ) - 1.0;
+	const double x_weighted = 1.0 - 2.0 * (exp_const - 1.0) / lambda_const;
+	const double dx_dr = 2.0 * c * lambda * exp_const / lambda_const;
 	//double half = 1.0 / 2.0;
 
 	std::vector<double> cheby_vals = std::vector<double>( N, 0 );
@@ -326,27 +322,27 @@ void weighted_chebyshev(
 
 
 
+
 void weighted_positive_chebyshev(
 		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
 	) {
 
-	double r1 = radial_hyps[ 0 ];
-	double r2 = radial_hyps[ 1 ];
-	double lambda = radial_hyps[ 2 ];
+	const double r1 = radial_hyps[ 0 ];
+	const double r2 = radial_hyps[ 1 ];
 
 	// If r is ouside the support of the radial basis set, return.
-	if ((r < r1) || (r > r2)) {
+	if ((r < r1) || (r > r2))
 		return;
-	}
 
-	double c = 1.0 / (r2 - r1);
-	double x = (r - r1) * c;
-	double exp_const = exp( -lambda * (x - 1) );
-	double lambda_const = exp( lambda ) - 1;
-	double x_weighted = 1.0 - 2.0 * (exp_const - 1) / lambda_const;
-	double dx_dr = 2.0 * c * lambda * exp_const / lambda_const;
-	double half = 1.0 / 2.0;
+	const double lambda = radial_hyps[ 2 ];
+	const double c = 1.0 / (r2 - r1);
+	const double x = (r - r1) * c;
+	const double exp_const = exp( -lambda * (x - 1) );
+	const double lambda_const = exp( lambda ) - 1;
+	const double x_weighted = 1.0 - 2.0 * (exp_const - 1) / lambda_const;
+	const double dx_dr = 2.0 * c * lambda * exp_const / lambda_const;
+	const double half = 1.0 / 2.0;
 
 	std::vector<double> cheby_vals = std::vector<double>( N, 0 );
 	std::vector<double> cheby_derivs = std::vector<double>( N, 0 );
@@ -376,6 +372,7 @@ void weighted_positive_chebyshev(
 
 
 
+
 void equispaced_gaussians(
 		std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
 		double r, int N, std::vector<double> radial_hyps
@@ -383,15 +380,15 @@ void equispaced_gaussians(
 
 	// Define Gaussian hyperparameters (width and locations of first and final
 	// gaussians)
-	double sigma = radial_hyps[ 0 ];
-	double first_gauss = radial_hyps[ 1 ];
-	double final_gauss = radial_hyps[ 2 ];
-	double gauss_sep = final_gauss - first_gauss;
+	const double sigma = radial_hyps[ 0 ];
+	const double first_gauss = radial_hyps[ 1 ];
+	const double final_gauss = radial_hyps[ 2 ];
+	const double gauss_sep = final_gauss - first_gauss;
 
 	// Calculate equispaced Gaussians and their gradients.
-	double norm_factor = 1.0 / (sigma * sqrt( 2.0 * Pi ));
-	double sig2 = 1.0 / (sigma * sigma);
-	double half_sig2 = sig2 / 2.0;
+	const double norm_factor = 1.0 / (sigma * sqrt( 2.0 * Pi ));
+	const double sig2 = 1.0 / (sigma * sigma);
+	const double half_sig2 = sig2 / 2.0;
 
 	double mean_val;
 	double exp_arg;
@@ -408,6 +405,7 @@ void equispaced_gaussians(
 		basis_derivs[ n ] = -sig2 * gn_val * mean_diff;
 	}
 }
+
 
 
 
@@ -435,9 +433,9 @@ void calculate_radial(
 	basis_function( basis_vals, basis_derivs, r, N, radial_hyps );
 
 	// Store the product.
-	double xrel = x / r;
-	double yrel = y / r;
-	double zrel = z / r;
+	const double xrel = x / r;
+	const double yrel = y / r;
+	const double zrel = z / r;
 
 	for (int n = 0; n < N; n++) {
 		comb_vals[n] = basis_vals[n] * rcut_vals[0];
@@ -451,9 +449,10 @@ void calculate_radial(
 
 
 
+
 void set_radial_basis(
-		const std::string & basis_name,
-		std::function <void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> & radial_pointer
+		const std::string & basis_name, std::function <void(std::vector<double> &,
+		std::vector<double> &, double, int, std::vector<double>)> & radial_pointer
 	) {
 
 	// Set the radial basis.
@@ -475,8 +474,12 @@ void set_radial_basis(
 		radial_pointer = fourier_half;
 	} else if (basis_name == "fourier") {
 		radial_pointer = fourier;
+	} else {
+		pkprintf_err( "\nset_radial_basis(): Error: Unknown basis type \"%s\".\n\n", basis_name.c_str() );
+		PKABORT;
 	}
 }
+
 
 
 

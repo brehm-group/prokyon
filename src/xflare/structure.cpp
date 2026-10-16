@@ -22,7 +22,7 @@
 ######    from J. Vandermause and B. Kozinsky, see                ######
 ######                                                            ######
 ######      https://mir-group.github.io/flare/                    ######
-######      Nat. Commun. 2022, 13.1, 5183                         ######
+######      Nat. Commun. 2022, 13(1), 5183.                       ######
 ######                                                            ######
 ######################################################################*/
 
@@ -50,8 +50,8 @@
 
 
 
-Structure::Structure( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ), relative_positions( inst ),
-		energy( inst ), forces( inst ), stresses( inst ), mean_efs( inst ), variance_efs( inst ) {
+CXF_Structure::CXF_Structure( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ), m_relative_positions( inst ),
+		m_energy( inst ), m_forces( inst ), m_stresses( inst ), m_mean_efs( inst ), m_variance_efs( inst ) {
 	
 }
 
@@ -60,7 +60,7 @@ Structure::Structure( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ), re
 // The neighbor list is built once, from a single scalar cutoff, and every descriptor then
 // filters it down to its own cutoffs. A descriptor reaching past the neighbor list would
 // silently see a truncated environment, so refuse to build the structure in that case.
-static void check_descriptor_cutoffs( const std::vector<Descriptor*> & descriptor_calculators, double cutoff ) {
+static void check_descriptor_cutoffs( const std::vector<CXF_Descriptor*> & descriptor_calculators, double cutoff ) {
 
 	for (int i = 0; i < (int)descriptor_calculators.size(); i++) {
 
@@ -69,7 +69,7 @@ static void check_descriptor_cutoffs( const std::vector<Descriptor*> & descripto
 		if (desc_cutoff > cutoff) {
 			pkprintf_err( "\nStructure::Structure(): Error: Descriptor %d (%s) requires a cutoff of %f Angstrom, "
 				"but the neighbor list only reaches %f Angstrom.\n\n",
-				i + 1, descriptor_calculators[ i ]->descriptor_name.c_str(), desc_cutoff, cutoff );
+				i + 1, descriptor_calculators[ i ]->m_descriptor_name.c_str(), desc_cutoff, cutoff );
 			PKABORT;
 		}
 	}
@@ -77,45 +77,45 @@ static void check_descriptor_cutoffs( const std::vector<Descriptor*> & descripto
 
 
 
-Structure::Structure( CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species,
-		const std::vector<CPKVector3> & positions ) : Structure( inst ) {
+CXF_Structure::CXF_Structure( CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species,
+		const std::vector<CPKVector3> & positions ) : CXF_Structure( inst ) {
 
 	m_bPeriodic = true;
 
 	// Set cell, species, and positions.
-	this->cell = cell;
-	this->species = species;
-	this->positions = positions;
-	single_sweep_cutoff = get_single_sweep_cutoff();
-	volume = fabs( cell.Det() );
-	noa = (int)species.size();
+	this->m_cell = cell;
+	this->m_species = species;
+	this->m_positions = positions;
+	m_single_sweep_cutoff = get_single_sweep_cutoff();
+	m_volume = fabs( cell.Det() );
+	m_noa = (int)species.size();
 
-	cell_inverse = cell;
-	cell_inverse.Invert();
+	m_cell_inverse = cell;
+	m_cell_inverse.Invert();
 
 	// Store wrapped positions.
-	this->wrapped_positions = wrap_positions();
+	this->m_wrapped_positions = wrap_positions();
 }
 
 
 
-Structure::Structure(
+CXF_Structure::CXF_Structure(
 		CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
-		double cutoff, std::vector<Descriptor*> descriptor_calculators )
-		: Structure( inst, cell, species, positions )
+		double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators )
+		: CXF_Structure( inst, cell, species, positions )
 	{
 
 	PK_TIMER_START_2( XFLARE_STRUCT_constructor );
 
 	check_descriptor_cutoffs( descriptor_calculators, cutoff );
 
-	this->cutoff = cutoff;
-	this->descriptor_calculators = descriptor_calculators;
-	sweep = (int)ceil(cutoff / single_sweep_cutoff);
+	this->m_cutoff = cutoff;
+	this->m_descriptor_calculators = descriptor_calculators;
+	m_sweep = (int)ceil(cutoff / m_single_sweep_cutoff);
 
 	// Initialize neighbor count.
-	neighbor_count = std::vector<int>( noa, 0 );
-	cumulative_neighbor_count = std::vector<int>( noa + 1, 0 );
+	m_neighbor_count = std::vector<int>( m_noa, 0 );
+	m_cumulative_neighbor_count = std::vector<int>( m_noa + 1, 0 );
 
 	compute_neighbors();
 
@@ -126,30 +126,30 @@ Structure::Structure(
 
 
 
-Structure::Structure( CPKInstance & inst, const std::vector<int> & species,
-		const std::vector<CPKVector3> & positions ) : Structure( inst ) {
+CXF_Structure::CXF_Structure( CPKInstance & inst, const std::vector<int> & species,
+		const std::vector<CPKVector3> & positions ) : CXF_Structure( inst ) {
 
 	// Non-periodic constructor
 
 	m_bPeriodic = false;
 
 	// Set species, and positions.
-	this->species = species;
-	this->positions = positions;
-	single_sweep_cutoff = 0;
-	volume = 0;
-	noa = (int)species.size();
+	this->m_species = species;
+	this->m_positions = positions;
+	m_single_sweep_cutoff = 0;
+	m_volume = 0;
+	m_noa = (int)species.size();
 
 	// Store wrapped positions (dummy as non-periodic)
-	wrapped_positions = positions;
+	m_wrapped_positions = positions;
 }
 
 
 
-Structure::Structure(
+CXF_Structure::CXF_Structure(
 		CPKInstance & inst, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
-		double cutoff, std::vector<Descriptor*> descriptor_calculators )
-		: Structure( inst, species, positions )
+		double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators )
+		: CXF_Structure( inst, species, positions )
 	{
 
 	PK_TIMER_START_2( XFLARE_STRUCT_constructor );
@@ -158,13 +158,13 @@ Structure::Structure(
 
 	check_descriptor_cutoffs( descriptor_calculators, cutoff );
 
-	this->cutoff = cutoff;
-	this->descriptor_calculators = descriptor_calculators;
-	sweep = 0;
+	this->m_cutoff = cutoff;
+	this->m_descriptor_calculators = descriptor_calculators;
+	m_sweep = 0;
 
 	// Initialize neighbor count.
-	neighbor_count = std::vector<int>( noa, 0 );
-	cumulative_neighbor_count = std::vector<int>( noa + 1, 0 );
+	m_neighbor_count = std::vector<int>( m_noa, 0 );
+	m_cumulative_neighbor_count = std::vector<int>( m_noa + 1, 0 );
 
 	compute_neighbors();
 
@@ -175,16 +175,16 @@ Structure::Structure(
 
 
 
-void Structure::compute_descriptors() {
+void CXF_Structure::compute_descriptors() {
 
-	descriptors.clear();
-	for (int i = 0; i < (int)descriptor_calculators.size(); i++)
-		descriptors.push_back( descriptor_calculators[i]->compute_struc( *this ) );
+	m_descriptors.clear();
+	for (int i = 0; i < (int)m_descriptor_calculators.size(); i++)
+		m_descriptors.push_back( m_descriptor_calculators[i]->compute_struc( *this ) );
 }
 
 
 
-void Structure::compute_neighbors() {
+void CXF_Structure::compute_neighbors() {
 
 	PK_TIMER_START_2( XFLARE_compute_neighbors );
 
@@ -192,41 +192,41 @@ void Structure::compute_neighbors() {
 
 		// Count the neighbors of each atom and compute the relative positions
 		// of all candidate neighbors.
-		const int sweep_unit = 2 * sweep + 1;
+		const int sweep_unit = 2 * m_sweep + 1;
 		const int sweep_no = sweep_unit * sweep_unit * sweep_unit;
-		CPKMatrixD all_positions = CPKMatrixD::Zero( m_IN, noa * noa * sweep_no, 4 );
+		CPKMatrixD all_positions = CPKMatrixD::Zero( m_IN, m_noa * m_noa * sweep_no, 4 );
 
-		std::vector<int> all_indices( noa * noa * sweep_no, 0 );
+		std::vector<int> all_indices( m_noa * m_noa * sweep_no, 0 );
 
-		const double ax = cell( 0, 0 );
-		const double ay = cell( 0, 1 );
-		const double az = cell( 0, 2 );
-		const double bx = cell( 1, 0 );
-		const double by = cell( 1, 1 );
-		const double bz = cell( 1, 2 );
-		const double cx = cell( 2, 0 );
-		const double cy = cell( 2, 1 );
-		const double cz = cell( 2, 2 );
+		const double ax = m_cell( 0, 0 );
+		const double ay = m_cell( 0, 1 );
+		const double az = m_cell( 0, 2 );
+		const double bx = m_cell( 1, 0 );
+		const double by = m_cell( 1, 1 );
+		const double bz = m_cell( 1, 2 );
+		const double cx = m_cell( 2, 0 );
+		const double cy = m_cell( 2, 1 );
+		const double cz = m_cell( 2, 2 );
 
-		const double cutoffsq = cutoff*cutoff;
+		const double cutoffsq = m_cutoff*m_cutoff;
 
 		// Compute neighbor lists and relative positions.
 PK_PRAGMA_OMP( "omp parallel for" )
-		for (int i = 0; i < noa; i++) {
+		for (int i = 0; i < m_noa; i++) {
 
-			const CPKVector3 pos_atom = wrapped_positions[i];
-			const int i_index = i * noa * sweep_no;
+			const CPKVector3 pos_atom = m_wrapped_positions[i];
+			const int i_index = i * m_noa * sweep_no;
 			int counter = 0;
 
-			for (int j = 0; j < noa; j++) {
+			for (int j = 0; j < m_noa; j++) {
 
-				const double dx = wrapped_positions[j][0] - pos_atom[0];
-				const double dy = wrapped_positions[j][1] - pos_atom[1];
-				const double dz = wrapped_positions[j][2] - pos_atom[2];
+				const double dx = m_wrapped_positions[j][0] - pos_atom[0];
+				const double dy = m_wrapped_positions[j][1] - pos_atom[1];
+				const double dz = m_wrapped_positions[j][2] - pos_atom[2];
 
-				for (int s1 = -sweep; s1 < sweep + 1; s1++) {
-					for (int s2 = -sweep; s2 < sweep + 1; s2++) {
-						for (int s3 = -sweep; s3 < sweep + 1; s3++) {
+				for (int s1 = -m_sweep; s1 < m_sweep + 1; s1++) {
+					for (int s2 = -m_sweep; s2 < m_sweep + 1; s2++) {
+						for (int s3 = -m_sweep; s3 < m_sweep + 1; s3++) {
 
 							const double imx = dx + s1 * ax + s2 * bx + s3 * cx;
 							const double imy = dy + s1 * ay + s2 * by + s3 * cy;
@@ -236,7 +236,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 							// Store coordinates and distance.
 							if ((distsq < cutoffsq) && (distsq != 0)) {
-								neighbor_count[i]++;
+								m_neighbor_count[i]++;
 								const int row_index = i_index + counter;
 								all_positions( row_index, 0 ) = sqrt( distsq );
 								all_positions( row_index, 1 ) = imx;
@@ -252,28 +252,28 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 
 		// Store cumulative neighbor counts.
-		for (int i = 1; i < noa + 1; i++)
-			cumulative_neighbor_count[ i ] += cumulative_neighbor_count[ i - 1 ] + neighbor_count[ i - 1 ];
+		for (int i = 1; i < m_noa + 1; i++)
+			m_cumulative_neighbor_count[ i ] += m_cumulative_neighbor_count[ i - 1 ] + m_neighbor_count[ i - 1 ];
 
 		// Store relative positions.
-		n_neighbors = cumulative_neighbor_count[ noa ];
-		relative_positions.SetID( PK_MEMLOG_MAT_STRUCTURE_relative_positions );
-		relative_positions = CPKMatrixD::Zero( m_IN, n_neighbors, 4 );
+		m_n_neighbors = m_cumulative_neighbor_count[ m_noa ];
+		m_relative_positions.SetID( PK_MEMLOG_MAT_STRUCTURE_relative_positions );
+		m_relative_positions = CPKMatrixD::Zero( m_IN, m_n_neighbors, 4 );
 
-		structure_indices = std::vector<int>( n_neighbors, 0 );
-		neighbor_species  = std::vector<int>( n_neighbors, 0 );
+		m_structure_indices = std::vector<int>( m_n_neighbors, 0 );
+		m_neighbor_species  = std::vector<int>( m_n_neighbors, 0 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
-		for (int i = 0; i < noa; i++) {
-			const int n_neighbors = neighbor_count[ i ];
-			const int rel_index = cumulative_neighbor_count[ i ];
-			const int all_index = i * noa * sweep_no;
+		for (int i = 0; i < m_noa; i++) {
+			const int n_neighbors = m_neighbor_count[ i ];
+			const int rel_index = m_cumulative_neighbor_count[ i ];
+			const int all_index = i * m_noa * sweep_no;
 			for (int j = 0; j < n_neighbors; j++) {
 				const int current_index = all_indices[ all_index + j ];
-				structure_indices[ rel_index + j ] = current_index;
-				neighbor_species[ rel_index + j ] = species[ current_index ];
+				m_structure_indices[ rel_index + j ] = current_index;
+				m_neighbor_species[ rel_index + j ] = m_species[ current_index ];
 				for (int k = 0; k < 4; k++)
-					relative_positions( rel_index + j, k ) = all_positions( all_index + j, k );
+					m_relative_positions( rel_index + j, k ) = all_positions( all_index + j, k );
 			}
 		}
 
@@ -281,30 +281,30 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		// Count the neighbors of each atom and compute the relative positions
 		// of all candidate neighbors.
-		CPKMatrixD all_positions = CPKMatrixD::Zero( m_IN, noa * noa, 4 );
-		std::vector<int> all_indices( noa * noa, 0 );
+		CPKMatrixD all_positions = CPKMatrixD::Zero( m_IN, m_noa * m_noa, 4 );
+		std::vector<int> all_indices( m_noa * m_noa, 0 );
 
-		const double cutoffsq = cutoff*cutoff;
+		const double cutoffsq = m_cutoff*m_cutoff;
 
 		// Compute neighbor lists and relative positions.
 PK_PRAGMA_OMP( "omp parallel for" )
-		for (int i = 0; i < noa; i++) {
+		for (int i = 0; i < m_noa; i++) {
 
-			const CPKVector3 pos_atom = wrapped_positions[ i ];
-			const int i_index = i * noa;
+			const CPKVector3 pos_atom = m_wrapped_positions[ i ];
+			const int i_index = i * m_noa;
 			int counter = 0;
 
-			for (int j = 0; j < noa; j++) {
+			for (int j = 0; j < m_noa; j++) {
 
-				const double dx = wrapped_positions[ j ][ 0 ] - pos_atom[ 0 ];
-				const double dy = wrapped_positions[ j ][ 1 ] - pos_atom[ 1 ];
-				const double dz = wrapped_positions[ j ][ 2 ] - pos_atom[ 2 ];
+				const double dx = m_wrapped_positions[ j ][ 0 ] - pos_atom[ 0 ];
+				const double dy = m_wrapped_positions[ j ][ 1 ] - pos_atom[ 1 ];
+				const double dz = m_wrapped_positions[ j ][ 2 ] - pos_atom[ 2 ];
 
 				const double distsq = dx*dx + dy*dy + dz*dz;
 
 				// Store coordinates and distance.
 				if ((distsq < cutoffsq) && (distsq != 0)) {
-					neighbor_count[ i ]++;
+					m_neighbor_count[ i ]++;
 					const int row_index = i_index + counter;
 					all_positions( row_index, 0 ) = sqrt( distsq );
 					all_positions( row_index, 1 ) = dx;
@@ -317,27 +317,27 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 
 		// Store cumulative neighbor counts.
-		for (int i = 1; i < noa + 1; i++)
-			cumulative_neighbor_count[ i ] += cumulative_neighbor_count[ i - 1 ] + neighbor_count[ i - 1 ];
+		for (int i = 1; i < m_noa + 1; i++)
+			m_cumulative_neighbor_count[ i ] += m_cumulative_neighbor_count[ i - 1 ] + m_neighbor_count[ i - 1 ];
 
 		// Store relative positions.
-		n_neighbors = cumulative_neighbor_count[ noa ];
-		relative_positions = CPKMatrixD::Zero( m_IN, n_neighbors, 4 );
+		m_n_neighbors = m_cumulative_neighbor_count[ m_noa ];
+		m_relative_positions = CPKMatrixD::Zero( m_IN, m_n_neighbors, 4 );
 
-		structure_indices = std::vector<int>( n_neighbors, 0 );
-		neighbor_species  = std::vector<int>( n_neighbors, 0 );
+		m_structure_indices = std::vector<int>( m_n_neighbors, 0 );
+		m_neighbor_species  = std::vector<int>( m_n_neighbors, 0 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
-		for (int i = 0; i < noa; i++) {
-			const int n_neighbors = neighbor_count[ i ];
-			const int rel_index = cumulative_neighbor_count[ i ];
-			const int all_index = i * noa;
+		for (int i = 0; i < m_noa; i++) {
+			const int n_neighbors = m_neighbor_count[ i ];
+			const int rel_index = m_cumulative_neighbor_count[ i ];
+			const int all_index = i * m_noa;
 			for (int j = 0; j < n_neighbors; j++) {
 				const int current_index = all_indices[ all_index + j ];
-				structure_indices[ rel_index + j ] = current_index;
-				neighbor_species[ rel_index + j ] = species[ current_index ];
+				m_structure_indices[ rel_index + j ] = current_index;
+				m_neighbor_species[ rel_index + j ] = m_species[ current_index ];
 				for (int k = 0; k < 4; k++)
-					relative_positions( rel_index + j, k ) = all_positions( all_index + j, k );
+					m_relative_positions( rel_index + j, k ) = all_positions( all_index + j, k );
 			}
 		}
 
@@ -355,17 +355,17 @@ inline int PeriodicImage1D( double val, double mi, double ma ) {
 */
 
 
-std::vector<CPKVector3> Structure::wrap_positions() const {
+std::vector<CPKVector3> CXF_Structure::wrap_positions() const {
 
-	std::vector<CPKVector3> wrapped_positions( noa );
+	std::vector<CPKVector3> wrapped_positions( m_noa );
 
 	if (m_bPeriodic) {
 
 		int n;
 
-		for (int z=0;z<noa;z++) {
+		for (int z=0;z<m_noa;z++) {
 
-			CPKVector3 coord = cell_inverse * positions[ z ];
+			CPKVector3 coord = m_cell_inverse * m_positions[ z ];
 
 			n = PeriodicImage1D( coord[ 0 ], 0, 1.0 );
 			if (n != 0)
@@ -379,22 +379,22 @@ std::vector<CPKVector3> Structure::wrap_positions() const {
 			if (n != 0)
 				coord[ 2 ] -= n;
 
-			wrapped_positions[ z ] = cell * coord;
+			wrapped_positions[ z ] = m_cell * coord;
 		}
 
 	} else // Non-periodic: Just copy positions
-		wrapped_positions = positions;
+		wrapped_positions = m_positions;
 
 	return wrapped_positions;
 }
 
 
 
-double Structure::get_single_sweep_cutoff() const {
+double CXF_Structure::get_single_sweep_cutoff() const {
 
-	const CPKVector3 vec1 = CPKVector3( cell( 0, 0 ), cell( 0, 1 ), cell( 0, 2 ) );
-	const CPKVector3 vec2 = CPKVector3( cell( 1, 0 ), cell( 1, 1 ), cell( 1, 2 ) );
-	const CPKVector3 vec3 = CPKVector3( cell( 2, 0 ), cell( 2, 1 ), cell( 2, 2 ) );
+	const CPKVector3 vec1 = CPKVector3( m_cell( 0, 0 ), m_cell( 0, 1 ), m_cell( 0, 2 ) );
+	const CPKVector3 vec2 = CPKVector3( m_cell( 1, 0 ), m_cell( 1, 1 ), m_cell( 1, 2 ) );
+	const CPKVector3 vec3 = CPKVector3( m_cell( 2, 0 ), m_cell( 2, 1 ), m_cell( 2, 2 ) );
 
 	double max_candidates[ 6 ];
 

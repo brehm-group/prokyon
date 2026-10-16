@@ -22,7 +22,7 @@
 ######    from J. Vandermause and B. Kozinsky, see                ######
 ######                                                            ######
 ######      https://mir-group.github.io/flare/                    ######
-######      Nat. Commun. 2022, 13.1, 5183                         ######
+######      Nat. Commun. 2022, 13(1), 5183.                       ######
 ######                                                            ######
 ######################################################################*/
 
@@ -49,33 +49,40 @@
 
 
 
-class FourBody : public Descriptor {
+class CXF_FourBody : public CXF_Descriptor {
 public:
 
-	double cutoff;
-	int n_species;
+	explicit CXF_FourBody( CPKInstance & inst );
 
-	std::function<void( std::vector<double> &, double, double, std::vector<double> )> cutoff_function;
-	std::string cutoff_name;
-	std::vector<double> cutoff_hyps;
+	CXF_FourBody( CPKInstance & inst, double cutoff, int n_species, const std::string & cutoff_name,
+		const std::vector<double> & cutoff_hyps );
 
-	FourBody( CPKInstance & inst );
+	CXF_DescriptorValues compute_struc( CXF_Structure & structure ) override;
 
-	FourBody( CPKInstance & inst, double cutoff, int n_species, const std::string & cutoff_name, const std::vector<double> & cutoff_hyps );
-
-	DescriptorValues compute_struc( Structure & structure );
-
-	double max_cutoff() const { return cutoff; }
+	double max_cutoff() const override {
+		return m_cutoff;
+	}
 
 #ifdef PK_XFLARE_LOWMEM
 	CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const DescriptorValues & desc, const int species
-	);
+		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+	) override;
 
 	CPKMatrixD compute_force_dervs(
-		const DescriptorValues & desc, const int species
-	);
+		const CXF_DescriptorValues & desc, const int species
+	) override;
 #endif
+
+
+	/******************************************************/
+
+
+	double m_cutoff;
+	int m_n_species;
+
+	std::function<void( std::vector<double> &, double, double, std::vector<double> )> m_cutoff_function;
+	std::string m_cutoff_name;
+	std::vector<double> m_cutoff_hyps;
 };
 
 

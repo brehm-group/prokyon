@@ -22,7 +22,7 @@
 ######    from J. Vandermause and B. Kozinsky, see                ######
 ######                                                            ######
 ######      https://mir-group.github.io/flare/                    ######
-######      Nat. Commun. 2022, 13.1, 5183                         ######
+######      Nat. Commun. 2022, 13(1), 5183.                       ######
 ######                                                            ######
 ######################################################################*/
 
@@ -48,13 +48,13 @@
 
 
 
-class Structure {
+class CXF_Structure {
 public:
 
 	/**
 	Default structure constructor.
 	*/
-	Structure( CPKInstance & inst );
+	explicit CXF_Structure( CPKInstance & inst );
 
 	/**
 	Basic structure constructor. Holds the cell, species, and positions of a
@@ -67,13 +67,16 @@ public:
 	species in the system.
 	@param positions Nx3 array of atomic coordinates.
 	*/
-	Structure( CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions );
+	CXF_Structure( CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species,
+		const std::vector<CPKVector3> & positions );
 
-	Structure( CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
+	CXF_Structure( CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species,
+		const std::vector<CPKVector3> & positions, double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators );
 
-	Structure( CPKInstance & inst, const std::vector<int> & species, const std::vector<CPKVector3> & positions );
+	CXF_Structure( CPKInstance & inst, const std::vector<int> & species, const std::vector<CPKVector3> & positions );
 
-	Structure( CPKInstance & inst, const std::vector<int> & species, const std::vector<CPKVector3> & positions, double cutoff, std::vector<Descriptor*> descriptor_calculators );
+	CXF_Structure( CPKInstance & inst, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
+		double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators );
 
 
 	std::vector<CPKVector3> wrap_positions() const;
@@ -97,66 +100,66 @@ public:
 	///@{
 	/** Neighbor count for each atom.
 	*/
-	std::vector<int> neighbor_count;
+	std::vector<int> m_neighbor_count;
 
 	/** Cumulative neighbor count. The vector has length N+1, where N is the
 	*  number of atoms in the structure, with first entry 0.
 	*/
-	std::vector<int> cumulative_neighbor_count;
+	std::vector<int> m_cumulative_neighbor_count;
 
 	/** Species of each neighbor. The vector has length equal to the total
 	* number of neighbors in the structure.
 	*/
-	std::vector<int> neighbor_species;
+	std::vector<int> m_neighbor_species;
 
 	/** ID of each neighbor, where the ID is determined by the initial order
 	* of atoms used when the structure was constructed.
 	*/
-	std::vector<int> structure_indices;
+	std::vector<int> m_structure_indices;
 	///@}
 
 	/** @name The periodic box
 	*/
 	///@{
-	CPKMatrix3 cell, cell_inverse;
+	CPKMatrix3 m_cell, m_cell_inverse;
 	///@}
 
 	/** @name Atom coordinates */
 	///@{
-	std::vector<CPKVector3> positions, wrapped_positions;
-	CPKMatrixD relative_positions;
+	std::vector<CPKVector3> m_positions, m_wrapped_positions;
+	CPKMatrixD m_relative_positions;
 	///@}
 
-	double cutoff, single_sweep_cutoff, volume;
-	int sweep, n_neighbors;
+	double m_cutoff, m_single_sweep_cutoff, m_volume;
+	int m_sweep, m_n_neighbors;
 
 	bool m_bPeriodic;
 
 	/**
 	* Species of each atom.
 	*/
-	std::vector<int> species;
+	std::vector<int> m_species;
 
 	/**
 	* Number of atoms in the structure.
 	*/
-	int noa;
+	int m_noa;
 
 	/** @name Descriptors */
 	///@{
-	std::vector<Descriptor*> descriptor_calculators;
-	std::vector<DescriptorValues> descriptors;
+	std::vector<CXF_Descriptor*> m_descriptor_calculators;
+	std::vector<CXF_DescriptorValues> m_descriptors;
 	///@}
 
 	/** @name Structure labels */
 	///@{
-	CPKVectorD energy, forces, stresses;
+	CPKVectorD m_energy, m_forces, m_stresses;
 	///@}
 
 	/** @name Mean and variance predictions */
 	///@{
-	CPKVectorD mean_efs, variance_efs;
-	std::vector<CPKVectorD> /*mean_contributions,*/ local_uncertainties;
+	CPKVectorD m_mean_efs, m_variance_efs;
+	std::vector<CPKVectorD> /*mean_contributions,*/ m_local_uncertainties;
 	///@}
 
 	#ifdef PK_STORE_CLUSTERS

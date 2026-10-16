@@ -22,7 +22,7 @@
 ######    from J. Vandermause and B. Kozinsky, see                ######
 ######                                                            ######
 ######      https://mir-group.github.io/flare/                    ######
-######      Nat. Commun. 2022, 13.1, 5183                         ######
+######      Nat. Commun. 2022, 13(1), 5183.                       ######
 ######                                                            ######
 ######################################################################*/
 
@@ -46,43 +46,48 @@
 
 
 
-class DescriptorValues;
-class ClusterDescriptor;
+class CXF_DescriptorValues;
+class CXF_ClusterDescriptor;
 
 
 
-class SquaredExponential : public Kernel {
+class CXF_SquaredExponential : public CXF_Kernel {
 public:
 
-	SquaredExponential( CPKInstance & inst );
+	explicit CXF_SquaredExponential( CPKInstance & inst );
 
-	SquaredExponential( CPKInstance & inst, double sigma, double ls );
+	CXF_SquaredExponential( CPKInstance & inst, double sigma, double ls );
 
-	CPKMatrixD envs_envs( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps );
+	CPKMatrixD envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
+		const std::vector<double> & hyps ) override;
 
-	std::vector<CPKMatrixD> envs_envs_grad( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps );
+	std::vector<CPKMatrixD> envs_envs_grad( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
+		const std::vector<double> & hyps ) override;
 
-	CPKMatrixD envs_struc( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps );
+	CPKMatrixD envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
+		const std::vector<double> & hyps ) override;
 
-	std::vector<CPKMatrixD> envs_struc_grad( const ClusterDescriptor & envs, const DescriptorValues & struc, const std::vector<double> & hyps );
+	std::vector<CPKMatrixD> envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
+		const std::vector<double> & hyps ) override;
 
-	CPKVectorD self_kernel_struc( const DescriptorValues & struc, const std::vector<double> & hyps );
+	CPKVectorD self_kernel_struc( const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) override;
 
-	CPKMatrixD struc_struc( const DescriptorValues & struc1, const DescriptorValues & struc2, const std::vector<double> & hyps );
+	CPKMatrixD struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
+		const std::vector<double> & hyps ) override;
 
-	void set_hyperparameters( std::vector<double> hyps );
+	void set_hyperparameters( std::vector<double> hyps ) override;
 
-	CPKMatrixD compute_mapping_coefficients( const SparseGP &gp_model, int kernel_index );
+	CPKMatrixD compute_mapping_coefficients( const CXF_SparseGP &gp_model, int kernel_index ) override;
 
-	CPKMatrixD compute_varmap_coefficients( const SparseGP &gp_model, int kernel_index );
+	CPKMatrixD compute_varmap_coefficients( const CXF_SparseGP &gp_model, int kernel_index ) override;
 
-	void write_info( std::ofstream  &coeff_file );
+	void write_info( std::ofstream & coeff_file ) override;
 
 
 	/**************************************************/
 
 
-	double sigma, ls;
+	double m_sigma, m_ls;
 };
 
 

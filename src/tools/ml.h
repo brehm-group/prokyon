@@ -40,10 +40,10 @@
 
 
 
-class SparseGP;
-class Kernel;
-class Structure;
-class Descriptor;
+class CXF_SparseGP;
+class CXF_Kernel;
+class CXF_Structure;
+class CXF_Descriptor;
 
 class CSnapshot;
 class CSystem;
@@ -111,7 +111,7 @@ public:
 	CPKInstance & m_IN;
 
 	CSystem *m_pSystem;
-	/* Structure* */ void *m_pStructure;
+	/* CXF_Structure* */ void *m_pStructure;
 
 	std::vector<CPKVector3> m_vaPositions;
 	std::vector<CPKVector3> m_vaDFTForces;
@@ -300,13 +300,13 @@ public:
 
 	CPKInstance & m_IN;
 
-	SparseGP *m_pSGPModel;
+	CXF_SparseGP *m_pSGPModel;
 	CSystem *m_pSystem;
 
 	double m_fMaxCutoff;
 
-	std::vector<Descriptor*> m_oaDescriptors;
-	std::vector<Kernel*> m_oaKernels;
+	std::vector<CXF_Descriptor*> m_oaDescriptors;
+	std::vector<CXF_Kernel*> m_oaKernels;
 
 	std::vector<CSnapshot*> m_oaTrainingStructures;
 
