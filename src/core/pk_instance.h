@@ -49,6 +49,7 @@ class CPKInstance;
 class CPKModel;
 class CPKSystem;
 class CPKSnapshot;
+class CPKDatabase;
 
 
 
@@ -59,6 +60,10 @@ extern int gpk_iPKInitialized; // 0 = no, 1 = early, 2 = initialized
 
 
 
+
+// This is just a trick to have a data type for the instance ID:
+// The instance ID is just an integer. This type also, but it will
+// not implicitly cast from / to integer.
 class CPKInsID {
 public:
 
@@ -98,7 +103,8 @@ public:
 			m_iInstanceID(-1), m_bInitialized(false), m_iHostSoftware(PK_HOST_UNKNOWN), m_bUseConsoleColor(true),
 			m_iPrintLevel(PK_PL_HIGH), m_fLogFile(NULL), m_fStreamOut(stdout), m_pFuncOut(NULL), m_bOutStreamIsTTY(true),
 			m_bNoConsoleColor(false), m_fStreamError(stderr), m_pFuncError(NULL), m_bErrorStreamIsTTY(true), m_bNoConsoleErrorColor(false),
-			m_iDoRestart(0), m_iMaxThreadCount(0), m_pModel(NULL), m_pSystem(NULL), m_pCurrentSnapshot(NULL), m_iSnapshotCounter(0) {
+			m_iDoRestart(0), m_iMaxThreadCount(0), m_pModel(NULL), m_pSystem(NULL), m_pCurrentSnapshot(NULL), m_iSnapshotCounter(0),
+			m_pDatabase(NULL) {
 	}
 
 
@@ -364,6 +370,8 @@ private:
 	CPKSnapshot *m_pCurrentSnapshot;
 
 	int m_iSnapshotCounter;
+
+	CPKDatabase *m_pDatabase;
 
 };
 

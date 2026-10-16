@@ -38,7 +38,7 @@
 
 
 class CPKSystem;
-
+class CPKDatabaseSection;
 
 
 
@@ -100,8 +100,13 @@ public:
 
 
 
+
 class CPKModel {
 public:
+
+	friend class CPKInstance;
+
+
 
 	CPKModel( CPKInstance & inst, CPKSystem & sys );
 
@@ -239,6 +244,16 @@ protected:
 	bool m_bModelInitialized;
 
 	CPKSnapshot *m_pCurrentSnapshot;
+
+	const CPKDatabaseSection *m_pDBModelSection;
+
+
+private:
+	// Dummy to block use of copy constructor
+	CPKModel( const CPKModel & m ) = delete;
+
+	// Dummy to block use of assignment operator
+	CPKModel & operator = ( const CPKModel & v ) = delete;
 };
 
 

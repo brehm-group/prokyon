@@ -57,6 +57,7 @@ const char *GetSourceVersion_old_pktool() {
 #include "../xflare/kernels/normalized_dot_product.h"
 #include "../core/pk_misc.h"
 #include "../core/pk_timing.h"
+#include "../core/pk_database.h"
 
 #include <iostream>
 #include <string>
@@ -277,6 +278,26 @@ int main( int argc, char *argv[] ) {
 	m_IN.SetHostSoftware( PK_HOST_STANDALONE );
 
 	m_IN.InitializeInstance( true, argv[ 0 ] );
+
+
+	///////////////////////////////////////////////////////////////////////
+
+	#if 0
+
+		CPKDatabase db;
+
+		db.ReadFile( "input.inp", 0 );
+
+		db.PrintTree();
+
+		m_IN.DestroyInstance();
+
+		return 0;
+
+	#endif
+
+	///////////////////////////////////////////////////////////////////////
+
 
 	PK_TIMER_START_1( ALL );
 

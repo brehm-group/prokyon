@@ -73,6 +73,14 @@
 
 	#define UNUSED(a) (void)a
 
+#elif defined(PK_COMPILATION_UNIT_CG)
+
+	#ifdef __GNUC__
+		#pragma GCC diagnostic ignored "-Wunused-function"
+	#endif
+
+	#define UNUSED(a) (void)a
+
 #else
 
 	#error "Unknown compilation unit."

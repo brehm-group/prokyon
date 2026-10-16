@@ -52,6 +52,7 @@ const char *GetSourceVersion_pk_instance() {
 #include "pk_memlog.h"
 #include "pk_linalg.h"
 #include "pk_misc.h"
+#include "pk_database.h"
 
 
 
@@ -163,6 +164,30 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 	}
 
 
+	m_pDatabase = new CPKDatabase();
+
+	if (m_sInputFileName.length() != 0) {
+
+		if (!FileExists( m_sInputFileName.c_str() )) {
+			pkiprintf_err( PK_COL_PINK, "Warning: Input file \"%s\" does not exist.\n\n",
+				m_sInputFileName.c_str() );
+			goto _noinp;
+		}
+
+		pkiprintf( "Reading input file \"%s\" ...\n", m_sInputFileName.c_str() );
+
+		if (!m_pDatabase->ReadFile( m_sInputFileName.c_str(), 0 )) {
+			pkiprintf_err( "Error: Could not read input file.\n\n" );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pkiprintf( "Success.\n\n" );
+
+		m_pDatabase->PrintTree();
+	}
+
+_noinp:
+
 	m_pSystem = new CPKSystem( *this );
 
 	m_bInitialized = true;
@@ -186,6 +211,11 @@ void CPKInstance::DestroyInstance() {
 		m_pSystem = NULL;
 	}
 
+	if (m_pDatabase != NULL) {
+		delete m_pDatabase;
+		m_pDatabase = NULL;
+	}
+
 	m_bInitialized = false;
 }
 
@@ -196,20 +226,18 @@ int CPKInstance::SetHostSoftware( int id ) {
 
 	m_iHostSoftware = id;
 
-	if (m_iHostSoftware == PK_HOST_CP2K) {
+	if (m_iHostSoftware == PK_HOST_STANDALONE) {
 
-		// Unit conversion is performed on the host side...
+		//...
 
-/*
-		// CP2k Forces: Hartree Bohr^-1  -->  kJ mol^-1 Angstrom^-1
-		m_fHostForceFactor = 1.0 / (ENER_HARTREE2KJMOL / (LEN_AU2PM / 100.0));
+	} else if (m_iHostSoftware == PK_HOST_CP2K) {
 
-		// CP2k Energies: Hartree  -->  kJ mol^-1
-		m_fHostForceFactor = 1.0 / ENER_HARTREE2KJMOL;
+		//...
 
-		// CP2k Positions: Bohr --> Angstrom
-		m_fHostPositionFactor = 1.0 / (LEN_AU2PM / 100.0);
-*/
+	} else {
+
+		pkiprintf_err( "\nCPKInstance::SetHostSoftware(): Error: Unknown host ID %d.\n\n", id );
+		return PK_ERR_INVALID_PARAMETER;
 	}
 
 	return PK_SUCCESS;
@@ -221,6 +249,7 @@ int CPKInstance::SetHostSoftware( int id ) {
 int CPKInstance::SelectModel( const char *s ) {
 
 	if (m_pSystem == NULL) {
+		pkiprintf_err( "\nCPKInstance::SelectModel(): Error: Instance is not yet initialized.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -229,9 +258,20 @@ int CPKInstance::SelectModel( const char *s ) {
 		return PK_ERR_INVALID_CALL;
 	}
 
-	if (strcmp_nocase( s, "xflare" ) == 0) {
+	if (strcmp_nocase( s, "xFlare" ) == 0) {
 
 		m_pModel = new CPKModel_XFlare( *this, *m_pSystem );
+
+		int ti = m_pDatabase->m_pRootNode->GetSectionCount( s );
+
+		if (ti > 1) {
+			pkiprintf_err( "\nCPKInstance::SelectModel(): Error: The input file contains more than one \"%s\" section.\n\n",
+				s );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (ti == 1)
+			m_pModel->m_pDBModelSection = m_pDatabase->m_pRootNode->GetFirstSection( s );
 
 	} else {
 
