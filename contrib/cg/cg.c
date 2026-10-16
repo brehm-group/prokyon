@@ -15,6 +15,17 @@
  * [SWC] https://en.wikipedia.org/wiki/Wolfe_conditions
  */
 
+
+
+// This file always needs to be the first include file
+// for "contrib" compilation units (.cpp/.c)
+#define PK_COMPILATION_UNIT_CG
+#define PK_COMPILATION_LANG_C
+#include "../../src/core/pk_global.h"
+
+
+
+
 #include <stdlib.h>
 #include <string.h>
 #include <float.h>
@@ -379,6 +390,7 @@ static double sw_bracket_search( double f_0, double df_0,
 				 double a_lo, double f_lo, double df_lo,
 				 double a_hi, double f_hi, double df_hi,
 				 lin_fn *lf){
+  UNUSED(f_hi); UNUSED(df_hi);
   int i;
   double c1=C1, c2=C2;
   double a_j, f_j, df_j;
