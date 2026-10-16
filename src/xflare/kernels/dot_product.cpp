@@ -77,6 +77,7 @@ CXF_DotProduct::CXF_DotProduct( CPKInstance & inst ) : CXF_Kernel( inst ) {
 
 
 
+
 CXF_DotProduct::CXF_DotProduct( CPKInstance & inst, double sigma, double power ) : CXF_Kernel( inst ) {
 
 	this->m_sigma = sigma;
@@ -92,20 +93,29 @@ CXF_DotProduct::CXF_DotProduct( CPKInstance & inst, double sigma, double power )
 
 
 
+
 CPKMatrixD CXF_DotProduct::envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	// Set square of the signal variance.
 	double sig_sq = hyps[ 0 ] * hyps[ 0 ];
 
 	// Check types.
-	int n_types_1 = envs1.m_n_types;
-	int n_types_2 = envs2.m_n_types;
-	assert( n_types_1 == n_types_2 );
+	const int n_types_1 = envs1.m_n_types;
+	const int n_types_2 = envs2.m_n_types;
+
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_envs(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs1.m_n_descriptors;
-	int n_descriptors_2 = envs2.m_n_descriptors;
-	assert( n_descriptors_1 == n_descriptors_2 );
+	const int n_descriptors_1 = envs1.m_n_descriptors;
+	const int n_descriptors_2 = envs2.m_n_descriptors;
+
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_envs(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
 	int n_types = n_types_1;
@@ -155,7 +165,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				double norm_dot = dot_vals(i, j);
 
 				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
-					pkprintf_err( "\nCXF_DotProduct::envs_envs(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+					m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_envs(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
 						norm_dot, m_power );
 					PKABORT;
 				}
@@ -167,6 +177,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	return kern_mat;
 }
+
 
 
 
@@ -183,6 +194,7 @@ std::vector<CPKMatrixD> CXF_DotProduct::envs_envs_grad( const CXF_ClusterDescrip
 
 
 
+
 std::vector<CPKMatrixD> CXF_DotProduct::envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 	std::vector<CPKMatrixD> grad_mats;
@@ -196,20 +208,29 @@ std::vector<CPKMatrixD> CXF_DotProduct::envs_struc_grad( const CXF_ClusterDescri
 
 
 
+
 CPKMatrixD CXF_DotProduct::envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 	// Set square of the signal variance.
 	double sig_sq = hyps[0] * hyps[0];
 
 	// Check types.
-	int n_types_1 = envs.m_n_types;
-	int n_types_2 = struc.m_n_types;
-	assert(n_types_1 == n_types_2);
+	const int n_types_1 = envs.m_n_types;
+	const int n_types_2 = struc.m_n_types;
+
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_struc(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs.m_n_descriptors;
-	int n_descriptors_2 = struc.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = envs.m_n_descriptors;
+	const int n_descriptors_2 = struc.m_n_descriptors;
+
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_struc(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 	int n_types = envs.m_n_types;
@@ -267,7 +288,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				double norm_dot = dot_vals(i, j); // / norm_ij;
 
 				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
-					pkprintf_err( "\nCXF_DotProduct::envs_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+					m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
 						norm_dot, m_power );
 					PKABORT;
 				}
@@ -318,6 +339,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 CPKMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2, const std::vector<double> & hyps ) {
 
 	//throw std::logic_error("struc_struc kernel for DotProduct is not implemented");
@@ -325,20 +347,28 @@ CPKMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, con
 	// Set square of the signal variance.
 	double sig_sq = hyps[0] * hyps[0];
 
-	int n_elements_1 = 1 + 3 * struc1.m_n_atoms + 6;
-	int n_elements_2 = 1 + 3 * struc2.m_n_atoms + 6;
+	const int n_elements_1 = 1 + 3 * struc1.m_n_atoms + 6;
+	const int n_elements_2 = 1 + 3 * struc2.m_n_atoms + 6;
 	CPKMatrixD kernel_matrix = CPKMatrixD::Zero( m_IN, n_elements_1, n_elements_2 );
 
 	// Check types.
-	int n_types_1 = struc1.m_n_types;
-	int n_types_2 = struc2.m_n_types;
+	const int n_types_1 = struc1.m_n_types;
+	const int n_types_2 = struc2.m_n_types;
 	//bool type_check = (n_types_1 == n_types_2);
-	assert(n_types_1 == n_types_2);
+
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_DotProduct::struc_struc(): Error: n_types_1 != n_types_2).\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = struc1.m_n_descriptors;
-	int n_descriptors_2 = struc2.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = struc1.m_n_descriptors;
+	const int n_descriptors_2 = struc2.m_n_descriptors;
+
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_DotProduct::struc_struc(): Error: n_descriptors_1 != n_descriptors_2).\n\n" );
+		PKABORT;
+	}
 
 	#ifdef PK_XFLARE_STRESS
 		double vol_inv_1 = 1.0 / struc1.m_volume;
@@ -415,7 +445,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				double norm_dot = dot_vals(i, j); // / norm_ij;
 
 				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
-					pkprintf_err( "\nCXF_DotProduct::struc_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+					m_IN.pkiprintf_err( "\nCXF_DotProduct::struc_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
 						norm_dot, m_power );
 					PKABORT;
 				}
@@ -427,7 +457,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				double c1_prefactor = (m_power - 1) * m_power;
 
 				if ((c1_prefactor != 0.0) && (m_power < 2) && (std::fabs( norm_dot ) < empty_thresh * norm_i * norm_j)) {
-					pkprintf_err( "\nCXF_DotProduct::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
+					m_IN.pkiprintf_err( "\nCXF_DotProduct::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 					PKABORT;
 				}
 
@@ -605,6 +635,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 CPKVectorD CXF_DotProduct::self_kernel_struc( const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 	double sig_sq = hyps[0] * hyps[0];
@@ -685,7 +716,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				double norm_dot = dot_vals(i, j); // / norm_ij;
 
 				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
-					pkprintf_err( "\nCXF_DotProduct::self_kernel_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+					m_IN.pkiprintf_err( "\nCXF_DotProduct::self_kernel_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
 						norm_dot, m_power );
 					PKABORT;
 				}
@@ -693,7 +724,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				double c1_prefactor = (m_power - 1) * m_power;
 
 				if ((c1_prefactor != 0.0) && (m_power < 2) && (std::fabs( norm_dot ) < empty_thresh * norm_i * norm_j)) {
-					pkprintf_err( "\nCXF_DotProduct::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
+					m_IN.pkiprintf_err( "\nCXF_DotProduct::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 					PKABORT;
 				}
 
@@ -778,6 +809,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 std::vector<CPKMatrixD> CXF_DotProduct::Kuu_grad( const CXF_ClusterDescriptor & envs, const CPKMatrixD & Kuu, const std::vector<double> & new_hyps ) {
 
 	UNUSED(envs);
@@ -796,6 +828,7 @@ std::vector<CPKMatrixD> CXF_DotProduct::Kuu_grad( const CXF_ClusterDescriptor & 
 
 	return kernel_gradients;
 }
+
 
 
 
@@ -820,12 +853,14 @@ std::vector<CPKMatrixD> CXF_DotProduct::Kuf_grad( const CXF_ClusterDescriptor & 
 
 
 
+
 void CXF_DotProduct::set_hyperparameters( std::vector<double> new_hyps ) {
 
 	m_sigma = new_hyps[0];
 	m_sig2 = m_sigma * m_sigma;
 	m_kernel_hyperparameters = new_hyps;
 }
+
 
 
 
@@ -840,12 +875,13 @@ CPKMatrixD CXF_DotProduct::compute_mapping_coefficients( const CXF_SparseGP & gp
 	} else if (m_power == 2) {
 		mapping_coeffs = compute_map_coeff_pow2(gp_model, kernel_index);
 	} else { 
-		pkprintf_err( "\nCXF_DotProduct::compute_mapping_coefficients(): Error: Mapping coefficients of the dot product kernel are implemented for power 1 or 2 only.\n\n" );
+		m_IN.pkiprintf_err( "\nCXF_DotProduct::compute_mapping_coefficients(): Error: Mapping coefficients of the dot product kernel are implemented for power 1 or 2 only.\n\n" );
 		PKABORT;
 	}
 
 	return mapping_coeffs;
 }
+
 
 
 
@@ -894,6 +930,7 @@ CPKMatrixD CXF_DotProduct::compute_map_coeff_pow1( const CXF_SparseGP & gp_model
 
 	return mapping_coeffs;
 }
+
 
 
 
@@ -960,13 +997,14 @@ CPKMatrixD CXF_DotProduct::compute_map_coeff_pow2( const CXF_SparseGP & gp_model
 
 
 
+
 CPKMatrixD CXF_DotProduct::compute_varmap_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) {
 
 	// Assumes there is at least one sparse environment stored in the sparse GP.
 
 	CPKMatrixD mapping_coeffs( m_IN );
 	if (m_power != 1) {
-		pkprintf_err( "\nCXF_DotProduct::compute_varmap_coefficients(): Error: Mapping coefficients of the normalized dot product kernel are implemented for power 1 only.\n\n" );
+		m_IN.pkiprintf_err( "\nCXF_DotProduct::compute_varmap_coefficients(): Error: Mapping coefficients of the normalized dot product kernel are implemented for power 1 only.\n\n" );
 		PKABORT;
 	}
 
@@ -1019,11 +1057,13 @@ CPKMatrixD CXF_DotProduct::compute_varmap_coefficients( const CXF_SparseGP & gp_
 
 
 
+
 void CXF_DotProduct::write_info( std::ofstream & coeff_file ) {
 
 	coeff_file << std::fixed << std::setprecision(0);
 	coeff_file << m_power << " DotProduct\n";
 }
+
 
 
 

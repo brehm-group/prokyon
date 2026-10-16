@@ -126,6 +126,120 @@ bool FileExists( const char *s ) {
 
 
 
+void FreeFileName( const char *s ) {
+
+	char tbuf[256], buf[256];
+	const char *p, *q;
+	int z;
+
+	if (FileExists( s )) {
+
+		p = strrchr( s, '\\' );
+
+		if (p == NULL)
+			p = strrchr( s, '/' );
+
+		if (p != NULL) {
+			p++;
+			memcpy(tbuf,s,p-s);
+			tbuf[p-s] = 0;
+		}
+
+		q = strrchr( s, '.' );
+		z = 1;
+
+		while (true) {
+
+			if (p != NULL)
+				sprintf( buf, "%s#%d#%s", tbuf, z, p );
+			else
+				sprintf( buf, "#%d#%s", z, s );
+
+			if (!FileExists( buf )) {
+
+				if (strlen( buf ) > 20) {
+					if (q != NULL)
+						pkprintf( PK_COL_GREY, "[Renaming existing File %s to #%d#[...]%s ...", s, z, q );
+					else
+						pkprintf( PK_COL_GREY, "[Renaming existing File %s to #%d#[...] ...", s, z );
+				} else
+					pkprintf( PK_COL_GREY, "[Renaming existing File %s to %s ...", s, buf );
+
+				if (rename( s, buf ) != 0) {
+					pkprintf_err("Error.]\n");
+					pkprintf_err("Could not rename file \"%s\".\n",s);
+					pkprintf_err("Make sure you have writing permission and the file is not opened by any external program.\n\n");
+					pkprintf_err("Aborting Program Execution.\n");
+					PKABORT;
+				}
+
+				if (FileExists( s )) {
+					pkprintf_err( "Error.]\n");
+					pkprintf_err( "File \"%s\" still existed after attempt to rename.\n",s);
+					pkprintf_err( "Make sure you have writing permission and the file is not opened by any external program.\n\n");
+					pkprintf_err( "Aborting Program Execution.\n");
+					PKABORT;
+				}
+
+				pkprintf( PK_COL_GREY, "OK.]\n" );
+				return;
+			}
+			z++;
+			if (z > 10000) {
+				pkprintf_err( "Error.]\n" );
+				pkprintf_err( "File %s has more than 10000 backups.\nHint: rm \\#*  ;-)\n\nAborting Program Execution.\n",s);
+				PKABORT;
+			}
+		}
+	}
+}
+
+
+
+
+FILE* OpenFileWrite( const char *buf, bool text, std::string *out ) {
+
+	FILE *a;
+	char tmpbuf[256];
+
+	if (strlen( buf ) > 220) {
+		memcpy( tmpbuf, buf, 100 );
+		tmpbuf[ 100 ] = 0;
+		strcat( tmpbuf, "..." );
+		memcpy( &tmpbuf[ 103 ], &buf[ strlen(buf)-100 ], 100 );
+		tmpbuf[ 203 ] = 0;
+		pkprintf( "[" );
+		pkprintf( PK_COL_RED, "Warning:" );
+		pkprintf( " File name too long (%lu), shortening to \"%s\"]\n",
+			(unsigned long)strlen(buf), tmpbuf );
+	} else
+		strcpy(tmpbuf,buf);
+
+	FreeFileName( tmpbuf );
+
+	if (text)
+		a = fopen( tmpbuf, "wt" );
+	else
+		a = fopen( tmpbuf, "wb" );
+
+	if (a == NULL) {
+		pkprintf_err( "Could not open file \"%s\" for writing.\nBe sure to have writing permission for this directory.\n\nAborting execution.\n",
+			tmpbuf );
+		PKABORT;
+	}
+
+	if (out != NULL)
+		*out = (const char*)tmpbuf;
+
+	return a;
+}
+
+
+
+
+
+
+
 /*************************************************************************************
 ******    Infrastructure Output    ***************************************************
 *************************************************************************************/

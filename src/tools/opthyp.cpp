@@ -334,9 +334,9 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 
 			// Only the off-diagonal ICM coefficients, which carry the cross-species coupling, stay free.
 			int icm_counter = 0;
-			for (int i = 0; i < icm->m_no_types; i++) {
-				for (int j = i; j < icm->m_no_types; j++) {
-					if (i == j)
+			for (int ti = 0; ti < icm->m_no_types; ti++) {
+				for (int j = ti; j < icm->m_no_types; j++) {
+					if (ti == j)
 						hyp_free[ hyp_base + 1 + icm_counter ] = 0;
 					icm_counter++;
 				}

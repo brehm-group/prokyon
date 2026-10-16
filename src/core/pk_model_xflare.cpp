@@ -326,7 +326,7 @@ int CPKModel_XFlare::InitializeModel() {
 			// A custom radial basis brings its own hyperparameters, which the
 			// cutoff matrix would have to stay consistent with.
 			if (cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) {
-				pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"-cutoff_mode %s\" cannot be combined with \"-custom_cutoff\" or \"-custom_radial\".\n\n",
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"-cutoff_mode %s\" cannot be combined with \"-custom_cutoff\" or \"-custom_radial\".\n\n",
 					CutoffModeName( cutoff_mode ) );
 				return -1;
 			}
@@ -335,14 +335,14 @@ int CPKModel_XFlare::InitializeModel() {
 			CPKMatrixD desc_cutoffs;
 			std::string err;
 			if (BuildCutoffMatrix( cutoff_mode, cutoff_list, desc_cutoffs, err ) != PK_SUCCESS) {
-				pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: %s\n\n", err.c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: %s\n\n", err.c_str() );
 				return -1;
 			}
-			pkprintf( "Cutoff mode \"%s\":\n", CutoffModeName( cutoff_mode ) );
+			m_IN.pkiprintf( "Cutoff mode \"%s\":\n", CutoffModeName( cutoff_mode ) );
 			PrintCutoffMatrix( desc_cutoffs );
 			AddDescriptor_B2( desc_cutoffs, nbas_rad, nbas_ang );
 		} else if (cutoff_list.size() > 1) {
-			pkprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
 				cutoff_list.size() );
 			return -1;
 		} else*/
@@ -819,7 +819,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 			if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2) 
 				continue;
 			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) { // cluster atoms
-				//pkprintf( " %d", z2 );
+				//m_IN.pkiprintf( " %d", z2 );
 				if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
 					pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
 			}
@@ -1024,11 +1024,19 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 	str = (CXF_Structure*)snap->m_pStructure;
 
 	if (str == NULL) {
-		return -1;
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Structure == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
 	}
 
 	if (new_restart) {
-		if ((a = fopen( s, "rb" )) != NULL) {
+
+		// This function opens a new file (including error checking if not permitted),
+		// and renames existing files to "#1#filename.ext" (number increasing),
+		// so that never anything gets overwritten or deleted.
+
+		a = OpenFileWrite( s );
+
+/*		if ((a = fopen( s, "rb" )) != NULL) {
 			FILE *backup = fopen( "clusters-bkup-1.restart", "wb" );
 			char ch;
 			while ((ch = fgetc(a)) != EOF)
@@ -1038,13 +1046,16 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 		}
 		a = fopen( s, "wb" );
 		if (a == NULL) {
-			pkprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Unable to create restart file.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Unable to create restart file.\n\n" );
 			PKABORT;
-		}
+		}*/
+
 	} else {
+
 		a = fopen( s, "a+b" );
 		if (a == NULL) {
-			pkprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Unable to write to restart file.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Unable to write to restart file \"%s\".\n\n",
+				s );
 			PKABORT;
 		}
 	}
@@ -1131,7 +1142,14 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 	// start a clean one. So this does not append to a file from a previous run.
 	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
 	if (!m_bArchiveStarted) {
-		if ((a = fopen( "structures.xyz", "rb" )) != NULL) {
+
+		// This function opens a new file (including error checking if not permitted),
+		// and renames existing files to "#1#filename.ext" (number increasing),
+		// so that never anything gets overwritten or deleted.
+
+		a = OpenFileWrite( "structures.xyz" );
+
+	/*	if ((a = fopen( "structures.xyz", "rb" )) != NULL) {
 			FILE *backup = fopen( "structures-bkup-1.xyz", "wb" );
 			char ch;
 			while ((ch = fgetc(a)) != EOF)
@@ -1141,14 +1159,17 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 		}
 		a = fopen( "structures.xyz", "wb" );
 		if (a == NULL) {
-			pkprintf_err( "\nCPKModel_XFlare::WriteStructureToArchive(): Error: Unable to create structures archive file.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToArchive(): Error: Unable to create structures archive file.\n\n" );
 			PKABORT;
-		}
+		}*/
+
 		m_bArchiveStarted = true;
+
 	} else {
+
 		a = fopen( "structures.xyz", "a+b" );
 		if (a == NULL) {
-			pkprintf_err( "\nCPKModel_XFlare::WriteStructureToArchive(): Error: Unable to write to structures archive file.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToArchive(): Error: Unable to write to structures archive file.\n\n" );
 			PKABORT;
 		}
 	}
@@ -1203,7 +1224,13 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, co
 	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
 	if (new_restart || !m_bRestartStarted) {
 
-		if ((a = fopen( "prokyon.restart", "rb" )) != NULL) {
+		// This function opens a new file (including error checking if not permitted),
+		// and renames existing files to "#1#filename.ext" (number increasing),
+		// so that never anything gets overwritten or deleted.
+
+		a = OpenFileWrite( "prokyon.restart" );
+
+	/*	if ((a = fopen( "prokyon.restart", "rb" )) != NULL) {
 			FILE *backup = fopen( "prokyon-bkup-1.restart", "wb" );
 			char ch;
 			while ((ch = fgetc(a)) != EOF)
@@ -1213,13 +1240,15 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, co
 		}
 		a = fopen( "prokyon.restart", "wb" );
 		if (a == NULL) {
-			pkprintf_err( "\nCPKModel_XFlare::WriteStructureToRestart(): Error: Unable to create restart file.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToRestart(): Error: Unable to create restart file.\n\n" );
 			PKABORT;
-		}
+		}*/
+
 	} else {
+
 		a = fopen( "prokyon.restart", "a+b" );
 		if (a == NULL) {
-			pkprintf_err( "\nCPKModel_XFlare::WriteStructureToRestart(): Error: Unable to write to restart file.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToRestart(): Error: Unable to write to restart file.\n\n" );
 			PKABORT;
 		}
 	}
@@ -1714,11 +1743,10 @@ int CPKModel_XFlare::AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_ma
 	if (cutoff > m_fMaxCutoff)
 		m_fMaxCutoff = cutoff;
 
-	if (custom_cut.length() != 0) {
+	if (custom_cut.length() != 0)
 		cutoff_hyps = custom_cut_hyps;
-	} else {
+	else
 		custom_cut = "quadratic";
-	}
 
 	if (custom_rad.length() != 0) {
 		if (custom_rad_hyps.size() != 0)
@@ -1915,8 +1943,8 @@ void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int k
 			//		idx = m_pSGPModel->sparse_indices[ kernel ][ z2 ][ z3 ];
 			//		res[ m_pSystem->m_iaType[ idx ] ]++;
 			//	}
-			//	//pkprintf( "NC0 %d %d\n", z2, res[z2] );
-			//	//pkprintf( "NC1 %d %d\n", z2, m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z2] );
+			//	//m_IN.pkiprintf( "NC0 %d %d\n", z2, res[z2] );
+			//	//m_IN.pkiprintf( "NC1 %d %d\n", z2, m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z2] );
 			//}
 		}
 	}
@@ -2182,7 +2210,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 		// Add training data without kernel update
 		m_pImpl->m_pSGPModel->add_training_structure( *str, {-1}, 1.0, 1.0, 1.0, no_kernel_update );
 
-		//pkprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[0].size(), m_pSystem->m_iNOA );
+		//m_IN.pkiprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[0].size(), m_pSystem->m_iNOA );
 		m_IN.pkiprintf( "    %7.3f     (", PKGetTime()-t2 ); // add_struc: stop
 		for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++) {
 			if (ikernel != 0)
@@ -2258,15 +2286,15 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 			m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_prev_labels );
 			m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, n_prev_labels + n_energy + n_force );
 
-			for (int a = 0; a < (int)atom_indices.size(); a++)
+			for (int ta = 0; ta < (int)atom_indices.size(); ta++)
 				// if n_energy=0 we can not use n_energy but 1
-				m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atom_indices[ a ] * 3, 0, n_prev_labels + n_energy + a * 3 );
+				m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atom_indices[ ta ] * 3, 0, n_prev_labels + n_energy + ta * 3 );
 		}
 		//m_pSGPModel->stack_Kuf();
 	}
 	m_pImpl->m_pSGPModel->stack_Kuf();
-	//pkprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
-	//pkprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
+	//m_IN.pkiprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
+	//m_IN.pkiprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
 	m_IN.pkiprintf( "\n" );
 	m_IN.pkiprintf( "    The total number of restarted environments:\n" );
@@ -2388,11 +2416,11 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 
 		SetHyperparameters( local_hyps );
 
-		//pkprintf( "\nNew values:\n" );
+		//m_IN.pkiprintf( "\nNew values:\n" );
 		//for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
-		//	pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->hyperparameters[ z ] );
+		//	m_IN.pkiprintf( "%3d:  %f\n", z+1, m_pSGPModel->hyperparameters[ z ] );
 
-		//pkprintf( "A\n" );
+		//m_IN.pkiprintf( "A\n" );
 
 		if (snap != NULL) {
 
@@ -2406,23 +2434,23 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 				snap->m_vaPredictedForces[ z2 ][ 2 ] = ((CXF_Structure*)snap->m_pStructure)->m_mean_efs( z2*3+3 ) / m_fUnitFactor;
 			}
 
-			//pkprintf( "B\n" );
+			//m_IN.pkiprintf( "B\n" );
 
 			snap->CalcForceDeviation( mae, rmse, max );
 		}
 
-		//pkprintf( "C\n" );
+		//m_IN.pkiprintf( "C\n" );
 
 		//m_pSGPModel->compute_likelihood_stable();
 		m_pImpl->m_pSGPModel->compute_likelihood_gradient_stable( true );
 
-	/*	pkprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
+	/*	m_IN.pkiprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
 
-		pkprintf( "\n" );
+		m_IN.pkiprintf( "\n" );
 
-		pkprintf( "Gradient:\n" );
+		m_IN.pkiprintf( "Gradient:\n" );
 		for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
-			pkprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );*/
+			m_IN.pkiprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );*/
 
 		m_IN.pkiprintf( "%10.6f  %20.6f  %20.6f", fn, m_pImpl->m_pSGPModel->m_log_marginal_likelihood, m_pImpl->m_pSGPModel->m_likelihood_gradient( 0 ) );
 
@@ -2465,7 +2493,8 @@ int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
 	FILE *f;
 
 
-	f = fopen( s, "a+b" );
+	//f = fopen( s, "a+b" );
+	f = OpenFileWrite( s );
 
 	if (f == NULL) {
 		m_IN.pkiprintf_err( "\nCSnapshot::WritePDB(): Error: Could not open \"%s\" for writing.\n\n", s );

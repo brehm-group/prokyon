@@ -264,6 +264,12 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_BUILD_OLD_PKTOOL
 		tsa.push_back( "OLD_PKTOOL" );
 	#endif
+	#ifdef PK_XFLARE_LOWMEM
+		tsa.push_back( "XFLARE_LOWMEM" );
+	#endif
+	#ifdef PK_OPT_RS
+		tsa.push_back( "OPT_RS" );
+	#endif
 
 	if (tsa.size() != 0) {
 		inst.pkiprintf( PK_COL_WHITE, "  * " );
@@ -366,7 +372,7 @@ void WriteHeader( CPKInstance & inst ) {
 
 	time( &ltime );
 	today = localtime( &ltime );
-	strcpy( buf, asctime(today) );
+	strcpy( buf, asctime( today ) );
 	buf[strlen(buf)-1] = 0;
 	inst.pkiprintf( PK_COL_WHITE, "  * " );
 
@@ -527,7 +533,9 @@ void WriteHeader( CPKInstance & inst ) {
 		//	inst.pkiprintf( ", DEBUG" );
 		#endif
 
-		#ifdef __cplusplus
+		#ifdef _MSVC_LANG // Visual studio does not set __cplusplus correctly...
+			inst.pkiprintf( ", _MSVC_LANG=%s", TOSTRING(_MSVC_LANG) );
+		#elif defined(__cplusplus)
 			inst.pkiprintf( ", __cplusplus=%s", TOSTRING(__cplusplus) );
 		#endif
 

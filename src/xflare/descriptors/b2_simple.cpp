@@ -64,6 +64,7 @@ CXF_B2_Simple::CXF_B2_Simple( CPKInstance & inst ) : CXF_Descriptor( inst ), m_c
 
 
 
+
 CXF_B2_Simple::CXF_B2_Simple(
 		CPKInstance & inst,
 		const std::string & radial_basis,
@@ -89,6 +90,7 @@ CXF_B2_Simple::CXF_B2_Simple(
 	const double cutoff_val = radial_hyps[ 1 ];
 	m_cutoffs = CPKMatrixD::Constant( m_IN, n_species, n_species, cutoff_val );
 }
+
 
 
 
@@ -120,10 +122,12 @@ CXF_B2_Simple::CXF_B2_Simple(
 
 
 
+
 double CXF_B2_Simple::max_cutoff() const {
 
 	return ::max_cutoff( m_cutoffs );
 }
+
 
 
 
@@ -149,6 +153,7 @@ void CXF_B2_Simple::write_to_file( std::ofstream & coeff_file, int coeff_size ) 
 
 	coeff_file << "\n";
 }
+
 
 
 
@@ -287,6 +292,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 void compute_b2_simple(
 		CPKInstance & inst,
 		CPKMatrixD & B2_vals,
@@ -420,6 +426,7 @@ CPKMatrixD CXF_B2_Simple::compute_force_dot(
 
 	return force_dot;
 }
+
 
 
 

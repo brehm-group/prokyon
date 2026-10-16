@@ -537,6 +537,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 /*
 void compute_B3(
 		CPKMatrixD & B3_vals, CPKMatrixD & B3_force_dervs,
@@ -1199,7 +1200,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
 			if (col_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetCols()) {
-				pkprintf_err( "\nB3::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+				m_IN.pkiprintf_err( "\nB3::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
 					col_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetCols() );
 				PKABORT;
 			}

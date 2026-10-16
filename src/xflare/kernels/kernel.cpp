@@ -58,10 +58,12 @@ CXF_Kernel::CXF_Kernel( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ) {
 
 
 
+
 CXF_Kernel::CXF_Kernel( CPKInstance & inst, std::vector<double> kernel_hyperparameters ) : m_IN( inst ), m_LA( inst.m_LA ) {
 
 	this->m_kernel_hyperparameters = kernel_hyperparameters;
 }
+
 
 
 
@@ -73,6 +75,7 @@ std::vector<CPKMatrixD> CXF_Kernel::Kuu_grad( const CXF_ClusterDescriptor & envs
 
 	return Kuu_grad;
 }
+
 
 
 
@@ -140,6 +143,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	return Kuf_grad;
 }
+
 
 
 

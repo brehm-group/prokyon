@@ -347,7 +347,10 @@ void compute_b1(
 
 	PK_TIMER_START_3B( inst, XFLARE_B1_compute_b1 );
 
-	assert( lmax == 0 ); // for b1, lmax = m = 0
+	if (lmax != 0) { // for b1, lmax = m = 0
+		inst.pkiprintf_err( "\ncompute_b1(): Error: lmax != 0.\n\n" );
+		PKABORT;
+	}
 
 	#ifdef PK_OPT_RS
 		const int n_atoms = single_bond_vals.GetCols();
@@ -531,7 +534,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
 			if (col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2 >= descriptor_force_dervs.GetCols()) {
-				pkprintf_err( "\nB1::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+				m_IN.pkiprintf_err( "\nB1::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
 					col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2, descriptor_force_dervs.GetCols() );
 				PKABORT;
 			}
@@ -675,7 +678,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
 		if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
-			pkprintf_err( "\nB1::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
+			m_IN.pkiprintf_err( "\nB1::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
 				row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
 			PKABORT;
 		}
@@ -703,7 +706,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	#else // not LOWMEM_MATRIX
 
-		pkprintf_err( "\nB1::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		m_IN.pkiprintf_err( "\nB1::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
 		PKABORT;
 
 	#endif

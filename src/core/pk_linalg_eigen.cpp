@@ -47,6 +47,14 @@ const char *GetSourceVersion_pk_linalg_eigen() {
 #include "pk_memlog.h"
 #include "pk_instance.h"
 
+
+#ifdef _MSC_VER	
+
+	#pragma warning(disable:4127) // Warning "Bedingter Ausdruck ist konstant"
+
+#endif
+
+
 #include "../../contrib/Eigen/Dense"
 
 #include <algorithm>
@@ -1788,7 +1796,7 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKMatrixD_Eigen & A, const CPKVectorD_Eig
 		}
 		fclose( a );
 	#endif 
-	//pkprintf( "@ A QR %d x %d\n", A.GetRows(), A.GetCols() );
+	//m_IN.pkiprintf( "@ A QR %d x %d\n", A.GetRows(), A.GetCols() );
 	const Eigen::HouseholderQR<Eigen::MatrixXd> qr( *(Eigen::MatrixXd*)A.m_pMatrix );
 
 	if (!silent) {
@@ -1801,7 +1809,7 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKMatrixD_Eigen & A, const CPKVectorD_Eig
 		for (int z=0;z<tv.rows();z++)
 			logdet += log10( fabs( tv( z ) ) );
 		const double logdet_mean = (tv.rows() > 0) ? (logdet / tv.rows()) : 0.0;
-		//pkprintf( "@ LogDet %f\n", logdet );
+		//m_IN.pkiprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
 			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::QR_Stuff(): Warning: Diagonal of the QR input matrix is very small (mean log10( |R_ii| ) = %f, log10( |det R| ) = %f), maybe the matrix is singular.\n", logdet_mean, logdet );
 	}
@@ -1867,7 +1875,7 @@ bool CPKLinAlg_Eigen::QR_Cholesky( const CPKMatrixD_Eigen & M, const CPKVectorD_
 		for (int z=0;z<L.rows();z++)
 			logdet += log10( fabs( L( z, z ) ) );
 		const double logdet_mean = (L.rows() > 0) ? (logdet / L.rows()) : 0.0;
-		//pkprintf( "@ LogDet %f\n", logdet );
+		//m_IN.pkiprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
 			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::QR_Cholesky(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n", logdet_mean );
 	}
@@ -2080,7 +2088,7 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKMatrixD_Eigen 
 				PKABORT;
 			}
 			shift *= 100.0;
-			pkprintf( "CPKLinAlg_Eigen::SeqDiagInverseDiscard(): Cholesky failed, retrying with shift %.4g\n", shift );
+			m_IN.pkiprintf( "CPKLinAlg_Eigen::SeqDiagInverseDiscard(): Cholesky failed, retrying with shift %.4g\n", shift );
 		}
 		return llt.solve( Eigen::MatrixXd::Identity( m, m ) ); // return the full inverse W = A^-1 = L^-T L^-1
 	};

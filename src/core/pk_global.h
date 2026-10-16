@@ -69,7 +69,14 @@
 
 #elif defined(PK_COMPILATION_UNIT_L_BFGS_B_C)
 
+#elif defined(PK_COMPILATION_UNIT_LMFIT)
+
+	#define UNUSED(a) (void)a
+
 #else
+
+	#error "Unknown compilation unit."
+	#include "aborting_compilation"
 
 #endif
 

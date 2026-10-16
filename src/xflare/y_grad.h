@@ -44,6 +44,7 @@
 
 
 
+
 // Spherical harmonics.
 void get_Y(
 	CPKInstance & inst,
@@ -54,12 +55,14 @@ void get_Y(
 
 
 
+
 void get_complex_Y(
 	CPKInstance & inst,
 	CPKVectorC & Y, CPKVectorC & Yx,
 	CPKVectorC & Yy, CPKVectorC & Yz, const double x,
 	const double y, const double z, const int l
 );
+
 
 
 

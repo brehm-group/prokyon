@@ -254,7 +254,7 @@ int CPKSnapshot::CalcForceDeviation( double & mae, double & rmse, double & max )
 	for (z=0;z<m_SYS.GetAtomCount()*3;z++) {
 		tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaReferenceForces[ z/3 ][ z%3 ];
 		//if (z < 9)
-		//	pkprintf( "@ %d: %12.5f - %12.5f = %12.5f\n",
+		//	m_IN.pkiprintf( "@ %d: %12.5f - %12.5f = %12.5f\n",
 		//		z+1, m_vaMLForces[ z/3 ][ z%3 ], m_vaDFTForces[ z/3 ][ z%3 ], tf );
 		mae += fabs( tf );
 		rmse += tf * tf;

@@ -57,6 +57,7 @@ CXF_SquaredExponential::CXF_SquaredExponential( CPKInstance & inst ) : CXF_Kerne
 
 
 
+
 CXF_SquaredExponential::CXF_SquaredExponential( CPKInstance & inst, double sigma, double ls ) : CXF_Kernel( inst ) {
 
 	this->m_sigma = sigma;
@@ -65,10 +66,11 @@ CXF_SquaredExponential::CXF_SquaredExponential( CPKInstance & inst, double sigma
 
 	// Set kernel hyperparameters.
 	std::vector<double> hyps( 2 );
-	hyps[0] = sigma;
-	hyps[1] = ls;
+	hyps[ 0 ] = sigma;
+	hyps[ 1 ] = ls;
 	m_kernel_hyperparameters = hyps;
 }
+
 
 
 
@@ -76,68 +78,74 @@ CPKMatrixD CXF_SquaredExponential::envs_envs( const CXF_ClusterDescriptor & envs
 
 	PK_TIMER_START_2( XFLARE_KERNEL_SE_envs_envs );
 
-	double sig2 = hyps[ 0 ] * hyps[ 0 ];
-	double ls2 = hyps[ 1 ] * hyps[ 1 ];
+	const double sig2 = hyps[ 0 ] * hyps[ 0 ];
+	const double ls2  = hyps[ 1 ] * hyps[ 1 ];
 
 	// Check types.
-	int n_types_1 = envs1.m_n_types;
-	int n_types_2 = envs2.m_n_types;
-	assert(n_types_1 == n_types_2);
+	const int n_types_1 = envs1.m_n_types;
+	const int n_types_2 = envs2.m_n_types;
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::envs_envs(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs1.m_n_descriptors;
-	int n_descriptors_2 = envs2.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = envs1.m_n_descriptors;
+	const int n_descriptors_2 = envs2.m_n_descriptors;
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::envs_envs(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
-	int n_types = n_types_1;
+	const int n_types = n_types_1;
 
-	double empty_thresh = 1.0e-8;
+	const double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types; s++) {
 
-		if ((envs1.m_descriptors[s].GetRows() == 0) || (envs1.m_descriptors[s].GetCols() == 0) ||
-			(envs2.m_descriptors[s].GetRows() == 0) || (envs2.m_descriptors[s].GetCols() == 0))
+		if ((envs1.m_descriptors[ s ].GetRows() == 0) || (envs1.m_descriptors[ s ].GetCols() == 0) ||
+			(envs2.m_descriptors[ s ].GetRows() == 0) || (envs2.m_descriptors[ s ].GetCols() == 0))
 			continue;
 
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
-		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[s], envs2.m_descriptors[s] );
+		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s ], envs2.m_descriptors[ s ] );
 
 		// Compute kernels.
-		int n_sparse_1 = envs1.m_n_clusters_by_type[s];
-		int c_sparse_1 = envs1.m_cumulative_type_count[s];
-		int n_sparse_2 = envs2.m_n_clusters_by_type[s];
-		int c_sparse_2 = envs2.m_cumulative_type_count[s];
+		int n_sparse_1 = envs1.m_n_clusters_by_type[ s ];
+		int c_sparse_1 = envs1.m_cumulative_type_count[ s ];
+		int n_sparse_2 = envs2.m_n_clusters_by_type[ s ];
+		int c_sparse_2 = envs2.m_cumulative_type_count[ s ];
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_sparse_1; i++) {
 
-			double norm_i = envs1.m_descriptor_norms[s](i);
+			double norm_i = envs1.m_descriptor_norms[ s ]( i );
 
 			// Continue if environment i has no neighbors.
 			if (norm_i < empty_thresh)
 				continue;
 
 			double norm_i2 = norm_i * norm_i;
-			double cut_i = envs1.m_cutoff_values[s](i);
+			double cut_i = envs1.m_cutoff_values[ s ]( i );
 			int ind1 = c_sparse_1 + i;
 
 			for (int j = 0; j < n_sparse_2; j++) {
 
-				double norm_j = envs2.m_descriptor_norms[s](j);
+				double norm_j = envs2.m_descriptor_norms[ s ]( j );
 
 				// Continue if environment j has no neighbors.
 				if (norm_j < empty_thresh)
 					continue;
 
 				double norm_j2 = norm_j * norm_j;
-				double cut_j = envs2.m_cutoff_values[s](j);
+				double cut_j = envs2.m_cutoff_values[ s ]( j );
 				int ind2 = c_sparse_2 + j;
 
 				// Energy kernel.
-				double exp_arg = (norm_i2 + norm_j2 - 2 * dot_vals(i, j)) / (2 * ls2);
-				kern_mat(ind1, ind2) += sig2 * cut_i * cut_j * exp(-exp_arg);
+				double exp_arg = (norm_i2 + norm_j2 - 2.0 * dot_vals( i, j )) / (2.0 * ls2);
+				kern_mat( ind1, ind2 ) += sig2 * cut_i * cut_j * exp( -exp_arg );
 			}
 		}
 	}
@@ -149,91 +157,99 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 std::vector<CPKMatrixD> CXF_SquaredExponential::envs_envs_grad( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	// Set hyperparameters.
-	double sig_new = hyps[0];
-	double sig2_new = sig_new * sig_new;
-	double ls_new = hyps[1];
-	double ls2_new = ls_new * ls_new;
+	const double sig_new = hyps[ 0 ];
+	const double sig2_new = sig_new * sig_new;
+	const double ls_new = hyps[ 1 ];
+	const double ls2_new = ls_new * ls_new;
 
 	// Check types.
-	int n_types_1 = envs1.m_n_types;
-	int n_types_2 = envs2.m_n_types;
-	assert(n_types_1 == n_types_2);
+	const int n_types_1 = envs1.m_n_types;
+	const int n_types_2 = envs2.m_n_types;
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::envs_envs_grad(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs1.m_n_descriptors;
-	int n_descriptors_2 = envs2.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = envs1.m_n_descriptors;
+	const int n_descriptors_2 = envs2.m_n_descriptors;
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::envs_envs_grad(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
-	int n_types = n_types_1;
+	const int n_types = n_types_1;
 	CPKMatrixD sig_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
 	CPKMatrixD ls_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
 
-	double empty_thresh = 1.0e-8;
+	const double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types; s++) {
 
-		if ((envs1.m_descriptors[s].GetRows() == 0) || (envs1.m_descriptors[s].GetCols() == 0) ||
-			(envs2.m_descriptors[s].GetRows() == 0) || (envs2.m_descriptors[s].GetCols() == 0))
+		if ((envs1.m_descriptors[ s ].GetRows() == 0) || (envs1.m_descriptors[ s ].GetCols() == 0) ||
+			(envs2.m_descriptors[ s ].GetRows() == 0) || (envs2.m_descriptors[ s ].GetCols() == 0))
 			continue;
 
 		// Compute dot products.
 		//CPKMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
-		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[s], envs2.m_descriptors[s] );
+		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s ], envs2.m_descriptors[ s ] );
 
 		// Compute kernels.
-		int n_sparse_1 = envs1.m_n_clusters_by_type[s];
-		int c_sparse_1 = envs1.m_cumulative_type_count[s];
-		int n_sparse_2 = envs2.m_n_clusters_by_type[s];
-		int c_sparse_2 = envs2.m_cumulative_type_count[s];
+		const int n_sparse_1 = envs1.m_n_clusters_by_type[ s ];
+		const int c_sparse_1 = envs1.m_cumulative_type_count[ s ];
+		const int n_sparse_2 = envs2.m_n_clusters_by_type[ s ];
+		const int c_sparse_2 = envs2.m_cumulative_type_count[ s ];
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_sparse_1; i++) {
 
-			double norm_i = envs1.m_descriptor_norms[s](i);
+			const double norm_i = envs1.m_descriptor_norms[ s] ( i );
 
 			// Continue if environment i has no neighbors.
 			if (norm_i < empty_thresh)
 				continue;
 
-			double norm_i2 = norm_i * norm_i;
-			double cut_i = envs1.m_cutoff_values[s](i);
-			int ind1 = c_sparse_1 + i;
+			const double norm_i2 = norm_i * norm_i;
+			const double cut_i = envs1.m_cutoff_values[ s ]( i );
+			const int ind1 = c_sparse_1 + i;
 
 			for (int j = 0; j < n_sparse_2; j++) {
 
-				double norm_j = envs2.m_descriptor_norms[s](j);
+				const double norm_j = envs2.m_descriptor_norms[ s ]( j );
 
 				// Continue if environment j has no neighbors.
 				if (norm_j < empty_thresh)
 					continue;
 
-				double norm_j2 = norm_j * norm_j;
-				double cut_j = envs2.m_cutoff_values[s](j);
-				int ind2 = c_sparse_2 + j;
+				const double norm_j2 = norm_j * norm_j;
+				const double cut_j = envs2.m_cutoff_values[ s ]( j );
+				const int ind2 = c_sparse_2 + j;
 
 				// Energy kernel.
-				double val1 = norm_i2 + norm_j2 - 2 * dot_vals(i, j);
-				double exp_arg = val1 / (2 * ls2_new);
-				double val2 = exp(-exp_arg) * cut_i * cut_j;
-				double en_kern = sig2_new * val2;
-				kern_mat(ind1, ind2) += en_kern;
-				sig_mat(ind1, ind2) += 2 * sig_new * val2;
-				ls_mat(ind1, ind2) += 2 * en_kern * exp_arg / ls_new;
+				const double val1 = norm_i2 + norm_j2 - 2.0 * dot_vals( i, j );
+				const double exp_arg = val1 / (2.0 * ls2_new);
+				const double val2 = exp( -exp_arg ) * cut_i * cut_j;
+				const double en_kern = sig2_new * val2;
+				kern_mat( ind1, ind2 ) += en_kern;
+				sig_mat( ind1, ind2 ) += 2 * sig_new * val2;
+				ls_mat( ind1, ind2 ) += 2 * en_kern * exp_arg / ls_new;
 			}
 		}
 	}
 
 	std::vector<CPKMatrixD> kernel_gradients;
-	kernel_gradients.push_back(kern_mat);
-	kernel_gradients.push_back(sig_mat);
-	kernel_gradients.push_back(ls_mat);
+	kernel_gradients.push_back( kern_mat );
+	kernel_gradients.push_back( sig_mat );
+	kernel_gradients.push_back( ls_mat );
 
 	return kernel_gradients;
 }
+
 
 
 
@@ -241,24 +257,30 @@ CPKMatrixD CXF_SquaredExponential::envs_struc( const CXF_ClusterDescriptor & env
 
 	PK_TIMER_START_2( XFLARE_KERNEL_SE_envs_struc );
 
-	double sig2 = hyps[0] * hyps[0];
-	double ls2 = hyps[1] * hyps[1];
+	const double sig2 = hyps[0] * hyps[0];
+	const double ls2 = hyps[1] * hyps[1];
 
 	// Check types.
-	int n_types_1 = envs.m_n_types;
-	int n_types_2 = struc.m_n_types;
-	assert(n_types_1 == n_types_2);
+	const int n_types_1 = envs.m_n_types;
+	const int n_types_2 = struc.m_n_types;
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::envs_struc(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs.m_n_descriptors;
-	int n_descriptors_2 = struc.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = envs.m_n_descriptors;
+	const int n_descriptors_2 = struc.m_n_descriptors;
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::envs_struc(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 
-	int n_types = envs.m_n_types;
+	const int n_types = envs.m_n_types;
 
-	double empty_thresh = 1.0e-8;
+	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
 		double vol_inv = 1.0 / struc.m_volume;
@@ -369,31 +391,38 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 std::vector<CPKMatrixD> CXF_SquaredExponential::envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 	// Define hyperparameters.
-	double sig_new = hyps[0];
-	double sig2_new = sig_new * sig_new;
-	double ls_new = hyps[1];
-	double ls2_new = ls_new * ls_new;
+	const double sig_new = hyps[0];
+	const double sig2_new = sig_new * sig_new;
+	const double ls_new = hyps[1];
+	const double ls2_new = ls_new * ls_new;
 
 	// Check types.
-	int n_types_1 = envs.m_n_types;
-	int n_types_2 = struc.m_n_types;
-	assert(n_types_1 == n_types_2);
+	const int n_types_1 = envs.m_n_types;
+	const int n_types_2 = struc.m_n_types;
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::envs_struc_grad(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs.m_n_descriptors;
-	int n_descriptors_2 = struc.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = envs.m_n_descriptors;
+	const int n_descriptors_2 = struc.m_n_descriptors;
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::envs_struc_grad(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 	CPKMatrixD sig_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 	CPKMatrixD ls_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 
-	int n_types = envs.m_n_types;
+	const int n_types = envs.m_n_types;
 
-	double empty_thresh = 1.0e-8;
+	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
 		double vol_inv = 1.0 / struc.m_volume;
@@ -515,26 +544,33 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 CPKMatrixD CXF_SquaredExponential::struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2, const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( XFLARE_KERNEL_SE_struc_struc );
 
-	double sig2 = hyps[0] * hyps[0];
-	double ls2 = hyps[1] * hyps[1];
+	const double sig2 = hyps[0] * hyps[0];
+	const double ls2 = hyps[1] * hyps[1];
 
-	int n_elements_1 = 1 + 3 * struc1.m_n_atoms + 6;
-	int n_elements_2 = 1 + 3 * struc2.m_n_atoms + 6;
+	const int n_elements_1 = 1 + 3 * struc1.m_n_atoms + 6;
+	const int n_elements_2 = 1 + 3 * struc2.m_n_atoms + 6;
 	CPKMatrixD kernel_matrix = CPKMatrixD::Zero( m_IN, n_elements_1, n_elements_2 );
 
 	// Check types.
-	int n_types_1 = struc1.m_n_types;
-	int n_types_2 = struc2.m_n_types;
-	assert(n_types_1 == n_types_2);
+	const int n_types_1 = struc1.m_n_types;
+	const int n_types_2 = struc2.m_n_types;
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::struc_struc(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = struc1.m_n_descriptors;
-	int n_descriptors_2 = struc2.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = struc1.m_n_descriptors;
+	const int n_descriptors_2 = struc2.m_n_descriptors;
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_SquaredExponential::struc_struc(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	#ifdef PK_XFLARE_STRESS
 		double vol_inv_1 = 1.0 / struc1.m_volume;
@@ -542,7 +578,7 @@ CPKMatrixD CXF_SquaredExponential::struc_struc( const CXF_DescriptorValues & str
 		std::vector<int> stress_inds{0, 3, 5};
 	#endif
 
-	double empty_thresh = 1.0e-8;
+	const double empty_thresh = 1.0e-8;
 
 	for (int s = 0; s < n_types_1; s++) {
 
@@ -782,6 +818,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 // One entry of the force_dervs * force_dervs^T product, computed on demand from a cached
 // transpose so that the full (3 * n_neighbors)^2 matrix never has to be formed.
 static inline double force_force_entry( const double *fdT, size_t n_desc, int a, int b ) {
@@ -804,6 +841,7 @@ static inline double force_force_entry( const double *fdT, size_t n_desc, int a,
 
 	return ( d0 + d1 ) + ( d2 + d3 );
 }
+
 
 
 
@@ -989,6 +1027,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 void CXF_SquaredExponential::set_hyperparameters( std::vector<double> hyps ) {
 
 	m_sigma = hyps[0];
@@ -998,13 +1037,15 @@ void CXF_SquaredExponential::set_hyperparameters( std::vector<double> hyps ) {
 
 
 
+
 CPKMatrixD CXF_SquaredExponential::compute_mapping_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) {
 
 	UNUSED(gp_model); UNUSED(kernel_index);
 
-	pkprintf_err( "\nCXF_SquaredExponential::compute_mapping_coefficients(): Error: Mapping coefficients are not implemented for the squared exponential kernel.\n\n" );
+	m_IN.pkiprintf_err( "\nCXF_SquaredExponential::compute_mapping_coefficients(): Error: Mapping coefficients are not implemented for the squared exponential kernel.\n\n" );
 	PKABORT;
 }
+
 
 
 
@@ -1012,9 +1053,10 @@ CPKMatrixD CXF_SquaredExponential::compute_varmap_coefficients( const CXF_Sparse
 
 	UNUSED(gp_model); UNUSED(kernel_index);
 
-	pkprintf_err( "\nCXF_SquaredExponential::compute_varmap_coefficients(): Error: Mapping coefficients are not implemented for the squared exponential kernel.\n\n" );
+	m_IN.pkiprintf_err( "\nCXF_SquaredExponential::compute_varmap_coefficients(): Error: Mapping coefficients are not implemented for the squared exponential kernel.\n\n" );
 	PKABORT;
 }
+
 
 
 
@@ -1022,7 +1064,7 @@ void CXF_SquaredExponential::write_info( std::ofstream & coeff_file ) {
 
 	UNUSED(coeff_file);
 
-	pkprintf_err( "\nCXF_SquaredExponential::write_info(): Error: Not implemented.\n\n" );
+	m_IN.pkiprintf_err( "\nCXF_SquaredExponential::write_info(): Error: Not implemented.\n\n" );
 	PKABORT;
 }
 

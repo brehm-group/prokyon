@@ -100,10 +100,16 @@ CPKMatrixD CXF_NormalizedDotProduct::envs_envs( const CXF_ClusterDescriptor & en
 	const double sig_sq = hyps[ 0 ] * hyps[ 0 ];
 
 	// Check types.
-	assert( envs1.m_n_types == envs2.m_n_types );
+	if (envs1.m_n_types != envs2.m_n_types) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::envs_envs(): Error: envs1.m_n_types != envs2.m_n_types.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	assert( envs1.m_n_descriptors == envs2.m_n_descriptors );
+	if (envs1.m_n_descriptors != envs2.m_n_descriptors) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::envs_envs(): Error: envs1.m_n_descriptors != envs2.m_n_descriptors.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
 	const double empty_thresh = 1.0e-8;
@@ -206,10 +212,16 @@ CPKMatrixD CXF_NormalizedDotProduct::envs_struc(
 	const double sig_sq = hyps[ 0 ] * hyps[ 0 ];
 
 	// Check types.
-	assert( envs.m_n_types == struc.m_n_types );
+	if (envs.m_n_types != struc.m_n_types) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::envs_struc(): Error: envs.m_n_types != struc.m_n_types.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	assert( envs.m_n_descriptors == struc.m_n_descriptors );
+	if (envs.m_n_descriptors != struc.m_n_descriptors) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::envs_struc(): Error: envs.m_n_descriptors != struc.m_n_descriptors.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 
@@ -346,12 +358,18 @@ CPKMatrixD CXF_NormalizedDotProduct::struc_struc( const CXF_DescriptorValues & s
 	const int n_types_1 = struc1.m_n_types;
 	const int n_types_2 = struc2.m_n_types;
 	//bool type_check = (n_types_1 == n_types_2);
-	assert( n_types_1 == n_types_2 );
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::struc_struc(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
 	const int n_descriptors_1 = struc1.m_n_descriptors;
 	const int n_descriptors_2 = struc2.m_n_descriptors;
-	assert( n_descriptors_1 == n_descriptors_2 );
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::struc_struc(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	#ifdef PK_XFLARE_STRESS
 		const double vol_inv_1 = 1.0 / struc1.m_volume;
@@ -599,6 +617,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 #ifndef PK_XFLARE_STRESS
 
+
 // One entry of force_force, i.e. the dot product of two rows of the
 // force-derivative matrix, formed on demand from its transpose.
 static inline double force_force_entry( const double *fdT, size_t n_desc, int a, int b ) {
@@ -626,6 +645,7 @@ static inline double force_force_entry( const double *fdT, size_t n_desc, int a,
 
 	return ( d0 + d1 ) + ( d2 + d3 );
 }
+
 
 #endif
 

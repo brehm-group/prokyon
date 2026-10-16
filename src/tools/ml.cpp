@@ -314,7 +314,8 @@ void CSnapshot::WritePDB( const char *s ) {
 	FILE *f;
 
 
-	f = fopen( s, "a+b" );
+	//f = fopen( s, "a+b" );
+	f = OpenFileWrite( s );
 
 	if (f == NULL) {
 		pkprintf_err( "\nCSnapshot::WritePDB(): Error: Could not open \"%s\" for writing.\n\n", s );
@@ -1373,7 +1374,13 @@ void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_re
 	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
 	if (new_restart || !m_bRestartStarted) {
 
-		if ((a = fopen( "prokyon.restart", "rb" )) != NULL) {
+		// This function opens a new file (including error checking if not permitted),
+		// and renames existing files to "#1#filename.ext" (number increasing),
+		// so that never anything gets overwritten or deleted.
+
+		a = OpenFileWrite( "prokyon.restart" );
+
+	/*	if ((a = fopen( "prokyon.restart", "rb" )) != NULL) {
 			FILE *backup = fopen( "prokyon-bkup-1.restart", "wb" );
 			char ch;
 			while ((ch = fgetc(a)) != EOF)
@@ -1385,11 +1392,13 @@ void CMLModel::WriteStructureToRestart( const CSnapshot *snap, const bool new_re
 		if (a == NULL) {
 			pkprintf_err( "Unable to create restart file!\n" );
 			PKABORT;
-		}
+		}*/
+
 	} else {
+
 		a = fopen( "prokyon.restart", "a+b" );
 		if (a == NULL) {
-			pkprintf_err( "Unable to write to restart file!\n" );
+			m_IN.pkiprintf_err( "Unable to write to restart file!\n" );
 			PKABORT;
 		}
 	}
@@ -1449,7 +1458,14 @@ void CMLModel::WriteStructureToArchive( const CSnapshot *snap ) {
 	// start a clean one. So this does not append to a file from a previous run.
 	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
 	if (!m_bArchiveStarted) {
-		if ((a = fopen( "structures.xyz", "rb" )) != NULL) {
+
+		// This function opens a new file (including error checking if not permitted),
+		// and renames existing files to "#1#filename.ext" (number increasing),
+		// so that never anything gets overwritten or deleted.
+
+		a = OpenFileWrite( "structures.xyz" );
+
+	/*	if ((a = fopen( "structures.xyz", "rb" )) != NULL) {
 			FILE *backup = fopen( "structures-bkup-1.xyz", "wb" );
 			char ch;
 			while ((ch = fgetc(a)) != EOF)
@@ -1461,9 +1477,12 @@ void CMLModel::WriteStructureToArchive( const CSnapshot *snap ) {
 		if (a == NULL) {
 			pkprintf_err( "Unable to create structures archive file!\n" );
 			PKABORT;
-		}
+		}*/
+
 		m_bArchiveStarted = true;
+
 	} else {
+
 		a = fopen( "structures.xyz", "a+b" );
 		if (a == NULL) {
 			pkprintf_err( "Unable to write to structures archive file!\n" );
@@ -1533,7 +1552,14 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s, const bool 
 	assert( str != NULL );
 
 	if (new_restart) {
-		if ((a = fopen( s, "rb" )) != NULL) {
+
+		// This function opens a new file (including error checking if not permitted),
+		// and renames existing files to "#1#filename.ext" (number increasing),
+		// so that never anything gets overwritten or deleted.
+
+		a = OpenFileWrite( s );
+
+/*		if ((a = fopen( s, "rb" )) != NULL) {
 			FILE *backup = fopen( "clusters-bkup-1.restart", "wb" );
 			char ch;
 			while ((ch = fgetc(a)) != EOF)
@@ -1546,8 +1572,10 @@ void CMLModel::ExportClusters( const CSnapshot *snap, const char *s, const bool 
 			pkprintf_err( "Unable to create restart file!\n" );
 			fclose( a );
 			PKABORT;
-		}
+		}*/
+
 	} else {
+
 		a = fopen( s, "a+b" );
 		if (a == NULL) {
 			pkprintf_err( "Unable to write to restart file!\n" );
@@ -2542,9 +2570,9 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 			m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_prev_labels );
 			m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, n_prev_labels + n_energy + n_force );
 
-			for (int a = 0; a < (int)atom_indices.size(); a++)
+			for (int ta = 0; ta < (int)atom_indices.size(); ta++)
 				// if n_energy=0 we can not use n_energy but 1
-				m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atom_indices[ a ] * 3, 0, n_prev_labels + n_energy + a * 3 );
+				m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atom_indices[ ta ] * 3, 0, n_prev_labels + n_energy + ta * 3 );
 		}
 		//m_pSGPModel->stack_Kuf();
 	}

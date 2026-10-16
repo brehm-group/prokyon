@@ -70,12 +70,13 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 	if (m_sLogFileName.length() == 0)
 		m_sLogFileName = "prokyon.log";
 
-	m_fLogFile = fopen( m_sLogFileName.c_str(), "wb" );
+	//m_fLogFile = fopen( m_sLogFileName.c_str(), "wb" );
+	m_fLogFile = OpenFileWrite( m_sLogFileName.c_str() );
 
-	if (m_fLogFile == NULL)
+/*	if (m_fLogFile == NULL)
 		pkiprintf_err( PK_COL_PINK, "\nWarning: Could not open \"%s\" for writing; will not write log file.\n",
 			m_sLogFileName.c_str() );
-	else
+	else*/
 		pkiprintf( "\nWill write log file to \"%s\".\n", m_sLogFileName.c_str() );
 
 	m_fStreamOut = stdout;

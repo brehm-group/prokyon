@@ -1555,7 +1555,8 @@ int main( int argc, char *argv[] ) {
 
 				FILE *cor_frc;
 
-				cor_frc = fopen( "corr_force.csv", "wb" );
+				//cor_frc = fopen( "corr_force.csv", "wb" );
+				cor_frc = OpenFileWrite( "corr_force.csv" );
 
 				for (z2=0;z2<(int)validation.size();z2++) {
 
@@ -1684,7 +1685,7 @@ int main( int argc, char *argv[] ) {
 	/**************************************************************************************************************************/
 
 		int added = 0;
-		double maxloc, mae, rmse, max, t_pred, t_train, t;
+		double maxloc, mae=0.0, rmse=0.0, max=0.0, t_pred, t_train, t;
 		bool dft;
 		std::vector<int> iaenvs;
 		std::vector<double> amaxloc;
@@ -2047,8 +2048,10 @@ int main( int argc, char *argv[] ) {
 		FILE *corr;
 		FILE *corr_atom;
 
-		corr = fopen( "corr.csv", "wb" );
-		corr_atom = fopen( "corr-atom.csv", "wb" );
+		//corr = fopen( "corr.csv", "wb" );
+		corr = OpenFileWrite( "corr.csv" );
+		//corr_atom = fopen( "corr-atom.csv", "wb" );
+		corr_atom = OpenFileWrite( "corr-atom.csv" );
 
 		fprintf( corr, "Frame;  MAE(Err);  RMSE(Err);  MAX(Err);  MAE(Spill);  RMSE(Spill);  MAX(Spill);  MAE(SOR);  RMSE(SOR);  MAX(SOR);  MAE(DTC);  RMSE(DTC);  MAX(DTC)" );
 		fprintf( corr_atom, "Atom;  Error;  Local;  SOR;  DTC" );

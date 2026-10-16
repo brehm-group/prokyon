@@ -119,6 +119,7 @@ public:
 
 
 
+
 void compute_B3(
 	CPKInstance & inst,
 	CPKLinAlg & la,
@@ -135,6 +136,7 @@ void compute_B3(
 
 
 
+
 void complex_single_bond_multiple_cutoffs(
 	CPKInstance & inst,
 	CPKMatrixC & single_bond_vals, CPKMatrixC & force_dervs,
@@ -148,6 +150,7 @@ void complex_single_bond_multiple_cutoffs(
 	const std::vector<double> & cutoff_hyps, const CXF_Structure & structure,
 	const CPKMatrixD & cutoffs
 );
+
 
 
 

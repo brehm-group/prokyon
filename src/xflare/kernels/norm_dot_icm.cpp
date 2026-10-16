@@ -58,6 +58,7 @@ CXF_NormalizedDotProduct_ICM::CXF_NormalizedDotProduct_ICM( CPKInstance & inst )
 
 
 
+
 /**
  * @brief Intrinsic Coregionalization Model (ICM) variant of the Normalized Dot Product (NDP) kernel.
  *
@@ -106,26 +107,33 @@ CXF_NormalizedDotProduct_ICM::CXF_NormalizedDotProduct_ICM( CPKInstance & inst, 
 
 
 
+
 CPKMatrixD CXF_NormalizedDotProduct_ICM::envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( XFLARE_KERNEL_ICM_envs_envs );
 
 	// Set square of the signal variance.
-	double sig_sq = hyps[0] * hyps[0];
+	const double sig_sq = hyps[0] * hyps[0];
 
 	// Check types.
-	int n_types_1 = envs1.m_n_types;
-	int n_types_2 = envs2.m_n_types;
-	assert(n_types_1 == n_types_2);
+	const int n_types_1 = envs1.m_n_types;
+	const int n_types_2 = envs2.m_n_types;
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::envs_envs(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs1.m_n_descriptors;
-	int n_descriptors_2 = envs2.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = envs1.m_n_descriptors;
+	const int n_descriptors_2 = envs2.m_n_descriptors;
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::envs_envs(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
 	int n_types = n_types_1;
-	double empty_thresh = 1.0e-8;
+	const double empty_thresh = 1.0e-8;
 
 	for (int s1 = 0; s1 < n_types; s1++) {
 
@@ -185,6 +193,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 }
 
 
+
+
 /*
 std::vector<CPKMatrixD> NormalizedDotProduct_ICM::envs_envs_grad( const ClusterDescriptor & envs1, const ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
@@ -232,21 +242,29 @@ std::vector<CPKMatrixD> NormalizedDotProduct_ICM::envs_envs_grad( const ClusterD
 */
 
 
+
+
 std::vector<CPKMatrixD> CXF_NormalizedDotProduct_ICM::envs_envs_grad( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	std::vector<CPKMatrixD> grad_mats;
 
-	double sig = hyps[0];
-	double sig_sq = sig * sig;
-	double empty_thresh = 1.0e-8;
+	const double sig = hyps[0];
+	const double sig_sq = sig * sig;
+	const double empty_thresh = 1.0e-8;
 
-	int n_types = envs1.m_n_types;
+	const int n_types = envs1.m_n_types;
 
 	// Check types
-	assert( envs1.m_n_types == envs2.m_n_types );
+	if (envs1.m_n_types != envs2.m_n_types) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::envs_envs_grad(): Error: envs1.m_n_types != envs2.m_n_types.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size
-	assert( envs1.m_n_descriptors == envs2.m_n_descriptors );
+	if (envs1.m_n_descriptors != envs2.m_n_descriptors) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::envs_envs_grad(): Error: envs1.m_n_descriptors != envs2.m_n_descriptors.\n\n" );
+		PKABORT;
+	}
 
 	// Initialize the base kernel matrix and the gradient matrices
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
@@ -326,21 +344,28 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 std::vector<CPKMatrixD> CXF_NormalizedDotProduct_ICM::envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 	// Set square of the signal variance.
-	double sig_new = hyps[0];
-	double sig_sq = sig_new * sig_new;
+	const double sig_new = hyps[0];
+	const double sig_sq = sig_new * sig_new;
 
 	// Check types.
-	int n_types_1 = envs.m_n_types;
-	int n_types_2 = struc.m_n_types;
-	assert(n_types_1 == n_types_2);
+	const int n_types_1 = envs.m_n_types;
+	const int n_types_2 = struc.m_n_types;
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::envs_struc_grad(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs.m_n_descriptors;
-	int n_descriptors_2 = struc.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = envs.m_n_descriptors;
+	const int n_descriptors_2 = struc.m_n_descriptors;
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::envs_struc_grad(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD init_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 	CPKMatrixD kern_mat = init_mat;
@@ -500,26 +525,33 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 CPKMatrixD CXF_NormalizedDotProduct_ICM::envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( XFLARE_KERNEL_ICM_envs_struc );
 
 	// Set square of the signal variance.
-	double sig_sq = hyps[0] * hyps[0];
+	const double sig_sq = hyps[0] * hyps[0];
 
 	// Check types.
-	int n_types_1 = envs.m_n_types;
-	int n_types_2 = struc.m_n_types;
-	assert(n_types_1 == n_types_2);
+	const int n_types_1 = envs.m_n_types;
+	const int n_types_2 = struc.m_n_types;
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::envs_struc(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = envs.m_n_descriptors;
-	int n_descriptors_2 = struc.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = envs.m_n_descriptors;
+	const int n_descriptors_2 = struc.m_n_descriptors;
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::envs_struc(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
-	int n_types = envs.m_n_types;
-	double empty_thresh = 1.0e-8;
+	const int n_types = envs.m_n_types;
+	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
 		double vol_inv = 1.0 / struc.m_volume;
@@ -654,27 +686,34 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 CPKMatrixD CXF_NormalizedDotProduct_ICM::struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2, const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( XFLARE_KERNEL_ICM_struc_struc );
 
 	// Set square of the signal variance.
-	double sig_sq = hyps[0] * hyps[0];
+	const double sig_sq = hyps[0] * hyps[0];
 
-	int n_elements_1 = 1 + 3 * struc1.m_n_atoms + 6;
-	int n_elements_2 = 1 + 3 * struc2.m_n_atoms + 6;
+	const int n_elements_1 = 1 + 3 * struc1.m_n_atoms + 6;
+	const int n_elements_2 = 1 + 3 * struc2.m_n_atoms + 6;
 	CPKMatrixD kernel_matrix = CPKMatrixD::Zero( m_IN, n_elements_1, n_elements_2 );
 
 	// Check types.
-	int n_types_1 = struc1.m_n_types;
-	int n_types_2 = struc2.m_n_types;
+	const int n_types_1 = struc1.m_n_types;
+	const int n_types_2 = struc2.m_n_types;
 	//bool type_check = (n_types_1 == n_types_2);
-	assert(n_types_1 == n_types_2);
+	if (n_types_1 != n_types_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::struc_struc(): Error: n_types_1 != n_types_2.\n\n" );
+		PKABORT;
+	}
 
 	// Check descriptor size.
-	int n_descriptors_1 = struc1.m_n_descriptors;
-	int n_descriptors_2 = struc2.m_n_descriptors;
-	assert(n_descriptors_1 == n_descriptors_2);
+	const int n_descriptors_1 = struc1.m_n_descriptors;
+	const int n_descriptors_2 = struc2.m_n_descriptors;
+	if (n_descriptors_1 != n_descriptors_2) {
+		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::struc_struc(): Error: n_descriptors_1 != n_descriptors_2.\n\n" );
+		PKABORT;
+	}
 
 	#ifdef PK_XFLARE_STRESS
 		double vol_inv_1 = 1.0 / struc1.m_volume;
@@ -761,7 +800,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					// Energy/energy kernel.
 					double norm_dot = dot_vals(i, j) / norm_ij;
 					if ((std::fabs(norm_dot) < empty_thresh) && (m_power < 2)) {
-						pkprintf_err( "\nCXF_NormalizedDotProduct_ICM::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
+						m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 						PKABORT;
 					}
 					double c1 = (m_power - 1) * m_power * pow(norm_dot, m_power - 2);
@@ -934,7 +973,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 #ifndef PK_XFLARE_STRESS
+
 
 // One entry of force_force, i.e. the dot product of a row of each force-derivative matrix,
 // formed on demand from their transposes. The two species may differ, hence two pointers.
@@ -959,7 +1000,9 @@ static inline double force_force_entry( const double *fdT_1, const double *fdT_2
 	return ( d0 + d1 ) + ( d2 + d3 );
 }
 
+
 #endif
+
 
 
 
@@ -1076,7 +1119,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					double norm_dot = dot_vals(i, j) / norm_ij;
 
 					if ((std::fabs(norm_dot) < empty_thresh) && (m_power < 2)) {
-						pkprintf_err( "\nCXF_NormalizedDotProduct_ICM::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
+						m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 						PKABORT;
 					}
 
@@ -1173,6 +1216,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 void CXF_NormalizedDotProduct_ICM::set_hyperparameters( std::vector<double> new_hyps ) {
 
 	m_sigma = new_hyps[0];
@@ -1192,14 +1236,16 @@ void CXF_NormalizedDotProduct_ICM::set_hyperparameters( std::vector<double> new_
 
 
 
+
 // TODO: Implement.
 CPKMatrixD CXF_NormalizedDotProduct_ICM::compute_mapping_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) {
 
 	UNUSED(kernel_index); UNUSED(gp_model);
 
-	pkprintf_err( "\nCXF_NormalizedDotProduct_ICM::compute_mapping_coefficients(): Error: Not implemented yet.\n\n" );
+	m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::compute_mapping_coefficients(): Error: Not implemented yet.\n\n" );
 	PKABORT;
 }
+
 
 
 
@@ -1207,9 +1253,10 @@ CPKMatrixD CXF_NormalizedDotProduct_ICM::compute_varmap_coefficients( const CXF_
 
 	UNUSED(kernel_index); UNUSED(gp_model);
 
-	pkprintf_err( "\nCXF_NormalizedDotProduct_ICM::compute_varmap_coefficients(): Error: Not implemented yet.\n\n" );
+	m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::compute_varmap_coefficients(): Error: Not implemented yet.\n\n" );
 	PKABORT;
 }
+
 
 
 
@@ -1217,9 +1264,10 @@ void CXF_NormalizedDotProduct_ICM::write_info( std::ofstream & coeff_file ) {
 
 	UNUSED(coeff_file);
 
-	pkprintf_err( "\nCXF_NormalizedDotProduct_ICM::write_info(): Error: Not implemented.\n\n" );
+	m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::write_info(): Error: Not implemented.\n\n" );
 	PKABORT;
 }
+
 
 
 
@@ -1236,6 +1284,7 @@ bool CXF_NormalizedDotProduct_ICM::couples_types() const {
 
 
 
+
 int get_icm_index( int s1, int s2, int n_types ) {
 
 	int s_min = std::min(s1, s2);
@@ -1245,6 +1294,7 @@ int get_icm_index( int s1, int s2, int n_types ) {
 	int icm_index = index_1 + diff_2;
 	return icm_index;
 }
+
 
 
 

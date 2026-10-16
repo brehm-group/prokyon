@@ -61,6 +61,7 @@ CXF_B2_Norm::CXF_B2_Norm( CPKInstance & inst ) : CXF_B2( inst ) {
 
 
 
+
 CXF_B2_Norm::CXF_B2_Norm( CPKInstance & inst, const std::string & radial_basis,
 	const std::string & cutoff_function,
 	const std::vector<double> & radial_hyps,
@@ -70,6 +71,7 @@ CXF_B2_Norm::CXF_B2_Norm( CPKInstance & inst, const std::string & radial_basis,
 
 	m_descriptor_name = "B2_Norm";
 }
+
 
 
 
@@ -83,6 +85,7 @@ CXF_B2_Norm::CXF_B2_Norm( CPKInstance & inst, const std::string & radial_basis,
 
 	m_descriptor_name = "B2_Norm";
 }
+
 
 
 
@@ -263,6 +266,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 void compute_b2_norm(
 	CPKInstance & inst,
 	CPKMatrixD & B2_vals, CPKMatrixD & B2_force_dervs,
@@ -374,7 +378,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 #ifdef PK_XFLARE_LOWMEM
+
 
 CPKMatrixD CXF_B2_Norm::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
@@ -534,6 +540,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+
 /**
  * @brief Reconstructs the local force derivative matrix for a specific atomic species.
  *
@@ -682,7 +689,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	#endif
 }
 
+
 #endif
+
 
 
 

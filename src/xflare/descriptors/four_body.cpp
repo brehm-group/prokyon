@@ -56,6 +56,7 @@ CXF_FourBody::CXF_FourBody( CPKInstance & inst ) : CXF_Descriptor( inst ) {
 
 
 
+
 CXF_FourBody::CXF_FourBody( CPKInstance & inst, double cutoff, int n_species,
 	const std::string & cutoff_name,
 	const std::vector<double> & cutoff_hyps ) : CXF_Descriptor( inst ) {
@@ -70,6 +71,7 @@ CXF_FourBody::CXF_FourBody( CPKInstance & inst, double cutoff, int n_species,
 
 	set_cutoff( cutoff_name, this->m_cutoff_function );
 }
+
 
 
 
@@ -365,6 +367,7 @@ CXF_DescriptorValues CXF_FourBody::compute_struc( CXF_Structure & structure ) {
 
 
 
+
 #ifdef PK_XFLARE_LOWMEM
 
 
@@ -380,6 +383,7 @@ CPKMatrixD CXF_FourBody::compute_force_dot(
 
 
 
+
 CPKMatrixD CXF_FourBody::compute_force_dervs(
 		const CXF_DescriptorValues & desc, const int species
 	) {
@@ -390,7 +394,9 @@ CPKMatrixD CXF_FourBody::compute_force_dervs(
 	PKABORT;
 }
 
+
 #endif
+
 
 
 

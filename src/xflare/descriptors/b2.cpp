@@ -930,7 +930,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int comp = 0; comp < 3; comp++) {
 
 					const int ind = force_start + n * 3 + comp;  // row of force_dervs
-					//pkprintf( "XFLARE_B2_compute_force_dot %d %d %d %d\n",species,cluster,atom,ind);
+					//m_IN.pkiprintf( "XFLARE_B2_compute_force_dot %d %d %d %d\n",species,cluster,atom,ind);
 					const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
 					int counter = 0;  // descriptor, column of force_dervs
 
@@ -968,7 +968,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				} // force component
 			} // neighbor
 
-			//pkprintf( "XFLARE_B2_compute_force_dot end %d %d %f\n",species, cluster,omp_get_wtime()-t0);
+			//m_IN.pkiprintf( "XFLARE_B2_compute_force_dot end %d %d %f\n",species, cluster,omp_get_wtime()-t0);
 
 		} // cluster
 

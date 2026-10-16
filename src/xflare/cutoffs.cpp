@@ -75,6 +75,7 @@ void polynomial_cutoff( std::vector<double> & rcut_vals, double r, double rcut, 
 
 
 
+
 void power_cutoff( std::vector<double> & rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
 
 	if (r > rcut) {
@@ -88,6 +89,7 @@ void power_cutoff( std::vector<double> & rcut_vals, double r, double rcut, std::
 	rcut_vals[ 0 ] = pow( rdiff, pow_val );
 	rcut_vals[ 1 ] = -pow_val * pow( rdiff, pow_val - 1 );
 }
+
 
 
 
@@ -105,6 +107,7 @@ void quadratic_cutoff( std::vector<double> & rcut_vals, double r, double rcut, s
 	rcut_vals[ 0 ] = rdiff * rdiff;
 	rcut_vals[ 1 ] = 2 * rdiff;
 }
+
 
 
 
@@ -128,6 +131,7 @@ void cos_cutoff( std::vector<double> & rcut_vals, double r, double rcut, std::ve
 
 
 
+
 void hard_cutoff( std::vector<double> & rcut_vals, double r, double rcut, std::vector<double> cutoff_hyps ) {
 
 	UNUSED(cutoff_hyps);
@@ -141,6 +145,7 @@ void hard_cutoff( std::vector<double> & rcut_vals, double r, double rcut, std::v
 	rcut_vals[ 0 ] = 1;
 	rcut_vals[ 1 ] = 0;
 }
+
 
 
 
@@ -165,6 +170,7 @@ void set_cutoff(
 		PKABORT;
 	}
 }
+
 
 
 

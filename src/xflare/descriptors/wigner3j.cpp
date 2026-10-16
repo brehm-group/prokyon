@@ -50,6 +50,7 @@
 
 
 
+
 // See compute_wigner.py for the calculation of these coefficients.
 CPKVectorD compute_coeffs( CPKInstance & inst, int lmax ) {
 
@@ -2042,6 +2043,7 @@ CPKVectorD compute_coeffs( CPKInstance & inst, int lmax ) {
 
 	return wigner3j_coeffs;
 }
+
 
 
 

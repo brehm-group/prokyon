@@ -1910,36 +1910,36 @@ void CXF_SparseGP::compute_likelihood_stable() {
 	//const CPKMatrixD noise_diag = noise_vector.ToDiagonalMatrix();
 
 	/*
-	pkprintf( "@ Debug Likelihood\n" );
-	pkprintf( "@ y = " );
+	m_IN.pkiprintf( "@ Debug Likelihood\n" );
+	m_IN.pkiprintf( "@ y = " );
 	for (int z=0;z<10;z++)
-		pkprintf( "  %f", y(z) );
-	pkprintf( "  ..." );
+		m_IN.pkiprintf( "  %f", y(z) );
+	m_IN.pkiprintf( "  ..." );
 	for (int z=0;z<10;z++)
-		pkprintf( "  %f", y( z+y.GetDim()-10 ) );
-	pkprintf( "\n" );
+		m_IN.pkiprintf( "  %f", y( z+y.GetDim()-10 ) );
+	m_IN.pkiprintf( "\n" );
 	const CPKVectorD tv = PK_MatVecMul_T( Kuf, alpha );
-	pkprintf( "@ tv = " );
+	m_IN.pkiprintf( "@ tv = " );
 	for (int z=0;z<10;z++)
-		pkprintf( "  %f", tv(z) );
-	pkprintf( "  ..." );
+		m_IN.pkiprintf( "  %f", tv(z) );
+	m_IN.pkiprintf( "  ..." );
 	for (int z=0;z<10;z++)
-		pkprintf( "  %f", tv( z+tv.GetDim()-10 ) );
-	pkprintf( "\n" );
-	pkprintf( "@ noise = " );
+		m_IN.pkiprintf( "  %f", tv( z+tv.GetDim()-10 ) );
+	m_IN.pkiprintf( "\n" );
+	m_IN.pkiprintf( "@ noise = " );
 	for (int z=0;z<10;z++)
-		pkprintf( "  %f", noise_vector(z) );
-	pkprintf( "  ..." );
+		m_IN.pkiprintf( "  %f", noise_vector(z) );
+	m_IN.pkiprintf( "  ..." );
 	for (int z=0;z<10;z++)
-		pkprintf( "  %f", noise_vector( z+noise_vector.GetDim()-10 ) );
-	pkprintf( "\n" );
+		m_IN.pkiprintf( "  %f", noise_vector( z+noise_vector.GetDim()-10 ) );
+	m_IN.pkiprintf( "\n" );
 	*/
 
 	/*
-	pkprintf( "@ DotP (%d):\n", y.GetDim() );
+	m_IN.pkiprintf( "@ DotP (%d):\n", y.GetDim() );
 	const CPKVectorD tv2 = PK_MatVecMul( noise_diag, PK_VecDiff( y, PK_MatVecMul_T( Kuf, alpha ) ) );
 	for (int z=0;z<y.GetDim();z++)
-		pkprintf( " + %12.3f  ( = %12.3f * %12.3f )\n", y(z)*tv2(z), y(z), tv2(z) );
+		m_IN.pkiprintf( " + %12.3f  ( = %12.3f * %12.3f )\n", y(z)*tv2(z), y(z), tv2(z) );
 	*/
 
 	//data_fit = -(1.0 / 2.0) * PK_DotP( y, PK_MatVecMul( noise_diag, PK_VecDiff( y, PK_MatVecMul_T( Kuf, alpha ) ) ) );
@@ -1962,11 +1962,11 @@ void CXF_SparseGP::compute_likelihood_stable() {
 
 	m_complexity_penalty = (1.0 / 2.0) * (noise_det + Kuu_inv_det + sigma_inv_det);
 
-	//pkprintf( "@ compute_likelihood_stable() Components: %f  %f  %f\n",
+	//m_IN.pkiprintf( "@ compute_likelihood_stable() Components: %f  %f  %f\n",
 	//	complexity_penalty, data_fit, constant_term );
 
-	//pkprintf( "like comp data %f %f\n", complexity_penalty, data_fit );
-	//pkprintf( "noise_det Kuu_inv_det sigma_inv_det %f %f %f\n", noise_det, Kuu_inv_det, sigma_inv_det );
+	//m_IN.pkiprintf( "like comp data %f %f\n", complexity_penalty, data_fit );
+	//m_IN.pkiprintf( "noise_det Kuu_inv_det sigma_inv_det %f %f %f\n", noise_det, Kuu_inv_det, sigma_inv_det );
 
 	m_log_marginal_likelihood = m_complexity_penalty + m_data_fit + m_constant_term;
 
@@ -2092,7 +2092,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 			datafit_grad( hyp_index + j ) += LA_DotP( dK_alpha, LA_VecVecCWMul( m_noise_vector, y_K_alpha) ) / SQR( m_fEnergyUnitFactor );
 			datafit_grad( hyp_index + j ) += -1.0/2.0 * LA_DotP( m_alpha, LA_MatVecMul( Kuu_grads[ hyp_index + j ] , m_alpha ) ) / SQR( m_fEnergyUnitFactor );
 
-			//pkprintf( "@ %d %f %f\n", hyp_index + j, complexity_grad( hyp_index + j ), datafit_grad( hyp_index + j ) );
+			//m_IN.pkiprintf( "@ %d %f %f\n", hyp_index + j, complexity_grad( hyp_index + j ), datafit_grad( hyp_index + j ) );
 			m_likelihood_gradient( hyp_index + j ) += complexity_grad( hyp_index + j ) + datafit_grad( hyp_index + j );
 		}
 
@@ -2100,7 +2100,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 		hyp_index += n_hyps;
 	}
 
-	//pkprintf( "@@ %d\n", hyp_index );
+	//m_IN.pkiprintf( "@@ %d\n", hyp_index );
 
 	// Derivative of complexity over noise
 	const double en3 = m_energy_noise * m_energy_noise * m_energy_noise;
@@ -2201,14 +2201,20 @@ void CXF_SparseGP::compute_KnK( bool precomputed ) {
 		for (int i = 0; i < m_n_kernels; i++) {
 
 			const std::vector<double> hyps_i = m_kernels[ i ]->m_kernel_hyperparameters;
-			assert( hyps_i.size() == 1 );
+			if (hyps_i.size() != 1) {
+				m_IN.pkiprintf_err( "\nCXF_SparseGP::compute_KnK(): Error: hyps_i.size() != 1.\n\n" );
+				PKABORT;
+			}
 			const int size_i = m_Kuu_kernels[ i ].GetRows();
 			int count_j = 0;
 
 			for (int j = 0; j < m_n_kernels; j++) {
 
 				const std::vector<double> hyps_j = m_kernels[ j ]->m_kernel_hyperparameters;
-				assert( hyps_j.size() == 1 );
+				if (hyps_j.size() != 1) {
+					m_IN.pkiprintf_err( "\nCXF_SparseGP::compute_KnK(): Error: hyps_j.size() != 1.\n\n" );
+					PKABORT;
+				}
 				const int size_j = m_Kuu_kernels[ j ].GetRows();
 
 				const double sig4 = hyps_i[ 0 ] * hyps_i[ 0 ] * hyps_j[ 0 ] * hyps_j[ 0 ];
@@ -2244,7 +2250,10 @@ CPKMatrixD CXF_SparseGP::compute_dKnK( int i ) {
 
 	int count_ij = i * m_n_kernels;
 	std::vector<double> hyps_i = m_kernels[ i ]->m_kernel_hyperparameters;
-	assert( hyps_i.size() == 1 );
+	if (hyps_i.size() != 1) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::compute_dKnK(): Error: hyps_i.size() != 1.\n\n" );
+		PKABORT;
+	}
 
 	int count_i = 0;
 	for (int r = 0; r < i; r++)
@@ -2257,7 +2266,10 @@ CPKMatrixD CXF_SparseGP::compute_dKnK( int i ) {
 	for (int j = 0; j < m_n_kernels; j++) {
 
 		const std::vector<double> hyps_j = m_kernels[ j ]->m_kernel_hyperparameters;
-		assert( hyps_j.size() == 1 );
+		if (hyps_j.size() != 1) {
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::compute_dKnK(): Error: hyps_j.size() != 1.\n\n" );
+			PKABORT;
+		}
 		const int size_j = m_Kuu_kernels[ j ].GetRows();
 
 		const double sig3 = 2.0 * hyps_i[ 0 ] * hyps_j[ 0 ] * hyps_j[ 0 ];
@@ -2285,7 +2297,7 @@ void CXF_SparseGP::compute_likelihood() {
 	PKABORT;
 
 /*	if (n_labels == 0) {
-		pkprintf_err( PK_COL_PINK, "\nSparseGP::compute_likelihood(): Warning: The likelihood is being computed without any labels in the training set. The result won't be meaningful.\n\n" );
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nSparseGP::compute_likelihood(): Warning: The likelihood is being computed without any labels in the training set. The result won't be meaningful.\n\n" );
 		return;
 	}
 
@@ -3313,7 +3325,9 @@ void CXF_SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
 		CUR_KnK( prune_kernel );
 	else if (m_CUR_method == 1)
 		CUR_Kuu( prune_kernel );
-	else {
+	else if (m_CUR_method == 0) {
+		// MB: I believe 0 means "no CUR", so this is an allowed option...
+	} else {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::run_CUR(): Error: Unknown CUR method %d.\n\n", m_CUR_method );
 		PKABORT;
 	}
@@ -3604,23 +3618,23 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const
 	}
 
 	// for (int i = 0; i < (int)id_discard_by_type.size(); i++) {
-	// 	pkprintf( "Discard type %d", i );
+	// 	m_IN.pkiprintf( "Discard type %d", i );
 	// 	for (int j = 0; j < (int)id_discard_by_type[ i ].size(); j++)
-	// 		pkprintf( " %d", id_discard_by_type[ i ][ j ] );
-	// 	pkprintf( "\n" );
+	// 		m_IN.pkiprintf( " %d", id_discard_by_type[ i ][ j ] );
+	// 	m_IN.pkiprintf( "\n" );
 	// }
 
 	// Decrement count in sparse_descriptors[ikernel].n_clusters_by_type[ispecies count]
 	for (int i = 0; i < (int)m_sparse_descriptors[ ikernel ].m_n_clusters_by_type.size(); i++)
 		m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
-	//pkprintf( "CUR: new cluster counts for kernel %d: ", ikernel );
+	//m_IN.pkiprintf( "CUR: new cluster counts for kernel %d: ", ikernel );
 	m_IN.pkiprintf( "CUR: number of discarded environments per species for kernel %d: ", ikernel );
 	for (int i = 0; i < (int)m_sparse_descriptors[ ikernel ].m_n_clusters_by_type.size(); i++)
-		//pkprintf( "  %d", sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] );
+		//m_IN.pkiprintf( "  %d", sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] );
 		m_IN.pkiprintf( "  %d", n_removed_by_type[ i ] );
 
-	//pkprintf( "  ,  Kuu: %d x %d", Kuu_kernels[ ikernel ].GetRows(), Kuu_kernels[ ikernel ].GetCols() );
+	//m_IN.pkiprintf( "  ,  Kuu: %d x %d", Kuu_kernels[ ikernel ].GetRows(), Kuu_kernels[ ikernel ].GetCols() );
 	m_IN.pkiprintf( "\n" );
 
 	for (int itp = 0; itp < m_sparse_descriptors[ ikernel ].m_n_types; itp++) {
@@ -3655,10 +3669,10 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const
 			cum_type_count.push_back( counts );
 		}
 
-		// pkprintf( "frame %d cum counts:", istr );
+		// m_IN.pkiprintf( "frame %d cum counts:", istr );
 		// for (int i = 0; i < counts.size(); i++)
-		// 	pkprintf( " %d", counts[ i ] );
-		// pkprintf( "\n" );
+		// 	m_IN.pkiprintf( " %d", counts[ i ] );
+		// m_IN.pkiprintf( "\n" );
 	}
 	*/
 
@@ -3843,29 +3857,31 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const
  */
 void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard ) {
 
+	int z, z2;
+
 	if (id_discard.empty())
 		return;
 
-	for (int i = 0; i < (int)id_discard.size(); i++) {
+	for (z = 0; z < (int)id_discard.size(); z++) {
 
 		// The ids have to be strictly ascending and in range
-		if ((id_discard[ i ] < 0) || (id_discard[ i ] >= m_n_strucs)) {
+		if ((id_discard[ z ] < 0) || (id_discard[ z ] >= m_n_strucs)) {
 			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame id %d is out of range (0 .. %d).\n\n",
-				id_discard[ i ], m_n_strucs - 1 );
+				id_discard[ z ], m_n_strucs - 1 );
 			PKABORT;
 		}
 
-		if ((i > 0) && (id_discard[ i ] <= id_discard[ i - 1 ])) {
+		if ((z > 0) && (id_discard[ z ] <= id_discard[ z - 1 ])) {
 			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame ids are not strictly ascending (%d after %d).\n\n",
-				id_discard[ i ], id_discard[ i - 1 ] );
+				id_discard[ z ], id_discard[ z - 1 ] );
 			PKABORT;
 		}
 
 		// Only frames that no longer contribute a sparse env may be dropped.
-		for (int k = 0; k < m_n_kernels; k++)
-			if (!m_sparse_indices[ k ][ id_discard[ i ] ].empty()) {
+		for (z2 = 0; z2 < m_n_kernels; z2++)
+			if (!m_sparse_indices[ z2 ][ id_discard[ z ] ].empty()) {
 				m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame %d still contributes %d sparse env(s) to kernel %d.\n\n",
-					id_discard[ i ], (int)m_sparse_indices[ k ][ id_discard[ i ] ].size(), k );
+					id_discard[ z ], (int)m_sparse_indices[ z2 ][ id_discard[ z ] ].size(), z2 );
 				PKABORT;
 			}
 	}
@@ -3873,8 +3889,8 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 	// Label columns to keep: all columns not inside any removed frame's
 	// [ label_count[ istr ], label_count[ istr+1 ] ) block
 	std::vector<bool> drop( m_n_labels, false );
-	for (int i = 0; i < (int)id_discard.size(); i++) {
-		const int istr = id_discard[ i ];
+	for (z = 0; z < (int)id_discard.size(); z++) {
+		const int istr = id_discard[ z ];
 		for (int col = m_label_count[ istr ]; col < m_label_count[ istr + 1 ]; col++)
 			drop[ col ] = true;
 	}
@@ -3887,8 +3903,8 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 
 	// Slice the label columns out of every per-kernel Kuf block,
 	// and out of the label-indexed vectors (shared across kernels)
-	for (int k = 0; k < m_n_kernels; k++)
-		m_Kuf_kernels[ k ] = LA_MatKeepCols( m_Kuf_kernels[ k ], keep );
+	for (z = 0; z < m_n_kernels; z++)
+		m_Kuf_kernels[ z ] = LA_MatKeepCols( m_Kuf_kernels[ z ], keep );
 
 	m_y               = LA_VecKeepVals( m_y,               keep );
 	m_noise_vector    = LA_VecKeepVals( m_noise_vector,    keep );
@@ -3911,8 +3927,8 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 	// labels count is calculated as w - ne - ns so n_labels/n_force_labels stay
 	// in sync with the sliced columns even for frames added with a subset of atoms
 	// (where forces.GetDim() != the number of force labels actually added).
-	for (int i = 0; i < (int)id_discard.size(); i++) {
-		const int istr = id_discard[ i ];
+	for (z = 0; z < (int)id_discard.size(); z++) {
+		const int istr = id_discard[ z ];
 		const int w  = m_label_count[ istr + 1 ] - m_label_count[ istr ];
 		const int ne = m_training_structures[ istr ]->m_energy.GetDim();
 		const int ns = m_training_structures[ istr ]->m_stresses.GetDim();
@@ -3926,20 +3942,20 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 	std::vector<int> new_label_count;
 	new_label_count.reserve( (int)m_label_count.size() - (int)id_discard.size() );
 	new_label_count.push_back( 0 );
-	int i = 0;
-	for (int j = 0; j < m_n_strucs; j++) {
-		if ((i < (int)id_discard.size()) && (j == id_discard[ i ])) {
-			i++;
+	int ti = 0;
+	for (z = 0; z < m_n_strucs; z++) {
+		if ((ti < (int)id_discard.size()) && (z == id_discard[ ti ])) {
+			ti++;
 			continue;
 		}
-		new_label_count.push_back( new_label_count.back() + (m_label_count[ j + 1 ] - m_label_count[ j ]) );
+		new_label_count.push_back( new_label_count.back() + (m_label_count[ z + 1 ] - m_label_count[ z ]) );
 	}
 	m_label_count = new_label_count;
 
 	// Erase the per-structure bookkeeping in descending order so the indices
 	// of not-yet-removed frames stay valid
-	for (int i = (int)id_discard.size() - 1; i >= 0; i--) {
-		const int istr = id_discard[ i ];
+	for (z = (int)id_discard.size() - 1; z >= 0; z--) {
+		const int istr = id_discard[ z ];
 		m_training_structures.erase( m_training_structures.begin() + istr );
 		m_training_atom_indices.erase( m_training_atom_indices.begin() + istr );
 		m_ref_frame_ids.erase( m_ref_frame_ids.begin() + istr );

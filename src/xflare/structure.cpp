@@ -57,6 +57,7 @@ CXF_Structure::CXF_Structure( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_
 
 
 
+
 // The neighbor list is built once, from a single scalar cutoff, and every descriptor then
 // filters it down to its own cutoffs. A descriptor reaching past the neighbor list would
 // silently see a truncated environment, so refuse to build the structure in that case.
@@ -67,13 +68,14 @@ static void check_descriptor_cutoffs( const std::vector<CXF_Descriptor*> & descr
 		const double desc_cutoff = descriptor_calculators[ i ]->max_cutoff();
 
 		if (desc_cutoff > cutoff) {
-			pkprintf_err( "\nStructure::Structure(): Error: Descriptor %d (%s) requires a cutoff of %f Angstrom, "
+			pkprintf_err( "\ncheck_descriptor_cutoffs(): Error: Descriptor %d (%s) requires a cutoff of %f Angstrom, "
 				"but the neighbor list only reaches %f Angstrom.\n\n",
 				i + 1, descriptor_calculators[ i ]->m_descriptor_name.c_str(), desc_cutoff, cutoff );
 			PKABORT;
 		}
 	}
 }
+
 
 
 
@@ -96,6 +98,7 @@ CXF_Structure::CXF_Structure( CPKInstance & inst, const CPKMatrix3 & cell, const
 	// Store wrapped positions.
 	this->m_wrapped_positions = wrap_positions();
 }
+
 
 
 
@@ -126,6 +129,7 @@ CXF_Structure::CXF_Structure(
 
 
 
+
 CXF_Structure::CXF_Structure( CPKInstance & inst, const std::vector<int> & species,
 		const std::vector<CPKVector3> & positions ) : CXF_Structure( inst ) {
 
@@ -143,6 +147,7 @@ CXF_Structure::CXF_Structure( CPKInstance & inst, const std::vector<int> & speci
 	// Store wrapped positions (dummy as non-periodic)
 	m_wrapped_positions = positions;
 }
+
 
 
 
@@ -175,12 +180,14 @@ CXF_Structure::CXF_Structure(
 
 
 
+
 void CXF_Structure::compute_descriptors() {
 
 	m_descriptors.clear();
 	for (int i = 0; i < (int)m_descriptor_calculators.size(); i++)
 		m_descriptors.push_back( m_descriptor_calculators[i]->compute_struc( *this ) );
 }
+
 
 
 
@@ -347,12 +354,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 }
 
 
+
+
 /*
 inline int PeriodicImage1D( double val, double mi, double ma ) {
 
 	return (int)floor( (val-mi) / (ma-mi) );
 }
 */
+
+
 
 
 std::vector<CPKVector3> CXF_Structure::wrap_positions() const {
@@ -390,6 +401,7 @@ std::vector<CPKVector3> CXF_Structure::wrap_positions() const {
 
 
 
+
 double CXF_Structure::get_single_sweep_cutoff() const {
 
 	const CPKVector3 vec1 = CPKVector3( m_cell( 0, 0 ), m_cell( 0, 1 ), m_cell( 0, 2 ) );
@@ -421,6 +433,7 @@ double CXF_Structure::get_single_sweep_cutoff() const {
 
 	return single_sweep_cutoff;
 }
+
 
 
 

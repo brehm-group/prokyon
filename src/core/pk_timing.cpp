@@ -338,12 +338,12 @@ void CPKTimerEngine::HRTimer_Init() {
 	#ifdef _MSC_VER
 
 		if (::QueryPerformanceFrequency( &g_iHRTimer_Frequency ) == FALSE) {
-			pkprintf_err( "\nHRTimer_Init(): Error: Could not query timer frequency.\n\n" );
+			m_IN.pkiprintf_err( "\nHRTimer_Init(): Error: Could not query timer frequency.\n\n" );
 			PKABORT;
 		}
 
 		if (::QueryPerformanceCounter( &g_iHRTimer_T0 ) == FALSE) {
-			pkprintf_err( "\nHRTimer_Init(): Error: Could not query timer value.\n\n" );
+			m_IN.pkiprintf_err( "\nHRTimer_Init(): Error: Could not query timer value.\n\n" );
 			PKABORT;
 		}
 
@@ -386,7 +386,7 @@ double CPKTimerEngine::HRTimer_Get() {
 		LARGE_INTEGER t;
 
 		if (::QueryPerformanceCounter( &t ) == FALSE) {
-			pkprintf_err( "\nHRTimer_Get(): Error: Could not query timer value.\n\n" );
+			m_IN.pkiprintf_err( "\nHRTimer_Get(): Error: Could not query timer value.\n\n" );
 			PKABORT;
 		}
 

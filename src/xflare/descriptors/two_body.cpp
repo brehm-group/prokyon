@@ -56,6 +56,7 @@ CXF_TwoBody::CXF_TwoBody( CPKInstance & inst ) : CXF_Descriptor( inst ) {
 
 
 
+
 CXF_TwoBody::CXF_TwoBody( CPKInstance & inst, double cutoff, int n_species, const std::string & cutoff_name,
 	const std::vector<double> & cutoff_hyps ) : CXF_Descriptor( inst ) {
 
@@ -69,6 +70,7 @@ CXF_TwoBody::CXF_TwoBody( CPKInstance & inst, double cutoff, int n_species, cons
 
 	set_cutoff( cutoff_name, this->m_cutoff_function );
 }
+
 
 
 
@@ -204,7 +206,9 @@ CXF_DescriptorValues CXF_TwoBody::compute_struc( CXF_Structure & structure ) {
 
 
 
+
 #ifdef PK_XFLARE_LOWMEM
+
 
 CPKMatrixD CXF_TwoBody::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
@@ -218,6 +222,7 @@ CPKMatrixD CXF_TwoBody::compute_force_dot(
 
 
 
+
 CPKMatrixD CXF_TwoBody::compute_force_dervs(
 		const CXF_DescriptorValues & desc, const int species
 	) {
@@ -228,7 +233,9 @@ CPKMatrixD CXF_TwoBody::compute_force_dervs(
 	PKABORT;
 }
 
+
 #endif
+
 
 
 

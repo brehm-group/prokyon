@@ -276,9 +276,11 @@ extern bool g_bBetaMode;
 
 bool FileExists( const char *s );
 
-int StringReplaceAll( std::string & str, const std::string & from, const std::string & to );
+void FreeFileName( const char *s );
 
-//void WriteHeader();
+FILE* OpenFileWrite( const char *buf, bool text = false, std::string *out = NULL );
+
+int StringReplaceAll( std::string & str, const std::string & from, const std::string & to );
 
 void PK_InstallSignalHandler();
 
