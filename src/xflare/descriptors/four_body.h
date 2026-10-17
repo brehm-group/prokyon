@@ -49,6 +49,7 @@
 
 
 
+
 class CXF_FourBody : public CXF_Descriptor {
 public:
 
@@ -59,19 +60,23 @@ public:
 
 	CXF_DescriptorValues compute_struc( CXF_Structure & structure ) override;
 
+
 	double max_cutoff() const override {
 		return m_cutoff;
 	}
 
-#ifdef PK_XFLARE_LOWMEM
-	CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
-	) override;
 
-	CPKMatrixD compute_force_dervs(
-		const CXF_DescriptorValues & desc, const int species
-	) override;
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+
+		CPKMatrixD compute_force_dot(
+			const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		) override;
+
+		CPKMatrixD compute_force_dervs(
+			const CXF_DescriptorValues & desc, const int species
+		) override;
+
+	#endif
 
 
 	/******************************************************/
@@ -84,6 +89,7 @@ public:
 	std::string m_cutoff_name;
 	std::vector<double> m_cutoff_hyps;
 };
+
 
 
 

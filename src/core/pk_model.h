@@ -206,6 +206,9 @@ public:
 	virtual int ReleaseModel() = 0;
 
 
+	virtual int ParseModelInputSection( const CPKDatabaseSection *ps ) = 0;
+
+
 	virtual int QueryModelStatus_Int( const char *s, int idx, int *presult ) = 0;
 
 

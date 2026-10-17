@@ -51,6 +51,7 @@ class CXF_ClusterDescriptor;
 
 
 
+
 class CXF_SquaredExponential : public CXF_Kernel {
 public:
 

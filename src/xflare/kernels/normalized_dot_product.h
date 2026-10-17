@@ -50,6 +50,8 @@ class CXF_DescriptorValues;
 class CXF_ClusterDescriptor;
 
 
+
+
 class CXF_NormalizedDotProduct : public CXF_Kernel {
 public:
 
@@ -71,10 +73,14 @@ public:
 
 	CPKVectorD self_kernel_struc( const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) override;
 
-#ifdef UNUSED_CODE
-	CPKMatrixD struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
-		const std::vector<double> & hyps ) override;
-#endif
+
+	#ifdef UNUSED_CODE
+
+		CPKMatrixD struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
+			const std::vector<double> & hyps ) override;
+
+	#endif
+
 
 	// Because of the simplicity of this kernel, Kuu_grad and Kuf_grad can
 	// be significantly accelerated over the default implementation, which
@@ -108,6 +114,7 @@ public:
 	double m_sigma, m_sig2, m_power;
 
 };
+
 
 
 

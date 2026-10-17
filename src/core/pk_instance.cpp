@@ -140,6 +140,7 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 		InitColor();
 
+
 		// Set the global variables to those of the first instance
 		g_fPKLog = m_fLogFile;
 
@@ -156,6 +157,16 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 
 		WriteHeader( *this );
+
+
+		// Test if NaNs are properly detected...
+		double tf = log( -1.0 );
+
+		if (CheckFinite( tf )) {
+			pkiprintf_err( "\nError: isfinite( log( -1.0 ) ) == true.\n", tf );
+			pkiprintf_err( "Please specify \"-fno-finite-math-only\" when compiling Prokyon.\n\n" );
+			PKABORT;
+		}
 
 
 		CheckSourceVersion();
@@ -178,7 +189,7 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 		if (!m_pDatabase->ReadFile( m_sInputFileName.c_str(), 0 )) {
 			pkiprintf_err( "Error: Could not read input file.\n\n" );
-			return PK_ERR_INVALID_PARAMETER;
+			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
 		pkiprintf( "Success.\n\n" );
@@ -224,6 +235,11 @@ void CPKInstance::DestroyInstance() {
 
 int CPKInstance::SetHostSoftware( int id ) {
 
+	if (m_iHostSoftware != PK_HOST_UNKNOWN) {
+		pkiprintf_err( "\nCPKInstance::SetHostSoftware(): Error: Host software was already set before.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
 	m_iHostSoftware = id;
 
 	if (m_iHostSoftware == PK_HOST_STANDALONE) {
@@ -248,6 +264,8 @@ int CPKInstance::SetHostSoftware( int id ) {
 
 int CPKInstance::SelectModel( const char *s ) {
 
+	int ret;
+
 	if (m_pSystem == NULL) {
 		pkiprintf_err( "\nCPKInstance::SelectModel(): Error: Instance is not yet initialized.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -262,7 +280,18 @@ int CPKInstance::SelectModel( const char *s ) {
 
 		m_pModel = new CPKModel_XFlare( *this, *m_pSystem );
 
-		int ti = m_pDatabase->m_pRootNode->GetSectionCount( s );
+	} else {
+
+		pkiprintf_err( "\nCPKInstance::SelectModel(): Error: Model \"%s\" not known.\n\n", s );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+
+	// Pass corresponding input file section to model
+
+	if (m_pDatabase->IsFileLoaded()) {
+
+		int ti = m_pDatabase->GetRootSection()->GetSubsectionCountByName( s );
 
 		if (ti > 1) {
 			pkiprintf_err( "\nCPKInstance::SelectModel(): Error: The input file contains more than one \"%s\" section.\n\n",
@@ -270,14 +299,28 @@ int CPKInstance::SelectModel( const char *s ) {
 			return PK_ERR_INVALID_PARAMETER;
 		}
 
-		if (ti == 1)
-			m_pModel->m_pDBModelSection = m_pDatabase->m_pRootNode->GetFirstSection( s );
+		if (ti == 1) {
+
+			ret = m_pModel->ParseModelInputSection( m_pDatabase->GetRootSection()->GetNextSubsectionByName( s ) );
+
+			if (ret != PK_SUCCESS) {
+				pkiprintf_err( "\nCPKInstance::SelectModel(): Error: The model failed to parse the \"%s\" section.\n\n",
+					s );
+				return ret;
+			}
+
+			pkiprintf( "\nPassed input file section \"%s\" to model.\n\n", s );
+
+		} else {
+
+			pkiprintf_err( PK_COL_PINK, "\nWarning: Input file loaded, but section \"%s\" was not present.\n\n", s );
+		}
 
 	} else {
 
-		pkiprintf_err( "\nCPKInstance::SelectModel(): Error: Model \"%s\" not known.\n\n", s );
-		return PK_ERR_INVALID_PARAMETER;
+		pkiprintf( "\nNo input file was loaded.\n\n" );
 	}
+
 
 	return PK_SUCCESS;
 }

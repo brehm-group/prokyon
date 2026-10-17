@@ -94,7 +94,8 @@ CXF_DotProduct::CXF_DotProduct( CPKInstance & inst, double sigma, double power )
 
 
 
-CPKMatrixD CXF_DotProduct::envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
+CPKMatrixD CXF_DotProduct::envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
+	const std::vector<double> & hyps ) {
 
 	// Set square of the signal variance.
 	double sig_sq = hyps[ 0 ] * hyps[ 0 ];
@@ -181,7 +182,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-std::vector<CPKMatrixD> CXF_DotProduct::envs_envs_grad( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
+std::vector<CPKMatrixD> CXF_DotProduct::envs_envs_grad( const CXF_ClusterDescriptor & envs1,
+	const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	std::vector<CPKMatrixD> grad_mats;
 	CPKMatrixD kern = envs_envs(envs1, envs2, hyps);
@@ -195,7 +197,8 @@ std::vector<CPKMatrixD> CXF_DotProduct::envs_envs_grad( const CXF_ClusterDescrip
 
 
 
-std::vector<CPKMatrixD> CXF_DotProduct::envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
+std::vector<CPKMatrixD> CXF_DotProduct::envs_struc_grad( const CXF_ClusterDescriptor & envs,
+	const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 	std::vector<CPKMatrixD> grad_mats;
 	CPKMatrixD kern = envs_struc( envs, struc, hyps );
@@ -209,7 +212,8 @@ std::vector<CPKMatrixD> CXF_DotProduct::envs_struc_grad( const CXF_ClusterDescri
 
 
 
-CPKMatrixD CXF_DotProduct::envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
+CPKMatrixD CXF_DotProduct::envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
+	const std::vector<double> & hyps ) {
 
 	// Set square of the signal variance.
 	double sig_sq = hyps[0] * hyps[0];
@@ -250,11 +254,11 @@ CPKMatrixD CXF_DotProduct::envs_struc( const CXF_ClusterDescriptor & envs, const
 		//CPKMatrixD force_dot = envs.descriptors[s] * struc.descriptor_force_dervs[s].transpose();
 		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs.m_descriptors[s], struc.m_descriptors[s] );
 
-#ifdef PK_XFLARE_LOWMEM
-		const CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.m_descriptors[ s ], struc, s );
-#else
-		const CPKMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s ], struc.m_descriptor_force_dervs[ s ] );
-#endif
+		#ifdef PK_XFLARE_LOWMEM
+			const CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.m_descriptors[ s ], struc, s );
+		#else
+			const CPKMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s ], struc.m_descriptor_force_dervs[ s ] );
+		#endif
 
 		//CPKVectorD struc_force_dot = struc.descriptor_force_dots[s];
 
@@ -340,7 +344,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-CPKMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2, const std::vector<double> & hyps ) {
+CPKMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
+	const std::vector<double> & hyps ) {
 
 	//throw std::logic_error("struc_struc kernel for DotProduct is not implemented");
 
@@ -391,13 +396,13 @@ CPKMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, con
 		//CPKMatrixD force_force = struc1.descriptor_force_dervs[s] * struc2.descriptor_force_dervs[s].transpose();
 		CPKMatrixD dot_vals = LA_MatMatMul_NT( struc1.m_descriptors[s], struc2.m_descriptors[s] );
 
-#ifdef PK_XFLARE_LOWMEM
-		const CPKMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs( struc1, s );
-		const CPKMatrixD force_dervs_2 = struc2.m_pDescriptor->compute_force_dervs( struc2, s );
-#else
-		const CPKMatrixD & force_dervs_1 = struc1.m_descriptor_force_dervs[s];
-		const CPKMatrixD & force_dervs_2 = struc2.m_descriptor_force_dervs[s];
-#endif
+		#ifdef PK_XFLARE_LOWMEM
+			const CPKMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs( struc1, s );
+			const CPKMatrixD force_dervs_2 = struc2.m_pDescriptor->compute_force_dervs( struc2, s );
+		#else
+			const CPKMatrixD & force_dervs_1 = struc1.m_descriptor_force_dervs[s];
+			const CPKMatrixD & force_dervs_2 = struc2.m_descriptor_force_dervs[s];
+		#endif
 
 		const CPKMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.m_descriptors[s] );
 		const CPKMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.m_descriptors[s] );
@@ -586,8 +591,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									int stress_ind_1 = stress_inds[m];
 									for (int p = m; p < 3; p++) {
 										double coord = struc1.m_neighbor_coordinates[s](ind1, p);
-										par_mat[i](1 + 3 * struc1.m_n_atoms + stress_ind_1, 1 + c_ind_2 * 3 + n) -= kern_val * coord * vol_inv_1;
-										par_mat[i](1 + 3 * struc1.m_n_atoms + stress_ind_1, 1 + n_ind_2 * 3 + n) += kern_val * coord * vol_inv_1;
+										par_mat[i](1 + 3 * struc1.m_n_atoms + stress_ind_1, 1 + c_ind_2 * 3 + n) -=
+											kern_val * coord * vol_inv_1;
+										par_mat[i](1 + 3 * struc1.m_n_atoms + stress_ind_1, 1 + n_ind_2 * 3 + n) +=
+											kern_val * coord * vol_inv_1;
 										stress_ind_1++;
 									}
 
@@ -595,8 +602,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									int stress_ind_2 = stress_inds[n];
 									for (int p = n; p < 3; p++) {
 										double coord = struc2.m_neighbor_coordinates[s](ind2, p);
-										par_mat[i](1 + c_ind_1 * 3 + m, 1 + 3 * struc2.m_n_atoms + stress_ind_2) -= kern_val * coord * vol_inv_2;
-										par_mat[i](1 + n_ind_1 * 3 + m, 1 + 3 * struc2.m_n_atoms + stress_ind_2) += kern_val * coord * vol_inv_2;
+										par_mat[i](1 + c_ind_1 * 3 + m, 1 + 3 * struc2.m_n_atoms + stress_ind_2) -=
+											kern_val * coord * vol_inv_2;
+										par_mat[i](1 + n_ind_1 * 3 + m, 1 + 3 * struc2.m_n_atoms + stress_ind_2) +=
+											kern_val * coord * vol_inv_2;
 										stress_ind_2++;
 									}
 
@@ -607,7 +616,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 										stress_ind_2 = stress_inds[n];
 										for (int q = n; q < 3; q++) {
 											double coord2 = struc2.m_neighbor_coordinates[s](ind2, q);
-											par_mat[i](1 + 3 * struc1.m_n_atoms + stress_ind_1, 1 + 3 * struc2.m_n_atoms + stress_ind_2) += kern_val * coord1 * coord2 * vol_inv_1 * vol_inv_2;
+											par_mat[i](1 + 3 * struc1.m_n_atoms + stress_ind_1, 1 + 3 * struc2.m_n_atoms + stress_ind_2) +=
+												kern_val * coord1 * coord2 * vol_inv_1 * vol_inv_2;
 											stress_ind_2++;
 										}
 										stress_ind_1++;
@@ -665,11 +675,11 @@ CPKVectorD CXF_DotProduct::self_kernel_struc( const CXF_DescriptorValues & struc
 		// CPKMatrixD force_dot = PK_MatMatMul_NT( struc.descriptor_force_dervs[s], struc.descriptors[s] );
 		// CPKMatrixD force_force = PK_MatMatMul_NT( struc.descriptor_force_dervs[s], struc.descriptor_force_dervs[s] );
 
-#ifdef PK_XFLARE_LOWMEM
-		const CPKMatrixD force_dervs = struc.m_pDescriptor->compute_force_dervs( struc, s );
-#else
-		const CPKMatrixD & force_dervs = struc.m_descriptor_force_dervs[s];
-#endif
+		#ifdef PK_XFLARE_LOWMEM
+			const CPKMatrixD force_dervs = struc.m_pDescriptor->compute_force_dervs( struc, s );
+		#else
+			const CPKMatrixD & force_dervs = struc.m_descriptor_force_dervs[s];
+		#endif
 
 		const CPKMatrixD force_dot   = LA_MatMatMul_NT( force_dervs, struc.m_descriptors[s] );
 		const CPKMatrixD force_force = LA_MatMatMul_NT( force_dervs, force_dervs );
@@ -810,7 +820,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-std::vector<CPKMatrixD> CXF_DotProduct::Kuu_grad( const CXF_ClusterDescriptor & envs, const CPKMatrixD & Kuu, const std::vector<double> & new_hyps ) {
+std::vector<CPKMatrixD> CXF_DotProduct::Kuu_grad( const CXF_ClusterDescriptor & envs, const CPKMatrixD & Kuu,
+	const std::vector<double> & new_hyps ) {
 
 	UNUSED(envs);
 
@@ -832,7 +843,9 @@ std::vector<CPKMatrixD> CXF_DotProduct::Kuu_grad( const CXF_ClusterDescriptor & 
 
 
 
-std::vector<CPKMatrixD> CXF_DotProduct::Kuf_grad( const CXF_ClusterDescriptor & envs, const std::vector<const CXF_Structure*> & strucs, int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & new_hyps ) {
+std::vector<CPKMatrixD> CXF_DotProduct::Kuf_grad( const CXF_ClusterDescriptor & envs,
+	const std::vector<const CXF_Structure*> & strucs, int kernel_index, const CPKMatrixD & Kuf,
+	const std::vector<double> & new_hyps ) {
 
 	UNUSED(strucs); UNUSED(kernel_index); UNUSED(envs);
 

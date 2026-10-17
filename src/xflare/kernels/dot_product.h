@@ -50,6 +50,7 @@ class CXF_ClusterDescriptor;
 
 
 
+
 class CXF_DotProduct : public CXF_Kernel {
 public:
 
@@ -101,6 +102,7 @@ public:
 
 	double m_sigma, m_sig2, m_power;
 };
+
 
 
 

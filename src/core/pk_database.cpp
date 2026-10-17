@@ -49,7 +49,7 @@ const char *GetSourceVersion_pk_database() {
 
 
 
-bool CPKDatabaseValue::ReadFile_internal( CPKMemFile & mf ) {
+bool CPKDatabaseValue::ReadFile_internal( CPKDatabase *pdb, CPKMemFile & mf, bool force ) {
 
 	char buf[256];
 	const char *p, *q, *r;
@@ -57,7 +57,7 @@ bool CPKDatabaseValue::ReadFile_internal( CPKMemFile & mf ) {
 
 
 _begin:
-	mf.SkipEmpty( " \t\r\n" );
+	pdb->m_iCurrentLine += mf.SkipEmpty_CountNewlines( " \t\r\n" );
 
 	if (mf.IsEOF()) {
 		m_iType = PK_DATABASE_TYPE_VOID;
@@ -68,7 +68,7 @@ _begin:
 
 	if (*p == '{') {
 
-		m_iType = PK_DATABASE_TYPE_ARRAY;
+		m_iType = PK_DATABASE_TYPE_LIST;
 
 		mf.fgetc();
 
@@ -78,20 +78,21 @@ _begin:
 
 		while (true) {
 
-			mf.SkipEmpty( " \t\r\n," );
+			//mf.SkipEmpty( " \t\r\n," );
+			pdb->m_iCurrentLine += mf.SkipEmpty_CountNewlines( " \t\r\n," );
 
 			if (mf.PeekNextChar() == '}')
 				break;
 
 			if (mf.IsEOF()) {
-				pkprintf_err( "\nCPKDatabaseValue::ReadFile_internal(): Error: Unclosed array.\n\n" );
+				pkprintf_err( "\nCPKDatabaseValue::ReadFile_internal(): Error: Unclosed list.\n\n" );
 				return false;
 			}
 
 			CPKDatabaseValue *tpv = new CPKDatabaseValue();
 
-			if (!tpv->ReadFile_internal( mf )) {
-				pkprintf_err( "\nCPKDatabaseValue::ReadFile_internal(): Error while reading array values.\n\n" );
+			if (!tpv->ReadFile_internal( pdb, mf, true )) {
+				pkprintf_err( "\nCPKDatabaseValue::ReadFile_internal(): Error while reading list values.\n\n" );
 				delete tpv;
 				return false;
 			}
@@ -170,19 +171,41 @@ _quotnext:
 
 	} else if (*p == '<') {
 
+		if (force) {
+			pkprintf_err( "\nCPKDatabaseValue::ReadFile_internal(): Error: Section tag not allowed after \"=\" or \":\".\n\n" );
+			return false;
+		}
+
 		// Next subsection --> no value
 		m_iType = PK_DATABASE_TYPE_VOID;
 		return true;
 
 	} else if (strchr( PK_DATABASE_IDENTIFIER_START_CHARSET, *p ) != NULL) {
 
-		// Next keyword --> no value
-		m_iType = PK_DATABASE_TYPE_VOID;
-		return true;
+		if (force) {
+
+			m_iType = PK_DATABASE_TYPE_FLAG;
+
+			i = (int)strspn( p, PK_DATABASE_IDENTIFIER_CHARSET );
+
+			memcpy( buf, p, i );
+			buf[i] = 0;
+
+			m_pData = new std::string( buf );
+
+			mf.m_iPointerRead += i;
+
+		} else {
+
+			// Next keyword --> no value
+			m_iType = PK_DATABASE_TYPE_VOID;
+			return true;
+		}
 
 	} else if (*p == '#') {
 
 		mf.SkipUntilChar( '\n' );
+		pdb->m_iCurrentLine++;
 		goto _begin;
 
 	} else {
@@ -197,7 +220,7 @@ _quotnext:
 
 
 
-bool CPKDatabaseSection::ReadFile_internal( CPKMemFile & mf, int source ) {
+bool CPKDatabaseSection::ReadFile_internal( CPKDatabase *pdb, CPKMemFile & mf, int source ) {
 
 	const char *p, *q;
 	char buf[256];
@@ -206,7 +229,8 @@ bool CPKDatabaseSection::ReadFile_internal( CPKMemFile & mf, int source ) {
 
 	//pkprintf( ">>> ReadNode >>>\n" );
 
-	mf.SkipEmpty( " \t\r\n" );
+	//mf.SkipEmpty( " \t\r\n" );
+	pdb->m_iCurrentLine += mf.SkipEmpty_CountNewlines( " \t\r\n" );
 
 	if (mf.IsEOF()) {
 		pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal(): Error: Unexpected end of file while reading section definition.\n\n" );
@@ -256,11 +280,12 @@ bool CPKDatabaseSection::ReadFile_internal( CPKMemFile & mf, int source ) {
 
 	mf.m_iPointerRead += q-p+1;
 
-	if (!ReadFile_internal_inner( mf, source ))
+	if (!ReadFile_internal_inner( pdb, mf, source ))
 		return false;
 
 _cnext:
-	mf.SkipEmpty( " \t\r\n" );
+	//mf.SkipEmpty( " \t\r\n" );
+	pdb->m_iCurrentLine += mf.SkipEmpty_CountNewlines( " \t\r\n" );
 
 	if (mf.IsEOF()) {
 		pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal(): Error: Unexpected end of file while reading section definition.\n\n" );
@@ -269,6 +294,7 @@ _cnext:
 
 	if (mf.PeekNextChar() == '#') {
 		mf.SkipUntilChar( '\n' );
+		pdb->m_iCurrentLine++;
 		goto _cnext;
 	}
 
@@ -315,7 +341,7 @@ _cnext:
 
 
 
-bool CPKDatabaseSection::ReadFile_internal_inner( CPKMemFile & mf, int source ) {
+bool CPKDatabaseSection::ReadFile_internal_inner( CPKDatabase *pdb, CPKMemFile & mf, int source ) {
 
 	const char *p;
 	CPKDatabaseSection *pn;
@@ -328,7 +354,8 @@ bool CPKDatabaseSection::ReadFile_internal_inner( CPKMemFile & mf, int source ) 
 
 	while (true) {
 
-		mf.SkipEmpty( " \t\r\n" );
+		//mf.SkipEmpty( " \t\r\n" );
+		pdb->m_iCurrentLine += mf.SkipEmpty_CountNewlines( " \t\r\n" );
 
 		if (mf.IsEOF())
 			break;
@@ -343,9 +370,11 @@ bool CPKDatabaseSection::ReadFile_internal_inner( CPKMemFile & mf, int source ) 
 			pn = new CPKDatabaseSection();
 			m_oaChildSections.push_back( pn );
 			pn->m_iSource = source;
+			pn->m_iLine = pdb->m_iCurrentLine;
 			pn->m_pParent = this;
 
-			if (!pn->ReadFile_internal( mf, source )) {
+			if (!pn->ReadFile_internal( pdb, mf, source )) {
+				pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal_inner(): Error while reading subsection.\n\n" );
 				return false;
 			}
 
@@ -354,9 +383,10 @@ bool CPKDatabaseSection::ReadFile_internal_inner( CPKMemFile & mf, int source ) 
 
 		if (strchr( PK_DATABASE_IDENTIFIER_START_CHARSET, *p ) != NULL) {
 
-			pe = new CPKDatabaseEntry();
+			pe = new CPKDatabaseEntry( this );
 			m_oaEntries.push_back( pe );
 			pe->m_iSource = source;
+			pe->m_iLine = pdb->m_iCurrentLine;
 
 			i = (int)strspn( p, PK_DATABASE_IDENTIFIER_CHARSET );
 
@@ -364,7 +394,18 @@ bool CPKDatabaseSection::ReadFile_internal_inner( CPKMemFile & mf, int source ) 
 			buf[i] = 0;
 			pe->m_sKey = (const char*)buf;
 
-			if (!pe->m_oValue.ReadFile_internal( mf )) {
+			//mf.SkipEmpty( " \t\r\n" );
+			pdb->m_iCurrentLine += mf.SkipEmpty_CountNewlines( " \t\r\n" );
+
+			bool force = false;
+
+			if ((mf.PeekNextChar() == ':') || (mf.PeekNextChar() == '=')) {
+				mf.fgetc();
+				force = true;
+			}
+
+			if (!pe->m_oValue.ReadFile_internal( pdb, mf, force )) {
+				pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal_inner(): Error while reading value.\n\n" );
 				return false;
 			}
 
@@ -374,6 +415,7 @@ bool CPKDatabaseSection::ReadFile_internal_inner( CPKMemFile & mf, int source ) 
 		if (*p == '#') {
 
 			mf.SkipUntilChar( '\n' );
+			pdb->m_iCurrentLine++;
 			continue;
 		}
 
@@ -401,6 +443,8 @@ bool CPKDatabase::ReadFile( const char *s, int source ) {
 		return false;
 	}
 
+	m_bInputFileLoaded = true;
+
 	return true;
 }
 
@@ -413,29 +457,31 @@ bool CPKDatabase::ReadFile_internal( CPKMemFile & mf, int source ) {
 		delete m_pRootNode;
 
 	m_pRootNode = new CPKDatabaseSection();
+	m_pRootNode->m_iSource = source;
+	m_pRootNode->m_iLine = 0;
 
-	return m_pRootNode->ReadFile_internal_inner( mf, source );
+	return m_pRootNode->ReadFile_internal_inner( this, mf, source );
 }
 
 
 
 
-void CPKDatabase::PrintTree() const {
+void CPKDatabase::PrintTree( FILE *a ) const {
 
 	if (m_pRootNode == NULL)
 		return;
 
-	pkprintf( PK_COL_WHITE, "------------------------------------------------------------------------------------------\n" );
+	pkprintf_or_file( PK_COL_WHITE, a, "------------------------------------------------------------------------------------------\n" );
 
-	REC_PrintOrFileTree( NULL, m_pRootNode, 0, 0xFFFFFFFF, true );
+	REC_PrintOrFileTree( a, m_pRootNode, 0, 0xFFFFFFFF, true );
 
-	pkprintf( PK_COL_WHITE, "------------------------------------------------------------------------------------------\n" );
+	pkprintf_or_file( PK_COL_WHITE, a, "------------------------------------------------------------------------------------------\n" );
 }
 
 
 
 
-void CPKDatabase::REC_PrintOrFileTree( FILE *a, CPKDatabaseSection *elem, int depth, unsigned int bitmask, bool w ) const {
+void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, int depth, unsigned int bitmask, bool w ) const {
 
 	int z, z2;
 	bool last;
@@ -491,10 +537,10 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, CPKDatabaseSection *elem, int de
 			pkprintf_or_file( a, "`--" );
 		else
 			pkprintf_or_file( a, "|--" );
-		pkprintf_or_file( a, " %s", elem->m_oaEntries[z]->m_sKey.c_str() );
-		if (elem->m_oaEntries[z]->m_oValue.GetType() != PK_DATABASE_TYPE_VOID) {
+		pkprintf_or_file( a, " %s", elem->m_oaEntries[z]->GetKey().c_str() );
+		if (elem->m_oaEntries[z]->GetValue()->GetType() != PK_DATABASE_TYPE_VOID) {
 			pkprintf_or_file( a, " --> " );
-			REC_PrintValue( a, &elem->m_oaEntries[z]->m_oValue );
+			REC_PrintValue( a, elem->m_oaEntries[z]->GetValue() );
 		}
 		pkprintf_or_file( a, "\n" );
 	}
@@ -503,7 +549,7 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, CPKDatabaseSection *elem, int de
 
 
 
-void CPKDatabase::REC_PrintValue( FILE *a, CPKDatabaseValue *val ) const {
+void CPKDatabase::REC_PrintValue( FILE *a, const CPKDatabaseValue *val ) const {
 
 	switch( val->GetType() ) {
 
@@ -512,6 +558,10 @@ void CPKDatabase::REC_PrintValue( FILE *a, CPKDatabaseValue *val ) const {
 
 		case PK_DATABASE_TYPE_STRING:
 			pkprintf_or_file( a, "\"%s\"", val->GetString().c_str() );
+			break;
+
+		case PK_DATABASE_TYPE_FLAG:
+			pkprintf_or_file( a, "%s", val->GetFlag().c_str() );
 			break;
 
 		case PK_DATABASE_TYPE_INTEGER:
@@ -529,11 +579,11 @@ void CPKDatabase::REC_PrintValue( FILE *a, CPKDatabaseValue *val ) const {
 				pkprintf_or_file( a, "FALSE" );
 			break;
 
-		case PK_DATABASE_TYPE_ARRAY:
+		case PK_DATABASE_TYPE_LIST:
 			pkprintf_or_file( a, "{ " );
-			for (int z=0;z<val->GetArraySize();z++) {
-				REC_PrintValue( a, val->GetArrayEntry( z ) );
-				if (z+1 < val->GetArraySize())
+			for (int z=0;z<val->GetListSize();z++) {
+				REC_PrintValue( a, val->GetListEntry( z ) );
+				if (z+1 < val->GetListSize())
 					pkprintf_or_file( a, ", " );
 			}
 			pkprintf_or_file( a, " }" );
@@ -541,6 +591,436 @@ void CPKDatabase::REC_PrintValue( FILE *a, CPKDatabaseValue *val ) const {
 	}
 }
 
+
+
+
+CPKDatabaseValue::~CPKDatabaseValue() {
+
+	switch( m_iType ) {
+		case PK_DATABASE_TYPE_UNKNOWN:
+		case PK_DATABASE_TYPE_VOID:
+		case PK_DATABASE_TYPE_INTEGER:
+		case PK_DATABASE_TYPE_REAL:
+		case PK_DATABASE_TYPE_BOOLEAN:
+			// Do nothing
+			break;
+		case PK_DATABASE_TYPE_STRING:
+		case PK_DATABASE_TYPE_FLAG:
+			delete (std::string*)m_pData;
+			break;
+		case PK_DATABASE_TYPE_LIST:
+			std::vector<CPKDatabaseValue*> *tpa = (std::vector<CPKDatabaseValue*>*)m_pData;
+			for (int z=0;z<(int)tpa->size();z++)
+				delete (*tpa)[ z ];
+			tpa->clear();
+			break;
+	}
+
+	m_pData = NULL;
+}
+
+
+
+
+int CPKDatabaseValue::GetType() const {
+
+	return m_iType;
+}
+
+
+
+
+PK_INT_TYPE CPKDatabaseValue::GetInteger() const {
+
+	if (m_iType != PK_DATABASE_TYPE_INTEGER) {
+		pkprintf_err( "\nCPKDatabaseValue::GetInteger(): Error: Entry is of type \"%s\" instead of Integer.\n\n",
+			PKDatabaseTypeString( m_iType ) );
+		PKABORT;
+	}
+
+	return m_iInteger;
+}
+
+
+
+
+double CPKDatabaseValue::GetReal() const {
+
+	if (m_iType == PK_DATABASE_TYPE_REAL)
+		return m_fReal;
+
+	if (m_iType == PK_DATABASE_TYPE_INTEGER)
+		return (double)m_iInteger;
+
+	pkprintf_err( "\nCPKDatabaseValue::GetReal(): Error: Entry is of type \"%s\" instead of Real.\n\n",
+		PKDatabaseTypeString( m_iType ) );
+	PKABORT;
+}
+
+
+
+
+bool CPKDatabaseValue::GetBoolean() const {
+
+	if (m_iType != PK_DATABASE_TYPE_BOOLEAN) {
+		pkprintf_err( "\nCPKDatabaseValue::GetBoolean(): Error: Entry is of type \"%s\" instead of Boolean.\n\n",
+			PKDatabaseTypeString( m_iType ) );
+		PKABORT;
+	}
+
+	return (m_iInteger != 0);
+}
+
+
+
+
+std::string CPKDatabaseValue::GetString() const {
+
+	if (m_iType != PK_DATABASE_TYPE_STRING) {
+		pkprintf_err( "\nCPKDatabaseValue::GetString(): Error: Entry is of type \"%s\" instead of String.\n\n",
+			PKDatabaseTypeString( m_iType ) );
+		PKABORT;
+	}
+
+	return *(std::string*)m_pData;
+}
+
+
+
+
+std::string CPKDatabaseValue::GetFlag() const {
+
+	if (m_iType != PK_DATABASE_TYPE_FLAG) {
+		pkprintf_err( "\nCPKDatabaseValue::GetFlag(): Error: Entry is of type \"%s\" instead of Flag.\n\n",
+			PKDatabaseTypeString( m_iType ) );
+		PKABORT;
+	}
+
+	return *(std::string*)m_pData;
+}
+
+
+
+
+PK_INT_TYPE CPKDatabaseValue::GetListSize() const {
+
+	if (m_iType != PK_DATABASE_TYPE_LIST) {
+		pkprintf_err( "\nCPKDatabaseValue::GetListSize(): Error: Entry is of type \"%s\" instead of List.\n\n",
+			PKDatabaseTypeString( m_iType ) );
+		PKABORT;
+	}
+
+	return (PK_INT_TYPE)((std::vector<CPKDatabaseValue*>*)m_pData)->size();
+}
+
+
+
+
+CPKDatabaseValue* CPKDatabaseValue::GetListEntry( int idx ) const {
+
+	if (m_iType != PK_DATABASE_TYPE_LIST) {
+		pkprintf_err( "\nCPKDatabaseValue::GetListEntry(): Error: Entry is of type \"%s\" instead of List.\n\n",
+			PKDatabaseTypeString( m_iType ) );
+		PKABORT;
+	}
+
+	std::vector<CPKDatabaseValue*> *tpa = (std::vector<CPKDatabaseValue*>*)m_pData;
+
+	if ((idx < 0) || (idx >= (int)tpa->size())) {
+		pkprintf_err( "\nCPKDatabaseValue::GetListEntry(): Error: List index %d out of range (0 .. " PK_PF_ST ").\n\n",
+			idx, tpa->size()-1 );
+		PKABORT;
+	}
+
+	return (*tpa)[ idx ];
+}
+
+
+
+
+std::string CPKDatabaseEntry::GetKey() const {
+
+	return m_sKey;
+}
+
+
+
+
+bool CPKDatabaseEntry::KeyMatch( const char *s ) const {
+
+	return (strcmp_nocase( m_sKey.c_str(), s ) == 0);
+}
+
+
+
+
+const CPKDatabaseValue* CPKDatabaseEntry::GetValue() const {
+
+	return &m_oValue;
+}
+
+
+
+
+int CPKDatabaseEntry::GetLineNumber() const {
+
+	return m_iLine+1;
+}
+
+
+
+
+bool CPKDatabaseEntry::IsKeyUnique() const {
+
+	return (m_pSection->GetEntryCountByKey( m_sKey.c_str() ) == 1);
+}
+
+
+
+
+CPKDatabaseSection::~CPKDatabaseSection() {
+
+	int z;
+
+	for (z=0;z<(int)m_oaChildSections.size();z++)
+		delete m_oaChildSections[z];
+
+	m_oaChildSections.clear();
+
+	for (z=0;z<(int)m_oaEntries.size();z++)
+		delete m_oaEntries[z];
+
+	m_oaEntries.clear();
+}
+
+
+
+
+std::string CPKDatabaseSection::GetName() const {
+
+	return m_sName;
+}
+
+
+
+
+int CPKDatabaseSection::GetLineNumber() const {
+
+	return m_iLine+1;
+}
+
+
+
+
+bool CPKDatabaseSection::NameMatch( const char *s ) const {
+
+	return (strcmp_nocase( m_sName.c_str(), s ) == 0);
+}
+
+
+
+
+int CPKDatabaseSection::GetSubsectionCount() const {
+
+	return (int)m_oaChildSections.size();
+}
+
+
+
+
+const CPKDatabaseSection* CPKDatabaseSection::GetNextSubsection( const CPKDatabaseSection *previous ) const {
+
+	if (m_oaEntries.size() == 0)
+		return NULL;
+
+	if (previous == NULL)
+		return m_oaChildSections[ 0 ];
+
+	const int idx = (int)(previous - m_oaChildSections[ 0 ]);
+
+	if ((idx < 0) || (idx >= (int)m_oaChildSections.size())) { // Sanity check
+		pkprintf_err( "\nCPKDatabaseSection::GetNextSubsection(): Internal error, idx=%d out of range (0 .. %d).\n\n",
+			idx, (int)m_oaChildSections.size()-1 );
+		PKABORT;
+	}
+
+	if (m_oaChildSections[ idx ] != previous) { // Sanity check
+		pkprintf_err( "\nCPKDatabaseSection::GetNextSubsection(): Internal error, %p != %p.\n\n",
+			(void*)m_oaChildSections[ idx ], (void*)previous );
+		PKABORT;
+	}
+
+	if (idx+1 < (int)m_oaChildSections.size())
+		return m_oaChildSections[ idx+1 ];
+	else
+		return NULL;
+}
+
+
+
+
+int CPKDatabaseSection::GetSubsectionCountByName( const char *name ) const {
+
+	int ti=0;
+
+	for (int z=0;z<(int)m_oaChildSections.size();z++)
+		if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
+			ti++;
+
+	return ti;
+}
+
+
+
+
+const CPKDatabaseSection* CPKDatabaseSection::GetNextSubsectionByName( const char *name, const CPKDatabaseSection *previous ) const {
+
+	if (m_oaChildSections.size() == 0)
+		return NULL;
+
+	if (previous == NULL) {
+		for (int z=0;z<(int)m_oaChildSections.size();z++)
+			if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
+				return m_oaChildSections[ z ];
+		return NULL;
+	}
+
+	const int idx = (int)(previous - m_oaChildSections[ 0 ]);
+
+	if ((idx < 0) || (idx >= (int)m_oaChildSections.size())) { // Sanity check
+		pkprintf_err( "\nCPKDatabaseSection::GetNextSubsectionByName(): Internal error, idx=%d out of range (0 .. %d).\n\n",
+			idx, (int)m_oaChildSections.size()-1 );
+		PKABORT;
+	}
+
+	if (m_oaChildSections[ idx ] != previous) { // Sanity check
+		pkprintf_err( "\nCPKDatabaseSection::GetNextSubsectionByName(): Internal error, %p != %p.\n\n",
+			(void*)m_oaChildSections[ idx ], (void*)previous );
+		PKABORT;
+	}
+
+	for (int z=idx+1;z<(int)m_oaChildSections.size();z++)
+		if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
+			return m_oaChildSections[ z ];
+
+	return NULL;
+}
+
+
+
+
+int CPKDatabaseSection::GetEntryCount() const {
+
+	return (int)m_oaEntries.size();
+}
+
+
+
+
+const CPKDatabaseEntry* CPKDatabaseSection::GetNextEntry( const CPKDatabaseEntry *previous ) const {
+
+	if (m_oaEntries.size() == 0)
+		return NULL;
+
+	if (previous == NULL)
+		return m_oaEntries[ 0 ];
+
+	const int idx = (int)(previous - m_oaEntries[ 0 ]);
+
+	if ((idx < 0) || (idx >= (int)m_oaEntries.size())) { // Sanity check
+		pkprintf_err( "\nCPKDatabaseSection::GetNextEntry(): Internal error, idx=%d out of range (0 .. %d).\n\n",
+			idx, (int)m_oaEntries.size()-1 );
+		PKABORT;
+	}
+
+	if (m_oaEntries[ idx ] != previous) { // Sanity check
+		pkprintf_err( "\nCPKDatabaseSection::GetNextEntry(): Internal error, %p != %p.\n\n",
+			(void*)m_oaEntries[ idx ], (void*)previous );
+		PKABORT;
+	}
+
+	if (idx+1 < (int)m_oaEntries.size())
+		return m_oaEntries[ idx+1 ];
+	else
+		return NULL;
+}
+
+
+
+
+int CPKDatabaseSection::GetEntryCountByKey( const char *key ) const {
+
+	int ti=0;
+
+	for (int z=0;z<(int)m_oaEntries.size();z++)
+		if (strcmp_nocase( key, m_oaEntries[ z ]->m_sKey.c_str() ) == 0)
+			ti++;
+
+	return ti;
+}
+
+
+
+
+const CPKDatabaseEntry* CPKDatabaseSection::GetNextEntryByKey( const char *key, const CPKDatabaseEntry *previous ) const {
+
+	if (m_oaEntries.size() == 0)
+		return NULL;
+
+	if (previous == NULL) {
+		for (int z=0;z<(int)m_oaEntries.size();z++)
+			if (strcmp_nocase( key, m_oaEntries[ z ]->m_sKey.c_str() ) == 0)
+				return m_oaEntries[ z ];
+		return NULL;
+	}
+
+	const int idx = (int)(previous - m_oaEntries[ 0 ]);
+
+	if ((idx < 0) || (idx >= (int)m_oaEntries.size())) { // Sanity check
+		pkprintf_err( "\nCPKDatabaseSection::GetNextEntryByKey(): Internal error, idx=%d out of range (0 .. %d).\n\n",
+			idx, (int)m_oaEntries.size()-1 );
+		PKABORT;
+	}
+
+	if (m_oaEntries[ idx ] != previous) { // Sanity check
+		pkprintf_err( "\nCPKDatabaseSection::GetNextEntryByKey(): Internal error, %p != %p.\n\n",
+			(void*)m_oaEntries[ idx ], (void*)previous );
+		PKABORT;
+	}
+
+	for (int z=idx+1;z<(int)m_oaEntries.size();z++)
+		if (strcmp_nocase( key, m_oaEntries[ z ]->m_sKey.c_str() ) == 0)
+			return m_oaEntries[ z ];
+
+	return NULL;
+}
+
+
+
+
+CPKDatabase::~CPKDatabase() {
+
+	if (m_pRootNode != NULL) {
+		delete m_pRootNode;
+		m_pRootNode = NULL;
+	}
+}
+
+
+
+
+const CPKDatabaseSection* CPKDatabase::GetRootSection() const {
+
+	return m_pRootNode;
+}
+
+
+
+
+bool CPKDatabase::IsFileLoaded() const {
+
+	return m_bInputFileLoaded;
+}
 
 
 

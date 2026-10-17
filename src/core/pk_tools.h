@@ -76,34 +76,36 @@ class CPKFile;
 
 
 
-#define PK_SUCCESS                   0
-#define PK_ERR_UNKNOWN              -1
-#define PK_ERR_GENERIC              -2
-#define PK_ERR_INVALID_CALL         -3
-#define PK_ERR_INVALID_PARAMETER    -4
-#define PK_ERR_NOT_IMPLEMENTED      -5
-#define PK_ERR_NOT_SUPPORTED        -6
-#define PK_ERR_INTERNAL             -7
-#define PK_ERR_OUT_OF_MEMORY        -8
-#define PK_ERR_FILE_NOT_FOUND       -9
-#define PK_ERR_ACCESS_DENIED       -10
+#define PK_SUCCESS                     0
+#define PK_ERR_UNKNOWN                -1
+#define PK_ERR_GENERIC                -2
+#define PK_ERR_INVALID_CALL           -3
+#define PK_ERR_INVALID_PARAMETER      -4
+#define PK_ERR_NOT_IMPLEMENTED        -5
+#define PK_ERR_NOT_SUPPORTED          -6
+#define PK_ERR_INTERNAL               -7
+#define PK_ERR_OUT_OF_MEMORY          -8
+#define PK_ERR_FILE_NOT_FOUND         -9
+#define PK_ERR_ACCESS_DENIED         -10
+#define PK_ERR_INVALID_FILE_FORMAT   -11
 
 
 
 
 inline const char* PK_GetErrorIDString( int ret ) {
 	switch( ret ) {
-		case PK_SUCCESS:                return "PK_SUCCESS";
-		case PK_ERR_GENERIC:            return "PK_ERR_GENERIC";
-		case PK_ERR_INVALID_CALL:       return "PK_ERR_INVALID_CALL";
-		case PK_ERR_INVALID_PARAMETER:  return "PK_ERR_INVALID_PARAMETER";
-		case PK_ERR_NOT_IMPLEMENTED:    return "PK_ERR_NOT_IMPLEMENTED";
-		case PK_ERR_NOT_SUPPORTED:      return "PK_ERR_NOT_SUPPORTED";
-		case PK_ERR_INTERNAL:           return "PK_ERR_INTERNAL";
-		case PK_ERR_OUT_OF_MEMORY:      return "PK_ERR_OUT_OF_MEMORY";
-		case PK_ERR_FILE_NOT_FOUND:     return "PK_ERR_FILE_NOT_FOUND";
-		case PK_ERR_ACCESS_DENIED:      return "PK_ERR_ACCESS_DENIED";
-		case PK_ERR_UNKNOWN: default:   return "PK_ERR_UNKNOWN";
+		case PK_SUCCESS:                  return "SUCCESS";
+		case PK_ERR_GENERIC:              return "ERR_GENERIC";
+		case PK_ERR_INVALID_CALL:         return "ERR_INVALID_CALL";
+		case PK_ERR_INVALID_PARAMETER:    return "ERR_INVALID_PARAMETER";
+		case PK_ERR_NOT_IMPLEMENTED:      return "ERR_NOT_IMPLEMENTED";
+		case PK_ERR_NOT_SUPPORTED:        return "ERR_NOT_SUPPORTED";
+		case PK_ERR_INTERNAL:             return "ERR_INTERNAL";
+		case PK_ERR_OUT_OF_MEMORY:        return "ERR_OUT_OF_MEMORY";
+		case PK_ERR_FILE_NOT_FOUND:       return "ERR_FILE_NOT_FOUND";
+		case PK_ERR_ACCESS_DENIED:        return "ERR_ACCESS_DENIED";
+		case PK_ERR_INVALID_FILE_FORMAT:  return "ERR_INVALID_FILE_FORMAT";
+		case PK_ERR_UNKNOWN: default:     return "ERR_UNKNOWN";
 	}
 }
 
@@ -577,14 +579,6 @@ bool pk_str_to_double( const char *str, double &f, bool silent=false );
 
 void StringExplode( const std::string & sin, const std::vector<std::string> & sdelim, std::vector<std::string> & arrout, bool nocase );
 
-//void StringExplode( const std::string & sin, const std::string & sdelim, std::vector<std::string> & arrout, bool nocase );
-
-//void StringExplode( const std::string & sin, char sdelim, std::vector<std::string> & arrout );
-
-
-//void HighlightString( std::string s, int from, int to, PK_CONSOLE_COLOR col );
-
-//void HighlightStringErr( std::string s, int from, int to, PK_CONSOLE_COLOR col );
 
 double PKGetTime();
 
@@ -592,17 +586,7 @@ std::string FormatTime( double seconds );
 
 std::string FormatTime_NoMS( double seconds );
 
-//double NormalDistIntegral( double x );
-
-//double GammaLn( double xx );
-
-//double FactorialLn( PK_INT_TYPE n );
-
-//double BinomialCoeff( PK_INT_TYPE n, PK_INT_TYPE k );
-
 char* pk_strrstr( char *haystack, const char *needle );
-
-//bool FindLastLine( const char *fname, const char *pattern, char *outbuf, int buflen, int maxscan=-1 );
 
 std::string FormatList( const std::vector<int> &list, bool sort );
 
@@ -944,5 +928,7 @@ private:
 
 
 
+
 #endif
+
 

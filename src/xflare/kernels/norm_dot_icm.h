@@ -51,6 +51,7 @@ class CXF_ClusterDescriptor;
 
 
 
+
 class CXF_NormalizedDotProduct_ICM : public CXF_Kernel {
 public:
 
@@ -93,6 +94,7 @@ public:
 	int m_no_types, m_n_icm_coeffs;
 	CPKMatrixD m_icm_coeffs;
 };
+
 
 
 

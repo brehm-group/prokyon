@@ -50,6 +50,7 @@
 
 
 
+
 class CXF_SparseGP {
 public:
 
@@ -234,8 +235,8 @@ public:
 	// m_oRandom.srand( seed ) to draw a different stream
 	CPKRandom m_oRandom;
 
-
 };
+
 
 
 

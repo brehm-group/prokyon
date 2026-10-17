@@ -55,6 +55,7 @@ public:
 
 	explicit CXF_B1( CPKInstance & inst );
 
+
 	CXF_B1(
 		CPKInstance & inst,
 		const std::string & radial_basis, const std::string & cutoff_function,
@@ -73,21 +74,25 @@ public:
 		const CPKMatrixD & cutoffs
 	);
 
+
 	CXF_DescriptorValues compute_struc( CXF_Structure & structure ) override;
 
 	double max_cutoff() const override;
 
 	void write_to_file( std::ofstream & coeff_file, int coeff_size ) override;
 
-#ifdef PK_XFLARE_LOWMEM
-	CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
-	) override;
 
-	CPKMatrixD compute_force_dervs(
-		const CXF_DescriptorValues & desc, const int species
-	) override;
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+
+		CPKMatrixD compute_force_dot(
+			const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		) override;
+
+		CPKMatrixD compute_force_dervs(
+			const CXF_DescriptorValues & desc, const int species
+		) override;
+
+	#endif
 
 
 	/**************************************************/
@@ -98,7 +103,6 @@ public:
 	std::string m_radial_basis, m_cutoff_function;
 	std::vector<double> m_cutoff_hyps;
 	std::vector<int> m_descriptor_settings;
-	//const int K = 1; // Body order
 	CPKMatrixD m_cutoffs;
 
 };

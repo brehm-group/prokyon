@@ -559,10 +559,26 @@ void CPKMemFile::ReverseSkipEmpty() {
 
 
 
-void CPKMemFile::SkipEmpty( const char *sep )
-{
+void CPKMemFile::SkipEmpty( const char *sep ) {
+
 	while ((m_iPointerRead < m_iContent) && (strchr(sep,m_pBuffer[m_iPointerRead]) != 0))
 		m_iPointerRead++;
+}
+
+
+
+
+int CPKMemFile::SkipEmpty_CountNewlines( const char *sep ) {
+
+	int i=0;
+
+	while ((m_iPointerRead < m_iContent) && (strchr(sep,m_pBuffer[m_iPointerRead]) != 0)) {
+		if (m_pBuffer[m_iPointerRead] == '\n')
+			i++;
+		m_iPointerRead++;
+	}
+
+	return i;
 }
 
 

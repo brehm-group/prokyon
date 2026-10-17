@@ -44,7 +44,7 @@ class CPKInstance;
 
 // The individual timers
 
-#define PK_TIMER_ALL                                 0
+#define PK_TIMER_ALL                                  0
 
 #define PK_TIMER_XFLARE_ML_AddTrainingStructure       2
 #define PK_TIMER_XFLARE_ML_PredictStructure           3
@@ -123,16 +123,16 @@ class CPKInstance;
 #define PK_TIMER_XFLARE_KERNEL_SE_struc_struc        87
 #define PK_TIMER_XFLARE_KERNEL_SE_self_k_struc       88
 
-#define PK_TIMER_LINALG_Mat_Mat_Mul                 90
-#define PK_TIMER_LINALG_Mat_Vec_Mul                 91
-#define PK_TIMER_LINALG_DotP                        92
-#define PK_TIMER_LINALG_AssignBlock                 93
-#define PK_TIMER_LINALG_AddBlock                    94
-#define PK_TIMER_LINALG_QR                          95
-#define PK_TIMER_LINALG_Cholesky                    96
-#define PK_TIMER_LINALG_SelfAdjointEigenSolver      97
-#define PK_TIMER_LINALG_DiagInverse                 98
-#define PK_TIMER_LINALG_SeqDiscard                  99
+#define PK_TIMER_LINALG_Mat_Mat_Mul                  90
+#define PK_TIMER_LINALG_Mat_Vec_Mul                  91
+#define PK_TIMER_LINALG_DotP                         92
+#define PK_TIMER_LINALG_AssignBlock                  93
+#define PK_TIMER_LINALG_AddBlock                     94
+#define PK_TIMER_LINALG_QR                           95
+#define PK_TIMER_LINALG_Cholesky                     96
+#define PK_TIMER_LINALG_SelfAdjointEigenSolver       97
+#define PK_TIMER_LINALG_DiagInverse                  98
+#define PK_TIMER_LINALG_SeqDiscard                   99
 
 // End for the individual timers
 

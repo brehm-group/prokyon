@@ -57,12 +57,13 @@
 
 
 
-CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels, double energy_noise, double force_noise,
-		double stress_noise ) : m_IN( inst ), m_LA( inst.m_LA ), m_Kuu( inst ), m_Kuf( inst ), m_KnK_e( inst ), m_KnK_f( inst ), m_KnK_s( inst ),
-		m_Sigma( inst ), m_Kuu_inverse( inst ), m_R_inv( inst ), m_L_inv( inst ), m_alpha( inst ), m_R_inv_diag( inst ),
-		m_L_diag( inst ), m_noise_vector( inst ), m_y( inst ), m_e_noise_one( inst ), m_f_noise_one( inst ), m_s_noise_one( inst ),
+CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels, double energy_noise,
+		double force_noise, double stress_noise ) : m_IN( inst ), m_LA( inst.m_LA ), m_Kuu( inst ),
+		m_Kuf( inst ), m_KnK_e( inst ), m_KnK_f( inst ), m_KnK_s( inst ), m_Sigma( inst ), m_Kuu_inverse( inst ),
+		m_R_inv( inst ), m_L_inv( inst ), m_alpha( inst ), m_R_inv_diag( inst ), m_L_diag( inst ),
+		m_noise_vector( inst ), m_y( inst ), m_e_noise_one( inst ), m_f_noise_one( inst ), m_s_noise_one( inst ),
 		m_inv_e_noise_one( inst ), m_inv_f_noise_one( inst ), m_inv_s_noise_one( inst ), m_likelihood_gradient( inst )
- {
+{
 
 	m_new_restart = false;
 	m_n_kernels = 0;
@@ -148,12 +149,13 @@ void CXF_SparseGP::initialize_sparse_descriptors( const CXF_Structure & structur
 	if (m_sparse_descriptors.size() != 0)
 		return;
 
-	//Also initialize CUR_buffer
+	// Also initialize CUR_buffer
 	m_CUR_buffer.resize( structure.m_descriptors.size() );
 
 	for (int i = 0; i < (int)structure.m_descriptors.size(); i++) {
 		CXF_ClusterDescriptor empty_descriptor( m_IN );
-		empty_descriptor.initialize_cluster( structure.m_descriptors[ i ].m_n_types, structure.m_descriptors[ i ].m_n_descriptors );
+		empty_descriptor.initialize_cluster( structure.m_descriptors[ i ].m_n_types,
+			structure.m_descriptors[ i ].m_n_descriptors );
 		m_sparse_descriptors.push_back( empty_descriptor );
 		std::vector<std::vector<int> > empty_indices;
 		m_sparse_indices.push_back( empty_indices );
@@ -235,8 +237,7 @@ std::vector<CPKVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF_S
 
 	for (int i = 0; i < m_n_kernels; i++) {
 
-		K_self.push_back( m_kernels[ i ]->envs_envs( cluster_descriptors[ i ], cluster_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters ).GetDiagonalVector() );
-
+		K_self.push_back(         m_kernels[ i ]->envs_envs( cluster_descriptors[ i ],  cluster_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters ).GetDiagonalVector() );
 		sparse_kernels.push_back( m_kernels[ i ]->envs_envs( cluster_descriptors[ i ], m_sparse_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters ) );
 
 		const int n_clusters = m_sparse_descriptors[ i ].m_n_clusters;
@@ -325,6 +326,7 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 	int n_added_total = 0;
 
 	for (int i = 0; i < m_n_kernels; i++) {
+
 		m_sparse_descriptors[ i ].add_clusters_by_type( structure.m_descriptors[ i ], indices_1[ i ] );
 
 		std::vector<int> added_indices;
@@ -360,9 +362,9 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 	}
 
 	// CUR sparsification
-	if (cur)
+	if (cur) {
 		run_CUR( prune_kernel );
-	else {
+	} else {
 		stack_Kuu();
 		stack_Kuf();
 	}
@@ -585,7 +587,8 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, 
  * @param n_added    Number of uncertain environments to add per kernel (0 adds none).
  * @param cur        Whether to attempt CUR sparsification.
  */
-void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, const std::vector<int>& n_added, bool cur ) {
+void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure,
+	const std::vector<int> & n_added, bool cur ) {
 
 	PK_TIMER_START_2( XFLARE_add_uncertain_envs );
 
@@ -681,9 +684,9 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, 
 	}
 
 	// CUR sparsification
-	if (cur)
+	if (cur) {
 		run_CUR( prune_kernel );
-	else {
+	} else {
 		stack_Kuu();
 		stack_Kuf();
 	}
@@ -935,7 +938,8 @@ void CXF_SparseGP::add_mix_environments(
  *
  * @note It uses the m_oRandom member, which is reproducible across runs unless it is seeded.
  */
-void CXF_SparseGP::add_random_environments( const CXF_Structure & structure, const std::vector<int> & n_added, bool cur ) {
+void CXF_SparseGP::add_random_environments( const CXF_Structure & structure,
+	const std::vector<int> & n_added, bool cur ) {
 
 	PK_TIMER_START_2( XFLARE_add_random_envs );
 
@@ -1030,9 +1034,9 @@ void CXF_SparseGP::add_random_environments( const CXF_Structure & structure, con
 	}
 
 	// CUR sparsification
-	if (cur)
+	if (cur) {
 		run_CUR( prune_kernel );
-	else {
+	} else {
 		stack_Kuu();
 		stack_Kuf();
 	}
@@ -1130,7 +1134,7 @@ void CXF_SparseGP::update_Kuu( const std::vector<CXF_ClusterDescriptor> & cluste
 	for (int i = 0; i < m_n_kernels; i++) {
 
 		const CPKMatrixD prev_block = m_kernels[ i ]->envs_envs( m_sparse_descriptors [ i ], cluster_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters );
-		const CPKMatrixD self_block = m_kernels[ i ]->envs_envs( cluster_descriptors[ i ], cluster_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters );
+		const CPKMatrixD self_block = m_kernels[ i ]->envs_envs(   cluster_descriptors[ i ], cluster_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters );
 
 		const int n_sparse = m_sparse_descriptors [ i ].m_n_clusters;
 		const int n_envs   = cluster_descriptors[ i ].m_n_clusters;
@@ -1147,18 +1151,18 @@ void CXF_SparseGP::update_Kuu( const std::vector<CXF_ClusterDescriptor> & cluste
 			int n3 = 0; // Sparse descriptor counter 2
 			int n4 = 0; // Cluster descriptor counter 2
 			const int n5 = m_sparse_descriptors [ i ].m_n_clusters_by_type[ j ];
-			const int n6 = cluster_descriptors[ i ].m_n_clusters_by_type[ j ];
+			const int n6 =   cluster_descriptors[ i ].m_n_clusters_by_type[ j ];
 
 			for (int k = 0; k < n_types; k++) {
 				const int n7 = m_sparse_descriptors [ i ].m_n_clusters_by_type[ k ];
-				const int n8 = cluster_descriptors[ i ].m_n_clusters_by_type[ k ];
+				const int n8 =   cluster_descriptors[ i ].m_n_clusters_by_type[ k ];
 
 				// This can be optimized by merging the "GetBlock()" into "AssignBlock()" below...
 				const CPKMatrixD prev_vals_1 = prev_block.GetBlock( n1, n4, n5, n8 );
 				const CPKMatrixD prev_vals_2 = prev_block.GetBlock( n3, n2, n7, n6 );
 				const CPKMatrixD self_vals   = self_block.GetBlock( n2, n4, n6, n8 );
 
-				kern_mat.AssignBlock( m_Kuu_kernels[ i ],        n5, n7, n1, n3, n1 + n2,      n3 + n4      );
+				kern_mat.AssignBlock( m_Kuu_kernels[ i ],      n5, n7, n1, n3, n1 + n2,      n3 + n4      );
 				kern_mat.AssignBlock( prev_vals_1,             n5, n8,  0,  0, n1 + n2,      n3 + n4 + n7 );
 				kern_mat.AssignBlock( prev_vals_2.Transpose(), n6, n7,  0,  0, n1 + n2 + n5, n3 + n4      );
 				kern_mat.AssignBlock( self_vals,               n6, n8,  0,  0, n1 + n2 + n5, n3 + n4 + n7 );
@@ -1193,8 +1197,8 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 	for (int i = 0; i < m_n_kernels; i++) {
 
 		const int n_sparse = m_sparse_descriptors[ i ].m_n_clusters;
-		const int n_envs  = cluster_descriptors[ i ].m_n_clusters;
-		const int n_types = cluster_descriptors[ i ].m_n_types;
+		const int n_envs   =  cluster_descriptors[ i ].m_n_clusters;
+		const int n_types  =  cluster_descriptors[ i ].m_n_types;
 
 		// Precompute indices.
 		std::vector<int> inds( n_types + 1, 0 );
@@ -1203,7 +1207,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 		//m_IN.pkiprintf( "update_Kuf n_types %d\n", n_types );
 		for (int j = 0; j < n_types; j++) {
 			const int t1 = m_sparse_descriptors [ i ].m_n_clusters_by_type[ j ];
-			const int t2 = cluster_descriptors[ i ].m_n_clusters_by_type[ j ];
+			const int t2 =   cluster_descriptors[ i ].m_n_clusters_by_type[ j ];
 			counter += t1 + t2;
 			inds[ j + 1 ] = counter;
 		}
@@ -1226,7 +1230,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 				int current_count = 0;
 				const int u_ind = inds[ k ];
 				const int n3 = m_sparse_descriptors [ i ].m_n_clusters_by_type[ k ];
-				const int n4 = cluster_descriptors[ i ].m_n_clusters_by_type[ k ];
+				const int n4 =   cluster_descriptors[ i ].m_n_clusters_by_type[ k ];
 
 				if (m_training_structures[ j ]->m_energy.GetDim() != 0) {
 					kern_mat.AssignBlock( m_Kuf_kernels[ i ],   n3, 1, n1, m_label_count[ j ], u_ind,      m_label_count[ j ] );
@@ -1348,7 +1352,8 @@ void CXF_SparseGP::add_training_structure(
 
 			const int n_sparse = m_sparse_descriptors[ i ].m_n_clusters;
 
-			envs_struc_kernels = m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], structure.m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters );
+			envs_struc_kernels = m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], structure.m_descriptors[ i ],
+				m_kernels[ i ]->m_kernel_hyperparameters );
 
 			m_Kuf_kernels[ i ].ConservativeResize( n_sparse, m_n_labels + n_struc_labels );
 			m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, m_n_labels );
@@ -2078,7 +2083,8 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 
 			// Derivative of complexity over sigma
 			// TODO: The 2nd term is not very stable numerically, because dK_noise_K is very large, and Kuu_grads is small.
-			complexity_grad( hyp_index + j ) += 1.0/2.0 * LA_MatMatMul( Kuu_i.Inverse(), Kuu_grad[ j + 1 ] ).Trace() - 1.0/2.0 * LA_MatMatMul( Pi_mat, m_Sigma ).Trace();
+			complexity_grad( hyp_index + j ) += 1.0/2.0 * LA_MatMatMul( Kuu_i.Inverse(), Kuu_grad[ j + 1 ] ).Trace() -
+				1.0/2.0 * LA_MatMatMul( Pi_mat, m_Sigma ).Trace();
 
 			// Derivative of data_fit over sigma
 			CPKVectorD dK_alpha( m_IN );
@@ -2618,7 +2624,7 @@ void CXF_SparseGP::write_varmap_coefficients( std::string file_name, std::string
 
 	// Write descriptor information to file.
 	int coeff_size = varmap_coeffs.GetRowVector(0).GetDim();
-	m_training_structures[0]->m_descriptor_calculators[kernel_index]->write_to_file(coeff_file, coeff_size);
+	m_training_structures[0]->m_descriptor_calculators[kernel_index]->write_to_file( coeff_file, coeff_size );
 
 	// Write beta vectors to file.
 	coeff_file << std::scientific << std::setprecision(16);
@@ -2774,7 +2780,8 @@ void CXF_SparseGP::write_sparse_descriptors( std::string file_name, std::string 
 						coeff_file << 0.0 << " ";
 					} else {
 						if (m_kernels[ i ]->m_kernel_name.find("NormalizedDotProduct") != std::string::npos)
-							coeff_file << m_sparse_descriptors[ i ].m_descriptors[ s ]( j, k ) / m_sparse_descriptors[ i ].m_descriptor_norms[ s ]( j ) << " ";
+							coeff_file << m_sparse_descriptors[ i ].m_descriptors[ s ]( j, k ) /
+								m_sparse_descriptors[ i ].m_descriptor_norms[ s ]( j ) << " ";
 						else
 							coeff_file << m_sparse_descriptors[ i ].m_descriptors[ s ]( j, k ) << " ";
 					}
@@ -2875,7 +2882,7 @@ void CXF_SparseGP::CUR_Kuu_legacy( const int max_n, const double cutoff ) {
 			for (int i = 0; i < (int)scores.size(); i++)
 				sorted_scores.push_back( { i, scores[ i ] } );
 
-			std::sort( sorted_scores.begin(), sorted_scores.end(), []( const std::pair<int, double>& a, const std::pair<int, double>& b ) {
+			std::sort( sorted_scores.begin(), sorted_scores.end(), []( const std::pair<int, double> & a, const std::pair<int, double> & b ) {
 				return a.second > b.second;
 			} );
 
@@ -3395,7 +3402,8 @@ std::vector<int> CXF_SparseGP::CUR_type_caps( const int ikernel ) {
 
 	// TODO: Make the avg/min_env_per_type kernel specific?
 
-	const int n_types = m_sparse_descriptors.empty() ? (int)m_counts_per_type.size() : m_sparse_descriptors[ ikernel ].m_n_types;
+	const int n_types = m_sparse_descriptors.empty() ? (int)m_counts_per_type.size()
+		: m_sparse_descriptors[ ikernel ].m_n_types;
 
 	// avg_env_per_type == 0: cap at the floor for every type
 	if (m_avg_env_per_type == 0)
@@ -3450,7 +3458,8 @@ std::vector<int> CXF_SparseGP::CUR_type_caps( const int ikernel ) {
  * @param scores   Per-env graded redundancy scores (higher = more removable; cumulative env id).
  * @param caps     Per-type caps from CUR_type_caps (size n_types).
  */
-void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double> & scores, const std::vector<int> & caps ) {
+void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double> & scores,
+	const std::vector<int> & caps ) {
 
 	const int n_env   = (int)scores.size(); // number of sparse envs for this kernel
 	const int n_types = m_sparse_descriptors[ ikernel ].m_n_types;
@@ -3640,13 +3649,17 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const
 	for (int itp = 0; itp < m_sparse_descriptors[ ikernel ].m_n_types; itp++) {
 
 		// Delete rows in sparse_descriptors[ikernel].descriptors[ispecies]
-		m_sparse_descriptors[ ikernel ].m_descriptors[ itp ] = LA_MatKeepRows( m_sparse_descriptors[ ikernel ].m_descriptors[ itp ], id_keep_by_type[ itp ] );
+		m_sparse_descriptors[ ikernel ].m_descriptors[ itp ] =
+			LA_MatKeepRows( m_sparse_descriptors[ ikernel ].m_descriptors[ itp ], id_keep_by_type[ itp ] );
 
 		// Kick out entries in sparse_descriptors[ikernel].descriptor_norms[ispecies][entry]
-		m_sparse_descriptors[ ikernel ].m_descriptor_norms[ itp ] = LA_VecKeepVals( m_sparse_descriptors[ ikernel ].m_descriptor_norms[ itp ], id_keep_by_type[ itp ] );
+		m_sparse_descriptors[ ikernel ].m_descriptor_norms[ itp ] =
+			LA_VecKeepVals( m_sparse_descriptors[ ikernel ].m_descriptor_norms[ itp ], id_keep_by_type[ itp ] );
 
 		// Kick out entries in sparse_descriptors[ikernel].cutoff_values[ispecies][entry]
-		const CPKVectorD tempV2 = LA_VecKeepVals( m_sparse_descriptors[ ikernel ].m_cutoff_values[ itp ], id_keep_by_type[ itp ] );
+		const CPKVectorD tempV2 =
+			LA_VecKeepVals( m_sparse_descriptors[ ikernel ].m_cutoff_values[ itp ], id_keep_by_type[ itp ] );
+
 		m_sparse_descriptors[ ikernel ].m_cutoff_values[ itp ] = tempV2;
 	}
 

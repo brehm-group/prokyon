@@ -114,7 +114,8 @@ void CXF_Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size )
 
 
 
-CXF_DescriptorValues::CXF_DescriptorValues( CPKInstance & inst, CXF_Descriptor *desc ) : m_IN( inst ), m_pDescriptor( desc )
+CXF_DescriptorValues::CXF_DescriptorValues( CPKInstance & inst, CXF_Descriptor *desc ) : m_IN( inst ), m_pDescriptor( desc ),
+	m_n_clusters( 0 )
 	#ifdef PK_XFLARE_LOWMEM
 		, m_single_bond_vals( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
 		m_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
@@ -128,7 +129,7 @@ CXF_DescriptorValues::CXF_DescriptorValues( CPKInstance & inst, CXF_Descriptor *
 
 
 
-CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst ) : m_IN( inst ) {
+CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst ) : m_IN( inst ), m_n_clusters( 0 ) {
 }
 
 
@@ -210,7 +211,8 @@ _found:
 
 
 
-void CXF_ClusterDescriptor::add_clusters_by_type( const CXF_DescriptorValues & structure, const std::vector<std::vector<int> > & clusters ) {
+void CXF_ClusterDescriptor::add_clusters_by_type( const CXF_DescriptorValues & structure,
+	const std::vector<std::vector<int> > & clusters ) {
 
 	initialize_cluster( structure.m_n_types, structure.m_n_descriptors );
 

@@ -159,9 +159,9 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 	// Initialize descriptor values.
 	CXF_DescriptorValues desc = CXF_DescriptorValues( m_IN, this );
 
-#ifdef PK_XFLARE_LOWMEM
-	desc.m_descriptor_settings = m_descriptor_settings;
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+		desc.m_descriptor_settings = m_descriptor_settings;
+	#endif
 
 
 	CPKMatrixD neighbor_coords( m_IN );
@@ -171,45 +171,49 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 	const int N    = m_descriptor_settings[ 1 ];
 	const int lmax = m_descriptor_settings[ 2 ];
 
-#ifdef PK_XFLARE_LOWMEM
+	#ifdef PK_XFLARE_LOWMEM
 
-	single_bond_multiple_cutoffs(
-		m_IN, desc.m_single_bond_vals, desc.m_single_bond_force_dervs, neighbor_coords, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-		m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-		m_cutoffs
-	);
+		single_bond_multiple_cutoffs(
+			m_IN, desc.m_single_bond_vals, desc.m_single_bond_force_dervs, neighbor_coords,
+			unique_neighbor_count, cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs
+		);
 
-#else
+	#else
 
-	CPKMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
+		CPKMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
 
-	single_bond_multiple_cutoffs(
-		m_IN, single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-		m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-		m_cutoffs
-	);
+		single_bond_multiple_cutoffs(
+			m_IN, single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs
+		);
 
-#endif
+	#endif
 
 	// Compute descriptor values.
 	CPKMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
 	CPKVectorD B2_norms( m_IN ), B2_force_dots( m_IN );
 
-#ifdef PK_XFLARE_LOWMEM
-	compute_b2(
-		m_IN, B2_vals, B2_force_dervs, B2_norms, B2_force_dots, desc.m_single_bond_vals,
-		desc.m_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-		descriptor_indices, nos, N, lmax
-	);
-#else
-	compute_b2(
-		m_IN, B2_vals, B2_force_dervs, B2_norms, B2_force_dots, single_bond_vals,
-		force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-		descriptor_indices, nos, N, lmax
-	);
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+
+		compute_b2(
+			m_IN, B2_vals, B2_force_dervs, B2_norms, B2_force_dots, desc.m_single_bond_vals,
+			desc.m_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, nos, N, lmax
+		);
+
+	#else
+
+		compute_b2(
+			m_IN, B2_vals, B2_force_dervs, B2_norms, B2_force_dots, single_bond_vals,
+			force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, nos, N, lmax
+		);
+
+	#endif
 
 	// Gather species information.
 	const int noa = structure.m_noa;
@@ -240,15 +244,20 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 		desc.m_cumulative_type_count.push_back( desc.m_cumulative_type_count[ s ] + n_s );
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
-		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
-#ifndef PK_XFLARE_LOWMEM
-		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		// (the per-atom blocks tile [0, n_neigh*3) exactly) and all n_d columns.
-		desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
-#endif
+		#ifndef PK_XFLARE_LOWMEM
 
-		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
+			// Unset rather than Zero: the assignment loop below covers every row of this matrix
+			// (the per-atom blocks tile [0, n_neigh*3) exactly) and all n_d columns.
+			desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d,
+				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+
+		#endif
+
+		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
 		desc.m_cutoff_values.push_back( CPKVectorD::Ones( m_IN, n_s ) );
 		desc.m_cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
@@ -294,9 +303,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		desc.m_descriptors[s].AssignRow( B2_vals, i, s_count );
 
-#ifndef PK_XFLARE_LOWMEM
-		desc.m_descriptor_force_dervs[ s ].AssignBlock( B2_force_dervs, n_neigh * 3, n_d, cum_neigh * 3, 0, n_count * 3, 0 );
-#endif
+		#ifndef PK_XFLARE_LOWMEM
+			desc.m_descriptor_force_dervs[ s ].AssignBlock( B2_force_dervs, n_neigh * 3, n_d,
+				cum_neigh * 3, 0, n_count * 3, 0 );
+		#endif
 
 		desc.m_neighbor_coordinates[ s ].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
 		desc.m_descriptor_norms[s](s_count) = B2_norms( i );
@@ -358,12 +368,12 @@ void compute_b2(
 	B2_norms = CPKVectorD::Zero( inst, n_atoms );
 	B2_force_dots = CPKVectorD::Zero( inst, n_neighbors * 3 );
 
-#ifndef PK_XFLARE_LOWMEM
-	if (with_force_dervs)
-		B2_force_dervs = CPKMatrixD::Zero( inst, n_neighbors * 3, n_d );
-	// Cannot use "Unset" here, because it is nowhere initialized below...
-	//B2_force_dervs = CPKMatrixD::Unset( inst, n_neighbors * 3, n_d );
-#endif
+	#ifndef PK_XFLARE_LOWMEM
+		if (with_force_dervs)
+			B2_force_dervs = CPKMatrixD::Zero( inst, n_neighbors * 3, n_d );
+		// Cannot use "Unset" here, because it is nowhere initialized below...
+		//B2_force_dervs = CPKMatrixD::Unset( inst, n_neighbors * 3, n_d );
+	#endif
 
 	#ifdef PK_OPT_RS
 		// Moved raw pointer access into the interface
@@ -385,6 +395,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_derv_neighbors = with_force_dervs ? n_atom_neighbors : 0;
 
 		#ifdef PK_XFLARE_LOWMEM
+
 			CPKMatrixD force_dervs_block( inst );
 			if (with_force_dervs) {
 				#ifdef PK_OPT_RS
@@ -393,6 +404,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					force_dervs_block = CPKMatrixD::Zero( inst, n_atom_neighbors * 3, n_d );
 				#endif
 			}
+
 		#endif
 
 		const int force_start = cumulative_neighbor_count[ atom ] * 3;
@@ -482,13 +494,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		if (with_force_dervs && (n_atom_neighbors > 0)) {
 
-#ifdef PK_XFLARE_LOWMEM
-			B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( force_dervs_block, B2_vals.GetRowVector( atom ) ),
-				n_atom_neighbors * 3, 0, force_start );
-#else
-			B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B2_vals.GetRowVector( atom ) ),
-				n_atom_neighbors * 3, 0, force_start );
-#endif
+			#ifdef PK_XFLARE_LOWMEM
+				B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( force_dervs_block, B2_vals.GetRowVector( atom ) ),
+					n_atom_neighbors * 3, 0, force_start );
+			#else
+				B2_force_dots.AssignSegment(
+					inst.m_LA.MatVecMul(
+						B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
+						B2_vals.GetRowVector( atom )
+					),
+					n_atom_neighbors * 3, 0, force_start );
+			#endif
 		}
 
 	} // atom
@@ -1024,7 +1040,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							} // n2
 						} // n1
 
-						force_dot.AssignColumn( LA_MatVecMul( env_descriptors, descriptor_force_dervs_row ), col_counter + n * 3 + comp );
+						force_dot.AssignColumn( LA_MatVecMul( env_descriptors, descriptor_force_dervs_row ),
+							col_counter + n * 3 + comp );
 
 					} // force component
 
@@ -1088,7 +1105,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							} // n2
 						} // n1
 
-						force_dot.AssignColumn( PK_MatVecMul( env_descriptors, descriptor_force_dervs_row ), col_counter + n * 3 + comp );
+						force_dot.AssignColumn( PK_MatVecMul( env_descriptors, descriptor_force_dervs_row ),
+							col_counter + n * 3 + comp );
 
 					} // force component
 

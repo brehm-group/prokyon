@@ -83,7 +83,7 @@ CXF_DescriptorValues CXF_TwoBody::compute_struc( CXF_Structure & structure ) {
 		m_IN.pkiprintf_err( "\nCXF_TwoBody::compute_struc(): Error: Not yet adapted for LOWMEM.\n\n" );
 		PKABORT;
 
-	#else
+	#else // Not LOWMEM
 
 		// Initialize descriptor values.
 		CXF_DescriptorValues desc = CXF_DescriptorValues( m_IN, this );
@@ -106,7 +106,8 @@ CXF_DescriptorValues CXF_TwoBody::compute_struc( CXF_Structure & structure ) {
 				// Avoid counting the same pair twice.
 				if ((j_species > i_species) || ((j_species == i_species) && (struc_index >= i))) {
 					const int species_diff = j_species - i_species;
-					const int current_type = desc.m_n_types - (m_n_species - i_species) * (m_n_species - i_species + 1) / 2 + species_diff;
+					const int current_type = desc.m_n_types - (m_n_species - i_species) *
+						(m_n_species - i_species + 1) / 2 + species_diff;
 					const double r = structure.m_relative_positions( neigh_index, 0 );
 					// Check that atom is within descriptor cutoff.
 					if (r <= m_cutoff) {
@@ -166,7 +167,8 @@ CXF_DescriptorValues CXF_TwoBody::compute_struc( CXF_Structure & structure ) {
 				if ((j_species > i_species) || ((j_species == i_species) && (struc_index >= i))) {
 
 					const int species_diff = j_species - i_species;
-					const int current_type = desc.m_n_types - (m_n_species - i_species) * (m_n_species - i_species + 1) / 2 + species_diff;
+					const int current_type = desc.m_n_types - (m_n_species - i_species) *
+						(m_n_species - i_species + 1) / 2 + species_diff;
 					const double r = structure.m_relative_positions( neigh_index, 0 );
 
 					// Check that atom is within descriptor cutoff.
@@ -185,7 +187,8 @@ CXF_DescriptorValues CXF_TwoBody::compute_struc( CXF_Structure & structure ) {
 							desc.m_neighbor_coordinates[ current_type ]( count, k ) = neighbor_coordinate;
 							desc.m_cutoff_dervs[ current_type ]( count * 3 + k ) = cutoff_values[ 1 ] * neighbor_coordinate / r;
 							desc.m_descriptor_force_dots[ current_type ]( count * 3 + k ) =
-								desc.m_descriptor_force_dervs[ current_type ]( count * 3 + k, 0 ) * desc.m_descriptors[ current_type ]( count, 0 );
+								desc.m_descriptor_force_dervs[ current_type ]( count * 3 + k, 0 ) *
+								desc.m_descriptors[ current_type ]( count, 0 );
 						}
 
 						desc.m_descriptor_norms[ current_type ]( count ) = r;
@@ -210,6 +213,7 @@ CXF_DescriptorValues CXF_TwoBody::compute_struc( CXF_Structure & structure ) {
 #ifdef PK_XFLARE_LOWMEM
 
 
+
 CPKMatrixD CXF_TwoBody::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 	) {
@@ -232,6 +236,7 @@ CPKMatrixD CXF_TwoBody::compute_force_dervs(
 	m_IN.pkiprintf_err( "\nCXF_TwoBody::compute_force_dervs(): Error: TwoBody descriptor is not yet adapted for LOWMEM.\n\n" );
 	PKABORT;
 }
+
 
 
 #endif

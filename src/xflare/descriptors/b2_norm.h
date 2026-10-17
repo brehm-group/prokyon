@@ -56,6 +56,7 @@ public:
 
 	explicit CXF_B2_Norm( CPKInstance & inst );
 
+
 	CXF_B2_Norm(
 		CPKInstance & inst,
 		const std::string & radial_basis, const std::string & cutoff_function,
@@ -63,6 +64,7 @@ public:
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
 	);
+
 
 	CXF_B2_Norm(
 		CPKInstance & inst,
@@ -73,17 +75,22 @@ public:
 		const CPKMatrixD & cutoffs
 	);
 
+
 	CXF_DescriptorValues compute_struc( CXF_Structure & structure ) override;
 
-#ifdef PK_XFLARE_LOWMEM
-	CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
-	) override;
 
-	CPKMatrixD compute_force_dervs(
-		const CXF_DescriptorValues & desc, const int species
-	) override;
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+
+		CPKMatrixD compute_force_dot(
+			const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		) override;
+
+		CPKMatrixD compute_force_dervs(
+			const CXF_DescriptorValues & desc, const int species
+		) override;
+
+	#endif
+
 };
 
 

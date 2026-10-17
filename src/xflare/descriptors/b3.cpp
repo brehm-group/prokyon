@@ -175,9 +175,9 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 	// Initialize descriptor values.
 	CXF_DescriptorValues desc = CXF_DescriptorValues( m_IN, this );
 
-#ifdef PK_XFLARE_LOWMEM
-	desc.m_descriptor_settings = m_descriptor_settings;
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+		desc.m_descriptor_settings = m_descriptor_settings;
+	#endif
 
 	// Compute single bond values.
 	CPKMatrixD neighbor_coords( m_IN );
@@ -187,45 +187,53 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 	const int N    = m_descriptor_settings[ 1 ];
 	const int lmax = m_descriptor_settings[ 2 ];
 
-#ifdef PK_XFLARE_LOWMEM
-	complex_single_bond_multiple_cutoffs(
-		m_IN,
-		desc.m_complex_single_bond_vals, desc.m_complex_single_bond_force_dervs, neighbor_coords,
-		unique_neighbor_count, cumulative_neighbor_count,
-		descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
-		N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs
-	);
-#else
-	CPKMatrixC single_bond_vals( m_IN ), force_dervs( m_IN );
+	#ifdef PK_XFLARE_LOWMEM
 
-	complex_single_bond_multiple_cutoffs(
-		m_IN,
-		single_bond_vals, force_dervs, neighbor_coords,
-		unique_neighbor_count, cumulative_neighbor_count,
-		descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
-		N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs
-	);
-#endif
+		complex_single_bond_multiple_cutoffs(
+			m_IN,
+			desc.m_complex_single_bond_vals, desc.m_complex_single_bond_force_dervs,
+			neighbor_coords, unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
+			N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs
+		);
+
+	#else
+
+		CPKMatrixC single_bond_vals( m_IN ), force_dervs( m_IN );
+
+		complex_single_bond_multiple_cutoffs(
+			m_IN,
+			single_bond_vals, force_dervs, neighbor_coords,
+			unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
+			N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs
+		);
+
+	#endif
 
 	// Compute descriptor values.
 	CPKMatrixD B3_vals( m_IN ), B3_force_dervs( m_IN );
 	CPKVectorD B3_norms( m_IN ), B3_force_dots( m_IN );
 
-#ifdef PK_XFLARE_LOWMEM
-	compute_B3(
-		m_IN, m_IN.m_LA,
-		B3_vals, B3_force_dervs, B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
-		desc.m_complex_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-		descriptor_indices, this->m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
-	);
-#else
-	compute_B3(
-		m_IN, m_IN.m_LA,
-		B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
-		force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-		descriptor_indices, this->m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
-	);
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+
+		compute_B3(
+			m_IN, m_IN.m_LA,
+			B3_vals, B3_force_dervs, B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
+			desc.m_complex_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, this->m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
+		);
+
+	#else
+
+		compute_B3(
+			m_IN, m_IN.m_LA,
+			B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
+			force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, this->m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
+		);
+
+	#endif
 
 	// Gather species information.
 	const int noa = structure.m_noa;
@@ -257,14 +265,17 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
-		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
-#ifndef PK_XFLARE_LOWMEM
-		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
-#endif
+		#ifndef PK_XFLARE_LOWMEM
+			// Unset rather than Zero: the assignment loop below covers every row of this matrix
+			desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d,
+				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		#endif
 
-		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
+		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
 		desc.m_cutoff_values.push_back( CPKVectorD::Ones( m_IN, n_s ) );
 		desc.m_cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
@@ -308,10 +319,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		//desc.descriptors[s].row(s_count) = B3_vals.row(i);
 		desc.m_descriptors[ s ].AssignRow( B3_vals, i, s_count );
 
-#ifndef PK_XFLARE_LOWMEM
-		//desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) = B3_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
-		desc.m_descriptor_force_dervs[ s ].AssignBlock( B3_force_dervs, n_neigh * 3, n_d, cum_neigh * 3, 0, n_count * 3, 0 );
-#endif
+		#ifndef PK_XFLARE_LOWMEM
+			//desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) =
+			// B3_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
+			desc.m_descriptor_force_dervs[ s ].AssignBlock( B3_force_dervs, n_neigh * 3, n_d, cum_neigh * 3,
+				0, n_count * 3, 0 );
+		#endif
 
 		//desc.neighbor_coordinates[s].block(n_count, 0, n_neigh, 3) = neighbor_coords.block(cum_neigh, 0, n_neigh, 3);
 		desc.m_neighbor_coordinates[ s ].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
@@ -439,6 +452,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							const double w3j = triplet.w3j;
 
 							#ifdef PK_OPT_RS
+
 								std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
 								std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
 								std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
@@ -474,7 +488,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 										#endif
 									} // force component
 								} // neighbors
-							#else
+
+							#else // Not PK_OPT_RS
+
 								B3_vals( atom, counter ) += real(
 									single_bond_vals( atom, n1_l ) *
 									single_bond_vals( atom, n2_l ) *
@@ -497,8 +513,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 										#endif
 									} // force component
 								} // neighbors
+
 							#endif
+
 						} // m-triplet
+
 						#ifdef PK_OPT_RS
 							B3_vals( atom, counter ) = a;
 						#endif
@@ -523,11 +542,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		// In the low-memory path B3_force_dots was accumulated column by column above.
 		#ifndef PK_XFLARE_LOWMEM
-		if (n_atom_neighbors > 0) {
-			//B3_force_dots.segment(force_start, n_atom_neighbors * 3) = B3_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d ) * B3_vals.row(atom).transpose();
-			B3_force_dots.AssignSegment( inst.m_LA.MatVecMul( B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B3_vals.GetRowVector( atom ) ),
-				n_atom_neighbors * 3, 0, force_start );
-		}
+			if (n_atom_neighbors > 0) {
+				//B3_force_dots.segment(force_start, n_atom_neighbors * 3) = B3_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d ) * B3_vals.row(atom).transpose();
+				B3_force_dots.AssignSegment(
+					inst.m_LA.MatVecMul(
+						B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
+						B3_vals.GetRowVector( atom )
+					),
+					n_atom_neighbors * 3, 0, force_start );
+			}
 		#endif
 
 	} // atom
@@ -986,6 +1009,7 @@ void CXF_B3::precompute_angular_indices( int lmax ) {
 #ifdef PK_XFLARE_LOWMEM
 
 
+
 CPKMatrixD CXF_B3::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 	) {
@@ -1070,6 +1094,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 								const double w3j = triplet.w3j;
 
 								#ifdef PK_OPT_RS
+
 									std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
 									std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
 									std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
@@ -1098,7 +1123,9 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 											dfd[ static_cast<size_t>(counter) + static_cast<size_t>(tcol) * static_cast<size_t>(dfd_y) ] += b;
 										} // force component
 									} // neighbor
-								#else
+
+								#else // Not PK_OPT_RS
+
 									for (int n = 0; n < n_atom_neighbors; n++) {
 										for (int comp = 0; comp < 3; comp++) {
 
@@ -1112,7 +1139,9 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 											));
 										} // force component
 									} // neighbor
+
 								#endif
+
 							} // m-triplet
 							counter++;
 						} // l-triplet
@@ -1340,125 +1369,130 @@ CPKMatrixD CXF_B3::compute_force_dervs(
 
 	#ifdef LOWMEM_MATRIX
 
-	#ifdef PK_OPT_RS
-		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( m_IN, n_neighbors*3, n_d );
-		const std::complex<double> *sbv = desc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
-		const std::complex<double> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
-		const size_t sbv_y = (size_t)desc.m_complex_single_bond_vals.GetRows();
-		const size_t sbfd_y = (size_t)desc.m_complex_single_bond_force_dervs.GetRows();
-		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
-		const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
-	#else
-		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_neighbors*3, n_d );
-	#endif
-
-	if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
-		g_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>(n_d) * n_neighbors * 3);
-
-PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
-	for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
-
-		const int atom = desc.m_atom_indices[ species ][ cluster ];
-		const int row_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
-		const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
-
-		int force_start = 0;
-		for (int ts=0;ts<nos;ts++)
-			for (int ti=0;ti<(int)desc.m_atom_indices[ ts ].size();ti++)
-				if (desc.m_atom_indices[ ts ][ ti ] < atom)
-					force_start += desc.m_neighbor_counts[ ts ][ ti ] * 3;
-
-		if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
-			m_IN.pkiprintf_err( "\nCXF_B3::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
-				row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
-			PKABORT;
-		}
-
 		#ifdef PK_OPT_RS
-			// Zero out this row before accumulating
-			for (int n = 0; n < n_atom_neighbors; n++) {
-				for (int comp = 0; comp < 3; comp++) {
-					const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
-					for (size_t i = 0; i < static_cast<size_t>(n_d); i++)
-						dfd[static_cast<size_t>(trow) + i * static_cast<size_t>(dfd_y)] = 0;
-				}
-			}
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( m_IN, n_neighbors*3, n_d );
+			const std::complex<double> *sbv = desc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
+			const std::complex<double> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+			const size_t sbv_y = (size_t)desc.m_complex_single_bond_vals.GetRows();
+			const size_t sbfd_y = (size_t)desc.m_complex_single_bond_force_dervs.GetRows();
+			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
+		#else
+			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_neighbors*3, n_d );
 		#endif
 
-		int counter = 0;
+		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
+			g_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>(n_d) * n_neighbors * 3);
 
-		for (int n1 = 0; n1 < n_radial; n1++) {
-			for (int n2 = n1; n2 < n_radial; n2++) {
-				for (int n3 = n2; n3 < n_radial; n3++) {
+PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
+		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
 
-					// Loop over pre-computed (l1, l2, l3) combinations
-					for (const auto& l_triplet : m_angular_basis) {
+			const int atom = desc.m_atom_indices[ species ][ cluster ];
+			const int row_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
+			const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
 
-						// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
-						for (const auto& triplet : l_triplet.triplets) {
+			int force_start = 0;
+			for (int ts=0;ts<nos;ts++)
+				for (int ti=0;ti<(int)desc.m_atom_indices[ ts ].size();ti++)
+					if (desc.m_atom_indices[ ts ][ ti ] < atom)
+						force_start += desc.m_neighbor_counts[ ts ][ ti ] * 3;
 
-							const int n1_l = n1 * n_harmonics + triplet.h1;
-							const int n2_l = n2 * n_harmonics + triplet.h2;
-							const int n3_l = n3 * n_harmonics + triplet.h3;
+			if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
+				m_IN.pkiprintf_err( "\nCXF_B3::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
+					row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
+				PKABORT;
+			}
 
-							const double w3j = triplet.w3j;
+			#ifdef PK_OPT_RS
+				// Zero out this row before accumulating
+				for (int n = 0; n < n_atom_neighbors; n++) {
+					for (int comp = 0; comp < 3; comp++) {
+						const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
+						for (size_t i = 0; i < static_cast<size_t>(n_d); i++)
+							dfd[static_cast<size_t>(trow) + i * static_cast<size_t>(dfd_y)] = 0;
+					}
+				}
+			#endif
 
-							#ifdef PK_OPT_RS
-								std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
-								std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
-								std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
+			int counter = 0;
 
-								std::complex<double> w1 = w3j * v2 * v3;
-								std::complex<double> w2 = w3j * v1 * v3;
-								std::complex<double> w3 = w3j * v1 * v2;
+			for (int n1 = 0; n1 < n_radial; n1++) {
+				for (int n2 = n1; n2 < n_radial; n2++) {
+					for (int n3 = n2; n3 < n_radial; n3++) {
 
-								for (int n = 0; n < n_atom_neighbors; n++) {
-									for (int comp = 0; comp < 3; comp++) {
+						// Loop over pre-computed (l1, l2, l3) combinations
+						for (const auto& l_triplet : m_angular_basis) {
 
-										const int ind = force_start + n * 3 + comp;  // row of force_dervs
+							// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
+							for (const auto& triplet : l_triplet.triplets) {
 
-										std::complex<double> sbfd1 = sbfd[ind + n1_l * sbfd_y];
-										std::complex<double> sbfd2 = sbfd[ind + n2_l * sbfd_y];
-										std::complex<double> sbfd3 = sbfd[ind + n3_l * sbfd_y];
+								const int n1_l = n1 * n_harmonics + triplet.h1;
+								const int n2_l = n2 * n_harmonics + triplet.h2;
+								const int n3_l = n3 * n_harmonics + triplet.h3;
 
-										// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
-										double b =
-											( sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag() ) +
-											( sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag() ) +
-											( sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag() );
+								const double w3j = triplet.w3j;
 
-										const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
-										// Use 64-bit for the pointer arithmetic to prevent Integer Overflow!
-										dfd[ static_cast<size_t>(trow) + static_cast<size_t>(counter) * static_cast<size_t>(dfd_y) ] += b;
-									} // force component
-								} // neighbor
-							#else
-								for (int n = 0; n < n_atom_neighbors; n++) {
-									for (int comp = 0; comp < 3; comp++) {
+								#ifdef PK_OPT_RS
 
-										const int ind  = force_start + n * 3 + comp;  // row of force_dervs
-										const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
+									std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
+									std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
+									std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
 
-										descriptor_force_dervs( trow, counter ) += std::real( w3j * (
-											desc.m_complex_single_bond_force_dervs( ind, n1_l ) * desc.m_complex_single_bond_vals( atom, n2_l ) * desc.m_complex_single_bond_vals( atom, n3_l ) +
-											desc.m_complex_single_bond_force_dervs( ind, n2_l ) * desc.m_complex_single_bond_vals( atom, n1_l ) * desc.m_complex_single_bond_vals( atom, n3_l ) +
-											desc.m_complex_single_bond_force_dervs( ind, n3_l ) * desc.m_complex_single_bond_vals( atom, n1_l ) * desc.m_complex_single_bond_vals( atom, n2_l )
-										));
-									} // force component
-								} // neighbor
-							#endif
-						} // m-triplet
-						counter++;
-					} // l-triplet
-				} // n3
-			} // n2
-		} // n1
+									std::complex<double> w1 = w3j * v2 * v3;
+									std::complex<double> w2 = w3j * v1 * v3;
+									std::complex<double> w3 = w3j * v1 * v2;
 
-	} // cluster
+									for (int n = 0; n < n_atom_neighbors; n++) {
+										for (int comp = 0; comp < 3; comp++) {
 
-	PK_TIMER_STOP_3( XFLARE_B3_compute_force_dervs );
+											const int ind = force_start + n * 3 + comp;  // row of force_dervs
 
-	return descriptor_force_dervs;
+											std::complex<double> sbfd1 = sbfd[ind + n1_l * sbfd_y];
+											std::complex<double> sbfd2 = sbfd[ind + n2_l * sbfd_y];
+											std::complex<double> sbfd3 = sbfd[ind + n3_l * sbfd_y];
+
+											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
+											double b =
+												( sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag() ) +
+												( sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag() ) +
+												( sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag() );
+
+											const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
+											// Use 64-bit for the pointer arithmetic to prevent Integer Overflow!
+											dfd[ static_cast<size_t>(trow) + static_cast<size_t>(counter) * static_cast<size_t>(dfd_y) ] += b;
+										} // force component
+									} // neighbor
+
+								#else // Not PK_OPT_RS
+
+									for (int n = 0; n < n_atom_neighbors; n++) {
+										for (int comp = 0; comp < 3; comp++) {
+
+											const int ind  = force_start + n * 3 + comp;  // row of force_dervs
+											const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
+
+											descriptor_force_dervs( trow, counter ) += std::real( w3j * (
+												desc.m_complex_single_bond_force_dervs( ind, n1_l ) * desc.m_complex_single_bond_vals( atom, n2_l ) * desc.m_complex_single_bond_vals( atom, n3_l ) +
+												desc.m_complex_single_bond_force_dervs( ind, n2_l ) * desc.m_complex_single_bond_vals( atom, n1_l ) * desc.m_complex_single_bond_vals( atom, n3_l ) +
+												desc.m_complex_single_bond_force_dervs( ind, n3_l ) * desc.m_complex_single_bond_vals( atom, n1_l ) * desc.m_complex_single_bond_vals( atom, n2_l )
+											));
+										} // force component
+									} // neighbor
+
+								#endif
+
+							} // m-triplet
+							counter++;
+						} // l-triplet
+					} // n3
+				} // n2
+			} // n1
+
+		} // cluster
+
+		PK_TIMER_STOP_3( XFLARE_B3_compute_force_dervs );
+
+		return descriptor_force_dervs;
 
 	#else // not LOWMEM_MATRIX
 

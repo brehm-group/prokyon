@@ -59,7 +59,8 @@ CXF_Kernel::CXF_Kernel( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ) {
 
 
 
-CXF_Kernel::CXF_Kernel( CPKInstance & inst, std::vector<double> kernel_hyperparameters ) : m_IN( inst ), m_LA( inst.m_LA ) {
+CXF_Kernel::CXF_Kernel( CPKInstance & inst, std::vector<double> kernel_hyperparameters )
+	: m_IN( inst ), m_LA( inst.m_LA ) {
 
 	this->m_kernel_hyperparameters = kernel_hyperparameters;
 }
@@ -67,7 +68,8 @@ CXF_Kernel::CXF_Kernel( CPKInstance & inst, std::vector<double> kernel_hyperpara
 
 
 
-std::vector<CPKMatrixD> CXF_Kernel::Kuu_grad( const CXF_ClusterDescriptor & envs, const CPKMatrixD & Kuu, const std::vector<double> & hyps ) {
+std::vector<CPKMatrixD> CXF_Kernel::Kuu_grad( const CXF_ClusterDescriptor & envs,
+	const CPKMatrixD & Kuu, const std::vector<double> & hyps ) {
 
 	UNUSED(Kuu);
 
@@ -119,7 +121,7 @@ std::vector<CPKMatrixD> CXF_Kernel::Kuf_grad(
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < (int)strucs.size(); i++) {
 
-		std::vector<CPKMatrixD> envs_struc = envs_struc_grad( envs, strucs[ i ]->m_descriptors[ kernel_index ], hyps/*, *strucs[ i ]*/ );
+		std::vector<CPKMatrixD> envs_struc = envs_struc_grad( envs, strucs[ i ]->m_descriptors[ kernel_index ], hyps );
 		int n_atoms = strucs[ i ]->m_noa;
 
 		for (int j = 0; j < n_hyps + 1; j++) {

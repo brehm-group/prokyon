@@ -253,14 +253,17 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 		desc.m_cumulative_type_count.push_back( desc.m_cumulative_type_count[ s ] + n_s );
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
-		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 // #ifndef PK_XFLARE_LOWMEM
 		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 // #endif
 
-		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
+		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
 		desc.m_cutoff_values.push_back( CPKVectorD::Ones( m_IN, n_s ) );
 		desc.m_cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
@@ -402,6 +405,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int n1 = 0; n1 < n_radial; n1++) {
 
 			#ifdef PK_OPT_RS
+
 				const double val = sbv[n1 + atom * sbv_y];
 				B1_vals( atom, n1 ) = val;
 
@@ -417,7 +421,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						// #endif
 					}
 				}
+
 			#else // Not PK_OPT_RS
+
 				B1_vals( atom, n1 ) += single_bond_vals( atom, n1 );
 
 				// Store force derivatives.
@@ -432,6 +438,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						// #endif
 					}
 				}
+
 			#endif
 		}
 
@@ -443,7 +450,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			// 	B1_force_dots.AssignSegment( PK_MatVecMul( force_dervs_block, B1_vals.GetRowVector( atom ) ),
 			// 		n_atom_neighbors * 3, 0, force_start );
 			// #else
-				B1_force_dots.AssignSegment( inst.m_LA.MatVecMul( B1_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B1_vals.GetRowVector( atom ) ),
+				B1_force_dots.AssignSegment(
+					inst.m_LA.MatVecMul(
+						B1_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
+						B1_vals.GetRowVector( atom )
+					),
 					n_atom_neighbors * 3, 0, force_start );
 			// #endif
 		}

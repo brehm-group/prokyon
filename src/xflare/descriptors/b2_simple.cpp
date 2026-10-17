@@ -223,12 +223,15 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
-		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 
-		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
+		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
 		desc.m_cutoff_values.push_back( CPKVectorD::Ones( m_IN, n_s ) );
 		desc.m_cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
@@ -397,7 +400,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		B2_norms(atom) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector(atom), B2_vals.GetRowVector( atom ) ) );
 
 		if (n_atom_neighbors > 0) {
-			B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ), B2_vals.GetRowVector( atom ) ),
+			B2_force_dots.AssignSegment(
+				inst.m_LA.MatVecMul(
+					B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
+					B2_vals.GetRowVector( atom )
+				),
 				n_atom_neighbors * 3, 0, force_start );
 		}
 
@@ -412,6 +419,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 #ifdef PK_XFLARE_LOWMEM
+
 
 
 CPKMatrixD CXF_B2_Simple::compute_force_dot(
@@ -442,6 +450,7 @@ CPKMatrixD CXF_B2_Simple::compute_force_dervs(
 
 	return descriptor_force_dervs;
 }
+
 
 
 #endif // #ifdef PK_XFLARE_LOWMEM

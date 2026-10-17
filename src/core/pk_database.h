@@ -43,14 +43,36 @@
 #define PK_DATABASE_IDENTIFIER_START_CHARSET   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_"
 
 
+
 #define PK_DATABASE_TYPE_UNKNOWN    0
 #define PK_DATABASE_TYPE_VOID       1
-#define PK_DATABASE_TYPE_STRING     3
+#define PK_DATABASE_TYPE_STRING     2
+#define PK_DATABASE_TYPE_FLAG       3
 #define PK_DATABASE_TYPE_INTEGER    4
 #define PK_DATABASE_TYPE_REAL       5
 #define PK_DATABASE_TYPE_BOOLEAN    6
-#define PK_DATABASE_TYPE_ARRAY      7
+#define PK_DATABASE_TYPE_LIST       7
 
+
+
+
+static inline const char* PKDatabaseTypeString( int id ) {
+	switch( id ) {
+		case PK_DATABASE_TYPE_VOID:    return "Void";
+		case PK_DATABASE_TYPE_STRING:  return "String";
+		case PK_DATABASE_TYPE_FLAG:    return "Flag";
+		case PK_DATABASE_TYPE_INTEGER: return "Integer";
+		case PK_DATABASE_TYPE_REAL:    return "Real";
+		case PK_DATABASE_TYPE_BOOLEAN: return "Boolean";
+		case PK_DATABASE_TYPE_LIST:    return "List";
+	}
+	return "Unknown";
+}
+
+
+
+
+class CPKDatabase;
 
 
 
@@ -60,94 +82,33 @@ public:
 
 	friend class CPKDatabaseSection;
 
+
 	CPKDatabaseValue() : m_pData( NULL ), m_iType( 0 ) {
 	}
 
 
-	~CPKDatabaseValue() {
-		switch( m_iType ) {
-			case PK_DATABASE_TYPE_UNKNOWN:
-			case PK_DATABASE_TYPE_VOID:
-			case PK_DATABASE_TYPE_INTEGER:
-			case PK_DATABASE_TYPE_REAL:
-			case PK_DATABASE_TYPE_BOOLEAN:
-				// Do nothing
-				break;
-			case PK_DATABASE_TYPE_STRING:
-				delete (std::string*)m_pData;
-				break;
-			case PK_DATABASE_TYPE_ARRAY:
-				std::vector<CPKDatabaseValue*> *tpa = (std::vector<CPKDatabaseValue*>*)m_pData;
-				for (int z=0;z<(int)tpa->size();z++)
-					delete (*tpa)[ z ];
-				tpa->clear();
-				break;
-		}
-		m_pData = NULL;
-	}
+	~CPKDatabaseValue();
 
+	int GetType() const;
 
-	int GetType() const {
-		return m_iType;
-	}
+	PK_INT_TYPE GetInteger() const;
 
+	double GetReal() const ;
 
-	PK_INT_TYPE GetInteger() const {
-		if (m_iType != PK_DATABASE_TYPE_INTEGER) {
-			PKABORT;
-		}
-		return m_iInteger;
-	}
+	bool GetBoolean() const;
 
+	std::string GetString() const;
 
-	double GetReal() const {
-		if (m_iType == PK_DATABASE_TYPE_REAL)
-			return m_fReal;
-		if (m_iType == PK_DATABASE_TYPE_INTEGER)
-			return (double)m_iInteger;
-		PKABORT;
-	}
+	std::string GetFlag() const;
 
+	PK_INT_TYPE GetListSize() const;
 
-	bool GetBoolean() const {
-		if (m_iType != PK_DATABASE_TYPE_BOOLEAN) {
-			PKABORT;
-		}
-		return (m_iInteger != 0);
-	}
-
-
-	std::string GetString() const {
-		if (m_iType != PK_DATABASE_TYPE_STRING) {
-			PKABORT;
-		}
-		return *(std::string*)m_pData;
-	}
-
-
-	PK_INT_TYPE GetArraySize() const {
-		if (m_iType != PK_DATABASE_TYPE_ARRAY) {
-			PKABORT;
-		}
-		return (PK_INT_TYPE)((std::vector<CPKDatabaseValue*>*)m_pData)->size();
-	}
-
-
-	CPKDatabaseValue* GetArrayEntry( int idx ) const {
-		if (m_iType != PK_DATABASE_TYPE_ARRAY) {
-			PKABORT;
-		}
-		std::vector<CPKDatabaseValue*> *tpa = (std::vector<CPKDatabaseValue*>*)m_pData;
-		if ((idx < 0) || (idx >= (int)tpa->size())) {
-			PKABORT;
-		}
-		return (*tpa)[ idx ];
-	}
+	CPKDatabaseValue* GetListEntry( int idx ) const;
 
 
 private:
 
-	bool ReadFile_internal( CPKMemFile & mf );
+	bool ReadFile_internal( CPKDatabase *pdb, CPKMemFile & mf, bool force );
 
 	union {
 		void *m_pData;
@@ -165,7 +126,10 @@ private:
 class CPKDatabaseEntry {
 public:
 
-	CPKDatabaseEntry() : m_oValue(), m_iSource(0) {
+	friend class CPKDatabaseSection;
+
+
+	CPKDatabaseEntry( CPKDatabaseSection *parent ) : m_pSection( parent ), m_iSource( 0 ), m_iLine( -1 ) {
 	}
 
 
@@ -173,9 +137,24 @@ public:
 	}
 
 
+	std::string GetKey() const;
+
+	bool KeyMatch( const char *s ) const;
+
+	const CPKDatabaseValue* GetValue() const;
+
+	int GetLineNumber() const;
+
+	bool IsKeyUnique() const;
+
+
+private:
+
+	CPKDatabaseSection *m_pSection;
 	std::string m_sKey;
 	CPKDatabaseValue m_oValue;
 	int m_iSource;
+	int m_iLine;
 };
 
 
@@ -185,77 +164,43 @@ public:
 class CPKDatabaseSection {
 public:
 
-	CPKDatabaseSection() : m_pParent(NULL), m_iSource(0) {
+	friend class CPKDatabase;
+
+
+	CPKDatabaseSection() : m_pParent( NULL ), m_iSource( 0 ), m_iLine( -1 ) {
 	}
 
 
-	~CPKDatabaseSection() {
-		int z;
-		for (z=0;z<(int)m_oaChildSections.size();z++)
-			delete m_oaChildSections[z];
-		m_oaChildSections.clear();
-		for (z=0;z<(int)m_oaEntries.size();z++)
-			delete m_oaEntries[z];
-		m_oaEntries.clear();
-	}
+	~CPKDatabaseSection();
+
+	std::string GetName() const;
+
+	int GetLineNumber() const;
+
+	bool NameMatch( const char *s ) const;
+
+	int GetSubsectionCount() const;
+
+	const CPKDatabaseSection* GetNextSubsection( const CPKDatabaseSection *previous=NULL ) const;
+
+	int GetSubsectionCountByName( const char *name ) const;
+
+	const CPKDatabaseSection* GetNextSubsectionByName( const char *name, const CPKDatabaseSection *previous=NULL ) const;
+
+	int GetEntryCount() const;
+
+	const CPKDatabaseEntry* GetNextEntry( const CPKDatabaseEntry *previous ) const;
+
+	int GetEntryCountByKey( const char *key ) const;
+
+	const CPKDatabaseEntry* GetNextEntryByKey( const char *key, const CPKDatabaseEntry *previous ) const;
 
 
-	bool ReadFile_internal( CPKMemFile & mf, int source );
+private:
 
-	bool ReadFile_internal_inner( CPKMemFile & mf, int source );
+	bool ReadFile_internal( CPKDatabase *pdb, CPKMemFile & mf, int source );
 
-
-	int GetSectionCount( const char *s ) const {
-		int z, ti=0;
-		for (z=0;z<(int)m_oaChildSections.size();z++)
-			if (strcmp_nocase( s, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
-				ti++;
-		return ti;
-	}
-
-
-	const CPKDatabaseSection* GetFirstSection( const char *s ) const {
-		int z;
-		for (z=0;z<(int)m_oaChildSections.size();z++)
-			if (strcmp_nocase( s, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
-				return m_oaChildSections[ z ];
-		return NULL;
-	}
-
-
-	const CPKDatabaseSection* GetNextSection( const char *s, CPKDatabaseSection* last ) const {
-		int z;
-		for (z=0;z<(int)m_oaChildSections.size();z++)
-			if (m_oaChildSections[ z ] == last)
-				break;
-		z++;
-		for (;z<(int)m_oaChildSections.size();z++)
-			if (strcmp_nocase( s, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
-				return m_oaChildSections[ z ];
-		return NULL;
-	}
-
-
-	int GetEntryCount() const {
-		return (int)m_oaEntries.size();
-	}
-
-
-	int GetEntryCount( const char *s ) const {
-		int z, ti=0;
-		for (z=0;z<(int)m_oaEntries.size();z++)
-			if (strcmp_nocase( s, m_oaEntries[ z ]->m_sKey.c_str() ) == 0)
-				ti++;
-		return ti;
-	}
-
-
-	CPKDatabaseValue* GetFirstEntry( const char *s ) const {
-		int z;
-		for (z=0;z<(int)m_oaEntries.size();z++)
-			if (strcmp_nocase( s, m_oaEntries[ z ]->m_sKey.c_str() ) == 0)
-				return &m_oaEntries[ z ]->m_oValue;
-	}
+	bool ReadFile_internal_inner( CPKDatabase *pdb, CPKMemFile & mf, int source );
 
 
 	std::string m_sName;
@@ -264,6 +209,7 @@ public:
 	std::vector<CPKDatabaseEntry*> m_oaEntries;
 	CPKDatabaseSection *m_pParent;
 	int m_iSource;
+	int m_iLine;
 };
 
 
@@ -273,30 +219,39 @@ public:
 class CPKDatabase {
 public:
 
-	CPKDatabase() : m_pRootNode(NULL) {
+	friend class CPKDatabaseSection;
+	friend class CPKDatabaseValue;
+
+
+	CPKDatabase() : m_pRootNode( NULL ), m_bInputFileLoaded( false ), m_iCurrentLine( 0 ) {
 	}
 
 
-	~CPKDatabase() {
-		if (m_pRootNode != NULL) {
-			delete m_pRootNode;
-			m_pRootNode = NULL;
-		}
-	}
+	~CPKDatabase();
+
+	bool ReadFile( const char *s, int source = 0 );
+
+	void PrintTree( FILE *a = NULL ) const;
+
+	const CPKDatabaseSection* GetRootSection() const;
+
+	bool IsFileLoaded() const;
 
 
-	bool ReadFile( const char *s, int source );
+private:
 
 	bool ReadFile_internal( CPKMemFile & mf, int source );
 
-	void PrintTree() const;
+	void REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, int depth, unsigned int bitmask, bool w ) const;
 
-	void REC_PrintOrFileTree( FILE *a, CPKDatabaseSection *elem, int depth, unsigned int bitmask, bool w ) const;
-
-	void REC_PrintValue( FILE *a, CPKDatabaseValue *val ) const;
+	void REC_PrintValue( FILE *a, const CPKDatabaseValue *val ) const;
 
 
 	CPKDatabaseSection *m_pRootNode;
+
+	bool m_bInputFileLoaded;
+
+	int m_iCurrentLine;
 };
 
 

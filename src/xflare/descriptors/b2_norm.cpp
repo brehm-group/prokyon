@@ -96,9 +96,9 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 	// Initialize descriptor values.
 	CXF_DescriptorValues desc = CXF_DescriptorValues( m_IN, this );
 
-#ifdef PK_XFLARE_LOWMEM
-	desc.m_descriptor_settings = m_descriptor_settings;
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+		desc.m_descriptor_settings = m_descriptor_settings;
+	#endif
 
 	// Compute single bond values.
 	CPKMatrixD neighbor_coords( m_IN );
@@ -108,44 +108,52 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 	const int N = m_descriptor_settings[ 1 ];
 	const int lmax = m_descriptor_settings[ 2 ];
 
-#ifdef PK_XFLARE_LOWMEM
-	single_bond_multiple_cutoffs(
-		m_IN,
-		desc.m_single_bond_vals, desc.m_single_bond_force_dervs, neighbor_coords, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-		m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-		m_cutoffs
-	);
-#else
-	CPKMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
-	single_bond_multiple_cutoffs(
-		m_IN,
-		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-		m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-		m_cutoffs
-	);
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+
+		single_bond_multiple_cutoffs(
+			m_IN,
+			desc.m_single_bond_vals, desc.m_single_bond_force_dervs, neighbor_coords, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs
+		);
+
+	#else
+
+		CPKMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
+		single_bond_multiple_cutoffs(
+			m_IN,
+			single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs
+		);
+
+	#endif
 
 	// Compute descriptor values.
 	CPKMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
 	CPKVectorD B2_norms( m_IN ), B2_force_dots( m_IN ), B2_unnorm_norms( m_IN );
 
-#ifdef PK_XFLARE_LOWMEM
-	compute_b2_norm(
-		m_IN,
-		B2_vals, B2_force_dervs, B2_norms, B2_force_dots, B2_unnorm_norms,
-		desc.m_single_bond_vals, desc.m_single_bond_force_dervs, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, nos, N, lmax
-	);
-#else
-	compute_b2_norm(
-		m_IN,
-		B2_vals, B2_force_dervs, B2_norms, B2_force_dots, B2_unnorm_norms,
-		single_bond_vals, force_dervs, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, nos, N, lmax
-	);
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+
+		compute_b2_norm(
+			m_IN,
+			B2_vals, B2_force_dervs, B2_norms, B2_force_dots, B2_unnorm_norms,
+			desc.m_single_bond_vals, desc.m_single_bond_force_dervs, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, nos, N, lmax
+		);
+
+	#else
+
+		compute_b2_norm(
+			m_IN,
+			B2_vals, B2_force_dervs, B2_norms, B2_force_dots, B2_unnorm_norms,
+			single_bond_vals, force_dervs, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, nos, N, lmax
+		);
+
+	#endif
 
 	// Gather species information.
 	const int noa = structure.m_noa;
@@ -177,14 +185,17 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
-		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
-#ifndef PK_XFLARE_LOWMEM
-		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
-#endif
+		#ifndef PK_XFLARE_LOWMEM
+			// Unset rather than Zero: the assignment loop below covers every row of this matrix
+			desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d,
+				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		#endif
 
-		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
+		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3,
+			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
 		desc.m_cutoff_values.push_back( CPKVectorD::Ones( m_IN, n_s ) );
 		desc.m_cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
@@ -227,11 +238,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int cum_neigh = cumulative_neighbor_count[ i ];
 
 /*		desc.descriptors[s].row(s_count) = B2_vals.row(i);
-		desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) = B2_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
+		desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) =
+			B2_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
 		
-		desc.neighbor_coordinates[s].block(n_count, 0, n_neigh, 3) = neighbor_coords.block(cum_neigh, 0, n_neigh, 3);
+		desc.neighbor_coordinates[s].block(n_count, 0, n_neigh, 3) =
+			neighbor_coords.block(cum_neigh, 0, n_neigh, 3);
 		desc.descriptor_norms[s](s_count) = B2_norms(i);
-		desc.descriptor_force_dots[s].segment(n_count * 3, n_neigh * 3) = B2_force_dots.segment(cum_neigh * 3, n_neigh * 3);
+		desc.descriptor_force_dots[s].segment(n_count * 3, n_neigh * 3) =
+			B2_force_dots.segment(cum_neigh * 3, n_neigh * 3);
 
 		desc.neighbor_counts[s][ s_count ] = n_neigh;
 		desc.cumulative_neighbor_counts[s][ s_count ] = n_count;
@@ -242,9 +256,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		// Verified against the original above and against B2::compute_struc.
 		desc.m_descriptors[ s ].AssignRow( B2_vals, i, s_count );
 
-#ifndef PK_XFLARE_LOWMEM
-		desc.m_descriptor_force_dervs[ s ].AssignBlock( B2_force_dervs, n_neigh * 3, n_d, cum_neigh * 3, 0, n_count * 3, 0 );
-#endif
+		#ifndef PK_XFLARE_LOWMEM
+			desc.m_descriptor_force_dervs[ s ].AssignBlock( B2_force_dervs, n_neigh * 3, n_d, cum_neigh * 3,
+				0, n_count * 3, 0 );
+		#endif
 
 		desc.m_neighbor_coordinates[ s ].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
 		desc.m_descriptor_norms[s](s_count) = B2_norms( i );
@@ -352,24 +367,24 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		B2_norms(i) = 1.0;
 		B2_unnorm_norms(i) = norm_val;
 
-#ifndef PK_XFLARE_LOWMEM
-		const double inv_norm_3 = inv_norm * inv_norm * inv_norm;
-		const int n_atom_neighbors = unique_neighbor_count[ i ];
-		const int force_start = cumulative_neighbor_count[ i ] * 3;
+		#ifndef PK_XFLARE_LOWMEM
+			const double inv_norm_3 = inv_norm * inv_norm * inv_norm;
+			const int n_atom_neighbors = unique_neighbor_count[ i ];
+			const int force_start = cumulative_neighbor_count[ i ] * 3;
 
-		for (int j = 0; j < n_atom_neighbors; j++) {
-			for (int k = 0; k < 3; k++) {
-				const int ind = force_start + j * 3 + k;
-				// The dot product does not depend on l, so fold it into the scale factor.
-				const double dot_scaled = B2_force_dots_1( ind ) * inv_norm_3;
-				// Quotient rule, applied in place: B2_force_dervs still holds
-				// the unnormalized derivatives that compute_b2 wrote there.
-				// ∇B_norm = (∇B/||B||) - B * (B * ∇B)/||B||^3
-				for (int l = 0; l < n_d; l++)
-					B2_force_dervs( ind, l ) = B2_force_dervs( ind, l ) * inv_norm - B2_vals_1( i, l ) * dot_scaled;
+			for (int j = 0; j < n_atom_neighbors; j++) {
+				for (int k = 0; k < 3; k++) {
+					const int ind = force_start + j * 3 + k;
+					// The dot product does not depend on l, so fold it into the scale factor.
+					const double dot_scaled = B2_force_dots_1( ind ) * inv_norm_3;
+					// Quotient rule, applied in place: B2_force_dervs still holds
+					// the unnormalized derivatives that compute_b2 wrote there.
+					// ∇B_norm = (∇B/||B||) - B * (B * ∇B)/||B||^3
+					for (int l = 0; l < n_d; l++)
+						B2_force_dervs( ind, l ) = B2_force_dervs( ind, l ) * inv_norm - B2_vals_1( i, l ) * dot_scaled;
+				}
 			}
-		}
-#endif
+		#endif
 
 	}
 
@@ -380,6 +395,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 #ifdef PK_XFLARE_LOWMEM
+
 
 
 CPKMatrixD CXF_B2_Norm::compute_force_dot(

@@ -124,6 +124,8 @@ public:
 
 	void SkipEmpty( const char *sep );
 
+	int SkipEmpty_CountNewlines( const char *sep );
+
 	void SkipWord();
 
 	int memcmp( const char *s, PK_INT_TYPE len ) const;

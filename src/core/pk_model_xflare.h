@@ -103,6 +103,9 @@ public:
 	int ReleaseModel() override;
 
 
+	int ParseModelInputSection( const CPKDatabaseSection *ps ) override;
+
+
 	CPKSnapshot_XFlare* CreateSnapshot() override;
 
 

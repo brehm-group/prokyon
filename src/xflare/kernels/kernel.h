@@ -54,6 +54,7 @@ class CXF_SparseGP;
 
 
 
+
 class CXF_Kernel {
 public:
 
@@ -98,7 +99,6 @@ public:
 	virtual bool couples_types() const {
 		return false;
 	}
-
 
 
 	/****************************************************************/

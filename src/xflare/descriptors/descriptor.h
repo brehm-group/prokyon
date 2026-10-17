@@ -79,15 +79,18 @@ public:
 
 	virtual void write_to_file( std::ofstream & coeff_file, int coeff_size );
 
-#ifdef PK_XFLARE_LOWMEM
-	virtual CPKMatrixD compute_force_dot(
-		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
-	) = 0;
 
-	virtual CPKMatrixD compute_force_dervs(
-		const CXF_DescriptorValues & desc, const int species
-	) = 0;
-#endif
+	#ifdef PK_XFLARE_LOWMEM
+
+		virtual CPKMatrixD compute_force_dot(
+			const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		) = 0;
+
+		virtual CPKMatrixD compute_force_dervs(
+			const CXF_DescriptorValues & desc, const int species
+		) = 0;
+
+	#endif
 
 
 	/**************************************************/
@@ -133,20 +136,24 @@ public:
 	// reuse the norm made once in compute_struc, instead of recomputing it.
 	std::vector<CPKVectorD> m_unnormalized_norms;
 
-#ifdef PK_XFLARE_LOWMEM
-	CPKMatrixD m_single_bond_vals;
-	CPKMatrixD m_single_bond_force_dervs;
-	CPKMatrixC m_complex_single_bond_vals;
-	CPKMatrixC m_complex_single_bond_force_dervs;
-	std::vector<int> m_descriptor_settings;
-#endif
+
+	#ifdef PK_XFLARE_LOWMEM
+
+		CPKMatrixD m_single_bond_vals;
+		CPKMatrixD m_single_bond_force_dervs;
+		CPKMatrixC m_complex_single_bond_vals;
+		CPKMatrixC m_complex_single_bond_force_dervs;
+		std::vector<int> m_descriptor_settings;
+
+	#endif
+
 
 	std::vector<CPKMatrixD> m_descriptor_force_dervs;
 
 	// neighbor_counts: a vector on integers for each chemical species
 	std::vector<std::vector<int> > m_neighbor_counts, m_cumulative_neighbor_counts, m_atom_indices, m_neighbor_indices;
 
-	int m_n_clusters = 0;
+	int m_n_clusters;
 	std::vector<int> m_n_clusters_by_type, m_cumulative_type_count, m_n_neighbors_by_type;
 };
 
@@ -179,13 +186,14 @@ public:
 
 	/**************************************************/
 
+
 	CPKInstance & m_IN;
 
 	std::vector<CPKMatrixD> m_descriptors;
 	std::vector<CPKVectorD> m_descriptor_norms, m_cutoff_values;
 	std::vector<int> m_n_clusters_by_type, m_cumulative_type_count;
 	int m_n_descriptors, m_n_types;
-	int m_n_clusters = 0;
+	int m_n_clusters;
 
 };
 

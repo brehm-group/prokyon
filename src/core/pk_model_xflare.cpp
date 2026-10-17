@@ -27,9 +27,6 @@
 // This file must always be the first include
 #include "../pk_config.h"
 
-#include "pk_model.h"
-#include "pk_tools.h"
-
 
 
 #ifdef PK_MODEL_XFLARE
@@ -54,6 +51,7 @@ const char *GetSourceVersion_pk_model_xflare() {
 #include "pk_model_xflare.h"
 
 #include "pk_tools.h"
+#include "pk_database.h"
 
 
 #include "../xflare/descriptors/b1.h"
@@ -481,6 +479,83 @@ int CPKModel_XFlare::ReleaseModel() {
 			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::ParseModelInputSection( const CPKDatabaseSection *ps ) {
+
+	const CPKDatabaseEntry *entry;
+
+	entry = NULL;
+
+	// Process top level entries
+	while ((entry = ps->GetNextEntry( entry )) != NULL) {
+
+		if (!entry->IsKeyUnique()) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Key \"%s\" in section \"%s\", line %d, is not unique.\n\n",
+				entry->GetKey().c_str(), ps->GetName().c_str(), entry->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		if (entry->KeyMatch( "Bla" )) {
+
+		} else {
+
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Unexpected key \"%s\" in section \"%s\", line %d.\n\n",
+				entry->GetKey().c_str(), ps->GetName().c_str(), entry->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+	}
+
+	/******************************************************************/
+
+	const CPKDatabaseSection *section;
+
+	section = NULL;
+
+	// Process subsections
+	while ((section = ps->GetNextSubsection( section )) != NULL) {
+
+		if (section->NameMatch( "Kernel" )) {
+
+			if (section->GetSubsectionCount() != 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Section \"%s\" in line %d may not have subsections.\n\n",
+					section->GetName().c_str(), section->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			entry = NULL;
+
+			while ((entry = section->GetNextEntry( entry )) != NULL) {
+
+				if (!entry->IsKeyUnique()) {
+					m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Key \"%s\" in section \"%s\", line %d, is not unique.\n\n",
+						entry->GetKey().c_str(), section->GetName().c_str(), entry->GetLineNumber() );
+					return PK_ERR_INVALID_FILE_FORMAT;
+				}
+
+				if (entry->KeyMatch( "Bla" )) {
+
+				} else {
+
+					m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Unexpected key \"%s\" in section \"%s\", line %d.\n\n",
+						entry->GetKey().c_str(), section->GetName().c_str(), entry->GetLineNumber() );
+					return PK_ERR_INVALID_FILE_FORMAT;
+				}
+			}
+
+		} else {
+
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Unexpected subsection \"%s\" in line %d.\n\n",
+				section->GetName().c_str(), section->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+	}
+
 
 	return PK_SUCCESS;
 }
