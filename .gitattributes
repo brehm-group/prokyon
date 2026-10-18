@@ -1,0 +1,14 @@
+# Let git detect text files and store them with LF
+* text=auto
+
+# Sources (from https://github.com/gitattributes/gitattributes)
+*.c     text diff=cpp
+*.cc    text diff=cpp
+*.cxx   text diff=cpp
+*.cpp   text diff=cpp
+*.cpi   text diff=cpp
+*.c++   text diff=cpp
+*.hpp   text diff=cpp
+*.h     text diff=cpp
+*.h++   text diff=cpp
+*.hh    text diff=cpp
