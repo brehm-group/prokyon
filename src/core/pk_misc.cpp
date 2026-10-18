@@ -252,6 +252,7 @@ void WriteHeader( CPKInstance & inst ) {
 		switch( inst.GetHostSoftware() ) {
 			case PK_HOST_STANDALONE:  inst.pkiprintf( "Standalone" ); break;
 			case PK_HOST_CP2K:        inst.pkiprintf( "Running inside CP2k host" ); break;
+			default:                  inst.pkiprintf( PK_COL_RED, "Unknown host" );
 		}
 		inst.pkiprintf( "\n" );
 	}

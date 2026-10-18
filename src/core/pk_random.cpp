@@ -51,6 +51,7 @@ const char *GetSourceVersion_pk_random() {
 
 
 
+
 double CPKRandom::UniformRand( double mi, double ma ) {
 
 	return mi + this->genrand_real2() * (ma - mi);
@@ -58,10 +59,12 @@ double CPKRandom::UniformRand( double mi, double ma ) {
 
 
 
+
 double CPKRandom::UniformRand() {
 
 	return this->genrand_real2();
 }
+
 
 
 
@@ -122,13 +125,13 @@ PK_INT_TYPE CPKRandom::UniformRandInteger( PK_INT_TYPE mi, PK_INT_TYPE ma ) {
 
 
 
+
 // Box-Muller transform:
 //   Normal distribution random numbers from uniform distribution
 // Source: https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform
 double CPKRandom::NormalRand( double mu, double sigma ) {
 
 	const double epsilon = std::numeric_limits<double>::min();
-	//const double two_pi = 2.0*3.14159265358979323846;
 	const double two_pi = 2.0*Pi;
 
 	m_bGenerate = !m_bGenerate;
@@ -146,6 +149,7 @@ double CPKRandom::NormalRand( double mu, double sigma ) {
 	m_fZ1 = sqrt(-2.0 * log(u1)) * sin(two_pi * u2);
 	return m_fZ0 * sigma + mu;
 }
+
 
 
 
@@ -206,12 +210,14 @@ double CPKRandom::NormalRand( double mu, double sigma ) {
 
 
 
+
 CPKRandom::CPKRandom() {
 
-	m_iaMT.resize(N);
+	m_iaMT.resize( N );
 	m_iMTI = N+1;
 	m_bGenerate = false;
 }
+
 
 
 
@@ -229,6 +235,7 @@ void CPKRandom::init_genrand( unsigned int s ) {
         /* for >32 bit machines */
     }
 }
+
 
 
 
@@ -267,6 +274,7 @@ void CPKRandom::init_by_array( unsigned int init_key[], int key_length ) {
 
     m_iaMT[0] = 0x80000000UL; /* MSB is 1; assuring non-zero initial array */ 
 }
+
 
 
 
@@ -310,11 +318,13 @@ unsigned int CPKRandom::genrand_int32() {
 
 
 
+
 /* generates a random number on [0,0x7fffffff]-interval */
 int CPKRandom::genrand_int31() {
 
     return (int)(genrand_int32()>>1);
 }
+
 
 
 
@@ -327,12 +337,14 @@ double CPKRandom::genrand_real1() {
 
 
 
+
 /* generates a random number on [0,1)-real-interval */
 double CPKRandom::genrand_real2() {
 
     return genrand_int32()*(1.0/4294967296.0); 
     /* divided by 2^32 */
 }
+
 
 
 
@@ -345,12 +357,15 @@ double CPKRandom::genrand_real3() {
 
 
 
+
 /* generates a random number on [0,1) with 53-bit resolution*/
 double CPKRandom::genrand_res53() {
 
     unsigned int a=genrand_int32()>>5, b=genrand_int32()>>6; 
     return(a*67108864.0+b)*(1.0/9007199254740992.0); 
 } 
+
+
 
 
 /* These real versions are due to Isaku Wada, 2002/01/09 added */

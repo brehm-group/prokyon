@@ -29,6 +29,122 @@
 
 
 
+/* This is how a typical call sequence from CP2k would look:
+
+
+// Needs to be called first
+prokyon_initialize();
+
+// Needs to be called in second place, returns the instance ID which is always needed
+prokyon_create_instance( int *pinstance );
+
+// Tells Prokyon that it is inside CP2k
+prokyon_set_host_is_cp2k( const int instance );
+
+// Set the maximum desired thread count
+prokyon_set_max_threads( const int instance, const int i );
+
+// Send the CP2k print level to Prokyon
+prokyon_set_printlevel( const int instance, const int i );
+
+// Allow console color in screen output?
+prokyon_set_console_color( const int instance, const int i );
+
+// Set project base name
+prokyon_set_basename( const int instance, const char *s );
+
+// Optional: Override log file name
+prokyon_set_logfile_name( const int instance, const char *s );
+
+// Optional: Set Prokyon input file name (e.g. given in CP2k input)
+prokyon_set_input_file_name( const int instance, const char *s );
+
+// Optional: Override restart file name
+prokyon_set_restart_file_name( const int instance, const char *s );
+
+// Shall Prokyon restart? 1=yes, 0=no
+prokyon_set_restart( const int instance, int i );
+
+// Initializes the instance after all above parameters have been set.
+// This will allocate the log file and print the screen banner.
+prokyon_initialize_instance( const int instance );
+
+
+After the instance has been initialized:
+
+// Sets the atom count (once in the beginning)
+prokyon_set_atom_count( const int instance, const int count );
+
+// Sets the atom labels (once in the beginning)
+prokyon_set_atom_labels( const int instance, const int nlabels, const char **labels );
+
+// Sets the periodicity (once in the beginning, per Cartesian direction
+prokyon_set_periodicity( const int instance, const int px, const int py, const int pz );
+
+
+Model setup:
+
+// Choose the model (currently "flare_lowmem")
+prokyon_model_select( const int instance, const char *model );
+
+// Set model parameters before initialization
+prokyon_model_setparameter_int( const int instance, const char *parmname, int parmval );
+prokyon_model_setparameter_real( const int instance, const char *parmname, double parmval );
+
+// Initialize the model after all parameter have been set
+prokyon_model_initialize( const int instance );
+
+
+During the run:
+
+// Tell Prokyon that a new configuration will follow (once per step)
+prokyon_next_snapshot( const int instance );
+
+// Set the cell parameters for the current snapshot (in each step to allow NpT)
+prokyon_set_cell_vectors( const int instance, int nval, const double *pval );
+
+// Same as above, just simpler for orthorhombic cells
+prokyon_set_cell_ortho( const int instance, double px, double py, double pz );
+
+// Sends the atom positions for the current snapshot
+prokyon_send_positions( const int instance, int npos, const double *ppos );
+
+// Tell Prokyon that the snapshot is finished and can be loaded into the model
+prokyon_load_snapshot( const int instance );
+
+// Asky Prokyon if it is confident to predict this snapshot
+prokyon_receive_can_predict( const int instance, int *nres );
+
+// After DFT step: Send reference forces and energy
+prokyon_send_ref_forces( const int instance, int nfrc, const double *pfrc );
+prokyon_send_ref_energy( const int instance, const double ener );
+
+// In case we want to predict: Do the prediction
+prokyon_predict( const int instance );
+
+// Retrieve the prediction results
+prokyon_receive_predicted_forces( const int instance, int nfrc, double *pfrc );
+prokyon_receive_predicted_energy( const int instance, double *penergy );
+
+// Optional: Query some model stats (e.g. for display in CP2k)
+prokyon_model_querystatus_int( const int instance, const char *parmname, int idx, int *parmval );
+prokyon_model_querystatus_real( const int instance, const char *parmname, int idx, double *parmval );
+
+
+After the run:
+
+// In the end: Destroy each created instance
+prokyon_destroy_instance( const int instance );
+
+// Finally: Release global Prokyon
+prokyon_finalize(); 
+
+*/
+
+
+
+
+
 extern "C" int prokyon_initialize();
 extern "C" int prokyon_finalize();
 

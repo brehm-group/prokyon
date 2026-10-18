@@ -573,7 +573,7 @@ int CPKModel_XFlare::ParseModelInputSection( const CPKDatabaseSection *ps ) {
 CPKSnapshot_XFlare* CPKModel_XFlare::CreateSnapshot() {
 
 	CPKSnapshot_XFlare *ps = new CPKSnapshot_XFlare( m_SYS );
-	//m_SYS.m_oaSnapshots.push_back( ps );
+
 	return ps;
 }
 
@@ -1251,9 +1251,9 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 
 	fprintf( a, "%d\n", GetSystem()->GetAtomCount() );
 	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
-			 snap->m_mCell[0], snap->m_mCell[1], snap->m_mCell[2],
-			 snap->m_mCell[3], snap->m_mCell[4], snap->m_mCell[5],
-			 snap->m_mCell[6], snap->m_mCell[7], snap->m_mCell[8]
+			 snap->m_mCell[ 0 ], snap->m_mCell[ 1 ], snap->m_mCell[ 2 ],
+			 snap->m_mCell[ 3 ], snap->m_mCell[ 4 ], snap->m_mCell[ 5 ],
+			 snap->m_mCell[ 6 ], snap->m_mCell[ 7 ], snap->m_mCell[ 8 ]
 	);
 	if (GetSystem()->IsPeriodic())
 		fprintf( a, " pbc=\"T T T\"" );
@@ -1809,7 +1809,8 @@ int CPKModel_XFlare::AddDescriptor_FourBody( double cutoff ) {
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std::string custom_cut, std::vector<double> custom_cut_hyps, std::string custom_rad, std::vector<double> custom_rad_hyps ) {
+int CPKModel_XFlare::AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std::string custom_cut,
+		std::vector<double> custom_cut_hyps, std::string custom_rad, std::vector<double> custom_rad_hyps ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -2354,9 +2355,12 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 				m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].Resize( n_sparse, m_pImpl->m_pSGPModel->m_n_labels );
 
 			//TODO implement fast envs_struc?
-			CPKMatrixD envs_struc_kernels = m_pImpl->m_pSGPModel->m_kernels[ i ]->envs_struc( m_pImpl->m_pSGPModel->m_sparse_descriptors[ i ],
-																				   str->m_descriptors[ i ],
-																				   m_pImpl->m_pSGPModel->m_kernels[ i ]->m_kernel_hyperparameters );
+			CPKMatrixD envs_struc_kernels =
+				m_pImpl->m_pSGPModel->m_kernels[ i ]->envs_struc(
+					m_pImpl->m_pSGPModel->m_sparse_descriptors[ i ],
+					str->m_descriptors[ i ],
+					m_pImpl->m_pSGPModel->m_kernels[ i ]->m_kernel_hyperparameters
+				);
 
 			m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_prev_labels );
 			m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, n_prev_labels + n_energy + n_force );
@@ -2527,7 +2531,8 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 		for (z=0;z<(int)m_pSGPModel->hyperparameters.size();z++)
 			m_IN.pkiprintf( "%3d:  %f\n", z+1, m_pSGPModel->likelihood_gradient( z ) );*/
 
-		m_IN.pkiprintf( "%10.6f  %20.6f  %20.6f", fn, m_pImpl->m_pSGPModel->m_log_marginal_likelihood, m_pImpl->m_pSGPModel->m_likelihood_gradient( 0 ) );
+		m_IN.pkiprintf( "%10.6f  %20.6f  %20.6f", fn, m_pImpl->m_pSGPModel->m_log_marginal_likelihood,
+			m_pImpl->m_pSGPModel->m_likelihood_gradient( 0 ) );
 
 		if (snap != NULL)
 			m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f", mae, rmse, max );
@@ -2719,7 +2724,8 @@ int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 	for (z=0;z<n;z++) {
 		fgets( buf, 1023, f );
 		if (feof( f )) {
-			m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n", z+1, n );
+			m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
+				z+1, n );
 			PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 			return -1;
 		}
@@ -2733,7 +2739,8 @@ int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 			if ((*q == 0) || (q == p)) {
 				if (z != 0) {
 					if (nc != z2) {
-						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns (%d != %d) in line %d.\n\n", z2, nc, z+1 );
+						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns (%d != %d) in line %d.\n\n",
+							z2, nc, z+1 );
 						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 						return -1;
 					}
@@ -2742,12 +2749,14 @@ int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 					// A restart file has to carry the 8th column, which holds the m_iaEnvsAdded bitmask.
 					if (restart) {
 						if (nc != 8) {
-							m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: A restart file needs 8 columns, but %d were found.\n\n", nc );
+							m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: A restart file needs 8 columns, but %d were found.\n\n",
+								nc );
 							PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 							return -1;
 						}
 					} else if ((nc != 4) && (nc != 7)) {
-						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n", nc );
+						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n",
+							nc );
 						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 						return -1;
 					}

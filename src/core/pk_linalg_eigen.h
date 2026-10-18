@@ -48,28 +48,7 @@ public:
 
 	friend class CPKMatrixD_Eigen;
 	friend class CPKLinAlg_Eigen;
-/*	friend CPKVectorD_Eigen PK_MatVecMul( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_MatVecMul_T( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatDiagMatMul_NNT( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatDiagMatMul_NNT( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_MatMatMul_NT_Diag( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKVectorD_Eigen PK_MatMatMul_TN_Diag( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend double PK_DotP( const CPKVectorD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_VecDiff( const CPKVectorD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_VecAdd( const CPKVectorD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_VecAdd( const CPKVectorD_Eigen &, const CPKVectorD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_VecAdd( const CPKVectorD_Eigen &, const CPKVectorD_Eigen &, const CPKVectorD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_VecVecCWMul( const CPKVectorD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_VecScale( double, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_VecKeepVals( const CPKVectorD_Eigen &, std::vector<int> & );
-	friend void PK_QR_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
-	friend bool PK_Cholesky_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
-	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
-	friend void PK_Form_M_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
-	friend void StableSortVector( CPKVectorD_Eigen & vec, bool reverse );
-	friend void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_DiagInverseSPD( const CPKMatrixD_Eigen &, double );
-*/
+
 
 	explicit CPKVectorD_Eigen( CPKInstance & inst );
 
@@ -197,35 +176,6 @@ public:
 	friend class CPKVectorD_Eigen;
 	friend class CPKLinAlg_Eigen;
 
-/*	friend CPKMatrixD_Eigen PK_MatMatMul( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatMatMul_NT( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatMatMul_TN( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKVectorD_Eigen PK_MatMatMul_NT_Diag( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKVectorD_Eigen PK_MatMatMul_TN_Diag( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatMatMatMul( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatMatMatMul_TNN( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatMatMatMul_NNT( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatMatMatMatMatMul_TNNNN( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatDiagMatMul_NNT( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatDiagMatMul_NNT( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatAdd( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatDiff( const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen & );
-	friend CPKVectorD_Eigen PK_MatVecMul( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_MatVecMul_T( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatScale( double, const CPKMatrixD_Eigen & );
-	friend CPKMatrixD_Eigen PK_MatKeepRows( const CPKMatrixD_Eigen &, std::vector<int> & );
-	friend CPKMatrixD_Eigen PK_MatKeepCols( const CPKMatrixD_Eigen &, std::vector<int> & );
-	friend CPKMatrixD_Eigen PK_MatKeepRowsCols( const CPKMatrixD_Eigen &, std::vector<int> &, std::vector<int> & );
-	friend void PK_QR_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
-	friend bool PK_Cholesky_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
-	friend void PK_Cholesky_Solve( const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen & );
-	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
-	friend void PK_Form_M_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
-	friend void PK_SelfAdjointEigenSolver( const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, CPKVectorD_Eigen & );
-	friend CPKVectorD_Eigen PK_DiagInverseSPD( const CPKMatrixD_Eigen &, double );
-	friend double PK_MatMaxAbsRowSum( const CPKMatrixD_Eigen & );
-	friend std::vector<int> PK_SeqDiagInverseDiscard( const CPKMatrixD_Eigen &, double, const std::vector<int> &, const std::vector<int> &, double );
-*/
 
 	explicit CPKMatrixD_Eigen( CPKInstance & inst );
 

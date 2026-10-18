@@ -132,7 +132,8 @@ private:
 class CPKSystem {
 public:
 
-	explicit CPKSystem( CPKInstance & inst ) : m_IN( inst ), m_iAtomCount(0), m_iNSpecies(0), m_bPeriodicitySet(false), m_fReferenceEnergyOffset(0) {
+	explicit CPKSystem( CPKInstance & inst ) : m_IN( inst ), m_iAtomCount( 0 ), m_iNSpecies( 0 ),
+			m_bPeriodicitySet( false ), m_fReferenceEnergyOffset( 0 ) {
 		m_iPeriodic[ 0 ] = 0;
 		m_iPeriodic[ 1 ] = 0;
 		m_iPeriodic[ 2 ] = 0;

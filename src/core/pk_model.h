@@ -58,9 +58,10 @@ class CPKDatabaseSection;
 class CPKModelParameterValue {
 public:
 
-	CPKModelParameterValue() : m_iType(PK_PARAMETER_TYPE_UNKNOWN) {
+	CPKModelParameterValue() : m_iType( PK_PARAMETER_TYPE_UNKNOWN ) {
 		m_oValue.m_pValuePointer = NULL;
 	}
+
 
 	~CPKModelParameterValue() {
 		if (((m_iType == PK_PARAMETER_TYPE_STRING) || (m_iType == PK_PARAMETER_TYPE_FLAG)) &&
@@ -69,6 +70,7 @@ public:
 			m_oValue.m_pValuePointer = NULL;
 		}
 	}
+
 
 	int m_iType;
     union {
@@ -87,11 +89,13 @@ public:
 	CPKModelParameter() {
 	}
 
+
 	~CPKModelParameter() {
 		for (int z=0;z<(int)m_oaValues.size();z++)
 			delete m_oaValues[z];
 		m_oaValues.clear();
 	}
+
 
 	std::string m_sParameterName;
 	std::vector<CPKModelParameterValue*> m_oaValues;

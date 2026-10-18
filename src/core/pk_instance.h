@@ -100,11 +100,11 @@ public:
 			#ifdef PK_TIMING_LEVEL
 				m_Timer( *this ),
 			#endif
-			m_iInstanceID(-1), m_bInitialized(false), m_iHostSoftware(PK_HOST_UNKNOWN), m_bUseConsoleColor(true),
-			m_iPrintLevel(PK_PL_HIGH), m_fLogFile(NULL), m_fStreamOut(stdout), m_pFuncOut(NULL), m_bOutStreamIsTTY(true),
-			m_bNoConsoleColor(false), m_fStreamError(stderr), m_pFuncError(NULL), m_bErrorStreamIsTTY(true), m_bNoConsoleErrorColor(false),
-			m_iDoRestart(0), m_iMaxThreadCount(0), m_pModel(NULL), m_pSystem(NULL), m_pCurrentSnapshot(NULL), m_iSnapshotCounter(0),
-			m_pDatabase(NULL) {
+			m_iInstanceID( -1 ), m_bInitialized( false ), m_iHostSoftware( PK_HOST_UNKNOWN ), m_bUseConsoleColor( true ),
+			m_iPrintLevel( PK_PL_HIGH ), m_fLogFile( NULL ), m_fStreamOut( stdout ), m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ),
+			m_bNoConsoleColor( false ), m_fStreamError( stderr ), m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ),
+			m_bNoConsoleErrorColor( false ), m_iDoRestart( 0 ), m_iMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ),
+			m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ) {
 	}
 
 

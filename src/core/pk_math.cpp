@@ -45,6 +45,7 @@ const char *GetSourceVersion_pk_math() {
 
 
 
+
 /************************************************************************
 ***   CPKVector3 - A three-component double precision vector class   ***
 ************************************************************************/
@@ -57,20 +58,20 @@ void CPKVector3::PointRoot( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 point )
 	double a, b;
 	CPKVector3 vn;
 
-	vn = CrossP(vec1,vec2);
+	vn = CrossP( vec1, vec2 );
 
-	const double & ax = vec1[0];
-	const double & ay = vec1[1];
-	const double & az = vec1[2];
-	const double & bx = vec2[0];
-	const double & by = vec2[1];
-	const double & bz = vec2[2];
-	const double & nx = vn[0];
-	const double & ny = vn[1];
-	const double & nz = vn[2];
-	const double & px = point[0];
-	const double & py = point[1];
-	const double & pz = point[2];
+	const double & ax = vec1[ 0 ];
+	const double & ay = vec1[ 1 ];
+	const double & az = vec1[ 2 ];
+	const double & bx = vec2[ 0 ];
+	const double & by = vec2[ 1 ];
+	const double & bz = vec2[ 2 ];
+	const double & nx = vn[ 0 ];
+	const double & ny = vn[ 1 ];
+	const double & nz = vn[ 2 ];
+	const double & px = point[ 0 ];
+	const double & py = point[ 1 ];
+	const double & pz = point[ 2 ];
 
 	a = -((bz*ny*px - by*nz*px - bz*nx*py + bx*nz*py + by*nx*pz - bx*ny*pz)/(-az*by*nx + ay*bz*nx + az*bx*ny - ax*bz*ny - ay*bx*nz + ax*by*nz));
 	b = -((az*ny*px - ay*nz*px - az*nx*py + ax*nz*py + ay*nx*pz - ax*ny*pz)/( az*by*nx - ay*bz*nx - az*bx*ny + ax*bz*ny + ay*bx*nz - ax*by*nz));
@@ -80,27 +81,29 @@ void CPKVector3::PointRoot( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 point )
 
 
 
+
 double Dihedral( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 norm, bool absolute ) {
 
 	CPKVector3 p1, p2;
 	CPKVector3 t1, t2;
 	double f;
 
-	p1 = CrossP(norm,vec1);
-	p2 = CrossP(norm,p1);
+	p1 = CrossP( norm, vec1 );
+	p2 = CrossP( norm, p1 );
 	if ((p1.GetLength() == 0) || (p2.GetLength() == 0)) {
 		pkprintf_err( "Error in Dihedral().\n" );
 		return -1.0;
 	}
-	t1.PointRoot(p1,p2,vec1);
-	t2.PointRoot(p1,p2,vec2);
-	f = Angle(t1,t2);
+	t1.PointRoot( p1, p2, vec1 );
+	t2.PointRoot( p1, p2, vec2 );
+	f = Angle( t1, t2 );
 	if (!absolute) {
-		if (fabs(Angle(p1,t2)) > Pi/2.0)
+		if (fabs( Angle( p1, t2 ) ) > Pi/2.0)
 			f = -f;
 	}
 	return f;
 }
+
 
 
 
@@ -123,15 +126,16 @@ double DihedralSimple( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 vec3, CPKVec
 
 
 
+
 CPKVector3 PointFromRAD( CPKVector3 r1, CPKVector3 r2, CPKVector3 r3, double r, double a, double d ) {
 
 	CPKVector3 res, d1, d2, d3;
 
 	d1 = r2 - r1;
 	d2 = r3 - r2;
-	d3 = CrossP(d1,d2);
+	d3 = CrossP( d1, d2 );
 	d1.Normalize();
-	d2 = d2 - DotP(d2,d1)*d1;
+	d2 = d2 - DotP( d2, d1 ) * d1;
 	d2.Normalize();
 	d3.Normalize();
 	res = r1 + r * ( (double)cos(a) * d1 + (double)(sin(a) * cos(d)) * d2 + (double)(sin(a) * sin(d)) * d3);
@@ -141,24 +145,25 @@ CPKVector3 PointFromRAD( CPKVector3 r1, CPKVector3 r2, CPKVector3 r3, double r, 
 
 
 
+
 void PointRootCoefficients( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 point, double &a, double &b ) {
 
 	CPKVector3 vn;
 
 	vn = CrossP(vec1,vec2);
 
-	const double & ax = vec1[0];
-	const double & ay = vec1[1];
-	const double & az = vec1[2];
-	const double & bx = vec2[0];
-	const double & by = vec2[1];
-	const double & bz = vec2[2];
-	const double & nx = vn[0];
-	const double & ny = vn[1];
-	const double & nz = vn[2];
-	const double & px = point[0];
-	const double & py = point[1];
-	const double & pz = point[2];
+	const double & ax = vec1[ 0 ];
+	const double & ay = vec1[ 1 ];
+	const double & az = vec1[ 2 ];
+	const double & bx = vec2[ 0 ];
+	const double & by = vec2[ 1 ];
+	const double & bz = vec2[ 2 ];
+	const double & nx = vn[ 0 ];
+	const double & ny = vn[ 1 ];
+	const double & nz = vn[ 2 ];
+	const double & px = point[ 0 ];
+	const double & py = point[ 1 ];
+	const double & pz = point[ 2 ];
 
 	a = -((bz*ny*px - by*nz*px - bz*nx*py + bx*nz*py + by*nx*pz - bx*ny*pz)/(-az*by*nx + ay*bz*nx + az*bx*ny - ax*bz*ny - ay*bx*nz + ax*by*nz));
 	b = -((az*ny*px - ay*nz*px - az*nx*py + ax*nz*py + ay*nx*pz - ax*ny*pz)/( az*by*nx - ay*bz*nx - az*bx*ny + ax*bz*ny + ay*bx*nz - ax*by*nz));
@@ -178,7 +183,7 @@ void PointRootCoefficients( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 point, 
 
 
 
-void CPKMatrix3::AlignmentMatrix( const CPKVector3 &vec1, const CPKVector3 &vec2 ) {
+void CPKMatrix3::AlignmentMatrix( const CPKVector3 & vec1, const CPKVector3 & vec2 ) {
 
 	CPKMatrix3 mat, mat2;
 	CPKVector3 vectemp, vecx, vecy, vec2n, vectemp2;
@@ -207,18 +212,18 @@ void CPKMatrix3::AlignmentMatrix( const CPKVector3 &vec1, const CPKVector3 &vec2
 		return;
 	}
 
-	vectemp2[0] = 0;
-	vectemp2[1] = vec2n[1];
-	vectemp2[2] = vec2n[2];
+	vectemp2[ 0 ] = 0;
+	vectemp2[ 1 ] = vec2n[ 1 ];
+	vectemp2[ 2 ] = vec2n[ 2 ];
 
 	a = Angle( vectemp2, vecy );
 	
-	if (vectemp2.GetLength()==0) {
+	if (vectemp2.GetLength() == 0) {
 		pkprintf_err( "\nAlignmentMatrix(): Error caught.\n\n" );
 		a = Pi/2.0;
 	}
 
-	if (vec2n[2] > 0)
+	if (vec2n[ 2 ] > 0)
 		a = -a; 
 	
 	mat2.RotMat( vecx, a );
@@ -228,17 +233,18 @@ void CPKMatrix3::AlignmentMatrix( const CPKVector3 &vec1, const CPKVector3 &vec2
 
 
 
+
 bool CPKMatrix3::Invert() {
 
-	const double & a11 = GetAt(0,0);
-	const double & a12 = GetAt(0,1);
-	const double & a13 = GetAt(0,2);
-	const double & a21 = GetAt(1,0);
-	const double & a22 = GetAt(1,1);
-	const double & a23 = GetAt(1,2);
-	const double & a31 = GetAt(2,0);
-	const double & a32 = GetAt(2,1);
-	const double & a33 = GetAt(2,2);
+	const double & a11 = GetAt( 0, 0 );
+	const double & a12 = GetAt( 0, 1 );
+	const double & a13 = GetAt( 0, 2 );
+	const double & a21 = GetAt( 1, 0 );
+	const double & a22 = GetAt( 1, 1 );
+	const double & a23 = GetAt( 1, 2 );
+	const double & a31 = GetAt( 2, 0 );
+	const double & a32 = GetAt( 2, 1 );
+	const double & a33 = GetAt( 2, 2 );
 
 	CPKMatrix3 t;
 	double det;
@@ -252,15 +258,15 @@ bool CPKMatrix3::Invert() {
 		return false;
 	}
 
-	t.GetAt(0,0) =  (a33*a22 - a32*a23);
-	t.GetAt(0,1) = -(a33*a12 - a32*a13);
-	t.GetAt(0,2) =  (a23*a12 - a22*a13);
-	t.GetAt(1,0) = -(a33*a21 - a31*a23);
-	t.GetAt(1,1) =  (a33*a11 - a31*a13);
-	t.GetAt(1,2) = -(a23*a11 - a21*a13);
-	t.GetAt(2,0) =  (a32*a21 - a31*a22);
-	t.GetAt(2,1) = -(a32*a11 - a31*a12);
-	t.GetAt(2,2) =  (a22*a11 - a21*a12);
+	t.GetAt( 0, 0 ) =  (a33*a22 - a32*a23);
+	t.GetAt( 0, 1 ) = -(a33*a12 - a32*a13);
+	t.GetAt( 0, 2 ) =  (a23*a12 - a22*a13);
+	t.GetAt( 1, 0 ) = -(a33*a21 - a31*a23);
+	t.GetAt( 1, 1 ) =  (a33*a11 - a31*a13);
+	t.GetAt( 1, 2 ) = -(a23*a11 - a21*a13);
+	t.GetAt( 2, 0 ) =  (a32*a21 - a31*a22);
+	t.GetAt( 2, 1 ) = -(a32*a11 - a31*a12);
+	t.GetAt( 2, 2 ) =  (a22*a11 - a21*a12);
 
 	t *= 1.0/det;
 
@@ -286,23 +292,24 @@ bool CPKMatrix3::Invert() {
 
 
 
-CPKMatrixMN TensorProduct( const CPKVectorN &vec1, const CPKVectorN &vec2 ) {
+CPKMatrixMN TensorProduct( const CPKVectorN & vec1, const CPKVectorN & vec2 ) {
 	int zr, zc;
 	CPKMatrixMN tm = CPKMatrixMN( vec1.GetDim(), vec2.GetDim() );
 	for (zr=0;zr<vec1.GetDim();zr++)
 		for (zc=0;zc<vec2.GetDim();zc++)
-			tm(zr,zc) = vec1[zr] * vec2[zc];
+			tm(zr,zc) = vec1[ zr ] * vec2[ zc ];
 	return tm;
 }
 
 
 
-CPKMatrixMN Transpose( const CPKMatrixMN  &m ) {
+
+CPKMatrixMN Transpose( const CPKMatrixMN & m ) {
 	int z1, z2;
-	CPKMatrixMN r=CPKMatrixMN(m.GetCols(),m.GetRows());
+	CPKMatrixMN r = CPKMatrixMN( m.GetCols(), m.GetRows() );
 	for (z1=0;z1<m.GetRows();z1++)
 		for (z2=0;z2<m.GetCols();z2++)
-			r.GetAt(z2,z1) = m.GetAt(z1,z2);
+			r.GetAt( z2, z1 ) = m.GetAt( z1, z2 );
 	return r;
 }
 
@@ -317,18 +324,20 @@ CPKMatrixMN Transpose( const CPKMatrixMN  &m ) {
 CPKEllipsoid::CPKEllipsoid() {
 
 	// Initialize as unit sphere
-	m_vaVectors[0] = CPKVector3( 1.0, 0.0, 0.0 );
-	m_vaVectors[1] = CPKVector3( 0.0, 1.0, 0.0 );
-	m_vaVectors[2] = CPKVector3( 0.0, 0.0, 1.0 );
-	m_faExtent[0] = 1.0;
-	m_faExtent[1] = 1.0;
-	m_faExtent[2] = 1.0;
+	m_vaVectors[ 0 ] = CPKVector3( 1.0, 0.0, 0.0 );
+	m_vaVectors[ 1 ] = CPKVector3( 0.0, 1.0, 0.0 );
+	m_vaVectors[ 2 ] = CPKVector3( 0.0, 0.0, 1.0 );
+	m_faExtent[ 0 ] = 1.0;
+	m_faExtent[ 1 ] = 1.0;
+	m_faExtent[ 2 ] = 1.0;
 }
+
 
 
 
 CPKEllipsoid::~CPKEllipsoid() {
 }
+
 
 
 
@@ -338,51 +347,52 @@ void CPKEllipsoid::Initialize( CPKVector3 va, CPKVector3 vb, CPKVector3 vc, doub
 	double tf;
 	CPKVector3 tv;
 
-	m_vaVectors[0] = va;
-	m_vaVectors[1] = vb;
-	m_vaVectors[2] = vc;
+	m_vaVectors[ 0 ] = va;
+	m_vaVectors[ 1 ] = vb;
+	m_vaVectors[ 2 ] = vc;
 
-	m_faExtent[0] = ra;
-	m_faExtent[1] = rb;
-	m_faExtent[2] = rc;
+	m_faExtent[ 0 ] = ra;
+	m_faExtent[ 1 ] = rb;
+	m_faExtent[ 2 ] = rc;
 
 	// Sort descending by extent
 	for (z=0;z<2;z++) {
 		tf = 0;
 		i = -1;
 		for (z2=z;z2<3;z2++) {
-			if (m_faExtent[z2] > tf) {
-				tf = m_faExtent[z2];
+			if (m_faExtent[ z2 ] > tf) {
+				tf = m_faExtent[ z2 ];
 				i = z2;
 			}
 		}
 		if (i == -1) {
-			pkprintf_err( "CPKEllipsoid::Initialize(): Internal error.\n" );
+			pkprintf_err( "\nCPKEllipsoid::Initialize(): Internal error.\n\n" );
 			PKABORT;
 		}
 		if (i != z) {
-			tf = m_faExtent[z];
-			m_faExtent[z] = m_faExtent[i];
-			m_faExtent[i] = tf;
-			tv = m_vaVectors[z];
-			m_vaVectors[z] = m_vaVectors[i];
-			m_vaVectors[i] = tv;
+			tf = m_faExtent[ z ];
+			m_faExtent[ z ] = m_faExtent[ i ];
+			m_faExtent[ i ] = tf;
+			tv = m_vaVectors[ z ];
+			m_vaVectors[ z ] = m_vaVectors[ i ];
+			m_vaVectors[ i ] = tv;
 		}
 	}
 
-	m_mFromOrtho(0,0) = m_vaVectors[0][0];
-	m_mFromOrtho(1,0) = m_vaVectors[0][1];
-	m_mFromOrtho(2,0) = m_vaVectors[0][2];
-	m_mFromOrtho(0,1) = m_vaVectors[1][0];
-	m_mFromOrtho(1,1) = m_vaVectors[1][1];
-	m_mFromOrtho(2,1) = m_vaVectors[1][2];
-	m_mFromOrtho(0,2) = m_vaVectors[2][0];
-	m_mFromOrtho(1,2) = m_vaVectors[2][1];
-	m_mFromOrtho(2,2) = m_vaVectors[2][2];
+	m_mFromOrtho( 0, 0 ) = m_vaVectors[ 0 ][ 0 ];
+	m_mFromOrtho( 1, 0 ) = m_vaVectors[ 0 ][ 1 ];
+	m_mFromOrtho( 2, 0 ) = m_vaVectors[ 0 ][ 2 ];
+	m_mFromOrtho( 0, 1 ) = m_vaVectors[ 1 ][ 0 ];
+	m_mFromOrtho( 1, 1 ) = m_vaVectors[ 1 ][ 1 ];
+	m_mFromOrtho( 2, 1 ) = m_vaVectors[ 1 ][ 2 ];
+	m_mFromOrtho( 0, 2 ) = m_vaVectors[ 2 ][ 0 ];
+	m_mFromOrtho( 1, 2 ) = m_vaVectors[ 2 ][ 1 ];
+	m_mFromOrtho( 2, 2 ) = m_vaVectors[ 2 ][ 2 ];
 
 	m_mToOrtho = m_mFromOrtho;
 	m_mToOrtho.Invert();
 }
+
 
 
 
@@ -395,7 +405,7 @@ void CPKEllipsoid::Initialize( CPKVector3 va, CPKVector3 vb, CPKVector3 vc, doub
 
 void CPKEllipsoid::PointRootDistance(
 		CPKVector3 point,
-		CPKVector3 &root,
+		CPKVector3 & root,
 		double *distance
 	) {
 
@@ -408,19 +418,19 @@ void CPKEllipsoid::PointRootDistance(
 
 	v = m_mToOrtho * point;
 
-	y0 = fabs(v[0]);
-	y1 = fabs(v[1]);
-	y2 = fabs(v[2]);
+	y0 = fabs( v[ 0 ] );
+	y1 = fabs( v[ 1 ] );
+	y2 = fabs( v[ 2 ] );
 
-	double z0 = y0 / m_faExtent[0];
-	double z1 = y1 / m_faExtent[1];
-	double z2 = y2 / m_faExtent[2];
+	double z0 = y0 / m_faExtent[ 0 ];
+	double z1 = y1 / m_faExtent[ 1 ];
+	double z2 = y2 / m_faExtent[ 2 ];
 	double g = Sqr(z0) + Sqr(z1) + Sqr(z2) - 1;
 
 	if (g != 0) {
 
-		double r0 = Sqr(m_faExtent[0] / m_faExtent[2]);
-		double r1 = Sqr(m_faExtent[1] / m_faExtent[2]);
+		double r0 = Sqr(m_faExtent[ 0 ] / m_faExtent[ 2 ]);
+		double r1 = Sqr(m_faExtent[ 1 ] / m_faExtent[ 2 ]);
 		double sbar = GetRoot( r0, r1, z0, z1, z2, g ) ;
 
 		x0 = r0 * y0 / (sbar + r0);
@@ -430,7 +440,7 @@ void CPKEllipsoid::PointRootDistance(
 		if (distance != NULL) {
 			*distance = sqrt( Sqr(x0 - y0) + Sqr(x1 - y1) + Sqr(x2 - y2) );
 
-			if (pow2(y0)/pow2(m_faExtent[0]) + pow2(y1)/pow2(m_faExtent[1]) + pow2(y2)/pow2(m_faExtent[2]) < 1.0)
+			if (pow2( y0 )/pow2( m_faExtent[ 0 ] ) + pow2( y1 )/pow2( m_faExtent[ 1 ] ) + pow2( y2 )/pow2( m_faExtent[ 2 ] ) < 1.0)
 				*distance *= -1.0;
 		}
 
@@ -444,21 +454,22 @@ void CPKEllipsoid::PointRootDistance(
 			*distance = 0;
 	}
 
-	if (v[0] < 0)
-		v2[0] = -x0;
+	if (v[ 0 ] < 0)
+		v2[ 0 ] = -x0;
 	else
-		v2[0] = x0;
-	if (v[1] < 0)
-		v2[1] = -x1;
+		v2[ 0 ] = x0;
+	if (v[ 1 ] < 0)
+		v2[ 1 ] = -x1;
 	else
-		v2[1] = x1;
-	if (v[2] < 0)
-		v2[2] = -x2;
+		v2[ 1 ] = x1;
+	if (v[ 2 ] < 0)
+		v2[ 2 ] = -x2;
 	else
-		v2[2] = x2;
+		v2[ 2 ] = x2;
 
 	root = m_mFromOrtho * v2;
 }
+
 
 
 
@@ -570,9 +581,9 @@ bool Assignment_Solve_Hungarian( const CPKMatrixMN &dist, std::vector<int> &assi
 
 	assignment.resize( dist.GetRows() );
 	for (z=0;z<m;z++)
-		assignment[z] = p[z+1] - 1;
+		assignment[ z ] = p[ z+1 ] - 1;
 
-	distsum = -v[0];
+	distsum = -v[ 0 ];
 
 	return true;
 }
@@ -662,6 +673,7 @@ or invert a matrix. */
 
 
 
+
 void lubksb( double **a, int n, int *indx, double b[] ) {
 
 /* Solves the set of n linear equations A*X = B. Here a[1..n][1..n] is input, not as the matrix
@@ -696,6 +708,7 @@ in matrix inversion. */
 		b[i]=sum/a[i][i]; // Store a component of the solution vector X.
 	} // All done!
 }
+
 
 
 
@@ -774,13 +787,15 @@ _end:
 
 
 
+
 void QR_swap_cols( int *p, int i, int j ) {
 
 	int temp;
-	temp = p[i];
-	p[i] = p[j];
-	p[j] = temp;
+	temp = p[ i ];
+	p[ i ] = p[ j ];
+	p[ j ] = temp;
 }
+
 
 
 
@@ -820,6 +835,7 @@ void QR_back_solve( double **mat, double *rhs, int rows, int cols, double *sol, 
 
 
 
+
 void QR_householder( double **mat, int rows, int cols, int row_pos, int col_pos, double *result ) {
 
 	int i;
@@ -853,6 +869,7 @@ void QR_householder( double **mat, int rows, int cols, int row_pos, int col_pos,
 	for (i = 0; i < (rows - row_pos); i++)
 		result[i] *= (1.0/norm);
 }
+
 
 
 
@@ -940,6 +957,7 @@ void QR_apply_householder( double **mat, double *rhs, int rows, int cols, double
 
 
 
+
 int QR_get_next_col( double **mat, int rows, int cols, int row_pos, int *p ) {
 
 	int i, j, max_loc;
@@ -971,6 +989,7 @@ int QR_get_next_col( double **mat, int rows, int cols, int row_pos, int *p ) {
 	free( col_norms );  
 	return max_loc;
 }
+
 
 
 
@@ -1025,6 +1044,7 @@ void QR_least_squares( double **mat, double *rhs, double *sol, int rows, int col
 
 
 
+
 /* A very simple matrix vector product routine. */
 void QR_mat_vec( double **mat, int rows, int cols, double *vec, double *rhs ) {
 
@@ -1040,6 +1060,7 @@ void QR_mat_vec( double **mat, int rows, int cols, double *vec, double *rhs ) {
 		rhs[i] = sum;
 	}
 }
+
 
 
 
@@ -1064,6 +1085,7 @@ void QR_display_mat( double **mat, int rows, int cols, int *p ) {
 
 
 
+
 /* Simple routine for displaying a vector. */
 void QR_display_vec( double *vec, int rows, int *p ) {
 
@@ -1077,6 +1099,7 @@ void QR_display_vec( double *vec, int rows, int *p ) {
 
 	pkprintf( "\n" );
 }
+
 
 
 
@@ -1185,6 +1208,7 @@ int QR_Test() {
 
 
 
+
 /***************************************************************************************************
 ****    
 ****    Ridder's method for numerical derivatives
@@ -1198,6 +1222,7 @@ int QR_Test() {
 ****    https://arxiv.org/pdf/1902.09058
 ****    
 ***************************************************************************************************/
+
 
 
 bool Derivative_Ridder( double (*func)(double), double x, double h, double &result, double *err, int *nevals ) {
@@ -1266,7 +1291,9 @@ bool Derivative_Ridder( double (*func)(double), double x, double h, double &resu
 
 
 
+
 /*****************************************************************/
+
 
 
 // Already defined in san_tools.h
@@ -1293,6 +1320,7 @@ bool Derivative_Ridder( double (*func)(double), double x, double h, double &resu
  *   v = returns the right orthogonal transformation matrix
 */
 
+
  
 static double PYTHAG(double a, double b) {
 
@@ -1308,6 +1336,7 @@ static double PYTHAG(double a, double b) {
 		result = 0.0;
 	return result;
 }
+
 
 
 
@@ -1570,6 +1599,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 
 
 
+
 bool PK_ComputeSVD( const CPKMatrixMN & input, CPKMatrixMN & out_u, CPKVectorN & out_s, CPKMatrixMN & out_v ) {
 
 	int m, n;
@@ -1623,6 +1653,7 @@ bool PK_ComputeSVD( const CPKMatrixMN & input, CPKMatrixMN & out_u, CPKVectorN &
 
 	return true;
 }
+
 
 
 
@@ -1692,6 +1723,7 @@ CPKMatrixMN PK_ComputePseudoInverse( CPKMatrixMN input ) {
 
 
 
+
 CPKMatrix3 PK_ComputePseudoInverse( CPKMatrix3 input ) {
 
 	double mat_a[9], mat_b[3], mat_c[9], tf;
@@ -1734,6 +1766,7 @@ CPKMatrix3 PK_ComputePseudoInverse( CPKMatrix3 input ) {
 
 
 
+
 CPKVector3 PK_ComputeSingularValues( CPKMatrix3 input ) {
 
 	double mat_a[9], mat_b[3], mat_c[9];
@@ -1753,6 +1786,7 @@ CPKVector3 PK_ComputeSingularValues( CPKMatrix3 input ) {
 
 	return CPKVector3( mat_b[0], mat_b[1], mat_b[2] );
 }
+
 
 
 

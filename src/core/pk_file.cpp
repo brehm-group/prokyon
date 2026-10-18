@@ -123,7 +123,7 @@ bool CPKMemFile::CopyFrom( const CPKMemFile & src ) {
 	PK_NEW_ARRAY( m_pBuffer, unsigned char, src.m_iContent+1 );
 	m_bBufferExternal = false;
 	memcpy( m_pBuffer, src.m_pBuffer, src.m_iContent );
-	m_pBuffer[src.m_iContent] = 0;
+	m_pBuffer[ src.m_iContent ] = 0;
 	m_iPointerRead = 0;
 	m_iPointerWrite = 0;
 	m_iReserved = src.m_iContent;
@@ -139,7 +139,7 @@ bool CPKMemFile::fwrite( const void *buf, PK_INT_TYPE len ) {
 
 	Reserve( m_iPointerWrite + len );
 
-	memcpy( &m_pBuffer[m_iPointerWrite], buf, len );
+	memcpy( &m_pBuffer[ m_iPointerWrite ], buf, len );
 
 	m_iPointerWrite += len;
 
@@ -157,7 +157,7 @@ PK_INT_TYPE CPKMemFile::fread( void *buf, PK_INT_TYPE len ) {
 	if (RemainingRead() < len)
 		len = RemainingRead();
 
-	memcpy( buf, &m_pBuffer[m_iPointerRead], len );
+	memcpy( buf, &m_pBuffer[ m_iPointerRead ], len );
 
 	m_iPointerRead += len;
 
@@ -349,6 +349,7 @@ bool CPKMemFile::ReadFile( const char *s ) {
 	if (len > 100*1024*1024) {
 		pkprintf_err( "\nCPKMemFile::ReadFile(): Error: File size of \"%s\" is " PK_PF_ST " MiB, which is above the limit of 100 MiB.\n\n",
 			s, len/1024/1024 );
+		fclose( a );
 		return false;
 	}
 
@@ -361,7 +362,7 @@ bool CPKMemFile::ReadFile( const char *s ) {
 	m_bBufferExternal = false;
 
 	for (z=0;z<(int)len/1024;z++) {
-		i = (int)::fread( &m_pBuffer[z*1024], 1, 1024, a );
+		i = (int)::fread( &m_pBuffer[ z*1024 ], 1, 1024, a );
 		if (i != 1024) {
 			pkprintf_err( "\nCPKMemFile::ReadFile(): Error: Unexpected end of file in \"%s\" at " PK_PF_I " / " PK_PF_ST " bytes.\n\n",
 				s, z*1024+i, len );
@@ -369,7 +370,7 @@ bool CPKMemFile::ReadFile( const char *s ) {
 			return false;
 		}
 	}
-	i = (int)::fread( &m_pBuffer[(len/1024)*1024], 1, len%1024, a );
+	i = (int)::fread( &m_pBuffer[ (len/1024)*1024 ], 1, len%1024, a );
 	if (i != (int)len%1024) {
 		pkprintf_err( "\nCPKMemFile::ReadFile(): Error: Unexpected end of file in \"%s\" at " PK_PF_I " / " PK_PF_ST " bytes.\n\n",
 			s, (len/1024)*1024+i, len );
@@ -408,7 +409,7 @@ bool CPKMemFile::WriteFile( const char *s ) {
 	z = 0;
 
 	while (z < m_iContent)
-		z += (int)::fwrite( &m_pBuffer[z], 1, (m_iContent-z)<1024?(m_iContent-z):1024, a );
+		z += (int)::fwrite( &m_pBuffer[ z ], 1, (m_iContent-z)<1024?(m_iContent-z):1024, a );
 
 	fclose( a );
 
@@ -464,10 +465,10 @@ void CPKMemFile::ReadWord( char *buf, PK_INT_TYPE len ) {
 	SkipEmpty();
 
 	p = buf;
-	while ((m_iPointerRead < m_iContent) && (m_pBuffer[m_iPointerRead] != ' ') && (m_pBuffer[m_iPointerRead] != '\r') &&
-		(m_pBuffer[m_iPointerRead] != '\n') && (m_pBuffer[m_iPointerRead] != '\t') && (m_pBuffer[m_iPointerRead] != '<') &&
-		(m_pBuffer[m_iPointerRead] != '>')) {
-		*p = (char)m_pBuffer[m_iPointerRead];
+	while ((m_iPointerRead < m_iContent) && (m_pBuffer[ m_iPointerRead ] != ' ') && (m_pBuffer[ m_iPointerRead ] != '\r') &&
+		(m_pBuffer[ m_iPointerRead ] != '\n') && (m_pBuffer[ m_iPointerRead ] != '\t') && (m_pBuffer[ m_iPointerRead ] != '<') &&
+		(m_pBuffer[ m_iPointerRead ] != '>')) {
+		*p = (char)m_pBuffer[ m_iPointerRead ];
 		m_iPointerRead++;
 		p++;
 		if (p-buf+1 >= len) {
@@ -490,10 +491,10 @@ void CPKMemFile::ReverseReadWord( char *buf, PK_INT_TYPE len ) {
 	ReverseSkipEmpty();
 
 	p = buf;
-	while ((m_iPointerRead > 0) && (m_pBuffer[m_iPointerRead] != ' ') && (m_pBuffer[m_iPointerRead] != '\r') &&
-		(m_pBuffer[m_iPointerRead] != '\n') && (m_pBuffer[m_iPointerRead] != '\t')) {
+	while ((m_iPointerRead > 0) && (m_pBuffer[ m_iPointerRead ] != ' ') && (m_pBuffer[ m_iPointerRead ] != '\r') &&
+		(m_pBuffer[ m_iPointerRead ] != '\n') && (m_pBuffer[ m_iPointerRead ] != '\t')) {
 
-		*p = (char)m_pBuffer[m_iPointerRead];
+		*p = (char)m_pBuffer[ m_iPointerRead ];
 		m_iPointerRead--;
 		p++;
 		if (p-buf+1 >= len) {
@@ -522,8 +523,8 @@ void CPKMemFile::ReadWord( char *buf, PK_INT_TYPE len, const char *sep ) {
 	SkipEmpty( sep );
 
 	p = buf;
-	while ((m_iPointerRead < m_iContent) &&  (strchr(sep,m_pBuffer[m_iPointerRead]) == 0)) {
-		*p = m_pBuffer[m_iPointerRead];
+	while ((m_iPointerRead < m_iContent) &&  (strchr(sep,m_pBuffer[ m_iPointerRead ]) == 0)) {
+		*p = m_pBuffer[ m_iPointerRead ];
 		m_iPointerRead++;
 		p++;
 		if (p-buf+1 >= len) {
@@ -541,8 +542,8 @@ void CPKMemFile::ReadWord( char *buf, PK_INT_TYPE len, const char *sep ) {
 
 void CPKMemFile::SkipEmpty() {
 
-	while ((m_iPointerRead < m_iContent) && ((m_pBuffer[m_iPointerRead] == ' ') || (m_pBuffer[m_iPointerRead] == '\r') ||
-		(m_pBuffer[m_iPointerRead] == '\n') || (m_pBuffer[m_iPointerRead] == '\t')))
+	while ((m_iPointerRead < m_iContent) && ((m_pBuffer[ m_iPointerRead ] == ' ') || (m_pBuffer[ m_iPointerRead ] == '\r') ||
+		(m_pBuffer[ m_iPointerRead ] == '\n') || (m_pBuffer[ m_iPointerRead ] == '\t')))
 		m_iPointerRead++;
 }
 
@@ -551,8 +552,8 @@ void CPKMemFile::SkipEmpty() {
 
 void CPKMemFile::ReverseSkipEmpty() {
 
-	while ((m_iPointerRead > 0) && ((m_pBuffer[m_iPointerRead] == ' ') || (m_pBuffer[m_iPointerRead] == '\r') ||
-		(m_pBuffer[m_iPointerRead] == '\n') || (m_pBuffer[m_iPointerRead] == '\t')))
+	while ((m_iPointerRead > 0) && ((m_pBuffer[ m_iPointerRead ] == ' ') || (m_pBuffer[ m_iPointerRead ] == '\r') ||
+		(m_pBuffer[ m_iPointerRead ] == '\n') || (m_pBuffer[ m_iPointerRead ] == '\t')))
 		m_iPointerRead--;
 }
 
@@ -561,7 +562,7 @@ void CPKMemFile::ReverseSkipEmpty() {
 
 void CPKMemFile::SkipEmpty( const char *sep ) {
 
-	while ((m_iPointerRead < m_iContent) && (strchr(sep,m_pBuffer[m_iPointerRead]) != 0))
+	while ((m_iPointerRead < m_iContent) && (strchr( sep, m_pBuffer[ m_iPointerRead ] ) != 0))
 		m_iPointerRead++;
 }
 
@@ -572,8 +573,8 @@ int CPKMemFile::SkipEmpty_CountNewlines( const char *sep ) {
 
 	int i=0;
 
-	while ((m_iPointerRead < m_iContent) && (strchr(sep,m_pBuffer[m_iPointerRead]) != 0)) {
-		if (m_pBuffer[m_iPointerRead] == '\n')
+	while ((m_iPointerRead < m_iContent) && (strchr( sep, m_pBuffer[ m_iPointerRead ] ) != 0)) {
+		if (m_pBuffer[ m_iPointerRead ] == '\n')
 			i++;
 		m_iPointerRead++;
 	}
@@ -586,8 +587,8 @@ int CPKMemFile::SkipEmpty_CountNewlines( const char *sep ) {
 
 void CPKMemFile::SkipWord() {
 
-	while ((m_iPointerRead < m_iContent) && (m_pBuffer[m_iPointerRead] != ' ') && (m_pBuffer[m_iPointerRead] != '\r') &&
-		(m_pBuffer[m_iPointerRead] != '\n') && (m_pBuffer[m_iPointerRead] != '\t'))
+	while ((m_iPointerRead < m_iContent) && (m_pBuffer[ m_iPointerRead ] != ' ') && (m_pBuffer[ m_iPointerRead ] != '\r') &&
+		(m_pBuffer[ m_iPointerRead ] != '\n') && (m_pBuffer[ m_iPointerRead ] != '\t'))
 		m_iPointerRead++;
 }
 
@@ -599,7 +600,7 @@ int CPKMemFile::memcmp( const char *s, PK_INT_TYPE len ) const {
 	if (m_iPointerRead+len > m_iContent)
 		return 1;
 
-	return ::memcmp( &m_pBuffer[m_iPointerRead], s, len );
+	return ::memcmp( &m_pBuffer[ m_iPointerRead ], s, len );
 }
 
 
@@ -625,7 +626,7 @@ bool CPKMemFile::Match( const char*s ) {
 	if (m_iPointerRead+len >= m_iContent)
 		return false;
 
-	if (::memcmp( &m_pBuffer[m_iPointerRead], s, len ) == 0) {
+	if (::memcmp( &m_pBuffer[ m_iPointerRead ], s, len ) == 0) {
 		m_iPointerRead += len;
 		return true;
 	} else

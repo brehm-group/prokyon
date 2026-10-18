@@ -469,6 +469,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 #ifdef PK_XFLARE_LOWMEM
 
+
 // The old implementation of compute_force_dot/dervs (commented-out bellow) actually use more memory than the baseline Flare!
 CPKMatrixD CXF_B1::compute_force_dot(
 		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
@@ -498,6 +499,7 @@ CPKMatrixD CXF_B1::compute_force_dervs(
 
 	return descriptor_force_dervs;
 }
+
 
 
 

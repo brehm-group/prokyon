@@ -164,7 +164,7 @@ void CXF_SparseGP::initialize_sparse_descriptors( const CXF_Structure & structur
 			if (structure.m_descriptors[ i ].m_n_types > (int)m_CUR_buffer[ j ].size())
 				m_CUR_buffer[ j ].resize( structure.m_descriptors[ i ].m_n_types );
 	}
-	//cumulative_envs_count.resize(structure.descriptors.size());
+	//cumulative_envs_count.resize( structure.descriptors.size() );
 }
 
 
@@ -292,7 +292,9 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 
 		const int n_types = structure.m_descriptors[ i ].m_n_types;
 		std::vector<std::vector<int> > indices_2;
+
 		for (int j = 0; j < n_types; j++) {
+
 			const int n_clusters = structure.m_descriptors[ i ].m_n_clusters_by_type[ j ];
 
 			std::vector<int> indices_3;
@@ -564,9 +566,9 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, 
 	}
 
 	// CUR sparsification
-	if (cur)
+	if (cur) {
 		run_CUR( prune_kernel );
-	else {
+	} else {
 		stack_Kuu();
 		stack_Kuf();
 	}
@@ -721,9 +723,9 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure,
  */
 void CXF_SparseGP::add_mix_environments(
 		const CXF_Structure & structure,
-		const std::vector<int>& n_added,
-		const std::vector<double>& thresholds,
-		const std::vector<int>& atoms,
+		const std::vector<int> & n_added,
+		const std::vector<double> & thresholds,
+		const std::vector<int> & atoms,
 		bool cur
 	) {
 
@@ -939,7 +941,7 @@ void CXF_SparseGP::add_mix_environments(
  * @note It uses the m_oRandom member, which is reproducible across runs unless it is seeded.
  */
 void CXF_SparseGP::add_random_environments( const CXF_Structure & structure,
-	const std::vector<int> & n_added, bool cur ) {
+		const std::vector<int> & n_added, bool cur ) {
 
 	PK_TIMER_START_2( XFLARE_add_random_envs );
 
@@ -1006,7 +1008,7 @@ void CXF_SparseGP::add_random_environments( const CXF_Structure & structure,
 					m_CUR_buffer[ i ][ j ] += 1;
 					const int val = cluster_val - ccount;
 					const int atom_index = structure.m_descriptors[ i ].m_atom_indices[ j ][ val ];
-					// cumul_count[ j ]++;
+					//cumul_count[ j ]++;
 					added_indices.push_back( atom_index );
 					bit_set_inplace( m_iaEnvsAdded[ atom_index ], i+1 );
 					break;
@@ -2568,6 +2570,7 @@ void CXF_SparseGP::write_mapping_coefficients( std::string file_name, std::strin
 			coeff_file << "\n";
 
 		for (int j = 0; j < coeff_vals.GetDim(); j++) {
+
 			double coeff_val = coeff_vals( j );
 
 			// Pad with 2 spaces if positive, 1 if negative.
@@ -2606,8 +2609,8 @@ void CXF_SparseGP::write_varmap_coefficients( std::string file_name, std::string
 	coeff_file.open(file_name);
 
 	// Record the date.
-	time_t now = std::time(0);
-	std::string t(ctime(&now));
+	time_t now = std::time( 0 );
+	std::string t( ctime( &now ) );
 	coeff_file << "DATE: ";
 	coeff_file << t.substr(0, t.length() - 1) << " ";
 
@@ -2642,6 +2645,7 @@ void CXF_SparseGP::write_varmap_coefficients( std::string file_name, std::string
 		}
 
 		for (int j = 0; j < coeff_vals.GetDim(); j++) {
+
 			double coeff_val = coeff_vals(j);
 
 			// Pad with 2 spaces if positive, 1 if negative.
@@ -2860,8 +2864,7 @@ void CXF_SparseGP::CUR_Kuu_legacy( const int max_n, const double cutoff ) {
 		for (int i = 0; i < eigvals.GetDim(); i++) {
 			if (eigvals( i ) < cutoff) {
 				if ((eigvals( i ) < 0.0) && ( fabs( eigvals( i ) ) > 1.0e-8 )) {
-					m_IN.pkiprintf_err( "A severe error has occurred in CUR...\n" );
-					m_IN.pkiprintf_err( "The Kuu kernel has negative eigenvalues, this should not happen and signals a bug!\n" );
+					m_IN.pkiprintf_err( "\nCXF_SparseGP::CUR_Kuu_legacy(): Error: The Kuu kernel has negative eigenvalues, this should not happen and signals a bug!\n" );
 					m_IN.pkiprintf_err( "Please report this issue to the developers.\n" );
 					PKABORT;
 				}
@@ -2905,11 +2908,12 @@ void CXF_SparseGP::CUR_Kuu_legacy( const int max_n, const double cutoff ) {
 	std::vector<int> empty_frames;
 	for (int istr = 0; istr < m_n_strucs - 1; istr++) {
 		bool empty = true;
-		for (int k = 0; k < m_n_kernels; k++)
+		for (int k = 0; k < m_n_kernels; k++) {
 			if (!m_sparse_indices[ k ][ istr ].empty()) {
 				empty = false;
 				break;
 			}
+		}
 		if (empty)
 			empty_frames.push_back( istr );
 	}
@@ -2960,11 +2964,12 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 		// Skip the factorization if no type is over its cap!
 		const std::vector<int> caps = CUR_type_caps( ikernel );
 		bool cap_exceeded = false;
-		for (int t = 0; t < m_sparse_descriptors[ ikernel ].m_n_types; t++)
+		for (int t = 0; t < m_sparse_descriptors[ ikernel ].m_n_types; t++) {
 			if (m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ t ] > caps[ t ]) {
 				cap_exceeded = true;
 				break;
 			}
+		}
 		if (!cap_exceeded) {
 			m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
 			continue;
@@ -3038,11 +3043,12 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 	std::vector<int> empty_frames;
 	for (int istr = 0; istr < m_n_strucs - 1; istr++) {
 		bool empty = true;
-		for (int k = 0; k < m_n_kernels; k++)
+		for (int k = 0; k < m_n_kernels; k++) {
 			if (!m_sparse_indices[ k ][ istr ].empty()) {
 				empty = false;
 				break;
 			}
+		}
 		if (empty)
 			empty_frames.push_back( istr );
 	}
@@ -3103,11 +3109,12 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 		// Skip the factorization if no type is over its cap!
 		const std::vector<int> caps = CUR_type_caps( ikernel );
 		bool cap_exceeded = false;
-		for (int t = 0; t < m_sparse_descriptors[ ikernel ].m_n_types; t++)
+		for (int t = 0; t < m_sparse_descriptors[ ikernel ].m_n_types; t++) {
 			if (m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ t ] > caps[ t ]) {
 				cap_exceeded = true;
 				break;
 			}
+		}
 		if (!cap_exceeded) {
 			m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
 			continue;
@@ -3158,11 +3165,12 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 	std::vector<int> empty_frames;
 	for (int istr = 0; istr < m_n_strucs - 1; istr++) {
 		bool empty = true;
-		for (int k = 0; k < m_n_kernels; k++)
+		for (int k = 0; k < m_n_kernels; k++) {
 			if (!m_sparse_indices[ k ][ istr ].empty()) {
 				empty = false;
 				break;
 			}
+		}
 		if (empty)
 			empty_frames.push_back( istr );
 	}
@@ -3222,11 +3230,12 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 		// Skip the factorization if no type is over its cap!
 		const std::vector<int> caps = CUR_type_caps( ikernel );
 		bool cap_exceeded = false;
-		for (int t = 0; t < m_sparse_descriptors[ ikernel ].m_n_types; t++)
+		for (int t = 0; t < m_sparse_descriptors[ ikernel ].m_n_types; t++) {
 			if (m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ t ] > caps[ t ]) {
 				cap_exceeded = true;
 				break;
 			}
+		}
 		if (!cap_exceeded) {
 			m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
 			continue;
@@ -3284,11 +3293,12 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 	std::vector<int> empty_frames;
 	for (int istr = 0; istr < m_n_strucs - 1; istr++) {
 		bool empty = true;
-		for (int k = 0; k < m_n_kernels; k++)
+		for (int k = 0; k < m_n_kernels; k++) {
 			if (!m_sparse_indices[ k ][ istr ].empty()) {
 				empty = false;
 				break;
 			}
+		}
 		if (empty)
 			empty_frames.push_back( istr );
 	}
@@ -3475,7 +3485,7 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
 	for (int e = 0; e < n_env; e++)
 		sorted_scores.push_back( { e, scores[ e ] } );
 
-	std::sort( sorted_scores.begin(), sorted_scores.end(), []( const std::pair<int, double>& a, const std::pair<int, double>& b ) {
+	std::sort( sorted_scores.begin(), sorted_scores.end(), []( const std::pair<int, double> & a, const std::pair<int, double> & b ) {
 		if (a.second != b.second)
 			return a.second > b.second;
 		return a.first < b.first;
@@ -3491,7 +3501,7 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
 		if (!in_group) {
 			if (i - lead > 1)
 				std::sort( sorted_scores.begin() + lead, sorted_scores.begin() + i,
-					[]( const std::pair<int, double>& a, const std::pair<int, double>& b ) {
+					[]( const std::pair<int, double> & a, const std::pair<int, double> & b ) {
 						return a.first < b.first;
 					} );
 			lead = i;
@@ -3511,7 +3521,7 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
 	std::vector<int> survivors( n_types, 0 );
 	for (int e = 0; e < n_env; e++) {
 		if (env_type[ e ] < 0) {
-			m_IN.pkiprintf_err( "\nCXF_SparseGP::cap_sparse_envs(): Error: environment %d was not assigned a type, this signals a bug!\n\n", e );
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::cap_sparse_envs(): Error: Environment %d was not assigned a type, this signals a bug!\n\n", e );
 			PKABORT;
 		}
 		survivors[ env_type[ e ] ]++;
@@ -3555,7 +3565,7 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
  * through the per-type location map and dropped afterwards, nothing shifts anymore and
  * the reverse order is no longer required.)
  */
-void CXF_SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const int ikernel ) {
+void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel ) {
 
 	if (id_discard.empty())
 		return;
@@ -3564,12 +3574,12 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const
 	const int n_cols = m_Kuu_kernels[ ikernel ].GetCols();
 	for (int i = 0; i < (int)id_discard.size(); i++) {
 		if ((id_discard[ i ] < 0) || (id_discard[ i ] >= n_cols)) {
-			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_sparse_envs(): Error: Discard id %d of kernel %d is out of range (0 .. %d).\n\n",
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_sparse_envs(): Error: Discard ID %d of kernel %d is out of range (0 .. %d).\n\n",
 				id_discard[ i ], ikernel, n_cols - 1 );
 			PKABORT;
 		}
 		if ((i > 0) && (id_discard[ i ] <= id_discard[ i - 1 ])) {
-			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_sparse_envs(): Error: Discard ids of kernel %d are not strictly ascending (%d after %d).\n\n",
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_sparse_envs(): Error: Discard IDs of kernel %d are not strictly ascending (%d after %d).\n\n",
 				ikernel, id_discard[ i ], id_discard[ i - 1 ] );
 			PKABORT;
 		}
@@ -3580,7 +3590,7 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const
 	int lastval = 0;
 	std::vector<int> id_keep( m_Kuu_kernels[ ikernel ].GetCols() - (int)id_discard.size() );
 	for (int icol = 0; icol < m_Kuu_kernels[ ikernel ].GetCols(); icol++) {
-		if ((idx < (int)id_discard.size()) && ( icol == id_discard[ idx ] )) {
+		if ((idx < (int)id_discard.size()) && (icol == id_discard[ idx ])) {
 			idx++;
 			continue;
 		}
@@ -3590,7 +3600,7 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int>& id_discard, const
 
 	// Slice Kuu and Kuf
 	m_Kuu_kernels[ ikernel ] = LA_MatKeepRowsCols( m_Kuu_kernels[ ikernel ], id_keep, id_keep );
-	m_Kuf_kernels[ ikernel ] = LA_MatKeepRows( m_Kuf_kernels[ ikernel ], id_keep );
+	m_Kuf_kernels[ ikernel ] = LA_MatKeepRows(     m_Kuf_kernels[ ikernel ], id_keep );
 
 	// Steps that need the old counts, do first
 	// std::vector<int> id_species( id_discard.size(), -1 ); // NOTE: To be filled in _reverse_ order!
@@ -3879,24 +3889,25 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 
 		// The ids have to be strictly ascending and in range
 		if ((id_discard[ z ] < 0) || (id_discard[ z ] >= m_n_strucs)) {
-			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame id %d is out of range (0 .. %d).\n\n",
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame ID %d is out of range (0 .. %d).\n\n",
 				id_discard[ z ], m_n_strucs - 1 );
 			PKABORT;
 		}
 
 		if ((z > 0) && (id_discard[ z ] <= id_discard[ z - 1 ])) {
-			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame ids are not strictly ascending (%d after %d).\n\n",
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame IDs are not strictly ascending (%d after %d).\n\n",
 				id_discard[ z ], id_discard[ z - 1 ] );
 			PKABORT;
 		}
 
 		// Only frames that no longer contribute a sparse env may be dropped.
-		for (z2 = 0; z2 < m_n_kernels; z2++)
+		for (z2 = 0; z2 < m_n_kernels; z2++) {
 			if (!m_sparse_indices[ z2 ][ id_discard[ z ] ].empty()) {
 				m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame %d still contributes %d sparse env(s) to kernel %d.\n\n",
 					id_discard[ z ], (int)m_sparse_indices[ z2 ][ id_discard[ z ] ].size(), z2 );
 				PKABORT;
 			}
+		}
 	}
 
 	// Label columns to keep: all columns not inside any removed frame's

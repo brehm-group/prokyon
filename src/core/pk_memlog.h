@@ -37,30 +37,30 @@
 
 
 
-#define PK_MEMLOG_OTHER           0
+#define PK_MEMLOG_OTHER                                  0
 
-#define PK_MEMLOG_MAT_OTHER    1
+#define PK_MEMLOG_MAT_OTHER                              1
 
-#define PK_MEMLOG_VEC_OTHER    3
+#define PK_MEMLOG_VEC_OTHER                              3
 
-#define PK_MEMLOG_MAT_SGP_Kuu_kernels 10
-#define PK_MEMLOG_MAT_SGP_Kuf_kernels 11
-#define PK_MEMLOG_MAT_SGP_Kuu 12
-#define PK_MEMLOG_MAT_SGP_Kuf 13
-#define PK_MEMLOG_MAT_SGP_Kuu_inverse 14
-#define PK_MEMLOG_MAT_SGP_R_inv 15
-#define PK_MEMLOG_MAT_SGP_L_inv 16
-#define PK_MEMLOG_MAT_SGP_Sigma 17
+#define PK_MEMLOG_MAT_SGP_Kuu_kernels                   10
+#define PK_MEMLOG_MAT_SGP_Kuf_kernels                   11
+#define PK_MEMLOG_MAT_SGP_Kuu                           12
+#define PK_MEMLOG_MAT_SGP_Kuf                           13
+#define PK_MEMLOG_MAT_SGP_Kuu_inverse                   14
+#define PK_MEMLOG_MAT_SGP_R_inv                         15
+#define PK_MEMLOG_MAT_SGP_L_inv                         16
+#define PK_MEMLOG_MAT_SGP_Sigma                         17
 
 #define PK_MEMLOG_MAT_DESCVALS_single_bond_vals         20
 #define PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs    21
-#define PK_MEMLOG_MAT_DESCVALS_descriptors 22
-#define PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates 23
-#define PK_MEMLOG_MAT_DESCVALS_desc_force_dervs 24
+#define PK_MEMLOG_MAT_DESCVALS_descriptors              22
+#define PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates     23
+#define PK_MEMLOG_MAT_DESCVALS_desc_force_dervs         24
 
-#define PK_MEMLOG_MAT_CLDESC_descriptors 30
+#define PK_MEMLOG_MAT_CLDESC_descriptors                30
 
-#define PK_MEMLOG_MAT_STRUCTURE_relative_positions 40
+#define PK_MEMLOG_MAT_STRUCTURE_relative_positions      40
 
 
 
@@ -77,7 +77,7 @@ class CPKInstance;
 class CPKMemLogID {
 public:
 
-	CPKMemLogID() : m_iID(0) {
+	CPKMemLogID() : m_iID( 0 ) {
 	}
 
 	explicit CPKMemLogID( int id ) : m_iID(id) {
@@ -214,6 +214,7 @@ public:
 	#define PK_MEMLOG_ALLOCATE_VAR3( X, Y, Z )
 	#define PK_MEMLOG_FREE_VAR3(     X, Y, Z )
 #endif
+
 
 
 

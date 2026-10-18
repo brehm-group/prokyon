@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Oct 17 2026"
+#define PK_SOURCE_VERSION "Oct 18 2026"
 
 
 
@@ -88,7 +88,11 @@
 
 
 
+// Which modules to build?
+
 #define PK_BUILD_LMFIT
+
+
 
 
 /********   Don't change anything below this line   ********/

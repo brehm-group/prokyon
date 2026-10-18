@@ -54,13 +54,15 @@
 ***   CPKVector3 - A three-component double precision vector class   ***
 ************************************************************************/
 
+
+
 class CPKVector3 {
 public:
 
 	CPKVector3() {
-		m_pData[0] = 0;
-		m_pData[1] = 0;
-		m_pData[2] = 0;
+		m_pData[ 0 ] = 0;
+		m_pData[ 1 ] = 0;
+		m_pData[ 2 ] = 0;
 	}
 
 
@@ -68,32 +70,32 @@ public:
 	}
 	
 
-	CPKVector3( const CPKVector3 &v ) {
-		m_pData[0] = v.m_pData[0];
-		m_pData[1] = v.m_pData[1];
-		m_pData[2] = v.m_pData[2];
+	CPKVector3( const CPKVector3 & v ) {
+		m_pData[ 0 ] = v.m_pData[ 0 ];
+		m_pData[ 1 ] = v.m_pData[ 1 ];
+		m_pData[ 2 ] = v.m_pData[ 2 ];
 	}
 
 
-	CPKVector3 & operator = ( const CPKVector3 &v ) {
-		m_pData[0] = v.m_pData[0];
-		m_pData[1] = v.m_pData[1];
-		m_pData[2] = v.m_pData[2];
+	CPKVector3 & operator = ( const CPKVector3 & v ) {
+		m_pData[ 0 ] = v.m_pData[ 0 ];
+		m_pData[ 1 ] = v.m_pData[ 1 ];
+		m_pData[ 2 ] = v.m_pData[ 2 ];
 		return *this;
 	}
 
 
 	explicit CPKVector3( double f ) {
-		m_pData[0] = f;
-		m_pData[1] = f;
-		m_pData[2] = f;
+		m_pData[ 0 ] = f;
+		m_pData[ 1 ] = f;
+		m_pData[ 2 ] = f;
 	}
 
 
 	CPKVector3( double x, double y, double z ) {
-		m_pData[0] = x;
-		m_pData[1] = y;
-		m_pData[2] = z;
+		m_pData[ 0 ] = x;
+		m_pData[ 1 ] = y;
+		m_pData[ 2 ] = z;
 	}
 
 
@@ -104,7 +106,7 @@ public:
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -120,7 +122,7 @@ public:
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -130,118 +132,118 @@ public:
 
 
 	double & x() {
-		return m_pData[0];
+		return m_pData[ 0 ];
 	}
 
 
 	double x() const {
-		return m_pData[0];
+		return m_pData[ 0 ];
 	}
 
 
 	double & y() {
-		return m_pData[1];
+		return m_pData[ 1 ];
 	}
 
 
 	double y() const {
-		return m_pData[1];
+		return m_pData[ 1 ];
 	}
 
 
 	double & z() {
-		return m_pData[2];
+		return m_pData[ 2 ];
 	}
 
 
 	double z() const {
-		return m_pData[2];
+		return m_pData[ 2 ];
 	}
 
 
-	CPKVector3 operator + ( const CPKVector3 &v ) const {
-		return CPKVector3( m_pData[0]+v.m_pData[0], m_pData[1]+v.m_pData[1], m_pData[2]+v.m_pData[2] );
+	CPKVector3 operator + ( const CPKVector3 & v ) const {
+		return CPKVector3( m_pData[ 0 ]+v.m_pData[ 0 ], m_pData[ 1 ]+v.m_pData[ 1 ], m_pData[ 2 ]+v.m_pData[ 2 ] );
 	}
 
 
-	CPKVector3 operator - ( const CPKVector3 &v ) const {
-		return CPKVector3( m_pData[0]-v.m_pData[0], m_pData[1]-v.m_pData[1], m_pData[2]-v.m_pData[2] );
+	CPKVector3 operator - ( const CPKVector3 & v ) const {
+		return CPKVector3( m_pData[ 0 ]-v.m_pData[ 0 ], m_pData[ 1 ]-v.m_pData[ 1 ], m_pData[ 2 ]-v.m_pData[ 2 ] );
 	}
 
 
 	CPKVector3 operator * ( double f ) const {
-		return CPKVector3( m_pData[0]*f, m_pData[1]*f, m_pData[2]*f );
+		return CPKVector3( m_pData[ 0 ]*f, m_pData[ 1 ]*f, m_pData[ 2 ]*f );
 	}
 
 
 	CPKVector3 operator / ( double f ) const {
-		return CPKVector3( m_pData[0]/f, m_pData[1]/f, m_pData[2]/f );
+		return CPKVector3( m_pData[ 0 ]/f, m_pData[ 1 ]/f, m_pData[ 2 ]/f );
 	}
 
 
 	CPKVector3 operator - () const {
 		CPKVector3 v;
-		v.m_pData[0] = -m_pData[0];
-		v.m_pData[1] = -m_pData[1];
-		v.m_pData[2] = -m_pData[2];
+		v.m_pData[ 0 ] = -m_pData[ 0 ];
+		v.m_pData[ 1 ] = -m_pData[ 1 ];
+		v.m_pData[ 2 ] = -m_pData[ 2 ];
 		return v;
 	}
 
 
 	void operator += ( const CPKVector3 &v ) {
-		m_pData[0] += v.m_pData[0];
-		m_pData[1] += v.m_pData[1];
-		m_pData[2] += v.m_pData[2];
+		m_pData[ 0 ] += v.m_pData[ 0 ];
+		m_pData[ 1 ] += v.m_pData[ 1 ];
+		m_pData[ 2 ] += v.m_pData[ 2 ];
 	}
 
 
 	void operator -= ( const CPKVector3 &v ) {
-		m_pData[0] -= v.m_pData[0];
-		m_pData[1] -= v.m_pData[1];
-		m_pData[2] -= v.m_pData[2];
+		m_pData[ 0 ] -= v.m_pData[ 0 ];
+		m_pData[ 1 ] -= v.m_pData[ 1 ];
+		m_pData[ 2 ] -= v.m_pData[ 2 ];
 	}
 
 
 	void operator *= ( double f ) {
-		m_pData[0] *= f;
-		m_pData[1] *= f;
-		m_pData[2] *= f;
+		m_pData[ 0 ] *= f;
+		m_pData[ 1 ] *= f;
+		m_pData[ 2 ] *= f;
 	}
 
 
 	void operator /= ( double f ) {
-		m_pData[0] /= f;
-		m_pData[1] /= f;
-		m_pData[2] /= f;
+		m_pData[ 0 ] /= f;
+		m_pData[ 1 ] /= f;
+		m_pData[ 2 ] /= f;
 	}
 
 
 	double GetLength() const {
-		return sqrt(m_pData[0]*m_pData[0]+m_pData[1]*m_pData[1]+m_pData[2]*m_pData[2]);
+		return sqrt( m_pData[ 0 ]*m_pData[ 0 ]+m_pData[ 1 ]*m_pData[ 1 ]+m_pData[ 2 ]*m_pData[ 2 ] );
 	}
 
 
 	double GetLengthSqr() const {
-		return (m_pData[0]*m_pData[0]+m_pData[1]*m_pData[1]+m_pData[2]*m_pData[2]);
+		return (m_pData[ 0 ]*m_pData[ 0 ]+m_pData[ 1 ]*m_pData[ 1 ]+m_pData[ 2 ]*m_pData[ 2 ]);
 	}
 
 
 	void Normalize() {
 		double l;
 		l = GetLength();
-		m_pData[0] /= l;
-		m_pData[1] /= l;
-		m_pData[2] /= l;
+		m_pData[ 0 ] /= l;
+		m_pData[ 1 ] /= l;
+		m_pData[ 2 ] /= l;
 	}
 
 
 	void Chop( double d ) {
-		if ((m_pData[0] != 0) && (fabs(m_pData[0]) < d))
-			m_pData[0] = 0;
-		if ((m_pData[1] != 0) && (fabs(m_pData[1]) < d))
-			m_pData[1] = 0;
-		if ((m_pData[2] != 0) && (fabs(m_pData[2]) < d))
-			m_pData[2] = 0;
+		if ((m_pData[ 0 ] != 0) && (fabs(m_pData[ 0 ]) < d))
+			m_pData[ 0 ] = 0;
+		if ((m_pData[ 1 ] != 0) && (fabs(m_pData[ 1 ]) < d))
+			m_pData[ 1 ] = 0;
+		if ((m_pData[ 2 ] != 0) && (fabs(m_pData[ 2 ]) < d))
+			m_pData[ 2 ] = 0;
 	}
 
 
@@ -253,12 +255,14 @@ public:
 
 
 private:
-	double m_pData[3];
+	double m_pData[ 3 ];
 };
 
 
 
+
 double Dihedral( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 norm, bool absolute );
+
 
 
 
@@ -280,7 +284,7 @@ inline double DihedralSimple_Deg( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 v
 
 
 
-inline void Swap( CPKVector3 &vec1, CPKVector3 &vec2 ) {
+inline void Swap( CPKVector3 & vec1, CPKVector3 & vec2 ) {
 	CPKVector3 t;
 	t = vec1;
 	vec1 = vec2;
@@ -297,16 +301,16 @@ inline CPKVector3 operator * ( double f, const CPKVector3 &v ) {
 
 inline CPKVector3 CrossP( CPKVector3 vec1, CPKVector3 vec2 ) {
 	return CPKVector3(
-		vec1[1]*vec2[2] - vec1[2]*vec2[1],
-		vec1[2]*vec2[0] - vec1[0]*vec2[2],
-		vec1[0]*vec2[1] - vec1[1]*vec2[0]
+		vec1[ 1 ]*vec2[ 2 ] - vec1[ 2 ]*vec2[ 1 ],
+		vec1[ 2 ]*vec2[ 0 ] - vec1[ 0 ]*vec2[ 2 ],
+		vec1[ 0 ]*vec2[ 1 ] - vec1[ 1 ]*vec2[ 0 ]
 	);
 }
 
 
 
 inline double DotP( CPKVector3 vec1, CPKVector3 vec2 ) {
-	return vec1[0]*vec2[0] + vec1[1]*vec2[1] + vec1[2]*vec2[2];
+	return vec1[ 0 ]*vec2[ 0 ] + vec1[ 1 ]*vec2[ 1 ] + vec1[ 2 ]*vec2[ 2 ];
 }
 
 
@@ -405,7 +409,7 @@ public:
 	}
 
 
-	CPKMatrix3( const CPKMatrix3 &m ) {
+	CPKMatrix3( const CPKMatrix3 & m ) {
 		for (int z=0;z<9;z++)
 			m_pData[z] = m.m_pData[z];
 	}
