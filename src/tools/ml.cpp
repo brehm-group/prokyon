@@ -1962,7 +1962,7 @@ void CMLModel::UpdateModel() {
 	PK_TIMER_START_1( XFLARE_ML_UpdateModel );
 
 	if (m_bNewQR)
-		m_pSGPModel->update_matrices_QR_Cholesky( false /* silent */ );
+		m_pSGPModel->update_matrices_Cholesky( false /* silent */ );
 	else
 		m_pSGPModel->update_matrices_QR( false /* silent */ );
 
@@ -2606,7 +2606,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 	t1 = PKGetTime();
 
 	if (m_bNewQR)
-		m_pSGPModel->update_matrices_QR_Cholesky();
+		m_pSGPModel->update_matrices_Cholesky();
 	else
 		m_pSGPModel->update_matrices_QR();
 
@@ -2631,7 +2631,7 @@ void CMLModel::SetHyperparameters( const std::vector<double> & hyps ) {
 	m_pSGPModel->set_hyperparameters( hyps );
 
 	if (m_bNewQR)
-		m_pSGPModel->update_matrices_QR_Cholesky( true /* silent */ );
+		m_pSGPModel->update_matrices_Cholesky( true /* silent */ );
 	else
 		m_pSGPModel->update_matrices_QR( true /* silent */ );
 }

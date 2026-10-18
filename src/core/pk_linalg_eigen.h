@@ -63,7 +63,7 @@ public:
 	friend CPKVectorD_Eigen PK_VecScale( double, const CPKVectorD_Eigen & );
 	friend CPKVectorD_Eigen PK_VecKeepVals( const CPKVectorD_Eigen &, std::vector<int> & );
 	friend void PK_QR_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
-	friend bool PK_QR_Cholesky( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
+	friend bool PK_Cholesky_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
 	friend void PK_Form_M_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
 	friend void StableSortVector( CPKVectorD_Eigen & vec, bool reverse );
@@ -217,7 +217,7 @@ public:
 	friend CPKMatrixD_Eigen PK_MatKeepCols( const CPKMatrixD_Eigen &, std::vector<int> & );
 	friend CPKMatrixD_Eigen PK_MatKeepRowsCols( const CPKMatrixD_Eigen &, std::vector<int> &, std::vector<int> & );
 	friend void PK_QR_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
-	friend bool PK_QR_Cholesky( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
+	friend bool PK_Cholesky_Stuff( const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, CPKVectorD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, bool );
 	friend void PK_Cholesky_Solve( const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, CPKMatrixD_Eigen & );
 	friend void PK_Form_A_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
 	friend void PK_Form_M_Matrix( CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKMatrixD_Eigen &, const CPKVectorD_Eigen &, const CPKMatrixD_Eigen & );
@@ -479,7 +479,7 @@ public:
 	void QR_Stuff( const CPKMatrixD_Eigen & A, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b, const CPKMatrixD_Eigen & Kuu_eye,
 			CPKMatrixD_Eigen & R_inv, bool silent );
 
-	bool QR_Cholesky( const CPKMatrixD_Eigen & M, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b, const CPKMatrixD_Eigen & Kuu_eye,
+	bool Cholesky_Stuff( const CPKMatrixD_Eigen & M, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b, const CPKMatrixD_Eigen & Kuu_eye,
 			CPKMatrixD_Eigen & R_inv, bool silent );
 
 	void Form_A_Matrix( CPKMatrixD_Eigen & A, const CPKMatrixD_Eigen & Kuu, const CPKMatrixD_Eigen & Kuf, const CPKVectorD_Eigen & noise_vector_sqrt, const CPKMatrixD_Eigen & L );
@@ -533,7 +533,7 @@ private:
 #define LA_MatKeepCols               m_LA.MatKeepCols
 #define LA_MatKeepRowsCols           m_LA.MatKeepRowsCols
 #define LA_QR_Stuff                  m_LA.QR_Stuff
-#define LA_QR_Cholesky               m_LA.QR_Cholesky
+#define LA_Cholesky_Stuff            m_LA.Cholesky_Stuff
 #define LA_Form_A_Matrix             m_LA.Form_A_Matrix
 #define LA_Form_M_Matrix             m_LA.Form_M_Matrix
 #define LA_Cholesky_Solve            m_LA.Cholesky_Solve

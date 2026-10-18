@@ -1188,7 +1188,7 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 int CPKModel_XFlare::UpdateModel() {
 
 	if (m_bNewQR)
-		m_pImpl->m_pSGPModel->update_matrices_QR_Cholesky( false /* silent */ );
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky( false /* silent */ );
 	else
 		m_pImpl->m_pSGPModel->update_matrices_QR( false /* silent */ );
 
@@ -2397,7 +2397,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	t1 = PKGetTime();
 
 	if (m_bNewQR)
-		m_pImpl->m_pSGPModel->update_matrices_QR_Cholesky();
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky();
 	else
 		m_pImpl->m_pSGPModel->update_matrices_QR();
 
@@ -2425,7 +2425,7 @@ int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
 	m_pImpl->m_pSGPModel->set_hyperparameters( hyps );
 
 	if (m_bNewQR)
-		m_pImpl->m_pSGPModel->update_matrices_QR_Cholesky( true /* silent */ );
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky( true /* silent */ );
 	else
 		m_pImpl->m_pSGPModel->update_matrices_QR( true /* silent */ );
 

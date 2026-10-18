@@ -135,7 +135,7 @@ CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst ) : m_IN( inst 
 
 
 
-CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst, const CXF_DescriptorValues & structure ) : m_IN( inst ) {
+CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst, const CXF_DescriptorValues & structure ) : m_IN( inst ), m_n_clusters( 0 ) {
 
 	add_all_clusters( structure );
 }
@@ -144,7 +144,7 @@ CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst, const CXF_Desc
 
 
 CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst, const CXF_DescriptorValues & structure,
-		const std::vector<std::vector<int> > & clusters ) : m_IN( inst ) {
+		const std::vector<std::vector<int> > & clusters ) : m_IN( inst ), m_n_clusters( 0 ) {
 
 	add_clusters_by_type( structure, clusters );
 }
@@ -153,7 +153,7 @@ CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst, const CXF_Desc
 
 
 CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst, const CXF_DescriptorValues & structure,
-		const std::vector<int> & clusters ) : m_IN( inst ) {
+		const std::vector<int> & clusters ) : m_IN( inst ), m_n_clusters( 0 ) {
 
 	add_clusters( structure, clusters );
 }

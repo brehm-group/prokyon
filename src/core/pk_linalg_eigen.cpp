@@ -1842,7 +1842,7 @@ void CPKLinAlg_Eigen::Form_M_Matrix( CPKMatrixD_Eigen & M, const CPKMatrixD_Eige
 
 
 
-// One-pass CholeskyQR. Drop-in replacement for PK_QR_Stuff(), with M = A^T A in place
+// One-pass Cholesky. Drop-in replacement for PK_QR_Stuff(), with M = A^T A in place
 // of A, and b = A^T b in place of b.
 //
 // Since M = L * L^T, the factor R = L^T is exactly the upper triangular factor that
@@ -1853,7 +1853,7 @@ void CPKLinAlg_Eigen::Form_M_Matrix( CPKMatrixD_Eigen & M, const CPKMatrixD_Eige
 // The price of not touching the tall matrix is that M is formed explicitly, so
 // cond( M ) = cond( A )^2. The Cholesky fails once that becomes too large, which is
 // what the return value reports, the caller should then fall back to PK_QR_Stuff().
-bool CPKLinAlg_Eigen::QR_Cholesky( const CPKMatrixD_Eigen & M, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b, const CPKMatrixD_Eigen & Kuu_eye,
+bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKMatrixD_Eigen & M, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b, const CPKMatrixD_Eigen & Kuu_eye,
 		CPKMatrixD_Eigen & R_inv, bool silent ) {
 
 	PK_TIMER_START_4( LINALG_QR );
@@ -1877,7 +1877,7 @@ bool CPKLinAlg_Eigen::QR_Cholesky( const CPKMatrixD_Eigen & M, const CPKVectorD_
 		const double logdet_mean = (L.rows() > 0) ? (logdet / L.rows()) : 0.0;
 		//m_IN.pkiprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
-			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::QR_Cholesky(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n", logdet_mean );
+			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::Cholesky_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n", logdet_mean );
 	}
 
 	// The leading entries of Q^T b are R^-T * (A^T b), and "b" already is A^T b here.

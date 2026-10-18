@@ -73,6 +73,7 @@ static inline const char* PKDatabaseTypeString( int id ) {
 
 
 class CPKDatabase;
+class CPKDatabaseSection;
 
 
 

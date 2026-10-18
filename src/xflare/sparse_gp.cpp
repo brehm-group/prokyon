@@ -1597,7 +1597,7 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
 
 
 /**
- * @brief One-pass CholeskyQR variant of update_matrices_QR().
+ * @brief One-pass Cholesky variant of update_matrices_QR().
  *
  * Instead of the QR of the tall matrix A, this factorizes M = A^T A = Sigma^-1 directly.
  * M << A (n_sparse × n_sparse) instead of (n_labels + n_sparse) × n_sparse,
@@ -1606,7 +1606,7 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
  *
  * @param silent  Whether to print the diagnostics.
  */
-void CXF_SparseGP::update_matrices_QR_Cholesky( bool silent ) {
+void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 
 	PK_TIMER_START_2( XFLARE_update_matrices_QR );
 
@@ -1631,8 +1631,8 @@ void CXF_SparseGP::update_matrices_QR_Cholesky( bool silent ) {
 	// Cholesky decompose M.
 	CPKVectorD Q_b( m_IN );
 
-	if (!LA_QR_Cholesky( M, b, Q_b, Kuu_eye, m_R_inv, silent )) {
-		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_QR_Cholesky(): Warning: Cholesky of Sigma^-1 failed, falling back to the Householder QR path.\n" );
+	if (!LA_Cholesky_Stuff( M, b, Q_b, Kuu_eye, m_R_inv, silent )) {
+		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky(): Warning: Cholesky of Sigma^-1 failed, falling back to the Householder QR path.\n" );
 		PK_TIMER_STOP_2( XFLARE_update_matrices_QR );
 		update_matrices_QR( silent );
 		return;
@@ -1673,20 +1673,20 @@ void CXF_SparseGP::update_matrices_QR_Cholesky( bool silent ) {
 	const double cond_M = (dmin > 0) ? (dmax/dmin)*(dmax/dmin) : -1.0;
 
 	if (!silent)
-		m_IN.pkiprintf( "CholeskyQR: cond2( Sigma^-1 ) >= %.3E, relative error ~%.1E\n", cond_M, cond_M * DBL_EPSILON );
+		m_IN.pkiprintf( "Cholesky: cond2( Sigma^-1 ) >= %.3E, relative error ~%.1E\n", cond_M, cond_M * DBL_EPSILON );
 
 	if (cond_M < 0) {
 
-		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_QR_Cholesky(): Warning: The condition number of Sigma^-1 could not be estimated, R_inv has a zero on its diagonal.\n" );
+		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky(): Warning: The condition number of Sigma^-1 could not be estimated, R_inv has a zero on its diagonal.\n" );
 
 	} else if (cond_M > cond_warn_limit) {
 
-		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_QR_Cholesky(): Warning: Estimated condition number of Sigma^-1 is large (%.3E, relative prediction errors ~%.1E).\n",
+		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky(): Warning: Estimated condition number of Sigma^-1 is large (%.3E, relative prediction errors ~%.1E).\n",
 			cond_M, cond_M * DBL_EPSILON );
 	}
 
 	/*
-	m_IN.pkiprintf( "CholeskyQR: alpha^T alpha = %.12E, trace( Sigma ) = %.12E\n", PK_DotP( alpha, alpha ), Sigma.Trace() );
+	m_IN.pkiprintf( "Cholesky: alpha^T alpha = %.12E, trace( Sigma ) = %.12E\n", PK_DotP( alpha, alpha ), Sigma.Trace() );
 	alpha.Print( 20, "debug_cholesky.txt", "alpha", 1.0 );
 	Sigma.Print( 20, 20, "debug_cholesky.txt", "Sigma", 1.0 );
 	*/

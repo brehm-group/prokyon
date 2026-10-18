@@ -119,7 +119,7 @@ public:
 
 	void update_matrices_QR( bool silent=true );
 
-	void update_matrices_QR_Cholesky( bool silent=true );
+	void update_matrices_Cholesky( bool silent=true );
 
 	void predict_mean( CXF_Structure & structure );
 
