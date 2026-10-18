@@ -248,41 +248,37 @@ CXF_DescriptorValues CXF_ThreeBodyWide::compute_struc( CXF_Structure & structure
 					m_cutoff_function( cut2, r2, m_cutoff, m_cutoff_hyps );
 					desc.m_cutoff_values[ current_type ]( count ) = cut1[ 0 ] * cut2[ 0 ];
 
-					#error Bug
-					// Here is definitely a bug which we introduced (was not present in the original FLARE):
-					// This loop variable is "k", but the one from one loop further out is also "k"...
-					// We need to fix this.
-					for (int k = 0; k < 3; k++) {
+					for (int m = 0; m < 3; m++) {
 
-						const double neigh_coord_1 = structure.m_relative_positions( neigh_index_1, k + 1 );
-						const double neigh_coord_2 = structure.m_relative_positions( neigh_index_2, k + 1 );
+						const double neigh_coord_1 = structure.m_relative_positions( neigh_index_1, m + 1 );
+						const double neigh_coord_2 = structure.m_relative_positions( neigh_index_2, m + 1 );
 						const double coord_diff = neigh_coord_2 - neigh_coord_1;
 
 						// First neighbor.
-						desc.m_descriptor_force_dervs[ current_type ]( count * 2 * 3 + k, 0 ) = neigh_coord_1 / r1;
-						desc.m_descriptor_force_dervs[ current_type ]( count * 2 * 3 + k, 2 ) = -coord_diff / r3;
+						desc.m_descriptor_force_dervs[ current_type ]( count * 2 * 3 + m, 0 ) = neigh_coord_1 / r1;
+						desc.m_descriptor_force_dervs[ current_type ]( count * 2 * 3 + m, 2 ) = -coord_diff / r3;
 
-						desc.m_neighbor_coordinates[ current_type ]( count * 2, k ) = neigh_coord_1;
-						desc.m_cutoff_dervs[ current_type ]( count * 2 * 3 + k ) = cut1[ 1 ] * cut2[ 0 ] * neigh_coord_1 / r1;
+						desc.m_neighbor_coordinates[ current_type ]( count * 2, m ) = neigh_coord_1;
+						desc.m_cutoff_dervs[ current_type ]( count * 2 * 3 + m ) = cut1[ 1 ] * cut2[ 0 ] * neigh_coord_1 / r1;
 
-						//desc.descriptor_force_dots[current_type](count * 2 * 3 + k) =
-						//	desc.descriptor_force_dervs[current_type].row(count * 2 * 3 + k).dot(desc.descriptors[current_type].row(count));
-						desc.m_descriptor_force_dots[ current_type ]( count * 2 * 3 + k ) = LA_DotP(
-							desc.m_descriptor_force_dervs[ current_type ].GetRowVector( count * 2 * 3 + k ),
+						//desc.descriptor_force_dots[current_type](count * 2 * 3 + m) =
+						//	desc.descriptor_force_dervs[current_type].row(count * 2 * 3 + m).dot(desc.descriptors[current_type].row(count));
+						desc.m_descriptor_force_dots[ current_type ]( count * 2 * 3 + m ) = LA_DotP(
+							desc.m_descriptor_force_dervs[ current_type ].GetRowVector( count * 2 * 3 + m ),
 							desc.m_descriptors[ current_type ].GetRowVector( count ) );
 
 						// Second neighbor.
-						desc.m_descriptor_force_dervs[ current_type ]( count * 2 * 3 + 3 + k, 1 ) = neigh_coord_2 / r2;
-						desc.m_descriptor_force_dervs[ current_type ]( count * 2 * 3 + 3 + k, 2 ) = coord_diff / r3;
+						desc.m_descriptor_force_dervs[ current_type ]( count * 2 * 3 + 3 + m, 1 ) = neigh_coord_2 / r2;
+						desc.m_descriptor_force_dervs[ current_type ]( count * 2 * 3 + 3 + m, 2 ) = coord_diff / r3;
 
-						//desc.descriptor_force_dots[current_type](count * 2 * 3 + 3 + k) =
-						//	desc.descriptor_force_dervs[current_type].row(count * 2 * 3 + 3 + k).dot(desc.descriptors[current_type].row(count));
-						desc.m_descriptor_force_dots[current_type](count * 2 * 3 + 3 + k) = LA_DotP(
-							desc.m_descriptor_force_dervs[ current_type ].GetRowVector( count * 2 * 3 + 3 + k ),
+						//desc.descriptor_force_dots[current_type](count * 2 * 3 + 3 + m) =
+						//	desc.descriptor_force_dervs[current_type].row(count * 2 * 3 + 3 + m).dot(desc.descriptors[current_type].row(count));
+						desc.m_descriptor_force_dots[current_type](count * 2 * 3 + 3 + m) = LA_DotP(
+							desc.m_descriptor_force_dervs[ current_type ].GetRowVector( count * 2 * 3 + 3 + m ),
 							desc.m_descriptors[ current_type ].GetRowVector( count ) );
 
-						desc.m_neighbor_coordinates[ current_type ]( count * 2 + 1, k ) = neigh_coord_2;
-						desc.m_cutoff_dervs[ current_type ]( count * 2 * 3 + 3 + k ) = cut1[ 0 ] * cut2[ 1 ] * neigh_coord_2 / r2;
+						desc.m_neighbor_coordinates[ current_type ]( count * 2 + 1, m ) = neigh_coord_2;
+						desc.m_cutoff_dervs[ current_type ]( count * 2 * 3 + 3 + m ) = cut1[ 0 ] * cut2[ 1 ] * neigh_coord_2 / r2;
 					}
 
 					desc.m_descriptor_norms[ current_type ]( count ) = sqrt( r1 * r1 + r2 * r2 + r3 * r3 );
