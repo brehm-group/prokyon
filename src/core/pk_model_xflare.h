@@ -47,6 +47,13 @@ class CPKModel_XFlare_Implementation;
 
 
 
+#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
+	extern int g_iLowMemMaxLocal;
+#endif
+
+
+
+
 class CPKSnapshot_XFlare : public CPKSnapshot {
 
 	friend class CPKModel_XFlare;
@@ -56,6 +63,11 @@ public:
 	~CPKSnapshot_XFlare() {
 		FreeData();
 	}
+
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKSnapshot_XFlare( const CPKSnapshot_XFlare & ) = delete;
+	CPKSnapshot_XFlare & operator = ( const CPKSnapshot_XFlare & ) = delete;
 
 
 	int ReadXYZ( FILE *f, bool force, bool restart );
@@ -79,6 +91,7 @@ public:
 	std::vector<double> m_faLoc;
 	std::vector<std::vector<double> > m_faaLoc;
 
+
 private:
 	explicit CPKSnapshot_XFlare( CPKSystem & sys ) : CPKSnapshot( sys ), m_pStructure( NULL ) {
 	}
@@ -97,13 +110,21 @@ public:
 	~CPKModel_XFlare();
 
 
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKModel_XFlare( const CPKModel_XFlare & ) = delete;
+	CPKModel_XFlare & operator = ( const CPKModel_XFlare & ) = delete;
+
+
+	int SetDefaults_XFlare();
+
+
 	int InitializeModel() override;
 
 
 	int ReleaseModel() override;
 
 
-	int ParseModelInputSection( const CPKDatabaseSection *ps ) override;
+	int ParseModelInputSection( CPKDatabaseSection *ps ) override;
 
 
 	CPKSnapshot_XFlare* CreateSnapshot() override;
@@ -145,10 +166,10 @@ public:
 
 private:
 
-	int AddKernel( int id, double sigma, double hyp_2 );
+	//int AddKernel( int id, double sigma, double hyp_2 );
 
 
-	int AddKernel( int id, double sigma, double power, const std::vector<double> & icm_coeffs );
+	//int AddKernel( int id, double sigma, double power, const std::vector<double> & icm_coeffs );
 
 
 	int AddDescriptor_B1( double cutoff, int n_rad );
@@ -193,16 +214,19 @@ private:
 	int AddDescriptor_FourBody( double cutoff );
 
 
-	int AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std::string custom_cut, std::vector<double> custom_cut_hyps, std::string custom_rad, std::vector<double> custom_rad_hyps );
+	int AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_max, std::string custom_cut,
+		std::vector<double> custom_cut_hyps, std::string custom_rad, std::vector<double> custom_rad_hyps );
 
 
 	int UpdateModel();
 
 
-	int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int nenvs=0, const std::vector<double> & threshold=std::vector<double>(), const int n_high_err=0, const double err_threshold=20.0 );
+	int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int nenvs=0,
+		const std::vector<double> & threshold=std::vector<double>(), const int n_high_err=0, const double err_threshold=20.0 );
 
 
-	int AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const int nenvs, const std::vector<double> & threshold, const int n_high_err, const double err_threshold );
+	int AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const int nenvs,
+		const std::vector<double> & threshold, const int n_high_err, const double err_threshold );
 
 
 	int UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str );
@@ -263,9 +287,9 @@ private:
 	double m_fNoiseForce;
 	double m_fNoiseStress; 
 
-	std::vector<std::pair<int,std::vector<double> > > m_oaDescriptorList;
-	std::vector<std::pair<int,std::vector<double> > > m_oaKernelList;
-	std::vector<std::pair<int,std::vector<double> > > m_oaCutoffModeList;
+	//std::vector<std::pair<int,std::vector<double> > > m_oaDescriptorList;
+	//std::vector<std::pair<int,std::vector<double> > > m_oaKernelList;
+	//std::vector<std::pair<int,std::vector<double> > > m_oaCutoffModeList;
 
 	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;
 

@@ -119,6 +119,11 @@ public:
 	}
 
 
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKModel( const CPKModel & ) = delete;
+	CPKModel & operator = ( const CPKModel & ) = delete;
+
+
 	int GetAtomCount() const;
 
 
@@ -129,6 +134,11 @@ public:
 
 	const CPKSystem* GetSystem() const {
 		return m_IN.GetSystem();
+	}
+
+
+	CPKDatabaseSection* GetDBModelSection() {
+		return m_pDBModelSection;
 	}
 
 
@@ -210,7 +220,7 @@ public:
 	virtual int ReleaseModel() = 0;
 
 
-	virtual int ParseModelInputSection( const CPKDatabaseSection *ps ) = 0;
+	virtual int ParseModelInputSection( CPKDatabaseSection *ps ) = 0;
 
 
 	virtual int QueryModelStatus_Int( const char *s, int idx, int *presult ) = 0;
@@ -252,16 +262,10 @@ protected:
 
 	CPKSnapshot *m_pCurrentSnapshot;
 
-	const CPKDatabaseSection *m_pDBModelSection;
+	CPKDatabaseSection *m_pDBModelSection;
 
-
-private:
-	// Dummy to block use of copy constructor
-	CPKModel( const CPKModel & m ) = delete;
-
-	// Dummy to block use of assignment operator
-	CPKModel & operator = ( const CPKModel & v ) = delete;
 };
+
 
 
 

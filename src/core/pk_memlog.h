@@ -101,6 +101,11 @@ public:
 	~CPKMemLogEngine();
 
 
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKMemLogEngine( const CPKMemLogEngine & ) = delete;
+	CPKMemLogEngine & operator = ( const CPKMemLogEngine & ) = delete;
+
+
 	void Initialize();
 
 

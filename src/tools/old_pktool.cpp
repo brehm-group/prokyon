@@ -58,6 +58,7 @@ const char *GetSourceVersion_old_pktool() {
 #include "../core/pk_misc.h"
 #include "../core/pk_timing.h"
 #include "../core/pk_database.h"
+#include "../core/pk_model.h"
 
 #include <iostream>
 #include <string>
@@ -277,10 +278,25 @@ int main( int argc, char *argv[] ) {
 
 	m_IN.SetHostSoftware( PK_HOST_STANDALONE );
 
+	m_IN.SetInputFileName( "input.inp" );
+
 	m_IN.InitializeInstance( true, argv[ 0 ] );
 
 
 	///////////////////////////////////////////////////////////////////////
+
+	#if 1
+
+		m_IN.SelectModel( "xFlare" );
+
+		m_IN.Model()->InitializeModel();
+
+		m_IN.DestroyInstance();
+
+		return 0;
+
+	#endif
+
 
 	#if 0
 

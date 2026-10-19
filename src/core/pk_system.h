@@ -50,8 +50,16 @@ class CPKSnapshot {
 
 public:
 
-	~CPKSnapshot() {
+	virtual ~CPKSnapshot() {
 	}
+
+
+	CPKSnapshot() = delete;
+
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKSnapshot( const CPKSnapshot & ) = delete;
+	CPKSnapshot & operator = ( const CPKSnapshot & ) = delete;
 
 
 	void SetCellVectors( CPKVector3 a, CPKVector3 b, CPKVector3 c );
@@ -121,9 +129,8 @@ public:
 
 
 private:
+	// Constructor is private: Only CPKModel-derived classes may construct Snapshots
 	explicit CPKSnapshot( CPKSystem & sys );
-
-	CPKSnapshot() = delete;
 };
 
 
@@ -142,6 +149,11 @@ public:
 	
 	~CPKSystem() {
 	}
+
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKSystem( const CPKSystem & ) = delete;
+	CPKSystem & operator = ( const CPKSystem & ) = delete;
 
 
 	void SetAtomCount( int i ) {
@@ -195,8 +207,8 @@ public:
 	int SetFrozenAtomList( std::vector<int> idx_frozen );
 
 
+	/********************************************************************/
 
-	//std::vector<CPKSnapshot*> m_oaSnapshots;
 
 	CPKInstance & m_IN;
 

@@ -163,7 +163,7 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 		double tf = log( -1.0 );
 
 		if (CheckFinite( tf )) {
-			pkiprintf_err( "\nError: isfinite( log( -1.0 ) ) == true.\n", tf );
+			pkiprintf_err( "\nError: isfinite( log( -1.0 ) ) == true.\n" );
 			pkiprintf_err( "Please specify \"-fno-finite-math-only\" when compiling Prokyon.\n\n" );
 			PKABORT;
 		}
@@ -323,6 +323,14 @@ int CPKInstance::SelectModel( const char *s ) {
 
 
 	return PK_SUCCESS;
+}
+
+
+
+
+CPKDatabaseSection* CPKInstance::DBRoot() {
+
+	return m_pDatabase->GetRootSection();
 }
 
 
@@ -492,6 +500,7 @@ int CPKInstance::SetReferenceEnergy( double e ) {
 int CPKInstance::ReceiveCanPredict( int & i ) {
 
 	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
+		pkiprintf_err( "\nCPKInstance::ReceiveCanPredict(): Error: No snapshot is loaded.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -512,6 +521,7 @@ int CPKInstance::ReceiveCanPredict( int & i ) {
 int CPKInstance::Predict() {
 
 	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
+		pkiprintf_err( "\nCPKInstance::Predict(): Error: No snapshot is loaded.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -535,6 +545,7 @@ int CPKInstance::Predict() {
 int CPKInstance::LoadSnapshot() {
 
 	if (!m_pCurrentSnapshot->m_bPositionsSet) {
+		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: Positions have not been set yet.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -545,8 +556,29 @@ int CPKInstance::LoadSnapshot() {
 	}
 
 	if (m_pCurrentSnapshot->m_bSnapshotLoaded) {
+		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: The current snapshot has already been loaded.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
+
+	int ret = m_pModel->LoadSnapshot( m_pCurrentSnapshot );
+
+	if (ret != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: Could not load snapshot (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	m_pCurrentSnapshot->m_bSnapshotLoaded = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::LoadSnapshot( CPKSnapshot *psnap ) {
+
+	m_pCurrentSnapshot = psnap;
 
 	int ret = m_pModel->LoadSnapshot( m_pCurrentSnapshot );
 
@@ -567,6 +599,7 @@ int CPKInstance::LoadSnapshot() {
 int CPKInstance::TrainOnSnapshot() {
 
 	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
+		pkiprintf_err( "\nCPKInstance::TrainOnSnapshot(): Error: No snapshot is loaded.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 

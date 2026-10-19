@@ -1025,6 +1025,39 @@ int strcmp_nocase_sepafter( const char *s1, const char *s2 ) {
 
 
 
+
+bool Match( const std::string & s1, const std::string & s2 ) {
+
+	return (strcmp_nocase( s1.c_str(), s2.c_str() ) == 0);
+}
+
+
+
+
+bool Match( const std::string & s1, const char *s2 ) {
+
+	return (strcmp_nocase( s1.c_str(), s2 ) == 0);
+}
+
+
+
+
+bool Match( const char *s1, const std::string & s2 ) {
+
+	return (strcmp_nocase( s1, s2.c_str() ) == 0);
+}
+
+
+
+
+bool Match( const char *s1, const char *s2 ) {
+
+	return (strcmp_nocase( s1, s2 ) == 0);
+}
+
+
+
+
 const char* strstr_nocase( const char *String, const char *Pattern ) {
 
 	const char *pptr, *sptr, *start;
@@ -2048,6 +2081,12 @@ const char* GetSourceVersion_pk_tools();
 #endif
 
 
+#ifdef PK_BUILD_PKTOOL
+	const char* GetRevisionInfo_pktool( unsigned int len );
+	const char* GetSourceVersion_pktool();
+#endif
+
+
 
 void WriteRevisionInfo() {
 
@@ -2082,6 +2121,10 @@ _begin:
 	#ifdef PK_BUILD_OLD_PKTOOL
 		sa.push_back( GetRevisionInfo_ml( len ) );
 		sa.push_back( GetRevisionInfo_old_pktool( len ) );
+	#endif
+
+	#ifdef PK_BUILD_PKTOOL
+		sa.push_back( GetRevisionInfo_pktool( len ) );
 	#endif
 
 	if (len == 0) {
@@ -2130,6 +2173,10 @@ void CheckSourceVersion() {
 	#ifdef PK_BUILD_OLD_PKTOOL
 		if (strcmp( p, GetSourceVersion_ml() ) != 0) b = true;
 		if (strcmp( p, GetSourceVersion_old_pktool() ) != 0) b = true;
+	#endif
+
+	#ifdef PK_BUILD_PKTOOL
+		if (strcmp( p, GetSourceVersion_pktool() ) != 0) b = true;
 	#endif
 
 

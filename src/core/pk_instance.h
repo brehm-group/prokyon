@@ -50,6 +50,7 @@ class CPKModel;
 class CPKSystem;
 class CPKSnapshot;
 class CPKDatabase;
+class CPKDatabaseSection;
 
 
 
@@ -116,6 +117,11 @@ public:
 	}
 
 
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKInstance( const CPKInstance & ) = delete;
+	CPKInstance & operator = ( const CPKInstance & ) = delete;
+
+
 	int GetInstanceID() const {
 		return m_iInstanceID;
 	}
@@ -148,6 +154,14 @@ public:
 	CPKModel* Model() {
 		return m_pModel;
 	}
+
+
+	CPKDatabase* Database() {
+		return m_pDatabase;
+	}
+
+
+	CPKDatabaseSection* DBRoot();
 
 
 	int SetHostSoftware( int id );
@@ -256,6 +270,9 @@ public:
 
 
 	int LoadSnapshot();
+
+
+	int LoadSnapshot( CPKSnapshot *psnap );
 
 
 	int TrainOnSnapshot();

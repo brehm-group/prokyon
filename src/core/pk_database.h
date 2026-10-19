@@ -78,6 +78,8 @@ class CPKDatabaseSection;
 
 
 
+
+
 class CPKDatabaseValue {
 public:
 
@@ -98,9 +100,9 @@ public:
 
 	bool GetBoolean() const;
 
-	std::string GetString() const;
+	const char* GetString() const;
 
-	std::string GetFlag() const;
+	const char* GetFlag() const;
 
 	PK_INT_TYPE GetListSize() const;
 
@@ -130,7 +132,8 @@ public:
 	friend class CPKDatabaseSection;
 
 
-	CPKDatabaseEntry( CPKDatabaseSection *parent ) : m_pSection( parent ), m_iSource( 0 ), m_iLine( -1 ) {
+	CPKDatabaseEntry( CPKDatabaseSection *parent ) : m_pSection( parent ), m_iSource( 0 ), m_iLine( -1 ),
+		m_bDuplicateAllowed( false ), m_bTouched( false ) {
 	}
 
 
@@ -138,7 +141,7 @@ public:
 	}
 
 
-	std::string GetKey() const;
+	const char* GetKey() const;
 
 	bool KeyMatch( const char *s ) const;
 
@@ -148,6 +151,24 @@ public:
 
 	bool IsKeyUnique() const;
 
+	void Touch();
+
+	int GetType() const;
+
+	PK_INT_TYPE GetInteger() const;
+
+	double GetReal() const ;
+
+	bool GetBoolean() const;
+
+	const char* GetString() const;
+
+	const char* GetFlag() const;
+
+	PK_INT_TYPE GetListSize() const;
+
+	CPKDatabaseValue* GetListEntry( int idx ) const;
+
 
 private:
 
@@ -156,6 +177,8 @@ private:
 	CPKDatabaseValue m_oValue;
 	int m_iSource;
 	int m_iLine;
+	bool m_bDuplicateAllowed;
+	bool m_bTouched;
 };
 
 
@@ -168,33 +191,97 @@ public:
 	friend class CPKDatabase;
 
 
-	CPKDatabaseSection() : m_pParent( NULL ), m_iSource( 0 ), m_iLine( -1 ) {
+	CPKDatabaseSection() : m_pParent( NULL ), m_iSource( 0 ), m_iLine( -1 ),
+		m_bDuplicateAllowed( false ), m_bTouched( false ) {
 	}
 
 
 	~CPKDatabaseSection();
 
-	std::string GetName() const;
+
+
+	const char* GetName() const;
 
 	int GetLineNumber() const;
 
 	bool NameMatch( const char *s ) const;
 
-	int GetSubsectionCount() const;
+	bool IsNameUnique() const;
 
-	const CPKDatabaseSection* GetNextSubsection( const CPKDatabaseSection *previous=NULL ) const;
+
+
+	void AllowDuplicateSubsection( const char *s );
+
+	void CheckDuplicates( std::vector<std::string> & sa ) const;
+
+	void Touch();
+
+	void ResetTouched();
+
+	void CheckUntouched( std::vector<std::string> & sa ) const;
+
+
+
+	int GetSubsectionCount() const;
 
 	int GetSubsectionCountByName( const char *name ) const;
 
-	const CPKDatabaseSection* GetNextSubsectionByName( const char *name, const CPKDatabaseSection *previous=NULL ) const;
-
 	int GetEntryCount() const;
-
-	const CPKDatabaseEntry* GetNextEntry( const CPKDatabaseEntry *previous ) const;
 
 	int GetEntryCountByKey( const char *key ) const;
 
-	const CPKDatabaseEntry* GetNextEntryByKey( const char *key, const CPKDatabaseEntry *previous ) const;
+
+
+	const CPKDatabaseSection* GetNextSubsection( const CPKDatabaseSection *previous=NULL ) const;
+
+	const CPKDatabaseSection* GetNextSubsectionByName( const char *name, const CPKDatabaseSection *previous=NULL ) const;
+
+	const CPKDatabaseEntry* GetNextEntry( const CPKDatabaseEntry *previous=NULL ) const;
+
+	const CPKDatabaseEntry* GetNextEntryByKey( const char *key, const CPKDatabaseEntry *previous=NULL ) const;
+
+	CPKDatabaseSection* GetNextSubsection( const CPKDatabaseSection *previous=NULL );
+
+	CPKDatabaseSection* GetNextSubsectionByName( const char *name, const CPKDatabaseSection *previous=NULL );
+
+	CPKDatabaseEntry* GetNextEntry( const CPKDatabaseEntry *previous=NULL );
+
+	CPKDatabaseEntry* GetNextEntryByKey( const char *key, const CPKDatabaseEntry *previous=NULL );
+
+
+
+	bool GetString( std::string & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+	bool GetFlag( std::string & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+	bool GetInteger( PK_INT_TYPE & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+	bool GetInteger( int & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+	bool GetReal( double & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+
+
+	bool GetString_Silent( std::string & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+	bool GetFlag_Silent( std::string & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+	bool GetInteger_Silent( PK_INT_TYPE & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+	bool GetInteger_Silent( int & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+	bool GetReal_Silent( double & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+
+
+	CPKDatabaseSection* CreateSubsection( const char *name, int source=0 );
+
+	CPKDatabaseEntry* CreateEntry_Flag( const char *key, const char *value, int source=0 );
+
+	CPKDatabaseEntry* CreateEntry_Integer( const char *key, PK_INT_TYPE value, int source=0 );
+
+	CPKDatabaseEntry* CreateEntry_Real( const char *key, double value, int source=0 );
+
 
 
 private:
@@ -205,12 +292,15 @@ private:
 
 
 	std::string m_sName;
+	std::string m_sAbsPath;
 
 	std::vector<CPKDatabaseSection*> m_oaChildSections;
 	std::vector<CPKDatabaseEntry*> m_oaEntries;
 	CPKDatabaseSection *m_pParent;
 	int m_iSource;
 	int m_iLine;
+	bool m_bDuplicateAllowed;
+	bool m_bTouched;
 };
 
 
@@ -233,6 +323,8 @@ public:
 	bool ReadFile( const char *s, int source = 0 );
 
 	void PrintTree( FILE *a = NULL ) const;
+
+	CPKDatabaseSection* GetRootSection();
 
 	const CPKDatabaseSection* GetRootSection() const;
 

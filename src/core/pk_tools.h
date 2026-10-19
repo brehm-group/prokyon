@@ -567,6 +567,14 @@ int strcmp_nocase( const char *s1, const char *s2, unsigned long n );
 int strcmp_nocase_len2( const char *s1, const char *s2 );
 int strcmp_nocase_sepafter( const char *s1, const char *s2 );
 
+
+
+bool Match( const std::string & s1, const std::string & s2 );
+bool Match( const std::string & s1, const char *s2 );
+bool Match( const char *s1, const std::string & s2 );
+bool Match( const char *s1, const char *s2 );
+
+
 const char* strstr_nocase( const char *String, const char *Pattern );
 char* strstr_nocase( char *String, const char *Pattern );
 

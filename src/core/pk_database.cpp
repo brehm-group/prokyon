@@ -205,7 +205,7 @@ _quotnext:
 	} else if (*p == '#') {
 
 		mf.SkipUntilChar( '\n' );
-		pdb->m_iCurrentLine++;
+		//pdb->m_iCurrentLine++;
 		goto _begin;
 
 	} else {
@@ -240,7 +240,8 @@ bool CPKDatabaseSection::ReadFile_internal( CPKDatabase *pdb, CPKMemFile & mf, i
 	p = mf.ConstReadPointer();
 
 	if (*p != '<') {
-		pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal(): Error: Expected \"<\" while reading section definition, found \"%c\".\n\n", *p );
+		pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal(): Error: Expected \"<\" while reading section definition, found \"%c\".\n\n",
+			*p );
 		return false;
 	}
 
@@ -262,19 +263,24 @@ bool CPKDatabaseSection::ReadFile_internal( CPKDatabase *pdb, CPKMemFile & mf, i
 	}
 
 	memcpy( buf, p+1, q-p-1 );
-	buf[q-p-1] = 0;
+	buf[ q-p-1 ] = 0;
 
-	if (strchr( PK_DATABASE_IDENTIFIER_START_CHARSET, buf[0] ) == NULL) {
-		pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal(): Error: Section name starts with non-identifier character \"%c\".\n\n", buf[0] );
+	if (strchr( PK_DATABASE_IDENTIFIER_START_CHARSET, buf[ 0 ] ) == NULL) {
+		pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal(): Error: Section name starts with non-identifier character \"%c\".\n\n",
+			buf[ 0 ] );
 		return false;
 	}
 
-	if ((i = (int)strspn( buf, PK_DATABASE_IDENTIFIER_CHARSET )) != (int)strlen(buf)) {
-		pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal(): Error: Section name contains non-identifier character \"%c\".\n\n", buf[i] );
+	if ((i = (int)strspn( buf, PK_DATABASE_IDENTIFIER_CHARSET )) != (int)strlen( buf )) {
+		pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal(): Error: Section name contains non-identifier character \"%c\".\n\n",
+			buf[ i ] );
 		return false;
 	}
 
 	m_sName = (const char*)buf;
+
+	if (m_pParent != NULL)
+		m_sAbsPath = m_pParent->m_sAbsPath + m_sName + "/";
 
 	//pkprintf( "  Name: \"%s\"\n",m_sName.c_str());
 
@@ -415,7 +421,7 @@ bool CPKDatabaseSection::ReadFile_internal_inner( CPKDatabase *pdb, CPKMemFile &
 		if (*p == '#') {
 
 			mf.SkipUntilChar( '\n' );
-			pdb->m_iCurrentLine++;
+			//pdb->m_iCurrentLine++;
 			continue;
 		}
 
@@ -459,6 +465,7 @@ bool CPKDatabase::ReadFile_internal( CPKMemFile & mf, int source ) {
 	m_pRootNode = new CPKDatabaseSection();
 	m_pRootNode->m_iSource = source;
 	m_pRootNode->m_iLine = 0;
+	m_pRootNode->m_sAbsPath = "/";
 
 	return m_pRootNode->ReadFile_internal_inner( this, mf, source );
 }
@@ -537,7 +544,7 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 			pkprintf_or_file( a, "`--" );
 		else
 			pkprintf_or_file( a, "|--" );
-		pkprintf_or_file( a, " %s", elem->m_oaEntries[z]->GetKey().c_str() );
+		pkprintf_or_file( a, " %s", elem->m_oaEntries[z]->GetKey() );
 		if (elem->m_oaEntries[z]->GetValue()->GetType() != PK_DATABASE_TYPE_VOID) {
 			pkprintf_or_file( a, " --> " );
 			REC_PrintValue( a, elem->m_oaEntries[z]->GetValue() );
@@ -557,11 +564,11 @@ void CPKDatabase::REC_PrintValue( FILE *a, const CPKDatabaseValue *val ) const {
 			break;
 
 		case PK_DATABASE_TYPE_STRING:
-			pkprintf_or_file( a, "\"%s\"", val->GetString().c_str() );
+			pkprintf_or_file( a, "\"%s\"", val->GetString() );
 			break;
 
 		case PK_DATABASE_TYPE_FLAG:
-			pkprintf_or_file( a, "%s", val->GetFlag().c_str() );
+			pkprintf_or_file( a, "%s", val->GetFlag() );
 			break;
 
 		case PK_DATABASE_TYPE_INTEGER:
@@ -674,7 +681,7 @@ bool CPKDatabaseValue::GetBoolean() const {
 
 
 
-std::string CPKDatabaseValue::GetString() const {
+const char* CPKDatabaseValue::GetString() const {
 
 	if (m_iType != PK_DATABASE_TYPE_STRING) {
 		pkprintf_err( "\nCPKDatabaseValue::GetString(): Error: Entry is of type \"%s\" instead of String.\n\n",
@@ -682,13 +689,13 @@ std::string CPKDatabaseValue::GetString() const {
 		PKABORT;
 	}
 
-	return *(std::string*)m_pData;
+	return ((std::string*)m_pData)->c_str();
 }
 
 
 
 
-std::string CPKDatabaseValue::GetFlag() const {
+const char* CPKDatabaseValue::GetFlag() const {
 
 	if (m_iType != PK_DATABASE_TYPE_FLAG) {
 		pkprintf_err( "\nCPKDatabaseValue::GetFlag(): Error: Entry is of type \"%s\" instead of Flag.\n\n",
@@ -696,7 +703,7 @@ std::string CPKDatabaseValue::GetFlag() const {
 		PKABORT;
 	}
 
-	return *(std::string*)m_pData;
+	return ((std::string*)m_pData)->c_str();
 }
 
 
@@ -738,9 +745,9 @@ CPKDatabaseValue* CPKDatabaseValue::GetListEntry( int idx ) const {
 
 
 
-std::string CPKDatabaseEntry::GetKey() const {
+const char* CPKDatabaseEntry::GetKey() const {
 
-	return m_sKey;
+	return m_sKey.c_str();
 }
 
 
@@ -749,6 +756,14 @@ std::string CPKDatabaseEntry::GetKey() const {
 bool CPKDatabaseEntry::KeyMatch( const char *s ) const {
 
 	return (strcmp_nocase( m_sKey.c_str(), s ) == 0);
+}
+
+
+
+
+void CPKDatabaseEntry::Touch() {
+
+	m_bTouched = true;
 }
 
 
@@ -778,6 +793,80 @@ bool CPKDatabaseEntry::IsKeyUnique() const {
 
 
 
+int CPKDatabaseEntry::GetType() const {
+
+	return m_oValue.GetType();
+}
+
+
+
+
+PK_INT_TYPE CPKDatabaseEntry::GetInteger() const {
+
+	return m_oValue.GetInteger();
+}
+
+
+
+
+double CPKDatabaseEntry::GetReal() const {
+
+	return m_oValue.GetReal();
+}
+
+
+
+
+bool CPKDatabaseEntry::GetBoolean() const {
+
+	return m_oValue.GetBoolean();
+}
+
+
+
+
+const char* CPKDatabaseEntry::GetString() const {
+
+	return m_oValue.GetString();
+}
+
+
+
+
+const char* CPKDatabaseEntry::GetFlag() const {
+
+	return m_oValue.GetFlag();
+}
+
+
+
+
+PK_INT_TYPE CPKDatabaseEntry::GetListSize() const {
+
+	return m_oValue.GetListSize();
+}
+
+
+
+
+CPKDatabaseValue* CPKDatabaseEntry::GetListEntry( int idx ) const {
+
+	return m_oValue.GetListEntry( idx );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 CPKDatabaseSection::~CPKDatabaseSection() {
 
 	int z;
@@ -796,9 +885,9 @@ CPKDatabaseSection::~CPKDatabaseSection() {
 
 
 
-std::string CPKDatabaseSection::GetName() const {
+const char* CPKDatabaseSection::GetName() const {
 
-	return m_sName;
+	return m_sName.c_str();
 }
 
 
@@ -820,40 +909,127 @@ bool CPKDatabaseSection::NameMatch( const char *s ) const {
 
 
 
-int CPKDatabaseSection::GetSubsectionCount() const {
+bool CPKDatabaseSection::IsNameUnique() const {
 
-	return (int)m_oaChildSections.size();
+	if (m_pParent == NULL)
+		return true;
+
+	return (m_pParent->GetSubsectionCountByName( m_sName.c_str() ) == 1);
 }
 
 
 
 
-const CPKDatabaseSection* CPKDatabaseSection::GetNextSubsection( const CPKDatabaseSection *previous ) const {
 
-	if (m_oaEntries.size() == 0)
-		return NULL;
 
-	if (previous == NULL)
-		return m_oaChildSections[ 0 ];
 
-	const int idx = (int)(previous - m_oaChildSections[ 0 ]);
 
-	if ((idx < 0) || (idx >= (int)m_oaChildSections.size())) { // Sanity check
-		pkprintf_err( "\nCPKDatabaseSection::GetNextSubsection(): Internal error, idx=%d out of range (0 .. %d).\n\n",
-			idx, (int)m_oaChildSections.size()-1 );
-		PKABORT;
+void CPKDatabaseSection::AllowDuplicateSubsection( const char *s ) {
+
+	int z;
+
+	for (z=0;z<(int)m_oaChildSections.size();z++)
+		if (m_oaChildSections[ z ]->NameMatch( s ))
+			m_oaChildSections[ z ]->m_bDuplicateAllowed = true;
+}
+
+
+
+
+void CPKDatabaseSection::CheckDuplicates( std::vector<std::string> & sa ) const {
+
+	const CPKDatabaseEntry *entry;
+	int z;
+	char buf[ 256 ];
+
+	if (!m_bDuplicateAllowed && !IsNameUnique()) {
+		sprintf( buf, "  (Line %d)", GetLineNumber() );
+		sa.push_back( m_sAbsPath + buf );
 	}
 
-	if (m_oaChildSections[ idx ] != previous) { // Sanity check
-		pkprintf_err( "\nCPKDatabaseSection::GetNextSubsection(): Internal error, %p != %p.\n\n",
-			(void*)m_oaChildSections[ idx ], (void*)previous );
-		PKABORT;
+	for (z=0;z<(int)m_oaEntries.size();z++) {
+		entry = m_oaEntries[ z ];
+		if (!entry->m_bDuplicateAllowed && !entry->IsKeyUnique()) {
+			sprintf( buf, "  (Line %d)", entry->GetLineNumber() );
+			sa.push_back( m_sAbsPath + entry->m_sKey + buf );
+		}
 	}
 
-	if (idx+1 < (int)m_oaChildSections.size())
-		return m_oaChildSections[ idx+1 ];
-	else
-		return NULL;
+	for (z=0;z<(int)m_oaChildSections.size();z++)
+		m_oaChildSections[ z ]->CheckDuplicates( sa );
+}
+
+
+
+
+void CPKDatabaseSection::Touch() {
+
+	m_bTouched = true;
+}
+
+
+
+
+void CPKDatabaseSection::ResetTouched() {
+
+	int z;
+
+	m_bTouched = false;
+
+	for (z=0;z<(int)m_oaEntries.size();z++)
+		m_oaEntries[ z ]->m_bTouched = false;
+
+	for (z=0;z<(int)m_oaChildSections.size();z++)
+		m_oaChildSections[ z ]->ResetTouched();
+}
+
+
+
+
+void CPKDatabaseSection::CheckUntouched( std::vector<std::string> & sa ) const {
+
+	const CPKDatabaseEntry *entry;
+	int z;
+	char buf[ 256 ];
+
+	if (!m_bTouched) {
+		sprintf( buf, "  (Line %d)", GetLineNumber() );
+		sa.push_back( m_sAbsPath + buf );
+	}
+
+	for (z=0;z<(int)m_oaEntries.size();z++) {
+		entry = m_oaEntries[ z ];
+		if (!entry->m_bTouched) {
+			sprintf( buf, "  (Line %d)", entry->GetLineNumber() );
+			sa.push_back( m_sAbsPath + entry->m_sKey + buf );
+		}
+	}
+
+	for (z=0;z<(int)m_oaChildSections.size();z++)
+		m_oaChildSections[ z ]->CheckUntouched( sa );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+int CPKDatabaseSection::GetSubsectionCount() const {
+
+	return (int)m_oaChildSections.size();
 }
 
 
@@ -873,76 +1049,9 @@ int CPKDatabaseSection::GetSubsectionCountByName( const char *name ) const {
 
 
 
-const CPKDatabaseSection* CPKDatabaseSection::GetNextSubsectionByName( const char *name, const CPKDatabaseSection *previous ) const {
-
-	if (m_oaChildSections.size() == 0)
-		return NULL;
-
-	if (previous == NULL) {
-		for (int z=0;z<(int)m_oaChildSections.size();z++)
-			if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
-				return m_oaChildSections[ z ];
-		return NULL;
-	}
-
-	const int idx = (int)(previous - m_oaChildSections[ 0 ]);
-
-	if ((idx < 0) || (idx >= (int)m_oaChildSections.size())) { // Sanity check
-		pkprintf_err( "\nCPKDatabaseSection::GetNextSubsectionByName(): Internal error, idx=%d out of range (0 .. %d).\n\n",
-			idx, (int)m_oaChildSections.size()-1 );
-		PKABORT;
-	}
-
-	if (m_oaChildSections[ idx ] != previous) { // Sanity check
-		pkprintf_err( "\nCPKDatabaseSection::GetNextSubsectionByName(): Internal error, %p != %p.\n\n",
-			(void*)m_oaChildSections[ idx ], (void*)previous );
-		PKABORT;
-	}
-
-	for (int z=idx+1;z<(int)m_oaChildSections.size();z++)
-		if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
-			return m_oaChildSections[ z ];
-
-	return NULL;
-}
-
-
-
-
 int CPKDatabaseSection::GetEntryCount() const {
 
 	return (int)m_oaEntries.size();
-}
-
-
-
-
-const CPKDatabaseEntry* CPKDatabaseSection::GetNextEntry( const CPKDatabaseEntry *previous ) const {
-
-	if (m_oaEntries.size() == 0)
-		return NULL;
-
-	if (previous == NULL)
-		return m_oaEntries[ 0 ];
-
-	const int idx = (int)(previous - m_oaEntries[ 0 ]);
-
-	if ((idx < 0) || (idx >= (int)m_oaEntries.size())) { // Sanity check
-		pkprintf_err( "\nCPKDatabaseSection::GetNextEntry(): Internal error, idx=%d out of range (0 .. %d).\n\n",
-			idx, (int)m_oaEntries.size()-1 );
-		PKABORT;
-	}
-
-	if (m_oaEntries[ idx ] != previous) { // Sanity check
-		pkprintf_err( "\nCPKDatabaseSection::GetNextEntry(): Internal error, %p != %p.\n\n",
-			(void*)m_oaEntries[ idx ], (void*)previous );
-		PKABORT;
-	}
-
-	if (idx+1 < (int)m_oaEntries.size())
-		return m_oaEntries[ idx+1 ];
-	else
-		return NULL;
 }
 
 
@@ -962,6 +1071,99 @@ int CPKDatabaseSection::GetEntryCountByKey( const char *key ) const {
 
 
 
+const CPKDatabaseSection* CPKDatabaseSection::GetNextSubsection( const CPKDatabaseSection *previous ) const {
+
+	if (m_oaEntries.size() == 0)
+		return NULL;
+
+	if (previous == NULL)
+		return m_oaChildSections[ 0 ];
+
+	int idx;
+
+	for (idx=0;idx<(int)m_oaChildSections.size();idx++)
+		if (m_oaChildSections[ idx ] == previous)
+			goto _found;
+
+	pkprintf_err( "\nCPKDatabaseSection::GetNextSubsection(): Error: previous value %p not found.\n\n",
+		(void*)previous );
+	PKABORT;
+
+_found:
+
+	if (idx+1 < (int)m_oaChildSections.size())
+		return m_oaChildSections[ idx+1 ];
+	else
+		return NULL;
+}
+
+
+
+
+const CPKDatabaseSection* CPKDatabaseSection::GetNextSubsectionByName( const char *name, const CPKDatabaseSection *previous ) const {
+
+	if (m_oaChildSections.size() == 0)
+		return NULL;
+
+	if (previous == NULL) {
+		for (int z=0;z<(int)m_oaChildSections.size();z++)
+			if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
+				return m_oaChildSections[ z ];
+		return NULL;
+	}
+
+	int idx;
+
+	for (idx=0;idx<(int)m_oaChildSections.size();idx++)
+		if (m_oaChildSections[ idx ] == previous)
+			goto _found;
+
+	pkprintf_err( "\nCPKDatabaseSection::GetNextSubsectionByName(): Error: previous value %p not found.\n\n",
+		(void*)previous );
+	PKABORT;
+
+_found:
+	idx++;
+
+	for (;idx<(int)m_oaChildSections.size();idx++)
+		if (strcmp_nocase( name, m_oaChildSections[ idx ]->m_sName.c_str() ) == 0)
+			return m_oaChildSections[ idx ];
+
+	return NULL;
+}
+
+
+
+
+const CPKDatabaseEntry* CPKDatabaseSection::GetNextEntry( const CPKDatabaseEntry *previous ) const {
+
+	if (m_oaEntries.size() == 0)
+		return NULL;
+
+	if (previous == NULL)
+		return m_oaEntries[ 0 ];
+
+	int idx;
+
+	for (idx=0;idx<(int)m_oaEntries.size();idx++)
+		if (m_oaEntries[ idx ] == previous)
+			goto _found;
+
+	pkprintf_err( "\nCPKDatabaseSection::GetNextEntry(): Error: previous value %p not found.\n\n",
+		(void*)previous );
+	PKABORT;
+
+_found:
+
+	if (idx+1 < (int)m_oaEntries.size())
+		return m_oaEntries[ idx+1 ];
+	else
+		return NULL;
+}
+
+
+
+
 const CPKDatabaseEntry* CPKDatabaseSection::GetNextEntryByKey( const char *key, const CPKDatabaseEntry *previous ) const {
 
 	if (m_oaEntries.size() == 0)
@@ -974,26 +1176,503 @@ const CPKDatabaseEntry* CPKDatabaseSection::GetNextEntryByKey( const char *key, 
 		return NULL;
 	}
 
-	const int idx = (int)(previous - m_oaEntries[ 0 ]);
+	int idx;
 
-	if ((idx < 0) || (idx >= (int)m_oaEntries.size())) { // Sanity check
-		pkprintf_err( "\nCPKDatabaseSection::GetNextEntryByKey(): Internal error, idx=%d out of range (0 .. %d).\n\n",
-			idx, (int)m_oaEntries.size()-1 );
-		PKABORT;
-	}
+	for (idx=0;idx<(int)m_oaEntries.size();idx++)
+		if (m_oaEntries[ idx ] == previous)
+			goto _found;
 
-	if (m_oaEntries[ idx ] != previous) { // Sanity check
-		pkprintf_err( "\nCPKDatabaseSection::GetNextEntryByKey(): Internal error, %p != %p.\n\n",
-			(void*)m_oaEntries[ idx ], (void*)previous );
-		PKABORT;
-	}
+	pkprintf_err( "\nCPKDatabaseSection::GetNextEntryByKey(): Error: previous value %p not found.\n\n",
+		(void*)previous );
+	PKABORT;
 
-	for (int z=idx+1;z<(int)m_oaEntries.size();z++)
-		if (strcmp_nocase( key, m_oaEntries[ z ]->m_sKey.c_str() ) == 0)
-			return m_oaEntries[ z ];
+_found:
+	idx++;
+
+	for (;idx<(int)m_oaEntries.size();idx++)
+		if (strcmp_nocase( key, m_oaEntries[ idx ]->m_sKey.c_str() ) == 0)
+			return m_oaEntries[ idx ];
 
 	return NULL;
 }
+
+
+
+
+CPKDatabaseSection* CPKDatabaseSection::GetNextSubsection( const CPKDatabaseSection *previous ) {
+
+	if (m_oaEntries.size() == 0)
+		return NULL;
+
+	if (previous == NULL)
+		return m_oaChildSections[ 0 ];
+
+	int idx;
+
+	for (idx=0;idx<(int)m_oaChildSections.size();idx++)
+		if (m_oaChildSections[ idx ] == previous)
+			goto _found;
+
+	pkprintf_err( "\nCPKDatabaseSection::GetNextSubsection(): Error: previous value %p not found.\n\n",
+		(void*)previous );
+	PKABORT;
+
+_found:
+
+	if (idx+1 < (int)m_oaChildSections.size())
+		return m_oaChildSections[ idx+1 ];
+	else
+		return NULL;
+}
+
+
+
+
+CPKDatabaseSection* CPKDatabaseSection::GetNextSubsectionByName( const char *name, const CPKDatabaseSection *previous ) {
+
+	if (m_oaChildSections.size() == 0)
+		return NULL;
+
+	if (previous == NULL) {
+		for (int z=0;z<(int)m_oaChildSections.size();z++)
+			if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
+				return m_oaChildSections[ z ];
+		return NULL;
+	}
+
+	int idx;
+
+	for (idx=0;idx<(int)m_oaChildSections.size();idx++)
+		if (m_oaChildSections[ idx ] == previous)
+			goto _found;
+
+	pkprintf_err( "\nCPKDatabaseSection::GetNextSubsectionByName(): Error: previous value %p not found.\n\n",
+		(void*)previous );
+	PKABORT;
+
+_found:
+	idx++;
+
+	for (;idx<(int)m_oaChildSections.size();idx++)
+		if (strcmp_nocase( name, m_oaChildSections[ idx ]->m_sName.c_str() ) == 0)
+			return m_oaChildSections[ idx ];
+
+	return NULL;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::GetNextEntry( const CPKDatabaseEntry *previous ) {
+
+	if (m_oaEntries.size() == 0)
+		return NULL;
+
+	if (previous == NULL)
+		return m_oaEntries[ 0 ];
+
+	int idx;
+
+	for (idx=0;idx<(int)m_oaEntries.size();idx++)
+		if (m_oaEntries[ idx ] == previous)
+			goto _found;
+
+	pkprintf_err( "\nCPKDatabaseSection::GetNextEntry(): Error: previous value %p not found.\n\n",
+		(void*)previous );
+	PKABORT;
+
+_found:
+
+	if (idx+1 < (int)m_oaEntries.size())
+		return m_oaEntries[ idx+1 ];
+	else
+		return NULL;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::GetNextEntryByKey( const char *key, const CPKDatabaseEntry *previous ) {
+
+	if (m_oaEntries.size() == 0)
+		return NULL;
+
+	if (previous == NULL) {
+		for (int z=0;z<(int)m_oaEntries.size();z++)
+			if (strcmp_nocase( key, m_oaEntries[ z ]->m_sKey.c_str() ) == 0)
+				return m_oaEntries[ z ];
+		return NULL;
+	}
+
+	int idx;
+
+	for (idx=0;idx<(int)m_oaEntries.size();idx++)
+		if (m_oaEntries[ idx ] == previous)
+			goto _found;
+
+	pkprintf_err( "\nCPKDatabaseSection::GetNextEntryByKey(): Error: previous value %p not found.\n\n",
+		(void*)previous );
+	PKABORT;
+
+_found:
+	idx++;
+
+	for (;idx<(int)m_oaEntries.size();idx++)
+		if (strcmp_nocase( key, m_oaEntries[ idx ]->m_sKey.c_str() ) == 0)
+			return m_oaEntries[ idx ];
+
+	return NULL;
+}
+
+
+
+
+
+
+
+bool CPKDatabaseSection::GetString( std::string & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Missing entry \"%s\" in input file section \"%s\".\n\n",
+			key, GetName() );
+		return false;
+	}
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_STRING) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a String, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetString();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+bool CPKDatabaseSection::GetFlag( std::string & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Missing entry \"%s\" in input file section \"%s\".\n\n",
+			key, GetName() );
+		return false;
+	}
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_FLAG) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a Flag, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetFlag();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+bool CPKDatabaseSection::GetInteger( PK_INT_TYPE & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Missing entry \"%s\" in input file section \"%s\".\n\n",
+			key, GetName() );
+		return false;
+	}
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_INTEGER) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be an Integer, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetInteger();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+bool CPKDatabaseSection::GetInteger( int & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Missing entry \"%s\" in input file section \"%s\".\n\n",
+			key, GetName() );
+		return false;
+	}
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_INTEGER) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be an Integer, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = (int)temp_entry->GetInteger();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+bool CPKDatabaseSection::GetReal( double & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Missing entry \"%s\" in input file section \"%s\".\n\n",
+			key, GetName() );
+		return false;
+	}
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if ((temp_entry->GetType() != PK_DATABASE_TYPE_REAL) && (temp_entry->GetType() != PK_DATABASE_TYPE_INTEGER)) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a Real, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetReal();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+
+
+
+bool CPKDatabaseSection::GetString_Silent( std::string & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0)
+		return false;
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_STRING) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a String, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetString();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+bool CPKDatabaseSection::GetFlag_Silent( std::string & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0)
+		return false;
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_FLAG) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a Flag, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetFlag();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+bool CPKDatabaseSection::GetInteger_Silent( PK_INT_TYPE & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0)
+		return false;
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_INTEGER) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be an Integer, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetInteger();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+bool CPKDatabaseSection::GetInteger_Silent( int & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0)
+		return false;
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_INTEGER) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be an Integer, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = (int)temp_entry->GetInteger();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+bool CPKDatabaseSection::GetReal_Silent( double & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0)
+		return false;
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if ((temp_entry->GetType() != PK_DATABASE_TYPE_REAL) && (temp_entry->GetType() != PK_DATABASE_TYPE_INTEGER)) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a Real, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetReal();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+CPKDatabaseSection* CPKDatabaseSection::CreateSubsection( const char *name, int source ) {
+
+	CPKDatabaseSection *psec = new CPKDatabaseSection();
+
+	psec->m_sName = name;
+	psec->m_sAbsPath = m_sAbsPath + psec->m_sName + "/";
+	psec->m_iSource = source;
+	psec->m_iLine = -1;
+	psec->m_bDuplicateAllowed = false;
+	psec->m_bTouched = false;
+	psec->m_pParent = this;
+
+	m_oaChildSections.push_back( psec );
+
+	return psec;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateEntry_Flag( const char *key, const char *value, int source ) {
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_FLAG;
+
+	std::string *ts = new std::string();
+	(*ts) = value;
+	pent->m_oValue.m_pData = (void*)ts;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateEntry_Integer( const char *key, PK_INT_TYPE value, int source ) {
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_INTEGER;
+	pent->m_oValue.m_iInteger = value;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateEntry_Real( const char *key, double value, int source ) {
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_REAL;
+	pent->m_oValue.m_fReal = value;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
 
 
 
@@ -1004,6 +1683,14 @@ CPKDatabase::~CPKDatabase() {
 		delete m_pRootNode;
 		m_pRootNode = NULL;
 	}
+}
+
+
+
+
+CPKDatabaseSection* CPKDatabase::GetRootSection() {
+
+	return m_pRootNode;
 }
 
 

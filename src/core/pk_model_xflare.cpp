@@ -104,16 +104,19 @@ const char *GetSourceVersion_pk_model_xflare() {
 * per-descriptor uncertainty threshold, and a per-type-pair cutoff matrix. The
 * n-body descriptors carry only a single scalar cutoff.
 */
+/*
 static bool IsBFamilyDescriptor( int id ) {
 	return (id == XFLARE_DESCRIPTOR_B1) || (id == XFLARE_DESCRIPTOR_B2) ||
 		(id == XFLARE_DESCRIPTOR_B2_SIMPLE) || (id == XFLARE_DESCRIPTOR_B2_NORM) ||
 		(id == XFLARE_DESCRIPTOR_B3);
 }
+*/
 
 
 
 
 /** Name of a cutoff mode, for printing and error messages. */
+/*
 static const char* CutoffModeName( int mode ) {
 	switch( mode ) {
 		case XFLARE_CUTOFF_MODE_UNIFORM:           return "uniform";
@@ -123,6 +126,7 @@ static const char* CutoffModeName( int mode ) {
 	}
 	return "unknown";
 }
+*/
 
 
 
@@ -133,6 +137,12 @@ public:
 
 	CPKModel_XFlare_Implementation() : m_pSGPModel( NULL ) {
 	}
+
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKModel_XFlare_Implementation( const CPKModel_XFlare_Implementation & ) = delete;
+	CPKModel_XFlare_Implementation & operator = ( const CPKModel_XFlare_Implementation & ) = delete;
+
 
 	std::vector<CXF_Descriptor*> m_oaDescriptors;
 	std::vector<CXF_Kernel*> m_oaKernels;
@@ -199,6 +209,36 @@ CPKModel_XFlare::~CPKModel_XFlare() {
 
 
 
+int CPKModel_XFlare::SetDefaults_XFlare() {
+
+	CPKDatabaseSection *sec_kernel, *sec_desc;
+
+
+	// No kernels set yet...
+
+	if (m_pDBModelSection->GetSubsectionCountByName( "Kernel" ) == 0) {
+
+		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel" );
+
+		sec_kernel->CreateEntry_Flag( "Type",      "NDP" );
+		sec_kernel->CreateEntry_Real( "Power",      2.0  );
+		sec_kernel->CreateEntry_Real( "Sigma",      2.0  );
+		sec_kernel->CreateEntry_Real( "Thresh_Env", 0.2  );
+
+		sec_desc = sec_kernel->CreateSubsection( "Descriptor" );
+
+		sec_desc->CreateEntry_Flag(    "Type",     "B2" );
+		sec_desc->CreateEntry_Real(    "Cutoff",    4.0 );
+		sec_desc->CreateEntry_Integer( "nbas_rad",  12  );
+		sec_desc->CreateEntry_Integer( "lmax",      3   );
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
 int CPKModel_XFlare::InitializeModel() {
 
 	int z, ret;
@@ -212,6 +252,172 @@ int CPKModel_XFlare::InitializeModel() {
 	m_sModelName = "XFlare";
 
 
+
+
+	// Set defaults for all parameters which are neither set in the input file nor via CPKModel::SetParameter calls
+
+	m_IN.pkiprintf( "Setting default values...\n" );
+
+	if ((ret = SetDefaults_XFlare()) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not set default values (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	m_IN.pkiprintf( "\nOutput of database tree after defaults have been set:\n" );
+
+	m_IN.Database()->PrintTree();
+
+
+
+
+	// Explicitly state which sections and entries may appear multiple times
+
+	m_pDBModelSection->AllowDuplicateSubsection( "Kernel" );
+
+
+
+	// Check for (invalid) duplicates in the input file
+
+	std::vector<std::string> sa_dupli;
+
+	m_pDBModelSection->CheckDuplicates( sa_dupli );
+
+	if (sa_dupli.size() != 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: The following input file elements appear multiple times:\n" );
+		for (z=0;z<(int)sa_dupli.size();z++)
+			m_IN.pkiprintf_err( "    \"%s\"\n", sa_dupli[ z ].c_str() );
+		m_IN.pkiprintf_err( "\n" );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+
+	// Process input file
+
+	CPKDatabaseSection *sec_kernel, *sec_desc;
+	std::string ts;
+	int li;
+
+	m_pDBModelSection->ResetTouched();
+	m_pDBModelSection->Touch();
+
+	sec_kernel = NULL;
+
+	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
+
+		sec_kernel->Touch();
+
+		if (!sec_kernel->GetFlag( ts, "Type", "CPKModel_XFlare::InitializeModel()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (Match( ts, "NDP" )) {
+
+			double sigma, power;
+
+			if (!sec_kernel->GetReal( power, "Power", "CPKModel_XFlare::InitializeModel()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+
+			if (!sec_kernel->GetReal( sigma, "Sigma", "CPKModel_XFlare::InitializeModel()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+
+			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma, power ) );
+
+		} else {
+
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown kernel type \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+
+		double thresh_env;
+
+		if (!sec_kernel->GetReal( thresh_env, "thresh_env", "CPKModel_XFlare::InitializeModel()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		m_faThres_OTF.push_back( thresh_env );
+
+
+		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Missing \"Descriptor\" subsection in \"Kernel\" section in input line %d.\n\n",
+				sec_kernel->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		sec_desc->Touch();
+
+		if (!sec_desc->GetFlag( ts, "Type", "CPKModel_XFlare::InitializeModel()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (Match( ts, "B1" )) {
+
+			int nbas_rad;
+			double cutoff;
+
+			if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+			if (!sec_desc->GetReal(    cutoff,   "cutoff",   "CPKModel_XFlare::InitializeModel()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+
+			AddDescriptor_B1( cutoff, nbas_rad );
+
+		} else if (Match( ts, "B2" )) {
+
+			int nbas_rad, lmax;
+			double cutoff;
+
+			if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+			if (!sec_desc->GetInteger( lmax,     "lmax",     "CPKModel_XFlare::InitializeModel()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+			if (!sec_desc->GetReal(    cutoff,   "cutoff",   "CPKModel_XFlare::InitializeModel()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+
+			AddDescriptor_B2( cutoff, nbas_rad, lmax );
+
+		} else {
+
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown descriptor type \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+	}
+
+
+
+	// Check for unknown (and therefore untouched) entries in input file
+
+	std::vector<std::string> sa_untouched;
+
+	m_pDBModelSection->CheckUntouched( sa_untouched );
+
+	if (sa_untouched.size() != 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: The following input file elements are unknown:\n" );
+		for (z=0;z<(int)sa_untouched.size();z++)
+			m_IN.pkiprintf_err( "    %s\n", sa_untouched[ z ].c_str() );
+		m_IN.pkiprintf_err( "\n" );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+
+	m_pImpl->m_pSGPModel = new CXF_SparseGP(
+		m_IN,
+		m_pImpl->m_oaKernels,
+		//m_fNoiseEnergy * m_fUnitFactor,
+		//m_fNoiseForce * m_fUnitFactor,
+		//m_fNoiseStress * m_fUnitFactor
+		m_fNoiseEnergy,
+		m_fNoiseForce,
+		m_fNoiseStress
+	);
+
+
+
+	
+#if 0
 
 	//////////////// This code is from pktool.cpp
 
@@ -420,6 +626,7 @@ int CPKModel_XFlare::InitializeModel() {
 		}
 	}
 
+
 	m_pImpl->m_pSGPModel = new CXF_SparseGP(
 		m_IN,
 		m_pImpl->m_oaKernels,
@@ -430,6 +637,8 @@ int CPKModel_XFlare::InitializeModel() {
 		m_fNoiseForce,
 		m_fNoiseStress
 	);
+
+#endif
 
 	m_pImpl->m_pSGPModel->m_CUR_seq_scores = m_bCURSeqScores;
 	m_pImpl->m_pSGPModel->m_CUR_method = m_iCURMethod;
@@ -486,76 +695,9 @@ int CPKModel_XFlare::ReleaseModel() {
 
 
 
-int CPKModel_XFlare::ParseModelInputSection( const CPKDatabaseSection *ps ) {
+int CPKModel_XFlare::ParseModelInputSection( CPKDatabaseSection *ps ) {
 
-	const CPKDatabaseEntry *entry;
-
-	entry = NULL;
-
-	// Process top level entries
-	while ((entry = ps->GetNextEntry( entry )) != NULL) {
-
-		if (!entry->IsKeyUnique()) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Key \"%s\" in section \"%s\", line %d, is not unique.\n\n",
-				entry->GetKey().c_str(), ps->GetName().c_str(), entry->GetLineNumber() );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-		if (entry->KeyMatch( "Bla" )) {
-
-		} else {
-
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Unexpected key \"%s\" in section \"%s\", line %d.\n\n",
-				entry->GetKey().c_str(), ps->GetName().c_str(), entry->GetLineNumber() );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-	}
-
-	/******************************************************************/
-
-	const CPKDatabaseSection *section;
-
-	section = NULL;
-
-	// Process subsections
-	while ((section = ps->GetNextSubsection( section )) != NULL) {
-
-		if (section->NameMatch( "Kernel" )) {
-
-			if (section->GetSubsectionCount() != 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Section \"%s\" in line %d may not have subsections.\n\n",
-					section->GetName().c_str(), section->GetLineNumber() );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			entry = NULL;
-
-			while ((entry = section->GetNextEntry( entry )) != NULL) {
-
-				if (!entry->IsKeyUnique()) {
-					m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Key \"%s\" in section \"%s\", line %d, is not unique.\n\n",
-						entry->GetKey().c_str(), section->GetName().c_str(), entry->GetLineNumber() );
-					return PK_ERR_INVALID_FILE_FORMAT;
-				}
-
-				if (entry->KeyMatch( "Bla" )) {
-
-				} else {
-
-					m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Unexpected key \"%s\" in section \"%s\", line %d.\n\n",
-						entry->GetKey().c_str(), section->GetName().c_str(), entry->GetLineNumber() );
-					return PK_ERR_INVALID_FILE_FORMAT;
-				}
-			}
-
-		} else {
-
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ParseModelInputSection(): Error: Unexpected subsection \"%s\" in line %d.\n\n",
-				section->GetName().c_str(), section->GetLineNumber() );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-	}
-
+	m_pDBModelSection = ps;
 
 	return PK_SUCCESS;
 }
@@ -1367,6 +1509,7 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, co
 
 
 
+/*
 int CPKModel_XFlare::AddKernel( int id, double sigma, double hyp_2 ) {
 
 	m_oaKernelList.push_back( std::pair<int,std::vector<double> >( id, std::vector<double>() ) );
@@ -1393,6 +1536,7 @@ int CPKModel_XFlare::AddKernel( int id, double sigma, double power, const std::v
 
 	return PK_SUCCESS;
 }
+*/
 
 
 

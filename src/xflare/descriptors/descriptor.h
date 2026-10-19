@@ -39,6 +39,7 @@
 
 
 #include "../../core/pk_linalg.h"
+#include "../../core/pk_model_xflare.h"
 
 #include <vector>
 
@@ -59,9 +60,6 @@ void validate_cutoff_matrix( const CPKMatrixD & cutoffs, int n_species, const ch
 
 
 
-#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
-	extern int g_iLowMemMaxLocal;
-#endif
 
 
 

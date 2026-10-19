@@ -372,6 +372,11 @@ public:
 	}
 
 
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKLinAlg_Eigen( const CPKLinAlg_Eigen & ) = delete;
+	CPKLinAlg_Eigen & operator = ( const CPKLinAlg_Eigen & ) = delete;
+
+
 	CPKMatrixD_Eigen MatMatMul( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 );
 
 	CPKMatrixD_Eigen MatMatMul_NT( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 );

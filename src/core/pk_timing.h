@@ -153,6 +153,11 @@ public:
 	explicit CPKTimerEngine( CPKInstance & inst );
 
 
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKTimerEngine( const CPKTimerEngine & ) = delete;
+	CPKTimerEngine & operator = ( const CPKTimerEngine & ) = delete;
+
+
 	void Initialize();
 
 
