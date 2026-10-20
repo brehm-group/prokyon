@@ -277,14 +277,14 @@ void WriteHeader( CPKInstance & inst ) {
 		inst.pkiprintf( "Enabled features:" );
 		ti = 21;
 		for (z=0;z<(int)tsa.size();z++) {
-			if (tsa[z].length()+ti+2 > 88) {
+			if (tsa[ z ].length()+ti+2 > 88) {
 				inst.pkiprintf( ",\n" );
 				inst.pkiprintf( "%21s", "" );
 				ti = 21;
 			} else if (z != 0)
 				inst.pkiprintf( "," );
-			inst.pkiprintf( " %s", tsa[z].c_str() );
-			ti += (int)tsa[z].length()+2;
+			inst.pkiprintf( " %s", tsa[ z ].c_str() );
+			ti += (int)tsa[ z ].length()+2;
 		}
 		inst.pkiprintf( "\n" );
 	}
@@ -294,7 +294,7 @@ void WriteHeader( CPKInstance & inst ) {
 	//>>>>>>>>>>>>>>>  Libraries >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 	b = false;
 	for (z=0;z<(int)g_oaLibraryCredits.size();z++)
-		if (g_oaLibraryCredits[z]->m_sShort.length() != 0)
+		if (g_oaLibraryCredits[ z ]->m_sShort.length() != 0)
 			b = true;
 	if (b) {
 		b = false;
@@ -302,9 +302,9 @@ void WriteHeader( CPKInstance & inst ) {
 		inst.pkiprintf( "Libraries:" );
 		ti = 14;
 		for (z=0;z<(int)g_oaLibraryCredits.size();z++) {
-			if (g_oaLibraryCredits[z]->m_sShort.length() == 0)
+			if (g_oaLibraryCredits[ z ]->m_sShort.length() == 0)
 				continue;
-			if (g_oaLibraryCredits[z]->m_sShort.length()+ti+2 > 88) {
+			if (g_oaLibraryCredits[ z ]->m_sShort.length()+ti+2 > 88) {
 				if (b)
 					inst.pkiprintf( "," );
 				inst.pkiprintf( "\n" );
@@ -312,8 +312,8 @@ void WriteHeader( CPKInstance & inst ) {
 				ti = 14;
 			} else if (b)
 				inst.pkiprintf( "," );
-			inst.pkiprintf( " %s", g_oaLibraryCredits[z]->m_sShort.c_str() );
-			ti += (int)g_oaLibraryCredits[z]->m_sShort.length()+2;
+			inst.pkiprintf( " %s", g_oaLibraryCredits[ z ]->m_sShort.c_str() );
+			ti += (int)g_oaLibraryCredits[ z ]->m_sShort.length()+2;
 			b = true;
 		}
 		inst.pkiprintf( "\n" );
@@ -323,14 +323,14 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef _MSC_VER // Windows: Microsoft Visual Studio
 		unsigned long tul = 256;
 		if (!GetComputerNameA( host, &tul ))
-			host[0] = 0;
-		cwd = _getcwd(NULL,1024);
+			host[ 0 ] = 0;
+		cwd = _getcwd( NULL, 1024 );
 	#elif defined(__linux__) || defined(__APPLE__) // Linux
 		if (gethostname( host, 256 ) != 0)
-			host[0] = 0;
+			host[ 0 ] = 0;
 		cwd = getcwd( NULL, 1024 );
 	#else // Unknown environment
-		host[0] = 0;
+		host[ 0 ] = 0;
 		cwd = NULL;
 	#endif
 
@@ -374,7 +374,7 @@ void WriteHeader( CPKInstance & inst ) {
 	time( &ltime );
 	today = localtime( &ltime );
 	strcpy( buf, asctime( today ) );
-	buf[strlen(buf)-1] = 0;
+	buf[ strlen( buf )-1 ] = 0;
 	inst.pkiprintf( PK_COL_WHITE, "  * " );
 
 	if (host[0] != 0)
@@ -747,7 +747,7 @@ void WriteHeader( CPKInstance & inst ) {
 					inst.pkiprintf( "Local machine: " );
 				else
 					inst.pkiprintf( "                   " );
-				inst.pkiprintf( "%s\n", tsa[z].c_str() );
+				inst.pkiprintf( "%s\n", tsa[ z ].c_str() );
 			}
 		} else {
 			inst.pkiprintf( PK_COL_WHITE, "  * " );
@@ -840,38 +840,38 @@ void WriteHeader( CPKInstance & inst ) {
 			inst.pkiprintf( "\n" );
 			for (z=0;z<(int)g_oaLibraryCredits.size();z++) {
 				inst.pkiprintf( PK_COL_WHITE, "  * " );
-				if (g_oaLibraryCredits[z]->m_sName.length() != 0)
-					ts = g_oaLibraryCredits[z]->m_sName;
+				if (g_oaLibraryCredits[ z ]->m_sName.length() != 0)
+					ts = g_oaLibraryCredits[ z ]->m_sName;
 				else 
-					ts = g_oaLibraryCredits[z]->m_sShort;
+					ts = g_oaLibraryCredits[ z ]->m_sShort;
 				inst.pkiprintf( PK_COL_YELLOW, "%s", ts.c_str() );
 
-				if (g_oaLibraryCredits[z]->m_sVersion.length() != 0) {
+				if (g_oaLibraryCredits[ z ]->m_sVersion.length() != 0) {
 
 					inst.pkiprintf( "," );
 					if (ts.length() < 10)
 						inst.pkiprintf( "%*s", 10-(int)ts.length(), "" );
-					inst.pkiprintf( " %s", g_oaLibraryCredits[z]->m_sVersion.c_str() );
+					inst.pkiprintf( " %s", g_oaLibraryCredits[ z ]->m_sVersion.c_str() );
 
-					if (g_oaLibraryCredits[z]->m_sLicense.length() != 0) {
+					if (g_oaLibraryCredits[ z ]->m_sLicense.length() != 0) {
 						inst.pkiprintf( "," );
-						if (g_oaLibraryCredits[z]->m_sVersion.length() < 25)
-							inst.pkiprintf( "%*s", 25-(int)g_oaLibraryCredits[z]->m_sVersion.length(), "" );
-						inst.pkiprintf( " License: %s", g_oaLibraryCredits[z]->m_sLicense.c_str() );
+						if (g_oaLibraryCredits[ z ]->m_sVersion.length() < 25)
+							inst.pkiprintf( "%*s", 25-(int)g_oaLibraryCredits[ z ]->m_sVersion.length(), "" );
+						inst.pkiprintf( " License: %s", g_oaLibraryCredits[ z ]->m_sLicense.c_str() );
 					}
 
-				} else if (g_oaLibraryCredits[z]->m_sLicense.length() != 0) {
+				} else if (g_oaLibraryCredits[ z ]->m_sLicense.length() != 0) {
 
 					inst.pkiprintf( "," );
 					if (ts.length() < 37)
 						inst.pkiprintf( "%*s", 37-(int)ts.length(), "" );
 
-					inst.pkiprintf( " License: %s", g_oaLibraryCredits[z]->m_sLicense.c_str() );
+					inst.pkiprintf( " License: %s", g_oaLibraryCredits[ z ]->m_sLicense.c_str() );
 				}
 
 				inst.pkiprintf( "\n" );
-				if (g_oaLibraryCredits[z]->m_sSource.length() != 0)
-					inst.pkiprintf( "      %s\n", g_oaLibraryCredits[z]->m_sSource.c_str() );
+				if (g_oaLibraryCredits[ z ]->m_sSource.length() != 0)
+					inst.pkiprintf( "      %s\n", g_oaLibraryCredits[ z ]->m_sSource.c_str() );
 				inst.pkiprintf( "\n" );
 			}
 			inst.pkiprintf( "\n" );

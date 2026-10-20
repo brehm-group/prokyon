@@ -149,8 +149,8 @@ void CXF_B3::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 	// Record number of species, nmax, lmax, and the cutoff.
 	const int n_species = m_descriptor_settings[ 0 ];
-	const int n_max = m_descriptor_settings[ 1 ];
-	const int l_max = m_descriptor_settings[ 2 ];
+	const int n_max     = m_descriptor_settings[ 1 ];
+	const int l_max     = m_descriptor_settings[ 2 ];
 	//double cutoff = radial_hyps[1];
 
 	coeff_file << n_species << " " << n_max << " " << l_max << " ";
@@ -453,9 +453,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 							#ifdef PK_OPT_RS
 
-								std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
-								std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
-								std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
+								std::complex<double> v1 = sbv[ n1_l + atom * sbv_y ];
+								std::complex<double> v2 = sbv[ n2_l + atom * sbv_y ];
+								std::complex<double> v3 = sbv[ n3_l + atom * sbv_y ];
 
 								std::complex<double> w1 = w3j * v2 * v3;
 								std::complex<double> w2 = w3j * v1 * v3;
@@ -470,16 +470,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									for (int comp = 0; comp < 3; comp++) {
 										const int ind = force_start + n * 3 + comp;
 
-										std::complex<double> sbfd1 = sbfd[ind + n1_l * sbfd_y];
-										std::complex<double> sbfd2 = sbfd[ind + n2_l * sbfd_y];
-										std::complex<double> sbfd3 = sbfd[ind + n3_l * sbfd_y];
+										std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
+										std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
+										std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
 
 										// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
 										// This avoids unnecessary imaginary floating-point operations
 										double b =
-											( sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag() ) +
-											( sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag() ) +
-											( sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag() );
+											(sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag()) +
+											(sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag()) +
+											(sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag());
 
 										#ifdef PK_XFLARE_LOWMEM
 											b_col[ n * 3 + comp ] += b;
@@ -1041,8 +1041,8 @@ CPKLAMatrixD CXF_B3::compute_force_dot(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
 		#endif
 
-		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
-			g_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>(n_d) * n_neighbors * 3);
+		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>( g_iLowMemMaxLocal ))
+			g_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>( n_d ) * n_neighbors * 3);
 
 PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
@@ -1068,9 +1068,9 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 				for (int n = 0; n < n_atom_neighbors; n++) {
 					for (int comp = 0; comp < 3; comp++) {
 						const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
-						const size_t col_offset = static_cast<size_t>(tcol) * static_cast<size_t>(dfd_y);
-						for (size_t i = 0; i < static_cast<size_t>(n_d); i++)
-							dfd[i + col_offset] = 0;
+						const size_t col_offset = static_cast<size_t>( tcol ) * static_cast<size_t>( dfd_y );
+						for (size_t i = 0; i < static_cast<size_t>( n_d ); i++)
+							dfd[ i + col_offset ] = 0;
 					}
 				}
 			#endif
@@ -1095,9 +1095,9 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 								#ifdef PK_OPT_RS
 
-									std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
-									std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
-									std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
+									std::complex<double> v1 = sbv[ n1_l + atom * sbv_y ];
+									std::complex<double> v2 = sbv[ n2_l + atom * sbv_y ];
+									std::complex<double> v3 = sbv[ n3_l + atom * sbv_y ];
 
 									std::complex<double> w1 = w3j * v2 * v3;
 									std::complex<double> w2 = w3j * v1 * v3;
@@ -1108,19 +1108,19 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 											const int ind = force_start + n * 3 + comp;  // row of force_dervs
 
-											std::complex<double> sbfd1 = sbfd[ind + n1_l * sbfd_y];
-											std::complex<double> sbfd2 = sbfd[ind + n2_l * sbfd_y];
-											std::complex<double> sbfd3 = sbfd[ind + n3_l * sbfd_y];
+											std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
+											std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
+											std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
 
 											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
 											double b =
-												( sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag() ) +
-												( sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag() ) +
-												( sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag() );
+												(sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag()) +
+												(sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag()) +
+												(sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag());
 
 											const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
 											// Use 64-bit for the pointer arithmetic to prevent Integer Overflow!
-											dfd[ static_cast<size_t>(counter) + static_cast<size_t>(tcol) * static_cast<size_t>(dfd_y) ] += b;
+											dfd[ static_cast<size_t>( counter ) + static_cast<size_t>( tcol ) * static_cast<size_t>( dfd_y ) ] += b;
 										} // force component
 									} // neighbor
 
@@ -1381,8 +1381,8 @@ CPKLAMatrixD CXF_B3::compute_force_dervs(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_neighbors*3, n_d );
 		#endif
 
-		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
-			g_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>(n_d) * n_neighbors * 3);
+		if (static_cast<size_t>( n_d ) * n_neighbors * 3 > static_cast<size_t>( g_iLowMemMaxLocal ))
+			g_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>( n_d ) * n_neighbors * 3);
 
 PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
@@ -1408,8 +1408,8 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 				for (int n = 0; n < n_atom_neighbors; n++) {
 					for (int comp = 0; comp < 3; comp++) {
 						const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
-						for (size_t i = 0; i < static_cast<size_t>(n_d); i++)
-							dfd[static_cast<size_t>(trow) + i * static_cast<size_t>(dfd_y)] = 0;
+						for (size_t i = 0; i < static_cast<size_t>( n_d ); i++)
+							dfd[ static_cast<size_t>( trow ) + i * static_cast<size_t>( dfd_y ) ] = 0;
 					}
 				}
 			#endif
@@ -1421,10 +1421,10 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 					for (int n3 = n2; n3 < n_radial; n3++) {
 
 						// Loop over pre-computed (l1, l2, l3) combinations
-						for (const auto& l_triplet : m_angular_basis) {
+						for (const auto & l_triplet : m_angular_basis) {
 
 							// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
-							for (const auto& triplet : l_triplet.triplets) {
+							for (const auto & triplet : l_triplet.triplets) {
 
 								const int n1_l = n1 * n_harmonics + triplet.h1;
 								const int n2_l = n2 * n_harmonics + triplet.h2;
@@ -1434,9 +1434,9 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 								#ifdef PK_OPT_RS
 
-									std::complex<double> v1 = sbv[n1_l + atom * sbv_y];
-									std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
-									std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
+									std::complex<double> v1 = sbv[ n1_l + atom * sbv_y ];
+									std::complex<double> v2 = sbv[ n2_l + atom * sbv_y ];
+									std::complex<double> v3 = sbv[ n3_l + atom * sbv_y ];
 
 									std::complex<double> w1 = w3j * v2 * v3;
 									std::complex<double> w2 = w3j * v1 * v3;
@@ -1447,19 +1447,19 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 											const int ind = force_start + n * 3 + comp;  // row of force_dervs
 
-											std::complex<double> sbfd1 = sbfd[ind + n1_l * sbfd_y];
-											std::complex<double> sbfd2 = sbfd[ind + n2_l * sbfd_y];
-											std::complex<double> sbfd3 = sbfd[ind + n3_l * sbfd_y];
+											std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
+											std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
+											std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
 
 											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
 											double b =
-												( sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag() ) +
-												( sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag() ) +
-												( sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag() );
+												(sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag()) +
+												(sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag()) +
+												(sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag());
 
 											const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
 											// Use 64-bit for the pointer arithmetic to prevent Integer Overflow!
-											dfd[ static_cast<size_t>(trow) + static_cast<size_t>(counter) * static_cast<size_t>(dfd_y) ] += b;
+											dfd[ static_cast<size_t>( trow ) + static_cast<size_t>( counter ) * static_cast<size_t>( dfd_y ) ] += b;
 										} // force component
 									} // neighbor
 
@@ -1496,7 +1496,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 	#else // not LOWMEM_MATRIX
 
-		m_IN.pkiprintf_err( "\nCXF_B3::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		m_IN.pkiprintf_err( "\nCXF_B3::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path is not implemented.\n\n" );
 		PKABORT;
 
 	#endif

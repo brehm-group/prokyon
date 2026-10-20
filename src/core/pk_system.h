@@ -221,7 +221,7 @@ public:
 	std::vector<unsigned int> m_iaAtomState; // Bitfield per atom. 1 = Frozen, 2 = ...
 	int m_iNSpecies;
 
-	int m_iPeriodic[3];
+	int m_iPeriodic[ 3 ];
 	bool m_bPeriodicitySet;
 
 	double m_fReferenceEnergyOffset;

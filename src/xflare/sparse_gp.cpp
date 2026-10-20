@@ -49,7 +49,7 @@
 #include <iomanip> // setprecision
 #include <iostream>
 #include <numeric> // Iota
-#include <assert.h>
+//#include <assert.h>
 //#define _USE_MATH_DEFINES
 #include <math.h>
 

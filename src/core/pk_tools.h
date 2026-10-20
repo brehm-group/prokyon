@@ -134,11 +134,11 @@ inline const char* PK_GetErrorIDString( int ret ) {
 
 #ifdef PK_STD_MATH // Recent compiler
 	#include <cmath>
-	#define mypow(X,Y) (std::pow((X),(Y)))
-	#define myabs(a) (std::abs(a))
+	#define mypow( X, Y ) (std::pow( (X), (Y) ))
+	#define myabs( a )    (std::abs( (a) ))
 #else // Old compiler
-	#define mypow(X,Y) (pow((double)(X),(double)(Y)))
-	#define myabs(a) (abs(a))
+	#define mypow( X, Y ) (pow( (double)(X), (double)(Y) ))
+	#define myabs( a )    (abs( (a) ))
 #endif
 
 

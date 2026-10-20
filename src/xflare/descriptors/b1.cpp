@@ -53,7 +53,7 @@
 #include <fstream> // File operations
 #include <iomanip> // setprecision
 #include <iostream>
-#include <assert.h>
+//#include <assert.h>
 
 
 
@@ -148,7 +148,7 @@ void CXF_B1::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 	coeff_file << std::fixed << std::setprecision( 2 );
 	for (int i = 0; i < n_species; i ++)
 		for (int j = 0; j < n_species; j ++)
-			coeff_file << m_cutoffs(i, j) << " ";
+			coeff_file << m_cutoffs( i, j ) << " ";
 
 	coeff_file << "\n";
 }
@@ -413,7 +413,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int n = 0; n < n_atom_neighbors; n++) {
 					for (int comp = 0; comp < 3; comp++) {
 						const int ind = force_start + n * 3 + comp;
-						const double derv_val = sbfd[ind + n1 * sbfd_y];
+						const double derv_val = sbfd[ ind + n1 * sbfd_y ];
 						// #ifdef PK_XFLARE_LOWMEM
 						// 	force_dervs_block( n * 3 + comp, n1 ) = derv_val;
 						// #else
@@ -470,7 +470,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef PK_XFLARE_LOWMEM
 
 
-// The old implementation of compute_force_dot/dervs (commented-out bellow) actually use more memory than the baseline Flare!
+// The old implementation of compute_force_dot/dervs (commented-out below) actually use more memory than the baseline Flare!
 CPKLAMatrixD CXF_B1::compute_force_dot(
 		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 	) {

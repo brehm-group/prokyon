@@ -61,7 +61,7 @@ void CPKSystem::BuildAtomTypes() {
 
 	for (z=0;z<(int)m_saLabels.size();z++) {
 
-		strcpy( buf, m_saLabels[z].c_str() );
+		strcpy( buf, m_saLabels[ z ].c_str() );
 
 		//if (element) {
 			p = strchr( buf, '_' );
@@ -70,14 +70,14 @@ void CPKSystem::BuildAtomTypes() {
 		//}
 
 		for (z2=0;z2<(int)m_saTypes.size();z2++) {
-			if (strcmp_nocase( buf, m_saTypes[z2].c_str() ) == 0) {
-				m_iaType[z] = z2;
-				m_iaTypeCount[z2]++;
+			if (strcmp_nocase( buf, m_saTypes[ z2 ].c_str() ) == 0) {
+				m_iaType[ z ] = z2;
+				m_iaTypeCount[ z2 ]++;
 				goto _found;
 			}
 		}
 
-		m_iaType[z] = (int)m_saTypes.size();
+		m_iaType[ z ] = (int)m_saTypes.size();
 		m_saTypes.push_back( (const char*)buf );
 		m_iaTypeCount.push_back( 1 );
 
@@ -96,7 +96,8 @@ void CPKSystem::PrintTypeInfo() const {
 
 	m_IN.pkiprintf( "System contains %d types:\n", (int)m_saTypes.size() );
 	for (z=0;z<(int)m_saTypes.size();z++)
-		m_IN.pkiprintf( "    Type %2d:  %-8s  (%5d atoms)\n", z+1, m_saTypes[z].c_str(), m_iaTypeCount[z] );
+		m_IN.pkiprintf( "    Type %2d:  %-8s  (%5d atoms)\n",
+			z+1, m_saTypes[ z ].c_str(), m_iaTypeCount[ z ] );
 	m_IN.pkiprintf( "\n" );
 }
 
@@ -112,7 +113,8 @@ int CPKSystem::SetFrozenAtomList( std::vector<int> idx_frozen ) {
 
 	for (z=0;z<(int)idx_frozen.size();z++) {
 		if ((idx_frozen[ z ] < 0) || (idx_frozen[ z ] >= m_iAtomCount)) {
-			m_IN.pkiprintf_err( "\nCPKSystem::SetFrozenAtomList(): Error: Atom index %d out of range.\n\n", idx_frozen[ z ] );
+			m_IN.pkiprintf_err( "\nCPKSystem::SetFrozenAtomList(): Error: Atom index %d out of range.\n\n",
+				idx_frozen[ z ] );
 			return PK_ERR_INVALID_PARAMETER;
 		}
 		bit_set_inplace( m_iaAtomState[ z ], 0 );
@@ -127,6 +129,7 @@ int CPKSystem::SetFrozenAtomList( std::vector<int> idx_frozen ) {
 CPKSnapshot::CPKSnapshot( CPKSystem & sys ) : m_IN( sys.m_IN), m_SYS( sys ), m_iID(-1), m_fReferenceEnergy(0), m_fReferenceEnergy_Original(0),
 		m_fPredictedEnergy(0), m_bCellOrtho(true), m_bPositionsSet(false), m_bCellSet(false), m_bRefEnergySet(false),
 		m_bRefForcesSet(false), m_bSnapshotLoaded(false), m_bSnapshotPredicted(false) {
+
 	m_mCell.Unity();
 	m_mCellInverse.Unity();
 }
@@ -321,7 +324,7 @@ int CPKSnapshot::GetHighErrorAtomIndices( std::vector<int> & indices, double thr
 			indices.push_back( i );
 
 	// Sort the collected indices based on the error values in descending order
-	std::sort( indices.begin(), indices.end(), [&atomic](int a, int b) {
+	std::sort( indices.begin(), indices.end(), [&atomic]( int a, int b ) {
 		return atomic[a] > atomic[b];
 	});
 

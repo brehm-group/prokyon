@@ -141,8 +141,8 @@ void FreeFileName( const char *s ) {
 
 		if (p != NULL) {
 			p++;
-			memcpy(tbuf,s,p-s);
-			tbuf[p-s] = 0;
+			memcpy( tbuf, s, p-s );
+			tbuf[ p-s ] = 0;
 		}
 
 		q = strrchr( s, '.' );
@@ -223,7 +223,7 @@ FILE* OpenFileWrite( const char *buf, bool text, std::string *out ) {
 		a = fopen( tmpbuf, "wb" );
 
 	if (a == NULL) {
-		pkprintf_err( "Could not open file \"%s\" for writing.\nBe sure to have writing permission for this directory.\n\nAborting execution.\n",
+		pkprintf_err( "\nCould not open file \"%s\" for writing.\nBe sure to have writing permission for this directory.\n\nAborting execution.\n",
 			tmpbuf );
 		PKABORT;
 	}
@@ -945,9 +945,9 @@ bool IsTTY( FILE *f ) {
 int strcmp_nocase( const char *s1, const char *s2 ) {
 
 	while (true) {
-		if (tolower(*s1) < tolower(*s2))
+		if (tolower( *s1 ) < tolower( *s2 ))
 			return -1;
-		else if (tolower(*s1) > tolower(*s2))
+		else if (tolower( *s1 ) > tolower( *s2 ))
 			return 1;
 		else if ((*s1 == 0) || (*s2 == 0))
 			break;
@@ -966,9 +966,9 @@ int strcmp_nocase( const char *s1, const char *s2, unsigned long n ) {
 
 	i = 0;
 	while (true) {
-		if (tolower(*s1) < tolower(*s2))
+		if (tolower( *s1 ) < tolower( *s2 ))
 			return -1;
-		else if (tolower(*s1) > tolower(*s2))
+		else if (tolower( *s1 ) > tolower( *s2 ))
 			return 1;
 		else if ((*s1 == 0) || (*s2 == 0))
 			break;
@@ -989,9 +989,9 @@ int strcmp_nocase_len2( const char *s1, const char *s2 ) {
 	while (true) {
 		if (*s2 == 0)
 			return 0;
-		if (tolower(*s1) < tolower(*s2))
+		if (tolower( *s1 ) < tolower( *s2 ))
 			return -1;
-		else if (tolower(*s1) > tolower(*s2))
+		else if (tolower( *s1 ) > tolower( *s2 ))
 			return 1;
 		s1++;
 		s2++;
@@ -1012,9 +1012,9 @@ int strcmp_nocase_sepafter( const char *s1, const char *s2 ) {
 			else
 				return 1;
 		}
-		if (tolower(*s1) < tolower(*s2))
+		if (tolower( *s1 ) < tolower( *s2 ))
 			return -1;
-		else if (tolower(*s1) > tolower(*s2))
+		else if (tolower( *s1 ) > tolower( *s2 ))
 			return 1;
 		s1++;
 		s2++;
@@ -1064,10 +1064,10 @@ const char* strstr_nocase( const char *String, const char *Pattern ) {
 	unsigned int slen, plen;
 
 
-	for (start = (char *)String,
-			pptr  = (char *)Pattern,
-			slen  = (unsigned int)strlen(String),
-			plen  = (unsigned int)strlen(Pattern);
+	for (start = (char*)String,
+			pptr  = (char*)Pattern,
+			slen  = (unsigned int)strlen( String ),
+			plen  = (unsigned int)strlen( Pattern );
 
 			/* while string length not shorter than pattern length */
 
@@ -1076,7 +1076,7 @@ const char* strstr_nocase( const char *String, const char *Pattern ) {
 			start++, slen--) {
 
 		/* find start of pattern in string */
-		while (toupper(*start) != toupper(*Pattern)) {
+		while (toupper( *start ) != toupper( *Pattern )) {
 
 			start++;
 			slen--;
@@ -1084,21 +1084,21 @@ const char* strstr_nocase( const char *String, const char *Pattern ) {
 			/* if pattern longer than string */
 
 			if (slen < plen)
-				return(NULL);
+				return NULL ;
 		}
 
 		sptr = start;
-		pptr = (char *)Pattern;
+		pptr = (char*)Pattern;
 
-		while (toupper(*sptr) == toupper(*pptr)) {
+		while (toupper( *sptr ) == toupper( *pptr )) {
 
 			sptr++;
 			pptr++;
 
 			/* if end of pattern then pattern was found */
 
-			if ('\0' == *pptr)
-				return (start);
+			if (*pptr == '\0')
+				return start;
 		}
 	}
 	return NULL;
@@ -1125,23 +1125,23 @@ void StringExplode( const std::string & sin, const std::vector<std::string> & sd
 
 	stencil.resize( sin.length() );
 	for (zi=0;zi<(int)stencil.size();zi++)
-		stencil[zi] = 0;
+		stencil[ zi ] = 0;
 
 	for (zi=0;zi<(int)sin.length();zi++) {
 		for (zd=0;zd<(int)sdelim.size();zd++) {
-			if (sdelim[zd].length() > sin.length()-zi)
+			if (sdelim[ zd ].length() > sin.length()-zi)
 				continue;
 			if (nocase) {
-				for (zid=0;zid<(int)sdelim[zd].length();zid++)
-					if (tolower(sin[zi+zid]) != tolower(sdelim[zd][zid]))
+				for (zid=0;zid<(int)sdelim[ zd ].length();zid++)
+					if (tolower( sin[ zi+zid ] ) != tolower( sdelim[ zd ][ zid ] ))
 						goto _miss;
 			} else {
-				for (zid=0;zid<(int)sdelim[zd].length();zid++)
-					if (sin[zi+zid] != sdelim[zd][zid])
+				for (zid=0;zid<(int)sdelim[ zd ].length();zid++)
+					if (sin[ zi+zid ] != sdelim[ zd ][ zid ])
 						goto _miss;
 			}
-			for (zid=0;zid<(int)sdelim[zd].length();zid++)
-				stencil[zi+zid] = 1;
+			for (zid=0;zid<(int)sdelim[ zd ].length();zid++)
+				stencil[ zi+zid ] = 1;
 _miss:;
 		}
 	}
@@ -1157,7 +1157,7 @@ _miss:;
 	zid = 0;
 	b = false;
 	for (zi=0;zi<(int)stencil.size();zi++) {
-		if (stencil[zi] == 0) {
+		if (stencil[ zi ] == 0) {
 			if (b) {
 				zid = zi;
 				b = false;
@@ -1176,17 +1176,17 @@ _miss:;
 
 
 
-bool pk_str_to_int( const char *str, long &i, bool silent ) {
+bool pk_str_to_int( const char *str, long & i, bool silent ) {
 
 	char *endptr = NULL;
 	long number = 0;
 
 	errno = 0;
 
-	if ((strlen(str) > 1) && (str[0] == '0') && (toupper(str[1]) == 'X'))
-		number = strtol( &str[2], &endptr, 16 );
-	else if ((strlen(str) > 1) && (str[0] == '0') && (toupper(str[1]) == 'B'))
-		number = strtol( &str[2], &endptr, 2 );
+	if ((strlen( str ) > 1) && (str[ 0 ] == '0') && (toupper( str[ 1 ] ) == 'X'))
+		number = strtol( &str[ 2 ], &endptr, 16 );
+	else if ((strlen( str ) > 1) && (str[ 0 ] == '0') && (toupper( str[ 1 ] ) == 'B'))
+		number = strtol( &str[ 2 ], &endptr, 2 );
 	else
 		number = strtol( str, &endptr, 10 );
 
@@ -1202,9 +1202,10 @@ bool pk_str_to_int( const char *str, long &i, bool silent ) {
 		if (!silent)
 			pkprintf_err( "\npk_str_to_long(): Error: Invalid integer - unspecified error: \"%s\".\n", str );
 		return false;
-	} else if (endptr < str+strlen(str)) {
+	} else if (endptr < str+strlen( str )) {
 		if (!silent)
-			pkprintf_err( "\npk_str_to_long(): Error: Invalid integer - trailing data after %ld characters: \"%s\".\n", endptr-str, str );
+			pkprintf_err( "\npk_str_to_long(): Error: Invalid integer - trailing data after %ld characters: \"%s\".\n",
+				endptr-str, str );
 		return false;
 	}
 
@@ -1215,17 +1216,17 @@ bool pk_str_to_int( const char *str, long &i, bool silent ) {
 
 
 
-bool pk_str_to_int( const char *str, int &i, bool silent ) {
+bool pk_str_to_int( const char *str, int & i, bool silent ) {
 
 	char *endptr = NULL;
 	long number = 0;
 
 	errno = 0;
 
-	if ((strlen(str) > 1) && (str[0] == '0') && (toupper(str[1]) == 'X'))
-		number = strtol( &str[2], &endptr, 16 );
-	else if ((strlen(str) > 1) && (str[0] == '0') && (toupper(str[1]) == 'B'))
-		number = strtol( &str[2], &endptr, 2 );
+	if ((strlen( str ) > 1) && (str[ 0 ] == '0') && (toupper( str[ 1 ] ) == 'X'))
+		number = strtol( &str[ 2 ], &endptr, 16 );
+	else if ((strlen( str ) > 1) && (str[ 0 ] == '0') && (toupper( str[ 1 ] ) == 'B'))
+		number = strtol( &str[ 2 ], &endptr, 2 );
 	else
 		number = strtol( str, &endptr, 10 );
 
@@ -1241,9 +1242,10 @@ bool pk_str_to_int( const char *str, int &i, bool silent ) {
 		if (!silent)
 			pkprintf_err( "\npk_str_to_long(): Error: Invalid integer - unspecified error: \"%s\".\n", str );
 		return false;
-	} else if (endptr < str+strlen(str)) {
+	} else if (endptr < str+strlen( str )) {
 		if (!silent)
-			pkprintf_err( "\npk_str_to_long(): Error: Invalid integer - trailing data after %ld characters: \"%s\".\n", endptr-str, str );
+			pkprintf_err( "\npk_str_to_long(): Error: Invalid integer - trailing data after %ld characters: \"%s\".\n",
+				endptr-str, str );
 		return false;
 	}
 
@@ -1254,7 +1256,7 @@ bool pk_str_to_int( const char *str, int &i, bool silent ) {
 
 
 
-bool pk_str_to_long( const char *str, PK_INT_TYPE &i, bool silent ) {
+bool pk_str_to_long( const char *str, PK_INT_TYPE & i, bool silent ) {
 
 	char *endptr = NULL;
 	PK_INT_TYPE number = 0;
@@ -1262,17 +1264,17 @@ bool pk_str_to_long( const char *str, PK_INT_TYPE &i, bool silent ) {
 	errno = 0;
 
 	#ifdef PK_INT_LONGLONG
-		if ((strlen(str) > 1) && (str[0] == '0') && (toupper(str[1]) == 'X'))
-			number = strtoll( &str[2], &endptr, 16 );
-		else if ((strlen(str) > 1) && (str[0] == '0') && (toupper(str[1]) == 'B'))
-			number = strtoll( &str[2], &endptr, 2 );
+		if ((strlen( str ) > 1) && (str[ 0 ] == '0') && (toupper( str[ 1 ] ) == 'X'))
+			number = strtoll( &str[ 2 ], &endptr, 16 );
+		else if ((strlen( str ) > 1) && (str[ 0 ] == '0') && (toupper( str[ 1 ] ) == 'B'))
+			number = strtoll( &str[ 2 ], &endptr, 2 );
 		else
 			number = strtoll( str, &endptr, 10 );
 	#else
-		if ((strlen(str) > 1) && (str[0] == '0') && (toupper(str[1]) == 'X'))
-			number = strtol( &str[2], &endptr, 16 );
-		else if ((strlen(str) > 1) && (str[0] == '0') && (toupper(str[1]) == 'B'))
-			number = strtol( &str[2], &endptr, 2 );
+		if ((strlen( str ) > 1) && (str[ 0 ] == '0') && (toupper( str[ 1 ] ) == 'X'))
+			number = strtol( &str[ 2 ], &endptr, 16 );
+		else if ((strlen( str ) > 1) && (str[ 0 ] == '0') && (toupper( str[ 1 ] ) == 'B'))
+			number = strtol( &str[ 2 ], &endptr, 2 );
 		else
 			number = strtol( str, &endptr, 10 );
 	#endif
@@ -1289,9 +1291,10 @@ bool pk_str_to_long( const char *str, PK_INT_TYPE &i, bool silent ) {
 		if (!silent)
 			pkprintf_err( "\npk_str_to_long(): Error: Invalid integer - unspecified error: \"%s\".\n", str );
 		return false;
-	} else if (endptr < str+strlen(str)) {
+	} else if (endptr < str+strlen( str )) {
 		if (!silent)
-			pkprintf_err( "\npk_str_to_long(): Error: Invalid integer - trailing data after %ld characters: \"%s\".\n", endptr-str, str );
+			pkprintf_err( "\npk_str_to_long(): Error: Invalid integer - trailing data after %ld characters: \"%s\".\n",
+				endptr-str, str );
 		return false;
 	}
 
@@ -1302,7 +1305,7 @@ bool pk_str_to_long( const char *str, PK_INT_TYPE &i, bool silent ) {
 
 
 
-bool pk_str_to_double( const char *str, double &f, bool silent ) {
+bool pk_str_to_double( const char *str, double & f, bool silent ) {
 
 	char *endptr = NULL;
 	double number = 0;
@@ -1325,7 +1328,8 @@ bool pk_str_to_double( const char *str, double &f, bool silent ) {
 		return false;
 	} else if (endptr < str+strlen(str)) {
 		if (!silent)
-			pkprintf_err( "\npk_str_to_double(): Error: Invalid real - trailing data after %ld characters: \"%s\".\n", endptr-str, str );
+			pkprintf_err( "\npk_str_to_double(): Error: Invalid real - trailing data after %ld characters: \"%s\".\n",
+				endptr-str, str );
 		return false;
 	}
 
@@ -1336,7 +1340,7 @@ bool pk_str_to_double( const char *str, double &f, bool silent ) {
 
 
 
-int StringReplaceAll( std::string& str, const std::string& from, const std::string& to ) {
+int StringReplaceAll( std::string & str, const std::string & from, const std::string & to ) {
 
 	int r;
 
@@ -1345,7 +1349,7 @@ int StringReplaceAll( std::string& str, const std::string& from, const std::stri
 
 	r = 0;
 	size_t start_pos = 0;
-	while ((start_pos = str.find(from, start_pos)) != std::string::npos) {
+	while ((start_pos = str.find( from, start_pos )) != std::string::npos) {
 		str.replace( start_pos, from.length(), to );
 		start_pos += to.length(); // In case 'to' contains 'from', like replacing 'x' with 'yx'
 		r++;
@@ -1369,7 +1373,7 @@ bool IsValidFloat( const char *s ) {
 		return false;
 
 	// Skip leading separators
-	while ((*p != 0) && (strchr(separators,*p) != 0))
+	while ((*p != 0) && (strchr( separators, *p ) != 0))
 		p++;
 
 	// Only separators: Not allowed
@@ -1380,8 +1384,8 @@ bool IsValidFloat( const char *s ) {
 	e = false;
 	digit = false;
 	sign = false;
-	while ((strchr(separators,*p) == 0) && (*p != 0)) {
-		if (strchr(allowed,*p) == NULL)
+	while ((strchr( separators, *p ) == 0) && (*p != 0)) {
+		if (strchr( allowed, *p ) == NULL)
 			return false; // Character not allowed at all
 		if (strchr( "1234567890", *p ) != 0)
 			digit = true;
@@ -1413,7 +1417,7 @@ bool IsValidFloat( const char *s ) {
 	}
 
 	// Skip trailing separators
-	while ((*p != 0) && (strchr(separators,*p) != 0))
+	while ((*p != 0) && (strchr( separators, *p ) != 0))
 		p++;
 
 	// Two separated parts: Not allowed
@@ -1438,7 +1442,7 @@ bool IsValidUnsigned( const char *s ) {
 		return false;
 
 	// Skip leading separators
-	while ((*p != 0) && (strchr(separators,*p) != 0))
+	while ((*p != 0) && (strchr( separators, *p ) != 0))
 		p++;
 
 	// Only separators: Not allowed
@@ -1447,8 +1451,8 @@ bool IsValidUnsigned( const char *s ) {
 
 	digit = false;
 	sign = false;
-	while ((strchr(separators,*p) == 0) && (*p != 0)) {
-		if (strchr(allowed,*p) == NULL)
+	while ((strchr( separators, *p ) == 0) && (*p != 0)) {
+		if (strchr( allowed, *p ) == NULL)
 			return false; // Character not allowed at all
 		if (strchr( "1234567890", *p ) != 0)
 			digit = true;
@@ -1463,7 +1467,7 @@ bool IsValidUnsigned( const char *s ) {
 	}
 
 	// Skip trailing separators
-	while ((*p != 0) && (strchr(separators,*p) != 0))
+	while ((*p != 0) && (strchr( separators, *p ) != 0))
 		p++;
 
 	// Two separated parts: Not allowed
@@ -1488,7 +1492,7 @@ bool IsValidInteger( const char *s ) {
 		return false;
 
 	// Skip leading separators
-	while ((*p != 0) && (strchr(separators,*p) != 0))
+	while ((*p != 0) && (strchr( separators, *p ) != 0))
 		p++;
 
 	// Only separators: Not allowed
@@ -1497,8 +1501,8 @@ bool IsValidInteger( const char *s ) {
 
 	digit = false;
 	sign = false;
-	while ((strchr(separators,*p) == 0) && (*p != 0)) {
-		if (strchr(allowed,*p) == NULL)
+	while ((strchr( separators, *p ) == 0) && (*p != 0)) {
+		if (strchr( allowed, *p ) == NULL)
 			return false; // Character not allowed at all
 		if (strchr( "1234567890", *p ) != 0)
 			digit = true;
@@ -1513,7 +1517,7 @@ bool IsValidInteger( const char *s ) {
 	}
 
 	// Skip trailing separators
-	while ((*p != 0) && (strchr(separators,*p) != 0))
+	while ((*p != 0) && (strchr( separators, *p ) != 0))
 		p++;
 
 	// Two separated parts: Not allowed
@@ -1530,11 +1534,11 @@ std::string FormatBytes( double i ) {
 	char buf[64], buf2[64];
 
 	if (i < 0) {
-		buf2[0] = '-';
-		buf2[1] = 0;
+		buf2[ 0 ] = '-';
+		buf2[ 1 ] = 0;
 		i = fabs( i );
 	} else
-		buf2[0] = 0;
+		buf2[ 0 ] = 0;
 
 	if (i > 1024.0*1024.0*1024.0*2.0)
 		sprintf( buf, "%.2f GiB", i/1024.0/1024.0/1024.0 );
@@ -1557,11 +1561,11 @@ std::string FormatBytesShort( double i ) {
 	char buf[64], buf2[64];
 
 	if (i < 0) {
-		buf2[0] = '-';
-		buf2[1] = 0;
+		buf2[ 0 ] = '-';
+		buf2[ 1 ] = 0;
 		i = fabs( i );
 	} else
-		buf2[0] = 0;
+		buf2[ 0 ] = 0;
 
 	if (i > 1024.0*1024.0*1024.0*7.0)
 		sprintf( buf, "%.0f GiB", i/1024.0/1024.0/1024.0 );
@@ -1583,7 +1587,7 @@ char* pk_strrstr( char *haystack, const char *needle ) {
 
 	char *r = NULL;
 
-	if (needle[0] == 0)
+	if (needle[ 0 ] == 0)
 		return haystack + strlen( haystack );
 
 	while (true) {
@@ -1597,7 +1601,7 @@ char* pk_strrstr( char *haystack, const char *needle ) {
 
 
 
-std::string FormatList( const std::vector<int> &list, bool sort ) {
+std::string FormatList( const std::vector<int> & list, bool sort ) {
 
 	std::string ts;
 	std::vector<int> tlist;
@@ -1613,7 +1617,7 @@ std::string FormatList( const std::vector<int> &list, bool sort ) {
 	for (z=0;z<(int)list.size();z++) {
 
 		if (z+1 < (int)list.size()) {
-			if (list[z+1] == list[z]+1) {
+			if (list[ z+1 ] == list[ z ]+1) {
 				if (b == -1)
 					b = z;
 				continue;
@@ -1622,15 +1626,15 @@ std::string FormatList( const std::vector<int> &list, bool sort ) {
 
 		if (b != -1) {
 			if (z-b > 1)
-				sprintf( buf, "%d..%d", list[b], list[z] );
+				sprintf( buf, "%d..%d", list[ b ], list[ z ] );
 			else
-				sprintf( buf, "%d, %d", list[b], list[z] );
+				sprintf( buf, "%d, %d", list[ b ], list[ z ] );
 			if (ts.length() != 0)
 				ts += ", ";
 			ts += buf;
 			b = -1;
 		} else {
-			sprintf( buf, "%d", list[z] );
+			sprintf( buf, "%d", list[ z ] );
 			if (ts.length() != 0)
 				ts += ", ";
 			ts += buf;
@@ -1663,10 +1667,10 @@ long CheckLargestNumber( const char *s ) {
 				if (p-q > 31) // Overflow
 					return 2147483647;
 				memcpy( buf, q, p-q );
-				buf[p-q] = 0;
+				buf[ p-q ] = 0;
 				ti2 = atoi( buf );
-				if (abs(ti2) > ti)
-					ti = abs(ti2);
+				if (abs( ti2 ) > ti)
+					ti = abs( ti2 );
 				q = NULL;
 			}
 		}
@@ -1685,7 +1689,7 @@ long CheckLargestNumber( const char *s ) {
 std::string PK_LTrim( const std::string & s, const char* t ) {
 
 	std::string ts = s;
-	ts.erase( 0, ts.find_first_not_of(t) );
+	ts.erase( 0, ts.find_first_not_of( t ) );
 	return ts;
 }
 
@@ -1694,7 +1698,7 @@ std::string PK_LTrim( const std::string & s, const char* t ) {
 std::string PK_RTrim( const std::string & s, const char* t ) {
 
 	std::string ts = s;
-	ts.erase( ts.find_last_not_of(t) + 1 );
+	ts.erase( ts.find_last_not_of( t ) + 1 );
 	return ts;
 }
 
@@ -1703,8 +1707,8 @@ std::string PK_RTrim( const std::string & s, const char* t ) {
 std::string PK_Trim( const std::string & s, const char* t ) {
 
 	std::string ts = s;
-	ts.erase( 0, ts.find_first_not_of(t) );
-	ts.erase( ts.find_last_not_of(t) + 1 );
+	ts.erase( 0, ts.find_first_not_of( t ) );
+	ts.erase( ts.find_last_not_of( t ) + 1 );
 	return ts;
 }
 

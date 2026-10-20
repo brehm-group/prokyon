@@ -45,7 +45,7 @@
 #include "../sparse_gp.h"
 #include "../structure.h"
 
-#include <assert.h>
+//#include <assert.h>
 #include <cmath>
 #include <fstream> // File operations
 #include <iomanip> // setprecision

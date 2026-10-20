@@ -37,6 +37,7 @@
 
 
 
+
 #define PK_MEMLOG_OTHER                                  0
 
 #define PK_MEMLOG_MAT_OTHER                              1
@@ -80,7 +81,7 @@ public:
 	CPKMemLogID() : m_iID( 0 ) {
 	}
 
-	explicit CPKMemLogID( int id ) : m_iID(id) {
+	explicit CPKMemLogID( int id ) : m_iID( id ) {
 	}
 
 	int m_iID;
@@ -191,29 +192,29 @@ public:
 
 #ifdef PK_MEMLOG
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
-		#define PK_MEMLOG_ALLOCATE(     X, Y ) omp_set_lock( &m_IN.m_MemLog.m_pMemlogOMPLock ); m_IN.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## X ]->Allocate( Y ); omp_unset_lock( &m_IN.m_MemLog.m_pMemlogOMPLock );
-		#define PK_MEMLOG_FREE(         X, Y ) omp_set_lock( &m_IN.m_MemLog.m_pMemlogOMPLock ); m_IN.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## X ]->Free(     Y ); omp_unset_lock( &m_IN.m_MemLog.m_pMemlogOMPLock );
-		#define PK_MEMLOG_ALLOCATE_VAR( X, Y ) omp_set_lock( &m_IN.m_MemLog.m_pMemlogOMPLock ); m_IN.m_MemLog.m_oaMemLogSlots[               X ]->Allocate( Y ); omp_unset_lock( &m_IN.m_MemLog.m_pMemlogOMPLock );
-		#define PK_MEMLOG_FREE_VAR(     X, Y ) omp_set_lock( &m_IN.m_MemLog.m_pMemlogOMPLock ); m_IN.m_MemLog.m_oaMemLogSlots[               X ]->Free(     Y ); omp_unset_lock( &m_IN.m_MemLog.m_pMemlogOMPLock );
-		#define PK_MEMLOG_ALLOCATE3(     X, Y, Z ) omp_set_lock( &X.m_MemLog.m_pMemlogOMPLock ); X.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## Y ]->Allocate( Z ); omp_unset_lock( &X.m_MemLog.m_pMemlogOMPLock );
-		#define PK_MEMLOG_FREE3(         X, Y, Z ) omp_set_lock( &X.m_MemLog.m_pMemlogOMPLock ); X.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## Y ]->Free(     Z ); omp_unset_lock( &X.m_MemLog.m_pMemlogOMPLock );
-		#define PK_MEMLOG_ALLOCATE_VAR3( X, Y, Z ) omp_set_lock( &X.m_MemLog.m_pMemlogOMPLock ); X.m_MemLog.m_oaMemLogSlots[               Y ]->Allocate( Z ); omp_unset_lock( &X.m_MemLog.m_pMemlogOMPLock );
-		#define PK_MEMLOG_FREE_VAR3(     X, Y, Z ) omp_set_lock( &X.m_MemLog.m_pMemlogOMPLock ); X.m_MemLog.m_oaMemLogSlots[               Y ]->Free(     Z ); omp_unset_lock( &X.m_MemLog.m_pMemlogOMPLock );
+		#define PK_MEMLOG_ALLOCATE(      X, Y )    omp_set_lock( &m_IN.m_MemLog.m_pMemlogOMPLock ); m_IN.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## X ]->Allocate( Y ); omp_unset_lock( &m_IN.m_MemLog.m_pMemlogOMPLock );
+		#define PK_MEMLOG_FREE(          X, Y )    omp_set_lock( &m_IN.m_MemLog.m_pMemlogOMPLock ); m_IN.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## X ]->Free(     Y ); omp_unset_lock( &m_IN.m_MemLog.m_pMemlogOMPLock );
+		#define PK_MEMLOG_ALLOCATE_VAR(  X, Y )    omp_set_lock( &m_IN.m_MemLog.m_pMemlogOMPLock ); m_IN.m_MemLog.m_oaMemLogSlots[               X ]->Allocate( Y ); omp_unset_lock( &m_IN.m_MemLog.m_pMemlogOMPLock );
+		#define PK_MEMLOG_FREE_VAR(      X, Y )    omp_set_lock( &m_IN.m_MemLog.m_pMemlogOMPLock ); m_IN.m_MemLog.m_oaMemLogSlots[               X ]->Free(     Y ); omp_unset_lock( &m_IN.m_MemLog.m_pMemlogOMPLock );
+		#define PK_MEMLOG_ALLOCATE3(     X, Y, Z ) omp_set_lock(    &X.m_MemLog.m_pMemlogOMPLock );    X.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## Y ]->Allocate( Z ); omp_unset_lock(    &X.m_MemLog.m_pMemlogOMPLock );
+		#define PK_MEMLOG_FREE3(         X, Y, Z ) omp_set_lock(    &X.m_MemLog.m_pMemlogOMPLock );    X.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## Y ]->Free(     Z ); omp_unset_lock(    &X.m_MemLog.m_pMemlogOMPLock );
+		#define PK_MEMLOG_ALLOCATE_VAR3( X, Y, Z ) omp_set_lock(    &X.m_MemLog.m_pMemlogOMPLock );    X.m_MemLog.m_oaMemLogSlots[               Y ]->Allocate( Z ); omp_unset_lock(    &X.m_MemLog.m_pMemlogOMPLock );
+		#define PK_MEMLOG_FREE_VAR3(     X, Y, Z ) omp_set_lock(    &X.m_MemLog.m_pMemlogOMPLock );    X.m_MemLog.m_oaMemLogSlots[               Y ]->Free(     Z ); omp_unset_lock(    &X.m_MemLog.m_pMemlogOMPLock );
 	#else
-		#define PK_MEMLOG_ALLOCATE(     X, Y ) m_IN.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## X ]->Allocate( Y );
-		#define PK_MEMLOG_FREE(         X, Y ) m_IN.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## X ]->Free(     Y );
-		#define PK_MEMLOG_ALLOCATE_VAR( X, Y ) m_IN.m_MemLog.m_oaMemLogSlots[               X ]->Allocate( Y );
-		#define PK_MEMLOG_FREE_VAR(     X, Y ) m_IN.m_MemLog.m_oaMemLogSlots[               X ]->Free(     Y );
+		#define PK_MEMLOG_ALLOCATE(      X, Y ) m_IN.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## X ]->Allocate( Y );
+		#define PK_MEMLOG_FREE(          X, Y ) m_IN.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## X ]->Free(     Y );
+		#define PK_MEMLOG_ALLOCATE_VAR(  X, Y ) m_IN.m_MemLog.m_oaMemLogSlots[               X ]->Allocate( Y );
+		#define PK_MEMLOG_FREE_VAR(      X, Y ) m_IN.m_MemLog.m_oaMemLogSlots[               X ]->Free(     Y );
 		#define PK_MEMLOG_ALLOCATE3(     X, Y, Z ) X.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## Y ]->Allocate( Z );
 		#define PK_MEMLOG_FREE3(         X, Y, Z ) X.m_MemLog.m_oaMemLogSlots[ PK_MEMLOG_ ## Y ]->Free(     Z );
 		#define PK_MEMLOG_ALLOCATE_VAR3( X, Y, Z ) X.m_MemLog.m_oaMemLogSlots[               Y ]->Allocate( Z );
 		#define PK_MEMLOG_FREE_VAR3(     X, Y, Z ) X.m_MemLog.m_oaMemLogSlots[               Y ]->Free(     Z );
 	#endif
 #else
-	#define PK_MEMLOG_ALLOCATE(     X, Y )
-	#define PK_MEMLOG_FREE(         X, Y ) 
-	#define PK_MEMLOG_ALLOCATE_VAR( X, Y )
-	#define PK_MEMLOG_FREE_VAR(     X, Y )
+	#define PK_MEMLOG_ALLOCATE(      X, Y )
+	#define PK_MEMLOG_FREE(          X, Y ) 
+	#define PK_MEMLOG_ALLOCATE_VAR(  X, Y )
+	#define PK_MEMLOG_FREE_VAR(      X, Y )
 	#define PK_MEMLOG_ALLOCATE3(     X, Y, Z )
 	#define PK_MEMLOG_FREE3(         X, Y, Z ) 
 	#define PK_MEMLOG_ALLOCATE_VAR3( X, Y, Z )
