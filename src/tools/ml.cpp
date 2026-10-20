@@ -727,7 +727,7 @@ CPKVector3 CSystem::WrapVector( CPKVector3 v ) const {
 
 
 bool CMLModel::BuildCutoffMatrix(
-		int mode, const std::vector<double> & values, CPKMatrixD & cutoffs, std::string & err
+		int mode, const std::vector<double> & values, CPKLAMatrixD & cutoffs, std::string & err
 	) const {
 
 	char buf[ 256 ];
@@ -777,12 +777,12 @@ bool CMLModel::BuildCutoffMatrix(
 		}
 	}
 
-	cutoffs = CPKMatrixD::Zero( m_IN, n_types, n_types );
+	cutoffs = CPKLAMatrixD::Zero( m_IN, n_types, n_types );
 
 	switch( mode ) {
 
 		case XFLARE_CUTOFF_MODE_UNIFORM:
-			cutoffs = CPKMatrixD::Constant( m_IN, n_types, n_types, values[ 0 ] );
+			cutoffs = CPKLAMatrixD::Constant( m_IN, n_types, n_types, values[ 0 ] );
 			break;
 
 		// Row-major upper triangle including the diagonal:
@@ -819,7 +819,7 @@ bool CMLModel::BuildCutoffMatrix(
 
 
 
-void CMLModel::PrintCutoffMatrix( const CPKMatrixD & cutoffs ) const {
+void CMLModel::PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const {
 
 	const int n_types = m_pSystem->m_iNSpecies;
 
@@ -870,7 +870,7 @@ void CMLModel::AddDescriptor_B1( double cutoff, int n_rad ) {
 
 
 
-void CMLModel::AddDescriptor_B1( const CPKMatrixD & cutoffs, int n_rad ) {
+void CMLModel::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -932,7 +932,7 @@ void CMLModel::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
 
 
 
-void CMLModel::AddDescriptor_B2( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+void CMLModel::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -991,7 +991,7 @@ void CMLModel::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
 
 
 
-void CMLModel::AddDescriptor_B2_Simple( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+void CMLModel::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1050,7 +1050,7 @@ void CMLModel::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max ) {
 
 
 
-void CMLModel::AddDescriptor_B2_Norm( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+void CMLModel::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1109,7 +1109,7 @@ void CMLModel::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 
 
 
-void CMLModel::AddDescriptor_B3( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+void CMLModel::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1285,7 +1285,7 @@ void CMLModel::Initialize() {
 				}
 
 				// Symmetric, unit diagonal; the identity when no coefficients were supplied.
-				CPKMatrixD icm_coeffs = CPKMatrixD::Identity( m_IN, n_types, n_types );
+				CPKLAMatrixD icm_coeffs = CPKLAMatrixD::Identity( m_IN, n_types, n_types );
 
 				int counter = 0;
 				for (int a = 0; a < n_types; a++) {
@@ -2562,7 +2562,7 @@ void CMLModel::ReadRestartFile( const char *fname ) {
 				m_pSGPModel->m_Kuf_kernels[ i ].Resize( n_sparse, m_pSGPModel->m_n_labels );
 
 			//TODO implement fast envs_struc?
-			CPKMatrixD envs_struc_kernels =
+			CPKLAMatrixD envs_struc_kernels =
 				m_pSGPModel->m_kernels[ i ]->envs_struc( m_pSGPModel->m_sparse_descriptors[ i ],
 				                                         str->m_descriptors[ i ],
 				                                         m_pSGPModel->m_kernels[ i ]->m_kernel_hyperparameters );

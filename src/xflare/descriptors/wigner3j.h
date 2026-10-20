@@ -45,7 +45,7 @@
 // Wigner 3j coefficients generated for l = 0, 1, 2, 3 using
 // sympy.physics.wigner.wigner_3j
 
-CPKVectorD compute_coeffs( CPKInstance & inst, int lmax );
+CPKLAVectorD compute_coeffs( CPKInstance & inst, int lmax );
 
 
 

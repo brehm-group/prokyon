@@ -76,10 +76,10 @@ public:
 	void add_mix_environments( const CXF_Structure & structure, const std::vector<int> & n_added,
 		const std::vector<double> & uncert_threshold, const std::vector<int> & atoms, bool cur );
 
-	std::vector<CPKVectorD> compute_cluster_uncertainties( const CXF_Structure & structure );
+	std::vector<CPKLAVectorD> compute_cluster_uncertainties( const CXF_Structure & structure );
 
 	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const CXF_Structure & structure,
-		std::vector<CPKVectorD> & variances );
+		std::vector<CPKLAVectorD> & variances );
 
 	std::vector<std::vector<int> > sort_clusters_by_uncertainty( const CXF_Structure & structure );
 
@@ -141,7 +141,7 @@ public:
 
 	void compute_KnK( bool precomputed = false );
 
-	CPKMatrixD compute_dKnK( int i );
+	CPKLAMatrixD compute_dKnK( int i );
 
 	void compute_likelihood();
 
@@ -168,19 +168,19 @@ public:
 	/////////////////////////////
 
 
-	CPKMatrixD m_Kuu, m_Kuf;
-	CPKMatrixD m_KnK_e, m_KnK_f, m_KnK_s;
+	CPKLAMatrixD m_Kuu, m_Kuf;
+	CPKLAMatrixD m_KnK_e, m_KnK_f, m_KnK_s;
 
 	// Solution attributes.
-	CPKMatrixD m_Sigma, m_Kuu_inverse, m_R_inv, m_L_inv;
-	CPKVectorD m_alpha, m_R_inv_diag, m_L_diag;
+	CPKLAMatrixD m_Sigma, m_Kuu_inverse, m_R_inv, m_L_inv;
+	CPKLAVectorD m_alpha, m_R_inv_diag, m_L_diag;
 
 	// Label attributes.
-	CPKVectorD m_noise_vector, m_y, m_e_noise_one, m_f_noise_one, m_s_noise_one;
-	CPKVectorD m_inv_e_noise_one, m_inv_f_noise_one, m_inv_s_noise_one;
+	CPKLAVectorD m_noise_vector, m_y, m_e_noise_one, m_f_noise_one, m_s_noise_one;
+	CPKLAVectorD m_inv_e_noise_one, m_inv_f_noise_one, m_inv_s_noise_one;
 
 
-	CPKVectorD m_likelihood_gradient;
+	CPKLAVectorD m_likelihood_gradient;
 
 
 	/////////////////////////////
@@ -191,8 +191,8 @@ public:
 
 	// Kernel attributes.
 	std::vector<CXF_Kernel*> m_kernels;
-	std::vector<CPKMatrixD> m_Kuu_kernels, m_Kuf_kernels;
-	std::vector<CPKMatrixD> m_Kuf_e_noise_Kfu, m_Kuf_f_noise_Kfu, m_Kuf_s_noise_Kfu;
+	std::vector<CPKLAMatrixD> m_Kuu_kernels, m_Kuf_kernels;
+	std::vector<CPKLAMatrixD> m_Kuf_e_noise_Kfu, m_Kuf_f_noise_Kfu, m_Kuf_s_noise_Kfu;
 	int m_n_kernels;
 	std::vector<std::vector <int> > m_CUR_buffer; //[kernel][type] envs added to a kernel since its last prune
 	int m_CUR_buffer_threshold; // applied to each kernel individually

@@ -55,6 +55,13 @@
 
 
 
+#define PK_DATABASE_SOURCE_UNKNOWN    0
+#define PK_DATABASE_SOURCE_DEFAULT    1
+#define PK_DATABASE_SOURCE_INPUTFILE  2
+#define PK_DATABASE_SOURCE_HOST       3
+
+
+
 
 static inline const char* PKDatabaseTypeString( int id ) {
 	switch( id ) {
@@ -91,6 +98,12 @@ public:
 
 
 	~CPKDatabaseValue();
+
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKDatabaseValue( const CPKDatabaseValue & ) = delete;
+	CPKDatabaseValue & operator = ( const CPKDatabaseValue & ) = delete;
+
 
 	int GetType() const;
 
@@ -132,13 +145,18 @@ public:
 	friend class CPKDatabaseSection;
 
 
-	CPKDatabaseEntry( CPKDatabaseSection *parent ) : m_pSection( parent ), m_iSource( 0 ), m_iLine( -1 ),
-		m_bDuplicateAllowed( false ), m_bTouched( false ) {
+	CPKDatabaseEntry( CPKDatabaseSection *parent ) : m_pSection( parent ),m_iSource( PK_DATABASE_SOURCE_UNKNOWN ),
+		m_iLine( -1 ), m_bDuplicateAllowed( false ), m_bTouched( false ) {
 	}
 
 
 	~CPKDatabaseEntry() {
 	}
+
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKDatabaseEntry( const CPKDatabaseEntry & ) = delete;
+	CPKDatabaseEntry & operator = ( const CPKDatabaseEntry & ) = delete;
 
 
 	const char* GetKey() const;
@@ -191,13 +209,17 @@ public:
 	friend class CPKDatabase;
 
 
-	CPKDatabaseSection() : m_pParent( NULL ), m_iSource( 0 ), m_iLine( -1 ),
-		m_bDuplicateAllowed( false ), m_bTouched( false ) {
+	CPKDatabaseSection() : m_pParent( NULL ), m_iSource( PK_DATABASE_SOURCE_UNKNOWN ),
+		m_iLine( -1 ), m_bDuplicateAllowed( false ), m_bTouched( false ) {
 	}
 
 
 	~CPKDatabaseSection();
 
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKDatabaseSection( const CPKDatabaseSection & ) = delete;
+	CPKDatabaseSection & operator = ( const CPKDatabaseSection & ) = delete;
 
 
 	const char* GetName() const;
@@ -274,13 +296,13 @@ public:
 
 
 
-	CPKDatabaseSection* CreateSubsection( const char *name, int source=0 );
+	CPKDatabaseSection* CreateSubsection( const char *name, int source );
 
-	CPKDatabaseEntry* CreateEntry_Flag( const char *key, const char *value, int source=0 );
+	CPKDatabaseEntry* CreateEntry_Flag( const char *key, const char *value, int source );
 
-	CPKDatabaseEntry* CreateEntry_Integer( const char *key, PK_INT_TYPE value, int source=0 );
+	CPKDatabaseEntry* CreateEntry_Integer( const char *key, PK_INT_TYPE value, int source );
 
-	CPKDatabaseEntry* CreateEntry_Real( const char *key, double value, int source=0 );
+	CPKDatabaseEntry* CreateEntry_Real( const char *key, double value, int source );
 
 
 
@@ -320,7 +342,13 @@ public:
 
 	~CPKDatabase();
 
-	bool ReadFile( const char *s, int source = 0 );
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKDatabase( const CPKDatabase & ) = delete;
+	CPKDatabase & operator = ( const CPKDatabase & ) = delete;
+
+
+	bool ReadFile( const char *s, int source = PK_DATABASE_SOURCE_INPUTFILE );
 
 	void PrintTree( FILE *a = NULL ) const;
 

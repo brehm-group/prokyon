@@ -59,28 +59,28 @@ public:
 
 	CXF_SquaredExponential( CPKInstance & inst, double sigma, double ls );
 
-	CPKMatrixD envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
+	CPKLAMatrixD envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
 		const std::vector<double> & hyps ) override;
 
-	std::vector<CPKMatrixD> envs_envs_grad( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
+	std::vector<CPKLAMatrixD> envs_envs_grad( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
 		const std::vector<double> & hyps ) override;
 
-	CPKMatrixD envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
+	CPKLAMatrixD envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) override;
 
-	std::vector<CPKMatrixD> envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
+	std::vector<CPKLAMatrixD> envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) override;
 
-	CPKVectorD self_kernel_struc( const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) override;
+	CPKLAVectorD self_kernel_struc( const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) override;
 
-	CPKMatrixD struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
+	CPKLAMatrixD struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
 		const std::vector<double> & hyps ) override;
 
 	void set_hyperparameters( std::vector<double> hyps ) override;
 
-	CPKMatrixD compute_mapping_coefficients( const CXF_SparseGP &gp_model, int kernel_index ) override;
+	CPKLAMatrixD compute_mapping_coefficients( const CXF_SparseGP &gp_model, int kernel_index ) override;
 
-	CPKMatrixD compute_varmap_coefficients( const CXF_SparseGP &gp_model, int kernel_index ) override;
+	CPKLAMatrixD compute_varmap_coefficients( const CXF_SparseGP &gp_model, int kernel_index ) override;
 
 	void write_info( std::ofstream & coeff_file ) override;
 

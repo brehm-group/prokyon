@@ -64,34 +64,34 @@ public:
 
 	virtual ~CXF_Kernel() = default;
 
-	virtual CPKMatrixD envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
+	virtual CPKLAMatrixD envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
 		const std::vector<double> & hyps ) = 0;
 
-	virtual std::vector<CPKMatrixD> envs_envs_grad( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
+	virtual std::vector<CPKLAMatrixD> envs_envs_grad( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
 		const std::vector<double> & hyps ) = 0;
 
-	virtual CPKMatrixD envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
+	virtual CPKLAMatrixD envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) = 0;
 
-	virtual std::vector<CPKMatrixD> envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
+	virtual std::vector<CPKLAMatrixD> envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) = 0;
 
-	virtual CPKVectorD self_kernel_struc( const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) = 0;
+	virtual CPKLAVectorD self_kernel_struc( const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) = 0;
 
-	virtual CPKMatrixD struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
+	virtual CPKLAMatrixD struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
 		const std::vector<double> & hyps ) = 0;
 
-	virtual CPKMatrixD compute_mapping_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) = 0;
+	virtual CPKLAMatrixD compute_mapping_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) = 0;
 
-	virtual CPKMatrixD compute_varmap_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) = 0;
+	virtual CPKLAMatrixD compute_varmap_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) = 0;
 
 	virtual void write_info( std::ofstream & coeff_file ) = 0;
 
-	virtual std::vector<CPKMatrixD> Kuu_grad( const CXF_ClusterDescriptor & envs, const CPKMatrixD & Kuu,
+	virtual std::vector<CPKLAMatrixD> Kuu_grad( const CXF_ClusterDescriptor & envs, const CPKLAMatrixD & Kuu,
 		const std::vector<double> & hyps );
 
-	virtual std::vector<CPKMatrixD> Kuf_grad( const CXF_ClusterDescriptor & envs, const std::vector<const CXF_Structure*> & strucs,
-		int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & hyps );
+	virtual std::vector<CPKLAMatrixD> Kuf_grad( const CXF_ClusterDescriptor & envs, const std::vector<const CXF_Structure*> & strucs,
+		int kernel_index, const CPKLAMatrixD & Kuf, const std::vector<double> & hyps );
 
 	virtual void set_hyperparameters( std::vector<double> hyps ) = 0;
 

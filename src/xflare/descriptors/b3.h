@@ -71,7 +71,7 @@ public:
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
-		const CPKMatrixD & cutoffs
+		const CPKLAMatrixD & cutoffs
 	);
 
 
@@ -86,11 +86,11 @@ public:
 
 	#ifdef PK_XFLARE_LOWMEM
 
-		CPKMatrixD compute_force_dot(
-			const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		CPKLAMatrixD compute_force_dot(
+			const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 		) override;
 
-		CPKMatrixD compute_force_dervs(
+		CPKLAMatrixD compute_force_dervs(
 			const CXF_DescriptorValues & desc, const int species
 		) override;
 
@@ -116,9 +116,9 @@ public:
 	std::string m_radial_basis, m_cutoff_function;
 	std::vector<double> m_cutoff_hyps;
 	std::vector<int> m_descriptor_settings;
-	CPKVectorD m_wigner3j_coeffs;
+	CPKLAVectorD m_wigner3j_coeffs;
 
-	CPKMatrixD m_cutoffs;
+	CPKLAMatrixD m_cutoffs;
 };
 
 
@@ -127,15 +127,15 @@ public:
 void compute_B3(
 	CPKInstance & inst,
 	CPKLinAlg & la,
-	CPKMatrixD & B3_vals, CPKMatrixD & B3_force_dervs,
-	CPKVectorD & B3_norms, CPKVectorD & B3_force_dots,
-	const CPKMatrixC & single_bond_vals,
-	const CPKMatrixC & single_bond_force_dervs,
+	CPKLAMatrixD & B3_vals, CPKLAMatrixD & B3_force_dervs,
+	CPKLAVectorD & B3_norms, CPKLAVectorD & B3_force_dots,
+	const CPKLAMatrixC & single_bond_vals,
+	const CPKLAMatrixC & single_bond_force_dervs,
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
 	const std::vector<CXF_B3::lTriplet> & angular_basis,
-	int nos, int N, int lmax, const CPKVectorD & wigner3j_coeffs
+	int nos, int N, int lmax, const CPKLAVectorD & wigner3j_coeffs
 );
 
 
@@ -143,8 +143,8 @@ void compute_B3(
 
 void complex_single_bond_multiple_cutoffs(
 	CPKInstance & inst,
-	CPKMatrixC & single_bond_vals, CPKMatrixC & force_dervs,
-	CPKMatrixD & neighbor_coordinates,
+	CPKLAMatrixC & single_bond_vals, CPKLAMatrixC & force_dervs,
+	CPKLAMatrixD & neighbor_coordinates,
 	std::vector<int> & neighbor_count,
 	std::vector<int> & cumulative_neighbor_count,
 	std::vector<int> & neighbor_indices,
@@ -152,7 +152,7 @@ void complex_single_bond_multiple_cutoffs(
 	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
 	int nos, int N, int lmax, const std::vector<double> & radial_hyps,
 	const std::vector<double> & cutoff_hyps, const CXF_Structure & structure,
-	const CPKMatrixD & cutoffs
+	const CPKLAMatrixD & cutoffs
 );
 
 

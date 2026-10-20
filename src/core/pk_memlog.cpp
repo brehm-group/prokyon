@@ -192,17 +192,17 @@ void CPKMemLogEngine::MemLog_Test() {
 
 	Report();
 
-	std::vector<CPKMatrixD> matarr;
+	std::vector<CPKLAMatrixD> matarr;
 
 	Report();
 
 	for (int z=0;z<4;z++)
-		matarr.push_back( CPKMatrixD::Zero( m_IN, 23, 42 ) );
+		matarr.push_back( CPKLAMatrixD::Zero( m_IN, 23, 42 ) );
 
 	Report();
 
 	for (int z=0;z<4;z++)
-		matarr.push_back( CPKMatrixD::Zero( m_IN, 23, 42, (CPKMemLogID)PK_MEMLOG_MAT_OTHER ) );
+		matarr.push_back( CPKLAMatrixD::Zero( m_IN, 23, 42, (CPKMemLogID)PK_MEMLOG_MAT_OTHER ) );
 
 	Report();
 

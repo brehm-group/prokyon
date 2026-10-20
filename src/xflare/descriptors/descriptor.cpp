@@ -65,7 +65,7 @@ CXF_Descriptor::CXF_Descriptor( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.
 
 
 
-double max_cutoff( const CPKMatrixD & cutoffs ) {
+double max_cutoff( const CPKLAMatrixD & cutoffs ) {
 
 	double max = 0;
 
@@ -80,7 +80,7 @@ double max_cutoff( const CPKMatrixD & cutoffs ) {
 
 
 
-void validate_cutoff_matrix( const CPKMatrixD & cutoffs, int n_species, const char *desc_name ) {
+void validate_cutoff_matrix( const CPKLAMatrixD & cutoffs, int n_species, const char *desc_name ) {
 
 	if ((cutoffs.GetRows() != n_species) || (cutoffs.GetCols() != n_species)) {
 		pkprintf_err( "\nvalidate_cutoff_matrix(): Error: %s expects a %d x %d cutoff matrix, but a %d x %d one was given.\n\n",
@@ -166,13 +166,13 @@ void CXF_ClusterDescriptor::initialize_cluster( int n_types, int n_descriptors )
 	if (m_descriptors.size() > 0)
 		return;
 
-	this->m_n_types = n_types;
-	this->m_n_descriptors = n_descriptors;
+	m_n_types = n_types;
+	m_n_descriptors = n_descriptors;
 
 	for (int s = 0; s < n_types; s++) {
-		m_descriptors.push_back( CPKMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_CLDESC_descriptors ) );
-		m_descriptor_norms.push_back( CPKVectorD( m_IN ) );
-		m_cutoff_values.push_back( CPKVectorD( m_IN ) );
+		m_descriptors.push_back( CPKLAMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_CLDESC_descriptors ) );
+		m_descriptor_norms.push_back( CPKLAVectorD( m_IN ) );
+		m_cutoff_values.push_back( CPKLAVectorD( m_IN ) );
 		m_n_clusters_by_type.push_back( 0 );
 		m_cumulative_type_count.push_back( 0 );
 	}

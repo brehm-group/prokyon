@@ -68,11 +68,11 @@ public:
 
 	#ifdef PK_XFLARE_LOWMEM
 
-		CPKMatrixD compute_force_dot(
-			const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		CPKLAMatrixD compute_force_dot(
+			const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 		) override;
 
-		CPKMatrixD compute_force_dervs(
+		CPKLAMatrixD compute_force_dervs(
 			const CXF_DescriptorValues & desc, const int species
 		) override;
 

@@ -218,19 +218,19 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	if (m_pDBModelSection->GetSubsectionCountByName( "Kernel" ) == 0) {
 
-		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel" );
+		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateEntry_Flag( "Type",      "NDP" );
-		sec_kernel->CreateEntry_Real( "Power",      2.0  );
-		sec_kernel->CreateEntry_Real( "Sigma",      2.0  );
-		sec_kernel->CreateEntry_Real( "Thresh_Env", 0.2  );
+		sec_kernel->CreateEntry_Flag( "Type",       "NDP", PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateEntry_Real( "Power",      2.0,   PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateEntry_Real( "Sigma",      2.0,   PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateEntry_Real( "Thresh_Env", 0.2,   PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_desc = sec_kernel->CreateSubsection( "Descriptor" );
+		sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_desc->CreateEntry_Flag(    "Type",     "B2" );
-		sec_desc->CreateEntry_Real(    "Cutoff",    4.0 );
-		sec_desc->CreateEntry_Integer( "nbas_rad",  12  );
-		sec_desc->CreateEntry_Integer( "lmax",      3   );
+		sec_desc->CreateEntry_Flag(    "Type",      "B2",  PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateEntry_Real(    "Cutoff",    4.0,   PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateEntry_Integer( "nbas_rad",  12,    PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateEntry_Integer( "lmax",      3,     PK_DATABASE_SOURCE_DEFAULT );
 	}
 
 	return PK_SUCCESS;
@@ -461,7 +461,7 @@ int CPKModel_XFlare::InitializeModel() {
 			// A non-uniform cutoff mode resolves into a matrix here, where the
 			// species (and hence the expected number of values) are known.
 			const bool matrix_cutoffs = (m_oaCutoffModeList[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM);
-			CPKMatrixD desc_cutoffs( m_IN );
+			CPKLAMatrixD desc_cutoffs( m_IN );
 
 			if (!matrix_cutoffs && (m_oaCutoffModeList[ z ].second.size() != 1)) {
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Descriptor %d of " PK_PF_ST ": Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
@@ -536,7 +536,7 @@ int CPKModel_XFlare::InitializeModel() {
 			}
 			AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
 		} else if (cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) {
-			CPKMatrixD desc_cutoffs;
+			CPKLAMatrixD desc_cutoffs;
 			std::string err;
 			if (BuildCutoffMatrix( cutoff_mode, cutoff_list, desc_cutoffs, err ) != PK_SUCCESS) {
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: %s\n\n", err.c_str() );
@@ -598,7 +598,7 @@ int CPKModel_XFlare::InitializeModel() {
 				}
 
 				// Symmetric, unit diagonal; the identity when no coefficients were supplied.
-				CPKMatrixD icm_coeffs = CPKMatrixD::Identity( m_IN, n_types, n_types );
+				CPKLAMatrixD icm_coeffs = CPKLAMatrixD::Identity( m_IN, n_types, n_types );
 
 				int counter = 0;
 				for (int a = 0; a < n_types; a++) {
@@ -1572,7 +1572,7 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad ) {
 
 
 
-int CPKModel_XFlare::AddDescriptor_B1( const CPKMatrixD & cutoffs, int n_rad ) {
+int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1640,7 +1640,7 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1705,7 +1705,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1770,7 +1770,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max 
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1835,7 +1835,7 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 
 
 
-int CPKModel_XFlare::AddDescriptor_B3( const CPKMatrixD & cutoffs, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -2001,7 +2001,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Custom( double cutoff, int n_rad, int l_ma
 
 
 int CPKModel_XFlare::BuildCutoffMatrix(
-		int mode, const std::vector<double> & values, CPKMatrixD & cutoffs, std::string & err
+		int mode, const std::vector<double> & values, CPKLAMatrixD & cutoffs, std::string & err
 	) const {
 
 	char buf[ 256 ];
@@ -2051,12 +2051,12 @@ int CPKModel_XFlare::BuildCutoffMatrix(
 		}
 	}
 
-	cutoffs = CPKMatrixD::Zero( m_IN, n_types, n_types );
+	cutoffs = CPKLAMatrixD::Zero( m_IN, n_types, n_types );
 
 	switch( mode ) {
 
 		case XFLARE_CUTOFF_MODE_UNIFORM:
-			cutoffs = CPKMatrixD::Constant( m_IN, n_types, n_types, values[ 0 ] );
+			cutoffs = CPKLAMatrixD::Constant( m_IN, n_types, n_types, values[ 0 ] );
 			break;
 
 		// Row-major upper triangle including the diagonal:
@@ -2094,7 +2094,7 @@ int CPKModel_XFlare::BuildCutoffMatrix(
 
 
 
-void CPKModel_XFlare::PrintCutoffMatrix( const CPKMatrixD & cutoffs ) const {
+void CPKModel_XFlare::PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const {
 
 	const int n_types = GetSystem()->m_iNSpecies;
 
@@ -2499,7 +2499,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 				m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].Resize( n_sparse, m_pImpl->m_pSGPModel->m_n_labels );
 
 			//TODO implement fast envs_struc?
-			CPKMatrixD envs_struc_kernels =
+			CPKLAMatrixD envs_struc_kernels =
 				m_pImpl->m_pSGPModel->m_kernels[ i ]->envs_struc(
 					m_pImpl->m_pSGPModel->m_sparse_descriptors[ i ],
 					str->m_descriptors[ i ],

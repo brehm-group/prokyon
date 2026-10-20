@@ -80,7 +80,7 @@ CXF_B2_Norm::CXF_B2_Norm( CPKInstance & inst, const std::string & radial_basis,
 	const std::vector<double> & radial_hyps,
 	const std::vector<double> & cutoff_hyps,
 	const std::vector<int> & descriptor_settings,
-	const CPKMatrixD & cutoffs )
+	const CPKLAMatrixD & cutoffs )
 		: CXF_B2( inst, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs ) {
 
 	m_descriptor_name = "B2_Norm";
@@ -101,7 +101,7 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 	#endif
 
 	// Compute single bond values.
-	CPKMatrixD neighbor_coords( m_IN );
+	CPKLAMatrixD neighbor_coords( m_IN );
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	const int nos = m_descriptor_settings[ 0 ];
@@ -120,7 +120,7 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 
 	#else
 
-		CPKMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
+		CPKLAMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
 		single_bond_multiple_cutoffs(
 			m_IN,
 			single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
@@ -132,8 +132,8 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 	#endif
 
 	// Compute descriptor values.
-	CPKMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
-	CPKVectorD B2_norms( m_IN ), B2_force_dots( m_IN ), B2_unnorm_norms( m_IN );
+	CPKLAMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
+	CPKLAVectorD B2_norms( m_IN ), B2_force_dots( m_IN ), B2_unnorm_norms( m_IN );
 
 	#ifdef PK_XFLARE_LOWMEM
 
@@ -185,23 +185,23 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
-		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d,
+		desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
 			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 		#ifndef PK_XFLARE_LOWMEM
 			// Unset rather than Zero: the assignment loop below covers every row of this matrix
-			desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d,
+			desc.m_descriptor_force_dervs.push_back( CPKLAMatrixD::Unset( m_IN, n_neigh * 3, n_d,
 				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 		#endif
 
-		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3,
+		desc.m_neighbor_coordinates.push_back( CPKLAMatrixD::Zero( m_IN, n_neigh, 3,
 			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
-		desc.m_cutoff_values.push_back( CPKVectorD::Ones( m_IN, n_s ) );
-		desc.m_cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
-		desc.m_descriptor_norms.push_back( CPKVectorD::Zero( m_IN, n_s ) );
-		desc.m_unnormalized_norms.push_back( CPKVectorD::Zero( m_IN, n_s ) );
-		desc.m_descriptor_force_dots.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
+		desc.m_cutoff_values.push_back( CPKLAVectorD::Ones( m_IN, n_s ) );
+		desc.m_cutoff_dervs.push_back( CPKLAVectorD::Zero( m_IN, n_neigh * 3 ) );
+		desc.m_descriptor_norms.push_back( CPKLAVectorD::Zero( m_IN, n_s ) );
+		desc.m_unnormalized_norms.push_back( CPKLAVectorD::Zero( m_IN, n_s ) );
+		desc.m_descriptor_force_dots.push_back( CPKLAVectorD::Zero( m_IN, n_neigh * 3 ) );
 
 		desc.m_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
 		desc.m_cumulative_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
@@ -284,11 +284,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 void compute_b2_norm(
 	CPKInstance & inst,
-	CPKMatrixD & B2_vals, CPKMatrixD & B2_force_dervs,
-	CPKVectorD & B2_norms, CPKVectorD & B2_force_dots,
-	CPKVectorD & B2_unnorm_norms,
-	const CPKMatrixD & single_bond_vals,
-	const CPKMatrixD & single_bond_force_dervs,
+	CPKLAMatrixD & B2_vals, CPKLAMatrixD & B2_force_dervs,
+	CPKLAVectorD & B2_norms, CPKLAVectorD & B2_force_dots,
+	CPKLAVectorD & B2_unnorm_norms,
+	const CPKLAMatrixD & single_bond_vals,
+	const CPKLAMatrixD & single_bond_force_dervs,
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices, int nos, int N, int lmax ) {
@@ -314,8 +314,8 @@ void compute_b2_norm(
 	const double empty_thresh = 1.0e-8;
 
 	// Compute unnormalized B2 values.
-	CPKMatrixD B2_vals_1( inst );
-	CPKVectorD B2_norms_1( inst ), B2_force_dots_1( inst );
+	CPKLAMatrixD B2_vals_1( inst );
+	CPKLAVectorD B2_norms_1( inst ), B2_force_dots_1( inst );
 
 	// In the low-memory path the unnormalized derivatives are never read here: the
 	// normalized ones are rebuilt on demand in compute_force_dervs/compute_force_dot.
@@ -338,16 +338,16 @@ void compute_b2_norm(
 	);
 
 	// Normalize the descriptor values.
-	B2_vals = CPKMatrixD::Zero( inst, n_atoms, n_d );
-	B2_norms = CPKVectorD::Zero( inst, n_atoms );
+	B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
+	B2_norms = CPKLAVectorD::Zero( inst, n_atoms );
 
 	// The force dot products of a normalized descriptor are identically zero: ||B_hat|| is 1
 	// for every configuration, so differentiating gives 2 * B_hat . grad B_hat = 0. Leave the
 	// vector at its zero initialization instead of computing it, as the low-memory path does.
-	B2_force_dots = CPKVectorD::Zero( inst, n_neighbors * 3 );
+	B2_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
 
 	// Retain the norms used for the normalization.
-	B2_unnorm_norms = CPKVectorD::Zero( inst, n_atoms );
+	B2_unnorm_norms = CPKLAVectorD::Zero( inst, n_atoms );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
@@ -398,8 +398,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-CPKMatrixD CXF_B2_Norm::compute_force_dot(
-		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
+		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 	) {
 
 	PK_TIMER_START_2( XFLARE_B2_Norm_comp_force_dot );
@@ -415,7 +415,7 @@ CPKMatrixD CXF_B2_Norm::compute_force_dot(
 	#ifdef LOWMEM_MATRIX
 
 		#ifdef PK_OPT_RS
-			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
+			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
 			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
 			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 			const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
@@ -423,7 +423,7 @@ CPKMatrixD CXF_B2_Norm::compute_force_dot(
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
 			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 		#else
-			CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
+			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
 		#endif
 
 		if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))
@@ -540,7 +540,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			} // neighbor
 		} // cluster
 
-		const CPKMatrixD force_dot = LA_MatMatMul( env_descriptors, descriptor_force_dervs );
+		const CPKLAMatrixD force_dot = LA_MatMatMul( env_descriptors, descriptor_force_dervs );
 
 		PK_TIMER_STOP_2( XFLARE_B2_Norm_comp_force_dot );
 
@@ -566,10 +566,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
  * @param desc    The DescriptorValues object.
  * @param species The central atom species currently being evaluated.
  *
- * @return CPKMatrixD The force derivative matrix for the specified species as
+ * @return CPKLAMatrixD The force derivative matrix for the specified species as
  * (Forces [n_neighbors * 3] x Descriptors [n_d]).
  */
-CPKMatrixD CXF_B2_Norm::compute_force_dervs(
+CPKLAMatrixD CXF_B2_Norm::compute_force_dervs(
 		const CXF_DescriptorValues & desc, const int species
 	) {
 
@@ -586,7 +586,7 @@ CPKMatrixD CXF_B2_Norm::compute_force_dervs(
 	#ifdef LOWMEM_MATRIX
 
 	#ifdef PK_OPT_RS
-		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
+		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
 		const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
 		const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 		const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
@@ -594,7 +594,7 @@ CPKMatrixD CXF_B2_Norm::compute_force_dervs(
 		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
 		const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 	#else
-		CPKMatrixD descriptor_force_dervs = CPKMatrixD::Zero( m_IN, n_neighbors*3, n_d );
+		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_neighbors*3, n_d );
 	#endif
 
 	if (static_cast<size_t>(n_d) * n_neighbors * 3 > static_cast<size_t>(g_iLowMemMaxLocal))

@@ -50,13 +50,13 @@ class CXF_DescriptorValues;
 
 
 // Largest entry of a cutoff matrix. Returns 0 for an empty matrix.
-double max_cutoff( const CPKMatrixD & cutoffs );
+double max_cutoff( const CPKLAMatrixD & cutoffs );
 
 
 
 // Abort unless "cutoffs" is a valid per-type-pair cutoff matrix for n_species
 // species: square, of the expected size, and with every entry finite and > 0.
-void validate_cutoff_matrix( const CPKMatrixD & cutoffs, int n_species, const char *desc_name );
+void validate_cutoff_matrix( const CPKLAMatrixD & cutoffs, int n_species, const char *desc_name );
 
 
 
@@ -80,11 +80,11 @@ public:
 
 	#ifdef PK_XFLARE_LOWMEM
 
-		virtual CPKMatrixD compute_force_dot(
-			const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		virtual CPKLAMatrixD compute_force_dot(
+			const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 		) = 0;
 
-		virtual CPKMatrixD compute_force_dervs(
+		virtual CPKLAMatrixD compute_force_dervs(
 			const CXF_DescriptorValues & desc, const int species
 		) = 0;
 
@@ -125,28 +125,28 @@ public:
 	int m_n_neighbor_total;
 	double m_volume;
 
-	std::vector<CPKMatrixD> m_descriptors, m_neighbor_coordinates;
+	std::vector<CPKLAMatrixD> m_descriptors, m_neighbor_coordinates;
 
-	std::vector<CPKVectorD> m_descriptor_norms, m_descriptor_force_dots, m_cutoff_values, m_cutoff_dervs;
+	std::vector<CPKLAVectorD> m_descriptor_norms, m_descriptor_force_dots, m_cutoff_values, m_cutoff_dervs;
 
 	// For normalizing descriptors (B2_Norm), the divisor ||B|| used to normalize each stored descriptor.
 	// This exists so that the on-demand force derivatives (compute_force_dervs / compute_force_dot)
 	// reuse the norm made once in compute_struc, instead of recomputing it.
-	std::vector<CPKVectorD> m_unnormalized_norms;
+	std::vector<CPKLAVectorD> m_unnormalized_norms;
 
 
 	#ifdef PK_XFLARE_LOWMEM
 
-		CPKMatrixD m_single_bond_vals;
-		CPKMatrixD m_single_bond_force_dervs;
-		CPKMatrixC m_complex_single_bond_vals;
-		CPKMatrixC m_complex_single_bond_force_dervs;
+		CPKLAMatrixD m_single_bond_vals;
+		CPKLAMatrixD m_single_bond_force_dervs;
+		CPKLAMatrixC m_complex_single_bond_vals;
+		CPKLAMatrixC m_complex_single_bond_force_dervs;
 		std::vector<int> m_descriptor_settings;
 
 	#endif
 
 
-	std::vector<CPKMatrixD> m_descriptor_force_dervs;
+	std::vector<CPKLAMatrixD> m_descriptor_force_dervs;
 
 	// neighbor_counts: a vector on integers for each chemical species
 	std::vector<std::vector<int> > m_neighbor_counts, m_cumulative_neighbor_counts, m_atom_indices, m_neighbor_indices;
@@ -187,8 +187,8 @@ public:
 
 	CPKInstance & m_IN;
 
-	std::vector<CPKMatrixD> m_descriptors;
-	std::vector<CPKVectorD> m_descriptor_norms, m_cutoff_values;
+	std::vector<CPKLAMatrixD> m_descriptors;
+	std::vector<CPKLAVectorD> m_descriptor_norms, m_cutoff_values;
 	std::vector<int> m_n_clusters_by_type, m_cumulative_type_count;
 	int m_n_descriptors, m_n_types;
 	int m_n_clusters;

@@ -76,19 +76,19 @@ CXF_B2_Simple::CXF_B2_Simple(
 
 	m_descriptor_name = "B2_Simple";
 
-	this->m_radial_basis = radial_basis;
-	this->m_cutoff_function = cutoff_function;
-	this->m_radial_hyps = radial_hyps;
-	this->m_cutoff_hyps = cutoff_hyps;
-	this->m_descriptor_settings = descriptor_settings;
+	m_radial_basis = radial_basis;
+	m_cutoff_function = cutoff_function;
+	m_radial_hyps = radial_hyps;
+	m_cutoff_hyps = cutoff_hyps;
+	m_descriptor_settings = descriptor_settings;
 
-	set_radial_basis( radial_basis, this->m_radial_pointer );
-	set_cutoff( cutoff_function, this->m_cutoff_pointer );
+	set_radial_basis( radial_basis, m_radial_pointer );
+	set_cutoff( cutoff_function, m_cutoff_pointer );
 
 	// Create cutoff matrix.
 	const int n_species = descriptor_settings[ 0 ];
 	const double cutoff_val = radial_hyps[ 1 ];
-	m_cutoffs = CPKMatrixD::Constant( m_IN, n_species, n_species, cutoff_val );
+	m_cutoffs = CPKLAMatrixD::Constant( m_IN, n_species, n_species, cutoff_val );
 }
 
 
@@ -101,23 +101,23 @@ CXF_B2_Simple::CXF_B2_Simple(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
-		const CPKMatrixD & cutoffs
+		const CPKLAMatrixD & cutoffs
 	) : CXF_Descriptor( inst ), m_cutoffs( inst ) {
 
 	m_descriptor_name = "B2_Simple";
 
-	this->m_radial_basis = radial_basis;
-	this->m_cutoff_function = cutoff_function;
-	this->m_radial_hyps = radial_hyps;
-	this->m_cutoff_hyps = cutoff_hyps;
-	this->m_descriptor_settings = descriptor_settings;
+	m_radial_basis = radial_basis;
+	m_cutoff_function = cutoff_function;
+	m_radial_hyps = radial_hyps;
+	m_cutoff_hyps = cutoff_hyps;
+	m_descriptor_settings = descriptor_settings;
 
-	set_radial_basis( radial_basis, this->m_radial_pointer );
-	set_cutoff( cutoff_function, this->m_cutoff_pointer );
+	set_radial_basis( radial_basis, m_radial_pointer );
+	set_cutoff( cutoff_function, m_cutoff_pointer );
 
 	// Assign cutoff matrix.
 	validate_cutoff_matrix( cutoffs, descriptor_settings[ 0 ], m_descriptor_name.c_str() );
-	this->m_cutoffs = cutoffs;
+	m_cutoffs = cutoffs;
 }
 
 
@@ -165,14 +165,14 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 	CXF_DescriptorValues desc = CXF_DescriptorValues( m_IN, this );
 
 	// Compute single bond values.
-	CPKMatrixD neighbor_coords( m_IN );
+	CPKLAMatrixD neighbor_coords( m_IN );
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	const int nos  = m_descriptor_settings[ 0 ];
 	const int N    = m_descriptor_settings[ 1 ];
 	const int lmax = m_descriptor_settings[ 2 ];
 
-	CPKMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
+	CPKLAMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
 
 	single_bond_multiple_cutoffs(
 		m_IN,
@@ -183,8 +183,8 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 	);
 
 	// Compute descriptor values.
-	CPKMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
-	CPKVectorD B2_norms( m_IN ), B2_force_dots( m_IN );
+	CPKLAMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
+	CPKLAVectorD B2_norms( m_IN ), B2_force_dots( m_IN );
 
 	compute_b2_simple(
 		m_IN,
@@ -223,20 +223,20 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
-		desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, n_d,
+		desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
 			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Unset( m_IN, n_neigh * 3, n_d,
+		desc.m_descriptor_force_dervs.push_back( CPKLAMatrixD::Unset( m_IN, n_neigh * 3, n_d,
 			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 
-		desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_neigh, 3,
+		desc.m_neighbor_coordinates.push_back( CPKLAMatrixD::Zero( m_IN, n_neigh, 3,
 			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
 
-		desc.m_cutoff_values.push_back( CPKVectorD::Ones( m_IN, n_s ) );
-		desc.m_cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
-		desc.m_descriptor_norms.push_back( CPKVectorD::Zero( m_IN, n_s ) );
-		desc.m_descriptor_force_dots.push_back( CPKVectorD::Zero( m_IN, n_neigh * 3 ) );
+		desc.m_cutoff_values.push_back( CPKLAVectorD::Ones( m_IN, n_s ) );
+		desc.m_cutoff_dervs.push_back( CPKLAVectorD::Zero( m_IN, n_neigh * 3 ) );
+		desc.m_descriptor_norms.push_back( CPKLAVectorD::Zero( m_IN, n_s ) );
+		desc.m_descriptor_force_dots.push_back( CPKLAVectorD::Zero( m_IN, n_neigh * 3 ) );
 
 		desc.m_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
 		desc.m_cumulative_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
@@ -298,11 +298,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 void compute_b2_simple(
 		CPKInstance & inst,
-		CPKMatrixD & B2_vals,
-		CPKMatrixD & B2_force_dervs,
-		CPKVectorD & B2_norms, CPKVectorD & B2_force_dots,
-		const CPKMatrixD & single_bond_vals,
-		const CPKMatrixD & single_bond_force_dervs,
+		CPKLAMatrixD & B2_vals,
+		CPKLAMatrixD & B2_force_dervs,
+		CPKLAVectorD & B2_norms, CPKLAVectorD & B2_force_dots,
+		const CPKLAMatrixD & single_bond_vals,
+		const CPKLAMatrixD & single_bond_force_dervs,
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
@@ -325,13 +325,13 @@ void compute_b2_simple(
 
 	// Initialize arrays.
 	#ifdef PK_OPT_RS
-		B2_vals = CPKMatrixD::Unset( inst, n_atoms, n_d );
+		B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
 	#else
-		B2_vals = CPKMatrixD::Zero( inst, n_atoms, n_d );
+		B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
 	#endif
-	B2_norms = CPKVectorD::Zero( inst, n_atoms );
-	B2_force_dots  = CPKVectorD::Zero( inst, n_neighbors * 3 );
-	B2_force_dervs = CPKMatrixD::Zero( inst, n_neighbors * 3, n_d );
+	B2_norms = CPKLAVectorD::Zero( inst, n_atoms );
+	B2_force_dots  = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
+	B2_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );
 
 
 	#ifdef PK_OPT_RS
@@ -422,13 +422,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-CPKMatrixD CXF_B2_Simple::compute_force_dot(
-		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+CPKLAMatrixD CXF_B2_Simple::compute_force_dot(
+		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 	) {
 
 	PK_TIMER_START_2( XFLARE_B2_Simple_comp_force_dot );
 
-	const CPKMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[species] );
+	const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[species] );
 
 	PK_TIMER_STOP_2( XFLARE_B2_Simple_comp_force_dot );
 
@@ -438,13 +438,13 @@ CPKMatrixD CXF_B2_Simple::compute_force_dot(
 
 
 
-CPKMatrixD CXF_B2_Simple::compute_force_dervs(
+CPKLAMatrixD CXF_B2_Simple::compute_force_dervs(
 		const CXF_DescriptorValues & desc, const int species
 	) {
 
 	PK_TIMER_START_2( XFLARE_B2_Simple_comp_force_dervs );
 
-	const CPKMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[species];
+	const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[species];
 
 	PK_TIMER_STOP_2( XFLARE_B2_Simple_comp_force_dervs );
 

@@ -944,7 +944,7 @@ void get_Y(
 
 void get_complex_Y(
 		CPKInstance & inst,
-		CPKVectorC & Y, CPKVectorC & Yx, CPKVectorC & Yy, CPKVectorC & Yz,
+		CPKLAVectorC & Y, CPKLAVectorC & Yx, CPKLAVectorC & Yy, CPKLAVectorC & Yz,
 		const double x, const double y, const double z, const int l
 	) {
 
@@ -972,10 +972,10 @@ void get_complex_Y(
 	const std::complex<double> xmiy3 = xmiy2 * xmiy;
 	const std::complex<double> xpiy3 = xpiy2 * xpiy;
 
-	Y  = CPKVectorC::Zero( inst, (l + 1) * (l + 1) );
-	Yx = CPKVectorC::Zero( inst, (l + 1) * (l + 1) );
-	Yy = CPKVectorC::Zero( inst, (l + 1) * (l + 1) );
-	Yz = CPKVectorC::Zero( inst, (l + 1) * (l + 1) );
+	Y  = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
+	Yx = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
+	Yy = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
+	Yz = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
 
 	Y(  counter ) = 1.0 / (2.0 * sqrt(Pi));
 	Yx( counter ) = 0;

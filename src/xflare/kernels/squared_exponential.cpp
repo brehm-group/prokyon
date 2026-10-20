@@ -61,8 +61,8 @@ CXF_SquaredExponential::CXF_SquaredExponential( CPKInstance & inst ) : CXF_Kerne
 CXF_SquaredExponential::CXF_SquaredExponential( CPKInstance & inst, double sigma, double ls )
 	: CXF_Kernel( inst ) {
 
-	this->m_sigma = sigma;
-	this->m_ls = ls;
+	m_sigma = sigma;
+	m_ls = ls;
 	m_kernel_name = "SquaredExponential";
 
 	// Set kernel hyperparameters.
@@ -75,7 +75,7 @@ CXF_SquaredExponential::CXF_SquaredExponential( CPKInstance & inst, double sigma
 
 
 
-CPKMatrixD CXF_SquaredExponential::envs_envs( const CXF_ClusterDescriptor & envs1,
+CPKLAMatrixD CXF_SquaredExponential::envs_envs( const CXF_ClusterDescriptor & envs1,
 	const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( XFLARE_KERNEL_SE_envs_envs );
@@ -99,7 +99,7 @@ CPKMatrixD CXF_SquaredExponential::envs_envs( const CXF_ClusterDescriptor & envs
 		PKABORT;
 	}
 
-	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
+	CPKLAMatrixD kern_mat = CPKLAMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
 	const int n_types = n_types_1;
 
 	const double empty_thresh = 1.0e-8;
@@ -111,8 +111,8 @@ CPKMatrixD CXF_SquaredExponential::envs_envs( const CXF_ClusterDescriptor & envs
 			continue;
 
 		// Compute dot products.
-		//CPKMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
-		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s ], envs2.m_descriptors[ s ] );
+		//CPKLAMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
+		CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s ], envs2.m_descriptors[ s ] );
 
 		// Compute kernels.
 		int n_sparse_1 = envs1.m_n_clusters_by_type[ s ];
@@ -160,7 +160,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-std::vector<CPKMatrixD> CXF_SquaredExponential::envs_envs_grad( const CXF_ClusterDescriptor & envs1,
+std::vector<CPKLAMatrixD> CXF_SquaredExponential::envs_envs_grad( const CXF_ClusterDescriptor & envs1,
 	const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	// Set hyperparameters.
@@ -185,10 +185,10 @@ std::vector<CPKMatrixD> CXF_SquaredExponential::envs_envs_grad( const CXF_Cluste
 		PKABORT;
 	}
 
-	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
+	CPKLAMatrixD kern_mat = CPKLAMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
 	const int n_types = n_types_1;
-	CPKMatrixD sig_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
-	CPKMatrixD ls_mat = CPKMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
+	CPKLAMatrixD sig_mat = CPKLAMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
+	CPKLAMatrixD ls_mat = CPKLAMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
 
 	const double empty_thresh = 1.0e-8;
 
@@ -199,8 +199,8 @@ std::vector<CPKMatrixD> CXF_SquaredExponential::envs_envs_grad( const CXF_Cluste
 			continue;
 
 		// Compute dot products.
-		//CPKMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
-		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s ], envs2.m_descriptors[ s ] );
+		//CPKLAMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
+		CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s ], envs2.m_descriptors[ s ] );
 
 		// Compute kernels.
 		const int n_sparse_1 = envs1.m_n_clusters_by_type[ s ];
@@ -245,7 +245,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 	}
 
-	std::vector<CPKMatrixD> kernel_gradients;
+	std::vector<CPKLAMatrixD> kernel_gradients;
 	kernel_gradients.push_back( kern_mat );
 	kernel_gradients.push_back( sig_mat );
 	kernel_gradients.push_back( ls_mat );
@@ -256,7 +256,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-CPKMatrixD CXF_SquaredExponential::envs_struc( const CXF_ClusterDescriptor & envs,
+CPKLAMatrixD CXF_SquaredExponential::envs_struc( const CXF_ClusterDescriptor & envs,
 	const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( XFLARE_KERNEL_SE_envs_struc );
@@ -280,7 +280,7 @@ CPKMatrixD CXF_SquaredExponential::envs_struc( const CXF_ClusterDescriptor & env
 		PKABORT;
 	}
 
-	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
+	CPKLAMatrixD kern_mat = CPKLAMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 
 	const int n_types = envs.m_n_types;
 
@@ -296,17 +296,17 @@ CPKMatrixD CXF_SquaredExponential::envs_struc( const CXF_ClusterDescriptor & env
 			continue;
 
 		// Compute dot products.
-		//CPKMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
-		//CPKMatrixD force_dot = envs.descriptors[s] * struc.descriptor_force_dervs[s].transpose();
-		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs.m_descriptors[s], struc.m_descriptors[s] );
+		//CPKLAMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
+		//CPKLAMatrixD force_dot = envs.descriptors[s] * struc.descriptor_force_dervs[s].transpose();
+		CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs.m_descriptors[s], struc.m_descriptors[s] );
 
 		#ifdef PK_XFLARE_LOWMEM
-			CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.m_descriptors[s], struc, s );
+			CPKLAMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.m_descriptors[s], struc, s );
 		#else
-			CPKMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[s], struc.m_descriptor_force_dervs[s] );
+			CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[s], struc.m_descriptor_force_dervs[s] );
 		#endif
 
-		const CPKVectorD & struc_force_dot = struc.m_descriptor_force_dots[s];
+		const CPKLAVectorD & struc_force_dot = struc.m_descriptor_force_dots[s];
 
 		// Compute kernels, parallelizing over environments.
 		int n_sparse = envs.m_n_clusters_by_type[s];
@@ -396,7 +396,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-std::vector<CPKMatrixD> CXF_SquaredExponential::envs_struc_grad( const CXF_ClusterDescriptor & envs,
+std::vector<CPKLAMatrixD> CXF_SquaredExponential::envs_struc_grad( const CXF_ClusterDescriptor & envs,
 	const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) {
 
 	// Define hyperparameters.
@@ -421,9 +421,9 @@ std::vector<CPKMatrixD> CXF_SquaredExponential::envs_struc_grad( const CXF_Clust
 		PKABORT;
 	}
 
-	CPKMatrixD kern_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
-	CPKMatrixD sig_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
-	CPKMatrixD ls_mat = CPKMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
+	CPKLAMatrixD kern_mat = CPKLAMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
+	CPKLAMatrixD sig_mat = CPKLAMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
+	CPKLAMatrixD ls_mat = CPKLAMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 
 	const int n_types = envs.m_n_types;
 
@@ -439,17 +439,17 @@ std::vector<CPKMatrixD> CXF_SquaredExponential::envs_struc_grad( const CXF_Clust
 			continue;
 
 		// Compute dot products.
-		//CPKMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
-		//CPKMatrixD force_dot = envs.descriptors[s] * struc.descriptor_force_dervs[s].transpose();
-		CPKMatrixD dot_vals = LA_MatMatMul_NT( envs.m_descriptors[s], struc.m_descriptors[s] );
+		//CPKLAMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
+		//CPKLAMatrixD force_dot = envs.descriptors[s] * struc.descriptor_force_dervs[s].transpose();
+		CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs.m_descriptors[s], struc.m_descriptors[s] );
 
 		#ifdef PK_XFLARE_LOWMEM
-			CPKMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.m_descriptors[s], struc, s );
+			CPKLAMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.m_descriptors[s], struc, s );
 		#else
-			CPKMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[s], struc.m_descriptor_force_dervs[s] );
+			CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[s], struc.m_descriptor_force_dervs[s] );
 		#endif
 
-		const CPKVectorD & struc_force_dot = struc.m_descriptor_force_dots[s];
+		const CPKLAVectorD & struc_force_dot = struc.m_descriptor_force_dots[s];
 
 		// Compute kernels, parallelizing over environments.
 		int n_sparse = envs.m_n_clusters_by_type[s];
@@ -542,7 +542,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 	}
 
-	std::vector<CPKMatrixD> kernel_gradients;
+	std::vector<CPKLAMatrixD> kernel_gradients;
 	kernel_gradients.push_back(kern_mat);
 	kernel_gradients.push_back(sig_mat);
 	kernel_gradients.push_back(ls_mat);
@@ -553,7 +553,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-CPKMatrixD CXF_SquaredExponential::struc_struc( const CXF_DescriptorValues & struc1,
+CPKLAMatrixD CXF_SquaredExponential::struc_struc( const CXF_DescriptorValues & struc1,
 	const CXF_DescriptorValues & struc2, const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( XFLARE_KERNEL_SE_struc_struc );
@@ -563,7 +563,7 @@ CPKMatrixD CXF_SquaredExponential::struc_struc( const CXF_DescriptorValues & str
 
 	const int n_elements_1 = 1 + 3 * struc1.m_n_atoms + 6;
 	const int n_elements_2 = 1 + 3 * struc2.m_n_atoms + 6;
-	CPKMatrixD kernel_matrix = CPKMatrixD::Zero( m_IN, n_elements_1, n_elements_2 );
+	CPKLAMatrixD kernel_matrix = CPKLAMatrixD::Zero( m_IN, n_elements_1, n_elements_2 );
 
 	// Check types.
 	const int n_types_1 = struc1.m_n_types;
@@ -596,36 +596,36 @@ CPKMatrixD CXF_SquaredExponential::struc_struc( const CXF_DescriptorValues & str
 			continue;
 
 		// Compute dot products.
-		//CPKMatrixD dot_vals = struc1.descriptors[s] * struc2.descriptors[s].transpose();
-		//CPKMatrixD force_dot_1 = struc1.descriptor_force_dervs[s] * struc2.descriptors[s].transpose();
-		//CPKMatrixD force_dot_2 = struc2.descriptor_force_dervs[s] * struc1.descriptors[s].transpose();
-		//CPKMatrixD force_force = struc1.descriptor_force_dervs[s] * struc2.descriptor_force_dervs[s].transpose();
-		CPKMatrixD dot_vals = LA_MatMatMul_NT( struc1.m_descriptors[s], struc2.m_descriptors[s] );
-		// CPKMatrixD force_dot_1 = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s], struc2.descriptors[s] );
-		// CPKMatrixD force_dot_2 = PK_MatMatMul_NT( struc2.descriptor_force_dervs[s], struc1.descriptors[s] );
-		// CPKMatrixD force_force = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s], struc2.descriptor_force_dervs[s] );
+		//CPKLAMatrixD dot_vals = struc1.descriptors[s] * struc2.descriptors[s].transpose();
+		//CPKLAMatrixD force_dot_1 = struc1.descriptor_force_dervs[s] * struc2.descriptors[s].transpose();
+		//CPKLAMatrixD force_dot_2 = struc2.descriptor_force_dervs[s] * struc1.descriptors[s].transpose();
+		//CPKLAMatrixD force_force = struc1.descriptor_force_dervs[s] * struc2.descriptor_force_dervs[s].transpose();
+		CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc1.m_descriptors[s], struc2.m_descriptors[s] );
+		// CPKLAMatrixD force_dot_1 = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s], struc2.descriptors[s] );
+		// CPKLAMatrixD force_dot_2 = PK_MatMatMul_NT( struc2.descriptor_force_dervs[s], struc1.descriptors[s] );
+		// CPKLAMatrixD force_force = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s], struc2.descriptor_force_dervs[s] );
 
 		#ifdef PK_XFLARE_LOWMEM
-			CPKMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs( struc1, s );
-			CPKMatrixD force_dervs_2 = struc2.m_pDescriptor->compute_force_dervs( struc2, s );
+			CPKLAMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs( struc1, s );
+			CPKLAMatrixD force_dervs_2 = struc2.m_pDescriptor->compute_force_dervs( struc2, s );
 		#else
-			const CPKMatrixD & force_dervs_1 = struc1.m_descriptor_force_dervs[s];
-			const CPKMatrixD & force_dervs_2 = struc2.m_descriptor_force_dervs[s];
+			const CPKLAMatrixD & force_dervs_1 = struc1.m_descriptor_force_dervs[s];
+			const CPKLAMatrixD & force_dervs_2 = struc2.m_descriptor_force_dervs[s];
 		#endif
 
-		CPKMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.m_descriptors[s] );
-		CPKMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.m_descriptors[s] );
-		CPKMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );
+		CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.m_descriptors[s] );
+		CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.m_descriptors[s] );
+		CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );
 
-		const CPKVectorD & struc_force_dot_1 = struc1.m_descriptor_force_dots[s];
-		const CPKVectorD & struc_force_dot_2 = struc2.m_descriptor_force_dots[s];
+		const CPKLAVectorD & struc_force_dot_1 = struc1.m_descriptor_force_dots[s];
+		const CPKLAVectorD & struc_force_dot_2 = struc2.m_descriptor_force_dots[s];
 
 		// Compute kernels.
 		int n_struc1 = struc1.m_n_clusters_by_type[s];
 		int n_struc2 = struc2.m_n_clusters_by_type[s];
 
 		// Thread-safe accumulator matrix.
-		std::vector<CPKMatrixD> par_mat( n_struc1, CPKMatrixD::Zero( m_IN, n_elements_1, n_elements_2 ) );
+		std::vector<CPKLAMatrixD> par_mat( n_struc1, CPKLAMatrixD::Zero( m_IN, n_elements_1, n_elements_2 ) );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_struc1; i++) {
@@ -861,22 +861,22 @@ static inline double force_force_entry( const double *fdT, size_t n_desc, int a,
 
 
 
-CPKVectorD CXF_SquaredExponential::self_kernel_struc( const CXF_DescriptorValues & struc,
+CPKLAVectorD CXF_SquaredExponential::self_kernel_struc( const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) {
 
 	PK_TIMER_START_2( XFLARE_KERNEL_SE_self_k_struc );
 
 	// Superseded by the faster route below that ignores off-diagonal kernel values
 	//int n_elements = 1 + 3 * struc.n_atoms + 6;
-	// CPKMatrixD kernel_matrix = struc_struc( struc, struc, hyps );
-	//CPKVectorD kernel_vector = kernel_matrix.diagonal();
-	// CPKVectorD kernel_vector = kernel_matrix.GetDiagonalVector();
+	// CPKLAMatrixD kernel_matrix = struc_struc( struc, struc, hyps );
+	//CPKLAVectorD kernel_vector = kernel_matrix.diagonal();
+	// CPKLAVectorD kernel_vector = kernel_matrix.GetDiagonalVector();
 
 	double sig2 = hyps[0] * hyps[0];
 	double ls2  = hyps[1] * hyps[1];
 
 	int n_elements = 1 + 3 * struc.m_n_atoms + 6;
-	CPKVectorD kernel_vector = CPKVectorD::Zero( m_IN, n_elements );
+	CPKLAVectorD kernel_vector = CPKLAVectorD::Zero( m_IN, n_elements );
 
 	#ifdef PK_XFLARE_STRESS
 		double vol_inv = 1.0 / struc.m_volume;
@@ -893,32 +893,32 @@ CPKVectorD CXF_SquaredExponential::self_kernel_struc( const CXF_DescriptorValues
 			continue;
 
 		// Compute dot products.
-		CPKMatrixD dot_vals = LA_MatMatMul_NT( struc.m_descriptors[ s ], struc.m_descriptors[ s ] );
+		CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc.m_descriptors[ s ], struc.m_descriptors[ s ] );
 
 		#ifdef PK_XFLARE_LOWMEM
-			CPKMatrixD force_dervs = struc.m_pDescriptor->compute_force_dervs( struc, s );
+			CPKLAMatrixD force_dervs = struc.m_pDescriptor->compute_force_dervs( struc, s );
 		#else
-			const CPKMatrixD & force_dervs = struc.m_descriptor_force_dervs[ s ];
+			const CPKLAMatrixD & force_dervs = struc.m_descriptor_force_dervs[ s ];
 		#endif
 
-		CPKMatrixD force_dot = LA_MatMatMul_NT( force_dervs, struc.m_descriptors[ s ] );
+		CPKLAMatrixD force_dot = LA_MatMatMul_NT( force_dervs, struc.m_descriptors[ s ] );
 
 		#ifdef PK_XFLARE_STRESS
-			CPKMatrixD force_force = LA_MatMatMul_NT( force_dervs, force_dervs );
+			CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs, force_dervs );
 		#else
 			// Only the (k,l) pairs kept by the test in the inner loop are ever read, a fraction
 			// of the (3 * n_neigh_total)^2 entries, so the full product is never formed.
-			const CPKMatrixD force_dervs_T = force_dervs.Transpose();
+			const CPKLAMatrixD force_dervs_T = force_dervs.Transpose();
 			const double * const fdT = force_dervs_T.GetRawPointer_CM_Const();
 			const size_t n_desc = (size_t)force_dervs_T.GetRows();
 		#endif
 
-		const CPKVectorD & struc_force_dot = struc.m_descriptor_force_dots[ s ];
+		const CPKLAVectorD & struc_force_dot = struc.m_descriptor_force_dots[ s ];
 
 		int n_struc = struc.m_n_clusters_by_type[ s ];
 
 		// Thread-safe accumulator matrix
-		CPKMatrixD par_mat = CPKMatrixD::Zero( m_IN, n_struc, n_elements );
+		CPKLAMatrixD par_mat = CPKLAMatrixD::Zero( m_IN, n_struc, n_elements );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_struc; i++) {
@@ -1056,7 +1056,7 @@ void CXF_SquaredExponential::set_hyperparameters( std::vector<double> hyps ) {
 
 
 
-CPKMatrixD CXF_SquaredExponential::compute_mapping_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) {
+CPKLAMatrixD CXF_SquaredExponential::compute_mapping_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) {
 
 	UNUSED(gp_model); UNUSED(kernel_index);
 
@@ -1067,7 +1067,7 @@ CPKMatrixD CXF_SquaredExponential::compute_mapping_coefficients( const CXF_Spars
 
 
 
-CPKMatrixD CXF_SquaredExponential::compute_varmap_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) {
+CPKLAMatrixD CXF_SquaredExponential::compute_varmap_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) {
 
 	UNUSED(gp_model); UNUSED(kernel_index);
 

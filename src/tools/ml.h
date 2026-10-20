@@ -227,28 +227,28 @@ public:
 	// Turn the values given on the command line into a cutoff matrix, according to the requested mode.
 	// Returns false and error instead of aborting, so the caller can report the offending descriptor.
 	// Must not be called before the trajectory has been read, since it needs the species count.
-	bool BuildCutoffMatrix( int mode, const std::vector<double> & values, CPKMatrixD & cutoffs, std::string & err ) const;
+	bool BuildCutoffMatrix( int mode, const std::vector<double> & values, CPKLAMatrixD & cutoffs, std::string & err ) const;
 
 	// Print a cutoff matrix labelled with the element names.
-	void PrintCutoffMatrix( const CPKMatrixD & cutoffs ) const;
+	void PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const;
 
 
 	// The matrix-taking overloads use the descriptors' per-type-pair cutoff
 	// constructors; the scalar ones keep using the single-cutoff constructors.
 	void AddDescriptor_B1( double cutoff, int n_rad );
-	void AddDescriptor_B1( const CPKMatrixD & cutoffs, int n_rad );
+	void AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad );
 
 	void AddDescriptor_B2( double cutoff, int n_rad, int l_max );
-	void AddDescriptor_B2( const CPKMatrixD & cutoffs, int n_rad, int l_max );
+	void AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, int l_max );
 
 	void AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max );
-	void AddDescriptor_B2_Simple( const CPKMatrixD & cutoffs, int n_rad, int l_max );
+	void AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int n_rad, int l_max );
 
 	void AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max );
-	void AddDescriptor_B2_Norm( const CPKMatrixD & cutoffs, int n_rad, int l_max );
+	void AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_rad, int l_max );
 
 	void AddDescriptor_B3( double cutoff, int n_rad, int l_max );
-	void AddDescriptor_B3( const CPKMatrixD & cutoffs, int n_rad, int l_max );
+	void AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, int l_max );
 
 	void AddDescriptor_TwoBody( double cutoff );
 

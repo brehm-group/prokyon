@@ -1412,7 +1412,7 @@ int main( int argc, char *argv[] ) {
 			// A non-uniform cutoff mode resolves into a matrix here, where the
 			// species (and hence the expected number of values) are known.
 			const bool matrix_cutoffs = (cutoffmodelist[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM);
-			CPKMatrixD desc_cutoffs( m_IN );
+			CPKLAMatrixD desc_cutoffs( m_IN );
 
 			if (!matrix_cutoffs && (cutoffmodelist[ z ].second.size() != 1)) {
 				pkprintf_err( "\nError: Descriptor %d of " PK_PF_ST ": Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
@@ -1485,7 +1485,7 @@ int main( int argc, char *argv[] ) {
 			}
 			ml->AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
 		} else if (cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) {
-			CPKMatrixD desc_cutoffs( m_IN );
+			CPKLAMatrixD desc_cutoffs( m_IN );
 			std::string err;
 			if (!ml->BuildCutoffMatrix( cutoff_mode, cutoff_list, desc_cutoffs, err )) {
 				pkprintf_err( "\nError: %s\n\n", err.c_str() );

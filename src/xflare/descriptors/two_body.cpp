@@ -62,13 +62,13 @@ CXF_TwoBody::CXF_TwoBody( CPKInstance & inst, double cutoff, int n_species, cons
 
 	m_descriptor_name = "TwoBody";
 
-	this->m_cutoff = cutoff;
-	this->m_n_species = n_species;
+	m_cutoff = cutoff;
+	m_n_species = n_species;
 
-	this->m_cutoff_name = cutoff_name;
-	this->m_cutoff_hyps = cutoff_hyps;
+	m_cutoff_name = cutoff_name;
+	m_cutoff_hyps = cutoff_hyps;
 
-	set_cutoff( cutoff_name, this->m_cutoff_function );
+	set_cutoff( cutoff_name, m_cutoff_function );
 }
 
 
@@ -132,14 +132,14 @@ CXF_DescriptorValues CXF_TwoBody::compute_struc( CXF_Structure & structure ) {
 			desc.m_n_clusters += n_s;
 			desc.m_n_neighbors_by_type.push_back( n_s );
 
-			desc.m_descriptors.push_back( CPKMatrixD::Zero( m_IN, n_s, 1 ) );
-			desc.m_descriptor_force_dervs.push_back( CPKMatrixD::Zero( m_IN, n_s * 3, 1 ) );
-			desc.m_neighbor_coordinates.push_back( CPKMatrixD::Zero( m_IN, n_s, 3 ) );
+			desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, 1 ) );
+			desc.m_descriptor_force_dervs.push_back( CPKLAMatrixD::Zero( m_IN, n_s * 3, 1 ) );
+			desc.m_neighbor_coordinates.push_back( CPKLAMatrixD::Zero( m_IN, n_s, 3 ) );
 
-			desc.m_descriptor_norms.push_back( CPKVectorD::Zero( m_IN, n_s ) );
-			desc.m_descriptor_force_dots.push_back( CPKVectorD::Zero( m_IN, n_s * 3 ) );
-			desc.m_cutoff_values.push_back( CPKVectorD::Zero( m_IN, n_s ) );
-			desc.m_cutoff_dervs.push_back( CPKVectorD::Zero( m_IN, n_s * 3 ) );
+			desc.m_descriptor_norms.push_back( CPKLAVectorD::Zero( m_IN, n_s ) );
+			desc.m_descriptor_force_dots.push_back( CPKLAVectorD::Zero( m_IN, n_s * 3 ) );
+			desc.m_cutoff_values.push_back( CPKLAVectorD::Zero( m_IN, n_s ) );
+			desc.m_cutoff_dervs.push_back( CPKLAVectorD::Zero( m_IN, n_s * 3 ) );
 
 			desc.m_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
 			desc.m_cumulative_neighbor_counts.push_back( std::vector<int>( n_s, 0 ) );
@@ -214,8 +214,8 @@ CXF_DescriptorValues CXF_TwoBody::compute_struc( CXF_Structure & structure ) {
 
 
 
-CPKMatrixD CXF_TwoBody::compute_force_dot(
-		const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+CPKLAMatrixD CXF_TwoBody::compute_force_dot(
+		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 	) {
 
 	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);
@@ -227,7 +227,7 @@ CPKMatrixD CXF_TwoBody::compute_force_dot(
 
 
 
-CPKMatrixD CXF_TwoBody::compute_force_dervs(
+CPKLAMatrixD CXF_TwoBody::compute_force_dervs(
 		const CXF_DescriptorValues & desc, const int species
 	) {
 

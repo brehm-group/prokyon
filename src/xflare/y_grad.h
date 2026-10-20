@@ -58,8 +58,8 @@ void get_Y(
 
 void get_complex_Y(
 	CPKInstance & inst,
-	CPKVectorC & Y, CPKVectorC & Yx,
-	CPKVectorC & Yy, CPKVectorC & Yz, const double x,
+	CPKLAVectorC & Y, CPKLAVectorC & Yx,
+	CPKLAVectorC & Yy, CPKLAVectorC & Yz, const double x,
 	const double y, const double z, const int l
 );
 

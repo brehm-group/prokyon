@@ -37,40 +37,40 @@
 
 
 
-class CPKMatrixD_Eigen;
+class CPKLAMatrixD_Eigen;
 class CPKInstance;
 
 
 
 
-class CPKVectorD_Eigen {
+class CPKLAVectorD_Eigen {
 public:
 
-	friend class CPKMatrixD_Eigen;
+	friend class CPKLAMatrixD_Eigen;
 	friend class CPKLinAlg_Eigen;
 
 
-	explicit CPKVectorD_Eigen( CPKInstance & inst );
+	explicit CPKLAVectorD_Eigen( CPKInstance & inst );
 
-	CPKVectorD_Eigen( const CPKVectorD_Eigen & vec );
-
-	#ifdef PK_MEMLOG
-		CPKVectorD_Eigen( CPKInstance & inst, CPKMemLogID id );
-	#endif
-
-	CPKVectorD_Eigen( CPKInstance & inst, int n );
+	CPKLAVectorD_Eigen( const CPKLAVectorD_Eigen & vec );
 
 	#ifdef PK_MEMLOG
-		CPKVectorD_Eigen( CPKInstance & inst, int n, CPKMemLogID id );
+		CPKLAVectorD_Eigen( CPKInstance & inst, CPKMemLogID id );
 	#endif
 
-	~CPKVectorD_Eigen();
+	CPKLAVectorD_Eigen( CPKInstance & inst, int n );
 
-	CPKVectorD_Eigen & operator = ( const CPKVectorD_Eigen & vec );
+	#ifdef PK_MEMLOG
+		CPKLAVectorD_Eigen( CPKInstance & inst, int n, CPKMemLogID id );
+	#endif
 
-	CPKVectorD_Eigen( CPKVectorD_Eigen && ) noexcept;
+	~CPKLAVectorD_Eigen();
 
-	CPKVectorD_Eigen & operator = ( CPKVectorD_Eigen && vec ) noexcept;
+	CPKLAVectorD_Eigen & operator = ( const CPKLAVectorD_Eigen & vec );
+
+	CPKLAVectorD_Eigen( CPKLAVectorD_Eigen && ) noexcept;
+
+	CPKLAVectorD_Eigen & operator = ( CPKLAVectorD_Eigen && vec ) noexcept;
 
 	void SetID( int id );
 
@@ -86,23 +86,23 @@ public:
 
 	int GetDim() const;
 
-	CPKVectorD_Eigen GetSegment( int i, int n ) const;
+	CPKLAVectorD_Eigen GetSegment( int i, int n ) const;
 
-	void AssignSegment( const CPKVectorD_Eigen & v, int n, int isrc, int idst );
+	void AssignSegment( const CPKLAVectorD_Eigen & v, int n, int isrc, int idst );
 
-	CPKMatrixD_Eigen ToDiagonalMatrix() const;
+	CPKLAMatrixD_Eigen ToDiagonalMatrix() const;
 
 	void Print( int maxentries, const char *fname=NULL, const char *title=NULL, double factor=1.0 ) const;
 
 	// The static members
 
-	static CPKVectorD_Eigen Zero( CPKInstance & inst, int n );
+	static CPKLAVectorD_Eigen Zero( CPKInstance & inst, int n );
 
-	static CPKVectorD_Eigen Unset( CPKInstance & inst, int n );
+	static CPKLAVectorD_Eigen Unset( CPKInstance & inst, int n );
 
-	static CPKVectorD_Eigen Ones( CPKInstance & inst, int n );
+	static CPKLAVectorD_Eigen Ones( CPKInstance & inst, int n );
 
-	static CPKVectorD_Eigen Constant( CPKInstance & inst, int n, double f );
+	static CPKLAVectorD_Eigen Constant( CPKInstance & inst, int n, double f );
 
 private:
 	CPKInstance & m_IN;
@@ -115,33 +115,33 @@ private:
 
 
 
-class CPKVectorC_Eigen {
+class CPKLAVectorC_Eigen {
 public:
 
 	friend class CPKLinAlg_Eigen;
 
 
-	explicit CPKVectorC_Eigen( CPKInstance & inst );
+	explicit CPKLAVectorC_Eigen( CPKInstance & inst );
 
-	CPKVectorC_Eigen( const CPKVectorC_Eigen & vec );
-
-	#ifdef PK_MEMLOG
-		CPKVectorC_Eigen( CPKInstance & inst, CPKMemLogID id );
-	#endif
-
-	CPKVectorC_Eigen( CPKInstance & inst, int n );
+	CPKLAVectorC_Eigen( const CPKLAVectorC_Eigen & vec );
 
 	#ifdef PK_MEMLOG
-		CPKVectorC_Eigen( CPKInstance & inst, int n, CPKMemLogID id );
+		CPKLAVectorC_Eigen( CPKInstance & inst, CPKMemLogID id );
 	#endif
 
-	~CPKVectorC_Eigen();
+	CPKLAVectorC_Eigen( CPKInstance & inst, int n );
 
-	CPKVectorC_Eigen & operator = ( const CPKVectorC_Eigen & vec );
+	#ifdef PK_MEMLOG
+		CPKLAVectorC_Eigen( CPKInstance & inst, int n, CPKMemLogID id );
+	#endif
 
-	CPKVectorC_Eigen( CPKVectorC_Eigen && ) noexcept;
+	~CPKLAVectorC_Eigen();
 
-	CPKVectorC_Eigen & operator = ( CPKVectorC_Eigen && vec ) noexcept;
+	CPKLAVectorC_Eigen & operator = ( const CPKLAVectorC_Eigen & vec );
+
+	CPKLAVectorC_Eigen( CPKLAVectorC_Eigen && ) noexcept;
+
+	CPKLAVectorC_Eigen & operator = ( CPKLAVectorC_Eigen && vec ) noexcept;
 
 	void SetID( int id );
 
@@ -155,9 +155,9 @@ public:
 
 	// The static members
 
-	static CPKVectorC_Eigen Zero( CPKInstance & inst, int n );
+	static CPKLAVectorC_Eigen Zero( CPKInstance & inst, int n );
 
-	static CPKVectorC_Eigen Unset( CPKInstance & inst, int n );
+	static CPKLAVectorC_Eigen Unset( CPKInstance & inst, int n );
 
 private:
 	CPKInstance & m_IN;
@@ -170,36 +170,36 @@ private:
 
 
 
-class CPKMatrixD_Eigen {
+class CPKLAMatrixD_Eigen {
 public:
 
-	friend class CPKVectorD_Eigen;
+	friend class CPKLAVectorD_Eigen;
 	friend class CPKLinAlg_Eigen;
 
 
-	explicit CPKMatrixD_Eigen( CPKInstance & inst );
+	explicit CPKLAMatrixD_Eigen( CPKInstance & inst );
 
-	CPKMatrixD_Eigen( CPKInstance & inst, CPKMemLogID id );
+	CPKLAMatrixD_Eigen( CPKInstance & inst, CPKMemLogID id );
 
-	CPKMatrixD_Eigen( const CPKMatrixD_Eigen & mat );
-
-	#ifdef PK_MEMLOG
-		CPKMatrixD_Eigen( const CPKMatrixD_Eigen & mat, CPKMemLogID id );
-	#endif
-
-	CPKMatrixD_Eigen( CPKInstance & inst, int r, int c );
+	CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat );
 
 	#ifdef PK_MEMLOG
-		CPKMatrixD_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
+		CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat, CPKMemLogID id );
 	#endif
 
-	~CPKMatrixD_Eigen();
+	CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c );
 
-	CPKMatrixD_Eigen & operator = ( const CPKMatrixD_Eigen & mat );
+	#ifdef PK_MEMLOG
+		CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
+	#endif
 
-	CPKMatrixD_Eigen( CPKMatrixD_Eigen && ) noexcept;
+	~CPKLAMatrixD_Eigen();
 
-	CPKMatrixD_Eigen & operator = ( CPKMatrixD_Eigen && vec ) noexcept;
+	CPKLAMatrixD_Eigen & operator = ( const CPKLAMatrixD_Eigen & mat );
+
+	CPKLAMatrixD_Eigen( CPKLAMatrixD_Eigen && ) noexcept;
+
+	CPKLAMatrixD_Eigen & operator = ( CPKLAMatrixD_Eigen && vec ) noexcept;
 
 	void SetID( int id );
 
@@ -209,33 +209,33 @@ public:
 
 	double operator () ( int r, int c ) const;
 
-	CPKMatrixD_Eigen GetBlock( int r, int c, int nr, int nc ) const;
+	CPKLAMatrixD_Eigen GetBlock( int r, int c, int nr, int nc ) const;
 
-	void AssignBlock( const CPKMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+	void AssignBlock( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
 
-	void AssignBlock_T( const CPKMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+	void AssignBlock_T( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
 
-	void AssignBlock_Scale( const CPKMatrixD_Eigen & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+	void AssignBlock_Scale( const CPKLAMatrixD_Eigen & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
 
-	void AssignRow( const CPKMatrixD_Eigen & src, int src_r, int dst_r );
+	void AssignRow( const CPKLAMatrixD_Eigen & src, int src_r, int dst_r );
 
-	void AssignRow_Scale( const CPKMatrixD_Eigen & src, double scale, int src_r, int dst_r );
+	void AssignRow_Scale( const CPKLAMatrixD_Eigen & src, double scale, int src_r, int dst_r );
 
-	void AssignColumn( const CPKVectorD_Eigen & src, int dst_c );
+	void AssignColumn( const CPKLAVectorD_Eigen & src, int dst_c );
 
-	void AddBlock( const CPKMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+	void AddBlock( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
 
-	CPKVectorD_Eigen GetRowVector( int i ) const;
+	CPKLAVectorD_Eigen GetRowVector( int i ) const;
 
-	CPKVectorD_Eigen GetDiagonalVector() const;
+	CPKLAVectorD_Eigen GetDiagonalVector() const;
 
-	CPKMatrixD_Eigen Transpose() const;
+	CPKLAMatrixD_Eigen Transpose() const;
 
-	CPKMatrixD_Eigen Inverse() const;
+	CPKLAMatrixD_Eigen Inverse() const;
 
-	CPKMatrixD_Eigen HouseholderQ() const;
+	CPKLAMatrixD_Eigen HouseholderQ() const;
 
-	CPKMatrixD_Eigen SolveUpperTriangular( const CPKMatrixD_Eigen & m ) const;
+	CPKLAMatrixD_Eigen SolveUpperTriangular( const CPKLAMatrixD_Eigen & m ) const;
 
 	void ConservativeResize( int r, int c );
 
@@ -261,21 +261,21 @@ public:
 
 	// The static members
 
-	static CPKMatrixD_Eigen Identity( CPKInstance & inst, int r, int c );
+	static CPKLAMatrixD_Eigen Identity( CPKInstance & inst, int r, int c );
 
-	static CPKMatrixD_Eigen Identity( CPKInstance & inst, int r, int c, CPKMemLogID id );
+	static CPKLAMatrixD_Eigen Identity( CPKInstance & inst, int r, int c, CPKMemLogID id );
 
-	static CPKMatrixD_Eigen Constant( CPKInstance & inst, int r, int c, double f );
+	static CPKLAMatrixD_Eigen Constant( CPKInstance & inst, int r, int c, double f );
 
-	static CPKMatrixD_Eigen Constant( CPKInstance & inst, int r, int c, double f, CPKMemLogID id );
+	static CPKLAMatrixD_Eigen Constant( CPKInstance & inst, int r, int c, double f, CPKMemLogID id );
 
-	static CPKMatrixD_Eigen Zero( CPKInstance & inst, int r, int c );
+	static CPKLAMatrixD_Eigen Zero( CPKInstance & inst, int r, int c );
 
-	static CPKMatrixD_Eigen Unset( CPKInstance & inst, int r, int c );
+	static CPKLAMatrixD_Eigen Unset( CPKInstance & inst, int r, int c );
 
-	static CPKMatrixD_Eigen Zero( CPKInstance & inst, int r, int c, CPKMemLogID id );
+	static CPKLAMatrixD_Eigen Zero( CPKInstance & inst, int r, int c, CPKMemLogID id );
 
-	static CPKMatrixD_Eigen Unset( CPKInstance & inst, int r, int c, CPKMemLogID id );
+	static CPKLAMatrixD_Eigen Unset( CPKInstance & inst, int r, int c, CPKMemLogID id );
 
 
 private:
@@ -291,35 +291,35 @@ private:
 
 
 
-class CPKMatrixC_Eigen {
+class CPKLAMatrixC_Eigen {
 public:
 
 	friend class CPKLinAlg_Eigen;
 
 
-	explicit CPKMatrixC_Eigen( CPKInstance & inst );
+	explicit CPKLAMatrixC_Eigen( CPKInstance & inst );
 
-	CPKMatrixC_Eigen( CPKInstance & inst, CPKMemLogID id );
+	CPKLAMatrixC_Eigen( CPKInstance & inst, CPKMemLogID id );
 
-	CPKMatrixC_Eigen( const CPKMatrixC_Eigen & mat );
-
-	#ifdef PK_MEMLOG
-		CPKMatrixC_Eigen( const CPKMatrixC_Eigen & mat, CPKMemLogID id );
-	#endif
-
-	CPKMatrixC_Eigen( CPKInstance & inst, int r, int c );
+	CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat );
 
 	#ifdef PK_MEMLOG
-		CPKMatrixC_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
+		CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat, CPKMemLogID id );
 	#endif
 
-	~CPKMatrixC_Eigen();
+	CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c );
 
-	CPKMatrixC_Eigen & operator = ( const CPKMatrixC_Eigen & mat );
+	#ifdef PK_MEMLOG
+		CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
+	#endif
 
-	CPKMatrixC_Eigen( CPKMatrixC_Eigen && ) noexcept;
+	~CPKLAMatrixC_Eigen();
 
-	CPKMatrixC_Eigen & operator = ( CPKMatrixC_Eigen && vec ) noexcept;
+	CPKLAMatrixC_Eigen & operator = ( const CPKLAMatrixC_Eigen & mat );
+
+	CPKLAMatrixC_Eigen( CPKLAMatrixC_Eigen && ) noexcept;
+
+	CPKLAMatrixC_Eigen & operator = ( CPKLAMatrixC_Eigen && vec ) noexcept;
 
 	void SetID( int id );
 
@@ -341,11 +341,11 @@ public:
 
 	// The static members
 
-	static CPKMatrixC_Eigen Zero( CPKInstance & inst, int r, int c );
+	static CPKLAMatrixC_Eigen Zero( CPKInstance & inst, int r, int c );
 
-	static CPKMatrixC_Eigen Unset( CPKInstance & inst, int r, int c );
+	static CPKLAMatrixC_Eigen Unset( CPKInstance & inst, int r, int c );
 
-	static CPKMatrixC_Eigen Zero( CPKInstance & inst, int r, int c, CPKMemLogID id );
+	static CPKLAMatrixC_Eigen Zero( CPKInstance & inst, int r, int c, CPKMemLogID id );
 
 
 private:
@@ -377,81 +377,81 @@ public:
 	CPKLinAlg_Eigen & operator = ( const CPKLinAlg_Eigen & ) = delete;
 
 
-	CPKMatrixD_Eigen MatMatMul( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 );
+	CPKLAMatrixD_Eigen MatMatMul( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
-	CPKMatrixD_Eigen MatMatMul_NT( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 );
+	CPKLAMatrixD_Eigen MatMatMul_NT( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
-	CPKMatrixD_Eigen MatMatMul_TN( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 );
+	CPKLAMatrixD_Eigen MatMatMul_TN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
-	CPKVectorD_Eigen MatMatMul_NT_Diag( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 );
+	CPKLAVectorD_Eigen MatMatMul_NT_Diag( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
-	CPKVectorD_Eigen MatMatMul_TN_Diag( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 );
+	CPKLAVectorD_Eigen MatMatMul_TN_Diag( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
-	CPKMatrixD_Eigen MatMatMatMul( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2, const CPKMatrixD_Eigen & m3 );
+	CPKLAMatrixD_Eigen MatMatMatMul( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, const CPKLAMatrixD_Eigen & m3 );
 
-	CPKMatrixD_Eigen MatMatMatMul_TNN( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2, const CPKMatrixD_Eigen & m3 );
+	CPKLAMatrixD_Eigen MatMatMatMul_TNN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, const CPKLAMatrixD_Eigen & m3 );
 
-	CPKMatrixD_Eigen MatMatMatMul_NNT( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2, const CPKMatrixD_Eigen & m3 );
+	CPKLAMatrixD_Eigen MatMatMatMul_NNT( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, const CPKLAMatrixD_Eigen & m3 );
 
-	CPKMatrixD_Eigen MatMatMatMatMatMul_TNNNN( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2, const CPKMatrixD_Eigen & m3, const CPKMatrixD_Eigen & m4, const CPKMatrixD_Eigen & m5 );
+	CPKLAMatrixD_Eigen MatMatMatMatMatMul_TNNNN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, const CPKLAMatrixD_Eigen & m3, const CPKLAMatrixD_Eigen & m4, const CPKLAMatrixD_Eigen & m5 );
 
-	CPKMatrixD_Eigen MatDiagMatMul_NNT( const CPKMatrixD_Eigen & m1, const CPKVectorD_Eigen & v2, const CPKMatrixD_Eigen & m3 );
+	CPKLAMatrixD_Eigen MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen & m1, const CPKLAVectorD_Eigen & v2, const CPKLAMatrixD_Eigen & m3 );
 
-	CPKMatrixD_Eigen MatDiagMatMul_NNT( const CPKMatrixD_Eigen & m13, const CPKVectorD_Eigen & v2 );
+	CPKLAMatrixD_Eigen MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen & m13, const CPKLAVectorD_Eigen & v2 );
 
-	CPKMatrixD_Eigen MatAdd( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 );
+	CPKLAMatrixD_Eigen MatAdd( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
-	CPKMatrixD_Eigen MatDiff( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 );
+	CPKLAMatrixD_Eigen MatDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
-	CPKVectorD_Eigen MatVecMul( const CPKMatrixD_Eigen & m, const CPKVectorD_Eigen & v );
+	CPKLAVectorD_Eigen MatVecMul( const CPKLAMatrixD_Eigen & m, const CPKLAVectorD_Eigen & v );
 
-	CPKVectorD_Eigen MatVecMul_T( const CPKMatrixD_Eigen & m, const CPKVectorD_Eigen & v );
+	CPKLAVectorD_Eigen MatVecMul_T( const CPKLAMatrixD_Eigen & m, const CPKLAVectorD_Eigen & v );
 
-	double DotP( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2 );
+	double DotP( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2 );
 
-	CPKVectorD_Eigen VecDiff( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2 );
+	CPKLAVectorD_Eigen VecDiff( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2 );
 
-	CPKVectorD_Eigen VecAdd( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2 );
+	CPKLAVectorD_Eigen VecAdd( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2 );
 
-	CPKVectorD_Eigen VecAdd( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2, const CPKVectorD_Eigen & v3 );
+	CPKLAVectorD_Eigen VecAdd( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2, const CPKLAVectorD_Eigen & v3 );
 
-	CPKVectorD_Eigen VecAdd( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2, const CPKVectorD_Eigen & v3, const CPKVectorD_Eigen & v4 );
+	CPKLAVectorD_Eigen VecAdd( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2, const CPKLAVectorD_Eigen & v3, const CPKLAVectorD_Eigen & v4 );
 
-	CPKVectorD_Eigen VecVecCWMul( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2 );
+	CPKLAVectorD_Eigen VecVecCWMul( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2 );
 
-	CPKVectorD_Eigen VecScale( double f, const CPKVectorD_Eigen & m );
+	CPKLAVectorD_Eigen VecScale( double f, const CPKLAVectorD_Eigen & m );
 
-	CPKMatrixD_Eigen MatScale( double f, const CPKMatrixD_Eigen & m );
+	CPKLAMatrixD_Eigen MatScale( double f, const CPKLAMatrixD_Eigen & m );
 
-	CPKVectorD_Eigen VecKeepVals( const CPKVectorD_Eigen & v, std::vector<int> & i );
+	CPKLAVectorD_Eigen VecKeepVals( const CPKLAVectorD_Eigen & v, std::vector<int> & i );
 
-	CPKMatrixD_Eigen MatKeepRows( const CPKMatrixD_Eigen & m, std::vector<int> & i );
+	CPKLAMatrixD_Eigen MatKeepRows( const CPKLAMatrixD_Eigen & m, std::vector<int> & i );
 
-	CPKMatrixD_Eigen MatKeepCols( const CPKMatrixD_Eigen & m, std::vector<int> & j );
+	CPKLAMatrixD_Eigen MatKeepCols( const CPKLAMatrixD_Eigen & m, std::vector<int> & j );
 
-	CPKMatrixD_Eigen MatKeepRowsCols( const CPKMatrixD_Eigen & m, std::vector<int> & i, std::vector<int> & j );
+	CPKLAMatrixD_Eigen MatKeepRowsCols( const CPKLAMatrixD_Eigen & m, std::vector<int> & i, std::vector<int> & j );
 
-	void QR_Stuff( const CPKMatrixD_Eigen & A, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b, const CPKMatrixD_Eigen & Kuu_eye,
-			CPKMatrixD_Eigen & R_inv, bool silent );
+	void QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b, const CPKLAMatrixD_Eigen & Kuu_eye,
+			CPKLAMatrixD_Eigen & R_inv, bool silent );
 
-	bool Cholesky_Stuff( const CPKMatrixD_Eigen & M, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b, const CPKMatrixD_Eigen & Kuu_eye,
-			CPKMatrixD_Eigen & R_inv, bool silent );
+	bool Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b, const CPKLAMatrixD_Eigen & Kuu_eye,
+			CPKLAMatrixD_Eigen & R_inv, bool silent );
 
-	void Form_A_Matrix( CPKMatrixD_Eigen & A, const CPKMatrixD_Eigen & Kuu, const CPKMatrixD_Eigen & Kuf, const CPKVectorD_Eigen & noise_vector_sqrt, const CPKMatrixD_Eigen & L );
+	void Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L );
 
-	void Form_M_Matrix( CPKMatrixD_Eigen & M, const CPKMatrixD_Eigen & Kuu, const CPKMatrixD_Eigen & Kuf, const CPKVectorD_Eigen & noise_vector, const CPKMatrixD_Eigen & L );
+	void Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L );
 
-	void Cholesky_Solve( const CPKMatrixD_Eigen & A, CPKMatrixD_Eigen & L, const CPKMatrixD_Eigen & in, CPKMatrixD_Eigen & out );
+	void Cholesky_Solve( const CPKLAMatrixD_Eigen & A, CPKLAMatrixD_Eigen & L, const CPKLAMatrixD_Eigen & in, CPKLAMatrixD_Eigen & out );
 
-	void StableSortVector( CPKVectorD_Eigen & vec, bool reverse );
+	void StableSortVector( CPKLAVectorD_Eigen & vec, bool reverse );
 
-	void SelfAdjointEigenSolver( const CPKMatrixD_Eigen &, CPKMatrixD_Eigen &, CPKVectorD_Eigen & );
+	void SelfAdjointEigenSolver( const CPKLAMatrixD_Eigen &, CPKLAMatrixD_Eigen &, CPKLAVectorD_Eigen & );
 
-	CPKVectorD_Eigen DiagInverseSPD( const CPKMatrixD_Eigen & M, double shift );
+	CPKLAVectorD_Eigen DiagInverseSPD( const CPKLAMatrixD_Eigen & M, double shift );
 
-	double MatMaxAbsRowSum( const CPKMatrixD_Eigen & M );
+	double MatMaxAbsRowSum( const CPKLAMatrixD_Eigen & M );
 
-	std::vector<int> SeqDiagInverseDiscard( const CPKMatrixD_Eigen & M, double shift,
+	std::vector<int> SeqDiagInverseDiscard( const CPKLAMatrixD_Eigen & M, double shift,
 			const std::vector<int> & env_type, const std::vector<int> & caps, double tie_rel_tol );
 
 

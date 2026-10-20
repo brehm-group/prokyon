@@ -62,18 +62,18 @@ CXF_Kernel::CXF_Kernel( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ) {
 CXF_Kernel::CXF_Kernel( CPKInstance & inst, std::vector<double> kernel_hyperparameters )
 	: m_IN( inst ), m_LA( inst.m_LA ) {
 
-	this->m_kernel_hyperparameters = kernel_hyperparameters;
+	m_kernel_hyperparameters = kernel_hyperparameters;
 }
 
 
 
 
-std::vector<CPKMatrixD> CXF_Kernel::Kuu_grad( const CXF_ClusterDescriptor & envs,
-	const CPKMatrixD & Kuu, const std::vector<double> & hyps ) {
+std::vector<CPKLAMatrixD> CXF_Kernel::Kuu_grad( const CXF_ClusterDescriptor & envs,
+	const CPKLAMatrixD & Kuu, const std::vector<double> & hyps ) {
 
 	UNUSED(Kuu);
 
-	std::vector<CPKMatrixD> Kuu_grad = envs_envs_grad( envs, envs, hyps );
+	std::vector<CPKLAMatrixD> Kuu_grad = envs_envs_grad( envs, envs, hyps );
 
 	return Kuu_grad;
 }
@@ -81,9 +81,9 @@ std::vector<CPKMatrixD> CXF_Kernel::Kuu_grad( const CXF_ClusterDescriptor & envs
 
 
 
-std::vector<CPKMatrixD> CXF_Kernel::Kuf_grad(
+std::vector<CPKLAMatrixD> CXF_Kernel::Kuf_grad(
 		const CXF_ClusterDescriptor & envs, const std::vector<const CXF_Structure*> & strucs,
-		int kernel_index, const CPKMatrixD & Kuf, const std::vector<double> & hyps
+		int kernel_index, const CPKLAMatrixD & Kuf, const std::vector<double> & hyps
 	) {
 
 	UNUSED(Kuf);
@@ -114,14 +114,14 @@ std::vector<CPKMatrixD> CXF_Kernel::Kuf_grad(
 	}
 
 	// Initialize gradient matrices.
-	std::vector<CPKMatrixD> Kuf_grad;
+	std::vector<CPKLAMatrixD> Kuf_grad;
 	for (int i = 0; i < n_hyps + 1; i++)
-		Kuf_grad.push_back( CPKMatrixD::Zero( m_IN, n_sparse, n_labels ) );
+		Kuf_grad.push_back( CPKLAMatrixD::Zero( m_IN, n_sparse, n_labels ) );
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < (int)strucs.size(); i++) {
 
-		std::vector<CPKMatrixD> envs_struc = envs_struc_grad( envs, strucs[ i ]->m_descriptors[ kernel_index ], hyps );
+		std::vector<CPKLAMatrixD> envs_struc = envs_struc_grad( envs, strucs[ i ]->m_descriptors[ kernel_index ], hyps );
 		int n_atoms = strucs[ i ]->m_noa;
 
 		for (int j = 0; j < n_hyps + 1; j++) {

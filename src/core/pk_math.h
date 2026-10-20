@@ -734,13 +734,11 @@ inline CPKMatrix3 TensorProduct( const CPKVector3 &v1, const CPKVector3 &v2 ) {
 class CPKQuaternion {
 public:
 
-	friend class CPKEngine;
-
 	CPKQuaternion() {
-		m_pData[0] = 0;
-		m_pData[1] = 0;
-		m_pData[2] = 0;
-		m_pData[3] = 0;
+		m_pData[ 0 ] = 0.0;
+		m_pData[ 1 ] = 0.0;
+		m_pData[ 2 ] = 0.0;
+		m_pData[ 3 ] = 0.0;
 	}
 
 
@@ -748,28 +746,28 @@ public:
 	}
 	
 
-	CPKQuaternion( const CPKQuaternion &v ) {
-		m_pData[0] = v.m_pData[0];
-		m_pData[1] = v.m_pData[1];
-		m_pData[2] = v.m_pData[2];
-		m_pData[3] = v.m_pData[3];
+	CPKQuaternion( const CPKQuaternion & v ) {
+		m_pData[ 0 ] = v.m_pData[ 0 ];
+		m_pData[ 1 ] = v.m_pData[ 1 ];
+		m_pData[ 2 ] = v.m_pData[ 2 ];
+		m_pData[ 3 ] = v.m_pData[ 3 ];
 	}
 
 
-	CPKQuaternion & operator = ( const CPKQuaternion &v ) {
-		m_pData[0] = v.m_pData[0];
-		m_pData[1] = v.m_pData[1];
-		m_pData[2] = v.m_pData[2];
-		m_pData[3] = v.m_pData[3];
+	CPKQuaternion & operator = ( const CPKQuaternion & v ) {
+		m_pData[ 0 ] = v.m_pData[ 0 ];
+		m_pData[ 1 ] = v.m_pData[ 1 ];
+		m_pData[ 2 ] = v.m_pData[ 2 ];
+		m_pData[ 3 ] = v.m_pData[ 3 ];
 		return *this;
 	}
 
 
 	CPKQuaternion( double r, double i, double j, double k ) {
-		m_pData[0] = r;
-		m_pData[1] = i;
-		m_pData[2] = j;
-		m_pData[3] = k;
+		m_pData[ 0 ] = r;
+		m_pData[ 1 ] = i;
+		m_pData[ 2 ] = j;
+		m_pData[ 3 ] = k;
 	}
 
 
@@ -780,7 +778,7 @@ public:
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -796,7 +794,7 @@ public:
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -806,167 +804,167 @@ public:
 
 
 	double & r() {
-		return m_pData[0];
+		return m_pData[ 0 ];
 	}
 
 
 	double r() const {
-		return m_pData[0];
+		return m_pData[ 0 ];
 	}
 
 
 	double & i() {
-		return m_pData[1];
+		return m_pData[ 1 ];
 	}
 
 
 	double i() const {
-		return m_pData[1];
+		return m_pData[ 1 ];
 	}
 
 
 	double & j() {
-		return m_pData[2];
+		return m_pData[ 2 ];
 	}
 
 
 	double j() const {
-		return m_pData[2];
+		return m_pData[ 2 ];
 	}
 
 
 	double & k() {
-		return m_pData[3];
+		return m_pData[ 3 ];
 	}
 
 
 	double k() const {
-		return m_pData[3];
+		return m_pData[ 3 ];
 	}
 
 
-	CPKQuaternion operator + ( const CPKQuaternion &v ) const {
+	CPKQuaternion operator + ( const CPKQuaternion & v ) const {
 		return CPKQuaternion(
-			m_pData[0]+v.m_pData[0],
-			m_pData[1]+v.m_pData[1],
-			m_pData[2]+v.m_pData[2],
-			m_pData[3]+v.m_pData[3]
+			m_pData[ 0 ] + v.m_pData[ 0 ],
+			m_pData[ 1 ] + v.m_pData[ 1 ],
+			m_pData[ 2 ] + v.m_pData[ 2 ],
+			m_pData[ 3 ] + v.m_pData[ 3 ]
 		);
 	}
 
 
-	CPKQuaternion operator - ( const CPKQuaternion &v ) const {
+	CPKQuaternion operator - ( const CPKQuaternion & v ) const {
 		return CPKQuaternion(
-			m_pData[0]-v.m_pData[0],
-			m_pData[1]-v.m_pData[1],
-			m_pData[2]-v.m_pData[2],
-			m_pData[3]-v.m_pData[3]
+			m_pData[ 0 ] - v.m_pData[ 0 ],
+			m_pData[ 1 ] - v.m_pData[ 1 ],
+			m_pData[ 2 ] - v.m_pData[ 2 ],
+			m_pData[ 3 ] - v.m_pData[ 3 ]
 		);
 	}
 
 
 	CPKQuaternion operator - () const {
 		CPKQuaternion v;
-		v.m_pData[0] = -m_pData[0];
-		v.m_pData[1] = -m_pData[1];
-		v.m_pData[2] = -m_pData[2];
-		v.m_pData[3] = -m_pData[3];
+		v.m_pData[ 0 ] = -m_pData[ 0 ];
+		v.m_pData[ 1 ] = -m_pData[ 1 ];
+		v.m_pData[ 2 ] = -m_pData[ 2 ];
+		v.m_pData[ 3 ] = -m_pData[ 3 ];
 		return v;
 	}
 
 
-	CPKQuaternion operator * ( const CPKQuaternion &v ) const {
+	CPKQuaternion operator * ( const CPKQuaternion & v ) const {
 		return CPKQuaternion(
-			m_pData[0]*v.m_pData[0] - m_pData[1]*v.m_pData[1] - m_pData[2]*v.m_pData[2] - m_pData[3]*v.m_pData[3],
-			m_pData[0]*v.m_pData[1] + m_pData[1]*v.m_pData[0] + m_pData[2]*v.m_pData[3] - m_pData[3]*v.m_pData[2],
-			m_pData[0]*v.m_pData[2] - m_pData[1]*v.m_pData[3] + m_pData[2]*v.m_pData[0] + m_pData[3]*v.m_pData[1],
-			m_pData[0]*v.m_pData[3] + m_pData[1]*v.m_pData[2] - m_pData[2]*v.m_pData[1] + m_pData[3]*v.m_pData[0]
+			m_pData[ 0 ]*v.m_pData[ 0 ] - m_pData[ 1 ]*v.m_pData[ 1 ] - m_pData[ 2 ]*v.m_pData[ 2 ] - m_pData[ 3 ]*v.m_pData[ 3 ],
+			m_pData[ 0 ]*v.m_pData[ 1 ] + m_pData[ 1 ]*v.m_pData[ 0 ] + m_pData[ 2 ]*v.m_pData[ 3 ] - m_pData[ 3 ]*v.m_pData[ 2 ],
+			m_pData[ 0 ]*v.m_pData[ 2 ] - m_pData[ 1 ]*v.m_pData[ 3 ] + m_pData[ 2 ]*v.m_pData[ 0 ] + m_pData[ 3 ]*v.m_pData[ 1 ],
+			m_pData[ 0 ]*v.m_pData[ 3 ] + m_pData[ 1 ]*v.m_pData[ 2 ] - m_pData[ 2 ]*v.m_pData[ 1 ] + m_pData[ 3 ]*v.m_pData[ 0 ]
 		);
 	}
 
 
 	CPKQuaternion operator * ( double f ) const {
 		return CPKQuaternion(
-			m_pData[0]*f,
-			m_pData[1]*f,
-			m_pData[2]*f,
-			m_pData[3]*f
+			m_pData[ 0 ]*f,
+			m_pData[ 1 ]*f,
+			m_pData[ 2 ]*f,
+			m_pData[ 3 ]*f
 		);
 	}
 
 
 	CPKQuaternion operator / ( double f ) const {
 		return CPKQuaternion(
-			m_pData[0]/f,
-			m_pData[1]/f,
-			m_pData[2]/f,
-			m_pData[3]/f
+			m_pData[ 0 ] / f,
+			m_pData[ 1 ] / f,
+			m_pData[ 2 ] / f,
+			m_pData[ 3 ] / f
 		);
 	}
 
 
-	void operator += ( const CPKQuaternion &v ) {
-		m_pData[0] += v.m_pData[0];
-		m_pData[1] += v.m_pData[1];
-		m_pData[2] += v.m_pData[2];
-		m_pData[3] += v.m_pData[3];
+	void operator += ( const CPKQuaternion & v ) {
+		m_pData[ 0 ] += v.m_pData[ 0 ];
+		m_pData[ 1 ] += v.m_pData[ 1 ];
+		m_pData[ 2 ] += v.m_pData[ 2 ];
+		m_pData[ 3 ] += v.m_pData[ 3 ];
 	}
 
 
-	void operator -= ( const CPKQuaternion &v ) {
-		m_pData[0] -= v.m_pData[0];
-		m_pData[1] -= v.m_pData[1];
-		m_pData[2] -= v.m_pData[2];
-		m_pData[3] -= v.m_pData[3];
+	void operator -= ( const CPKQuaternion & v ) {
+		m_pData[ 0 ] -= v.m_pData[ 0 ];
+		m_pData[ 1 ] -= v.m_pData[ 1 ];
+		m_pData[ 2 ] -= v.m_pData[ 2 ];
+		m_pData[ 3 ] -= v.m_pData[ 3 ];
 	}
 
 
 	void operator *= ( const CPKQuaternion &v ) {
 		double t0, t1, t2, t3;
-		t0 = m_pData[0]*v.m_pData[0] - m_pData[1]*v.m_pData[1] - m_pData[2]*v.m_pData[2] - m_pData[3]*v.m_pData[3];
-		t1 = m_pData[0]*v.m_pData[1] + m_pData[1]*v.m_pData[0] + m_pData[2]*v.m_pData[3] - m_pData[3]*v.m_pData[2];
-		t2 = m_pData[0]*v.m_pData[2] - m_pData[1]*v.m_pData[3] + m_pData[2]*v.m_pData[0] + m_pData[3]*v.m_pData[1];
-		t3 = m_pData[0]*v.m_pData[3] + m_pData[1]*v.m_pData[2] - m_pData[2]*v.m_pData[1] + m_pData[3]*v.m_pData[0];
-		m_pData[0] = t0;
-		m_pData[1] = t1;
-		m_pData[2] = t2;
-		m_pData[3] = t3;
+		t0 = m_pData[ 0 ]*v.m_pData[ 0 ] - m_pData[ 1 ]*v.m_pData[ 1 ] - m_pData[ 2 ]*v.m_pData[ 2 ] - m_pData[ 3 ]*v.m_pData[ 3 ];
+		t1 = m_pData[ 0 ]*v.m_pData[ 1 ] + m_pData[ 1 ]*v.m_pData[ 0 ] + m_pData[ 2 ]*v.m_pData[ 3 ] - m_pData[ 3 ]*v.m_pData[ 2 ];
+		t2 = m_pData[ 0 ]*v.m_pData[ 2 ] - m_pData[ 1 ]*v.m_pData[ 3 ] + m_pData[ 2 ]*v.m_pData[ 0 ] + m_pData[ 3 ]*v.m_pData[ 1 ];
+		t3 = m_pData[ 0 ]*v.m_pData[ 3 ] + m_pData[ 1 ]*v.m_pData[ 2 ] - m_pData[ 2 ]*v.m_pData[ 1 ] + m_pData[ 3 ]*v.m_pData[ 0 ];
+		m_pData[ 0 ] = t0;
+		m_pData[ 1 ] = t1;
+		m_pData[ 2 ] = t2;
+		m_pData[ 3 ] = t3;
 	}
 
 
 	void operator *= ( double f ) {
-		m_pData[0] *= f;
-		m_pData[1] *= f;
-		m_pData[2] *= f;
-		m_pData[3] *= f;
+		m_pData[ 0 ] *= f;
+		m_pData[ 1 ] *= f;
+		m_pData[ 2 ] *= f;
+		m_pData[ 3 ] *= f;
 	}
 
 
 	void operator /= ( double f ) {
-		m_pData[0] /= f;
-		m_pData[1] /= f;
-		m_pData[2] /= f;
-		m_pData[3] /= f;
+		m_pData[ 0 ] /= f;
+		m_pData[ 1 ] /= f;
+		m_pData[ 2 ] /= f;
+		m_pData[ 3 ] /= f;
 	}
 
 
 	CPKQuaternion Conjugate() const {
 		CPKQuaternion v;
-		v.m_pData[0] =  m_pData[0];
-		v.m_pData[1] = -m_pData[1];
-		v.m_pData[2] = -m_pData[2];
-		v.m_pData[3] = -m_pData[3];
+		v.m_pData[ 0 ] =  m_pData[ 0 ];
+		v.m_pData[ 1 ] = -m_pData[ 1 ];
+		v.m_pData[ 2 ] = -m_pData[ 2 ];
+		v.m_pData[ 3 ] = -m_pData[ 3 ];
 		return v;
 	}
 
 
 	CPKQuaternion Inverse() const {
 		CPKQuaternion v;
-		double normsq = m_pData[0]*m_pData[0] + m_pData[1]*m_pData[1] + m_pData[2]*m_pData[2] + m_pData[3]*m_pData[3];
-		v.m_pData[0] =  m_pData[0] / normsq;
-		v.m_pData[1] = -m_pData[1] / normsq;
-		v.m_pData[2] = -m_pData[2] / normsq;
-		v.m_pData[3] = -m_pData[3] / normsq;
+		double normsq = m_pData[ 0 ]*m_pData[ 0 ] + m_pData[ 1 ]*m_pData[ 1 ] + m_pData[ 2 ]*m_pData[ 2 ] + m_pData[ 3 ]*m_pData[ 3 ];
+		v.m_pData[0] =  m_pData[ 0 ] / normsq;
+		v.m_pData[1] = -m_pData[ 1 ] / normsq;
+		v.m_pData[2] = -m_pData[ 2 ] / normsq;
+		v.m_pData[3] = -m_pData[ 3 ] / normsq;
 		return v;
 	}
 
@@ -974,37 +972,37 @@ public:
 	// http://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
 	void set_from_euler_angles( double phi_in, double theta_in, double psi_in ) {
 
-		m_pData[0] = cos(phi_in/2.0) * cos(theta_in/2.0) * cos(psi_in/2.0)
-		           + sin(phi_in/2.0) * sin(theta_in/2.0) * sin(psi_in/2.0);
-
-		m_pData[1] = sin(phi_in/2.0) * cos(theta_in/2.0) * cos(psi_in/2.0)
-		           - cos(phi_in/2.0) * sin(theta_in/2.0) * sin(psi_in/2.0);
-
-		m_pData[2] = cos(phi_in/2.0) * sin(theta_in/2.0) * cos(psi_in/2.0)
-		           + sin(phi_in/2.0) * cos(theta_in/2.0) * sin(psi_in/2.0);
-
-		m_pData[3] = cos(phi_in/2.0) * cos(theta_in/2.0) * sin(psi_in/2.0)
-		           - sin(phi_in/2.0) * sin(theta_in/2.0) * cos(psi_in/2.0);
+		m_pData[0] = cos( phi_in/2.0 ) * cos( theta_in/2.0 ) * cos( psi_in/2.0 )
+		           + sin( phi_in/2.0 ) * sin( theta_in/2.0 ) * sin( psi_in/2.0 );
+						 			 		 			 		 		  
+		m_pData[1] = sin( phi_in/2.0 ) * cos( theta_in/2.0 ) * cos( psi_in/2.0 )
+		           - cos( phi_in/2.0 ) * sin( theta_in/2.0 ) * sin( psi_in/2.0 );
+						 			 		 			 		 		  
+		m_pData[2] = cos( phi_in/2.0 ) * sin( theta_in/2.0 ) * cos( psi_in/2.0 )
+		           + sin( phi_in/2.0 ) * cos( theta_in/2.0 ) * sin( psi_in/2.0 );
+						 			 		 			 		 		  
+		m_pData[3] = cos( phi_in/2.0 ) * cos( theta_in/2.0 ) * sin( psi_in/2.0 )
+		           - sin( phi_in/2.0 ) * sin( theta_in/2.0 ) * cos( psi_in/2.0 );
 	}
 
 
 	double GetLength() const {
-		return sqrt( m_pData[0]*m_pData[0] + m_pData[1]*m_pData[1] + m_pData[2]*m_pData[2] + m_pData[3]*m_pData[3] );
+		return sqrt( m_pData[ 0 ]*m_pData[ 0 ] + m_pData[ 1 ]*m_pData[ 1 ] + m_pData[ 2 ]*m_pData[ 2 ] + m_pData[ 3 ]*m_pData[ 3 ] );
 	}
 
 
 	double GetLengthSqr() const {
-		return m_pData[0]*m_pData[0] + m_pData[1]*m_pData[1] + m_pData[2]*m_pData[2] + m_pData[3]*m_pData[3];
+		return m_pData[ 0 ]*m_pData[ 0 ] + m_pData[ 1 ]*m_pData[ 1 ] + m_pData[ 2 ]*m_pData[ 2 ] + m_pData[ 3 ]*m_pData[ 3 ];
 	}
 
 
 	CPKVector3 GetVector() const {
-		return CPKVector3( m_pData[1], m_pData[2], m_pData[3] );
+		return CPKVector3( m_pData[ 1 ], m_pData[ 2 ], m_pData[ 3 ] );
 	}
 
 
-	CPKVector3 RotateVector( const CPKVector3 &v ) const {
-		return ((*this) * CPKQuaternion( 0, v[0], v[1], v[2] ) * this->Conjugate()).GetVector();
+	CPKVector3 RotateVector( const CPKVector3 & v ) const {
+		return ((*this) * CPKQuaternion( 0, v[ 0 ], v[ 1 ], v[ 2 ] ) * this->Conjugate()).GetVector();
 	}
 
 
@@ -1020,12 +1018,12 @@ public:
 */
 
 protected:
-	double m_pData[4];
+	double m_pData[ 4 ];
 };
 
 
 
-inline CPKQuaternion operator * ( double f, const CPKQuaternion &q ) {
+inline CPKQuaternion operator * ( double f, const CPKQuaternion & q ) {
 	return q*f;
 }
 

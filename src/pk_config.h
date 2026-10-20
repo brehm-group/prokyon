@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Oct 19 2026"
+#define PK_SOURCE_VERSION "Oct 20 2026"
 
 
 
@@ -101,6 +101,13 @@
 /********   Don't change anything below this line   ********/
 
 
+
+#if defined(PK_BUILD_PKTOOL) && defined(PK_BUILD_OLD_PKTOOL)
+	#error Cannot build both old and new PKTool at the same time
+#endif
+
+
+
 // This file was included from the Prokyon code, not from some contributed external library
 #if !defined(INC__PK_GLOBAL_H)
 
@@ -119,16 +126,18 @@
 	#include <string.h>   // For "strcpy()"
 
 
-	#define GET_REVISION_INFO(X,LEN)  { if (LEN == 0) strcpy( X, "\"" __FILE__ "\"" ); else sprintf( X, "File %-*s compiled at %s %s, source version %s.", LEN, "\"" __FILE__ "\"", __DATE__,  __TIME__, PK_SOURCE_VERSION ); }
+	#define GET_REVISION_INFO( X, LEN )  { if (LEN == 0) strcpy( X, "\"" __FILE__ "\"" ); else sprintf( X, "File %-*s compiled at %s %s, source version %s.", LEN, "\"" __FILE__ "\"", __DATE__,  __TIME__, PK_SOURCE_VERSION ); }
 
-	#define GET_SOURCE_VERSION(X)  strcpy( X, PK_SOURCE_VERSION )
+	#define GET_SOURCE_VERSION( X )  strcpy( X, PK_SOURCE_VERSION )
 
 #endif // defined(__PK_GLOBAL_H)
+
 
 
 #if defined(PK_USE_OMP) && defined(_OPENMP)
 	#include <omp.h>
 #endif
+
 
 
 

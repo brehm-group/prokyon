@@ -41,9 +41,10 @@
 #include <math.h>
 
 
+
 class CPKVector3;
 class CPKMemFile;
-class CPKFile;
+
 
 
 #define ANGSTROM_TO_LENGTH_AU    (1.88972612545)

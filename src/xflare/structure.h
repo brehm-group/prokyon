@@ -127,7 +127,7 @@ public:
 	/** @name Atom coordinates */
 	///@{
 	std::vector<CPKVector3> m_positions, m_wrapped_positions;
-	CPKMatrixD m_relative_positions;
+	CPKLAMatrixD m_relative_positions;
 	///@}
 
 	double m_cutoff, m_single_sweep_cutoff, m_volume;
@@ -153,13 +153,13 @@ public:
 
 	/** @name Structure labels */
 	///@{
-	CPKVectorD m_energy, m_forces, m_stresses;
+	CPKLAVectorD m_energy, m_forces, m_stresses;
 	///@}
 
 	/** @name Mean and variance predictions */
 	///@{
-	CPKVectorD m_mean_efs, m_variance_efs;
-	std::vector<CPKVectorD> /*mean_contributions,*/ m_local_uncertainties;
+	CPKLAVectorD m_mean_efs, m_variance_efs;
+	std::vector<CPKLAVectorD> /*mean_contributions,*/ m_local_uncertainties;
 	///@}
 
 

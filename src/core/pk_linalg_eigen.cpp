@@ -62,13 +62,13 @@ const char *GetSourceVersion_pk_linalg_eigen() {
 #include <iostream>
 
 
-class CPKMatrixD_Eigen;
+class CPKLAMatrixD_Eigen;
 
 
 
 
 
-CPKVectorD_Eigen::CPKVectorD_Eigen( CPKInstance & inst ) : m_IN( inst )
+CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( PK_MEMLOG_VEC_OTHER ) 
 	#endif
@@ -79,7 +79,7 @@ CPKVectorD_Eigen::CPKVectorD_Eigen( CPKInstance & inst ) : m_IN( inst )
 
 
 
-CPKVectorD_Eigen::CPKVectorD_Eigen( const CPKVectorD_Eigen & vec ) : m_IN( vec.m_IN )
+CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( const CPKLAVectorD_Eigen & vec ) : m_IN( vec.m_IN )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( vec.m_iMemLogID ) 
 	#endif
@@ -92,7 +92,7 @@ CPKVectorD_Eigen::CPKVectorD_Eigen( const CPKVectorD_Eigen & vec ) : m_IN( vec.m
 
 
 #ifdef PK_MEMLOG
-	CPKVectorD_Eigen::CPKVectorD_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
+	CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
 		m_pVector = new Eigen::VectorXd();
 	}
 #endif
@@ -100,7 +100,7 @@ CPKVectorD_Eigen::CPKVectorD_Eigen( const CPKVectorD_Eigen & vec ) : m_IN( vec.m
 
 
 
-CPKVectorD_Eigen::CPKVectorD_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
+CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( PK_MEMLOG_VEC_OTHER ) 
 	#endif
@@ -113,7 +113,7 @@ CPKVectorD_Eigen::CPKVectorD_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
 
 
 #ifdef PK_MEMLOG
-	CPKVectorD_Eigen::CPKVectorD_Eigen( CPKInstance & inst, int n, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
+	CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, int n, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
 		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)n*sizeof(double) );
 		m_pVector = new Eigen::VectorXd( n );
 	}
@@ -122,7 +122,7 @@ CPKVectorD_Eigen::CPKVectorD_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
 
 
 
-CPKVectorD_Eigen::~CPKVectorD_Eigen() {
+CPKLAVectorD_Eigen::~CPKLAVectorD_Eigen() {
 	if (m_pVector != NULL) {
 		PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
 		delete (Eigen::VectorXd*)m_pVector;
@@ -133,9 +133,9 @@ CPKVectorD_Eigen::~CPKVectorD_Eigen() {
 
 
 
-CPKVectorD_Eigen & CPKVectorD_Eigen::operator = ( const CPKVectorD_Eigen & vec ) {
+CPKLAVectorD_Eigen & CPKLAVectorD_Eigen::operator = ( const CPKLAVectorD_Eigen & vec ) {
 	if (m_pVector == NULL) {
-		m_IN.pkiprintf_err( "\nCPKVectorD_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKLAVectorD_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
 		PKABORT;
 	}
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
@@ -147,7 +147,7 @@ CPKVectorD_Eigen & CPKVectorD_Eigen::operator = ( const CPKVectorD_Eigen & vec )
 
 
 
-CPKVectorD_Eigen::CPKVectorD_Eigen( CPKVectorD_Eigen && vec ) noexcept : m_IN( vec.m_IN ) {
+CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKLAVectorD_Eigen && vec ) noexcept : m_IN( vec.m_IN ) {
 	m_pVector = vec.m_pVector;
 	vec.m_pVector = nullptr;
 	#ifdef PK_MEMLOG
@@ -159,7 +159,7 @@ CPKVectorD_Eigen::CPKVectorD_Eigen( CPKVectorD_Eigen && vec ) noexcept : m_IN( v
 
 
 
-CPKVectorD_Eigen & CPKVectorD_Eigen::operator = ( CPKVectorD_Eigen && vec ) noexcept {
+CPKLAVectorD_Eigen & CPKLAVectorD_Eigen::operator = ( CPKLAVectorD_Eigen && vec ) noexcept {
 	if (this != &vec) {
 		if (m_pVector != NULL) {
 			PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
@@ -176,7 +176,7 @@ CPKVectorD_Eigen & CPKVectorD_Eigen::operator = ( CPKVectorD_Eigen && vec ) noex
 
 
 
-void CPKVectorD_Eigen::SetID( int id ) {
+void CPKLAVectorD_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
 		m_iMemLogID = id;
 	#else
@@ -187,7 +187,7 @@ void CPKVectorD_Eigen::SetID( int id ) {
 
 
 
-void CPKVectorD_Eigen::Resize( int n ) {
+void CPKLAVectorD_Eigen::Resize( int n ) {
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
 	//*(Eigen::VectorXd*)m_pVector = Eigen::VectorXd( n );
 	((Eigen::VectorXd*)m_pVector)->resize( n );
@@ -197,7 +197,7 @@ void CPKVectorD_Eigen::Resize( int n ) {
 
 
 
-void CPKVectorD_Eigen::Clear() {
+void CPKLAVectorD_Eigen::Clear() {
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
 	((Eigen::VectorXd*)m_pVector)->resize( 0 );
 }
@@ -205,21 +205,21 @@ void CPKVectorD_Eigen::Clear() {
 
 
 
-double & CPKVectorD_Eigen::operator () ( int n ) {
+double & CPKLAVectorD_Eigen::operator () ( int n ) {
 	return (*(Eigen::VectorXd*)m_pVector)( n );
 }
 
 
 
 
-double CPKVectorD_Eigen::operator () ( int n ) const {
+double CPKLAVectorD_Eigen::operator () ( int n ) const {
 	return (*(Eigen::VectorXd*)m_pVector)( n );
 }
 
 
 
 
-void CPKVectorD_Eigen::ConservativeResize( int n ) {
+void CPKLAVectorD_Eigen::ConservativeResize( int n ) {
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
 	((Eigen::VectorXd*)m_pVector)->conservativeResize( n );
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
@@ -228,15 +228,15 @@ void CPKVectorD_Eigen::ConservativeResize( int n ) {
 
 
 
-int CPKVectorD_Eigen::GetDim() const {
+int CPKLAVectorD_Eigen::GetDim() const {
 	return (int)((Eigen::VectorXd*)m_pVector)->rows();
 }
 
 
 
 
-CPKVectorD_Eigen CPKVectorD_Eigen::GetSegment( int i, int n ) const {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLAVectorD_Eigen::GetSegment( int i, int n ) const {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = ((Eigen::VectorXd*)m_pVector)->segment( i, n );
 	PK_MEMLOG_ALLOCATE_VAR( tmp.m_iMemLogID, ((Eigen::VectorXd*)tmp.m_pVector)->rows()*sizeof(double) );
 	return tmp;
@@ -245,7 +245,7 @@ CPKVectorD_Eigen CPKVectorD_Eigen::GetSegment( int i, int n ) const {
 
 
 
-void CPKVectorD_Eigen::AssignSegment( const CPKVectorD_Eigen & v, int n, int isrc, int idst ) {
+void CPKLAVectorD_Eigen::AssignSegment( const CPKLAVectorD_Eigen & v, int n, int isrc, int idst ) {
 	((Eigen::VectorXd*)m_pVector)->segment( idst, n ) =
 		((Eigen::VectorXd*)v.m_pVector)->segment( isrc, n );
 }
@@ -253,13 +253,13 @@ void CPKVectorD_Eigen::AssignSegment( const CPKVectorD_Eigen & v, int n, int isr
 
 
 
-void CPKVectorD_Eigen::Print( int maxentries, const char *fname, const char *title, double factor ) const {
+void CPKLAVectorD_Eigen::Print( int maxentries, const char *fname, const char *title, double factor ) const {
 	FILE *f;
 	int n1, n2, i;
 	if (fname != NULL) {
 		f = fopen( fname, "a+b" );
 		if (f == NULL) {
-			m_IN.pkiprintf_err( "\nCPKVectorD_Eigen::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
+			m_IN.pkiprintf_err( "\nCPKLAVectorD_Eigen::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
 			PKABORT;
 		}
 		if (title != NULL)
@@ -293,8 +293,8 @@ void CPKVectorD_Eigen::Print( int maxentries, const char *fname, const char *tit
 
 
 
-CPKVectorD_Eigen CPKVectorD_Eigen::Zero( CPKInstance & inst, int n ) {
-	CPKVectorD_Eigen tmp( inst );
+CPKLAVectorD_Eigen CPKLAVectorD_Eigen::Zero( CPKInstance & inst, int n ) {
+	CPKLAVectorD_Eigen tmp( inst );
 	*(Eigen::VectorXd*)tmp.m_pVector = Eigen::VectorXd::Zero( n );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_VEC_OTHER, (PK_INT_TYPE)n*sizeof(double) );
 	return tmp;
@@ -303,8 +303,8 @@ CPKVectorD_Eigen CPKVectorD_Eigen::Zero( CPKInstance & inst, int n ) {
 
 
 
-CPKVectorD_Eigen CPKVectorD_Eigen::Unset( CPKInstance & inst, int n ) {
-	CPKVectorD_Eigen tmp( inst );
+CPKLAVectorD_Eigen CPKLAVectorD_Eigen::Unset( CPKInstance & inst, int n ) {
+	CPKLAVectorD_Eigen tmp( inst );
 	*(Eigen::VectorXd*)tmp.m_pVector = Eigen::VectorXd( n );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_VEC_OTHER, (PK_INT_TYPE)n*sizeof(double) );
 	return tmp;
@@ -313,8 +313,8 @@ CPKVectorD_Eigen CPKVectorD_Eigen::Unset( CPKInstance & inst, int n ) {
 
 
 
-CPKVectorD_Eigen CPKVectorD_Eigen::Ones( CPKInstance & inst, int n ) {
-	CPKVectorD_Eigen tmp( inst );
+CPKLAVectorD_Eigen CPKLAVectorD_Eigen::Ones( CPKInstance & inst, int n ) {
+	CPKLAVectorD_Eigen tmp( inst );
 	*(Eigen::VectorXd*)tmp.m_pVector = Eigen::VectorXd::Ones( n );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_VEC_OTHER, (PK_INT_TYPE)n*sizeof(double) );
 	return tmp;
@@ -323,8 +323,8 @@ CPKVectorD_Eigen CPKVectorD_Eigen::Ones( CPKInstance & inst, int n ) {
 
 
 
-CPKVectorD_Eigen CPKVectorD_Eigen::Constant( CPKInstance & inst, int n, double f ) {
-	CPKVectorD_Eigen tmp( inst );
+CPKLAVectorD_Eigen CPKLAVectorD_Eigen::Constant( CPKInstance & inst, int n, double f ) {
+	CPKLAVectorD_Eigen tmp( inst );
 	*(Eigen::VectorXd*)tmp.m_pVector = Eigen::VectorXd::Constant( n, f );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_VEC_OTHER, (PK_INT_TYPE)n*sizeof(double) );
 	return tmp;
@@ -340,7 +340,7 @@ CPKVectorD_Eigen CPKVectorD_Eigen::Constant( CPKInstance & inst, int n, double f
 
 
 
-CPKVectorC_Eigen::CPKVectorC_Eigen( CPKInstance & inst ) : m_IN( inst )
+CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( PK_MEMLOG_VEC_OTHER ) 
 	#endif
@@ -351,7 +351,7 @@ CPKVectorC_Eigen::CPKVectorC_Eigen( CPKInstance & inst ) : m_IN( inst )
 
 
 
-CPKVectorC_Eigen::CPKVectorC_Eigen( const CPKVectorC_Eigen & vec ) : m_IN( vec.m_IN )
+CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( const CPKLAVectorC_Eigen & vec ) : m_IN( vec.m_IN )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( vec.m_iMemLogID ) 
 	#endif
@@ -364,7 +364,7 @@ CPKVectorC_Eigen::CPKVectorC_Eigen( const CPKVectorC_Eigen & vec ) : m_IN( vec.m
 
 
 #ifdef PK_MEMLOG
-	CPKVectorC_Eigen::CPKVectorC_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
+	CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
 		m_pVector = new Eigen::VectorXcd();
 	}
 #endif
@@ -372,7 +372,7 @@ CPKVectorC_Eigen::CPKVectorC_Eigen( const CPKVectorC_Eigen & vec ) : m_IN( vec.m
 
 
 
-CPKVectorC_Eigen::CPKVectorC_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
+CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( PK_MEMLOG_VEC_OTHER ) 
 	#endif
@@ -385,7 +385,7 @@ CPKVectorC_Eigen::CPKVectorC_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
 
 
 #ifdef PK_MEMLOG
-	CPKVectorC_Eigen::CPKVectorC_Eigen( CPKInstance & inst, int n, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
+	CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, int n, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
 		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)n*2*sizeof(double) );
 		m_pVector = new Eigen::VectorXcd( n );
 	}
@@ -394,7 +394,7 @@ CPKVectorC_Eigen::CPKVectorC_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
 
 
 
-CPKVectorC_Eigen::~CPKVectorC_Eigen() {
+CPKLAVectorC_Eigen::~CPKLAVectorC_Eigen() {
 	if (m_pVector != NULL) {
 		PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXcd*)m_pVector)->rows()*2*sizeof(double) );
 		delete (Eigen::VectorXcd*)m_pVector;
@@ -405,9 +405,9 @@ CPKVectorC_Eigen::~CPKVectorC_Eigen() {
 
 
 
-CPKVectorC_Eigen & CPKVectorC_Eigen::operator = ( const CPKVectorC_Eigen & vec ) {
+CPKLAVectorC_Eigen & CPKLAVectorC_Eigen::operator = ( const CPKLAVectorC_Eigen & vec ) {
 	if (m_pVector == NULL) {
-		m_IN.pkiprintf_err( "\nCPKVectorC_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKLAVectorC_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
 		PKABORT;
 	}
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXcd*)m_pVector)->rows()*2*sizeof(double) );
@@ -419,7 +419,7 @@ CPKVectorC_Eigen & CPKVectorC_Eigen::operator = ( const CPKVectorC_Eigen & vec )
 
 
 
-CPKVectorC_Eigen::CPKVectorC_Eigen( CPKVectorC_Eigen && vec ) noexcept : m_IN( vec.m_IN ) {
+CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKLAVectorC_Eigen && vec ) noexcept : m_IN( vec.m_IN ) {
 	m_pVector = vec.m_pVector;
 	vec.m_pVector = nullptr;
 	#ifdef PK_MEMLOG
@@ -431,7 +431,7 @@ CPKVectorC_Eigen::CPKVectorC_Eigen( CPKVectorC_Eigen && vec ) noexcept : m_IN( v
 
 
 
-CPKVectorC_Eigen & CPKVectorC_Eigen::operator = ( CPKVectorC_Eigen && vec ) noexcept {
+CPKLAVectorC_Eigen & CPKLAVectorC_Eigen::operator = ( CPKLAVectorC_Eigen && vec ) noexcept {
 	if (this != &vec) {
 		if (m_pVector != NULL) {
 			PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXcd*)m_pVector)->rows()*2*sizeof(double) );
@@ -448,7 +448,7 @@ CPKVectorC_Eigen & CPKVectorC_Eigen::operator = ( CPKVectorC_Eigen && vec ) noex
 
 
 
-void CPKVectorC_Eigen::SetID( int id ) {
+void CPKLAVectorC_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
 		m_iMemLogID = id;
 	#else
@@ -459,7 +459,7 @@ void CPKVectorC_Eigen::SetID( int id ) {
 
 
 
-void CPKVectorC_Eigen::Resize( int n ) {
+void CPKLAVectorC_Eigen::Resize( int n ) {
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXcd*)m_pVector)->rows()*2*sizeof(double) );
 	*(Eigen::VectorXcd*)m_pVector = Eigen::VectorXcd( n );
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::VectorXcd*)m_pVector)->rows()*2*sizeof(double) );
@@ -468,29 +468,29 @@ void CPKVectorC_Eigen::Resize( int n ) {
 
 
 
-std::complex<double> & CPKVectorC_Eigen::operator () ( int n ) {
+std::complex<double> & CPKLAVectorC_Eigen::operator () ( int n ) {
 	return (*(Eigen::VectorXcd*)m_pVector)( n );
 }
 
 
 
 
-std::complex<double> CPKVectorC_Eigen::operator () ( int n ) const {
+std::complex<double> CPKLAVectorC_Eigen::operator () ( int n ) const {
 	return (*(Eigen::VectorXcd*)m_pVector)( n );
 }
 
 
 
 
-int CPKVectorC_Eigen::GetDim() const {
+int CPKLAVectorC_Eigen::GetDim() const {
 	return (int)((Eigen::VectorXcd*)m_pVector)->rows();
 }
 
 
 
 
-CPKVectorC_Eigen CPKVectorC_Eigen::Zero( CPKInstance & inst, int n ) {
-	CPKVectorC_Eigen tmp( inst );
+CPKLAVectorC_Eigen CPKLAVectorC_Eigen::Zero( CPKInstance & inst, int n ) {
+	CPKLAVectorC_Eigen tmp( inst );
 	*(Eigen::VectorXcd*)tmp.m_pVector = Eigen::VectorXcd::Zero( n );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_VEC_OTHER, (PK_INT_TYPE)n*2*sizeof(double) );
 	return tmp;
@@ -499,8 +499,8 @@ CPKVectorC_Eigen CPKVectorC_Eigen::Zero( CPKInstance & inst, int n ) {
 
 
 
-CPKVectorC_Eigen CPKVectorC_Eigen::Unset( CPKInstance & inst, int n ) {
-	CPKVectorC_Eigen tmp( inst );
+CPKLAVectorC_Eigen CPKLAVectorC_Eigen::Unset( CPKInstance & inst, int n ) {
+	CPKLAVectorC_Eigen tmp( inst );
 	*(Eigen::VectorXcd*)tmp.m_pVector = Eigen::VectorXcd( n );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_VEC_OTHER, (PK_INT_TYPE)n*2*sizeof(double) );
 	return tmp;
@@ -518,7 +518,7 @@ CPKVectorC_Eigen CPKVectorC_Eigen::Unset( CPKInstance & inst, int n ) {
 
 
 
-CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKInstance & inst ) : m_IN( inst )
+CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKInstance & inst ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( PK_MEMLOG_MAT_OTHER )
 	#endif
@@ -529,7 +529,7 @@ CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKInstance & inst ) : m_IN( inst )
 
 
 
-CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst )
+CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( id.m_iID )
 	#endif
@@ -543,7 +543,7 @@ CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN(
 
 
 
-CPKMatrixD_Eigen::CPKMatrixD_Eigen( const CPKMatrixD_Eigen & mat ) : m_IN( mat.m_IN )
+CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat ) : m_IN( mat.m_IN )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( mat.m_iMemLogID )
 	#endif
@@ -556,7 +556,7 @@ CPKMatrixD_Eigen::CPKMatrixD_Eigen( const CPKMatrixD_Eigen & mat ) : m_IN( mat.m
 
 
 #ifdef PK_MEMLOG
-	CPKMatrixD_Eigen::CPKMatrixD_Eigen( const CPKMatrixD_Eigen & mat, CPKMemLogID id ) : m_IN( mat.m_IN )
+	CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat, CPKMemLogID id ) : m_IN( mat.m_IN )
 		, m_iMemLogID( id.m_iID ) {
 		m_pMatrix = new Eigen::MatrixXd( *(Eigen::MatrixXd*)mat.m_pMatrix );
 		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
@@ -566,7 +566,7 @@ CPKMatrixD_Eigen::CPKMatrixD_Eigen( const CPKMatrixD_Eigen & mat ) : m_IN( mat.m
 
 
 
-CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKInstance & inst, int r, int c ) : m_IN( inst )
+CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( PK_MEMLOG_MAT_OTHER )
 	#endif
@@ -579,7 +579,7 @@ CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKInstance & inst, int r, int c ) : m_IN( i
 
 
 #ifdef PK_MEMLOG
-	CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
+	CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
 		m_pMatrix = new Eigen::MatrixXd( r, c );
 		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*sizeof(double) );
 	}
@@ -588,7 +588,7 @@ CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKInstance & inst, int r, int c ) : m_IN( i
 
 
 
-CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKMatrixD_Eigen && mat ) noexcept : m_IN( mat.m_IN ) {
+CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKLAMatrixD_Eigen && mat ) noexcept : m_IN( mat.m_IN ) {
 	m_pMatrix = mat.m_pMatrix;
 	mat.m_pMatrix = nullptr;
 	#ifdef PK_MEMLOG
@@ -600,7 +600,7 @@ CPKMatrixD_Eigen::CPKMatrixD_Eigen( CPKMatrixD_Eigen && mat ) noexcept : m_IN( m
 
 
 
-CPKMatrixD_Eigen::~CPKMatrixD_Eigen() {
+CPKLAMatrixD_Eigen::~CPKLAMatrixD_Eigen() {
 	if (m_pMatrix != NULL) {
 		PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
 		delete (Eigen::MatrixXd*)m_pMatrix;
@@ -611,9 +611,9 @@ CPKMatrixD_Eigen::~CPKMatrixD_Eigen() {
 
 
 
-CPKMatrixD_Eigen & CPKMatrixD_Eigen::operator = ( const CPKMatrixD_Eigen & mat ) {
+CPKLAMatrixD_Eigen & CPKLAMatrixD_Eigen::operator = ( const CPKLAMatrixD_Eigen & mat ) {
 	if (m_pMatrix == NULL) {
-		m_IN.pkiprintf_err( "\nCPKMatrixD_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
 		PKABORT;
 	}
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
@@ -625,7 +625,7 @@ CPKMatrixD_Eigen & CPKMatrixD_Eigen::operator = ( const CPKMatrixD_Eigen & mat )
 
 
 
-CPKMatrixD_Eigen & CPKMatrixD_Eigen::operator = ( CPKMatrixD_Eigen && mat ) noexcept {
+CPKLAMatrixD_Eigen & CPKLAMatrixD_Eigen::operator = ( CPKLAMatrixD_Eigen && mat ) noexcept {
 	if (this != &mat) {
 		if (m_pMatrix != NULL) {
 			PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
@@ -642,7 +642,7 @@ CPKMatrixD_Eigen & CPKMatrixD_Eigen::operator = ( CPKMatrixD_Eigen && mat ) noex
 
 
 
-void CPKMatrixD_Eigen::SetID( int id ) {
+void CPKLAMatrixD_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
 		m_iMemLogID = id;
 	#else
@@ -653,7 +653,7 @@ void CPKMatrixD_Eigen::SetID( int id ) {
 
 
 
-void CPKMatrixD_Eigen::Resize( int r, int c ) {
+void CPKLAMatrixD_Eigen::Resize( int r, int c ) {
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
 	*(Eigen::MatrixXd*)m_pMatrix = Eigen::MatrixXd( r, c );
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
@@ -662,23 +662,23 @@ void CPKMatrixD_Eigen::Resize( int r, int c ) {
 
 
 
-double & CPKMatrixD_Eigen::operator () ( int r, int c ) {
+double & CPKLAMatrixD_Eigen::operator () ( int r, int c ) {
 	return (*(Eigen::MatrixXd*)m_pMatrix)( r, c );
 }
 
 
 
 
-double CPKMatrixD_Eigen::operator () ( int r, int c ) const {
+double CPKLAMatrixD_Eigen::operator () ( int r, int c ) const {
 	return (*(Eigen::MatrixXd*)m_pMatrix)( r, c );
 }
 
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::GetBlock( int r, int c, int nr, int nc ) const {
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::GetBlock( int r, int c, int nr, int nc ) const {
 	PK_TIMER_START_4( LINALG_AssignBlock );
-	CPKMatrixD_Eigen tmp( m_IN, nr, nc );
+	CPKLAMatrixD_Eigen tmp( m_IN, nr, nc );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = ((Eigen::MatrixXd*)m_pMatrix)->block( r, c, nr, nc );
 	PK_TIMER_STOP_4( LINALG_AssignBlock );
 	return tmp;
@@ -687,7 +687,7 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::GetBlock( int r, int c, int nr, int nc ) cons
 
 
 
-void CPKMatrixD_Eigen::AssignBlock( const CPKMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
+void CPKLAMatrixD_Eigen::AssignBlock( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nr, nc ) =
 		((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
@@ -697,7 +697,7 @@ void CPKMatrixD_Eigen::AssignBlock( const CPKMatrixD_Eigen & src, int nr, int nc
 
 
 
-void CPKMatrixD_Eigen::AddBlock( const CPKMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
+void CPKLAMatrixD_Eigen::AddBlock( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
 	PK_TIMER_START_4( LINALG_AddBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nr, nc ) +=
 		((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
@@ -707,7 +707,7 @@ void CPKMatrixD_Eigen::AddBlock( const CPKMatrixD_Eigen & src, int nr, int nc, i
 
 
 
-void CPKMatrixD_Eigen::AssignBlock_T( const CPKMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
+void CPKLAMatrixD_Eigen::AssignBlock_T( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nc, nr ) =
 		((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc ).transpose();
@@ -717,7 +717,7 @@ void CPKMatrixD_Eigen::AssignBlock_T( const CPKMatrixD_Eigen & src, int nr, int 
 
 
 
-void CPKMatrixD_Eigen::AssignBlock_Scale( const CPKMatrixD_Eigen & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
+void CPKLAMatrixD_Eigen::AssignBlock_Scale( const CPKLAMatrixD_Eigen & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nr, nc ) =
 		scale * ((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
@@ -727,29 +727,29 @@ void CPKMatrixD_Eigen::AssignBlock_Scale( const CPKMatrixD_Eigen & src, double s
 
 
 
-void CPKMatrixD_Eigen::AssignRow( const CPKMatrixD_Eigen & src, int src_r, int dst_r ) {
+void CPKLAMatrixD_Eigen::AssignRow( const CPKLAMatrixD_Eigen & src, int src_r, int dst_r ) {
 	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ) = ((Eigen::MatrixXd*)src.m_pMatrix)->row( src_r );
 }
 
 
 
 
-void CPKMatrixD_Eigen::AssignRow_Scale( const CPKMatrixD_Eigen & src, double scale, int src_r, int dst_r ) {
+void CPKLAMatrixD_Eigen::AssignRow_Scale( const CPKLAMatrixD_Eigen & src, double scale, int src_r, int dst_r ) {
 	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ) = scale * ((Eigen::MatrixXd*)src.m_pMatrix)->row( src_r );
 }
 
 
 
 
-void CPKMatrixD_Eigen::AssignColumn( const CPKVectorD_Eigen & src, int dst_c ) {
+void CPKLAMatrixD_Eigen::AssignColumn( const CPKLAVectorD_Eigen & src, int dst_c ) {
 	((Eigen::MatrixXd*)m_pMatrix)->block( 0, dst_c, ((Eigen::MatrixXd*)m_pMatrix)->rows(), 1 ) = *(Eigen::VectorXd*)src.m_pVector;
 }
 
 
 
 
-CPKVectorD_Eigen CPKMatrixD_Eigen::GetRowVector( int i ) const {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLAMatrixD_Eigen::GetRowVector( int i ) const {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = ((Eigen::MatrixXd*)m_pMatrix)->row( i );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
@@ -758,8 +758,8 @@ CPKVectorD_Eigen CPKMatrixD_Eigen::GetRowVector( int i ) const {
 
 
 
-CPKVectorD_Eigen CPKMatrixD_Eigen::GetDiagonalVector() const {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLAMatrixD_Eigen::GetDiagonalVector() const {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = ((Eigen::MatrixXd*)m_pMatrix)->diagonal();
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
@@ -768,8 +768,8 @@ CPKVectorD_Eigen CPKMatrixD_Eigen::GetDiagonalVector() const {
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Transpose() const {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Transpose() const {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = ((Eigen::MatrixXd*)m_pMatrix)->transpose();
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, tmp.GetRows()*tmp.GetCols()*sizeof(double) );
 	return tmp;
@@ -778,8 +778,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Transpose() const {
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Inverse() const {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Inverse() const {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = ((Eigen::MatrixXd*)m_pMatrix)->inverse();
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, tmp.GetRows()*tmp.GetCols()*sizeof(double) );
 	return tmp;
@@ -788,8 +788,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Inverse() const {
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::HouseholderQ() const {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::HouseholderQ() const {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	Eigen::HouseholderQR<Eigen::MatrixXd> qr( *(Eigen::MatrixXd*)m_pMatrix );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = qr.householderQ();
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, tmp.GetRows()*tmp.GetCols()*sizeof(double) );
@@ -799,8 +799,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::HouseholderQ() const {
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::SolveUpperTriangular( const CPKMatrixD_Eigen & m ) const {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::SolveUpperTriangular( const CPKLAMatrixD_Eigen & m ) const {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix =
 		((Eigen::MatrixXd*)m_pMatrix)->triangularView<Eigen::Upper>().solve( *(Eigen::MatrixXd*)m.m_pMatrix );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, tmp.GetRows()*tmp.GetCols()*sizeof(double) );
@@ -810,7 +810,7 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::SolveUpperTriangular( const CPKMatrixD_Eigen 
 
 
 
-void CPKMatrixD_Eigen::ConservativeResize( int r, int c ) {
+void CPKLAMatrixD_Eigen::ConservativeResize( int r, int c ) {
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
 	((Eigen::MatrixXd*)m_pMatrix)->conservativeResize( r, c );
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
@@ -819,55 +819,55 @@ void CPKMatrixD_Eigen::ConservativeResize( int r, int c ) {
 
 
 
-void CPKMatrixD_Eigen::ScaleRow( int i, double f ) {
+void CPKLAMatrixD_Eigen::ScaleRow( int i, double f ) {
 	((Eigen::MatrixXd*)m_pMatrix)->row( i ) *= f;
 }
 
 
 
 
-void CPKMatrixD_Eigen::Scale( double f ) {
+void CPKLAMatrixD_Eigen::Scale( double f ) {
 	*(Eigen::MatrixXd*)m_pMatrix *= f;
 }
 
 
 
 
-double CPKMatrixD_Eigen::Determinant() const {
+double CPKLAMatrixD_Eigen::Determinant() const {
 	return ((Eigen::MatrixXd*)m_pMatrix)->determinant();
 }
 
 
 
 
-double CPKMatrixD_Eigen::Trace() const {
+double CPKLAMatrixD_Eigen::Trace() const {
 	return ((Eigen::MatrixXd*)m_pMatrix)->trace();
 }
 
 
 
 
-int CPKMatrixD_Eigen::GetRows() const {
+int CPKLAMatrixD_Eigen::GetRows() const {
 	return (int)((Eigen::MatrixXd*)m_pMatrix)->rows();
 }
 
 
 
 
-int CPKMatrixD_Eigen::GetCols() const {
+int CPKLAMatrixD_Eigen::GetCols() const {
 	return (int)((Eigen::MatrixXd*)m_pMatrix)->cols();
 }
 
 
 
 
-void CPKMatrixD_Eigen::Print( int maxrows, int maxcols, const char *fname, const char *title, double factor ) const {
+void CPKLAMatrixD_Eigen::Print( int maxrows, int maxcols, const char *fname, const char *title, double factor ) const {
 	FILE *f;
 	int rows1, rows2, cols1, cols2, r, c;
 	if (fname != NULL) {
 		f = fopen( fname, "a+b" );
 		if (f == NULL) {
-			m_IN.pkiprintf_err( "\nCPKMatrixD_Eigen::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
+			m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::Print(): Error: Could not open \"%s\" for writing.\n\n", fname );
 			PKABORT;
 		}
 		if (title != NULL)
@@ -933,8 +933,8 @@ void CPKMatrixD_Eigen::Print( int maxrows, int maxcols, const char *fname, const
 // The static members
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Identity( CPKInstance & inst, int r, int c ) {
-	CPKMatrixD_Eigen tmp( inst );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Identity( CPKInstance & inst, int r, int c ) {
+	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Identity( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
 	return tmp;
@@ -943,8 +943,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Identity( CPKInstance & inst, int r, int c ) 
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Identity( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
-	CPKMatrixD_Eigen tmp( inst );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Identity( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Identity( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
 	return tmp;
@@ -953,8 +953,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Identity( CPKInstance & inst, int r, int c, C
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Constant( CPKInstance & inst, int r, int c, double f ) {
-	CPKMatrixD_Eigen tmp( inst );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Constant( CPKInstance & inst, int r, int c, double f ) {
+	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Constant( r, c, f );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
 	return tmp;
@@ -963,8 +963,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Constant( CPKInstance & inst, int r, int c, d
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Constant( CPKInstance & inst, int r, int c, double f, CPKMemLogID id ) {
-	CPKMatrixD_Eigen tmp( inst );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Constant( CPKInstance & inst, int r, int c, double f, CPKMemLogID id ) {
+	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Constant( r, c, f );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
 	return tmp;
@@ -973,8 +973,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Constant( CPKInstance & inst, int r, int c, d
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c ) {
-	CPKMatrixD_Eigen tmp( inst );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c ) {
+	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Zero( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
 	return tmp;
@@ -983,8 +983,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c ) {
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c ) {
-	CPKMatrixD_Eigen tmp( inst );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c ) {
+	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
 	return tmp;
@@ -993,8 +993,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c ) {
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
-	CPKMatrixD_Eigen tmp( inst, id );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	CPKLAMatrixD_Eigen tmp( inst, id );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Zero( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
 	return tmp;
@@ -1003,8 +1003,8 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMe
 
 
 
-CPKMatrixD_Eigen CPKMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
-	CPKMatrixD_Eigen tmp( inst, id );
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	CPKLAMatrixD_Eigen tmp( inst, id );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
 	return tmp;
@@ -1014,7 +1014,7 @@ CPKMatrixD_Eigen CPKMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c, CPKM
 
 
 // Get raw data pointer (read/write access) for column-major memory layout
-double* CPKMatrixD_Eigen::GetRawPointer_CM_RW() {
+double* CPKLAMatrixD_Eigen::GetRawPointer_CM_RW() {
 	return ((Eigen::MatrixXd*)m_pMatrix)->data();
 }
 
@@ -1022,7 +1022,7 @@ double* CPKMatrixD_Eigen::GetRawPointer_CM_RW() {
 
 
 // Get raw data pointer (constant read access) for column-major memory layout
-const double* CPKMatrixD_Eigen::GetRawPointer_CM_Const() const {
+const double* CPKLAMatrixD_Eigen::GetRawPointer_CM_Const() const {
 	return ((Eigen::MatrixXd*)m_pMatrix)->data();
 }
 
@@ -1038,7 +1038,7 @@ const double* CPKMatrixD_Eigen::GetRawPointer_CM_Const() const {
 
 
 
-CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKInstance & inst ) : m_IN( inst )
+CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( CPKInstance & inst ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( PK_MEMLOG_MAT_OTHER )
 	#endif
@@ -1049,7 +1049,7 @@ CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKInstance & inst ) : m_IN( inst )
 
 
 
-CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst )
+CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( id.m_iID )
 	#endif
@@ -1063,7 +1063,7 @@ CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN(
 
 
 
-CPKMatrixC_Eigen::CPKMatrixC_Eigen( const CPKMatrixC_Eigen & mat ) : m_IN( mat.m_IN )
+CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat ) : m_IN( mat.m_IN )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( mat.m_iMemLogID )
 	#endif
@@ -1076,7 +1076,7 @@ CPKMatrixC_Eigen::CPKMatrixC_Eigen( const CPKMatrixC_Eigen & mat ) : m_IN( mat.m
 
 
 #ifdef PK_MEMLOG
-	CPKMatrixC_Eigen::CPKMatrixC_Eigen( const CPKMatrixC_Eigen & mat, CPKMemLogID id ) : m_IN( mat.m_IN ),
+	CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat, CPKMemLogID id ) : m_IN( mat.m_IN ),
 		m_iMemLogID( id.m_iID ) {
 		m_pMatrix = new Eigen::MatrixXcd( *(Eigen::MatrixXcd*)mat.m_pMatrix );
 		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double) );
@@ -1086,7 +1086,7 @@ CPKMatrixC_Eigen::CPKMatrixC_Eigen( const CPKMatrixC_Eigen & mat ) : m_IN( mat.m
 
 
 
-CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKInstance & inst, int r, int c ) : m_IN( inst )
+CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( PK_MEMLOG_MAT_OTHER )
 	#endif
@@ -1099,7 +1099,7 @@ CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKInstance & inst, int r, int c ) : m_IN( i
 
 
 #ifdef PK_MEMLOG
-	CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
+	CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
 		m_pMatrix = new Eigen::MatrixXcd( r, c );
 		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*2*sizeof(double) );
 	}
@@ -1108,7 +1108,7 @@ CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKInstance & inst, int r, int c ) : m_IN( i
 
 
 
-CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKMatrixC_Eigen && mat ) noexcept : m_IN( mat.m_IN ) {
+CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( CPKLAMatrixC_Eigen && mat ) noexcept : m_IN( mat.m_IN ) {
 	m_pMatrix = mat.m_pMatrix;
 	mat.m_pMatrix = nullptr;
 	#ifdef PK_MEMLOG
@@ -1120,7 +1120,7 @@ CPKMatrixC_Eigen::CPKMatrixC_Eigen( CPKMatrixC_Eigen && mat ) noexcept : m_IN( m
 
 
 
-CPKMatrixC_Eigen::~CPKMatrixC_Eigen() {
+CPKLAMatrixC_Eigen::~CPKLAMatrixC_Eigen() {
 	if (m_pMatrix != NULL) {
 		PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double) );
 		delete (Eigen::MatrixXcd*)m_pMatrix;
@@ -1131,9 +1131,9 @@ CPKMatrixC_Eigen::~CPKMatrixC_Eigen() {
 
 
 
-CPKMatrixC_Eigen & CPKMatrixC_Eigen::operator = ( const CPKMatrixC_Eigen & mat ) {
+CPKLAMatrixC_Eigen & CPKLAMatrixC_Eigen::operator = ( const CPKLAMatrixC_Eigen & mat ) {
 	if (m_pMatrix == NULL) {
-		m_IN.pkiprintf_err( "\nCPKMatrixC_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKLAMatrixC_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
 		PKABORT;
 	}
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double) );
@@ -1145,7 +1145,7 @@ CPKMatrixC_Eigen & CPKMatrixC_Eigen::operator = ( const CPKMatrixC_Eigen & mat )
 
 
 
-CPKMatrixC_Eigen & CPKMatrixC_Eigen::operator = ( CPKMatrixC_Eigen && mat ) noexcept {
+CPKLAMatrixC_Eigen & CPKLAMatrixC_Eigen::operator = ( CPKLAMatrixC_Eigen && mat ) noexcept {
 	if (this != &mat) {
 		if (m_pMatrix != NULL) {
 			PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double) );
@@ -1162,7 +1162,7 @@ CPKMatrixC_Eigen & CPKMatrixC_Eigen::operator = ( CPKMatrixC_Eigen && mat ) noex
 
 
 
-void CPKMatrixC_Eigen::SetID( int id ) {
+void CPKLAMatrixC_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
 		m_iMemLogID = id;
 	#else
@@ -1173,7 +1173,7 @@ void CPKMatrixC_Eigen::SetID( int id ) {
 
 
 
-void CPKMatrixC_Eigen::Resize( int r, int c ) {
+void CPKLAMatrixC_Eigen::Resize( int r, int c ) {
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double) );
 	*(Eigen::MatrixXcd*)m_pMatrix = Eigen::MatrixXcd( r, c );
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double) );
@@ -1182,36 +1182,36 @@ void CPKMatrixC_Eigen::Resize( int r, int c ) {
 
 
 
-std::complex<double> & CPKMatrixC_Eigen::operator () ( int r, int c ) {
+std::complex<double> & CPKLAMatrixC_Eigen::operator () ( int r, int c ) {
 	return (*(Eigen::MatrixXcd*)m_pMatrix)( r, c );
 }
 
 
 
 
-std::complex<double> CPKMatrixC_Eigen::operator () ( int r, int c ) const {
+std::complex<double> CPKLAMatrixC_Eigen::operator () ( int r, int c ) const {
 	return (*(Eigen::MatrixXcd*)m_pMatrix)( r, c );
 }
 
 
 
 
-int CPKMatrixC_Eigen::GetRows() const {
+int CPKLAMatrixC_Eigen::GetRows() const {
 	return (int)((Eigen::MatrixXcd*)m_pMatrix)->rows();
 }
 
 
 
 
-int CPKMatrixC_Eigen::GetCols() const {
+int CPKLAMatrixC_Eigen::GetCols() const {
 	return (int)((Eigen::MatrixXcd*)m_pMatrix)->cols();
 }
 
 
 
 
-CPKMatrixC_Eigen CPKMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c ) {
-	CPKMatrixC_Eigen tmp( inst );
+CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c ) {
+	CPKLAMatrixC_Eigen tmp( inst );
 	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd::Zero( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*2*sizeof(double) );
 	return tmp;
@@ -1220,8 +1220,8 @@ CPKMatrixC_Eigen CPKMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c ) {
 
 
 
-CPKMatrixC_Eigen CPKMatrixC_Eigen::Unset( CPKInstance & inst, int r, int c ) {
-	CPKMatrixC_Eigen tmp( inst );
+CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Unset( CPKInstance & inst, int r, int c ) {
+	CPKLAMatrixC_Eigen tmp( inst );
 	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*2*sizeof(double) );
 	return tmp;
@@ -1230,8 +1230,8 @@ CPKMatrixC_Eigen CPKMatrixC_Eigen::Unset( CPKInstance & inst, int r, int c ) {
 
 
 
-CPKMatrixC_Eigen CPKMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
-	CPKMatrixC_Eigen tmp( inst, id );
+CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	CPKLAMatrixC_Eigen tmp( inst, id );
 	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd::Zero( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*2*sizeof(double) );
 	return tmp;
@@ -1241,7 +1241,7 @@ CPKMatrixC_Eigen CPKMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMe
 
 
 // Get raw data pointer (read/write access) for column-major memory layout
-std::complex<double>* CPKMatrixC_Eigen::GetRawPointer_CM_RW() {
+std::complex<double>* CPKLAMatrixC_Eigen::GetRawPointer_CM_RW() {
 	return ((Eigen::MatrixXcd*)m_pMatrix)->data();
 }
 
@@ -1249,7 +1249,7 @@ std::complex<double>* CPKMatrixC_Eigen::GetRawPointer_CM_RW() {
 
 
 // Get raw data pointer (constant read access) for column-major memory layout
-const std::complex<double>* CPKMatrixC_Eigen::GetRawPointer_CM_Const() const {
+const std::complex<double>* CPKLAMatrixC_Eigen::GetRawPointer_CM_Const() const {
 	return ((Eigen::MatrixXcd*)m_pMatrix)->data();
 }
 
@@ -1272,12 +1272,12 @@ const std::complex<double>* CPKMatrixC_Eigen::GetRawPointer_CM_Const() const {
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 ) {
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix * *(Eigen::MatrixXd*)m2.m_pMatrix;
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
@@ -1299,12 +1299,12 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul( const CPKMatrixD_Eigen & m1, const 
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 ) {
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix * ((Eigen::MatrixXd*)m2.m_pMatrix)->transpose();
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
@@ -1326,12 +1326,12 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT( const CPKMatrixD_Eigen & m1, con
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_TN( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 ) {
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_TN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = ((Eigen::MatrixXd*)m1.m_pMatrix)->transpose() * *(Eigen::MatrixXd*)m2.m_pMatrix;
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
@@ -1353,12 +1353,12 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_TN( const CPKMatrixD_Eigen & m1, con
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Diag( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 ) {
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Diag( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKVectorD_Eigen tmp( m_IN );
+	CPKLAVectorD_Eigen tmp( m_IN );
 	// Diagonal of A * B^T: element-wise multiply A and B, then sum across the rows.
 	*(Eigen::VectorXd*)tmp.m_pVector = (((Eigen::MatrixXd*)m1.m_pMatrix)->cwiseProduct(*(Eigen::MatrixXd*)m2.m_pMatrix)).rowwise().sum();
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
@@ -1382,12 +1382,12 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Diag( const CPKMatrixD_Eigen & m1
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_TN_Diag( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 ) {
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_TN_Diag( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKVectorD_Eigen tmp( m_IN );
+	CPKLAVectorD_Eigen tmp( m_IN );
 	// Diagonal of A^T * B: element-wise multiply A and B, sum down the columns,
 	// and transpose the resulting RowVector back into a standard ColumnVector.
 	*(Eigen::VectorXd*)tmp.m_pVector = (((Eigen::MatrixXd*)m1.m_pMatrix)->cwiseProduct(*(Eigen::MatrixXd*)m2.m_pMatrix)).colwise().sum().transpose();
@@ -1412,13 +1412,13 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_TN_Diag( const CPKMatrixD_Eigen & m1
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2,
-		const CPKMatrixD_Eigen & m3 ) {
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2,
+		const CPKLAMatrixD_Eigen & m3 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix * *(Eigen::MatrixXd*)m2.m_pMatrix * *(Eigen::MatrixXd*)m3.m_pMatrix;
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
@@ -1439,13 +1439,13 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul( const CPKMatrixD_Eigen & m1, con
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_TNN( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2,
-		const CPKMatrixD_Eigen & m3 ) {
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_TNN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2,
+		const CPKLAMatrixD_Eigen & m3 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = ((Eigen::MatrixXd*)m1.m_pMatrix)->transpose() * *(Eigen::MatrixXd*)m2.m_pMatrix * *(Eigen::MatrixXd*)m3.m_pMatrix;
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
@@ -1466,13 +1466,13 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_TNN( const CPKMatrixD_Eigen & m1,
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_NNT( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2,
-		const CPKMatrixD_Eigen & m3 ) {
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_NNT( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2,
+		const CPKLAMatrixD_Eigen & m3 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix * *(Eigen::MatrixXd*)m2.m_pMatrix * ((Eigen::MatrixXd*)m3.m_pMatrix)->transpose();
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
@@ -1493,13 +1493,13 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_NNT( const CPKMatrixD_Eigen & m1,
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKMatrixD_Eigen & m1, const CPKVectorD_Eigen & v2,
-		const CPKMatrixD_Eigen & m3 ) {
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen & m1, const CPKLAVectorD_Eigen & v2,
+		const CPKLAMatrixD_Eigen & m3 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix * ((Eigen::VectorXd*)v2.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)m3.m_pMatrix)->transpose();
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
@@ -1520,12 +1520,12 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKMatrixD_Eigen & m1
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKMatrixD_Eigen & m13, const CPKVectorD_Eigen & v2 ) {
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen & m13, const CPKLAVectorD_Eigen & v2 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m13.m_pMatrix * ((Eigen::VectorXd*)v2.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)m13.m_pMatrix)->transpose();
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
@@ -1546,13 +1546,13 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKMatrixD_Eigen & m1
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMatMatMul_TNNNN( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2,
-		const CPKMatrixD_Eigen & m3, const CPKMatrixD_Eigen & m4, const CPKMatrixD_Eigen & m5 ) {
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMatMatMul_TNNNN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2,
+		const CPKLAMatrixD_Eigen & m3, const CPKLAMatrixD_Eigen & m4, const CPKLAMatrixD_Eigen & m5 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = ((Eigen::MatrixXd*)m1.m_pMatrix)->transpose() * *(Eigen::MatrixXd*)m2.m_pMatrix *
 		*(Eigen::MatrixXd*)m3.m_pMatrix * *(Eigen::MatrixXd*)m4.m_pMatrix * *(Eigen::MatrixXd*)m5.m_pMatrix;
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
@@ -1576,8 +1576,8 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMatMatMul_TNNNN( const CPKMatrixD_Eig
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatAdd( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 ) {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatAdd( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix + *(Eigen::MatrixXd*)m2.m_pMatrix;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	return tmp;
@@ -1586,8 +1586,8 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatAdd( const CPKMatrixD_Eigen & m1, const CPK
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatDiff( const CPKMatrixD_Eigen & m1, const CPKMatrixD_Eigen & m2 ) {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix - *(Eigen::MatrixXd*)m2.m_pMatrix;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	return tmp;
@@ -1596,9 +1596,9 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatDiff( const CPKMatrixD_Eigen & m1, const CP
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::MatVecMul( const CPKMatrixD_Eigen & m, const CPKVectorD_Eigen & v ) {
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatVecMul( const CPKLAMatrixD_Eigen & m, const CPKLAVectorD_Eigen & v ) {
 	PK_TIMER_START_4( LINALG_Mat_Vec_Mul );
-	CPKVectorD_Eigen tmp( m_IN );
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = *(Eigen::MatrixXd*)m.m_pMatrix * *(Eigen::VectorXd*)v.m_pVector;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	PK_TIMER_STOP_4( LINALG_Mat_Vec_Mul );
@@ -1608,9 +1608,9 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::MatVecMul( const CPKMatrixD_Eigen & m, const C
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::MatVecMul_T( const CPKMatrixD_Eigen & m, const CPKVectorD_Eigen & v ) {
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatVecMul_T( const CPKLAMatrixD_Eigen & m, const CPKLAVectorD_Eigen & v ) {
 	PK_TIMER_START_4( LINALG_Mat_Vec_Mul );
-	CPKVectorD_Eigen tmp( m_IN );
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = ((Eigen::MatrixXd*)m.m_pMatrix)->transpose() * *(Eigen::VectorXd*)v.m_pVector;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	PK_TIMER_STOP_4( LINALG_Mat_Vec_Mul );
@@ -1620,7 +1620,7 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::MatVecMul_T( const CPKMatrixD_Eigen & m, const
 
 
 
-double CPKLinAlg_Eigen::DotP( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2 ) {
+double CPKLinAlg_Eigen::DotP( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2 ) {
 	PK_TIMER_START_4( LINALG_DotP );
 	const double t = ((Eigen::VectorXd*)v1.m_pVector)->dot( *(Eigen::VectorXd*)v2.m_pVector );
 	PK_TIMER_STOP_4( LINALG_DotP );
@@ -1630,8 +1630,8 @@ double CPKLinAlg_Eigen::DotP( const CPKVectorD_Eigen & v1, const CPKVectorD_Eige
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::VecDiff( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2 ) {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecDiff( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2 ) {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = *(Eigen::VectorXd*)v1.m_pVector - *(Eigen::VectorXd*)v2.m_pVector;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
@@ -1640,8 +1640,8 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::VecDiff( const CPKVectorD_Eigen & v1, const CP
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::VecAdd( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2 ) {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecAdd( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2 ) {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = *(Eigen::VectorXd*)v1.m_pVector + *(Eigen::VectorXd*)v2.m_pVector;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
@@ -1650,9 +1650,9 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::VecAdd( const CPKVectorD_Eigen & v1, const CPK
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::VecAdd( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2,
-		const CPKVectorD_Eigen & v3 ) {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecAdd( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2,
+		const CPKLAVectorD_Eigen & v3 ) {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = *(Eigen::VectorXd*)v1.m_pVector + *(Eigen::VectorXd*)v2.m_pVector + *(Eigen::VectorXd*)v3.m_pVector;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
@@ -1661,9 +1661,9 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::VecAdd( const CPKVectorD_Eigen & v1, const CPK
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::VecAdd( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2,
-		const CPKVectorD_Eigen & v3, const CPKVectorD_Eigen & v4 ) {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecAdd( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2,
+		const CPKLAVectorD_Eigen & v3, const CPKLAVectorD_Eigen & v4 ) {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = *(Eigen::VectorXd*)v1.m_pVector + *(Eigen::VectorXd*)v2.m_pVector + *(Eigen::VectorXd*)v3.m_pVector + *(Eigen::VectorXd*)v4.m_pVector;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
@@ -1672,8 +1672,8 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::VecAdd( const CPKVectorD_Eigen & v1, const CPK
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::VecVecCWMul( const CPKVectorD_Eigen & v1, const CPKVectorD_Eigen & v2 ) {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecVecCWMul( const CPKLAVectorD_Eigen & v1, const CPKLAVectorD_Eigen & v2 ) {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = ((Eigen::VectorXd*)v1.m_pVector)->cwiseProduct( *(Eigen::VectorXd*)v2.m_pVector );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
@@ -1682,8 +1682,8 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::VecVecCWMul( const CPKVectorD_Eigen & v1, cons
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::VecScale( double f, const CPKVectorD_Eigen & m ) {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecScale( double f, const CPKLAVectorD_Eigen & m ) {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = f * *(Eigen::VectorXd*)m.m_pVector;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
@@ -1692,8 +1692,8 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::VecScale( double f, const CPKVectorD_Eigen & m
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatScale( double f, const CPKMatrixD_Eigen & m ) {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatScale( double f, const CPKLAMatrixD_Eigen & m ) {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = f * *(Eigen::MatrixXd*)m.m_pMatrix;
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	return tmp;
@@ -1702,8 +1702,8 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatScale( double f, const CPKMatrixD_Eigen & m
 
 
 
-CPKMatrixD_Eigen CPKVectorD_Eigen::ToDiagonalMatrix() const {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLAVectorD_Eigen::ToDiagonalMatrix() const {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = ((Eigen::VectorXd*)m_pVector)->asDiagonal();
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	return tmp;
@@ -1712,8 +1712,8 @@ CPKMatrixD_Eigen CPKVectorD_Eigen::ToDiagonalMatrix() const {
 
 
 
-CPKVectorD_Eigen CPKLinAlg_Eigen::VecKeepVals( const CPKVectorD_Eigen & v, std::vector<int> & i ) {
-	CPKVectorD_Eigen tmp( m_IN );
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecKeepVals( const CPKLAVectorD_Eigen & v, std::vector<int> & i ) {
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = (*(Eigen::VectorXd*)v.m_pVector)( i );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
@@ -1722,8 +1722,8 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::VecKeepVals( const CPKVectorD_Eigen & v, std::
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKMatrixD_Eigen & m, std::vector<int> & i ) {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixD_Eigen & m, std::vector<int> & i ) {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( i, Eigen::all );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	return tmp;
@@ -1732,8 +1732,8 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKMatrixD_Eigen & m, std::
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatKeepCols( const CPKMatrixD_Eigen & m, std::vector<int> & j ) {
-	CPKMatrixD_Eigen tmp( m_IN );
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepCols( const CPKLAMatrixD_Eigen & m, std::vector<int> & j ) {
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( Eigen::all, j );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	return tmp;
@@ -1742,9 +1742,9 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatKeepCols( const CPKMatrixD_Eigen & m, std::
 
 
 
-CPKMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRowsCols( const CPKMatrixD_Eigen & m,
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRowsCols( const CPKLAMatrixD_Eigen & m,
 		std::vector<int> & i, std::vector<int> & j ) {
-	CPKMatrixD_Eigen tmp( m_IN );
+	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( i, j );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	return tmp;
@@ -1754,8 +1754,8 @@ CPKMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRowsCols( const CPKMatrixD_Eigen & m,
 
 
 // Forms A = [ D^1/2 Kuf^T ; L^T ]  →  A^T A = L * L^T + Kuf * D * Kuf^T  →  A^T A = Kuu + Kuf * D * Kuf^T  →  A^T A = Σ^-1 (i.e. the inverse posterior covariance).
-void CPKLinAlg_Eigen::Form_A_Matrix( CPKMatrixD_Eigen & A, const CPKMatrixD_Eigen & Kuu,
-		const CPKMatrixD_Eigen & Kuf, const CPKVectorD_Eigen & noise_vector_sqrt, const CPKMatrixD_Eigen & L ) {
+void CPKLinAlg_Eigen::Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu,
+		const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L ) {
 	PK_MEMLOG_FREE_VAR( A.m_iMemLogID, ((Eigen::MatrixXd*)A.m_pMatrix)->rows() * ((Eigen::MatrixXd*)A.m_pMatrix)->cols()*sizeof(double) );
 	*(Eigen::MatrixXd*)A.m_pMatrix = Eigen::MatrixXd::Zero( Kuf.GetCols() + Kuu.GetCols(), Kuu.GetCols() );
 	((Eigen::MatrixXd*)A.m_pMatrix)->block( 0, 0, Kuf.GetCols(), Kuu.GetCols() ) = ((Eigen::VectorXd*)noise_vector_sqrt.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)Kuf.m_pMatrix)->transpose();
@@ -1766,8 +1766,8 @@ void CPKLinAlg_Eigen::Form_A_Matrix( CPKMatrixD_Eigen & A, const CPKMatrixD_Eige
 
 
 
-void CPKLinAlg_Eigen::QR_Stuff( const CPKMatrixD_Eigen & A, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b,
-		const CPKMatrixD_Eigen & Kuu_eye, CPKMatrixD_Eigen & R_inv, bool silent ) {
+void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b,
+		const CPKLAMatrixD_Eigen & Kuu_eye, CPKLAMatrixD_Eigen & R_inv, bool silent ) {
 	PK_TIMER_START_4( LINALG_QR );
 	#if 0
 		// Print parts of matrix A
@@ -1841,8 +1841,8 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKMatrixD_Eigen & A, const CPKVectorD_Eig
 // Forms M = (Kuu + jitter * I) + (Kuf * D * Kuf^T), with D = diag( noise_vector ) and Kuu + jitter * I = L * L^T.
 // M is A^T A for the tall matrix A = [ D^1/2 Kuf^T ; L^T ] that PK_Form_A_Matrix() builds, i.e. the inverse posterior covariance Sigma^-1.
 // Only the lower triangle of M is filled, PK_QR_Cholesky() reads only that one.
-void CPKLinAlg_Eigen::Form_M_Matrix( CPKMatrixD_Eigen & M, const CPKMatrixD_Eigen & Kuu, const CPKMatrixD_Eigen & Kuf,
-		const CPKVectorD_Eigen & noise_vector, const CPKMatrixD_Eigen & L ) {
+void CPKLinAlg_Eigen::Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf,
+		const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L ) {
 
 	PK_MEMLOG_FREE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
 
@@ -1868,8 +1868,8 @@ void CPKLinAlg_Eigen::Form_M_Matrix( CPKMatrixD_Eigen & M, const CPKMatrixD_Eige
 // The price of not touching the tall matrix is that M is formed explicitly, so
 // cond( M ) = cond( A )^2. The Cholesky fails once that becomes too large, which is
 // what the return value reports, the caller should then fall back to PK_QR_Stuff().
-bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKMatrixD_Eigen & M, const CPKVectorD_Eigen & b, CPKVectorD_Eigen & Q_b,
-		const CPKMatrixD_Eigen & Kuu_eye, CPKMatrixD_Eigen & R_inv, bool silent ) {
+bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b,
+		const CPKLAMatrixD_Eigen & Kuu_eye, CPKLAMatrixD_Eigen & R_inv, bool silent ) {
 
 	PK_TIMER_START_4( LINALG_QR );
 
@@ -1910,8 +1910,8 @@ bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKMatrixD_Eigen & M, const CPKVecto
 
 
 
-void CPKLinAlg_Eigen::Cholesky_Solve( const CPKMatrixD_Eigen & A, CPKMatrixD_Eigen & L, const CPKMatrixD_Eigen & in,
-		CPKMatrixD_Eigen & out ) {
+void CPKLinAlg_Eigen::Cholesky_Solve( const CPKLAMatrixD_Eigen & A, CPKLAMatrixD_Eigen & L, const CPKLAMatrixD_Eigen & in,
+		CPKLAMatrixD_Eigen & out ) {
 	PK_TIMER_START_4( LINALG_Cholesky );
 	Eigen::LLT<Eigen::MatrixXd> chol( *(Eigen::MatrixXd*)A.m_pMatrix );
 	auto tL = chol.matrixL();
@@ -1927,7 +1927,7 @@ void CPKLinAlg_Eigen::Cholesky_Solve( const CPKMatrixD_Eigen & A, CPKMatrixD_Eig
 
 
 
-void CPKLinAlg_Eigen::StableSortVector( CPKVectorD_Eigen & vec, bool reverse ) {
+void CPKLinAlg_Eigen::StableSortVector( CPKLAVectorD_Eigen & vec, bool reverse ) {
 	if (reverse)
 		std::stable_sort( ((Eigen::VectorXd*)vec.m_pVector)->begin(), ((Eigen::VectorXd*)vec.m_pVector)->end(), std::greater<double>() );
 	else
@@ -1938,7 +1938,7 @@ void CPKLinAlg_Eigen::StableSortVector( CPKVectorD_Eigen & vec, bool reverse ) {
 		stable_sort( indices.begin(), indices.end(), [&vec](int i1, int i2) { return vec(i1) > vec(i2); } );
 	else
 		stable_sort( indices.begin(), indices.end(), [&vec](int i1, int i2) { return vec(i1) < vec(i2); } );
-	CPKVectorD_Eigen tmp(vec.GetDim());
+	CPKLAVectorD_Eigen tmp(vec.GetDim());
 	for (int z=0;z<vec.GetDim();z++)
 		tmp(z) = vec(indices[z]);
 	for (int z=0;z<vec.GetDim();z++)
@@ -1948,8 +1948,8 @@ void CPKLinAlg_Eigen::StableSortVector( CPKVectorD_Eigen & vec, bool reverse ) {
 
 
 
-void CPKLinAlg_Eigen::SelfAdjointEigenSolver( const CPKMatrixD_Eigen & kernel, CPKMatrixD_Eigen & eigvecs,
-		CPKVectorD_Eigen & eigvals ) {
+void CPKLinAlg_Eigen::SelfAdjointEigenSolver( const CPKLAMatrixD_Eigen & kernel, CPKLAMatrixD_Eigen & eigvecs,
+		CPKLAVectorD_Eigen & eigvals ) {
 	PK_TIMER_START_4( LINALG_SelfAdjointEigenSolver );
 	//Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es;
 	//es.compute(*(Eigen::MatrixXd*)kernel.m_pMatrix);
@@ -1972,7 +1972,7 @@ void CPKLinAlg_Eigen::SelfAdjointEigenSolver( const CPKMatrixD_Eigen & kernel, C
 
 
 // diag((M + shift*I)^-1) for symmetric PSD M, via Cholesky.
-CPKVectorD_Eigen CPKLinAlg_Eigen::DiagInverseSPD( const CPKMatrixD_Eigen & M, double shift ) {
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::DiagInverseSPD( const CPKLAMatrixD_Eigen & M, double shift ) {
 	PK_TIMER_START_4( LINALG_DiagInverse );
 
 	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;
@@ -2006,7 +2006,7 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::DiagInverseSPD( const CPKMatrixD_Eigen & M, do
 	const Eigen::MatrixXd L_inv = llt.matrixL().solve( Eigen::MatrixXd::Identity( n, n ) );
 
 	// diag(A^-1)_i = || column i of L^-1 ||^2, since A^-1 = L^-T L^-1.
-	CPKVectorD_Eigen tmp( m_IN );
+	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = L_inv.colwise().squaredNorm().transpose();
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 
@@ -2019,7 +2019,7 @@ CPKVectorD_Eigen CPKLinAlg_Eigen::DiagInverseSPD( const CPKMatrixD_Eigen & M, do
 
 // Returns max_i sum_j |M_ij|. By Gershgorin's theorem this bounds the largest eigenvalue of
 // a symmetric PSD matrix from above, so it is a factorization-free stand-in for lambda_max.
-double CPKLinAlg_Eigen::MatMaxAbsRowSum( const CPKMatrixD_Eigen & M ) {
+double CPKLinAlg_Eigen::MatMaxAbsRowSum( const CPKLAMatrixD_Eigen & M ) {
 	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;
 	if (mat.rows() == 0)
 		return 0.0;
@@ -2055,7 +2055,7 @@ double CPKLinAlg_Eigen::MatMaxAbsRowSum( const CPKMatrixD_Eigen & M ) {
 // over the surviving indices, U and the downdate count reset).
 //
 // Returns indices of the to be removed environments, ascending.
-std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKMatrixD_Eigen & M, double shift,
+std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKLAMatrixD_Eigen & M, double shift,
 		const std::vector<int> & env_type, const std::vector<int> & caps, double tie_rel_tol ) {
 
 	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;

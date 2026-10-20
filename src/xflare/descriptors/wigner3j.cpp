@@ -52,13 +52,13 @@
 
 
 // See compute_wigner.py for the calculation of these coefficients.
-CPKVectorD compute_coeffs( CPKInstance & inst, int lmax ) {
+CPKLAVectorD compute_coeffs( CPKInstance & inst, int lmax ) {
 
 	// Flat 6D array over (l1, l2, l3, m1, m2, m3). Sized in integer arithmetic to match
 	// the strides B3::precompute_angular_indices() uses to index it.
 	const int lp1_2 = (lmax + 1) * (lmax + 1);
 
-	CPKVectorD wigner3j_coeffs = CPKVectorD::Zero( inst, lp1_2 * lp1_2 * lp1_2 );
+	CPKLAVectorD wigner3j_coeffs = CPKLAVectorD::Zero( inst, lp1_2 * lp1_2 * lp1_2 );
 
 	if (lmax == 0) {
 		wigner3j_coeffs(     0 ) =  1.0;

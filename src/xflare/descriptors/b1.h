@@ -71,7 +71,7 @@ public:
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
-		const CPKMatrixD & cutoffs
+		const CPKLAMatrixD & cutoffs
 	);
 
 
@@ -84,11 +84,11 @@ public:
 
 	#ifdef PK_XFLARE_LOWMEM
 
-		CPKMatrixD compute_force_dot(
-			const CPKMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		CPKLAMatrixD compute_force_dot(
+			const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 		) override;
 
-		CPKMatrixD compute_force_dervs(
+		CPKLAMatrixD compute_force_dervs(
 			const CXF_DescriptorValues & desc, const int species
 		) override;
 
@@ -103,7 +103,7 @@ public:
 	std::string m_radial_basis, m_cutoff_function;
 	std::vector<double> m_cutoff_hyps;
 	std::vector<int> m_descriptor_settings;
-	CPKMatrixD m_cutoffs;
+	CPKLAMatrixD m_cutoffs;
 
 };
 
@@ -112,10 +112,10 @@ public:
 
 void compute_b1(
 	CPKInstance & inst,
-	CPKMatrixD & B1_vals, CPKMatrixD & B1_force_dervs,
-	CPKVectorD & B1_norms, CPKVectorD & B1_force_dots,
-	const CPKMatrixD & single_bond_vals,
-	const CPKMatrixD & single_bond_force_dervs,
+	CPKLAMatrixD & B1_vals, CPKLAMatrixD & B1_force_dervs,
+	CPKLAVectorD & B1_norms, CPKLAVectorD & B1_force_dots,
+	const CPKLAMatrixD & single_bond_vals,
+	const CPKLAMatrixD & single_bond_force_dervs,
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
