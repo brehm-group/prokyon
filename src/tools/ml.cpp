@@ -1703,11 +1703,14 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 		// Also add N highest-error envs
 		if (n_high_err > 0) {
 
-			std::vector<int> high_err_atoms;
-			snap->GetHighErrorAtomIndices( high_err_atoms, err_threshold );
+			std::vector<int> atoms;
+			snap->GetHighErrorAtomIndices( atoms, err_threshold );
 
-			if ((int)high_err_atoms.size() > n_high_err)
-				high_err_atoms.resize( n_high_err );
+			if ((int)atoms.size() > n_high_err)
+				atoms.resize( n_high_err );
+
+			// The same atoms for every kernel
+			const std::vector<std::vector<int> > high_err_atoms( m_pSGPModel->m_n_kernels, atoms );
 
 			m_pSGPModel->add_mix_environments( *str, n_added, thresholds, high_err_atoms, m_bCUR );
 
@@ -1718,8 +1721,11 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 		// Add only high-error envs using err_threshold (triggered by a `thresh_env` < 1.0e-12)
 		if (n_high_err > 0) {
 
-			std::vector<int> high_err_atoms;
-			snap->GetHighErrorAtomIndices( high_err_atoms, err_threshold );
+			std::vector<int> atoms;
+			snap->GetHighErrorAtomIndices( atoms, err_threshold );
+
+			// The same atoms for every kernel
+			const std::vector<std::vector<int> > high_err_atoms( m_pSGPModel->m_n_kernels, atoms );
 
 			m_pSGPModel->add_specific_environments( *str, high_err_atoms, m_bCUR );
 
@@ -1909,25 +1915,42 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 	if (local) {
 
-		snap->m_faLoc.resize( m_pSystem->m_iNOA );
-		snap->m_faaLoc.resize( str->m_local_uncertainties.size() );
-		for (z=0;z<(int)str->m_local_uncertainties.size();z++)
-			snap->m_faaLoc[ z ].resize( m_pSystem->m_iNOA );
+		const int n_kernel = (int)str->m_local_uncertainties.size();
 
-		// These seem to exist only once per atom (not per Cartesian direction), and it starts at index 0 (no total energy)...
+		snap->m_faLoc.resize( m_pSystem->m_iNOA );
+		snap->m_faaLoc.resize( n_kernel );
+		for (z=0;z<n_kernel;z++)
+			snap->m_faaLoc[ z ].resize( m_pSystem->m_iNOA );
 
 		for (z=0;z<m_pSystem->m_iNOA;z++) {
 			snap->m_faLoc[ z ] = 0;
-			for (z2=0;z2<(int)str->m_local_uncertainties.size();z2++)
+			for (z2=0;z2<n_kernel;z2++)
 				snap->m_faaLoc[ z2 ][ z ] = 0;
 		}
 
-		for (z=0;z<m_pSystem->m_iNOA;z++) {
-			for (z2=0;z2<(int)str->m_local_uncertainties.size();z2++) {
-				if (str->m_local_uncertainties[ z2 ]( z ) > snap->m_faLoc[ z ])
-					snap->m_faLoc[ z ] = str->m_local_uncertainties[ z2 ]( z );
-				if (str->m_local_uncertainties[ z2 ]( z ) > snap->m_faaLoc[ z2 ][ z ])
-					snap->m_faaLoc[ z2 ][ z ] = str->m_local_uncertainties[ z2 ]( z );
+		// The local uncertainties are indexed by cluster (grouped by type), not by atom:
+		// cluster cumulative_type_count[ s ] + i belongs to atom atom_indices[ s ][ i ]
+		for (z2=0;z2<n_kernel;z2++) {
+
+			const CXF_DescriptorValues & desc = str->m_descriptors[ z2 ];
+
+			if (desc.m_n_clusters != str->m_local_uncertainties[ z2 ].GetDim()) {
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Cluster count mismatch for kernel %d (%d vs %d), skipping its local uncertainties.\n\n",
+					z2 + 1, desc.m_n_clusters, str->m_local_uncertainties[ z2 ].GetDim() );
+				continue;
+			}
+
+			for (int s = 0; s < desc.m_n_types; s++) {
+				for (int i = 0; i < (int)desc.m_atom_indices[ s ].size(); i++) {
+
+					const int a = desc.m_atom_indices[ s ][ i ];
+					const double val = str->m_local_uncertainties[ z2 ]( desc.m_cumulative_type_count[ s ] + i );
+
+					if (val > snap->m_faLoc[ a ])
+						snap->m_faLoc[ a ] = val;
+					if (val > snap->m_faaLoc[ z2 ][ a ])
+						snap->m_faaLoc[ z2 ][ a ] = val;
+				}
 			}
 		}
 	}
@@ -1937,8 +1960,9 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 		snap->m_faSOR.resize( m_pSystem->m_iNOA );
 
+		// Std as per-component RMS, the convention of CalcAtomForceDeviation()
 		for (z=0;z<m_pSystem->m_iNOA;z++)
-			snap->m_faSOR[ z ] = sqrt( SQR(str->m_variance_efs( z*3+1 )) + SQR(str->m_variance_efs( z*3+2 )) + SQR(str->m_variance_efs( z*3+3 )) ) / m_fUnitFactor;
+			snap->m_faSOR[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
 	}
 
 
@@ -1948,8 +1972,9 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 
 		m_pSGPModel->predict_DTC( *str );
 
+		// Std as per-component RMS
 		for (z=0;z<m_pSystem->m_iNOA;z++)
-			snap->m_faDTC[ z ] = sqrt( SQR(str->m_variance_efs( z*3+1 )) + SQR(str->m_variance_efs( z*3+2 )) + SQR(str->m_variance_efs( z*3+3 )) ) / m_fUnitFactor;
+			snap->m_faDTC[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
 	}
 
 	PK_TIMER_STOP_1( XFLARE_ML_PredictStructure );

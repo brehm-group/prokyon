@@ -447,11 +447,11 @@ public:
 
 	void SelfAdjointEigenSolver( const CPKLAMatrixD_Eigen &, CPKLAMatrixD_Eigen &, CPKLAVectorD_Eigen & );
 
-	CPKLAVectorD_Eigen DiagInverseSPD( const CPKLAMatrixD_Eigen & M, double shift );
+	CPKLAVectorD_Eigen DiagRegInverse( const CPKLAMatrixD_Eigen & M, double shift );
 
 	double MatMaxAbsRowSum( const CPKLAMatrixD_Eigen & M );
 
-	std::vector<int> SeqDiagInverseDiscard( const CPKLAMatrixD_Eigen & M, double shift,
+	std::vector<int> DiagRegInvSeqDiscard( const CPKLAMatrixD_Eigen & M, double shift,
 			const std::vector<int> & env_type, const std::vector<int> & caps, double tie_rel_tol );
 
 
@@ -494,9 +494,9 @@ private:
 #define LA_Cholesky_Solve            m_LA.Cholesky_Solve
 #define LA_StableSortVector          m_LA.StableSortVector
 #define LA_SelfAdjointEigenSolver    m_LA.SelfAdjointEigenSolver
-#define LA_DiagInverseSPD            m_LA.DiagInverseSPD
+#define LA_DiagRegInverse            m_LA.DiagRegInverse
 #define LA_MatMaxAbsRowSum           m_LA.MatMaxAbsRowSum
-#define LA_SeqDiagInverseDiscard     m_LA.SeqDiagInverseDiscard
+#define LA_DiagRegInvSeqDiscard      m_LA.DiagRegInvSeqDiscard
 
 
 

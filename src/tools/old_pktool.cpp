@@ -204,8 +204,8 @@ void PrintCmdLineHelp() {
 
 	pkprintf( "\n" );
 
-	pkprintf( "  -thresh_dft <real>      Uncertainty threshold for triggering a DFT step (defaults: Local: 0.01, SoR: 15.0)\n" );
-	pkprintf( "  -thresh_env <real>      Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.002, SoR: 5.0)\n" );
+	pkprintf( "  -thresh_dft <real>      Uncertainty threshold for triggering a DFT step (defaults: Local: 0.005, SoR: 15.0)\n" );
+	pkprintf( "  -thresh_env <real>      Uncertainty threshold for selecting uncertain environments (defaults: Local: 0.001, SoR: 5.0)\n" );
 	pkprintf( "  -n_high_err <integer>   Number of atomic environments with highest force error to be added to the sparse set (default: 0)\n" );
 	pkprintf( "  -err_thresh <real>      Error threshold for selecting high-error atomic environments in kJ mol^-1 Angstrom^-1 (default: 20.0)\n" );
 
@@ -246,7 +246,7 @@ int main( int argc, char *argv[] ) {
 	bool shuffle = false;
 	bool energy = true;
 	bool newqr = false;
-	double thresh_dft = 0.01, thresh_env = 0.002;
+	double thresh_dft = 0.005, thresh_env = 0.001;
 	int n_high_err = 0;
 	double err_thresh = 20.0;
 	int cur_method = 1;
@@ -1357,10 +1357,11 @@ int main( int argc, char *argv[] ) {
 	//ml->m_fUnitFactor = 1.0;
 	ml->m_fUnitFactor = 0.01;
 
+	// The model works in units of m_fUnitFactor * kJ/mol, so the noises are converted to them
 	ml->SetNoise(
-		noise_e * sys->m_iNOA, // Energy noise (in kJ/mol, so about 5 meV/atom)
-		noise_f,               // Force noise (in kJ/mol/A, so about 5 meV/A)
-		0.059                  // Stress noise (in kJ/A^3, so about 0.1 GPa)
+		noise_e * sys->m_iNOA * ml->m_fUnitFactor, // Energy noise of the frame
+		noise_f * ml->m_fUnitFactor,               // Force noise
+		0.059                                      // Stress noise (in kJ/A^3, so about 0.1 GPa)
 	);
 
 	if ((avg_nenvs > 0) && (min_nenvs > avg_nenvs)) {

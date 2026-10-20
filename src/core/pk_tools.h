@@ -554,12 +554,12 @@ inline unsigned int bit_set_to( const unsigned int number, unsigned int n, bool 
 
 
 inline unsigned int bit_clear( const unsigned int number, unsigned int n ) {
-	return number | ((unsigned int)0 << n);
+	return number & ~((unsigned int)1 << n);
 }
 
 
 inline void bit_clear_inplace( unsigned int & number, unsigned int n ) {
-	number |= ((unsigned int)0 << n);
+	number &= ~((unsigned int)1 << n);
 }
 
 

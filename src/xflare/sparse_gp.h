@@ -61,7 +61,7 @@ public:
 
 	void add_all_environments( const CXF_Structure & structure, bool cur );
 
-	void add_specific_environments( const CXF_Structure & structure, const std::vector<int> atoms,
+	void add_specific_environments( const CXF_Structure & structure, const std::vector<std::vector<int> > & atoms,
 		bool cur, bool no_kernel_update = false );
 
 	void add_random_environments( const CXF_Structure & structure, const std::vector<int> & n_added,
@@ -74,7 +74,7 @@ public:
 		bool cur );
 
 	void add_mix_environments( const CXF_Structure & structure, const std::vector<int> & n_added,
-		const std::vector<double> & uncert_threshold, const std::vector<int> & atoms, bool cur );
+		const std::vector<double> & uncert_threshold, const std::vector<std::vector<int> > & atoms, bool cur );
 
 	std::vector<CPKLAVectorD> compute_cluster_uncertainties( const CXF_Structure & structure );
 

@@ -1839,8 +1839,8 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD
 
 
 // Forms M = (Kuu + jitter * I) + (Kuf * D * Kuf^T), with D = diag( noise_vector ) and Kuu + jitter * I = L * L^T.
-// M is A^T A for the tall matrix A = [ D^1/2 Kuf^T ; L^T ] that PK_Form_A_Matrix() builds, i.e. the inverse posterior covariance Sigma^-1.
-// Only the lower triangle of M is filled, PK_QR_Cholesky() reads only that one.
+// M is A^T A for the tall matrix A = [ D^1/2 Kuf^T ; L^T ] that Form_A_Matrix() builds, i.e. the inverse posterior covariance Sigma^-1.
+// Only the lower triangle of M is filled, Cholesky_Stuff() reads only that one.
 void CPKLinAlg_Eigen::Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf,
 		const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L ) {
 
@@ -1857,17 +1857,17 @@ void CPKLinAlg_Eigen::Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_
 
 
 
-// One-pass Cholesky. Drop-in replacement for PK_QR_Stuff(), with M = A^T A in place
+// One-pass Cholesky. Drop-in replacement for QR_Stuff(), with M = A^T A in place
 // of A, and b = A^T b in place of b.
 //
 // Since M = L * L^T, the factor R = L^T is exactly the upper triangular factor that
-// PK_QR_Stuff() obtains from the QR of A ( R^T R = A^T A = M ). Both outputs therefore
+// QR_Stuff() obtains from the QR of A ( R^T R = A^T A = M ). Both outputs therefore
 // mean the same thing as in the Householder path, and the caller's post-processing is
 // unchanged.
 //
 // The price of not touching the tall matrix is that M is formed explicitly, so
 // cond( M ) = cond( A )^2. The Cholesky fails once that becomes too large, which is
-// what the return value reports, the caller should then fall back to PK_QR_Stuff().
+// what the return value reports, the caller should then fall back to QR_Stuff().
 bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b,
 		const CPKLAMatrixD_Eigen & Kuu_eye, CPKLAMatrixD_Eigen & R_inv, bool silent ) {
 
@@ -1884,7 +1884,7 @@ bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAV
 
 	if (!silent) {
 		// Determine absolute value of determinant to check for singularity...
-		// diag( R ) == diag( L^T ) == diag( L ), so this is the same quantity that PK_QR_Stuff() reports.
+		// diag( R ) == diag( L^T ) == diag( L ), so this is the same quantity that QR_Stuff() reports.
 		// log₁₀ |det R| = log₁₀ |Πᵢ Rᵢᵢ| = log₁₀ Πᵢ|Rᵢᵢ| = Σᵢ log₁₀|Rᵢᵢ|
 		double logdet = 0.0;
 		for (int z=0;z<L.rows();z++)
@@ -1972,7 +1972,7 @@ void CPKLinAlg_Eigen::SelfAdjointEigenSolver( const CPKLAMatrixD_Eigen & kernel,
 
 
 // diag((M + shift*I)^-1) for symmetric PSD M, via Cholesky.
-CPKLAVectorD_Eigen CPKLinAlg_Eigen::DiagInverseSPD( const CPKLAMatrixD_Eigen & M, double shift ) {
+CPKLAVectorD_Eigen CPKLinAlg_Eigen::DiagRegInverse( const CPKLAMatrixD_Eigen & M, double shift ) {
 	PK_TIMER_START_4( LINALG_DiagInverse );
 
 	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;
@@ -1994,12 +1994,12 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::DiagInverseSPD( const CPKLAMatrixD_Eigen & M
 			break;
 
 		if (attempt == max_attempts) {
-			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::DiagInverseSPD(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::DiagRegInverse(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
 			PKABORT;
 		}
 
 		shift *= 100.0;
-		m_IN.pkiprintf( "CPKLinAlg_Eigen::DiagInverseSPD(): Cholesky failed, retrying with shift %.4g\n", shift );
+		m_IN.pkiprintf( "CPKLinAlg_Eigen::DiagRegInverse(): Cholesky failed, retrying with shift %.4g\n", shift );
 	}
 
 	// L^-1 computed as L.solve(I), solving L·X = I by forward substitution.
@@ -2030,7 +2030,7 @@ double CPKLinAlg_Eigen::MatMaxAbsRowSum( const CPKLAMatrixD_Eigen & M ) {
 
 
 // Greedy sequential removal by largest diag((M + shift*I)^-1) - the exact
-// sequential counterpart of PK_DiagInverseSPD's one-shot scores.
+// sequential counterpart of DiagRegInverse's one-shot scores.
 // After each removal the survivors' scores are re-computed via the Schur
 // identity: with W_cur the inverse of A = M + shift*I over the environments
 // still alive, deleting index e gives
@@ -2055,7 +2055,7 @@ double CPKLinAlg_Eigen::MatMaxAbsRowSum( const CPKLAMatrixD_Eigen & M ) {
 // over the surviving indices, U and the downdate count reset).
 //
 // Returns indices of the to be removed environments, ascending.
-std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKLAMatrixD_Eigen & M, double shift,
+std::vector<int> CPKLinAlg_Eigen::DiagRegInvSeqDiscard( const CPKLAMatrixD_Eigen & M, double shift,
 		const std::vector<int> & env_type, const std::vector<int> & caps, double tie_rel_tol ) {
 
 	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;
@@ -2063,7 +2063,7 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKLAMatrixD_Eige
 	const int n_types = (int)caps.size();
 
 	if ((int)env_type.size() != n) {
-		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: env_type size (%d) does not match the matrix size (%d).\n\n", (int)env_type.size(), n );
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::DiagRegInvSeqDiscard(): Error: env_type size (%d) does not match the matrix size (%d).\n\n", (int)env_type.size(), n );
 		PKABORT;
 	}
 
@@ -2071,7 +2071,7 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKLAMatrixD_Eige
 	std::vector<int> survivors( n_types, 0 );
 	for (int i = 0; i < n; i++) {
 		if ((env_type[ i ] < 0) || (env_type[ i ] >= n_types)) {
-			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: env_type[%d] = %d is out of range (%d types).\n\n", i, env_type[ i ], n_types );
+			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::DiagRegInvSeqDiscard(): Error: env_type[%d] = %d is out of range (%d types).\n\n", i, env_type[ i ], n_types );
 			PKABORT;
 		}
 		survivors[ env_type[ i ] ]++;
@@ -2086,7 +2086,7 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKLAMatrixD_Eige
 
 	PK_TIMER_START_4( LINALG_SeqDiscard );
 
-	// (M + shift*I)^-1 over a set of original indices, with the same retry as PK_DiagInverseSPD
+	// (M + shift*I)^-1 over a set of original indices, with the same retry as DiagRegInverse
 	auto invert = [&mat,this]( const std::vector<int> & ids, double shift ) -> Eigen::MatrixXd {
 		const int m = (int)ids.size();
 		Eigen::MatrixXd A( m, m );
@@ -2102,11 +2102,11 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKLAMatrixD_Eige
 			if (llt.info() == Eigen::Success)
 				break;
 			if (attempt == max_attempts) {
-				m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
+				m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::DiagRegInvSeqDiscard(): Error: Cholesky failed, the matrix is not positive definite.\n\n" );
 				PKABORT;
 			}
 			shift *= 100.0;
-			m_IN.pkiprintf( "CPKLinAlg_Eigen::SeqDiagInverseDiscard(): Cholesky failed, retrying with shift %.4g\n", shift );
+			m_IN.pkiprintf( "CPKLinAlg_Eigen::DiagRegInvSeqDiscard(): Cholesky failed, retrying with shift %.4g\n", shift );
 		}
 		return llt.solve( Eigen::MatrixXd::Identity( m, m ) ); // return the full inverse W = A^-1 = L^-T L^-1
 	};
@@ -2146,7 +2146,7 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKLAMatrixD_Eige
 			}
 		}
 		if (e < 0) {
-			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: no removable environment found, this should not happen and signals a bug!\n\n" );
+			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::DiagRegInvSeqDiscard(): Error: no removable environment found, this should not happen and signals a bug!\n\n" );
 			PKABORT;
 		}
 
@@ -2159,11 +2159,11 @@ std::vector<int> CPKLinAlg_Eigen::SeqDiagInverseDiscard( const CPKLAMatrixD_Eige
 		// Refresh: re-factorize over the surviving indices and continue.
 		if (w( e ) <= 0.0) {
 			if (n_refreshes == max_refreshes) {
-				m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiagInverseDiscard(): Error: downdated scores lost positive definiteness after %d refreshes.\n\n", max_refreshes );
+				m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::DiagRegInvSeqDiscard(): Error: downdated scores lost positive definiteness after %d refreshes.\n\n", max_refreshes );
 				PKABORT;
 			}
 			n_refreshes++;
-			m_IN.pkiprintf( "CPKLinAlg_Eigen::SeqDiagInverseDiscard(): refreshing the factorization (%d/%d)\n",
+			m_IN.pkiprintf( "CPKLinAlg_Eigen::DiagRegInvSeqDiscard(): refreshing the factorization (%d/%d)\n",
 				n_refreshes, max_refreshes );
 			std::vector<int> next;
 			next.reserve( m );
