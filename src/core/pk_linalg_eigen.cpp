@@ -55,7 +55,10 @@ const char *GetSourceVersion_pk_linalg_eigen() {
 #endif
 
 
+// Important: Only include parts of eigen under the MPL2 license, which is compatible with the MIT license
+#define EIGEN_MPL2_ONLY
 #include "../../contrib/Eigen/Dense"
+
 
 #include <algorithm>
 #include <numeric> // Iota
