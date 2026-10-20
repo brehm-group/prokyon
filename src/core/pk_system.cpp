@@ -117,7 +117,7 @@ int CPKSystem::SetFrozenAtomList( std::vector<int> idx_frozen ) {
 				idx_frozen[ z ] );
 			return PK_ERR_INVALID_PARAMETER;
 		}
-		bit_set_inplace( m_iaAtomState[ z ], 0 );
+		bit_set_inplace( m_iaAtomState[ idx_frozen[ z ] ], 0 );
 	}
 
 	return PK_SUCCESS;

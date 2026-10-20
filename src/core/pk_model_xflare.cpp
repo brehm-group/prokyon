@@ -161,18 +161,18 @@ public:
 
 CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ), m_fUnitFactor( 0.01 ),
 		m_fMaxCutoff( 0.0 ), m_fDefaultKernelSigma( 2.0 ), m_iDefaultKernelPower( 2 ), m_fDefaultCutoff( 3.7 ),
-		m_iDefault_NBas_Rad( 12 ), m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.01 ), m_fThresh_Env( 0.002 ),
+		m_iDefault_NBas_Rad( 12 ), m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.005 ), m_fThresh_Env( 0.001 ),
 		m_i_n_high_err( 0 ), m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_bPredictEnergy( true ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
 
-	// Default noise
+	// Default noise values; converted to the model units in InitializeModel(), where the atom count is known.
 	SetNoise(
-		0.5 * GetAtomCount(), // Energy noise (in kJ/mol, so about 5 meV/atom)
-		0.5,                  // Force noise (in kJ/mol/A, so about 5 meV/A)
-		0.059                 // Stress noise (in kJ/A^3, so about 0.1 GPa)
+		0.5,     // Energy noise (in kJ/mol/atom, so about 5 meV/atom)
+		0.5,     // Force noise (in kJ/mol/A, so about 5 meV/A)
+		0.059    // Stress noise (in kJ/A^3, so about 0.1 GPa)
 	);
 }
 
@@ -223,12 +223,12 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		sec_kernel->CreateEntry_Flag( "Type",       "NDP", PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateEntry_Real( "Power",      2.0,   PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateEntry_Real( "Sigma",      2.0,   PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateEntry_Real( "Thresh_Env", 0.2,   PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateEntry_Real( "Thresh_Env", 0.001, PK_DATABASE_SOURCE_DEFAULT );
 
 		sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
 
 		sec_desc->CreateEntry_Flag(    "Type",      "B2",  PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateEntry_Real(    "Cutoff",    4.0,   PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateEntry_Real(    "Cutoff",    3.7,   PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateEntry_Integer( "nbas_rad",  12,    PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateEntry_Integer( "lmax",      3,     PK_DATABASE_SOURCE_DEFAULT );
 	}
@@ -403,15 +403,13 @@ int CPKModel_XFlare::InitializeModel() {
 
 
 
+	// The model works in units of m_fUnitFactor * kJ/mol, so the noises are converted to them
 	m_pImpl->m_pSGPModel = new CXF_SparseGP(
 		m_IN,
 		m_pImpl->m_oaKernels,
-		//m_fNoiseEnergy * m_fUnitFactor,
-		//m_fNoiseForce * m_fUnitFactor,
-		//m_fNoiseStress * m_fUnitFactor
-		m_fNoiseEnergy,
-		m_fNoiseForce,
-		m_fNoiseStress
+		m_fNoiseEnergy * GetAtomCount() * m_fUnitFactor, // Energy noise of the frame
+		m_fNoiseForce * m_fUnitFactor,                   // Force noise
+		m_fNoiseStress                                   // Stress noise (should it be scaled?)
 	);
 
 
@@ -630,12 +628,9 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel = new CXF_SparseGP(
 		m_IN,
 		m_pImpl->m_oaKernels,
-		//m_fNoiseEnergy * m_fUnitFactor,
-		//m_fNoiseForce * m_fUnitFactor,
-		//m_fNoiseStress * m_fUnitFactor
-		m_fNoiseEnergy,
-		m_fNoiseForce,
-		m_fNoiseStress
+		m_fNoiseEnergy * GetAtomCount() * m_fUnitFactor, // Energy noise of the frame
+		m_fNoiseForce * m_fUnitFactor,                   // Force noise
+		m_fNoiseStress                                   // Stress noise (should it be scaled?)
 	);
 
 #endif
@@ -911,25 +906,42 @@ int CPKModel_XFlare::Predict() {
 
 	if (local) {
 
-		pfs->m_faLoc.resize( GetSystem()->m_iAtomCount );
-		pfs->m_faaLoc.resize( str->m_local_uncertainties.size() );
-		for (z=0;z<(int)str->m_local_uncertainties.size();z++)
-			pfs->m_faaLoc[ z ].resize( GetSystem()->m_iAtomCount );
+		const int n_kernel = (int)str->m_local_uncertainties.size();
 
-		// These seem to exist only once per atom (not per Cartesian direction), and it starts at index 0 (no total energy)...
+		pfs->m_faLoc.resize( GetSystem()->m_iAtomCount );
+		pfs->m_faaLoc.resize( n_kernel );
+		for (z=0;z<n_kernel;z++)
+			pfs->m_faaLoc[ z ].resize( GetSystem()->m_iAtomCount );
 
 		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
 			pfs->m_faLoc[ z ] = 0;
-			for (z2=0;z2<(int)str->m_local_uncertainties.size();z2++)
+			for (z2=0;z2<n_kernel;z2++)
 				pfs->m_faaLoc[ z2 ][ z ] = 0;
 		}
 
-		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
-			for (z2=0;z2<(int)str->m_local_uncertainties.size();z2++) {
-				if (str->m_local_uncertainties[ z2 ]( z ) > pfs->m_faLoc[ z ])
-					pfs->m_faLoc[ z ] = str->m_local_uncertainties[ z2 ]( z );
-				if (str->m_local_uncertainties[ z2 ]( z ) > pfs->m_faaLoc[ z2 ][ z ])
-					pfs->m_faaLoc[ z2 ][ z ] = str->m_local_uncertainties[ z2 ]( z );
+		// The local uncertainties are indexed by cluster (grouped by type), not by atom:
+		// cluster cumulative_type_count[ s ] + i belongs to atom atom_indices[ s ][ i ]
+		for (z2=0;z2<n_kernel;z2++) {
+
+			const CXF_DescriptorValues & desc = str->m_descriptors[ z2 ];
+
+			if (desc.m_n_clusters != str->m_local_uncertainties[ z2 ].GetDim()) {
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Cluster count mismatch for kernel %d (%d vs %d), skipping its local uncertainties.\n\n",
+					z2 + 1, desc.m_n_clusters, str->m_local_uncertainties[ z2 ].GetDim() );
+				continue;
+			}
+
+			for (int s = 0; s < desc.m_n_types; s++) {
+				for (int i = 0; i < (int)desc.m_atom_indices[ s ].size(); i++) {
+
+					const int a = desc.m_atom_indices[ s ][ i ];
+					const double val = str->m_local_uncertainties[ z2 ]( desc.m_cumulative_type_count[ s ] + i );
+
+					if (val > pfs->m_faLoc[ a ])
+						pfs->m_faLoc[ a ] = val;
+					if (val > pfs->m_faaLoc[ z2 ][ a ])
+						pfs->m_faaLoc[ z2 ][ a ] = val;
+				}
 			}
 		}
 	}
@@ -939,8 +951,9 @@ int CPKModel_XFlare::Predict() {
 
 		pfs->m_faSOR.resize( GetSystem()->m_iAtomCount );
 
+		// Std as per-component RMS, the convention of CalcAtomForceDeviation()
 		for (z=0;z<GetSystem()->m_iAtomCount;z++)
-			pfs->m_faSOR[ z ] = sqrt( SQR(str->m_variance_efs( z*3+1 )) + SQR(str->m_variance_efs( z*3+2 )) + SQR(str->m_variance_efs( z*3+3 )) ) / m_fUnitFactor;
+			pfs->m_faSOR[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
 	}
 
 
@@ -950,8 +963,9 @@ int CPKModel_XFlare::Predict() {
 
 		m_pImpl->m_pSGPModel->predict_DTC( *str );
 
+		// Std as per-component RMS
 		for (z=0;z<GetSystem()->m_iAtomCount;z++)
-			pfs->m_faDTC[ z ] = sqrt( SQR(str->m_variance_efs( z*3+1 )) + SQR(str->m_variance_efs( z*3+2 )) + SQR(str->m_variance_efs( z*3+3 )) ) / m_fUnitFactor;
+			pfs->m_faDTC[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
 	}
 
 	pfs->m_bSnapshotPredicted = true;
@@ -970,6 +984,11 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 	if (!pfs->m_bSnapshotLoaded) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: No snapshot loaded.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (!pfs->m_bRefForcesSet) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Reference forces were not sent for this snapshot.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -1003,6 +1022,16 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 	int ret, z;
 
 	CXF_Structure *str = (CXF_Structure*)pfs->m_pStructure;
+
+	str->m_forces.Resize( 3*GetSystem()->GetAtomCount() );
+	for (z=0;z<3*GetSystem()->GetAtomCount();z++)
+		str->m_forces( z ) = pfs->m_vaReferenceForces[ z/3 ][ z%3 ] * m_fUnitFactor;
+
+	if (m_bPredictEnergy && pfs->m_bRefEnergySet) {
+		str->m_energy.Resize( 1 );
+		str->m_energy( 0 ) = pfs->m_fReferenceEnergy * m_fUnitFactor;
+	} else
+		str->m_energy.Clear();
 
 	m_oaTrainingStructures.push_back( pfs );
 
@@ -1096,11 +1125,14 @@ int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void
 		// Also add N highest-error envs
 		if (n_high_err > 0) {
 
-			std::vector<int> high_err_atoms;
-			pfs->GetHighErrorAtomIndices( high_err_atoms, err_threshold );
+			std::vector<int> atoms;
+			pfs->GetHighErrorAtomIndices( atoms, err_threshold );
 
-			if ((int)high_err_atoms.size() > n_high_err)
-				high_err_atoms.resize( n_high_err );
+			if ((int)atoms.size() > n_high_err)
+				atoms.resize( n_high_err );
+
+			// The same atoms for every kernel
+			const std::vector<std::vector<int> > high_err_atoms( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
 
 			m_pImpl->m_pSGPModel->add_mix_environments( *(CXF_Structure*)str, n_added, thresholds, high_err_atoms, m_bCUR );
 
@@ -1112,8 +1144,11 @@ int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void
 		// Add only high-error envs using err_threshold (triggered by a `thresh_env` < 1.0e-12)
 		if (n_high_err > 0) {
 
-			std::vector<int> high_err_atoms;
-			pfs->GetHighErrorAtomIndices( high_err_atoms, err_threshold );
+			std::vector<int> atoms;
+			pfs->GetHighErrorAtomIndices( atoms, err_threshold );
+
+			// The same atoms for every kernel
+			const std::vector<std::vector<int> > high_err_atoms( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
 
 			m_pImpl->m_pSGPModel->add_specific_environments( *(CXF_Structure*)str, high_err_atoms, m_bCUR );
 

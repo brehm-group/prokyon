@@ -158,6 +158,7 @@ public:
 
 	void SetAtomCount( int i ) {
 		m_iAtomCount = i;
+		m_iaAtomState.assign( i, 0 );
 	}
 
 

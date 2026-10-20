@@ -245,11 +245,19 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
 		sparse_count += n_clusters;
 
 		const CPKLAMatrixD Q1 = LA_MatMatMul_NT( L_inverse_block, sparse_kernels[ i ] );
-		Q_self.push_back( LA_MatMatMul_TN( Q1, Q1 ).GetDiagonalVector() );
+		Q_self.push_back( LA_MatMatMul_TN_Diag( Q1, Q1 ) );
 
-		variances.push_back( LA_VecDiff( K_self[ i ], Q_self[ i ] ) ); // it is sorted by clusters, not the original atomic order
+		// Normalized spilling factor: the share of the environment's own prior variance that the sparse set fails
+		// to explain,  rho = ( k(a,a) - k_aU * Kuu^-1 * k_Ua ) / k(a,a),  in [0,1].
+		// k(a,a) is the natural scale here and is already at hand as K_self: it absorbs sigma^2 for the normalized
+		// kernels, the per-type coefficient for ICM, and the descriptor magnitude for DotProduct.
+		CPKLAVectorD rho = CPKLAVectorD::Zero( m_IN, K_self[ i ].GetDim() );
 
-		// TODO: If the environment is empty, the assigned uncertainty should be set to zero.
+		for (int j = 0; j < K_self[ i ].GetDim(); j++)
+			if (K_self[ i ]( j ) > 0.0)
+				rho( j ) = ( K_self[ i ]( j ) - Q_self[ i ]( j ) ) / K_self[ i ]( j );
+
+		variances.push_back( rho ); // Ordered by cluster, not by the original atomic order
 	}
 
 	return variances;
@@ -265,7 +273,7 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
  * (e.g., highest-error atoms).
  *
  * @param structure         The training structure to select environments from.
- * @param atoms             Atom indices to add (an empty list adds nothing).
+ * @param atoms             Atom indices to add, one list per kernel (an empty list adds nothing).
  * @param cur               Whether to attempt CUR sparsification.
  * @param no_kernel_update  Skip the Kuu/Kuf update, leaving it to the caller. The sparse
  *                          descriptors are still extended, so the kernel matrices are out
@@ -275,10 +283,15 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
  * that has no cluster in a given kernel's descriptor is skipped for that kernel. So the
  * number of added environments is not necessarily the size of the given list.
  */
-void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, const std::vector<int> atoms,
+void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, const std::vector<std::vector<int> > & atoms,
 	bool cur, bool no_kernel_update ) {
 
 	PK_TIMER_START_2( XFLARE_add_specific_envs );
+
+	if ((int)atoms.size() != m_n_kernels) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::add_specific_environments(): Error: atoms must have the same size as the number of kernels.\n\n" );
+		PKABORT;
+	}
 
 	initialize_sparse_descriptors( structure );
 
@@ -287,7 +300,6 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 	// Gather clusters with central atom in the given list.
 	std::vector<std::vector<std::vector<int> > > indices_1;
 
-	//TODO: Allow different atoms for different kernels.
 	for (int i = 0; i < m_n_kernels; i++) {
 
 		const int n_types = structure.m_descriptors[ i ].m_n_types;
@@ -300,8 +312,8 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 			std::vector<int> indices_3;
 			for (int k = 0; k < n_clusters; k++) { // loop over clusters with a given central atom type
 				const int atom_index_1 = structure.m_descriptors[ i ].m_atom_indices[ j ][ k ];
-				for (int l = 0; l < (int)atoms.size(); l++) {
-					const int atom_index_2 = atoms[ l ];
+				for (int l = 0; l < (int)atoms[ i ].size(); l++) {
+					const int atom_index_2 = atoms[ i ][ l ];
 					if (atom_index_1 == atom_index_2) {
 						indices_3.push_back( k );
 						break;
@@ -711,7 +723,7 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure,
  * @param structure   The training structure to select environments from.
  * @param n_added     Maximum number of uncertain environments to add per kernel (0 adds all).
  * @param thresholds  Minimum uncertainty variance to accept an environment (per kernel).
- * @param atoms       Atom indices to add unconditionally (e.g., highest-error atoms).
+ * @param atoms       Atom indices to add unconditionally (e.g., highest-error atoms), one list per kernel.
  * @param cur         Whether to attempt CUR sparsification.
  *
  * @details A single Kuu/Kuf update and CUR/stack is performed after
@@ -725,7 +737,7 @@ void CXF_SparseGP::add_mix_environments(
 		const CXF_Structure & structure,
 		const std::vector<int> & n_added,
 		const std::vector<double> & thresholds,
-		const std::vector<int> & atoms,
+		const std::vector<std::vector<int> > & atoms,
 		bool cur
 	) {
 
@@ -738,6 +750,11 @@ void CXF_SparseGP::add_mix_environments(
 
 	if ((int)thresholds.size() != m_n_kernels) {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::add_mix_environments(): Error: thresholds must have the same size as the number of kernels.\n\n" );
+		PKABORT;
+	}
+
+	if ((int)atoms.size() != m_n_kernels) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::add_mix_environments(): Error: atoms must have the same size as the number of kernels.\n\n" );
 		PKABORT;
 	}
 
@@ -758,8 +775,8 @@ void CXF_SparseGP::add_mix_environments(
 			std::vector<int> indices_3;
 			for (int k = 0; k < n_clusters; k++) { // loop over clusters with a given central atom type
 				const int atom_index_1 = structure.m_descriptors[ i ].m_atom_indices[ j ][ k ];
-				for (int l = 0; l < (int)atoms.size(); l++) {
-					if (atom_index_1 == atoms[ l ]) {
+				for (int l = 0; l < (int)atoms[ i ].size(); l++) {
+					if (atom_index_1 == atoms[ i ][ l ]) {
 						indices_3.push_back( k );
 						break;
 					}
@@ -820,8 +837,8 @@ void CXF_SparseGP::add_mix_environments(
 
 			// Skip if already included by the given list
 			bool included = false;
-			for (int k = 0; k < (int)atoms.size(); k++) {
-				if (atoms[ k ] == atom_index) {
+			for (int k = 0; k < (int)atoms[ i ].size(); k++) {
+				if (atoms[ i ][ k ] == atom_index) {
 					included = true;
 					break;
 				}
@@ -1340,7 +1357,7 @@ void CXF_SparseGP::add_training_structure(
 
 	// Store training structure
 	m_training_structures.push_back( &structure );
-	m_ref_frame_ids.push_back( m_frame_id_counter++ ); // stable frame id that survives frame removals
+	m_ref_frame_ids.push_back( m_frame_id_counter++ ); // stable frame ID that survives frame removals
 	m_n_strucs++;
 
 
@@ -1547,7 +1564,7 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
 	// Kuu_inverse is not built here anymore. It costs ~n^3 and stores an n^2 matrix, while
 	// only consumed by predict_DTC() (which now goes through the L_inv factor), and the
 	// compute_likelihood*() variants (which both build their own local copy).
-	//Kuu_inverse = PK_MatMatMul_TN( L_inv, L_inv );
+	//Kuu_inverse = LA_MatMatMul_TN( L_inv, L_inv );
 
 	// Form A matrix.
 	//CPKLAMatrixD A = CPKLAMatrixD::Zero(Kuf.GetCols() + Kuu.GetCols(), Kuu.GetCols());
@@ -1559,7 +1576,7 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
 
 	// Form b vector.
 	CPKLAVectorD b = CPKLAVectorD::Zero( m_IN, m_Kuf.GetCols() + m_Kuu.GetCols() );
-	//b.AssignSegment( PK_MatVecMul( noise_vector_sqrt.ToDiagonalMatrix(), y ), Kuf.GetCols(), 0, 0 );
+	//b.AssignSegment( LA_MatVecMul( noise_vector_sqrt.ToDiagonalMatrix(), y ), Kuf.GetCols(), 0, 0 );
 	b.AssignSegment( LA_VecVecCWMul( noise_vector_sqrt, m_y ), m_Kuf.GetCols(), 0, 0 );
 
 	// QR decompose A.
@@ -1620,7 +1637,7 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 		L, Kuu_eye, m_L_inv );
 
 	m_L_diag = m_L_inv.GetDiagonalVector();
-	//Kuu_inverse = PK_MatMatMul_TN( L_inv, L_inv ); // no need to built here anymore!
+	//Kuu_inverse = LA_MatMatMul_TN( L_inv, L_inv ); // no need to built here anymore!
 
 	// Form M matrix. This is A^T A of the update_matrices_QR()
 	CPKLAMatrixD M( m_IN );
@@ -1687,7 +1704,7 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	}
 
 	/*
-	m_IN.pkiprintf( "Cholesky: alpha^T alpha = %.12E, trace( Sigma ) = %.12E\n", PK_DotP( alpha, alpha ), Sigma.Trace() );
+	m_IN.pkiprintf( "Cholesky: alpha^T alpha = %.12E, trace( Sigma ) = %.12E\n", LA_DotP( alpha, alpha ), Sigma.Trace() );
 	alpha.Print( 20, "debug_cholesky.txt", "alpha", 1.0 );
 	Sigma.Print( 20, 20, "debug_cholesky.txt", "Sigma", 1.0 );
 	*/
@@ -1886,16 +1903,16 @@ void CXF_SparseGP::predict_DTC( CXF_Structure & test_structure ) {
 	// Q_self = diag( kernel_mat^T * Kuu_inverse * kernel_mat )
 	// Kuu_inverse = L_inv^T * L_inv, so this is the squared column norms of L_inv * kernel_mat.
 	// Going through the factor costs the same but never forms Kuu_inverse.
-	//const CPKLAVectorD Q_self = PK_MatMatMatMul_TNN( kernel_mat, Kuu_inverse, kernel_mat ).GetDiagonalVector();
-	//const CPKLAVectorD Q_self = PK_MatMatMul_TN_Diag( kernel_mat, PK_MatMatMul( Kuu_inverse, kernel_mat ) );
+	//const CPKLAVectorD Q_self = LA_MatMatMatMul_TNN( kernel_mat, Kuu_inverse, kernel_mat ).GetDiagonalVector();
+	//const CPKLAVectorD Q_self = LA_MatMatMul_TN_Diag( kernel_mat, LA_MatMatMul( Kuu_inverse, kernel_mat ) );
 	const CPKLAMatrixD Kuu_inv_sqrt = LA_MatMatMul( m_L_inv, kernel_mat );
 	const CPKLAVectorD Q_self = LA_MatMatMul_TN_Diag( Kuu_inv_sqrt, Kuu_inv_sqrt );
 
 	// V_SOR = diag( kernel_mat^T * Sigma * kernel_mat )
 	// Sigma = R_inv * R_inv^T, so this is the squared row norms of kernel_mat^T * R_inv,
 	// which is the form predict_SOR() and predict_multiple() already use.
-	//const CPKLAVectorD V_SOR = PK_MatMatMatMul_TNN( kernel_mat, Sigma, kernel_mat ).GetDiagonalVector();
-	//const CPKLAVectorD V_SOR = PK_MatMatMul_TN_Diag( kernel_mat, PK_MatMatMul( Sigma, kernel_mat ) );
+	//const CPKLAVectorD V_SOR = LA_MatMatMatMul_TNN( kernel_mat, Sigma, kernel_mat ).GetDiagonalVector();
+	//const CPKLAVectorD V_SOR = LA_MatMatMul_TN_Diag( kernel_mat, LA_MatMatMul( Sigma, kernel_mat ) );
 	const CPKLAMatrixD variance_sqrt = LA_MatMatMul_TN( kernel_mat, m_R_inv );
 	const CPKLAVectorD V_SOR = LA_MatMatMul_NT_Diag( variance_sqrt, variance_sqrt );
 
@@ -1924,7 +1941,7 @@ void CXF_SparseGP::compute_likelihood_stable() {
 	for (int z=0;z<10;z++)
 		m_IN.pkiprintf( "  %f", y( z+y.GetDim()-10 ) );
 	m_IN.pkiprintf( "\n" );
-	const CPKLAVectorD tv = PK_MatVecMul_T( Kuf, alpha );
+	const CPKLAVectorD tv = LA_MatVecMul_T( Kuf, alpha );
 	m_IN.pkiprintf( "@ tv = " );
 	for (int z=0;z<10;z++)
 		m_IN.pkiprintf( "  %f", tv(z) );
@@ -1943,12 +1960,12 @@ void CXF_SparseGP::compute_likelihood_stable() {
 
 	/*
 	m_IN.pkiprintf( "@ DotP (%d):\n", y.GetDim() );
-	const CPKLAVectorD tv2 = PK_MatVecMul( noise_diag, PK_VecDiff( y, PK_MatVecMul_T( Kuf, alpha ) ) );
+	const CPKLAVectorD tv2 = LA_MatVecMul( noise_diag, LA_VecDiff( y, LA_MatVecMul_T( Kuf, alpha ) ) );
 	for (int z=0;z<y.GetDim();z++)
 		m_IN.pkiprintf( " + %12.3f  ( = %12.3f * %12.3f )\n", y(z)*tv2(z), y(z), tv2(z) );
 	*/
 
-	//data_fit = -(1.0 / 2.0) * PK_DotP( y, PK_MatVecMul( noise_diag, PK_VecDiff( y, PK_MatVecMul_T( Kuf, alpha ) ) ) );
+	//data_fit = -(1.0 / 2.0) * LA_DotP( y, LA_MatVecMul( noise_diag, LA_VecDiff( y, LA_MatVecMul_T( Kuf, alpha ) ) ) );
 	m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, LA_MatVecMul_T( m_Kuf, m_alpha ) ) ) ) / SQR( m_fEnergyUnitFactor );
 
 	m_constant_term = -(1.0 / 2.0) * m_n_labels * log( 2.0 * Pi );
@@ -2011,21 +2028,11 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 	double Kuu_inv_det = 0;
 	double sigma_inv_det = 0;
 
-	//std::cout << "Sigma: " << Sigma.GetCols() << std::endl;
 //PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < m_L_diag.GetDim(); i++) {
 		Kuu_inv_det -= 2.0 * log( abs( m_L_diag( i ) ) );
 		sigma_inv_det += 2.0 * log( abs( m_R_inv_diag( i ) ) );
 	}
-
-	//const CPKLAMatrixD Sigma_eye = CPKLAMatrixD::Identity( Sigma.GetRows(), Sigma.GetCols() );
-	//       // QR decompose A.
-	////Eigen::HouseholderQR<CPKLAMatrixD> qr(A);
-	//		//CPKLAVectorD Q_b = qr.householderQ().transpose() * b;
-	//		//R_inv = qr.matrixQR().block(0, 0, Kuu.GetCols(), Kuu.GetCols()).triangularView<Eigen::Upper>().solve(Kuu_eye);
-	//
-	//	CPKLAVectorD Q_b;
-	//	PK_QR_Stuff( A, b, Q_b, Sigma_eye, R_inv);
 
 	m_complexity_penalty = (1.0 / 2.0) * (noise_det + Kuu_inv_det + sigma_inv_det);
 	m_log_marginal_likelihood = m_complexity_penalty + m_data_fit + m_constant_term;
@@ -2076,7 +2083,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 				dK_noise_K = compute_dKnK( i );
 			} else {
 				//const CPKLAMatrixD noise_diag = noise_vector.ToDiagonalMatrix();
-				//dK_noise_K = PK_MatMatMatMul_NNT( Kuf_grads[ hyp_index + j ], noise_diag, Kuf );
+				//dK_noise_K = LA_MatMatMatMul_NNT( Kuf_grads[ hyp_index + j ], noise_diag, Kuf );
 				dK_noise_K = LA_MatDiagMatMul_NNT( Kuf_grads[ hyp_index + j ], m_noise_vector, m_Kuf );
 			}
 
@@ -2178,9 +2185,9 @@ void CXF_SparseGP::precompute_KnK() {
 
 			const double sig4 = hyps_i[ 0 ] * hyps_i[ 0 ] * hyps_j[ 0 ] * hyps_j[ 0 ];
 
-			//Kuf_e_noise_Kfu.push_back( PK_MatScale( 1.0/sig4, PK_MatMatMatMul_NNT( Kuf_kernels[ i ], e_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
-			//Kuf_f_noise_Kfu.push_back( PK_MatScale( 1.0/sig4, PK_MatMatMatMul_NNT( Kuf_kernels[ i ], f_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
-			//Kuf_s_noise_Kfu.push_back( PK_MatScale( 1.0/sig4, PK_MatMatMatMul_NNT( Kuf_kernels[ i ], s_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
+			//Kuf_e_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatMatMatMul_NNT( Kuf_kernels[ i ], e_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
+			//Kuf_f_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatMatMatMul_NNT( Kuf_kernels[ i ], f_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
+			//Kuf_s_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatMatMatMul_NNT( Kuf_kernels[ i ], s_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
 			m_Kuf_e_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatDiagMatMul_NNT( m_Kuf_kernels[ i ], m_e_noise_one, m_Kuf_kernels[ j ] ) ) );
 			m_Kuf_f_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatDiagMatMul_NNT( m_Kuf_kernels[ i ], m_f_noise_one, m_Kuf_kernels[ j ] ) ) );
 			m_Kuf_s_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatDiagMatMul_NNT( m_Kuf_kernels[ i ], m_s_noise_one, m_Kuf_kernels[ j ] ) ) );
@@ -2239,9 +2246,9 @@ void CXF_SparseGP::compute_KnK( bool precomputed ) {
 
 	} else {
 
-		//KnK_e = PK_MatMatMatMul_NNT( Kuf, e_noise_one.ToDiagonalMatrix(), Kuf );
-		//KnK_f = PK_MatMatMatMul_NNT( Kuf, f_noise_one.ToDiagonalMatrix(), Kuf );
-		//KnK_s = PK_MatMatMatMul_NNT( Kuf, s_noise_one.ToDiagonalMatrix(), Kuf );
+		//KnK_e = LA_MatMatMatMul_NNT( Kuf, e_noise_one.ToDiagonalMatrix(), Kuf );
+		//KnK_f = LA_MatMatMatMul_NNT( Kuf, f_noise_one.ToDiagonalMatrix(), Kuf );
+		//KnK_s = LA_MatMatMatMul_NNT( Kuf, s_noise_one.ToDiagonalMatrix(), Kuf );
 		m_KnK_e = LA_MatDiagMatMul_NNT( m_Kuf, m_e_noise_one );
 		m_KnK_f = LA_MatDiagMatMul_NNT( m_Kuf, m_f_noise_one );
 		m_KnK_s = LA_MatDiagMatMul_NNT( m_Kuf, m_s_noise_one );
@@ -2319,11 +2326,11 @@ void CXF_SparseGP::compute_likelihood() {
 	//    noise.asDiagonal() * CPKLAMatrixD::Identity(n_labels, n_labels);
 
 	// Build Kuu_inverse: update_matrices_QR*() no longer maintains the member.
-	const CPKLAMatrixD Kuu_inverse = PK_MatMatMul_TN( L_inv, L_inv );
+	const CPKLAMatrixD Kuu_inverse = LA_MatMatMul_TN( L_inv, L_inv );
 
-	CPKLAMatrixD Qff_plus_lambda = PK_MatAdd(
-			PK_MatMatMatMul_TNN( Kuf, Kuu_inverse, Kuf ),
-			PK_MatMatMul( noise.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) ) );
+	CPKLAMatrixD Qff_plus_lambda = LA_MatAdd(
+			LA_MatMatMatMul_TNN( Kuf, Kuu_inverse, Kuf ),
+			LA_MatMatMul( noise.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) ) );
 
 	// Decompose the matrix. Use QR decomposition instead of LLT/LDLT because Qff
 	// becomes nonpositive when the training set is large.
@@ -2339,7 +2346,7 @@ void CXF_SparseGP::compute_likelihood() {
 
 	double half = 1.0 / 2.0;
 	//data_fit = -half * y.transpose() * Q_inv_y;
-	data_fit = -half * PK_DotP( y, Q_inv_y );
+	data_fit = -half * LA_DotP( y, Q_inv_y );
 	constant_term = -half * n_labels * log(2 * M_PI);
 	log_marginal_likelihood = complexity_penalty + data_fit + constant_term;*/
 }
@@ -2395,29 +2402,29 @@ double CXF_SparseGP::compute_likelihood_gradient( const std::vector<double> & hy
 	}
 
 	//CPKLAMatrixD Kuu_inverse = (Kuu_mat + Kuu_jitter * CPKLAMatrixD::Identity(Kuu.GetRows(), Kuu.GetCols())).inverse();
-	CPKLAMatrixD Kuu_inverse = PK_MatAdd( Kuu_mat, PK_MatScale( Kuu_jitter, CPKLAMatrixD::Identity(Kuu.GetRows(), Kuu.GetCols()) ) ).Inverse();
+	CPKLAMatrixD Kuu_inverse = LA_MatAdd( Kuu_mat, LA_MatScale( Kuu_jitter, CPKLAMatrixD::Identity(Kuu.GetRows(), Kuu.GetCols()) ) ).Inverse();
 
 	// Construct updated noise vector and gradients.
 	double sigma_e = hyperparameters[hyp_index];
 	double sigma_f = hyperparameters[hyp_index + 1];
 	double sigma_s = hyperparameters[hyp_index + 2];
 
-	CPKLAVectorD noise_vec = PK_VecAdd(
-			PK_VecScale( sigma_e * sigma_e, inv_e_noise_one ),
-			PK_VecScale( sigma_f * sigma_f, inv_f_noise_one ),
-			PK_VecScale( sigma_s * sigma_s, inv_s_noise_one ) );
-	CPKLAVectorD e_noise_grad = PK_VecScale( 2 * sigma_e, inv_e_noise_one );
-	CPKLAVectorD f_noise_grad = PK_VecScale( 2 * sigma_f, inv_f_noise_one );
-	CPKLAVectorD s_noise_grad = PK_VecScale( 2 * sigma_s, inv_s_noise_one );
+	CPKLAVectorD noise_vec = LA_VecAdd(
+			LA_VecScale( sigma_e * sigma_e, inv_e_noise_one ),
+			LA_VecScale( sigma_f * sigma_f, inv_f_noise_one ),
+			LA_VecScale( sigma_s * sigma_s, inv_s_noise_one ) );
+	CPKLAVectorD e_noise_grad = LA_VecScale( 2 * sigma_e, inv_e_noise_one );
+	CPKLAVectorD f_noise_grad = LA_VecScale( 2 * sigma_f, inv_f_noise_one );
+	CPKLAVectorD s_noise_grad = LA_VecScale( 2 * sigma_s, inv_s_noise_one );
 
 	// Compute Qff and Qff grads.
 	//CPKLAMatrixD Qff_plus_lambda =
 	//    Kuf_mat.transpose() * Kuu_inverse * Kuf_mat +
 	//    noise_vec.asDiagonal() * CPKLAMatrixD::Identity(n_labels, n_labels);
 	CPKLAMatrixD Qff_plus_lambda =
-			PK_MatAdd(
-					PK_MatMatMatMul_TNN( Kuf_mat, Kuu_inverse, Kuf_mat ),
-					PK_MatMatMul( noise_vec.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) )
+			LA_MatAdd(
+					LA_MatMatMatMul_TNN( Kuf_mat, Kuu_inverse, Kuf_mat ),
+					LA_MatMatMul( noise_vec.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) )
 			);
 
 	std::vector<CPKLAMatrixD> Qff_grads;
@@ -2431,11 +2438,11 @@ double CXF_SparseGP::compute_likelihood_gradient( const std::vector<double> & hy
 	//           Kuu_inverse * Kuf_mat +
 	//       Kuf_mat.transpose() * Kuu_inverse * Kuf_grads[grad_index]);
 			Qff_grads.push_back(
-					PK_MatDiff(
-							PK_MatMatMatMul_TNN( Kuf_grads[grad_index], Kuu_inverse, Kuf_mat ),
-							PK_MatAdd(
-									PK_MatMatMatMatMatMul_TNNNN( Kuf_mat, Kuu_inverse, Kuu_grads[grad_index], Kuu_inverse, Kuf_mat ),
-									PK_MatMatMatMul_TNN( Kuf_mat, Kuu_inverse, Kuf_grads[grad_index])
+					LA_MatDiff(
+							LA_MatMatMatMul_TNN( Kuf_grads[grad_index], Kuu_inverse, Kuf_mat ),
+							LA_MatAdd(
+									LA_MatMatMatMatMatMul_TNNNN( Kuf_mat, Kuu_inverse, Kuu_grads[grad_index], Kuu_inverse, Kuf_mat ),
+									LA_MatMatMatMul_TNN( Kuf_mat, Kuu_inverse, Kuf_grads[grad_index])
 							)
 					)
 			);
@@ -2444,9 +2451,9 @@ double CXF_SparseGP::compute_likelihood_gradient( const std::vector<double> & hy
 		}
 	}
 
-	Qff_grads.push_back( PK_MatMatMul( e_noise_grad.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) ) );
-	Qff_grads.push_back( PK_MatMatMul( f_noise_grad.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) ) );
-	Qff_grads.push_back( PK_MatMatMul( s_noise_grad.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) ) );
+	Qff_grads.push_back( LA_MatMatMul( e_noise_grad.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) ) );
+	Qff_grads.push_back( LA_MatMatMul( f_noise_grad.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) ) );
+	Qff_grads.push_back( LA_MatMatMul( s_noise_grad.ToDiagonalMatrix(), CPKLAMatrixD::Identity(n_labels, n_labels) ) );
 
 	// Perform LU decomposition inplace and compute the inverse.
 	Eigen::PartialPivLU<Eigen::Ref<CPKLAMatrixD> > lu(Qff_plus_lambda);
@@ -2461,9 +2468,9 @@ PK_PRAGMA_OMP( "omp parallel for reduction(+:complexity_penalty)" )
 	complexity_penalty /= 2;
 
 	// Compute log marginal likelihood.
-	CPKLAVectorD Q_inv_y = PK_MatVecMul( Qff_inverse, y );
-	//data_fit = -(1.0 / 2.0) * PK_MatVecMul( y.Transpose(), Q_inv_y )( 0 );
-	data_fit = -(1.0 / 2.0) * PK_DotP( y, Q_inv_y );
+	CPKLAVectorD Q_inv_y = LA_MatVecMul( Qff_inverse, y );
+	//data_fit = -(1.0 / 2.0) * LA_MatVecMul( y.Transpose(), Q_inv_y )( 0 );
+	data_fit = -(1.0 / 2.0) * LA_DotP( y, Q_inv_y );
 	constant_term = -n_labels * log(2 * M_PI) / 2;
 	log_marginal_likelihood = complexity_penalty + data_fit + constant_term;
 
@@ -2471,10 +2478,10 @@ PK_PRAGMA_OMP( "omp parallel for reduction(+:complexity_penalty)" )
 	likelihood_gradient = CPKLAVectorD::Zero(n_hyps_total);
 	CPKLAMatrixD Qff_inv_grad;
 	for (int i = 0; i < n_hyps_total; i++) {
-		Qff_inv_grad = PK_MatMatMul( Qff_inverse, Qff_grads[i] );
+		Qff_inv_grad = LA_MatMatMul( Qff_inverse, Qff_grads[i] );
 		double complexity_grad = - Qff_inv_grad.Trace();
-		//double datafit_grad = PK_MatVecMul( y.Transpose(), PK_MatVecMul( Qff_inv_grad, Q_inv_y ) )( 0 );
-		double datafit_grad = PK_DotP( y, PK_MatVecMul( Qff_inv_grad, Q_inv_y ) );
+		//double datafit_grad = LA_MatVecMul( y.Transpose(), LA_MatVecMul( Qff_inv_grad, Q_inv_y ) )( 0 );
+		double datafit_grad = LA_DotP( y, LA_MatVecMul( Qff_inv_grad, Q_inv_y ) );
 		likelihood_gradient(i) = (complexity_grad + datafit_grad) / 2.0;
 	}
 
@@ -2840,7 +2847,7 @@ void CXF_SparseGP::CUR_Kuu_legacy( const int max_n, const double cutoff ) {
 			const int type_offset = m_sparse_descriptors[ ikernel ].m_cumulative_type_count[ itp ];
 
 			// Skip this species if it has no environments!
-			// This prevents Eigen from crashing on a 0x0 matrix in PK_SelfAdjointEigenSolver!
+			// This prevents Eigen from crashing on a 0x0 matrix in LA_SelfAdjointEigenSolver!
 			if (type_size == 0)
 				continue;
 
@@ -2856,7 +2863,7 @@ void CXF_SparseGP::CUR_Kuu_legacy( const int max_n, const double cutoff ) {
 		}
 
 		// Test with diagonalization of full Kuu
-		// PK_SelfAdjointEigenSolver( Kuu_kernels[ ikernel ], eigvecs, eigvals );
+		// LA_SelfAdjointEigenSolver( Kuu_kernels[ ikernel ], eigvecs, eigvals );
 
 		int low_count = 0;
 		std::vector<double> scores( eigvecs.GetRows(), 0.0 );
@@ -2917,7 +2924,7 @@ void CXF_SparseGP::CUR_Kuu_legacy( const int max_n, const double cutoff ) {
 			empty_frames.push_back( istr );
 	}
 	if (!empty_frames.empty()) {
-		// Print the original reference ids before remove_reference_strucs shifts them
+		// Print the original reference IDs before remove_reference_strucs shifts them
 		m_IN.pkiprintf( "CUR: removed reference frame(s) contributing no sparse environment, at index:" );
 		for (int i = 0; i < (int)empty_frames.size(); i++)
 			m_IN.pkiprintf( "  %d", m_ref_frame_ids[ empty_frames[ i ] ] );
@@ -2978,7 +2985,7 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 		if (m_kernels[ ikernel ]->couples_types())
 			m_IN.pkiprintf( PK_COL_YELLOW, "CUR: kernel %d has non-zero cross-species Kuu blocks; they are not considered for the CUR scores.\n", ikernel );
 
-		// Env ids to discard (for sequential scoring)
+		// Env IDs to discard (for sequential scoring)
 		std::vector<int> id_discard;
 
 		// Redundancy scores per env (for one-shot scoring):
@@ -3001,7 +3008,7 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 
 			// `eps` regularizes the near-zero directions, which is what the score is dominated by,
 			// so it must scale with the block's largest eigenvalue (λ_max).
-			// PK_MatMaxAbsRowSum gives an upper bound on λ_max.
+			// LA_MatMaxAbsRowSum gives an upper bound on λ_max.
 			const double scale = LA_MatMaxAbsRowSum( type_block );
 			const double eps   = (scale > 0.0) ? m_eps_floor * scale : 1.0;
 
@@ -3011,7 +3018,7 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 				// The survivors are re-scored after each removal, so groups of near-identical envs
 				// lose exactly the right number of them (one-shot scoring cannot see that removing
 				// one env from a group makes the remaining ones more unique/less redundant).
-				const std::vector<int> block_ids = LA_SeqDiagInverseDiscard( type_block, eps,
+				const std::vector<int> block_ids = LA_DiagRegInvSeqDiscard( type_block, eps,
 					std::vector<int>( type_size, 0 ), std::vector<int>( 1, caps[ itp ] ), m_tie_rel_tol );
 
 				for (int i = 0; i < (int)block_ids.size(); i++)
@@ -3022,7 +3029,7 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 				// --- One-shot path: Cholesky diag-inverse ---
 				// (Kuu_block + εI) = LLᵀ -> scores[j] = [ (Kuu_block + εI)⁻¹ ]_{jj} = Σ_k (L⁻¹)²_{kj} = ‖column j of L⁻¹‖²
 				// A non-PSD block aborts inside PK_DiagInverseSPD.
-				const CPKLAVectorD block_scores = LA_DiagInverseSPD( type_block, eps );
+				const CPKLAVectorD block_scores = LA_DiagRegInverse( type_block, eps );
 
 				for (int j = 0; j < type_size; j++)
 					scores[ type_offset + j ] = block_scores( j );
@@ -3052,7 +3059,7 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 			empty_frames.push_back( istr );
 	}
 	if (!empty_frames.empty()) {
-		// Print the original reference ids before remove_reference_strucs shifts them
+		// Print the original reference IDs before remove_reference_strucs shifts them
 		m_IN.pkiprintf( "CUR: removed reference frame(s) contributing no sparse environment, at index:" );
 		for (int i = 0; i < (int)empty_frames.size(); i++)
 			m_IN.pkiprintf( "  %d", m_ref_frame_ids[ empty_frames[ i ] ] );
@@ -3125,7 +3132,7 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 
 		// Redundancy scores = diag((KnK + εI)⁻¹), the diagonal of the regularized inverse.
 		// `eps` is scaled by an upper bound on λ_max.
-		// A non-PSD KnK aborts inside PK_DiagInverseSPD.
+		// A non-PSD KnK aborts inside LA_DiagRegInverse.
 		const double scale = LA_MatMaxAbsRowSum( KnK );
 		if (scale <= 0.0)
 			continue; // degenerate
@@ -3134,7 +3141,7 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 		// --- Sequential path: greedy selection with rank-one downdates ---
 		if (m_CUR_seq_scores) {
 
-			// Map each env (cumulative id) to its type
+			// Map each env (cumulative ID) to its type
 			std::vector<int> env_type( KnK.GetRows(), -1 );
 			for (int t = 0; t < m_sparse_descriptors[ ikernel ].m_n_types; t++) {
 				const int t_offset = m_sparse_descriptors[ ikernel ].m_cumulative_type_count[ t ];
@@ -3143,7 +3150,7 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 					env_type[ e ] = t;
 			}
 
-			const std::vector<int> id_discard = LA_SeqDiagInverseDiscard( KnK, eps, env_type, caps, m_tie_rel_tol );
+			const std::vector<int> id_discard = LA_DiagRegInvSeqDiscard( KnK, eps, env_type, caps, m_tie_rel_tol );
 
 			// Slice the discarded envs out of Kuu/Kuf and update the bookkeeping
 			remove_sparse_envs( id_discard, ikernel );
@@ -3151,7 +3158,7 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 		}
 
 		// --- One-shot path: Cholesky diag-inverse ---
-		const CPKLAVectorD diag_inv = LA_DiagInverseSPD( KnK, eps );
+		const CPKLAVectorD diag_inv = LA_DiagRegInverse( KnK, eps );
 		std::vector<double> scores( diag_inv.GetDim() );
 		for (int i = 0; i < diag_inv.GetDim(); i++)
 			scores[ i ] = diag_inv( i );
@@ -3248,12 +3255,12 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 		// const double tr_KnK = KnK.Trace();
 		// const double sc_Kuu = (tr_Kuu > 0.0) ? 1.0 / tr_Kuu : 0.0;
 		// const double sc_KnK = (tr_KnK > 0.0) ? 1.0 / tr_KnK : 0.0;
-		// const CPKLAMatrixD  M = PK_MatAdd( PK_MatScale( sc_Kuu, Kuu_kernels[ ikernel ] ),
-		//                                  PK_MatScale( sc_KnK, KnK ) );
+		// const CPKLAMatrixD  M = LA_MatAdd( LA_MatScale( sc_Kuu, Kuu_kernels[ ikernel ] ),
+		//                                  LA_MatScale( sc_KnK, KnK ) );
 
 		// Redundancy scores = diag((M + εI)⁻¹), the diagonal of the regularized inverse.
 		// `eps` is scaled by an upper bound on λ_max.
-		// A non-PSD M aborts inside PK_DiagInverseSPD.
+		// A non-PSD M aborts inside LA_DiagRegInverse.
 		const double scale = LA_MatMaxAbsRowSum( M );
 		if (scale <= 0.0)
 			continue;
@@ -3262,7 +3269,7 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 		// --- Sequential path: greedy selection with rank-one downdates ---
 		if (m_CUR_seq_scores) {
 
-			// Map each env (cumulative id) to its type
+			// Map each env (cumulative ID) to its type
 			std::vector<int> env_type( M.GetRows(), -1 );
 			for (int t = 0; t < m_sparse_descriptors[ ikernel ].m_n_types; t++) {
 				const int t_offset = m_sparse_descriptors[ ikernel ].m_cumulative_type_count[ t ];
@@ -3271,7 +3278,7 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 					env_type[ e ] = t;
 			}
 
-			const std::vector<int> id_discard = LA_SeqDiagInverseDiscard( M, eps, env_type, caps, m_tie_rel_tol );
+			const std::vector<int> id_discard = LA_DiagRegInvSeqDiscard( M, eps, env_type, caps, m_tie_rel_tol );
 
 			// Slice the discarded envs out of Kuu/Kuf and update the bookkeeping
 			remove_sparse_envs( id_discard, ikernel );
@@ -3279,7 +3286,7 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 		}
 
 		// --- One-shot path: Cholesky diag-inverse ---
-		const CPKLAVectorD diag_inv = LA_DiagInverseSPD( M, eps );
+		const CPKLAVectorD diag_inv = LA_DiagRegInverse( M, eps );
 		std::vector<double> scores( diag_inv.GetDim() );
 		for (int i = 0; i < diag_inv.GetDim(); i++)
 			scores[ i ] = diag_inv( i );
@@ -3404,7 +3411,7 @@ std::vector<bool> CXF_SparseGP::CUR_full_buffer() const {
  * Falls back to a uniform cap[t] = avg_env_per_type when the counts_per_type size does
  * not match the descriptor's type count, or when the composition holds no atoms.
  *
- * @param ikernel  Kernel id.
+ * @param ikernel  Kernel ID.
  * @return         Per-type caps, size sparse_descriptors[ikernel].n_types.
  */
 std::vector<int> CXF_SparseGP::CUR_type_caps( const int ikernel ) {
@@ -3463,8 +3470,8 @@ std::vector<int> CXF_SparseGP::CUR_type_caps( const int ikernel ) {
  * to resemble the configurations the simulation explores next). The preference is confined
  * to the tie group, so recency can only override score differences up to `tie_rel_tol`.
  *
- * @param ikernel  Kernel id.
- * @param scores   Per-env graded redundancy scores (higher = more removable; cumulative env id).
+ * @param ikernel  Kernel ID.
+ * @param scores   Per-env graded redundancy scores (higher = more removable; cumulative env ID).
  * @param caps     Per-type caps from CUR_type_caps (size n_types).
  */
 void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double> & scores,
@@ -3477,7 +3484,7 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
 		return;
 
 	// Rank all envs by graded score, descending (highest = most redundant / removable).
-	// Duplicate envs should have degenerate scores, so ties are broken by ascending env id
+	// Duplicate envs should have degenerate scores, so ties are broken by ascending env ID
 	// to keep the discarded set reproducible.
 	std::vector<std::pair<int, double> > sorted_scores; // pairs (env_id, score)
 	sorted_scores.reserve( n_env );
@@ -3491,7 +3498,7 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
 	} );
 
 	// Group ties: a group runs while a score stays within tie_rel_tol of the group leader.
-	// Within a group, ascending env id puts the older envs first in the discard order,
+	// Within a group, ascending env ID puts the older envs first in the discard order,
 	// extending the exact-tie rule above to scores that differ only by tie_rel_tol.
 	std::size_t lead = 0;
 	for (std::size_t i = 1; i <= sorted_scores.size(); i++) {
@@ -3507,7 +3514,7 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
 		}
 	}
 
-	// Map each env (cumulative id) to its type
+	// Map each env (cumulative ID) to its type
 	std::vector<int> env_type( n_env, -1 );
 	for (int t = 0; t < n_types; t++) {
 		const int t_offset = m_sparse_descriptors[ ikernel ].m_cumulative_type_count[ t ];
@@ -3536,7 +3543,7 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
 		}
 	}
 
-	// Collect the discarded ids in ascending order (as `remove_sparse_envs` expects)
+	// Collect the discarded IDs in ascending order (as `remove_sparse_envs` expects)
 	std::vector<int> id_discard;
 	for (int e = 0; e < n_env; e++)
 		if (discard[ e ])
@@ -3552,14 +3559,14 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
  * @brief Remove the given sparse envs from one kernel: slice them out of Kuu/Kuf, kick them
  * out of all relevant data structures in SparseGP, and reset the CUR buffer for this kernel.
  *
- * Given a sorted list of cumulative Kuu column ids to discard, slices those rows/columns out
+ * Given a sorted list of cumulative Kuu column IDs to discard, slices those rows/columns out
  * of Kuu_kernels/Kuf_kernels, then kicks the envs out of every per-kernel bookkeeping
  * structure.
  *
- * @param id_discard  Identity of to-be-discarded sparse envs (cumulative i.e., column id of Kuu), ascending.
- * @param ikernel     Kernel id.
+ * @param id_discard  Identity of to-be-discarded sparse envs (cumulative i.e., column ID of Kuu), ascending.
+ * @param ikernel     Kernel ID.
  *
- * @details The bookkeeping envs are to be removed in reverse order, to prevent the ids
+ * @details The bookkeeping envs are to be removed in reverse order, to prevent the IDs
  * from shifting as we progressively remove them. (Since the envs are located and marked
  * through the per-type location map and dropped afterwards, nothing shifts anymore and
  * the reverse order is no longer required.)
@@ -3569,7 +3576,7 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 	if (id_discard.empty())
 		return;
 
-	// The ids have to be strictly ascending and in range
+	// The IDs have to be strictly ascending and in range
 	const int n_cols = m_Kuu_kernels[ ikernel ].GetCols();
 	for (int i = 0; i < (int)id_discard.size(); i++) {
 		if ((id_discard[ i ] < 0) || (id_discard[ i ] >= n_cols)) {
@@ -3869,9 +3876,9 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
  * per-structure bookkeeping.
  *
  * Identification is the caller's job (`CUR_K*`), this function just executes the
- * removal for the given frame ids. It slices only label columns (and entries of
+ * removal for the given frame IDs. It slices only label columns (and entries of
  * the label vectors), the sparse rows (`n_sparse`) are untouched. The removed
- * ids are stored in `removed_frames` so higher-level code can mirror the removal
+ * IDs are stored in `removed_frames` so higher-level code can mirror the removal
  * in its own structure list, and `new_restart` is set so the restart file is
  * rewritten without these frames.
  *
@@ -3886,7 +3893,7 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 
 	for (z = 0; z < (int)id_discard.size(); z++) {
 
-		// The ids have to be strictly ascending and in range
+		// The IDs have to be strictly ascending and in range
 		if ((id_discard[ z ] < 0) || (id_discard[ z ] >= m_n_strucs)) {
 			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame ID %d is out of range (0 .. %d).\n\n",
 				id_discard[ z ], m_n_strucs - 1 );
@@ -3987,7 +3994,7 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 	}
 	m_n_strucs -= (int)id_discard.size();
 
-	// Hand the removed ids to the caller and request a restart rewrite
+	// Hand the removed IDs to the caller and request a restart rewrite
 	m_removed_frames = id_discard;
 	m_new_restart = true;
 }

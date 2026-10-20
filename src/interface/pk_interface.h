@@ -78,20 +78,20 @@ prokyon_set_atom_count( const int instance, const int count );
 // Sets the atom labels (once in the beginning)
 prokyon_set_atom_labels( const int instance, const int nlabels, const char **labels );
 
-// Sets the periodicity (once in the beginning, per Cartesian direction
+// Sets the periodicity (once in the beginning, per Cartesian direction)
 prokyon_set_periodicity( const int instance, const int px, const int py, const int pz );
 
 
 Model setup:
 
-// Choose the model (currently "flare_lowmem")
+// Choose the model (currently "xFlare")
 prokyon_model_select( const int instance, const char *model );
 
 // Set model parameters before initialization
 prokyon_model_setparameter_int( const int instance, const char *parmname, int parmval );
 prokyon_model_setparameter_real( const int instance, const char *parmname, double parmval );
 
-// Initialize the model after all parameter have been set
+// Initialize the model after all parameters have been set
 prokyon_model_initialize( const int instance );
 
 
@@ -112,12 +112,15 @@ prokyon_send_positions( const int instance, int npos, const double *ppos );
 // Tell Prokyon that the snapshot is finished and can be loaded into the model
 prokyon_load_snapshot( const int instance );
 
-// Asky Prokyon if it is confident to predict this snapshot
+// Ask Prokyon if it is confident to predict this snapshot
 prokyon_receive_can_predict( const int instance, int *nres );
 
 // After DFT step: Send reference forces and energy
 prokyon_send_ref_forces( const int instance, int nfrc, const double *pfrc );
 prokyon_send_ref_energy( const int instance, const double ener );
+
+// Then train the model on this snapshot
+prokyon_train_on_snapshot( const int instance );
 
 // In case we want to predict: Do the prediction
 prokyon_predict( const int instance );
