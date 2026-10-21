@@ -18,8 +18,8 @@ CXXFLAGS    = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std
 
 #CFLAGS_OMP      = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Og -fsigned-char -fopenmp
 #CXXFLAGS_OMP    = -g -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++17 -Og -fsigned-char -fopenmp
-CFLAGS_OMP      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fsigned-char -march=native -fopenmp $(INCLUDE)
-CXXFLAGS_OMP    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fsigned-char -march=native -fopenmp $(INCLUDE)
+CFLAGS_OMP      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fno-finite-math-only -fsigned-char -march=native -fopenmp $(INCLUDE)
+CXXFLAGS_OMP    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fno-finite-math-only -fsigned-char -march=native -fopenmp $(INCLUDE)
 
 CFLAGS_REL      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -Ofast -flto -fno-finite-math-only -fsigned-char -march=native -DNDEBUG $(INCLUDE)
 CXXFLAGS_REL    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -Ofast -flto -fno-finite-math-only -fsigned-char -march=native -DNDEBUG $(INCLUDE)
