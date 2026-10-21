@@ -89,6 +89,7 @@ class CPKMemFile;
 #define PK_ERR_FILE_NOT_FOUND         -9
 #define PK_ERR_ACCESS_DENIED         -10
 #define PK_ERR_INVALID_FILE_FORMAT   -11
+#define PK_ERR_END_OF_FILE           -12
 
 
 
@@ -106,6 +107,7 @@ inline const char* PK_GetErrorIDString( int ret ) {
 		case PK_ERR_FILE_NOT_FOUND:       return "ERR_FILE_NOT_FOUND";
 		case PK_ERR_ACCESS_DENIED:        return "ERR_ACCESS_DENIED";
 		case PK_ERR_INVALID_FILE_FORMAT:  return "ERR_INVALID_FILE_FORMAT";
+		case PK_ERR_END_OF_FILE:          return "ERR_END_OF_FILE";
 		case PK_ERR_UNKNOWN: default:     return "ERR_UNKNOWN";
 	}
 }

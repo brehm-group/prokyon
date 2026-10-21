@@ -70,7 +70,7 @@ public:
 	CPKSnapshot_XFlare & operator = ( const CPKSnapshot_XFlare & ) = delete;
 
 
-	int ReadXYZ( FILE *f, bool force, bool restart );
+	//int ReadXYZ( FILE *f, bool force, bool restart );
 
 
 	int WritePDB_LocalUncertainty( const char *s ) const;
@@ -113,9 +113,6 @@ public:
 	// Avoid copies: Delete copy constructor and assignment operator
 	CPKModel_XFlare( const CPKModel_XFlare & ) = delete;
 	CPKModel_XFlare & operator = ( const CPKModel_XFlare & ) = delete;
-
-
-	int SetDefaults_XFlare();
 
 
 	int InitializeModel() override;
@@ -166,10 +163,7 @@ public:
 
 private:
 
-	//int AddKernel( int id, double sigma, double hyp_2 );
-
-
-	//int AddKernel( int id, double sigma, double power, const std::vector<double> & icm_coeffs );
+	int SetDefaults_XFlare();
 
 
 	int AddDescriptor_B1( double cutoff, int n_rad );

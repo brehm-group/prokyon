@@ -126,6 +126,23 @@ int CPKSystem::SetFrozenAtomList( std::vector<int> idx_frozen ) {
 
 
 
+bool CPKSystem::CheckLabelsMatch( const std::vector<std::string> & labels ) const {
+
+	int z;
+
+	if ((int)labels.size() != m_iAtomCount)
+		return false;
+
+	for (z=0;z<m_iAtomCount;z++)
+		if (strcmp_nocase( labels[ z ].c_str(), m_saLabels[ z ].c_str() ) != 0)
+			return false;
+
+	return true;
+}
+
+
+
+
 CPKSnapshot::CPKSnapshot( CPKSystem & sys ) : m_IN( sys.m_IN), m_SYS( sys ), m_iID(-1), m_fReferenceEnergy(0), m_fReferenceEnergy_Original(0),
 		m_fPredictedEnergy(0), m_bCellOrtho(true), m_bPositionsSet(false), m_bCellSet(false), m_bRefEnergySet(false),
 		m_bRefForcesSet(false), m_bSnapshotLoaded(false), m_bSnapshotPredicted(false) {

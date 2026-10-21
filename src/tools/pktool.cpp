@@ -62,7 +62,21 @@ const char *GetSourceVersion_pktool() {
 
 
 
-std::vector<CPKSnapshot_XFlare*> g_oaSnapshots;
+class CPK_PKTool_Snapshot {
+public:
+	std::vector<CPKVector3> m_vaPositions;        // In Angstrom
+	std::vector<CPKVector3> m_vaReferenceForces;  // In KJ mol^-1 Angstrom^-1
+	std::vector<CPKVector3> m_vaPredictedForces;  // In KJ mol^-1 Angstrom^-1
+	std::vector<std::string> m_saLabels;
+	std::string m_sComment;
+	double m_fReferenceEnergy;                    // In KJ mol^-1
+	double m_fPredictedEnergy;                    // In KJ mol^-1
+};
+
+
+
+
+std::vector<CPK_PKTool_Snapshot*> g_oaSnapshots;
 
 
 
@@ -79,36 +93,177 @@ bool ReadTrajectory(
 	UNUSED(nstart); UNUSED(nsteps); UNUSED(nstride);
 
 	FILE *fpos, *ffrc;
+	int z, ret;
+	std::vector<CPKVector3> coord;
+	std::vector<std::vector<double> > additional_columns;
+	std::vector<std::string> labels, labels2;
+	std::string comment;
+
+
+	inst.pkiprintf( "Reading position and force trajectories (nstart=%d, nstride=%d, nsteps=%d)...\n",
+		nstart, nsteps, nstride );
+
 
 	fpos = fopen( postrj, "rb" );
 
 	if (fpos == NULL) {
+		inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not open position trajectory \"%s\" for reading.\n\n",
+			postrj );
 		return false;
 	}
 
 	ffrc = fopen( frctrj, "rb" );
 
 	if (ffrc == NULL) {
+		inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not open force trajectory \"%s\" for reading.\n\n",
+			frctrj );
+		fclose( fpos );
 		return false;
 	}
 
 
+	// Fast-forward to starting position
+	if (nstart != 0) {
+		inst.pkiprintf( "Fast-forwarding to frame %d...\n", nstart+1 );
+		for (z=0;z<nstart;z++) {
+			ret = inst.SkipXYZ( fpos );
+			if (ret != PK_SUCCESS) {
+				if (ret == PK_ERR_END_OF_FILE)
+					inst.pkiprintf_err( "\nReadTrajectory(): Error: Position trajectory ended while fast-forwarding.\n\n" );
+				else
+					inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not skip frame from position trajectory.\n\n" );
+				fclose( ffrc );
+				fclose( fpos );
+				return false;
+			}
+			ret = inst.SkipXYZ( ffrc );
+			if (ret != PK_SUCCESS) {
+				if (ret == PK_ERR_END_OF_FILE)
+					inst.pkiprintf_err( "\nReadTrajectory(): Error: Force trajectory ended while fast-forwarding.\n\n" );
+				else
+					inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not skip frame from force trajectory.\n\n" );
+				fclose( ffrc );
+				fclose( fpos );
+				return false;
+			}
+		}
+	}
+
+
+	inst.pkiprintf( "Reading...\n" );
+
 	while (true) {
 
-		CPKSnapshot_XFlare *psnap = ((CPKModel_XFlare*)inst.Model())->CreateSnapshot();
+		CPK_PKTool_Snapshot *psnap = new CPK_PKTool_Snapshot();
 
-		if (!psnap->ReadXYZ( fpos, false, false )) {
+		ret = inst.ReadXYZ( fpos, coord, &labels, &comment, &additional_columns );
+
+		if (ret != PK_SUCCESS) {
+			if (ret == PK_ERR_END_OF_FILE)
+				goto _end; // No error, just end of file
+			inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not read frame from position trajectory.\n\n" );
+			fclose( ffrc );
+			fclose( fpos );
+			return false;
 		}
 
-		if (!psnap->ReadXYZ( ffrc, true, false )) {
+		if (additional_columns[ 0 ].size() != 0) {
+			inst.pkiprintf_err( "\nReadTrajectory(): Error: The position trajectory contains unexpected additional columns.\n\n" );
+			fclose( ffrc );
+			fclose( fpos );
+			return false;
 		}
+
+		psnap->m_vaPositions.assign( coord.begin(), coord.end() );
+		psnap->m_saLabels.assign( labels.begin(), labels.end() );
+		psnap->m_sComment = comment;
+		psnap->m_fReferenceEnergy = 0; // For now
+
+
+		ret = inst.ReadXYZ( fpos, coord, &labels2 );
+
+		if (ret != PK_SUCCESS) {
+			if (ret == PK_ERR_END_OF_FILE)
+				inst.pkiprintf_err( "\nReadTrajectory(): Error: The force trajectory ended before the position trajectory.\n\n" );
+			else
+				inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not read frame from force trajectory.\n\n" );
+			fclose( ffrc );
+			fclose( fpos );
+			return false;
+		}
+
+		if (additional_columns[ 0 ].size() != 0) {
+			inst.pkiprintf_err( "\nReadTrajectory(): Error: The force trajectory contains unexpected additional columns.\n\n" );
+			fclose( ffrc );
+			fclose( fpos );
+			return false;
+		}
+
+		if (psnap->m_vaPositions.size() != coord.size()) {
+			inst.pkiprintf_err( "\nReadTrajectory(): Error: Position and force trajectory have different atom counts (" PK_PF_ST " != " PK_PF_ST ").\n\n",
+				psnap->m_vaPositions.size(), coord.size() );
+			fclose( ffrc );
+			fclose( fpos );
+			return false;
+		}
+		
+		for (z=0;z<(int)coord.size();z++) {
+			if (strcmp_nocase( psnap->m_saLabels[ z ].c_str(), labels2[ z ].c_str() ) != 0) {
+				inst.pkiprintf_err( "\nReadTrajectory(): Error: Atom %d/" PK_PF_ST " has different labels in position and force trajectory (\"%s\" != \"%s\").\n\n",
+					z+1, coord.size(), psnap->m_saLabels[ z ].c_str(), labels2[ z ].c_str() );
+				fclose( ffrc );
+				fclose( fpos );
+				return false;
+			}
+		}
+
+		psnap->m_vaReferenceForces.assign( coord.begin(), coord.end() );
+
+		// Convert CP2k force unit (Hartree Bohr^-1) to Prokyon's unit (KJ mol^-1 Angstrom^-1)
+		for (z=0;z<(int)psnap->m_vaReferenceForces.size();z++)
+			psnap->m_vaReferenceForces[ z ] *= ENER_HARTREE2KJMOL / (LEN_AU2PM / 100.0);
 
 		g_oaSnapshots.push_back( psnap );
 
-		if (feof( fpos ) || feof( ffrc ))
+		inst.pkiprintf( "." );
+
+		if ((nsteps > 0) && ((int)g_oaSnapshots.size() >= nsteps))
 			break;
+
+		if (nstride != 1) {
+			for (z=1;z<nstride;z++) {
+				ret = inst.SkipXYZ( fpos );
+				if (ret != PK_SUCCESS) {
+					if (ret == PK_ERR_END_OF_FILE)
+						goto _end;
+					inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not skip frame from position trajectory.\n\n" );
+					fclose( ffrc );
+					fclose( fpos );
+					return false;
+				}
+				ret = inst.SkipXYZ( ffrc );
+				if (ret != PK_SUCCESS) {
+					if (ret == PK_ERR_END_OF_FILE)
+						inst.pkiprintf_err( "\nReadTrajectory(): Error: Force trajectory ended while skipping frame.\n\n" );
+					else
+						inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not skip frame from force trajectory.\n\n" );
+					fclose( ffrc );
+					fclose( fpos );
+					return false;
+				}
+			}
+		}
 	}
 
+	if (feof( fpos ))
+		inst.pkiprintf( "\n    End of position trajectory reached.\n" );
+	else
+		inst.pkiprintf( "\n    Requested frame number reached.\n" );
+
+
+
+_end:
+	inst.pkiprintf( "Done. Read " PK_PF_ST " frames.\n\n", g_oaSnapshots.size() );
 
 	fclose( ffrc );
 	fclose (fpos );
@@ -124,7 +279,7 @@ int main( int argc, char *argv[] ) {
 	UNUSED(argc);
 
 	double t0;
-	int z;
+	int ret, z, ti, stepidx;
 
 
 
@@ -232,11 +387,11 @@ int main( int argc, char *argv[] ) {
 		PKABORT;
 	}
 
+	// Input file checking completed
 
 
-	// At this point, we need to setup the system (atom count, atom labels, ...)
 
-/*	m_IN.pkiprintf( "\nReading trajectory...\n\n" );
+	// Read input trajectories
 
 	if (!ReadTrajectory(
 		m_IN,
@@ -248,7 +403,41 @@ int main( int argc, char *argv[] ) {
 	)) {
 		m_IN.pkiprintf_err( "\nError: Could not read trajectory.\n\n" );
 		PKABORT;
-	}*/
+	}
+
+
+	if (g_oaSnapshots.size() == 0) {
+		m_IN.pkiprintf_err( "\nError: No snapshots read.\n\n" );
+		PKABORT;
+	}
+
+	// Trajectory reading completed
+
+
+
+	// At this point, we need to setup the system (atom count, atom labels, ...)
+
+	CPK_PKTool_Snapshot *psnap;
+
+	psnap = g_oaSnapshots[ 0 ];
+
+	m_IN.GetSystem()->SetAtomCount( (int)psnap->m_vaPositions.size() );
+
+	m_IN.GetSystem()->SetAtomLabels( psnap->m_saLabels );
+
+	// Detects species from the labels
+	m_IN.GetSystem()->BuildAtomTypes();
+
+	// Prints species information
+	m_IN.GetSystem()->PrintTypeInfo();
+
+	// The cell vector now lives in each snapshot, not in the system
+	if (cell_ortho > 0)
+		m_IN.GetSystem()->SetPeriodicity( true );
+	else
+		m_IN.GetSystem()->SetPeriodicity( false );
+
+	// System setup completed
 
 
 
@@ -263,6 +452,7 @@ int main( int argc, char *argv[] ) {
 		PKABORT;
 	}
 
+	// Model setup completed
 
 
 
@@ -274,14 +464,79 @@ int main( int argc, char *argv[] ) {
 	if (Match( mode, "rehearsal" )) {
 	/**************************************************************************************************************************/
 
+		for (stepidx=0;stepidx<(int)g_oaSnapshots.size();stepidx++) {
 
+			m_IN.pkiprintf( "Step %d...\n", stepidx+1 );
+
+			psnap = g_oaSnapshots[ stepidx ];
+
+			if ((ret = m_IN.NextSnapshot()) != PK_SUCCESS) {
+				m_IN.pkiprintf( "\nError in NextSnapshot().\n\n" );
+				PKABORT;
+			}
+
+			if ((ret = m_IN.SetPositions( psnap->m_vaPositions )) != PK_SUCCESS) {
+				m_IN.pkiprintf( "\nError in SetPositions().\n\n" );
+				PKABORT;
+			}
+
+			if (cell_ortho > 0) {
+				if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
+					m_IN.pkiprintf( "\nError in SetCellOrtho().\n\n" );
+					PKABORT;
+				}
+			}
+
+			if ((ret = m_IN.LoadSnapshot()) != PK_SUCCESS) {
+				m_IN.pkiprintf( "\nError in LoadSnapshot().\n\n" );
+				PKABORT;
+			}
+
+			if ((ret = m_IN.ReceiveCanPredict( ti )) != PK_SUCCESS) {
+				m_IN.pkiprintf( "\nError in ReceiveCanPredict().\n\n" );
+				PKABORT;
+			}
+
+			if (ti != 0) { // "Prediction"
+
+				m_IN.pkiprintf( "    --> ML step\n" );
+
+				if ((ret = m_IN.ReceivePredictedForces( psnap->m_vaPredictedForces )) != PK_SUCCESS) {
+					m_IN.pkiprintf( "\nError in ReceivePredictedForces().\n\n" );
+					PKABORT;
+				}
+
+				if ((ret = m_IN.ReceivePredictedEnergy( psnap->m_fPredictedEnergy )) != PK_SUCCESS) {
+					m_IN.pkiprintf( "\nError in ReceivePredictedEnergy().\n\n" );
+					PKABORT;
+				}
+
+			} else { // "DFT Step"
+
+				m_IN.pkiprintf( "    --> DFT step\n" );
+
+				if ((ret = m_IN.SetReferenceForces( psnap->m_vaReferenceForces )) != PK_SUCCESS) {
+					m_IN.pkiprintf( "\nError in SetReferenceForces().\n\n" );
+					PKABORT;
+				}
+
+				if ((ret = m_IN.TrainOnSnapshot()) != PK_SUCCESS) {
+					m_IN.pkiprintf( "\nError in TrainOnSnapshot().\n\n" );
+					PKABORT;
+				}
+			}
+		}
+
+	/**************************************************************************************************************************/
 	} else {
+	/**************************************************************************************************************************/
 
 		m_IN.pkiprintf_err( "\nError: Unknown mode \"%s\".\n\n", mode.c_str() );
 		PKABORT;
 	}
 
 
+	m_IN.pkiprintf( "\nRun finished.\n\n" );
 
 
 

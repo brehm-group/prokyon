@@ -1071,6 +1071,30 @@ int CPKDatabaseSection::GetEntryCountByKey( const char *key ) const {
 
 
 
+bool CPKDatabaseSection::KeyExists( const char *key ) const {
+
+	for (int z=0;z<(int)m_oaEntries.size();z++)
+		if (strcmp_nocase( key, m_oaEntries[ z ]->m_sKey.c_str() ) == 0)
+			return true;
+
+	return false;
+}
+
+
+
+
+bool CPKDatabaseSection::SubsectionExists( const char *name ) const {
+
+	for (int z=0;z<(int)m_oaChildSections.size();z++)
+		if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
+			return true;
+
+	return false;
+}
+
+
+
+
 const CPKDatabaseSection* CPKDatabaseSection::GetNextSubsection( const CPKDatabaseSection *previous ) const {
 
 	if (m_oaEntries.size() == 0)
@@ -1446,6 +1470,35 @@ bool CPKDatabaseSection::GetInteger( int & dest, const char *key, const char *fn
 
 
 
+bool CPKDatabaseSection::GetBoolean( bool & dest, const char *key, const char *fname, int *pline ) {
+
+	if (GetEntryCountByKey( key ) == 0) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Missing entry \"%s\" in input file section \"%s\".\n\n",
+			key, GetName() );
+		return false;
+	}
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_BOOLEAN) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a Boolean, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetBoolean();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
 bool CPKDatabaseSection::GetReal( double & dest, const char *key, const char *fname, int *pline ) {
 
 	if (GetEntryCountByKey( key ) == 0) {
@@ -1647,6 +1700,26 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateEntry_Integer( const char *key, PK_I
 	pent->m_bTouched = false;
 	pent->m_oValue.m_iType = PK_DATABASE_TYPE_INTEGER;
 	pent->m_oValue.m_iInteger = value;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateEntry_Boolean( const char *key, bool value, int source ) {
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_BOOLEAN;
+	pent->m_oValue.m_iInteger = value ? 1 : 0;
 
 	m_oaEntries.push_back( pent );
 

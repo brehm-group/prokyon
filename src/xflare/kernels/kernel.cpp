@@ -41,6 +41,7 @@
 
 
 #include "kernel.h"
+
 #include "../cutoffs.h"
 #include "normalized_dot_product.h"
 

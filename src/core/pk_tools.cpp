@@ -27,6 +27,22 @@
 // This file must always be the first include
 #include "../pk_config.h"
 
+
+const char *GetRevisionInfo_pk_tools( unsigned int len ) {
+	static char buf[256];
+	GET_REVISION_INFO( buf, len );
+	return buf;
+}
+
+
+const char *GetSourceVersion_pk_tools() {
+	static char buf[256];
+	GET_SOURCE_VERSION( buf );
+	return buf;
+}
+
+
+
 #include "pk_tools.h"
 
 #include <string>
@@ -56,20 +72,6 @@
 	#include <sys/time.h>
 #endif
 
-
-
-const char *GetRevisionInfo_pk_tools( unsigned int len ) {
-	static char buf[256];
-	GET_REVISION_INFO( buf, len );
-	return buf;
-}
-
-
-const char *GetSourceVersion_pk_tools() {
-	static char buf[256];
-	GET_SOURCE_VERSION( buf );
-	return buf;
-}
 
 
 

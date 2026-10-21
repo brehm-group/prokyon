@@ -41,6 +41,7 @@
 
 
 #include "norm_dot_icm.h"
+
 #include "../descriptors/descriptor.h"
 #include "../sparse_gp.h"
 #include "../structure.h"

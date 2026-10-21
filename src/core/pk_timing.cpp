@@ -28,13 +28,11 @@
 #include "../pk_config.h"
 
 
-
 const char *GetRevisionInfo_pk_timing( unsigned int len ) {
 	static char buf[256];
 	GET_REVISION_INFO( buf, len );
 	return buf;
 }
-
 
 
 const char *GetSourceVersion_pk_timing() {
@@ -46,6 +44,7 @@ const char *GetSourceVersion_pk_timing() {
 
 
 #include "pk_timing.h"
+
 #include "pk_tools.h"
 #include "pk_instance.h"
 
@@ -86,6 +85,8 @@ void CPKTimerEngine::Initialize() {
 	HRTimer_Init();
 
 	ADD_TIMER( ALL );
+
+	ADD_TIMER( ReadXYZ );
 
 	ADD_TIMER( XFLARE_ML_AddTrainingStructure );
 	ADD_TIMER( XFLARE_ML_PredictStructure );
@@ -183,7 +184,7 @@ void CPKTimerEngine::Initialize() {
 
 void CPKTimerEngine::Report() {
 
-	int z /*, ti*/;
+	int z;
 	PK_CONSOLE_COLOR col;
 	double ttot;
 	bool nl;
@@ -210,7 +211,6 @@ void CPKTimerEngine::Report() {
 		m_IN.pkiprintf( " ------------------------------------|----------|------------------------\n" );
 	#endif
 
-	//ti = 0;
 	nl = false;
 
 	for (z=0;z<(int)m_oaTimerSlots.size();z++) {
@@ -244,11 +244,11 @@ void CPKTimerEngine::Report() {
 		m_IN.pkiprintf( "|" );
 		m_IN.pkiprintf( col, "%9d", m_oaTimerSlots[z]->m_iCounter );
 		m_IN.pkiprintf( " |" );
-		#ifdef PK_OPT_RS
-			m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fTime, m_oaTimerSlots[z]->m_fCPUTime/m_oaTimerSlots[z]->m_fTime );
-		#else
+		//#ifdef PK_OPT_RS
+		//	m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fTime, m_oaTimerSlots[z]->m_fCPUTime/m_oaTimerSlots[z]->m_fTime );
+		//#else
 			m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fTime, m_oaTimerSlots[z]->m_fTime/ttot*100.0 );
-		#endif
+		//#endif
 
 		#ifdef PK_TIMING_SELF_TIME
 			m_IN.pkiprintf( " |" );
@@ -259,15 +259,15 @@ void CPKTimerEngine::Report() {
 				m_IN.pkiprintf( " |" );
 				m_IN.pkiprintf( col, "%13s", "" );
 			} else {
-				#ifdef PK_OPT_RS
-					double c = m_oaTimerSlots[z]->m_fSelfCPUTime/m_oaTimerSlots[z]->m_fSelfTime;
-					if (c > 10000000)
-						m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, c*0 );
-					else
-						m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, c );
-				#else
+				//#ifdef PK_OPT_RS
+				//	double c = m_oaTimerSlots[z]->m_fSelfCPUTime/m_oaTimerSlots[z]->m_fSelfTime;
+				//	if (c > 10000000)
+				//		m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, c*0 );
+				//	else
+				//		m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, c );
+				//#else
 					m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 );
-				#endif
+				//#endif
 				m_IN.pkiprintf( " |" );
 				if (m_oaTimerSlots[z]->m_iCounter > 1)
 					m_IN.pkiprintf( col, "%13.7f", m_oaTimerSlots[z]->m_fSelfMin );
@@ -282,8 +282,6 @@ void CPKTimerEngine::Report() {
 		#endif
 
 		m_IN.pkiprintf( "\n" );
-
-		//ti++;
 	}
 
 	#ifdef PK_TIMING_SELF_TIME

@@ -41,6 +41,7 @@
 
 
 #include "normalized_dot_product.h"
+
 #include "../descriptors/descriptor.h"
 #include "../sparse_gp.h"
 #include "../structure.h"

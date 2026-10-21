@@ -36,6 +36,7 @@
 
 
 #include <vector>
+#include <string>
 
 
 
@@ -101,11 +102,12 @@ public:
 			#ifdef PK_TIMING_LEVEL
 				m_Timer( *this ),
 			#endif
-			m_iInstanceID( -1 ), m_bInitialized( false ), m_iHostSoftware( PK_HOST_UNKNOWN ), m_bUseConsoleColor( true ),
-			m_iPrintLevel( PK_PL_HIGH ), m_fLogFile( NULL ), m_fStreamOut( stdout ), m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ),
-			m_bNoConsoleColor( false ), m_fStreamError( stderr ), m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ),
-			m_bNoConsoleErrorColor( false ), m_iDoRestart( 0 ), m_iMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ),
-			m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ) {
+			m_IN( *this ), m_iInstanceID( -1 ), m_bInitialized( false ), m_iHostSoftware( PK_HOST_UNKNOWN ),
+			m_bUseConsoleColor( true ), m_iPrintLevel( PK_PL_HIGH ), m_fLogFile( NULL ), m_fStreamOut( stdout ),
+			m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ), m_bNoConsoleColor( false ), m_fStreamError( stderr ),
+			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_iDoRestart( 0 ),
+			m_iMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ), m_pCurrentSnapshot( NULL ),
+			m_iSnapshotCounter( 0 ), m_pDatabase( NULL ) {
 	}
 
 
@@ -284,6 +286,12 @@ public:
 	int ReceivePredictedEnergy( double & f );
 
 
+	int ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector<std::string> *labels=NULL,
+			std::string *comment=NULL, std::vector<std::vector<double> > *additional_columns=NULL );
+
+
+	int SkipXYZ( FILE *f );
+
 
 	#ifdef __GNUG__ // Variadic Argument Type Checking of GCC
 
@@ -351,6 +359,9 @@ public:
 
 
 private:
+
+	// Reference to *this for all macros to work
+	CPKInstance & m_IN;
 
 	int m_iInstanceID;
 	bool m_bInitialized;

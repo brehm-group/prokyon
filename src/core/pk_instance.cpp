@@ -650,6 +650,234 @@ int CPKInstance::ReceivePredictedEnergy( double & f ) {
 
 
 
+
+
+
+
+
+
+
+int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector<std::string> *labels,
+		std::string *comment, std::vector<std::vector<double> > *additional_columns ) {
+
+	PK_TIMER_START_1( ReadXYZ );
+
+	char buf[ 1024 ], *p, *q;
+	int n, z, z2, nc;
+	bool last;
+
+
+	if (f == NULL) {
+		m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: File handle is NULL.\n\n" );
+		PK_TIMER_STOP_1( ReadXYZ );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	fgets( buf, 1023, f );
+
+	if (feof( f )) {
+		// This is *not* an error, this is just the signal that the file has ended
+		PK_TIMER_STOP_1( ReadXYZ );
+		return PK_ERR_END_OF_FILE;
+	}
+
+	if (!IsValidUnsigned( buf )) {
+		m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Atom count field \"%s\" is not a valid unsigned integer.\n\n",
+			buf );
+		PK_TIMER_STOP_1( ReadXYZ );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	n = atoi( buf );
+
+	if (n <= 0) {
+		m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Invalid atom count: %d.\n\n", n );
+		PK_TIMER_STOP_1( ReadXYZ );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	fgets( buf, 1023, f );
+
+	if (comment != NULL)
+		*comment = (const char*)buf;
+
+	coords.resize( n );
+
+	if (labels != NULL)
+		labels->resize( n );
+
+	if (additional_columns != NULL)
+		additional_columns->resize( n );
+
+	nc = 0;
+
+	for (z=0;z<n;z++) {
+
+		fgets( buf, 1023, f );
+
+		if (feof( f )) {
+			m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
+				z+1, n );
+			PK_TIMER_STOP_1( ReadXYZ );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		if (strlen( buf ) > 1000) {
+			m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Line too long ( > 1000) in XYZ file.\n\n" );
+			PK_TIMER_STOP_1( ReadXYZ );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		p = buf;
+		z2 = 0;
+		last = false;
+
+		while (true) {
+
+			while ((*p == ' ') || (*p == '\t'))
+				p++;
+
+			q = p;
+
+			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+				q++;
+
+			if (q == p) // Just whitespace at the end of the line
+				break;
+
+			if ((*q == '\r') || (*q == '\n') || (*q == 0))
+				last = true;
+
+			*q = 0;
+
+			switch( z2 ) {
+				case 0:
+					if (labels != NULL)
+						(*labels)[ z ] = (const char*)p;
+					break;
+				case 1:
+				case 2:
+				case 3:
+					if (!IsValidFloat( p )) {
+						m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Entry \"%s\" in column %d is not a valid float.\n\n",
+							p, z2+1 );
+						PK_TIMER_STOP_1( ReadXYZ );
+						return PK_ERR_INVALID_FILE_FORMAT;
+					}
+					coords[ z ][ z2-1 ] = atof( p );
+					break;
+				default:
+					if (!IsValidFloat( p )) {
+						m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Entry \"%s\" in column %d is not a valid float.\n\n",
+							p, z2+1 );
+						PK_TIMER_STOP_1( ReadXYZ );
+						return PK_ERR_INVALID_FILE_FORMAT;
+					}
+					if (additional_columns != NULL) {
+						if ((int)(*additional_columns)[ z ].size() < z2-3)
+							(*additional_columns)[ z ].resize( z2-3 );
+						(*additional_columns)[ z ][ z2-4 ] = atof( p );
+					}
+			}
+
+			z2++;
+
+			if (last)
+				break;
+
+			p = q+1;
+		}
+
+		if (nc == 0) {
+
+			if (z2 < 4) {
+				m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Found only %d colums, require at least 4.\n\n",
+					z2 );
+				PK_TIMER_STOP_1( ReadXYZ );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			nc = z2;
+
+			if ((additional_columns != NULL) && (nc > 4))
+				for (z2=1;z2<n;z2++)
+					(*additional_columns)[ z2 ].resize( nc-4 );
+
+		} else {
+
+			if (nc != z2) {
+				m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Column count changed to %d (before: %d).\n\n",
+					z2, nc );
+				PK_TIMER_STOP_1( ReadXYZ );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+		}
+	}
+
+	PK_TIMER_STOP_1( ReadXYZ );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SkipXYZ( FILE *f ) {
+
+	PK_TIMER_START_1( ReadXYZ );
+
+	char buf[ 1024 ];
+	int n, z;
+
+
+	if (f == NULL) {
+		m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: File handle is NULL.\n\n" );
+		PK_TIMER_STOP_1( ReadXYZ );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	fgets( buf, 1023, f );
+
+	if (feof( f )) {
+		// This is *not* an error, this is just the signal that the file has ended
+		PK_TIMER_STOP_1( ReadXYZ );
+		return PK_ERR_END_OF_FILE;
+	}
+
+	n = atoi( buf );
+
+	fgets( buf, 1023, f );
+
+	for (z=0;z<n;z++) {
+
+		fgets( buf, 1023, f );
+
+		if (feof( f )) {
+			m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
+				z+1, n );
+			PK_TIMER_STOP_1( ReadXYZ );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		if (strlen( buf ) > 1000) {
+			// Despite skipping (we ignore the line contents), this is still an error,
+			// because the next "fgets" call would still read from the same old line,
+			// so we get out of sync.
+			m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Line too long (> 1000) in XYZ file.\n\n" );
+			PK_TIMER_STOP_1( ReadXYZ );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+	}
+
+	PK_TIMER_STOP_1( ReadXYZ );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+
 /*************************************************************************************
 ******    Infrastructure Output    ***************************************************
 *************************************************************************************/

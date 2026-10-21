@@ -41,6 +41,7 @@
 
 
 #include "descriptor.h"
+
 #include "../cutoffs.h"
 #include "../radial.h"
 #include "../structure.h"

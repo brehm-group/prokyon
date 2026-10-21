@@ -41,6 +41,7 @@
 
 
 #include "squared_exponential.h"
+
 #include "../descriptors/descriptor.h"
 #include "../structure.h"
 

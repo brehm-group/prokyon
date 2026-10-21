@@ -32,15 +32,15 @@
 
 
 
-#define PK_SOURCE_VERSION "Oct 20 2026"
+#define PK_SOURCE_VERSION "Oct 21 2026"
 
 
 
 // Build the new stand-alone executable?
-//#define PK_BUILD_PKTOOL
+#define PK_BUILD_PKTOOL
 
 // Build the old stand-alone executable? Mutually exclusive...
-#define PK_BUILD_OLD_PKTOOL
+//#define PK_BUILD_OLD_PKTOOL
 
 // Build the XFlare library?
 #define PK_MODEL_XFLARE

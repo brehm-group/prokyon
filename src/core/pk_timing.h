@@ -47,6 +47,8 @@ class CPKInstance;
 
 #define PK_TIMER_ALL                                  0
 
+#define PK_TIMER_ReadXYZ                              1
+
 #define PK_TIMER_XFLARE_ML_AddTrainingStructure       2
 #define PK_TIMER_XFLARE_ML_PredictStructure           3
 #define PK_TIMER_XFLARE_ML_UpdateModel                4

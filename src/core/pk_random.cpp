@@ -27,13 +27,6 @@
 // This file must always be the first include
 #include "../pk_config.h"
 
-#include "pk_random.h"
-#include "pk_math.h"
-
-#include <limits>
-#include <math.h>
-
-
 
 const char *GetRevisionInfo_pk_random( unsigned int len ) {
 	static char buf[256];
@@ -42,12 +35,20 @@ const char *GetRevisionInfo_pk_random( unsigned int len ) {
 }
 
 
-
 const char *GetSourceVersion_pk_random() {
 	static char buf[256];
 	GET_SOURCE_VERSION( buf );
 	return buf;
 }
+
+
+
+#include "pk_random.h"
+
+#include "pk_math.h"
+
+#include <limits>
+#include <math.h>
 
 
 

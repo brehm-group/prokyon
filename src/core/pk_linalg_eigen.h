@@ -35,6 +35,9 @@
 
 #include <complex>
 
+// No Eigen includes may appear here. We keep Eigen purely in the .cpp file
+
+
 
 
 class CPKLAMatrixD_Eigen;

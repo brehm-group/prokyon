@@ -43,7 +43,7 @@ const char *GetSourceVersion_pk_interface() {
 
 
 
-
+#include "pk_interface.h"
 
 #include "../core/pk_tools.h"
 #include "../core/pk_misc.h"
@@ -51,8 +51,8 @@ const char *GetSourceVersion_pk_interface() {
 #include "../core/pk_system.h"
 #include "../core/pk_model.h"
 
-
 #include <stdio.h>
+
 
 
 // The C Interface

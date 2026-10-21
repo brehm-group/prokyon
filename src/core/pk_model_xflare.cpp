@@ -214,9 +214,16 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	CPKDatabaseSection *sec_kernel, *sec_desc;
 
 
+	if (!m_pDBModelSection->KeyExists( "New_QR" ))
+		m_pDBModelSection->CreateEntry_Boolean( "New_QR", false, PK_DATABASE_SOURCE_DEFAULT );
+
+	if (!m_pDBModelSection->KeyExists( "CUR" ))
+		m_pDBModelSection->CreateEntry_Boolean( "CUR", false, PK_DATABASE_SOURCE_DEFAULT );
+
+
 	// No kernels set yet...
 
-	if (m_pDBModelSection->GetSubsectionCountByName( "Kernel" ) == 0) {
+	if (!m_pDBModelSection->SubsectionExists( "Kernel" )) {
 
 		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_DEFAULT );
 
@@ -293,17 +300,28 @@ int CPKModel_XFlare::InitializeModel() {
 
 
 
-	// Process input file
 
-	CPKDatabaseSection *sec_kernel, *sec_desc;
-	std::string ts;
-	int li;
+	// Process input file
 
 	m_pDBModelSection->ResetTouched();
 	m_pDBModelSection->Touch();
 
+
+	if (!m_pDBModelSection->GetBoolean( m_bNewQR, "New_QR", "CPKModel_XFlare::InitializeModel()" ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (!m_pDBModelSection->GetBoolean( m_bCUR, "CUR", "CPKModel_XFlare::InitializeModel()" ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+
+	CPKDatabaseSection *sec_kernel;
+	std::string ts;
+	int li;
+
+
 	sec_kernel = NULL;
 
+	// Loop over all kernels
 	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
 
 		sec_kernel->Touch();
@@ -315,10 +333,10 @@ int CPKModel_XFlare::InitializeModel() {
 
 			double sigma, power;
 
-			if (!sec_kernel->GetReal( power, "Power", "CPKModel_XFlare::InitializeModel()", &li ))
+			if (!sec_kernel->GetReal( power, "Power", "CPKModel_XFlare::InitializeModel()" ))
 				return PK_ERR_INVALID_FILE_FORMAT;
 
-			if (!sec_kernel->GetReal( sigma, "Sigma", "CPKModel_XFlare::InitializeModel()", &li ))
+			if (!sec_kernel->GetReal( sigma, "Sigma", "CPKModel_XFlare::InitializeModel()" ))
 				return PK_ERR_INVALID_FILE_FORMAT;
 
 			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma, power ) );
@@ -333,11 +351,13 @@ int CPKModel_XFlare::InitializeModel() {
 
 		double thresh_env;
 
-		if (!sec_kernel->GetReal( thresh_env, "thresh_env", "CPKModel_XFlare::InitializeModel()", &li ))
+		if (!sec_kernel->GetReal( thresh_env, "thresh_env", "CPKModel_XFlare::InitializeModel()" ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		m_faThres_OTF.push_back( thresh_env );
 
+
+		CPKDatabaseSection *sec_desc;
 
 		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Missing \"Descriptor\" subsection in \"Kernel\" section in input line %d.\n\n",
@@ -355,9 +375,9 @@ int CPKModel_XFlare::InitializeModel() {
 			int nbas_rad;
 			double cutoff;
 
-			if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()", &li ))
+			if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()" ))
 				return PK_ERR_INVALID_FILE_FORMAT;
-			if (!sec_desc->GetReal(    cutoff,   "cutoff",   "CPKModel_XFlare::InitializeModel()", &li ))
+			if (!sec_desc->GetReal(    cutoff,   "cutoff",   "CPKModel_XFlare::InitializeModel()" ))
 				return PK_ERR_INVALID_FILE_FORMAT;
 
 			AddDescriptor_B1( cutoff, nbas_rad );
@@ -367,11 +387,11 @@ int CPKModel_XFlare::InitializeModel() {
 			int nbas_rad, lmax;
 			double cutoff;
 
-			if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()", &li ))
+			if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()" ))
 				return PK_ERR_INVALID_FILE_FORMAT;
-			if (!sec_desc->GetInteger( lmax,     "lmax",     "CPKModel_XFlare::InitializeModel()", &li ))
+			if (!sec_desc->GetInteger( lmax,     "lmax",     "CPKModel_XFlare::InitializeModel()" ))
 				return PK_ERR_INVALID_FILE_FORMAT;
-			if (!sec_desc->GetReal(    cutoff,   "cutoff",   "CPKModel_XFlare::InitializeModel()", &li ))
+			if (!sec_desc->GetReal(    cutoff,   "cutoff",   "CPKModel_XFlare::InitializeModel()" ))
 				return PK_ERR_INVALID_FILE_FORMAT;
 
 			AddDescriptor_B2( cutoff, nbas_rad, lmax );
@@ -838,11 +858,19 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
+	int z;
+
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
 	if (!pfs->m_bSnapshotLoaded) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: No snapshot is loaded.\n\n" );
 		return PK_ERR_INVALID_CALL;
+	}
+
+	// No training structures yet: Can't predict anything
+	if (m_oaTrainingStructures.size() == 0) {
+		i = 0;
+		return PK_SUCCESS;
 	}
 
 	// In XFlare, we actually predict to obtain the confidence...
@@ -854,9 +882,53 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 		return ret;
 	}
 
-	// ...
 
-	i = 0;
+	bool canpredict = true;
+
+
+	#if 0 // Either do it globally for all kernels
+
+		double maxloc = 0.0;
+
+		for (z=0;z<GetSystem()->GetAtomCount();z++)
+			if (pfs->m_faLoc[ z ] > maxloc)
+				maxloc = pfs->m_faLoc[ z ];
+
+		if (maxloc >= thresh_dft)
+			canpredict = false;
+
+	#else // ... or locally with thresholds for each kernel
+
+		int z2;
+
+		std::vector<double> amaxloc( m_pImpl->m_oaKernels.size() );
+
+		for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++) {
+			amaxloc[ z ] = 0;
+			for (z2=0;z2<GetSystem()->GetAtomCount();z2++)
+				if (pfs->m_faaLoc[ z ][ z2 ] > amaxloc[ z ])
+					amaxloc[ z ] = pfs->m_faaLoc[ z ][ z2 ];
+		}
+
+		// When one kernel is over its threshold, we can't predict
+		for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++) {
+			m_IN.pkiprintf( "@%d: %f <--> %f\n", z+1, amaxloc[ z ], m_faThres_OTF[ z ] );
+			if (amaxloc[ z ] > m_faThres_OTF[ z ])
+				canpredict = false;
+		}
+
+	#endif
+
+
+	// First 2 steps are always DFT steps...
+	if (m_oaTrainingStructures.size() < 2)
+		canpredict = false;
+
+	// Return result
+	if (canpredict)
+		i = 1;
+	else
+		i = 0;
 
 	return PK_SUCCESS;
 }
@@ -879,6 +951,12 @@ int CPKModel_XFlare::Predict() {
 
 	if (!pfs->m_bSnapshotLoaded) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: No snapshot is loaded.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	// No training structures yet: Can't predict anything
+	if (m_oaTrainingStructures.size() == 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: Cannot predict before any training.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -967,6 +1045,7 @@ int CPKModel_XFlare::Predict() {
 		for (z=0;z<GetSystem()->m_iAtomCount;z++)
 			pfs->m_faDTC[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
 	}
+
 
 	pfs->m_bSnapshotPredicted = true;
 
@@ -2217,7 +2296,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	if (CUR_requested)
 		m_bCUR = false;
 
-	// Reloaded frames are already stored in the existing "structures.xyz"/"prokyon.restart" from
+	// Reloaded frames are already stored in the existing "structures.xyz" / "prokyon.restart" from
 	// a prior run, flag the archive/restart file as started so subsequent writes append to it
 	m_bArchiveStarted = true;
 	m_bRestartStarted = true;
@@ -2258,13 +2337,17 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 
 	while (true) {
 
-		//snap = new CPKSnapshot_XFlare( m_pSystem );
 		snap = CreateSnapshot();
 
-		if (!snap->ReadXYZ( a, false, true )) {
+		m_IN.pkiprintf_err( "Currently not implemented.\n\n" );
+		PKABORT;
+
+		// Will soon be re-implemented using CPKInstance::ReadXYZ() ...
+
+	/*	if (!snap->ReadXYZ( a, false, true )) {
 			delete snap; // not stored in snaparr, free before leaving the loop
 			break;
-		}
+		}*/
 
 		snaparr.push_back( snap );
 
@@ -2849,9 +2932,32 @@ int CPKSnapshot_XFlare::GetDescriptorCount( int kernel ) const {
 
 
 
+#if 0
+
+
 int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 
+	UNUSED( f ); UNUSED( force ); UNUSED( restart );
+
+	PKABORT;
+
 	PK_TIMER_START_1( XFLARE_ML_ReadXYZ );
+
+/*	int ret;
+	std::vector<CPKVector3> coord;
+	std::vector<std::vector<double> > additional_columns;
+	std::vector<std::string> labels;
+	std::string comment;
+
+	ret = m_IN.ReadXYZ( f, coord, &labels, &comment, &additional_columns );*/
+
+	PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
+
+	return PK_SUCCESS;
+
+
+
+/*	PK_TIMER_START_1( XFLARE_ML_ReadXYZ );
 
 	char buf[1024], *p, *q;
 	int n, z, z2, nc;
@@ -2992,8 +3098,10 @@ int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
 
 	PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
 
-	return PK_SUCCESS;
+	return PK_SUCCESS;*/
 }
+
+#endif
 
 
 

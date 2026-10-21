@@ -248,9 +248,13 @@ public:
 
 	int GetSubsectionCountByName( const char *name ) const;
 
+	bool SubsectionExists( const char *name ) const;
+
 	int GetEntryCount() const;
 
 	int GetEntryCountByKey( const char *key ) const;
+
+	bool KeyExists( const char *key ) const;
 
 
 
@@ -280,6 +284,8 @@ public:
 
 	bool GetInteger( int & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
+	bool GetBoolean( bool & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
 	bool GetReal( double & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
 
@@ -303,6 +309,8 @@ public:
 	CPKDatabaseEntry* CreateEntry_Integer( const char *key, PK_INT_TYPE value, int source );
 
 	CPKDatabaseEntry* CreateEntry_Real( const char *key, double value, int source );
+
+	CPKDatabaseEntry* CreateEntry_Boolean( const char *key, bool value, int source );
 
 
 

@@ -41,6 +41,7 @@
 
 
 #include "b2_simple.h"
+
 #include "b2.h"
 #include "../cutoffs.h"
 #include "descriptor.h"

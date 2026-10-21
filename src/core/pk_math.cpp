@@ -27,8 +27,6 @@
 // This file must always be the first include
 #include "../pk_config.h"
 
-#include "pk_math.h"
-
 
 const char *GetRevisionInfo_pk_math( unsigned int len ) {
 	static char buf[256];
@@ -43,6 +41,9 @@ const char *GetSourceVersion_pk_math() {
 	return buf;
 }
 
+
+
+#include "pk_math.h"
 
 
 

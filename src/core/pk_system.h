@@ -37,6 +37,7 @@
 
 
 
+
 class CPKSystem;
 
 
@@ -99,6 +100,9 @@ public:
 
 	
 	int GetHighErrorAtomIndices( std::vector<int> & indices, double threshold ) const;
+
+
+	/***************************************************************/
 
 
 	CPKInstance & m_IN;
@@ -206,6 +210,9 @@ public:
 
 
 	int SetFrozenAtomList( std::vector<int> idx_frozen );
+
+
+	bool CheckLabelsMatch( const std::vector<std::string> & labels ) const;
 
 
 	/********************************************************************/

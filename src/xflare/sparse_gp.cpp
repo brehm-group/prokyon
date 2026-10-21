@@ -42,7 +42,6 @@
 
 #include "sparse_gp.h"
 
-
 #include <algorithm>
 #include <chrono>
 #include <fstream> // File operations
@@ -1825,6 +1824,12 @@ void CXF_SparseGP::predict_SOR( CXF_Structure & test_structure ) {
 void CXF_SparseGP::predict_multiple( CXF_Structure & test_structure, bool mean, bool local, bool sor ) {
 
 	PK_TIMER_START_2( XFLARE_predict_multiple );
+
+	if (m_sparse_descriptors.size() != m_Kuu_kernels.size()) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_multiple(): Internal error: m_sparse_descriptors.size() != m_Kuu_kernels.size() (" PK_PF_ST " != " PK_PF_ST ").\n\n",
+			m_sparse_descriptors.size(), m_Kuu_kernels.size() );
+		PKABORT;
+	}
 
 	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_multiple(): Error: L_inv must be up to date to make predictions. Please call update_matrices_QR and try again.\n\n" );

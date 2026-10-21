@@ -41,6 +41,7 @@
 
 
 #include "b2_norm.h"
+
 #include "../cutoffs.h"
 #include "descriptor.h"
 #include "../radial.h"

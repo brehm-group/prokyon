@@ -27,11 +27,6 @@
 // This file must always be the first include
 #include "../pk_config.h"
 
-#include "pk_model.h"
-#include "pk_tools.h"
-#include "pk_system.h"
-
-
 
 const char *GetRevisionInfo_pk_model( unsigned int len ) {
 	static char buf[256];
@@ -45,6 +40,13 @@ const char *GetSourceVersion_pk_model() {
 	GET_SOURCE_VERSION( buf );
 	return buf;
 }
+
+
+
+#include "pk_model.h"
+
+#include "pk_tools.h"
+#include "pk_system.h"
 
 
 
