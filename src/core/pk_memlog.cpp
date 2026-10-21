@@ -128,7 +128,7 @@ void CPKMemLogEngine::Report() {
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>> Memory Report >>>\n\n" );
 
-	m_IN.pkiprintf( "  Name                                     |  Count  |   Cumu   |        CurrSize         |         MaxSize\n" );
+	m_IN.pkiprintf( "  Name                                     |   Count |    Cumul |        CurrSize         |         MaxSize\n" );
 	m_IN.pkiprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
 
 	for (z=0;z<(int)m_oaMemLogSlots.size();z++) {
@@ -172,7 +172,7 @@ void CPKMemLogEngine::Report() {
 	}
 
 	m_IN.pkiprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
-	m_IN.pkiprintf( "  Name                                     |  Count  |   Cumu   |        CurrSize         |         MaxSize\n" );
+	m_IN.pkiprintf( "  Name                                     |   Count |    Cumul |        CurrSize         |         MaxSize\n" );
 
 	m_IN.pkiprintf( "\n\n" );
 	m_IN.pkiprintf( "  Current allocation: %11s\n", FormatBytes( (double)m_iMemlogTotal ).c_str() );

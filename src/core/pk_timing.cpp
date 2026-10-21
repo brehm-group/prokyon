@@ -202,13 +202,13 @@ void CPKTimerEngine::Report() {
 	}
 
 	#ifdef PK_TIMING_SELF_TIME
-		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
-		m_IN.pkiprintf( "  Name                               |    Count |    Total Time         |     Self Time         |     Self Min |     Self Max\n" );
-		m_IN.pkiprintf( " ------------------------------------|----------|-----------------------|-----------------------|--------------|---------------\n" );
+		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
+		m_IN.pkiprintf( "  Name                               |    Count |    Total Time         | CPU Use |     Self Time         | CPU Use |     Self Min |     Self Max\n" );
+		m_IN.pkiprintf( " ------------------------------------|----------|-----------------------|---------|-----------------------|---------|--------------|--------------\n" );
 	#else
-		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX
-		m_IN.pkiprintf( "  Name                               |    Count |    Total Time\n" );
-		m_IN.pkiprintf( " ------------------------------------|----------|------------------------\n" );
+		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX   XXXXXXX
+		m_IN.pkiprintf( "  Name                               |    Count |    Total Time         | CPU Use\n" );
+		m_IN.pkiprintf( " ------------------------------------|----------|-----------------------|---------\n" );
 	#endif
 
 	nl = false;
@@ -226,9 +226,9 @@ void CPKTimerEngine::Report() {
 		// For readability: empty line after each new timer category
 		if (nl) {
 			nl = false;
-			m_IN.pkiprintf( "  %-35s|%9s |%14s  %5s ", "", "", "", "" );
+			m_IN.pkiprintf( "  %-35s|%9s |%14s  %5s  | %7s", "", "", "", "", "" );
 			#ifdef PK_TIMING_SELF_TIME
-				m_IN.pkiprintf( " |%14s  %5s  |%13s |%13s", "", "", "", "" );
+				m_IN.pkiprintf( " |%14s  %5s  | %7s |%13s |%13s", "", "", "", "", "" );
 			#endif
 			m_IN.pkiprintf( "\n" );
 		}
@@ -244,11 +244,17 @@ void CPKTimerEngine::Report() {
 		m_IN.pkiprintf( "|" );
 		m_IN.pkiprintf( col, "%9d", m_oaTimerSlots[z]->m_iCounter );
 		m_IN.pkiprintf( " |" );
-		//#ifdef PK_OPT_RS
-		//	m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fTime, m_oaTimerSlots[z]->m_fCPUTime/m_oaTimerSlots[z]->m_fTime );
-		//#else
-			m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fTime, m_oaTimerSlots[z]->m_fTime/ttot*100.0 );
-		//#endif
+		m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fTime, m_oaTimerSlots[z]->m_fTime/ttot*100.0 );
+		m_IN.pkiprintf( " |" );
+		double c1 = m_oaTimerSlots[z]->m_fCPUTime / m_oaTimerSlots[z]->m_fTime;
+		if (c1 > 999.999)
+			c1 = 999.999;
+		if (c1 < 0.5)
+			m_IN.pkiprintf( PK_COL_RED, " %7.3f", c1 );
+		else if (c1 < 0.9)
+			m_IN.pkiprintf( PK_COL_YELLOW, " %7.3f", c1 );
+		else
+			m_IN.pkiprintf( " %7.3f", c1 );
 
 		#ifdef PK_TIMING_SELF_TIME
 			m_IN.pkiprintf( " |" );
@@ -259,15 +265,17 @@ void CPKTimerEngine::Report() {
 				m_IN.pkiprintf( " |" );
 				m_IN.pkiprintf( col, "%13s", "" );
 			} else {
-				//#ifdef PK_OPT_RS
-				//	double c = m_oaTimerSlots[z]->m_fSelfCPUTime/m_oaTimerSlots[z]->m_fSelfTime;
-				//	if (c > 10000000)
-				//		m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, c*0 );
-				//	else
-				//		m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, c );
-				//#else
-					m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 );
-				//#endif
+				m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 );
+				m_IN.pkiprintf( " |" );
+				double c2 = m_oaTimerSlots[z]->m_fSelfCPUTime / m_oaTimerSlots[z]->m_fSelfTime;
+				if (c2 > 999.999)
+					c2 = 999.999;
+				if (c2 < 0.5)
+					m_IN.pkiprintf( PK_COL_RED, " %7.3f", c2 );
+				else if (c2 < 0.9)
+					m_IN.pkiprintf( PK_COL_YELLOW, " %7.3f", c2 );
+				else
+					m_IN.pkiprintf( " %7.3f", c2 );
 				m_IN.pkiprintf( " |" );
 				if (m_oaTimerSlots[z]->m_iCounter > 1)
 					m_IN.pkiprintf( col, "%13.7f", m_oaTimerSlots[z]->m_fSelfMin );
@@ -285,13 +293,13 @@ void CPKTimerEngine::Report() {
 	}
 
 	#ifdef PK_TIMING_SELF_TIME
-		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXXX =XXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
-		m_IN.pkiprintf( " ------------------------------------|----------|-----------------------|-----------------------|--------------|---------------\n" );
-		m_IN.pkiprintf( "  Name                               |    Count |    Total Time         |     Self Time         |     Self Min |     Self Max\n" );
+		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
+		m_IN.pkiprintf( " ------------------------------------|----------|-----------------------|---------|-----------------------|---------|--------------|--------------\n" );
+		m_IN.pkiprintf( "  Name                               |    Count |    Total Time         | CPU Use |     Self Time         | CPU Use |     Self Min |     Self Max\n" );
 	#else
-		//           XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX
-		m_IN.pkiprintf( " ------------------------------------|----------|------------------------\n" );
-		m_IN.pkiprintf( "  Name                               |    Count |    Total Time\n" );
+		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXX  XXXXXXXXXXXXXX =XXXXXX   XXXXXXX
+		m_IN.pkiprintf( " ------------------------------------|----------|-----------------------|----------\n" );
+		m_IN.pkiprintf( "  Name                               |    Count |    Total Time         | CPU Use\n" );
 	#endif
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<<<<< Timing Report <<<<<<<<<<<<\n\n" );

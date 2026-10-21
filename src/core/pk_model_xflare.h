@@ -47,12 +47,6 @@ class CPKModel_XFlare_Implementation;
 
 
 
-#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
-	extern int g_iLowMemMaxLocal;
-#endif
-
-
-
 
 class CPKSnapshot_XFlare : public CPKSnapshot {
 

@@ -548,11 +548,14 @@ int main( int argc, char *argv[] ) {
 		m_IN.m_MemLog.Report();
 	#endif
 
+	#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
+		pkprintf( "\nLargest LOWMEM_MATRIX local storage was %s.\n\n",
+			FormatBytes( (double)m_IN.m_iLowMemMaxLocal*sizeof(double) ).c_str() );
+	#endif
+
 	m_IN.m_Timer.Report();
 
-	#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
-		pkprintf( "\nLargest LOWMEM_MATRIX local storage was %s.\n\n", FormatBytes( g_iLowMemMaxLocal*8.0 ).c_str() );
-	#endif
+	m_IN.Model()->ReleaseModel();
 
 	pkprintf( "\nProgram was running for %.3f seconds.\n\n", PKGetTime() - t0 );
 

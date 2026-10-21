@@ -53,12 +53,6 @@
 
 
 
-#ifdef LOWMEM_MATRIX
-	int g_iLowMemMaxLocal = 0;
-#endif
-
-
-
 
 CXF_Descriptor::CXF_Descriptor( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ) {
 }

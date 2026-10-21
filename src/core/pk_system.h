@@ -110,16 +110,16 @@ public:
 
 	int m_iID;
 
-	std::vector<CPKVector3> m_vaPositions;
-	std::vector<CPKVector3> m_vaReferenceForces;
-	std::vector<CPKVector3> m_vaPredictedForces;
+	std::vector<CPKVector3> m_vaPositions;         // In Angstrom
+	std::vector<CPKVector3> m_vaReferenceForces;   // In KJ mol^-1 Angstrom^-1
+	std::vector<CPKVector3> m_vaPredictedForces;   // In KJ mol^-1 Angstrom^-1
 
-	double m_fReferenceEnergy;
-	double m_fReferenceEnergy_Original;
-	double m_fPredictedEnergy;
+	double m_fReferenceEnergy;            // In KJ mol^-1
+	double m_fReferenceEnergy_Original;   // In KJ mol^-1
+	double m_fPredictedEnergy;            // In KJ mol^-1
 
 	bool m_bCellOrtho;
-	CPKMatrix3 m_mCell;
+	CPKMatrix3 m_mCell;            // In Angstrom
 	CPKMatrix3 m_mCellInverse;
 
 	std::string m_sComment;

@@ -127,6 +127,11 @@ public:
 	std::vector<CPKMemLogSlot*> m_oaMemLogSlots;
 
 
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		omp_lock_t m_pMemlogOMPLock;
+	#endif
+
+
 private:
 
 	CPKInstance & m_IN;
@@ -134,11 +139,6 @@ private:
 
 	PK_INT_TYPE m_iMemlogTotal;
 	PK_INT_TYPE m_iMemlogTotalMax;
-
-
-	#if defined(PK_USE_OMP) && defined(_OPENMP)
-		omp_lock_t m_pMemlogOMPLock;
-	#endif
 
 };
 

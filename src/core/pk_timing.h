@@ -195,9 +195,10 @@ public:
 class CPKTimerSlot {
 public:
 
-	CPKTimerSlot( CPKTimerEngine & eng ) : m_Engine( eng ), m_iID( -1 ), m_iCounter( 0 ), m_fTime( 0 ), m_fCPUTime( 0 )
+	CPKTimerSlot( CPKTimerEngine & eng ) : m_Engine( eng ), m_iID( -1 ), m_iCounter( 0 ), m_fTime( 0.0 ), m_fCPUTime( 0.0 )
 		#ifdef PK_TIMING_SELF_TIME
-			, m_fSelfMin( 1.0e30 ), m_fSelfMax( 0 ), m_fSelfCPUMin( 1.0e30 ), m_fSelfCPUMax( 0 )
+			, m_fSelfTime( 0.0 ), m_fSelfMin( 1.0e30 ), m_fSelfMax( 0.0 ), m_fSelfCPUTime( 0.0 ), m_fSelfCPUMin( 1.0e30 ),
+			m_fSelfCPUMax( 0.0 )
 		#endif
 	{
 	}
@@ -223,55 +224,34 @@ public:
 
 		#ifdef PK_TIMING_SELF_TIME
 
-			{
-				const double t2 = t - m_fTempSubTime; 
-				m_fSelfTime += t2;
-				const double t2c = tc - m_fTempSubCPUTime; 
-				m_fSelfCPUTime += t2c;
-				if (t2 > m_fSelfMax)
-					m_fSelfMax = t2;
-				if (t2 < m_fSelfMin)
-					m_fSelfMin = t2;
-
-				if (t2c > m_fSelfCPUMax)
-					m_fSelfCPUMax = t2c;
-				if (t2c < m_fSelfCPUMin)
-					m_fSelfCPUMin = t2c;
-
-				if (m_Engine.m_oaTimerSlotStack.size() == 0) {
-					pkprintf_err( "\nCPKTimerSlot::Stop(): Error: Stack is empty.\n\n" );
-					PKABORT;
-				}
-				if (m_Engine.m_oaTimerSlotStack.back()->m_iID != m_iID) {
-					pkprintf_err( "\nCPKTimerSlot::Stop(): Error: Stack ID mismatch, stop %s != stack %s.\n\n",
-						m_sName.c_str(), m_Engine.m_oaTimerSlotStack.back()->m_sName.c_str() );
-					PKABORT;
-				}
-				m_Engine.m_oaTimerSlotStack.pop_back();
-				if (m_Engine.m_oaTimerSlotStack.size() != 0) {
-					m_Engine.m_oaTimerSlotStack.back()->m_fTempSubTime += t;
-					m_Engine.m_oaTimerSlotStack.back()->m_fTempSubCPUTime += tc;
-				}
-			}
-
-/*			const double t2 = t - m_fTempSubTime; 
+			const double t2 = t - m_fTempSubTime; 
 			m_fSelfTime += t2;
+			const double t2c = tc - m_fTempSubCPUTime; 
+			m_fSelfCPUTime += t2c;
 			if (t2 > m_fSelfMax)
 				m_fSelfMax = t2;
 			if (t2 < m_fSelfMin)
 				m_fSelfMin = t2;
-			if (g_oaPKTimerSlotStack.size() == 0) {
+
+			if (t2c > m_fSelfCPUMax)
+				m_fSelfCPUMax = t2c;
+			if (t2c < m_fSelfCPUMin)
+				m_fSelfCPUMin = t2c;
+
+			if (m_Engine.m_oaTimerSlotStack.size() == 0) {
 				pkprintf_err( "\nCPKTimerSlot::Stop(): Error: Stack is empty.\n\n" );
 				PKABORT;
 			}
-			if (g_oaPKTimerSlotStack.back()->m_iID != m_iID) {
+			if (m_Engine.m_oaTimerSlotStack.back()->m_iID != m_iID) {
 				pkprintf_err( "\nCPKTimerSlot::Stop(): Error: Stack ID mismatch, stop %s != stack %s.\n\n",
-					m_sName.c_str(), g_oaPKTimerSlotStack.back()->m_sName.c_str() );
+					m_sName.c_str(), m_Engine.m_oaTimerSlotStack.back()->m_sName.c_str() );
 				PKABORT;
 			}
-			g_oaPKTimerSlotStack.pop_back();
-			if (g_oaPKTimerSlotStack.size() != 0)
-				g_oaPKTimerSlotStack.back()->m_fTempSubTime += t;*/
+			m_Engine.m_oaTimerSlotStack.pop_back();
+			if (m_Engine.m_oaTimerSlotStack.size() != 0) {
+				m_Engine.m_oaTimerSlotStack.back()->m_fTempSubTime += t;
+				m_Engine.m_oaTimerSlotStack.back()->m_fTempSubCPUTime += tc;
+			}
 
 		#endif
 	}
