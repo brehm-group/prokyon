@@ -116,82 +116,82 @@ Here is my proposed protocol for communication between CP2k and Prokyon:
 
 
 
-#define PK_INTERFACE_CHECK_INIT( fname )                                             \
+#define PK_INTERFACE_CHECK_INIT( FNAME )                                             \
 		if (gpk_iPKInitialized < 2) {                                                \
-			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );     \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", FNAME );     \
 			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );  \
 			return PK_ERR_INVALID_CALL;                                              \
 		}
 
 
 
-#define PK_INTERFACE_CHECK_INIT_EARLY( fname )                                       \
+#define PK_INTERFACE_CHECK_INIT_EARLY( FNAME )                                       \
 		if (gpk_iPKInitialized < 1) {                                                \
-			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );     \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", FNAME );     \
 			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );  \
 			return PK_ERR_INVALID_CALL;                                              \
 		}
 
 
 
-#define PK_INTERFACE_CHECK_INSTANCE( fname, instid )                                                        \
+#define PK_INTERFACE_CHECK_INSTANCE( FNAME, INSTID )                                                        \
 		if (gpk_iPKInitialized < 2) {                                                                       \
-			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );                            \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", FNAME );                            \
 			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );                         \
 			return PK_ERR_INVALID_CALL;                                                                     \
 		}                                                                                                   \
-		if ((instance < 1) || (instance > (int)gpk_oaPKInstances.size())) {                                 \
-			pkprintf_err( "\n%s: Error: Invalid instance ID: %d.\n\n", fname, instid );                     \
+		if ((INSTID < 1) || (INSTID > (int)gpk_oaPKInstances.size())) {                                     \
+			pkprintf_err( "\n%s: Error: Invalid instance ID: %d.\n\n", FNAME, INSTID );                     \
 			return PK_ERR_INVALID_PARAMETER;                                                                \
 		}                                                                                                   \
-		if (gpk_oaPKInstances[ instance-1 ] == NULL) {                                                      \
-			pkprintf_err( "\n%s: Error: Instance with ID %d is already released.\n\n", fname, instance );   \
+		if (gpk_oaPKInstances[ INSTID-1 ] == NULL) {                                                        \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is already released.\n\n", FNAME, INSTID );     \
 			return PK_ERR_INVALID_CALL;                                                                     \
 		}                                                                                                   \
-		if (!gpk_oaPKInstances[ instance-1 ]->IsInitialized()) {                                            \
-			pkprintf_err( "\n%s: Error: Instance with ID %d is not initialized.\n\n", fname, instance );    \
+		if (!gpk_oaPKInstances[ INSTID-1 ]->IsInitialized()) {                                              \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is not initialized.\n\n", FNAME, INSTID );      \
 			return PK_ERR_INVALID_CALL;                                                                     \
 		}
 
 
 
-#define PK_INTERFACE_GET_INSTANCE( fname, instid, pi )                                                      \
+#define PK_INTERFACE_GET_INSTANCE( FNAME, INSTID, PINST )                                                   \
 		if (gpk_iPKInitialized < 2) {                                                                       \
-			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );                            \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", FNAME );                            \
 			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );                         \
 			return PK_ERR_INVALID_CALL;                                                                     \
 		}                                                                                                   \
-		if ((instance < 1) || (instance > (int)gpk_oaPKInstances.size())) {                                 \
-			pkprintf_err( "\n%s: Error: Invalid instance ID: %d.\n\n", fname, instid );                     \
+		if ((INSTID < 1) || (INSTID > (int)gpk_oaPKInstances.size())) {                                     \
+			pkprintf_err( "\n%s: Error: Invalid instance ID: %d.\n\n", FNAME, INSTID );                     \
 			return PK_ERR_INVALID_PARAMETER;                                                                \
 		}                                                                                                   \
-		if (gpk_oaPKInstances[ instance-1 ] == NULL) {                                                      \
-			pkprintf_err( "\n%s: Error: Instance with ID %d is already released.\n\n", fname, instance );   \
+		if (gpk_oaPKInstances[ INSTID-1 ] == NULL) {                                                        \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is already released.\n\n", FNAME, INSTID );     \
 			return PK_ERR_INVALID_CALL;                                                                     \
 		}                                                                                                   \
-		if (!gpk_oaPKInstances[ instance-1 ]->IsInitialized()) {                                            \
-			pkprintf_err( "\n%s: Error: Instance with ID %d is not initialized.\n\n", fname, instance );    \
+		if (!gpk_oaPKInstances[ INSTID-1 ]->IsInitialized()) {                                              \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is not initialized.\n\n", FNAME, INSTID );      \
 			return PK_ERR_INVALID_CALL;                                                                     \
 		}                                                                                                   \
-        pi = gpk_oaPKInstances[ instance-1 ];
+        PINST = gpk_oaPKInstances[ INSTID-1 ];
 
 
 
-#define PK_INTERFACE_GET_INSTANCE_NOINIT( fname, instid, pi )                                               \
+#define PK_INTERFACE_GET_INSTANCE_NOINIT( FNAME, INSTID, PINST )                                            \
 		if (gpk_iPKInitialized < 1) {                                                                       \
-			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", fname );                            \
+			pkprintf_err( "\n%s: Error: Prokyon is not initialized.\n", FNAME );                            \
 			pkprintf_err( "You need to call \"prokyon_initialize()\" first.\n\n" );                         \
 			return PK_ERR_INVALID_CALL;                                                                     \
 		}                                                                                                   \
-		if ((instance < 1) || (instance > (int)gpk_oaPKInstances.size())) {                                 \
-			pkprintf_err( "\n%s: Error: Invalid instance ID: %d.\n\n", fname, instid );                     \
+		if ((INSTID < 1) || (INSTID > (int)gpk_oaPKInstances.size())) {                                     \
+			pkprintf_err( "\n%s: Error: Invalid instance ID: %d.\n\n", FNAME, INSTID );                     \
 			return PK_ERR_INVALID_PARAMETER;                                                                \
 		}                                                                                                   \
-		if (gpk_oaPKInstances[ instance-1 ] == NULL) {                                                      \
-			pkprintf_err( "\n%s: Error: Instance with ID %d is already released.\n\n", fname, instance );   \
+		if (gpk_oaPKInstances[ INSTID-1 ] == NULL) {                                                        \
+			pkprintf_err( "\n%s: Error: Instance with ID %d is already released.\n\n", FNAME, INSTID );     \
 			return PK_ERR_INVALID_CALL;                                                                     \
 		}                                                                                                   \
-        pi = gpk_oaPKInstances[ instance-1 ];
+        PINST = gpk_oaPKInstances[ INSTID-1 ];
 
 
 
