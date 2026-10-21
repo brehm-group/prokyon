@@ -181,6 +181,10 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 
 CPKModel_XFlare::~CPKModel_XFlare() {
 
+
+	// This has been shifted to ::ReleaseModel()
+
+	/*
 	int i;
 
 	for (i=0;i<(int)m_pImpl->m_oaKernels.size();i++)
@@ -199,6 +203,12 @@ CPKModel_XFlare::~CPKModel_XFlare() {
 	for (i=0;i<(int)m_oaTrainingStructures.size();i++)
 		delete m_oaTrainingStructures[ i ];
 	m_oaTrainingStructures.clear();
+	*/
+
+	if (m_bModelInitialized) {
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::~CPKModel_XFlare(): Warning: Model has not been released yet.\n\n" );
+		ReleaseModel();
+	}
 
 	if (m_pImpl != NULL) {
 		delete m_pImpl;
@@ -221,7 +231,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		m_pDBModelSection->CreateEntry_Boolean( "CUR", false, PK_DATABASE_SOURCE_DEFAULT );
 
 
-	// No kernels set yet...
+	// No kernels set yet --> Add default kernel
 
 	if (!m_pDBModelSection->SubsectionExists( "Kernel" )) {
 
@@ -257,6 +267,10 @@ int CPKModel_XFlare::InitializeModel() {
 	}
 
 	m_sModelName = "XFlare";
+
+
+	// For now
+	m_bPredictEnergy = false;
 
 
 
@@ -685,7 +699,7 @@ int CPKModel_XFlare::InitializeModel() {
 
 int CPKModel_XFlare::ReleaseModel() {
 
-	int ret;
+	int z, ret;
 
 	if (!m_bModelInitialized)
 		return PK_SUCCESS;
@@ -696,7 +710,24 @@ int CPKModel_XFlare::ReleaseModel() {
 		return ret;
 	}
 
-	// ...
+
+	for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++)
+		delete m_pImpl->m_oaKernels[ z ];
+	m_pImpl->m_oaKernels.clear();
+
+	for (z=0;z<(int)m_pImpl->m_oaDescriptors.size();z++)
+		delete m_pImpl->m_oaDescriptors[ z ];
+	m_pImpl->m_oaDescriptors.clear();
+
+	for (z=0;z<(int)m_oaTrainingStructures.size();z++)
+		delete m_oaTrainingStructures[ z ];
+	m_oaTrainingStructures.clear();
+
+	if (m_pImpl->m_pSGPModel != NULL) {
+		delete m_pImpl->m_pSGPModel;
+		m_pImpl->m_pSGPModel = NULL;
+	}
+
 
 	if ((ret = ReleaseModel_After()) != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error after model release (%s).\n\n",
@@ -943,8 +974,6 @@ int CPKModel_XFlare::Predict() {
 	const bool sor = true;
 	const bool dtc = false;
 
-	const bool energy = false;
-
 	int z, z2;
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
@@ -971,7 +1000,7 @@ int CPKModel_XFlare::Predict() {
 
 		pfs->m_vaPredictedForces.resize( GetSystem()->m_iAtomCount );
 
-		if (energy)
+		if (m_bPredictEnergy)
 			pfs->m_fPredictedEnergy = str->m_mean_efs( 0 ) / m_fUnitFactor;
 
 		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
@@ -984,7 +1013,7 @@ int CPKModel_XFlare::Predict() {
 
 	if (local) {
 
-		const int n_kernel = (int)str->m_local_uncertainties.size();
+		const int n_kernel = (int)m_pImpl->m_oaKernels.size();
 
 		pfs->m_faLoc.resize( GetSystem()->m_iAtomCount );
 		pfs->m_faaLoc.resize( n_kernel );

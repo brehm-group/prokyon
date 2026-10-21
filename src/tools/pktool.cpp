@@ -177,7 +177,7 @@ bool ReadTrajectory(
 		psnap->m_vaPositions.assign( coord.begin(), coord.end() );
 		psnap->m_saLabels.assign( labels.begin(), labels.end() );
 		psnap->m_sComment = comment;
-		psnap->m_fReferenceEnergy = 0; // For now
+		psnap->m_fReferenceEnergy = 0; // For now, need to extract from comment line later
 
 
 		ret = inst.ReadXYZ( fpos, coord, &labels2 );

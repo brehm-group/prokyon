@@ -298,19 +298,23 @@ public:
 
 	bool GetInteger_Silent( int & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
+	bool GetBoolean_Silent( bool & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
 	bool GetReal_Silent( double & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
 
 
 	CPKDatabaseSection* CreateSubsection( const char *name, int source );
 
+	CPKDatabaseEntry* CreateEntry_String( const char *key, const char *value, int source );
+
 	CPKDatabaseEntry* CreateEntry_Flag( const char *key, const char *value, int source );
 
 	CPKDatabaseEntry* CreateEntry_Integer( const char *key, PK_INT_TYPE value, int source );
 
-	CPKDatabaseEntry* CreateEntry_Real( const char *key, double value, int source );
-
 	CPKDatabaseEntry* CreateEntry_Boolean( const char *key, bool value, int source );
+
+	CPKDatabaseEntry* CreateEntry_Real( const char *key, double value, int source );
 
 
 

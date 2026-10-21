@@ -1356,7 +1356,7 @@ _found:
 
 bool CPKDatabaseSection::GetString( std::string & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0) {
+	if (!KeyExists( key )) {
 		pkprintf_err( "\n" );
 		if (fname != NULL)
 			pkprintf_err( "%s: ", fname );
@@ -1385,7 +1385,7 @@ bool CPKDatabaseSection::GetString( std::string & dest, const char *key, const c
 
 bool CPKDatabaseSection::GetFlag( std::string & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0) {
+	if (!KeyExists( key )) {
 		pkprintf_err( "\n" );
 		if (fname != NULL)
 			pkprintf_err( "%s: ", fname );
@@ -1414,7 +1414,7 @@ bool CPKDatabaseSection::GetFlag( std::string & dest, const char *key, const cha
 
 bool CPKDatabaseSection::GetInteger( PK_INT_TYPE & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0) {
+	if (!KeyExists( key )) {
 		pkprintf_err( "\n" );
 		if (fname != NULL)
 			pkprintf_err( "%s: ", fname );
@@ -1443,7 +1443,7 @@ bool CPKDatabaseSection::GetInteger( PK_INT_TYPE & dest, const char *key, const 
 
 bool CPKDatabaseSection::GetInteger( int & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0) {
+	if (!KeyExists( key )) {
 		pkprintf_err( "\n" );
 		if (fname != NULL)
 			pkprintf_err( "%s: ", fname );
@@ -1472,7 +1472,7 @@ bool CPKDatabaseSection::GetInteger( int & dest, const char *key, const char *fn
 
 bool CPKDatabaseSection::GetBoolean( bool & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0) {
+	if (!KeyExists( key )) {
 		pkprintf_err( "\n" );
 		if (fname != NULL)
 			pkprintf_err( "%s: ", fname );
@@ -1501,7 +1501,7 @@ bool CPKDatabaseSection::GetBoolean( bool & dest, const char *key, const char *f
 
 bool CPKDatabaseSection::GetReal( double & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0) {
+	if (!KeyExists( key )) {
 		pkprintf_err( "\n" );
 		if (fname != NULL)
 			pkprintf_err( "%s: ", fname );
@@ -1533,7 +1533,7 @@ bool CPKDatabaseSection::GetReal( double & dest, const char *key, const char *fn
 
 bool CPKDatabaseSection::GetString_Silent( std::string & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0)
+	if (!KeyExists( key ))
 		return false;
 	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
 	if (temp_entry->GetType() != PK_DATABASE_TYPE_STRING) {
@@ -1556,7 +1556,7 @@ bool CPKDatabaseSection::GetString_Silent( std::string & dest, const char *key, 
 
 bool CPKDatabaseSection::GetFlag_Silent( std::string & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0)
+	if (!KeyExists( key ))
 		return false;
 	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
 	if (temp_entry->GetType() != PK_DATABASE_TYPE_FLAG) {
@@ -1579,7 +1579,7 @@ bool CPKDatabaseSection::GetFlag_Silent( std::string & dest, const char *key, co
 
 bool CPKDatabaseSection::GetInteger_Silent( PK_INT_TYPE & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0)
+	if (!KeyExists( key ))
 		return false;
 	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
 	if (temp_entry->GetType() != PK_DATABASE_TYPE_INTEGER) {
@@ -1602,7 +1602,7 @@ bool CPKDatabaseSection::GetInteger_Silent( PK_INT_TYPE & dest, const char *key,
 
 bool CPKDatabaseSection::GetInteger_Silent( int & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0)
+	if (!KeyExists( key ))
 		return false;
 	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
 	if (temp_entry->GetType() != PK_DATABASE_TYPE_INTEGER) {
@@ -1623,9 +1623,32 @@ bool CPKDatabaseSection::GetInteger_Silent( int & dest, const char *key, const c
 
 
 
+bool CPKDatabaseSection::GetBoolean_Silent( bool & dest, const char *key, const char *fname, int *pline ) {
+
+	if (!KeyExists( key ))
+		return false;
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	if (temp_entry->GetType() != PK_DATABASE_TYPE_BOOLEAN) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a Boolean, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	dest = temp_entry->GetBoolean();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
 bool CPKDatabaseSection::GetReal_Silent( double & dest, const char *key, const char *fname, int *pline ) {
 
-	if (GetEntryCountByKey( key ) == 0)
+	if (!KeyExists( key ))
 		return false;
 	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
 	if ((temp_entry->GetType() != PK_DATABASE_TYPE_REAL) && (temp_entry->GetType() != PK_DATABASE_TYPE_INTEGER)) {
@@ -1661,6 +1684,29 @@ CPKDatabaseSection* CPKDatabaseSection::CreateSubsection( const char *name, int 
 	m_oaChildSections.push_back( psec );
 
 	return psec;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateEntry_String( const char *key, const char *value, int source ) {
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_STRING;
+
+	std::string *ts = new std::string();
+	(*ts) = value;
+	pent->m_oValue.m_pData = (void*)ts;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
 }
 
 
