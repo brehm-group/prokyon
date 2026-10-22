@@ -211,13 +211,19 @@ extern "C" int prokyon_initialize() {
 		return PK_ERR_INVALID_CALL;
 	}
 
-	int ret = InitializeProkyon_Early();
+	const int ret = InitializeProkyon_Early();
 	
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_initialize(): Error: Could not initialize the Prokyon library (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_initialize() <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -231,13 +237,19 @@ extern "C" int prokyon_finalize() {
 		pkprintf( ">>> prokyon_finalize() <<<\n" );
 	#endif
 
-	int ret = FinalizeProkyon();
+	const int ret = FinalizeProkyon();
+	
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_finalize(): Error: Could not finalize the Prokyon library (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_finalize <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -258,7 +270,13 @@ extern "C" int prokyon_create_instance( int *pinstance ) {
 
 	CPKInstance *pi;
 	
-	int ret = CreateProkyonInstance( &pi );
+	const int ret = CreateProkyonInstance( &pi );
+	
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_create_instance(): Error: Could not create Prokyon instance (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	*pinstance = pi->m_iInstanceID;
 
@@ -267,7 +285,7 @@ extern "C" int prokyon_create_instance( int *pinstance ) {
 		pkprintf( "<<< prokyon_create_instance <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -285,15 +303,25 @@ extern "C" int prokyon_initialize_instance( const int instance ) {
 
 	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_initialize_instance()", instance, pi );
 
-	bool first = (gpk_oaPKInstances.size() == 1);
+	pi->HostToProkyon();
 
-	int ret = pi->InitializeInstance( first );
+	const bool first = (gpk_oaPKInstances.size() == 1);
+
+	const int ret = pi->InitializeInstance( first );
+
+	pi->ProkyonToHost();
+	
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_initialize_instance(): Error: Could not initialize Prokyon instance (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_initialize_instance <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -309,13 +337,19 @@ extern "C" int prokyon_destroy_instance( const int instance ) {
 
 	PK_INTERFACE_CHECK_INSTANCE( "prokyon_destroy_instance()", instance );
 
-	int ret = DestroyProkyonInstance( instance );
+	const int ret = DestroyProkyonInstance( instance );
+	
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_destroy_instance(): Error: Could not destroy Prokyon instance (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_destroy_instance <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -331,7 +365,17 @@ extern "C" int prokyon_set_max_threads( const int instance, const int i ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_max_threads()", instance, pi );
 
-	pi->SetMaxThreadCount( i );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetMaxThreadCount( i );
+
+	pi->ProkyonToHost();
+	
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_max_threads(): Error: Could not set max thread count (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	return PK_SUCCESS;
 }
@@ -349,7 +393,17 @@ extern "C" int prokyon_set_printlevel( const int instance, const int i ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_printlevel()", instance, pi );
 
-	pi->SetPrintLevel( i );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetPrintLevel( i );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_printlevel(): Error: Could not set print level (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	return PK_SUCCESS;
 }
@@ -367,7 +421,17 @@ extern "C" int prokyon_set_console_color( const int instance, const int i ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_console_color()", instance, pi );
 
-	pi->SetUseConsoleColor( (i != 0) );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetUseConsoleColor( (i != 0) );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_console_color(): Error: Could not set console color (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	return PK_SUCCESS;
 }
@@ -390,7 +454,17 @@ extern "C" int prokyon_set_basename( const int instance, const char *s ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_basename()", instance, pi );
 
-	pi->SetBaseName( s );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetBaseName( s );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_basename(): Error: Could not set base name (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	return PK_SUCCESS;
 }
@@ -413,7 +487,17 @@ extern "C" int prokyon_set_logfile_name( const int instance, const char *s ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_logfile_name()", instance, pi );
 
-	pi->SetLogFileName( s );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetLogFileName( s );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_logfile_name(): Error: Could not set log file name (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	return PK_SUCCESS;
 }
@@ -436,7 +520,17 @@ extern "C" int prokyon_set_input_file_name( const int instance, const char *s ) 
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_input_file_name()", instance, pi );
 
-	pi->SetInputFileName( s );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetInputFileName( s );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_input_file_name(): Error: Could not set input file name (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	return PK_SUCCESS;
 }
@@ -459,7 +553,17 @@ extern "C" int prokyon_set_restart_file_name( const int instance, const char *s 
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_restart_file_name()", instance, pi );
 
-	pi->SetRestartFileName( s );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetRestartFileName( s );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_restart_file_name(): Error: Could not set restart file name (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	return PK_SUCCESS;
 }
@@ -477,7 +581,17 @@ extern "C" int prokyon_set_restart( const int instance, const int i ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_restart()", instance, pi );
 
-	pi->SetRestart( i );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetRestart( i );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_restart(): Error: Could not set restart status (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	return PK_SUCCESS;
 }
@@ -495,7 +609,17 @@ extern "C" int prokyon_set_host_is_cp2k( const int instance ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_host_is_cp2k()", instance, pi );
 
-	pi->SetHostSoftware( PK_HOST_CP2K );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetHostSoftware( PK_HOST_CP2K );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_host_is_cp2k(): Error: Could not set host (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	return PK_SUCCESS;
 }
@@ -513,9 +637,13 @@ extern "C" int prokyon_set_atom_count( const int instance, const int count ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_atom_count()", instance, pi );
 
+	pi->HostToProkyon();
+
 	CPKSystem *sys = pi->GetSystem();
 
 	sys->SetAtomCount( count );
+
+	pi->ProkyonToHost();
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_set_atom_count <<<\n" );
@@ -564,8 +692,12 @@ extern "C" int prokyon_set_atom_labels( const int instance, const int nlabels, c
 	for (int z=0;z<sys->GetAtomCount();z++)
 		tsa[ z ] = pplabels[ z ];
 
+	pi->HostToProkyon();
+
 	sys->SetAtomLabels( tsa );
 	sys->BuildAtomTypes();
+
+	pi->ProkyonToHost();
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_set_atom_labels <<<\n" );
@@ -587,13 +719,23 @@ extern "C" int prokyon_set_periodicity( const int instance, const int px, const 
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_periodicity()", instance, pi );
 
-	int ret = pi->SetPeriodicity( px, py, pz );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetPeriodicity( px, py, pz );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_periodicity(): Error: Could not set periodicity (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_set_periodicity <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -609,13 +751,23 @@ extern "C" int prokyon_next_snapshot( const int instance ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_next_snapshot()", instance, pi );
 
-	int ret = pi->NextSnapshot();
+	pi->HostToProkyon();
+
+	const int ret = pi->NextSnapshot();
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_next_snapshot(): Error: Could not initialize next snapshot (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_next_snapshot <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -643,17 +795,27 @@ extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, con
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_cell_vectors()", instance, pi );
 
-	int ret = pi->SetCellVectors(
-		CPKVector3( pval[0], pval[1], pval[2] ),
-		CPKVector3( pval[3], pval[4], pval[5] ),
-		CPKVector3( pval[6], pval[7], pval[8] )
+	pi->HostToProkyon();
+
+	const int ret = pi->SetCellVectors(
+		CPKVector3( pval[ 0 ], pval[ 1 ], pval[ 2 ] ),
+		CPKVector3( pval[ 3 ], pval[ 4 ], pval[ 5 ] ),
+		CPKVector3( pval[ 6 ], pval[ 7 ], pval[ 8 ] )
 	);
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_cell_vectors(): Error: Could not set cell vectors (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_set_cell_vectors <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -669,13 +831,23 @@ extern "C" int prokyon_set_cell_ortho( const int instance, const double px, cons
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_set_cell_ortho()", instance, pi );
 
-	int ret = pi->SetCellOrtho( px, py, pz );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetCellOrtho( px, py, pz );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_cell_ortho(): Error: Could not set cell vectors (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_set_cell_ortho <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -709,13 +881,23 @@ extern "C" int prokyon_send_positions( const int instance, const int npos, const
 	for (int z=0;z<npos/3;z++)
 		tv[ z ] = CPKVector3( ppos[ z*3 ], ppos[ z*3+1], ppos[ z*3+2 ] );
 
-	int ret = pi->SetPositions( tv );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetPositions( tv );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_send_positions(): Error: Could not set positions (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_send_positions <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -743,13 +925,23 @@ extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, con
 	for (int z=0;z<nidx;z++)
 		tia[ z ] = pidx[ z ];
 
-	int ret = pi->SetFrozenAtoms( tia );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetFrozenAtoms( tia );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_frozen_atoms(): Error: Could not set frozen atoms (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_set_frozen_atoms <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -765,13 +957,23 @@ extern "C" int prokyon_send_ref_energy( const int instance, const double ener ) 
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_send_ref_energy()", instance, pi );
 
-	int ret = pi->SetReferenceEnergy( ener );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetReferenceEnergy( ener );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_send_ref_energy(): Error: Could not set reference energy (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_send_ref_energy <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -805,14 +1007,77 @@ extern "C" int prokyon_send_ref_forces( const int instance, const int nfrc, cons
 	for (int z=0;z<nfrc/3;z++)
 		tv[ z ] = CPKVector3( pfrc[ z*3 ], pfrc[ z*3+1], pfrc[ z*3+2 ] );
 
-	int ret = pi->SetReferenceForces( tv );
+	pi->HostToProkyon();
+
+	const int ret = pi->SetReferenceForces( tv );
+
+	pi->ProkyonToHost();
 
 	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_send_ref_forces(): Error: Could not set reference forces (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_send_ref_forces <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_send_ref_stress_tensor( const int instance, const int nstress, const double *pstress ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_send_ref_stress_tensor( %d, %d, %p ) >>>\n", instance, nstress, (void*)pstress );
+		for (int z=0;z<nstress;z++)
+			pkprintf( "   %6d.)  %12.9f\n", z+1, pstress[ z ] );
+	#endif
+
+	if (pstress == NULL) {
+		pkprintf_err( "\nprokyon_send_ref_stress_tensor(): Error: pstress == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_send_ref_stress_tensor()", instance, pi );
+
+	if (nstress != 9) {
+		pi->pkiprintf_err( "\nprokyon_send_ref_stress_tensor(): Error: Array size mismatch: %d != 9.\n\n",
+			nstress );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKMatrix3 tm;
+
+	tm( 0, 0 ) = pstress[ 0 ];
+	tm( 0, 1 ) = pstress[ 1 ];
+	tm( 0, 2 ) = pstress[ 2 ];
+	tm( 1, 0 ) = pstress[ 3 ];
+	tm( 1, 1 ) = pstress[ 4 ];
+	tm( 1, 2 ) = pstress[ 5 ];
+	tm( 2, 0 ) = pstress[ 6 ];
+	tm( 2, 1 ) = pstress[ 7 ];
+	tm( 2, 2 ) = pstress[ 8 ];
+
+	pi->HostToProkyon();
+
+	const int ret = pi->SetReferenceStressTensor( tm );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_send_ref_stress_tensor(): Error: Could not set reference stress tensor (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_send_ref_stress_tensor <<<\n" );
 	#endif
 
 	return PK_SUCCESS;
@@ -836,11 +1101,17 @@ extern "C" int prokyon_receive_can_predict( const int instance, int *nres ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_receive_can_predict()", instance, pi );
 
+	pi->HostToProkyon();
+
 	int ti;
 
-	int ret = pi->ReceiveCanPredict( ti );
+	const int ret = pi->ReceiveCanPredict( ti );
+
+	pi->ProkyonToHost();
 
 	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_receive_can_predict(): Error: Could not query prediction status (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -867,9 +1138,15 @@ extern "C" int prokyon_predict( const int instance ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_predict()", instance, pi );
 
-	int ret = pi->Predict();
+	pi->HostToProkyon();
+
+	const int ret = pi->Predict();
+
+	pi->ProkyonToHost();
 
 	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_predict(): Error: Could not perform prediction (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -893,9 +1170,15 @@ extern "C" int prokyon_load_snapshot( const int instance ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_load_snapshot()", instance, pi );
 
-	int ret = pi->LoadSnapshot();
+	pi->HostToProkyon();
+
+	const int ret = pi->LoadSnapshot();
+
+	pi->ProkyonToHost();
 
 	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_load_snapshot(): Error: Could not load snapshot (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -919,9 +1202,15 @@ extern "C" int prokyon_train_on_snapshot( const int instance ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_train_on_snapshot()", instance, pi );
 
-	int ret = pi->TrainOnSnapshot();
+	pi->HostToProkyon();
+
+	const int ret = pi->TrainOnSnapshot();
+
+	pi->ProkyonToHost();
 
 	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_train_on_snapshot(): Error: Could not train on snapshot (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -958,9 +1247,15 @@ extern "C" int prokyon_receive_predicted_forces( const int instance, const int n
 
 	std::vector<CPKVector3> tva;
 
-	int ret = pi->ReceivePredictedForces( tva );
+	pi->HostToProkyon();
+
+	const int ret = pi->ReceivePredictedForces( tva );
+
+	pi->ProkyonToHost();
 
 	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_receive_predicted_forces(): Error: Could not receive predicted forces (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -974,6 +1269,63 @@ extern "C" int prokyon_receive_predicted_forces( const int instance, const int n
 		for (int z=0;z<nfrc/3;z++)
 			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, pfrc[z*3], pfrc[z*3+1], pfrc[z*3+2] );
 		pkprintf( "<<< prokyon_receive_predicted_forces <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_receive_predicted_stress_tensor( const int instance, const int nstress, double *pstress ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_receive_predicted_stress_tensor( %d, %d, %p ) >>>\n", instance, nstress, (void*)pstress );
+	#endif
+
+	if (pstress == NULL) {
+		pkprintf_err( "\nprokyon_receive_predicted_stress_tensor(): Error: pstress == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_receive_predicted_stress_tensor()", instance, pi );
+
+	if (nstress != 9) {
+		pkprintf_err( "\nprokyon_receive_predicted_stress_tensor(): Error: Force buffer size mismatch: %d != 9.\n\n",
+			nstress  );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	pi->HostToProkyon();
+
+	CPKMatrix3 tm;
+
+	const int ret = pi->ReceivePredictedStressTensor( tm );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_receive_predicted_stress_tensor(): Error: Could not receive predicted stress tensor (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	pstress[ 0 ] = tm( 0, 0 );
+	pstress[ 1 ] = tm( 0, 1 );
+	pstress[ 2 ] = tm( 0, 2 );
+	pstress[ 3 ] = tm( 1, 0 );
+	pstress[ 4 ] = tm( 1, 1 );
+	pstress[ 5 ] = tm( 1, 2 );
+	pstress[ 6 ] = tm( 2, 0 );
+	pstress[ 7 ] = tm( 2, 1 );
+	pstress[ 8 ] = tm( 2, 2 );
+
+	#ifdef PK_DEBUG_INTERFACE
+		for (int z=0;z<nstress;z++)
+			pkprintf( "   %6d.)  %12.9f\n", z+1, pstress[ z ] );
+		pkprintf( "<<< prokyon_receive_predicted_stress_tensor <<<\n" );
 	#endif
 
 	return PK_SUCCESS;
@@ -997,11 +1349,17 @@ extern "C" int prokyon_receive_predicted_energy( const int instance, double *pen
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_receive_predicted_energy()", instance, pi );
 
+	pi->HostToProkyon();
+
 	double tf;
 
-	int ret = pi->ReceivePredictedEnergy( tf );
+	const int ret = pi->ReceivePredictedEnergy( tf );
+
+	pi->ProkyonToHost();
 
 	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_receive_predicted_energy(): Error: Could not receive predicted energy (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
@@ -1033,13 +1391,23 @@ extern "C" int prokyon_model_select( const int instance, const char *model ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_select()", instance, pi );
 
-	int ret = pi->SelectModel( model );
+	pi->HostToProkyon();
+
+	const int ret = pi->SelectModel( model );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_select(): Error: Could not select model (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_select <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1060,13 +1428,23 @@ extern "C" int prokyon_model_setparameter_inline( const int instance, const char
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_inline()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Inline( str );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Inline( str );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_inline(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_inline <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1087,13 +1465,23 @@ extern "C" int prokyon_model_setparameter( const int instance, const char *parmn
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter( parmname );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter( parmname );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1114,13 +1502,23 @@ extern "C" int prokyon_model_setparameter_int( const int instance, const char *p
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_int()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Int( parmname, parmval );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Int( parmname, parmval );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_int(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_int <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1141,13 +1539,23 @@ extern "C" int prokyon_model_setparameter_real( const int instance, const char *
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_real()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Real( parmname, parmval );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Real( parmname, parmval );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_real(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_real <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1173,13 +1581,23 @@ extern "C" int prokyon_model_setparameter_string( const int instance, const char
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_string()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_String( parmname, parmval );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_String( parmname, parmval );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_string(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_string <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1205,13 +1623,23 @@ extern "C" int prokyon_model_setparameter_flag( const int instance, const char *
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_flag()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Flag( parmname, parmval );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Flag( parmname, parmval );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_flag(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_flag <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1232,13 +1660,23 @@ extern "C" int prokyon_model_setparameter_bool( const int instance, const char *
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_bool()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Bool( parmname, (parmval != 0) );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Bool( parmname, (parmval != 0) );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_bool(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_bool <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1270,13 +1708,23 @@ extern "C" int prokyon_model_setparameter_intarray( const int instance, const ch
 	for (int z=0;z<nentries;z++)
 		ta[ z ] = parray[ z ];
 
-	int ret = pi->Model()->SetModelParameter_IntArray( parmname, ta );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_IntArray( parmname, ta );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_intarray(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_intarray <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1308,13 +1756,23 @@ extern "C" int prokyon_model_setparameter_realarray( const int instance, const c
 	for (int z=0;z<nentries;z++)
 		ta[ z ] = parray[ z ];
 
-	int ret = pi->Model()->SetModelParameter_RealArray( parmname, ta );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_RealArray( parmname, ta );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_realarray(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_realarray <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1335,13 +1793,23 @@ extern "C" int prokyon_model_setparameter_block_begin( const int instance, const
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_begin()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Block_Begin( parmname );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Block_Begin( parmname );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_begin(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_block_begin <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1357,13 +1825,23 @@ extern "C" int prokyon_model_setparameter_block_int( const int instance, const i
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_int()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Block_Int( value );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Block_Int( value );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_int(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_block_int <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1379,13 +1857,23 @@ extern "C" int prokyon_model_setparameter_block_real( const int instance, const 
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_real()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Block_Real( value );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Block_Real( value );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_real(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_block_real <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1406,13 +1894,23 @@ extern "C" int prokyon_model_setparameter_block_string( const int instance, cons
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_string()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Block_String( pvalue );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Block_String( pvalue );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_string(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_block_string <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1433,13 +1931,23 @@ extern "C" int prokyon_model_setparameter_block_flag( const int instance, const 
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_flag()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Block_Flag( pvalue );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Block_Flag( pvalue );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_flag(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_block_flag <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1455,13 +1963,23 @@ extern "C" int prokyon_model_setparameter_block_bool( const int instance, const 
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_bool()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Block_Bool( value );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Block_Bool( value );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_bool(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_block_bool <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1493,13 +2011,23 @@ extern "C" int prokyon_model_setparameter_block_intarray( const int instance, co
 	for (int z=0;z<nentries;z++)
 		ta[ z ] = parray[ z ];
 
-	int ret = pi->Model()->SetModelParameter_Block_IntArray( ta );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Block_IntArray( ta );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_intarray(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_block_intarray <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1531,13 +2059,23 @@ extern "C" int prokyon_model_setparameter_block_realarray( const int instance, c
 	for (int z=0;z<nentries;z++)
 		ta[ z ] = parray[ z ];
 
-	int ret = pi->Model()->SetModelParameter_Block_RealArray( ta );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Block_RealArray( ta );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_realarray(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_block_realarray <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1553,13 +2091,23 @@ extern "C" int prokyon_model_setparameter_block_end( const int instance ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_end()", instance, pi );
 
-	int ret = pi->Model()->SetModelParameter_Block_End();
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->SetModelParameter_Block_End();
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_setparameter_block_end(): Error: Could not set parameter (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_setparameter_block_end <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1575,13 +2123,23 @@ extern "C" int prokyon_model_initialize( const int instance ) {
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_initialize()", instance, pi );
 
-	int ret = pi->Model()->InitializeModel();
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->InitializeModel();
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_initialize(): Error: Could not initialize model (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_initialize <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1608,13 +2166,23 @@ extern "C" int prokyon_model_querystatus_int( const int instance, const char *pa
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_int()", instance, pi );
 
-	int ret = pi->Model()->QueryModelStatus_Int( parmname, idx, parmval );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->QueryModelStatus_Int( parmname, idx, parmval );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_querystatus_int(): Error: Could not query model status (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_querystatus_int <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1641,13 +2209,23 @@ extern "C" int prokyon_model_querystatus_real( const int instance, const char *p
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_real()", instance, pi );
 
-	int ret = pi->Model()->QueryModelStatus_Real( parmname, idx, parmval );
+	pi->HostToProkyon();
+
+	const int ret = pi->Model()->QueryModelStatus_Real( parmname, idx, parmval );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_querystatus_real(): Error: Could not query model status (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_querystatus_real <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
@@ -1674,11 +2252,23 @@ extern "C" int prokyon_model_querystatus_string( const int instance, const char 
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_string()", instance, pi );
 
+	pi->HostToProkyon();
+
 	std::string ts;
 
-	int ret = pi->Model()->QueryModelStatus_String( parmname, idx, &ts );
+	const int ret = pi->Model()->QueryModelStatus_String( parmname, idx, &ts );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: Could not query model status (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	if ((int)ts.length()+1 >= nbuflen) {
+		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: Destination string too short (%d < " PK_PF_ST ").\n\n",
+			nbuflen, ts.length()+2 );
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
@@ -1688,7 +2278,7 @@ extern "C" int prokyon_model_querystatus_string( const int instance, const char 
 		pkprintf( "<<< prokyon_model_querystatus_string <<<\n" );
 	#endif
 
-	return ret;
+	return PK_SUCCESS;
 }
 
 
