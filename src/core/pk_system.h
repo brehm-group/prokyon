@@ -130,6 +130,7 @@ public:
 	bool m_bRefForcesSet;
 	bool m_bSnapshotLoaded;
 	bool m_bSnapshotPredicted;
+	bool m_bSnapshotKeptForTraining;
 
 
 private:

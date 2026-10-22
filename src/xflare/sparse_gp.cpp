@@ -73,7 +73,7 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	m_n_labels = 0;
 	m_n_strucs = 0;
 	m_frame_id_counter = 0;
-	m_CUR_method = 1; // default: Kuu-based CUR
+	m_CUR_method = XFLARE_CUR_KUU; // default: Kuu-based CUR
 	m_CUR_seq_scores = true; // default: sequential scoring
 	m_CUR_buffer_threshold = 400;
 	m_avg_env_per_type = 0; // per-type cap (0 = flat cap at min_env_per_type)
@@ -3347,13 +3347,13 @@ void CXF_SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
 		PKABORT;
 	}
 
-	if (m_CUR_method == 3)
+	if (m_CUR_method == XFLARE_CUR_KUU_KNK)
 		CUR_Kuu_KnK( prune_kernel );
-	else if (m_CUR_method == 2)
+	else if (m_CUR_method == XFLARE_CUR_KNK)
 		CUR_KnK( prune_kernel );
-	else if (m_CUR_method == 1)
+	else if (m_CUR_method == XFLARE_CUR_KUU)
 		CUR_Kuu( prune_kernel );
-	else if (m_CUR_method == 0) {
+	else if (m_CUR_method == XFLARE_CUR_NONE) {
 		// MB: I believe 0 means "no CUR", so this is an allowed option...
 	} else {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::run_CUR(): Error: Unknown CUR method %d.\n\n", m_CUR_method );

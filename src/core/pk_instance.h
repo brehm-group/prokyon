@@ -153,6 +153,11 @@ public:
 	}
 
 
+	CPKSnapshot* GetCurrentSnapshot() {
+		return m_pCurrentSnapshot;
+	}
+
+
 	int SelectModel( const char *s );
 
 

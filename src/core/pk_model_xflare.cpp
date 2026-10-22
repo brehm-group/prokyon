@@ -163,7 +163,9 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fMaxCutoff( 0.0 ), m_fDefaultKernelSigma( 2.0 ), m_iDefaultKernelPower( 2 ), m_fDefaultCutoff( 3.7 ),
 		m_iDefault_NBas_Rad( 12 ), m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.005 ), m_fThresh_Env( 0.001 ),
 		m_i_n_high_err( 0 ), m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
-		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_bPredictEnergy( true ), m_pImpl( NULL ) {
+		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( false ),
+		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iCURBuffer( 400 ), m_iAvgEnvPerType( 0 ), m_iMinEnvPerType( 500 ), m_bPredictEnergy( true ),
+		m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -224,8 +226,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	CPKDatabaseSection *sec_kernel, *sec_desc;
 
 
-	if (!m_pDBModelSection->KeyExists( "New_QR" ))
-		m_pDBModelSection->CreateEntry_Boolean( "New_QR", false, PK_DATABASE_SOURCE_DEFAULT );
+	if (!m_pDBModelSection->KeyExists( "solver_method" ))
+		m_pDBModelSection->CreateEntry_Flag( "solver_method", "QR", PK_DATABASE_SOURCE_DEFAULT );
 
 	if (!m_pDBModelSection->KeyExists( "CUR" ))
 		m_pDBModelSection->CreateEntry_Boolean( "CUR", false, PK_DATABASE_SOURCE_DEFAULT );
@@ -237,17 +239,18 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateEntry_Flag( "Type",       "NDP", PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateEntry_Real( "Power",      2.0,   PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateEntry_Real( "Sigma",      2.0,   PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateEntry_Real( "Thresh_Env", 0.001, PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateEntry_Flag( "type",        "NDP",  PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateEntry_Real( "power",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateEntry_Real( "sigma",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateEntry_Real( "thresh_env",  0.001,  PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateEntry_Real( "thresh_ref",  0.005,  PK_DATABASE_SOURCE_DEFAULT );
 
 		sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_desc->CreateEntry_Flag(    "Type",      "B2",  PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateEntry_Real(    "Cutoff",    3.7,   PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateEntry_Integer( "nbas_rad",  12,    PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateEntry_Integer( "lmax",      3,     PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateEntry_Flag(    "type",       "B2",   PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateEntry_Real(    "cutoff",     3.7,    PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateEntry_Integer( "nbas_rad",   12,     PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateEntry_Integer( "lmax",       3,      PK_DATABASE_SOURCE_DEFAULT );
 	}
 
 	return PK_SUCCESS;
@@ -321,16 +324,33 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pDBModelSection->Touch();
 
 
-	if (!m_pDBModelSection->GetBoolean( m_bNewQR, "New_QR", "CPKModel_XFlare::InitializeModel()" ))
+	std::string ts;
+	int li;
+
+
+	if (!m_pDBModelSection->GetFlag( ts, "solver_method", "CPKModel_XFlare::InitializeModel()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (Match( ts, "QR" )) {
+
+		m_iSolverMethod = XFLARE_SOLVER_QR;
+
+	} else if (Match( ts, "Cholesky" )) {
+
+		m_iSolverMethod = XFLARE_SOLVER_CHOLESKY;
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown solver method \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
 
 	if (!m_pDBModelSection->GetBoolean( m_bCUR, "CUR", "CPKModel_XFlare::InitializeModel()" ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 
 	CPKDatabaseSection *sec_kernel;
-	std::string ts;
-	int li;
 
 
 	sec_kernel = NULL;
@@ -340,17 +360,17 @@ int CPKModel_XFlare::InitializeModel() {
 
 		sec_kernel->Touch();
 
-		if (!sec_kernel->GetFlag( ts, "Type", "CPKModel_XFlare::InitializeModel()", &li ))
+		if (!sec_kernel->GetFlag( ts, "type", "CPKModel_XFlare::InitializeModel()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (Match( ts, "NDP" )) {
 
 			double sigma, power;
 
-			if (!sec_kernel->GetReal( power, "Power", "CPKModel_XFlare::InitializeModel()" ))
+			if (!sec_kernel->GetReal( power, "power", "CPKModel_XFlare::InitializeModel()" ))
 				return PK_ERR_INVALID_FILE_FORMAT;
 
-			if (!sec_kernel->GetReal( sigma, "Sigma", "CPKModel_XFlare::InitializeModel()" ))
+			if (!sec_kernel->GetReal( sigma, "sigma", "CPKModel_XFlare::InitializeModel()" ))
 				return PK_ERR_INVALID_FILE_FORMAT;
 
 			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma, power ) );
@@ -368,7 +388,15 @@ int CPKModel_XFlare::InitializeModel() {
 		if (!sec_kernel->GetReal( thresh_env, "thresh_env", "CPKModel_XFlare::InitializeModel()" ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
-		m_faThres_OTF.push_back( thresh_env );
+		m_faThresh_Env.push_back( thresh_env );
+
+
+		double thresh_ref;
+
+		if (!sec_kernel->GetReal( thresh_ref, "thresh_ref", "CPKModel_XFlare::InitializeModel()" ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		m_faThresh_Predict.push_back( thresh_ref );
 
 
 		CPKDatabaseSection *sec_desc;
@@ -381,7 +409,7 @@ int CPKModel_XFlare::InitializeModel() {
 
 		sec_desc->Touch();
 
-		if (!sec_desc->GetFlag( ts, "Type", "CPKModel_XFlare::InitializeModel()", &li ))
+		if (!sec_desc->GetFlag( ts, "type", "CPKModel_XFlare::InitializeModel()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (Match( ts, "B1" )) {
@@ -592,12 +620,12 @@ int CPKModel_XFlare::InitializeModel() {
 	if (m_oaDescriptorList.size() != 0) {
 		for (z=0;z<(int)m_oaDescriptorList.size();z++) {
 			if (IsBFamilyDescriptor( m_oaDescriptorList[ z ].first ))
-				m_faThres_OTF.push_back( m_oaDescriptorList[ z ].second[ 3 ] );
+				m_faThresh_Env.push_back( m_oaDescriptorList[ z ].second[ 3 ] );
 			else
-				m_faThres_OTF.push_back( m_fThresh_Env );
+				m_faThresh_Env.push_back( m_fThresh_Env );
 		}
 	} else
-		m_faThres_OTF.push_back( m_fThresh_Env );
+		m_faThresh_Env.push_back( m_fThresh_Env );
 
 
 
@@ -719,9 +747,17 @@ int CPKModel_XFlare::ReleaseModel() {
 		delete m_pImpl->m_oaDescriptors[ z ];
 	m_pImpl->m_oaDescriptors.clear();
 
-	for (z=0;z<(int)m_oaTrainingStructures.size();z++)
-		delete m_oaTrainingStructures[ z ];
+	// The instance's current snapshot is handed back to the instance, which frees it
+	for (z=0;z<(int)m_oaTrainingStructures.size();z++) {
+		if (m_oaTrainingStructures[ z ] == m_IN.GetCurrentSnapshot())
+			m_oaTrainingStructures[ z ]->m_bSnapshotKeptForTraining = false;
+		else
+			delete m_oaTrainingStructures[ z ];
+	}
 	m_oaTrainingStructures.clear();
+
+	m_faThresh_Env.clear();
+	m_faThresh_Predict.clear();
 
 	if (m_pImpl->m_pSGPModel != NULL) {
 		delete m_pImpl->m_pSGPModel;
@@ -925,7 +961,7 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 			if (pfs->m_faLoc[ z ] > maxloc)
 				maxloc = pfs->m_faLoc[ z ];
 
-		if (maxloc >= thresh_dft)
+		if (maxloc >= m_fThresh_Predict)
 			canpredict = false;
 
 	#else // ... or locally with thresholds for each kernel
@@ -943,8 +979,8 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
 		// When one kernel is over its threshold, we can't predict
 		for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++) {
-			m_IN.pkiprintf( "@%d: %f <--> %f\n", z+1, amaxloc[ z ], m_faThres_OTF[ z ] );
-			if (amaxloc[ z ] > m_faThres_OTF[ z ])
+			//m_IN.pkiprintf( "@%d: %f <--> %f\n", z+1, amaxloc[ z ], m_faThresh_Predict[ z ] );
+			if (amaxloc[ z ] > m_faThresh_Predict[ z ])
 				canpredict = false;
 		}
 
@@ -1101,7 +1137,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 	}
 
 	if (m_oaTrainingStructures.size() != 0)
-		ret = AddTrainingStructure( pfs, 0, m_faThres_OTF, m_i_n_high_err, m_f_err_thresh );
+		ret = AddTrainingStructure( pfs, 0, m_faThresh_Env, m_i_n_high_err, m_f_err_thresh );
 	else
 		ret = AddTrainingStructure( pfs, 0, { 0.0 } );
 
@@ -1142,6 +1178,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 		str->m_energy.Clear();
 
 	m_oaTrainingStructures.push_back( pfs );
+	pfs->m_bSnapshotKeptForTraining = true;
 
 	// Store every reference frame as added, before any later CUR can drop it from the active model/restart
 	ret = WriteStructureToArchive( pfs );
@@ -1280,8 +1317,15 @@ int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/vo
 		// erase the same training structures here (descending, pre-removal indices)
 		// so m_oaTrainingStructures stays parallel to the SparseGP arrays before the
 		// recompute loop below and WriteNewRestart
-		for (int r = (int)m_pImpl->m_pSGPModel->m_removed_frames.size() - 1; r >= 0; r--)
-			m_oaTrainingStructures.erase( m_oaTrainingStructures.begin() + m_pImpl->m_pSGPModel->m_removed_frames[ r ] );
+		for (int r = (int)m_pImpl->m_pSGPModel->m_removed_frames.size() - 1; r >= 0; r--) {
+			const int idx = m_pImpl->m_pSGPModel->m_removed_frames[ r ];
+			// CUR never drops the just-added (current) frame; if it ever does, the instance frees it
+			if (m_oaTrainingStructures[ idx ] == m_IN.GetCurrentSnapshot())
+				m_oaTrainingStructures[ idx ]->m_bSnapshotKeptForTraining = false;
+			else
+				delete m_oaTrainingStructures[ idx ];
+			m_oaTrainingStructures.erase( m_oaTrainingStructures.begin() + idx );
+		}
 
 		m_pImpl->m_pSGPModel->m_removed_frames.clear();
 
@@ -1472,7 +1516,7 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 
 int CPKModel_XFlare::UpdateModel() {
 
-	if (m_bNewQR)
+	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
 		m_pImpl->m_pSGPModel->update_matrices_Cholesky( false /* silent */ );
 	else
 		m_pImpl->m_pSGPModel->update_matrices_QR( false /* silent */ );
@@ -2691,7 +2735,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 
 	t1 = PKGetTime();
 
-	if (m_bNewQR)
+	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
 		m_pImpl->m_pSGPModel->update_matrices_Cholesky();
 	else
 		m_pImpl->m_pSGPModel->update_matrices_QR();
@@ -2719,7 +2763,7 @@ int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
 
 	m_pImpl->m_pSGPModel->set_hyperparameters( hyps );
 
-	if (m_bNewQR)
+	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
 		m_pImpl->m_pSGPModel->update_matrices_Cholesky( true /* silent */ );
 	else
 		m_pImpl->m_pSGPModel->update_matrices_QR( true /* silent */ );
