@@ -134,6 +134,7 @@ public:
 	bool m_bRefStressTensorSet;
 	bool m_bSnapshotLoaded;
 	bool m_bSnapshotPredicted;
+	bool m_bSnapshotKeptForTraining;
 
 
 private:

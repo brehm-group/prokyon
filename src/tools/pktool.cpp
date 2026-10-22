@@ -101,7 +101,7 @@ bool ReadTrajectory(
 
 
 	inst.pkiprintf( "Reading position and force trajectories (nstart=%d, nstride=%d, nsteps=%d)...\n",
-		nstart, nsteps, nstride );
+		nstart, nstride, nsteps );
 
 
 	fpos = fopen( postrj, "rb" );
@@ -159,6 +159,7 @@ bool ReadTrajectory(
 		ret = inst.ReadXYZ( fpos, coord, &labels, &comment, &additional_columns );
 
 		if (ret != PK_SUCCESS) {
+			delete psnap;
 			if (ret == PK_ERR_END_OF_FILE)
 				goto _end; // No error, just end of file
 			inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not read frame from position trajectory.\n\n" );
@@ -169,6 +170,7 @@ bool ReadTrajectory(
 
 		if (additional_columns[ 0 ].size() != 0) {
 			inst.pkiprintf_err( "\nReadTrajectory(): Error: The position trajectory contains unexpected additional columns.\n\n" );
+			delete psnap;
 			fclose( ffrc );
 			fclose( fpos );
 			return false;
@@ -180,13 +182,14 @@ bool ReadTrajectory(
 		psnap->m_fReferenceEnergy = 0; // For now, need to extract from comment line later
 
 
-		ret = inst.ReadXYZ( fpos, coord, &labels2 );
+		ret = inst.ReadXYZ( ffrc, coord, &labels2, NULL, &additional_columns );
 
 		if (ret != PK_SUCCESS) {
 			if (ret == PK_ERR_END_OF_FILE)
 				inst.pkiprintf_err( "\nReadTrajectory(): Error: The force trajectory ended before the position trajectory.\n\n" );
 			else
 				inst.pkiprintf_err( "\nReadTrajectory(): Error: Could not read frame from force trajectory.\n\n" );
+			delete psnap;
 			fclose( ffrc );
 			fclose( fpos );
 			return false;
@@ -194,6 +197,7 @@ bool ReadTrajectory(
 
 		if (additional_columns[ 0 ].size() != 0) {
 			inst.pkiprintf_err( "\nReadTrajectory(): Error: The force trajectory contains unexpected additional columns.\n\n" );
+			delete psnap;
 			fclose( ffrc );
 			fclose( fpos );
 			return false;
@@ -202,6 +206,7 @@ bool ReadTrajectory(
 		if (psnap->m_vaPositions.size() != coord.size()) {
 			inst.pkiprintf_err( "\nReadTrajectory(): Error: Position and force trajectory have different atom counts (" PK_PF_ST " != " PK_PF_ST ").\n\n",
 				psnap->m_vaPositions.size(), coord.size() );
+			delete psnap;
 			fclose( ffrc );
 			fclose( fpos );
 			return false;
@@ -211,6 +216,7 @@ bool ReadTrajectory(
 			if (strcmp_nocase( psnap->m_saLabels[ z ].c_str(), labels2[ z ].c_str() ) != 0) {
 				inst.pkiprintf_err( "\nReadTrajectory(): Error: Atom %d/" PK_PF_ST " has different labels in position and force trajectory (\"%s\" != \"%s\").\n\n",
 					z+1, coord.size(), psnap->m_saLabels[ z ].c_str(), labels2[ z ].c_str() );
+				delete psnap;
 				fclose( ffrc );
 				fclose( fpos );
 				return false;
@@ -255,14 +261,12 @@ bool ReadTrajectory(
 		}
 	}
 
+_end:
 	if (feof( fpos ))
 		inst.pkiprintf( "\n    End of position trajectory reached.\n" );
 	else
 		inst.pkiprintf( "\n    Requested frame number reached.\n" );
 
-
-
-_end:
 	inst.pkiprintf( "Done. Read " PK_PF_ST " frames.\n\n", g_oaSnapshots.size() );
 
 	fclose( ffrc );
@@ -291,7 +295,10 @@ int main( int argc, char *argv[] ) {
 
 	m_IN.SetInputFileName( "input.inp" );
 
-	m_IN.InitializeInstance( true, argv[ 0 ] );
+	if (m_IN.InitializeInstance( true, argv[ 0 ] ) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nError: Could not initialize the Prokyon instance.\n\n" );
+		PKABORT;
+	}
 
 
 

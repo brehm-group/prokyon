@@ -217,6 +217,13 @@ void CPKInstance::DestroyInstance() {
 		m_pModel = NULL;
 	}
 
+	// On release, the model hands the current snapshot back to the instance
+	if (m_pCurrentSnapshot != NULL) {
+		if (!m_pCurrentSnapshot->m_bSnapshotKeptForTraining)
+			delete m_pCurrentSnapshot;
+		m_pCurrentSnapshot = NULL;
+	}
+
 	if (m_pSystem != NULL) {
 		delete m_pSystem;
 		m_pSystem = NULL;
@@ -384,6 +391,10 @@ int CPKInstance::SetPeriodicity( bool px, bool py, bool pz ) {
 
 
 int CPKInstance::NextSnapshot() {
+
+	// Snapshots not kept for training are freed here
+	if ((m_pCurrentSnapshot != NULL) && !m_pCurrentSnapshot->m_bSnapshotKeptForTraining)
+		delete m_pCurrentSnapshot;
 
 	m_pCurrentSnapshot = m_pModel->CreateSnapshot();
 
@@ -745,9 +756,7 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
-	fgets( buf, 1023, f );
-
-	if (feof( f )) {
+	if (fgets( buf, 1023, f ) == NULL) { // end of file / error
 		// This is *not* an error, this is just the signal that the file has ended
 		PK_TIMER_STOP_1( ReadXYZ );
 		return PK_ERR_END_OF_FILE;
@@ -768,7 +777,11 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
-	fgets( buf, 1023, f );
+	if (fgets( buf, 1023, f ) == NULL) {
+		m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Unexpected end of file at comment line.\n\n" );
+		PK_TIMER_STOP_1( ReadXYZ );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
 
 	if (comment != NULL)
 		*comment = (const char*)buf;
@@ -785,9 +798,7 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 
 	for (z=0;z<n;z++) {
 
-		fgets( buf, 1023, f );
-
-		if (feof( f )) {
+		if (fgets( buf, 1023, f ) == NULL) {
 			m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
 				z+1, n );
 			PK_TIMER_STOP_1( ReadXYZ );
@@ -908,9 +919,7 @@ int CPKInstance::SkipXYZ( FILE *f ) {
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
-	fgets( buf, 1023, f );
-
-	if (feof( f )) {
+	if (fgets( buf, 1023, f ) == NULL) {
 		// This is *not* an error, this is just the signal that the file has ended
 		PK_TIMER_STOP_1( ReadXYZ );
 		return PK_ERR_END_OF_FILE;
@@ -918,13 +927,15 @@ int CPKInstance::SkipXYZ( FILE *f ) {
 
 	n = atoi( buf );
 
-	fgets( buf, 1023, f );
+	if (fgets( buf, 1023, f ) == NULL) {
+		m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Unexpected end of file at comment line.\n\n" );
+		PK_TIMER_STOP_1( ReadXYZ );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
 
 	for (z=0;z<n;z++) {
 
-		fgets( buf, 1023, f );
-
-		if (feof( f )) {
+		if (fgets( buf, 1023, f ) == NULL) {
 			m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
 				z+1, n );
 			PK_TIMER_STOP_1( ReadXYZ );

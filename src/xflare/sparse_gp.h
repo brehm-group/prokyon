@@ -51,6 +51,19 @@
 
 
 
+// CUR method: scoring matrix used to rank the redundancy of sparse environments
+#define XFLARE_CUR_NONE          0  // No CUR
+#define XFLARE_CUR_KUU           1  // Kuu
+#define XFLARE_CUR_KNK           2  // KnK (noise-weighted Kuf-row Gram)
+#define XFLARE_CUR_KUU_KNK       3  // Kuu + KnK (normalized)
+
+// Solver method: matrix decomposition used to update the model
+#define XFLARE_SOLVER_QR         1  // Householder QR of A matrix
+#define XFLARE_SOLVER_CHOLESKY   2  // Cholesky of M matrix
+
+
+
+
 class CXF_SparseGP {
 public:
 
@@ -196,7 +209,7 @@ public:
 	int m_n_kernels;
 	std::vector<std::vector <int> > m_CUR_buffer; //[kernel][type] envs added to a kernel since its last prune
 	int m_CUR_buffer_threshold; // applied to each kernel individually
-	int m_CUR_method; // CUR method: 1 = Kuu, 2 = KnK (noise-weighted Kuf-row Gram), 3 = Kuu + KnK (normalized)
+	int m_CUR_method; // CUR method, one of XFLARE_CUR_*
 	bool m_CUR_seq_scores; // update the scores after each removed env (sequential greedy selection)
 	int m_avg_env_per_type; // CUR per-type cap mean-anchored by system composition (0 = all types capped at min_env_per_type)
 	int m_min_env_per_type; // lower bound for the per-type cap

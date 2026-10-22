@@ -269,7 +269,8 @@ private:
 	int m_i_n_high_err;
 	double m_f_err_thresh;
 
-	std::vector<double> m_faThres_OTF;
+	std::vector<double> m_faThresh_Predict;
+	std::vector<double> m_faThresh_Env;
 
 	double m_fNoiseEnergy; 
 	double m_fNoiseForce;
@@ -284,7 +285,7 @@ private:
 	bool m_bArchiveStarted;
 	bool m_bRestartStarted;
 
-	bool m_bNewQR;
+	int m_iSolverMethod;
 
 	bool m_bCUR;
 	bool m_bCURSeqScores;
