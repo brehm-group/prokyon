@@ -110,8 +110,8 @@ public:
 			m_bUseConsoleColor( true ), m_iPrintLevel( PK_PL_HIGH ), m_fLogFile( NULL ), m_fStreamOut( stdout ),
 			m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ), m_bNoConsoleColor( false ), m_fStreamError( stderr ),
 			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_iDoRestart( 0 ),
-			m_iMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ), m_pCurrentSnapshot( NULL ),
-			m_iSnapshotCounter( 0 ), m_pDatabase( NULL ), m_bInsideProkyon( false ) {
+			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ),
+			m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ), m_bInsideProkyon( false ) {
 	}
 
 
@@ -134,6 +134,9 @@ public:
 
 
 	int InitializeInstance( bool first, const char *exename = NULL );
+
+
+	void InitParallelization();
 
 
 	void DestroyInstance();
@@ -190,10 +193,7 @@ public:
 	}
 
 
-	int SetMaxThreadCount( int nthreads ) {
-		m_iMaxThreadCount = nthreads;
-		return PK_SUCCESS;
-	}
+	int SetMaxThreadCount( int nthreads );
 
 
 	int SetPrintLevel( int printlevel ) {
@@ -292,7 +292,7 @@ public:
 	int LoadSnapshot();
 
 
-	int LoadSnapshot( CPKSnapshot *psnap );
+	//int LoadSnapshot( CPKSnapshot *psnap );
 
 
 	int TrainOnSnapshot();
@@ -417,6 +417,7 @@ private:
 
 	int m_iDoRestart;
 	int m_iMaxThreadCount;
+	int m_iHostMaxThreadCount;
 
 	std::string m_sPrintPrefix;
 

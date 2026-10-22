@@ -790,45 +790,6 @@ void WriteHeader( CPKInstance & inst ) {
 
 	} /****************************************************************************************************************/
 
-	inst.pkiprintf( "\n    -----------------------------------------------\n\n" );
-
-	inst.pkiprintf( "    Parallelization:\n\n" );
-
-	#ifdef PK_USE_OMP
-		inst.pkiprintf( PK_COL_WHITE, "  * " );
-		inst.pkiprintf( "OpenMP is " );
-		inst.pkiprintf( PK_COL_GREEN, "enabled" );
-		inst.pkiprintf( " in the source code.\n" );
-	#else
-		inst.pkiprintf( PK_COL_WHITE, "  * " );
-		inst.pkiprintf( "OpenMP is " );
-		inst.pkiprintf( PK_COL_RED, "disabled" );
-		inst.pkiprintf( " in the source code.\n" );
-	#endif
-
-    #ifdef _OPENMP
-		inst.pkiprintf( PK_COL_WHITE, "  * " );
-		inst.pkiprintf( "OpenMP is " );
-		inst.pkiprintf( PK_COL_GREEN, "enabled" );
-		inst.pkiprintf( " in the compiler.\n" );
-	#else
-		inst.pkiprintf( PK_COL_WHITE, "  * " );
-		inst.pkiprintf( "OpenMP is " );
-		inst.pkiprintf( PK_COL_RED, "disabled" );
-		inst.pkiprintf( " in the compiler.\n" );
-	#endif
-
-	inst.pkiprintf( "\n" );
-
-	#if defined(PK_USE_OMP) && defined(_OPENMP)
-		inst.pkiprintf( PK_COL_WHITE, "    --> " );
-		inst.pkiprintf( PK_COL_GREEN, "Will use OpenMP, max_threads=%d.\n", omp_get_max_threads() );
-	#else
-		inst.pkiprintf( PK_COL_WHITE, "    --> " );
-		inst.pkiprintf( PK_COL_RED, "Will not use OpenMP.\n" );
-	#endif
-
-	/****************************************************************************************************************/
 
 	inst.pkiprintf( "\n    -----------------------------------------------\n\n" );
 

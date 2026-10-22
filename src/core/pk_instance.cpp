@@ -97,6 +97,7 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 	#ifdef PK_TIMING_LEVEL
 		m_Timer.Initialize();
+		PK_TIMER_START_1( ALL );
 	#endif
 
 	#ifdef PK_MEMLOG
@@ -197,6 +198,10 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 		m_pDatabase->PrintTree();
 	}
 
+
+	InitParallelization();
+
+
 _noinp:
 
 	m_pSystem = new CPKSystem( *this );
@@ -204,6 +209,87 @@ _noinp:
 	m_bInitialized = true;
 
 	return PK_SUCCESS;
+}
+
+
+
+
+void CPKInstance::InitParallelization() {
+
+	pkiprintf( "\n\n    -----------------------------------------------\n\n" );
+
+	pkiprintf( PK_COL_WHITE, "    Parallelization:\n\n" );
+
+
+	if (m_iMaxThreadCount < 1) { // If >= 1, it was already set from the host
+
+		if (m_pDatabase->GetRootSection()->KeyExists( "max_threads" )) {
+
+			int ti;
+
+			if (!m_pDatabase->GetRootSection()->GetInteger( ti, "max_threads", "CPKInstance::InitParallelization()" )) {
+				pkiprintf_err( "\nCPKInstance::InitParallelization(): Error: Could not get max thread count from input file.\n\n" );
+				PKABORT;
+			}
+
+			m_iMaxThreadCount = ti;
+
+			#if !defined(PK_USE_OMP) || !defined(_OPENMP)
+				pkiprintf_err( PK_COL_PINK, "    Warning: Input file contains max thread count, but OpenMP is not active.\n\n" );
+			#endif
+		}
+	}
+
+
+	#ifdef PK_USE_OMP
+		pkiprintf( PK_COL_WHITE, "    " );
+		pkiprintf( "OpenMP is " );
+		pkiprintf( PK_COL_GREEN, "enabled" );
+		pkiprintf( " in the source code.   (\"#define PK_USE_OMP\")\n" );
+	#else
+		pkiprintf( PK_COL_WHITE, "    " );
+		pkiprintf( "OpenMP is " );
+		pkiprintf( PK_COL_RED, "disabled" );
+		pkiprintf( " in the source code.  (\"#define PK_USE_OMP\")\n" );
+	#endif
+
+    #ifdef _OPENMP
+		pkiprintf( PK_COL_WHITE, "    " );
+		pkiprintf( "OpenMP is " );
+		pkiprintf( PK_COL_GREEN, "enabled" );
+		pkiprintf( " in the compiler.      (\"-fopenmp\")\n" );
+	#else
+		pkiprintf( PK_COL_WHITE, "    " );
+		pkiprintf( "OpenMP is " );
+		pkiprintf( PK_COL_RED, "disabled" );
+		pkiprintf( " in the compiler.     (\"-fopenmp\")\n" );
+	#endif
+
+	pkiprintf( "\n" );
+
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		pkiprintf( PK_COL_WHITE, "    --> " );
+		pkiprintf( PK_COL_GREEN, "Will use OpenMP parallelization.\n\n" ); 
+		pkiprintf( "    Hardware threads avail.: %4d\n", omp_get_num_procs() );
+		pkiprintf( "    Host/Global max threads: %4d\n", omp_get_max_threads() );
+		if (m_iMaxThreadCount < 1) {
+			m_iMaxThreadCount = omp_get_max_threads();
+			pkiprintf( "    Prokyon max threads:        unspecified --> using %d\n", m_iMaxThreadCount );
+		} else {
+			if (m_iMaxThreadCount != omp_get_max_threads()) {
+				pkiprintf( "    Prokyon max threads:     %4d", m_iMaxThreadCount );
+				pkiprintf( PK_COL_RED, " --> overriding host value" );
+				pkiprintf( "\n" );
+			} else
+				pkiprintf( "    Prokyon max threads:     %4d\n", m_iMaxThreadCount );
+			omp_set_num_threads( m_iMaxThreadCount );
+		}
+	#else
+		pkiprintf( PK_COL_WHITE, "    --> " );
+		pkiprintf( PK_COL_RED, "Will not use OpenMP (serial run).\n" );
+	#endif
+
+	pkiprintf( "\n    -----------------------------------------------\n\n" );
 }
 
 
@@ -269,6 +355,22 @@ int CPKInstance::SetHostSoftware( int id ) {
 
 
 
+int CPKInstance::SetMaxThreadCount( int nthreads ) {
+
+	m_iMaxThreadCount = nthreads;
+
+	#if !defined(PK_USE_OMP) || !defined(_OPENMP)
+
+		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::SetMaxThreadCount(): Warning: Trying to set max thread count, but OpenMP is not active.\n\n" );
+
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
 void CPKInstance::HostToProkyon() {
 
 	if (m_bInsideProkyon) {
@@ -276,7 +378,16 @@ void CPKInstance::HostToProkyon() {
 		PKABORT;
 	}
 
-	// Handle e.g. change in OMP thread count
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+
+		if (m_iMaxThreadCount > 0) {
+			// The "max_threads" vs "num_threads" is not an oversight.
+			// According to the documentation, it shall work as written here...
+			m_iHostMaxThreadCount = omp_get_max_threads();
+			omp_set_num_threads( m_iMaxThreadCount );
+		}
+
+	#endif
 
 	m_bInsideProkyon = true;
 }
@@ -291,7 +402,12 @@ void CPKInstance::ProkyonToHost() {
 		PKABORT;
 	}
 
-	// Handle e.g. change in OMP thread count
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+
+		if (m_iMaxThreadCount > 0)
+			omp_set_num_threads( m_iHostMaxThreadCount );
+
+	#endif
 
 	m_bInsideProkyon = false;
 }
@@ -392,6 +508,8 @@ int CPKInstance::SetPeriodicity( bool px, bool py, bool pz ) {
 
 int CPKInstance::NextSnapshot() {
 
+	PK_TIMER_START_1( IN_NextSnapshot );
+
 	// Snapshots not kept for training are freed here
 	if ((m_pCurrentSnapshot != NULL) && !m_pCurrentSnapshot->m_bSnapshotKeptForTraining)
 		delete m_pCurrentSnapshot;
@@ -401,6 +519,8 @@ int CPKInstance::NextSnapshot() {
 	m_pCurrentSnapshot->m_iID = m_iSnapshotCounter;
 
 	m_iSnapshotCounter++;
+
+	PK_TIMER_STOP_1( IN_NextSnapshot );
 
 	return PK_SUCCESS;
 }
@@ -557,8 +677,11 @@ int CPKInstance::SetReferenceEnergy( double e ) {
 
 int CPKInstance::ReceiveCanPredict( int & i ) {
 
+	PK_TIMER_START_1( IN_ReceiveCanPredict );
+
 	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
 		pkiprintf_err( "\nCPKInstance::ReceiveCanPredict(): Error: No snapshot is loaded.\n\n" );
+		PK_TIMER_STOP_1( IN_ReceiveCanPredict );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -567,8 +690,11 @@ int CPKInstance::ReceiveCanPredict( int & i ) {
 	if (ret != PK_SUCCESS) {
 		pkiprintf_err( "\nCPKInstance::ReceiveCanPredict(): Error: Could not query prediction confidence (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( IN_ReceiveCanPredict );
 		return ret;
 	}
+
+	PK_TIMER_STOP_1( IN_ReceiveCanPredict );
 
 	return PK_SUCCESS;
 }
@@ -578,8 +704,11 @@ int CPKInstance::ReceiveCanPredict( int & i ) {
 
 int CPKInstance::Predict() {
 
+	PK_TIMER_START_1( IN_Predict );
+
 	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
 		pkiprintf_err( "\nCPKInstance::Predict(): Error: No snapshot is loaded.\n\n" );
+		PK_TIMER_STOP_1( IN_Predict );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -591,8 +720,11 @@ int CPKInstance::Predict() {
 	if (ret != PK_SUCCESS) {
 		pkiprintf_err( "\nCPKInstance::Predict(): Error: Could not perform prediction (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( IN_Predict );
 		return ret;
 	}
+
+	PK_TIMER_STOP_1( IN_Predict );
 
 	return PK_SUCCESS;
 }
@@ -602,19 +734,24 @@ int CPKInstance::Predict() {
 
 int CPKInstance::LoadSnapshot() {
 
+	PK_TIMER_START_1( IN_LoadSnapshot );
+
 	if (!m_pCurrentSnapshot->m_bPositionsSet) {
 		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: Positions have not been set yet.\n\n" );
+		PK_TIMER_STOP_1( IN_LoadSnapshot );
 		return PK_ERR_INVALID_CALL;
 	}
 
 	if (((m_pSystem->m_iPeriodic[ 0 ] != 0) || (m_pSystem->m_iPeriodic[ 1 ] != 0) || (m_pSystem->m_iPeriodic[ 2 ] != 0))
 		&& !m_pCurrentSnapshot->m_bCellSet) {
 		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: Cell vector needs to be set for periodic systems.\n\n" );
+		PK_TIMER_STOP_1( IN_LoadSnapshot );
 		return PK_ERR_INVALID_CALL;
 	}
 
 	if (m_pCurrentSnapshot->m_bSnapshotLoaded) {
 		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: The current snapshot has already been loaded.\n\n" );
+		PK_TIMER_STOP_1( IN_LoadSnapshot );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -623,10 +760,13 @@ int CPKInstance::LoadSnapshot() {
 	if (ret != PK_SUCCESS) {
 		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: Could not load snapshot (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( IN_LoadSnapshot );
 		return ret;
 	}
 
 	m_pCurrentSnapshot->m_bSnapshotLoaded = true;
+
+	PK_TIMER_STOP_1( IN_LoadSnapshot );
 
 	return PK_SUCCESS;
 }
@@ -634,6 +774,7 @@ int CPKInstance::LoadSnapshot() {
 
 
 
+/*
 int CPKInstance::LoadSnapshot( CPKSnapshot *psnap ) {
 
 	m_pCurrentSnapshot = psnap;
@@ -650,14 +791,18 @@ int CPKInstance::LoadSnapshot( CPKSnapshot *psnap ) {
 
 	return PK_SUCCESS;
 }
+*/
 
 
 
 
 int CPKInstance::TrainOnSnapshot() {
 
+	PK_TIMER_START_1( IN_TrainOnSnapshot );
+
 	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
 		pkiprintf_err( "\nCPKInstance::TrainOnSnapshot(): Error: No snapshot is loaded.\n\n" );
+		PK_TIMER_STOP_1( IN_TrainOnSnapshot );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -666,8 +811,11 @@ int CPKInstance::TrainOnSnapshot() {
 	if (ret != PK_SUCCESS) {
 		pkiprintf_err( "\nCPKInstance::TrainOnSnapshot(): Error: Could not train on snapshot (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( IN_TrainOnSnapshot );
 		return ret;
 	}
+
+	PK_TIMER_STOP_1( IN_TrainOnSnapshot );
 
 	return PK_SUCCESS;
 }
@@ -743,7 +891,7 @@ int CPKInstance::ReceivePredictedEnergy( double & f ) {
 int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector<std::string> *labels,
 		std::string *comment, std::vector<std::vector<double> > *additional_columns ) {
 
-	PK_TIMER_START_1( ReadXYZ );
+	PK_TIMER_START_1( IN_ReadXYZ );
 
 	char buf[ 1024 ], *p, *q;
 	int n, z, z2, nc;
@@ -752,20 +900,26 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 
 	if (f == NULL) {
 		m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: File handle is NULL.\n\n" );
-		PK_TIMER_STOP_1( ReadXYZ );
+		PK_TIMER_STOP_1( IN_ReadXYZ );
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
 	if (fgets( buf, 1023, f ) == NULL) { // end of file / error
-		// This is *not* an error, this is just the signal that the file has ended
-		PK_TIMER_STOP_1( ReadXYZ );
-		return PK_ERR_END_OF_FILE;
+		if (feof( f )) { // Nothing was read due to EOF
+			// This is *not* an error, this is just the signal that the file has ended
+			PK_TIMER_STOP_1( IN_ReadXYZ );
+			return PK_ERR_END_OF_FILE;
+		} else { // Some other error than EOF...
+			m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Could not read atom count.\n\n" );
+			PK_TIMER_STOP_1( IN_ReadXYZ );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 	}
 
 	if (!IsValidUnsigned( buf )) {
 		m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Atom count field \"%s\" is not a valid unsigned integer.\n\n",
 			buf );
-		PK_TIMER_STOP_1( ReadXYZ );
+		PK_TIMER_STOP_1( IN_ReadXYZ );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -773,13 +927,16 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 
 	if (n <= 0) {
 		m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Invalid atom count: %d.\n\n", n );
-		PK_TIMER_STOP_1( ReadXYZ );
+		PK_TIMER_STOP_1( IN_ReadXYZ );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
 	if (fgets( buf, 1023, f ) == NULL) {
-		m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Unexpected end of file at comment line.\n\n" );
-		PK_TIMER_STOP_1( ReadXYZ );
+		if (feof( f ))
+			m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Unexpected end of file at comment line.\n\n" );
+		else
+			m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Could not read comment line.\n\n" );
+		PK_TIMER_STOP_1( IN_ReadXYZ );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -799,15 +956,19 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 	for (z=0;z<n;z++) {
 
 		if (fgets( buf, 1023, f ) == NULL) {
-			m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
-				z+1, n );
-			PK_TIMER_STOP_1( ReadXYZ );
+			if (feof( f ))
+				m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
+					z+1, n );
+			else
+				m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Could not read coordinate line %d/%d.\n\n",
+					z+1, n );
+			PK_TIMER_STOP_1( IN_ReadXYZ );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
 		if (strlen( buf ) > 1000) {
 			m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Line too long ( > 1000) in XYZ file.\n\n" );
-			PK_TIMER_STOP_1( ReadXYZ );
+			PK_TIMER_STOP_1( IN_ReadXYZ );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -844,7 +1005,7 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 					if (!IsValidFloat( p )) {
 						m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Entry \"%s\" in column %d is not a valid float.\n\n",
 							p, z2+1 );
-						PK_TIMER_STOP_1( ReadXYZ );
+						PK_TIMER_STOP_1( IN_ReadXYZ );
 						return PK_ERR_INVALID_FILE_FORMAT;
 					}
 					coords[ z ][ z2-1 ] = atof( p );
@@ -853,7 +1014,7 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 					if (!IsValidFloat( p )) {
 						m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Entry \"%s\" in column %d is not a valid float.\n\n",
 							p, z2+1 );
-						PK_TIMER_STOP_1( ReadXYZ );
+						PK_TIMER_STOP_1( IN_ReadXYZ );
 						return PK_ERR_INVALID_FILE_FORMAT;
 					}
 					if (additional_columns != NULL) {
@@ -876,7 +1037,7 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 			if (z2 < 4) {
 				m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Found only %d colums, require at least 4.\n\n",
 					z2 );
-				PK_TIMER_STOP_1( ReadXYZ );
+				PK_TIMER_STOP_1( IN_ReadXYZ );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
@@ -891,13 +1052,13 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 			if (nc != z2) {
 				m_IN.pkiprintf_err( "\nCPKInstance::ReadXYZ(): Error: Column count changed to %d (before: %d).\n\n",
 					z2, nc );
-				PK_TIMER_STOP_1( ReadXYZ );
+				PK_TIMER_STOP_1( IN_ReadXYZ );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 		}
 	}
 
-	PK_TIMER_STOP_1( ReadXYZ );
+	PK_TIMER_STOP_1( IN_ReadXYZ );
 
 	return PK_SUCCESS;
 }
@@ -907,7 +1068,7 @@ int CPKInstance::ReadXYZ( FILE *f, std::vector<CPKVector3> & coords, std::vector
 
 int CPKInstance::SkipXYZ( FILE *f ) {
 
-	PK_TIMER_START_1( ReadXYZ );
+	PK_TIMER_START_1( IN_ReadXYZ );
 
 	char buf[ 1024 ];
 	int n, z;
@@ -915,30 +1076,43 @@ int CPKInstance::SkipXYZ( FILE *f ) {
 
 	if (f == NULL) {
 		m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: File handle is NULL.\n\n" );
-		PK_TIMER_STOP_1( ReadXYZ );
+		PK_TIMER_STOP_1( IN_ReadXYZ );
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
 	if (fgets( buf, 1023, f ) == NULL) {
-		// This is *not* an error, this is just the signal that the file has ended
-		PK_TIMER_STOP_1( ReadXYZ );
-		return PK_ERR_END_OF_FILE;
+		if (feof( f )) {
+			// This is *not* an error, this is just the signal that the file has ended
+			PK_TIMER_STOP_1( IN_ReadXYZ );
+			return PK_ERR_END_OF_FILE;
+		} else {
+			m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Could not read atom count.\n\n" );
+			PK_TIMER_STOP_1( IN_ReadXYZ );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 	}
 
 	n = atoi( buf );
 
 	if (fgets( buf, 1023, f ) == NULL) {
-		m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Unexpected end of file at comment line.\n\n" );
-		PK_TIMER_STOP_1( ReadXYZ );
+		if (feof( f ))
+			m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Unexpected end of file at comment line.\n\n" );
+		else
+			m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Could not read comment line.\n\n" );
+		PK_TIMER_STOP_1( IN_ReadXYZ );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
 	for (z=0;z<n;z++) {
 
 		if (fgets( buf, 1023, f ) == NULL) {
-			m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
-				z+1, n );
-			PK_TIMER_STOP_1( ReadXYZ );
+			if (feof( f))
+				m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
+					z+1, n );
+			else
+				m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Could not read coordinate line %d/%d.\n\n",
+					z+1, n );
+			PK_TIMER_STOP_1( IN_ReadXYZ );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -947,12 +1121,12 @@ int CPKInstance::SkipXYZ( FILE *f ) {
 			// because the next "fgets" call would still read from the same old line,
 			// so we get out of sync.
 			m_IN.pkiprintf_err( "\nCPKInstance::SkipXYZ(): Error: Line too long (> 1000) in XYZ file.\n\n" );
-			PK_TIMER_STOP_1( ReadXYZ );
+			PK_TIMER_STOP_1( IN_ReadXYZ );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 	}
 
-	PK_TIMER_STOP_1( ReadXYZ );
+	PK_TIMER_STOP_1( IN_ReadXYZ );
 
 	return PK_SUCCESS;
 }

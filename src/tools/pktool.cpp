@@ -150,7 +150,7 @@ bool ReadTrajectory(
 	}
 
 
-	inst.pkiprintf( "Reading...\n" );
+	inst.pkiprintf( "Reading..." );
 
 	while (true) {
 
@@ -304,7 +304,7 @@ int main( int argc, char *argv[] ) {
 
 
 
-	PK_TIMER_START_1( ALL );
+	//PK_TIMER_START_1( ALL );  --> Moved into InitializeInstance()
 
 	pkprintf( "\n" );
 	pkprintf( "\n" );

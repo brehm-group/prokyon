@@ -3354,7 +3354,7 @@ void CXF_SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
 	else if (m_CUR_method == XFLARE_CUR_KUU)
 		CUR_Kuu( prune_kernel );
 	else if (m_CUR_method == XFLARE_CUR_NONE) {
-		// MB: I believe 0 means "no CUR", so this is an allowed option...
+		// No CUR
 	} else {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::run_CUR(): Error: Unknown CUR method %d.\n\n", m_CUR_method );
 		PKABORT;

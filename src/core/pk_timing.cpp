@@ -86,10 +86,16 @@ void CPKTimerEngine::Initialize() {
 
 	ADD_TIMER( ALL );
 
-	ADD_TIMER( ReadXYZ );
+	ADD_TIMER( IN_ReadXYZ );
+	ADD_TIMER( IN_NextSnapshot );
+	ADD_TIMER( IN_ReceiveCanPredict );
+	ADD_TIMER( IN_Predict );
+	ADD_TIMER( IN_LoadSnapshot );
+	ADD_TIMER( IN_TrainOnSnapshot );
 
 	ADD_TIMER( XFLARE_ML_AddTrainingStructure );
-	ADD_TIMER( XFLARE_ML_PredictStructure );
+	ADD_TIMER( XFLARE_ML_AddEnvironments );
+	ADD_TIMER( XFLARE_ML_Predict );
 	ADD_TIMER( XFLARE_ML_UpdateModel );
 	ADD_TIMER( XFLARE_ML_WriteRestartData );
 	ADD_TIMER( XFLARE_ML_ReadRestartFile );
@@ -192,7 +198,7 @@ void CPKTimerEngine::Report() {
 
 	ttot = m_oaTimerSlots[ PK_TIMER_ALL ]->m_fTime;
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>>>>>>>> Timing Report >>>>>>>>>>>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>>>>>>>>>>> Timing Report >>>>>>>>>>>>\n\n" );
 
 	if (m_oaTimerSlotStack.size() != 0) {
 		m_IN.pkiprintf_err( PK_COL_PINK, "Warning: Timer stack is not empty.\n" );
@@ -302,7 +308,7 @@ void CPKTimerEngine::Report() {
 		m_IN.pkiprintf( "  Name                               |    Count |    Total Time         | CPU Use\n" );
 	#endif
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<<<<< Timing Report <<<<<<<<<<<<\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<<<<<<<< Timing Report <<<<<<<<<<<<\n\n" );
 }
 
 

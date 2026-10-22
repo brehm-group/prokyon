@@ -126,7 +126,7 @@ void CPKMemLogEngine::Report() {
 	bool nl=false;
 
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>> Memory Report >>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>>>>>>>>>>> Memory Report >>>>>>>>>>>>\n\n" );
 
 	m_IN.pkiprintf( "  Name                                     |   Count |    Cumul |        CurrSize         |         MaxSize\n" );
 	m_IN.pkiprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
@@ -178,7 +178,7 @@ void CPKMemLogEngine::Report() {
 	m_IN.pkiprintf( "  Current allocation: %11s\n", FormatBytes( (double)m_iMemlogTotal ).c_str() );
 	m_IN.pkiprintf( "  Maximum allocation: %11s\n", FormatBytes( (double)m_iMemlogTotalMax ).c_str() );
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n<<< Memory Report <<<\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<<<<<<<< Memory Report <<<<<<<<<<<<\n\n" );
 }
 
 

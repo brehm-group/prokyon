@@ -306,6 +306,7 @@ public:
 
 	CPKDatabaseSection* CreateSubsection( const char *name, int source );
 
+
 	CPKDatabaseEntry* CreateEntry_String( const char *key, const char *value, int source );
 
 	CPKDatabaseEntry* CreateEntry_Flag( const char *key, const char *value, int source );
@@ -315,6 +316,17 @@ public:
 	CPKDatabaseEntry* CreateEntry_Boolean( const char *key, bool value, int source );
 
 	CPKDatabaseEntry* CreateEntry_Real( const char *key, double value, int source );
+
+
+	CPKDatabaseEntry* CreateMissingEntry_String( const char *key, const char *value, int source );
+
+	CPKDatabaseEntry* CreateMissingEntry_Flag( const char *key, const char *value, int source );
+
+	CPKDatabaseEntry* CreateMissingEntry_Integer( const char *key, PK_INT_TYPE value, int source );
+
+	CPKDatabaseEntry* CreateMissingEntry_Boolean( const char *key, bool value, int source );
+
+	CPKDatabaseEntry* CreateMissingEntry_Real( const char *key, double value, int source );
 
 
 

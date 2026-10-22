@@ -1795,6 +1795,127 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateEntry_Real( const char *key, double 
 
 
 
+CPKDatabaseEntry* CPKDatabaseSection::CreateMissingEntry_String( const char *key, const char *value, int source ) {
+
+	if (KeyExists( key ))
+		return NULL;
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_STRING;
+
+	std::string *ts = new std::string();
+	(*ts) = value;
+	pent->m_oValue.m_pData = (void*)ts;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateMissingEntry_Flag( const char *key, const char *value, int source ) {
+
+	if (KeyExists( key ))
+		return NULL;
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_FLAG;
+
+	std::string *ts = new std::string();
+	(*ts) = value;
+	pent->m_oValue.m_pData = (void*)ts;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateMissingEntry_Integer( const char *key, PK_INT_TYPE value, int source ) {
+
+	if (KeyExists( key ))
+		return NULL;
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_INTEGER;
+	pent->m_oValue.m_iInteger = value;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateMissingEntry_Boolean( const char *key, bool value, int source ) {
+
+	if (KeyExists( key ))
+		return NULL;
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_BOOLEAN;
+	pent->m_oValue.m_iInteger = value ? 1 : 0;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateMissingEntry_Real( const char *key, double value, int source ) {
+
+	if (KeyExists( key ))
+		return NULL;
+
+	CPKDatabaseEntry *pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_REAL;
+	pent->m_oValue.m_fReal = value;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
 
 CPKDatabase::~CPKDatabase() {
 

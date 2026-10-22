@@ -226,11 +226,11 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	CPKDatabaseSection *sec_kernel, *sec_desc;
 
 
-	if (!m_pDBModelSection->KeyExists( "solver_method" ))
-		m_pDBModelSection->CreateEntry_Flag( "solver_method", "QR", PK_DATABASE_SOURCE_DEFAULT );
+	//if (!m_pDBModelSection->KeyExists( "solver_method" ))
+	m_pDBModelSection->CreateMissingEntry_Flag( "solver_method", "QR", PK_DATABASE_SOURCE_DEFAULT );
 
-	if (!m_pDBModelSection->KeyExists( "CUR" ))
-		m_pDBModelSection->CreateEntry_Boolean( "CUR", false, PK_DATABASE_SOURCE_DEFAULT );
+	//if (!m_pDBModelSection->KeyExists( "CUR" ))
+	m_pDBModelSection->CreateMissingEntry_Boolean( "CUR", false, PK_DATABASE_SOURCE_DEFAULT );
 
 
 	// No kernels set yet --> Add default kernel
@@ -242,8 +242,10 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		sec_kernel->CreateEntry_Flag( "type",        "NDP",  PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateEntry_Real( "power",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateEntry_Real( "sigma",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateEntry_Real( "thresh_env",  0.001,  PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateEntry_Real( "thresh_ref",  0.005,  PK_DATABASE_SOURCE_DEFAULT );
+
+		// These two have moved downwards, because we also need to insert them into existing kernels if missing...
+		//sec_kernel->CreateEntry_Real( "thresh_env",  0.001,  PK_DATABASE_SOURCE_DEFAULT );
+		//sec_kernel->CreateEntry_Real( "thresh_ref",  0.005,  PK_DATABASE_SOURCE_DEFAULT );
 
 		sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
 
@@ -252,6 +254,21 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		sec_desc->CreateEntry_Integer( "nbas_rad",   12,     PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateEntry_Integer( "lmax",       3,      PK_DATABASE_SOURCE_DEFAULT );
 	}
+
+
+	// Go through all kernels (no matter if from input or newly created above) to insert missing entries
+
+	sec_kernel = NULL;
+
+	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
+
+		//if (!sec_kernel->KeyExists( "thresh_env" ))
+		sec_kernel->CreateMissingEntry_Real( "thresh_env", 0.001, PK_DATABASE_SOURCE_DEFAULT );
+
+		//if (!sec_kernel->KeyExists( "thresh_ref" ))
+		sec_kernel->CreateMissingEntry_Real( "thresh_ref", 0.005, PK_DATABASE_SOURCE_DEFAULT );
+	}
+
 
 	return PK_SUCCESS;
 }
@@ -1005,6 +1022,8 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
 int CPKModel_XFlare::Predict() {
 
+	PK_TIMER_START_1( XFLARE_ML_Predict );
+
 	const bool mean = true;
 	const bool local = true;
 	const bool sor = true;
@@ -1016,17 +1035,21 @@ int CPKModel_XFlare::Predict() {
 
 	if (!pfs->m_bSnapshotLoaded) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: No snapshot is loaded.\n\n" );
+		PK_TIMER_STOP_1( XFLARE_ML_Predict );
 		return PK_ERR_INVALID_CALL;
 	}
 
 	// No training structures yet: Can't predict anything
 	if (m_oaTrainingStructures.size() == 0) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: Cannot predict before any training.\n\n" );
+		PK_TIMER_STOP_1( XFLARE_ML_Predict );
 		return PK_ERR_INVALID_CALL;
 	}
 
-	if (pfs->m_bSnapshotPredicted)
+	if (pfs->m_bSnapshotPredicted) {
+		PK_TIMER_STOP_1( XFLARE_ML_Predict );
 		return PK_SUCCESS;
+	}
 
 	CXF_Structure *str = (CXF_Structure*)pfs->m_pStructure;
 
@@ -1119,6 +1142,8 @@ int CPKModel_XFlare::Predict() {
 
 	pfs->m_bSnapshotPredicted = true;
 
+	PK_TIMER_STOP_1( XFLARE_ML_Predict );
+
 	return PK_SUCCESS;
 }
 
@@ -1170,6 +1195,8 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 
 	int ret, z;
 
+	PK_TIMER_START_1( XFLARE_ML_AddTrainingStructure );
+
 	CXF_Structure *str = (CXF_Structure*)pfs->m_pStructure;
 
 	str->m_forces.Resize( 3*GetSystem()->GetAtomCount() );
@@ -1195,6 +1222,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 	if (ret != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not write structure to archive (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
 		return ret;
 	}
 
@@ -1206,6 +1234,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 	if (ret != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not add environments (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
 		return ret;
 	}
 
@@ -1233,6 +1262,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 			if (ret != PK_SUCCESS) {
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not export clusters (%s).\n\n",
 					PK_GetErrorIDString( ret ) );
+				PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
 				return ret;
 			}
 		}
@@ -1244,8 +1274,11 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 	if (ret != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not update restart file (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
 		return ret;
 	}
+
+	PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
 
 	return PK_SUCCESS;
 }
@@ -1254,6 +1287,8 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 
 
 int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void *str, const int nenvs, const std::vector<double> & threshold, const int n_high_err, const double err_threshold ) {
+
+	PK_TIMER_START_1( XFLARE_ML_AddEnvironments );
 
 	// Build the per-kernel uncertainty thresholds. A single value is replicated across
 	// all kernels, otherwise a per-kernel vector populated from descriptor-specific inputs
@@ -1309,6 +1344,8 @@ int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void
 		} else // Add all envs
 			m_pImpl->m_pSGPModel->add_all_environments( *(CXF_Structure*)str, m_bCUR );
 	}
+
+	PK_TIMER_STOP_1( XFLARE_ML_AddEnvironments );
 
 	return PK_SUCCESS;
 }
@@ -1525,10 +1562,19 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 
 int CPKModel_XFlare::UpdateModel() {
 
+	PK_TIMER_START_1( XFLARE_ML_UpdateModel );
+
 	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
 		m_pImpl->m_pSGPModel->update_matrices_Cholesky( false /* silent */ );
-	else
+	else if (m_iSolverMethod == XFLARE_SOLVER_QR)
 		m_pImpl->m_pSGPModel->update_matrices_QR( false /* silent */ );
+	else {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::UpdateModel(): Error: Unknown solver method %d.\n\n",
+			m_iSolverMethod );
+		PKABORT;
+	}
+
+	PK_TIMER_STOP_1( XFLARE_ML_UpdateModel );
 
 	return PK_SUCCESS;
 }
@@ -2750,8 +2796,13 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 
 	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
 		m_pImpl->m_pSGPModel->update_matrices_Cholesky();
-	else
+	else if (m_iSolverMethod == XFLARE_SOLVER_QR)
 		m_pImpl->m_pSGPModel->update_matrices_QR();
+	else {
+		m_IN.pkiprintf_err( "\nCMLModel::ReadRestartFile(): Error: Unknown solver method %d.\n\n",
+			m_iSolverMethod );
+		PKABORT;
+	}
 
 	m_IN.pkiprintf( "    Execution time: %.3f seconds.\n\n", PKGetTime()-t1 );
 
@@ -2778,8 +2829,13 @@ int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
 
 	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
 		m_pImpl->m_pSGPModel->update_matrices_Cholesky( true /* silent */ );
-	else
+	else if (m_iSolverMethod == XFLARE_SOLVER_QR)
 		m_pImpl->m_pSGPModel->update_matrices_QR( true /* silent */ );
+	else {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetHyperparameters(): Error: Unknown solver method %d.\n\n",
+			m_iSolverMethod );
+		PKABORT;
+	}
 
 	return PK_SUCCESS;
 }
@@ -2794,7 +2850,7 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Scan >>>>>>\n\n" );
 
-	//m_pSGPModel->m_fEnergyUnitFactor = 0.5 * m_fUnitFactor * 100.0; // Work with eV internally
+	//m_pImpl->m_pSGPModel->m_fEnergyUnitFactor = 0.5 * m_fUnitFactor * 100.0; // Work with eV internally
 	m_pImpl->m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
 	m_IN.pkiprintf( "Current values:\n" );

@@ -209,7 +209,7 @@ public:
 	int m_n_kernels;
 	std::vector<std::vector <int> > m_CUR_buffer; //[kernel][type] envs added to a kernel since its last prune
 	int m_CUR_buffer_threshold; // applied to each kernel individually
-	int m_CUR_method; // CUR method, one of XFLARE_CUR_*
+	int m_CUR_method; // CUR method: 1 = Kuu, 2 = KnK (noise-weighted Kuf-row Gram), 3 = Kuu + KnK (normalized)
 	bool m_CUR_seq_scores; // update the scores after each removed env (sequential greedy selection)
 	int m_avg_env_per_type; // CUR per-type cap mean-anchored by system composition (0 = all types capped at min_env_per_type)
 	int m_min_env_per_type; // lower bound for the per-type cap
