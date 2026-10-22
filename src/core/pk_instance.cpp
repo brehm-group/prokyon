@@ -869,7 +869,7 @@ int CPKInstance::ReceivePredictedEnergy( double & f ) {
 	}
 
 	if (!Model()->m_bPredictEnergy) {
-		pkiprintf_err( "\nCPKInstance::ReceivePredictedStressTensor(): Error: Energy prediction is turned off in the model.\n\n" );
+		pkiprintf_err( "\nCPKInstance::ReceivePredictedEnergy(): Error: Energy prediction is turned off in the model.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 

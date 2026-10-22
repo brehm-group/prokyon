@@ -415,6 +415,10 @@ int CPKModel_XFlare::InitializeModel() {
 
 		m_faThresh_Predict.push_back( thresh_ref );
 
+		if (thresh_env > thresh_ref)
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::InitializeModel(): Warning: thresh_env = %f > thresh_ref = %f for kernel " PK_PF_ST ". This is most likely not a good idea.\n\n",
+				thresh_env, thresh_ref, m_pImpl->m_oaKernels.size() );
+
 
 		CPKDatabaseSection *sec_desc;
 
@@ -1058,14 +1062,14 @@ int CPKModel_XFlare::Predict() {
 
 	if (mean) {
 
-		pfs->m_vaPredictedForces.resize( GetSystem()->m_iAtomCount );
-
 		if (m_bPredictEnergy)
 			pfs->m_fPredictedEnergy = str->m_mean_efs( 0 ) / m_fUnitFactor;
 
 		if (m_bPredictStress) {
 			// ...
 		}
+
+		pfs->m_vaPredictedForces.resize( GetSystem()->m_iAtomCount );
 
 		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
 			pfs->m_vaPredictedForces[ z ][ 0 ] = str->m_mean_efs( z*3+1 ) / m_fUnitFactor;
@@ -1200,6 +1204,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 	CXF_Structure *str = (CXF_Structure*)pfs->m_pStructure;
 
 	str->m_forces.Resize( 3*GetSystem()->GetAtomCount() );
+
 	for (z=0;z<3*GetSystem()->GetAtomCount();z++)
 		str->m_forces( z ) = pfs->m_vaReferenceForces[ z/3 ][ z%3 ] * m_fUnitFactor;
 
@@ -1247,11 +1252,9 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 		for (z=0; z<(int)str->m_iaaaClusters[0].size(); z++) {
 			if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2) 
 				continue;
-			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) { // cluster atoms
-				//m_IN.pkiprintf( " %d", z2 );
+			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) // cluster atoms
 				if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
 					pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
-			}
 		}
 	}
 

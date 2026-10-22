@@ -513,10 +513,10 @@ int main( int argc, char *argv[] ) {
 					PKABORT;
 				}
 
-				if ((ret = m_IN.ReceivePredictedEnergy( psnap->m_fPredictedEnergy )) != PK_SUCCESS) {
-					m_IN.pkiprintf( "\nError in ReceivePredictedEnergy().\n\n" );
-					PKABORT;
-				}
+				//if ((ret = m_IN.ReceivePredictedEnergy( psnap->m_fPredictedEnergy )) != PK_SUCCESS) {
+				//	m_IN.pkiprintf( "\nError in ReceivePredictedEnergy().\n\n" );
+				//	PKABORT;
+				//}
 
 			} else { // "DFT Step"
 
