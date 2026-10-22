@@ -163,7 +163,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fMaxCutoff( 0.0 ), m_fDefaultKernelSigma( 2.0 ), m_iDefaultKernelPower( 2 ), m_fDefaultCutoff( 3.7 ),
 		m_iDefault_NBas_Rad( 12 ), m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.005 ), m_fThresh_Env( 0.001 ),
 		m_i_n_high_err( 0 ), m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
-		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_bPredictEnergy( true ), m_pImpl( NULL ) {
+		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -271,7 +271,7 @@ int CPKModel_XFlare::InitializeModel() {
 
 	// For now
 	m_bPredictEnergy = false;
-
+	m_bPredictStress = false;
 
 
 
@@ -996,12 +996,17 @@ int CPKModel_XFlare::Predict() {
 
 	m_pImpl->m_pSGPModel->predict_multiple( *str, mean, local, sor );
 
+
 	if (mean) {
 
 		pfs->m_vaPredictedForces.resize( GetSystem()->m_iAtomCount );
 
 		if (m_bPredictEnergy)
 			pfs->m_fPredictedEnergy = str->m_mean_efs( 0 ) / m_fUnitFactor;
+
+		if (m_bPredictStress) {
+			// ...
+		}
 
 		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
 			pfs->m_vaPredictedForces[ z ][ 0 ] = str->m_mean_efs( z*3+1 ) / m_fUnitFactor;
@@ -1140,6 +1145,10 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 		str->m_energy( 0 ) = pfs->m_fReferenceEnergy * m_fUnitFactor;
 	} else
 		str->m_energy.Clear();
+
+	if (m_bPredictStress && pfs->m_bRefStressTensorSet) {
+		// ...
+	}
 
 	m_oaTrainingStructures.push_back( pfs );
 
@@ -2499,6 +2508,10 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 			str->m_energy( 0 ) = snap->m_fReferenceEnergy * m_fUnitFactor;
 		} else
 			str->m_energy.Clear();
+
+		if (m_bPredictStress && snap->m_bRefStressTensorSet) {
+			// ...
+		}
 
 		m_oaTrainingStructures.push_back( snap );
 

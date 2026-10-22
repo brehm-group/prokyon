@@ -118,6 +118,9 @@ public:
 	double m_fReferenceEnergy_Original;   // In KJ mol^-1
 	double m_fPredictedEnergy;            // In KJ mol^-1
 
+	CPKMatrix3 m_mReferenceStressTensor;
+	CPKMatrix3 m_mPredictedStressTensor;
+
 	bool m_bCellOrtho;
 	CPKMatrix3 m_mCell;            // In Angstrom
 	CPKMatrix3 m_mCellInverse;
@@ -128,6 +131,7 @@ public:
 	bool m_bCellSet;
 	bool m_bRefEnergySet;
 	bool m_bRefForcesSet;
+	bool m_bRefStressTensorSet;
 	bool m_bSnapshotLoaded;
 	bool m_bSnapshotPredicted;
 

@@ -143,9 +143,10 @@ bool CPKSystem::CheckLabelsMatch( const std::vector<std::string> & labels ) cons
 
 
 
-CPKSnapshot::CPKSnapshot( CPKSystem & sys ) : m_IN( sys.m_IN), m_SYS( sys ), m_iID(-1), m_fReferenceEnergy(0), m_fReferenceEnergy_Original(0),
-		m_fPredictedEnergy(0), m_bCellOrtho(true), m_bPositionsSet(false), m_bCellSet(false), m_bRefEnergySet(false),
-		m_bRefForcesSet(false), m_bSnapshotLoaded(false), m_bSnapshotPredicted(false) {
+CPKSnapshot::CPKSnapshot( CPKSystem & sys ) : m_IN( sys.m_IN), m_SYS( sys ), m_iID( -1 ), m_fReferenceEnergy( 0.0 ),
+		m_fReferenceEnergy_Original( 0.0 ), m_fPredictedEnergy( 0.0 ), m_bCellOrtho( true ), m_bPositionsSet( false ),
+		m_bCellSet( false ), m_bRefEnergySet( false ), m_bRefForcesSet( false ), m_bRefStressTensorSet( false ),
+		m_bSnapshotLoaded( false ), m_bSnapshotPredicted( false ) {
 
 	m_mCell.Unity();
 	m_mCellInverse.Unity();

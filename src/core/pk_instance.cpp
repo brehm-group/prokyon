@@ -262,6 +262,36 @@ int CPKInstance::SetHostSoftware( int id ) {
 
 
 
+void CPKInstance::HostToProkyon() {
+
+	if (m_bInsideProkyon) {
+		pkiprintf_err( "\nCPKInstance::HostToProkyon(): Error: Already inside Prokyon.\n\n" );
+		PKABORT;
+	}
+
+	// Handle e.g. change in OMP thread count
+
+	m_bInsideProkyon = true;
+}
+
+
+
+
+void CPKInstance::ProkyonToHost() {
+
+	if (!m_bInsideProkyon) {
+		pkiprintf_err( "\nCPKInstance::ProkyonToHost(): Error: Was not inside Prokyon.\n\n" );
+		PKABORT;
+	}
+
+	// Handle e.g. change in OMP thread count
+
+	m_bInsideProkyon = false;
+}
+
+
+
+
 int CPKInstance::SelectModel( const char *s ) {
 
 	int ret;
@@ -367,7 +397,7 @@ int CPKInstance::NextSnapshot() {
 
 
 
-int CPKInstance::SetCellVectors( CPKVector3 va, CPKVector3 vb, CPKVector3 vc ) {
+int CPKInstance::SetCellVectors( const CPKVector3 & va, const CPKVector3 & vb, const CPKVector3 & vc ) {
 
 	if (m_pCurrentSnapshot->m_bCellSet) {
 		pkiprintf_err( "\nCPKInstance::SetCellVectors(): Error: Cell vector already set for this snapshot.\n\n" );
@@ -405,7 +435,7 @@ int CPKInstance::SetCellOrtho( double x, double y, double z ) {
 
 
 
-int CPKInstance::SetPositions( std::vector<CPKVector3> pos ) {
+int CPKInstance::SetPositions( const std::vector<CPKVector3> & pos ) {
 
 	if (m_pCurrentSnapshot->m_bPositionsSet) {
 		pkiprintf_err( "\nCPKInstance::SetPositions(): Error: Positions already set for this snapshot.\n\n" );
@@ -431,7 +461,7 @@ int CPKInstance::SetPositions( std::vector<CPKVector3> pos ) {
 
 
 
-int CPKInstance::SetFrozenAtoms( std::vector<int> idx_frozen ) {
+int CPKInstance::SetFrozenAtoms( const std::vector<int> & idx_frozen ) {
 
 	int ret;
 
@@ -454,7 +484,7 @@ int CPKInstance::SetFrozenAtoms( std::vector<int> idx_frozen ) {
 
 
 
-int CPKInstance::SetReferenceForces( std::vector<CPKVector3> frc ) {
+int CPKInstance::SetReferenceForces( const std::vector<CPKVector3> & frc ) {
 
 	if (m_pCurrentSnapshot->m_bRefForcesSet) {
 		pkiprintf_err( "\nCPKInstance::SetReferenceForces(): Error: Reference forces already set for this snapshot.\n\n" );
@@ -473,6 +503,23 @@ int CPKInstance::SetReferenceForces( std::vector<CPKVector3> frc ) {
 		m_pCurrentSnapshot->m_vaReferenceForces[ z ] = frc[ z ];
 
 	m_pCurrentSnapshot->m_bRefForcesSet = true;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetReferenceStressTensor( const CPKMatrix3 & stress ) {
+
+	if (m_pCurrentSnapshot->m_bRefStressTensorSet) {
+		pkiprintf_err( "\nCPKInstance::SetReferenceStressTensor(): Error: Reference forces already set for this snapshot.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pCurrentSnapshot->m_mReferenceStressTensor = stress;
+
+	m_pCurrentSnapshot->m_bRefStressTensorSet = true;
 
 	return PK_SUCCESS;
 }
@@ -635,10 +682,35 @@ int CPKInstance::ReceivePredictedForces( std::vector<CPKVector3> & va ) {
 
 
 
+int CPKInstance::ReceivePredictedStressTensor( CPKMatrix3 & stress ) {
+
+	if (!m_pCurrentSnapshot->m_bSnapshotPredicted) {
+		pkiprintf_err( "\nCPKInstance::ReceivePredictedStressTensor(): Error: Need to perform prediction first.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (!Model()->m_bPredictStress) {
+		pkiprintf_err( "\nCPKInstance::ReceivePredictedStressTensor(): Error: Stress prediction is turned off in the model.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	stress = m_pCurrentSnapshot->m_mPredictedStressTensor;
+
+	return PK_SUCCESS;
+}
+
+
+
+
 int CPKInstance::ReceivePredictedEnergy( double & f ) {
 
 	if (!m_pCurrentSnapshot->m_bSnapshotPredicted) {
 		pkiprintf_err( "\nCPKInstance::ReceivePredictedEnergy(): Error: Need to perform prediction first.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (!Model()->m_bPredictEnergy) {
+		pkiprintf_err( "\nCPKInstance::ReceivePredictedStressTensor(): Error: Energy prediction is turned off in the model.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 

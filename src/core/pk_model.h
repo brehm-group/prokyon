@@ -264,6 +264,9 @@ protected:
 
 	CPKDatabaseSection *m_pDBModelSection;
 
+	bool m_bPredictEnergy;
+	bool m_bPredictStress;
+
 };
 
 

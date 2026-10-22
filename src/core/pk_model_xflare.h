@@ -293,8 +293,6 @@ private:
 	int m_iAvgEnvPerType;
 	int m_iMinEnvPerType;
 
-	bool m_bPredictEnergy;
-
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;
 };

@@ -175,17 +175,21 @@ extern "C" int prokyon_next_snapshot( const int instance );
 extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, const double *pval );
 extern "C" int prokyon_set_cell_ortho( const int instance, const double px, const double py, const double pz );
 extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx );
-
 extern "C" int prokyon_send_positions( const int instance, const int npos, const double *ppos );
+
 extern "C" int prokyon_load_snapshot( const int instance );
+
 extern "C" int prokyon_send_ref_forces( const int instance, const int nfrc, const double *pfrc );
+extern "C" int prokyon_send_ref_stress_tensor( const int instance, const int nstress, const double *pstress );
 extern "C" int prokyon_send_ref_energy( const int instance, const double ener );
+
 extern "C" int prokyon_train_on_snapshot( const int instance );
 
 extern "C" int prokyon_receive_can_predict( const int instance, int *nres );
 extern "C" int prokyon_predict( const int instance );
 
 extern "C" int prokyon_receive_predicted_forces( const int instance, const int nfrc, double *pfrc );
+extern "C" int prokyon_receive_predicted_stress_tensor( const int instance, const int nstress, double *pstress );
 extern "C" int prokyon_receive_predicted_energy( const int instance, double *penergy );
 
 

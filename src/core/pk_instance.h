@@ -31,6 +31,7 @@
 #include "../pk_config.h"
 
 #include "pk_tools.h"
+#include "pk_math.h"
 #include "../interface/pk_interface.h"
 #include "pk_linalg.h"
 
@@ -110,7 +111,7 @@ public:
 			m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ), m_bNoConsoleColor( false ), m_fStreamError( stderr ),
 			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_iDoRestart( 0 ),
 			m_iMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ), m_pCurrentSnapshot( NULL ),
-			m_iSnapshotCounter( 0 ), m_pDatabase( NULL ) {
+			m_iSnapshotCounter( 0 ), m_pDatabase( NULL ), m_bInsideProkyon( false ) {
 	}
 
 
@@ -170,6 +171,12 @@ public:
 
 
 	int SetHostSoftware( int id );
+
+
+	void HostToProkyon();
+
+
+	void ProkyonToHost();
 
 
 	int SetUseConsoleColor( bool usecolor ) {
@@ -250,19 +257,22 @@ public:
 	int NextSnapshot();
 
 
-	int SetCellVectors( CPKVector3 va, CPKVector3 vb, CPKVector3 vc );
+	int SetCellVectors( const CPKVector3 & va, const CPKVector3 & vb, const CPKVector3 & vc );
 
 
 	int SetCellOrtho( double x, double y, double z );
 
 
-	int SetPositions( std::vector<CPKVector3> pos );
+	int SetPositions( const std::vector<CPKVector3> & pos );
 
 
-	int SetFrozenAtoms( std::vector<int> idx_frozen );
+	int SetFrozenAtoms( const std::vector<int> & idx_frozen );
 
 
-	int SetReferenceForces( std::vector<CPKVector3> frc );
+	int SetReferenceForces( const std::vector<CPKVector3> & frc );
+
+
+	int SetReferenceStressTensor( const CPKMatrix3 & stress );
 
 
 	int SetReferenceEnergy( double e );
@@ -284,6 +294,9 @@ public:
 
 
 	int ReceivePredictedForces( std::vector<CPKVector3> & va );
+
+
+	int ReceivePredictedStressTensor( CPKMatrix3 & stress );
 
 
 	int ReceivePredictedEnergy( double & f );
@@ -409,6 +422,8 @@ private:
 	int m_iSnapshotCounter;
 
 	CPKDatabase *m_pDatabase;
+
+	bool m_bInsideProkyon;
 
 };
 
