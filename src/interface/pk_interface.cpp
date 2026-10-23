@@ -627,6 +627,102 @@ extern "C" int prokyon_set_host_is_cp2k( const int instance ) {
 
 
 
+extern "C" int prokyon_set_predict_energy( const int instance, const int i ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_predict_energy( %d, %d ) >>>\n", instance, i );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_predict_energy()", instance, pi );
+
+	pi->HostToProkyon();
+
+	const int ret = pi->SetPredictEnergy( i != 0 );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_predict_energy(): Error: Could not set energy prediction (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_predict_energy <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_predict_stress_tensor( const int instance, const int i ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_predict_stress_tensor( %d, %d ) >>>\n", instance, i );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_predict_stress_tensor()", instance, pi );
+
+	pi->HostToProkyon();
+
+	const int ret = pi->SetPredictStressTensor( i != 0 );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_predict_stress_tensor(): Error: Could not set stress tensor prediction (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_predict_stress_tensor <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_energy_offset( const int instance, const double e0 ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_energy_offset( %d, %f ) >>>\n", instance, e0 );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_energy_offset()", instance, pi );
+
+	pi->HostToProkyon();
+
+	const int ret = pi->SetEnergyOffset( e0 );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_energy_offset(): Error: Could not set energy offset (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_energy_offset <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
 extern "C" int prokyon_set_atom_count( const int instance, const int count ) {
 
 	#ifdef PK_DEBUG_INTERFACE

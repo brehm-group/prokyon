@@ -53,7 +53,7 @@ const char *GetSourceVersion_pk_model() {
 
 CPKModel::CPKModel( CPKInstance & inst, CPKSystem & sys ) : m_IN( inst ), m_SYS( sys ), m_pTempParameter( NULL ),
 		m_bParameterBlockOpen (false ), m_bModelInitialized( false ), m_pCurrentSnapshot( NULL ),
-		m_pDBModelSection( NULL ), m_bPredictEnergy( false ), m_bPredictStress( false ) {
+		m_pDBModelSection( NULL ), m_bPredictEnergy( true ), m_bPredictStress( false ) {
 }
 
 

@@ -220,6 +220,15 @@ public:
 	virtual int ReleaseModel() = 0;
 
 
+	virtual int SetPredictEnergy( bool b ) = 0;
+
+
+	virtual int SetPredictStressTensor( bool b ) = 0;
+
+
+	virtual int SetEnergyOffset( double e0 ) = 0;
+
+
 	virtual int ParseModelInputSection( CPKDatabaseSection *ps ) = 0;
 
 

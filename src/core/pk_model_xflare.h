@@ -115,6 +115,15 @@ public:
 	int ReleaseModel() override;
 
 
+	int SetPredictEnergy( bool b ) override;
+
+
+	int SetPredictStressTensor( bool b ) override;
+
+
+	int SetEnergyOffset( double e0 ) override;
+
+
 	int ParseModelInputSection( CPKDatabaseSection *ps ) override;
 
 
@@ -293,6 +302,9 @@ private:
 	int m_iCURBuffer;
 	int m_iAvgEnvPerType;
 	int m_iMinEnvPerType;
+
+	bool m_bReferenceEnergyOffsetSet;
+	double m_fReferenceEnergyOffset;
 
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;

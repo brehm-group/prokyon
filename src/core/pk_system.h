@@ -115,8 +115,9 @@ public:
 	std::vector<CPKVector3> m_vaPredictedForces;   // In KJ mol^-1 Angstrom^-1
 
 	double m_fReferenceEnergy;            // In KJ mol^-1
-	double m_fReferenceEnergy_Original;   // In KJ mol^-1
 	double m_fPredictedEnergy;            // In KJ mol^-1
+
+	//double m_fReferenceEnergy_Original;
 
 	CPKMatrix3 m_mReferenceStressTensor;
 	CPKMatrix3 m_mPredictedStressTensor;
@@ -149,7 +150,7 @@ class CPKSystem {
 public:
 
 	explicit CPKSystem( CPKInstance & inst ) : m_IN( inst ), m_iAtomCount( 0 ), m_iNSpecies( 0 ),
-			m_bPeriodicitySet( false ), m_fReferenceEnergyOffset( 0 ) {
+			m_bPeriodicitySet( false ) {
 		m_iPeriodic[ 0 ] = 0;
 		m_iPeriodic[ 1 ] = 0;
 		m_iPeriodic[ 2 ] = 0;
@@ -236,8 +237,6 @@ public:
 
 	int m_iPeriodic[ 3 ];
 	bool m_bPeriodicitySet;
-
-	double m_fReferenceEnergyOffset;
 };
 
 

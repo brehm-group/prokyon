@@ -71,12 +71,47 @@ public:
 	std::string m_sComment;
 	double m_fReferenceEnergy;                    // In KJ mol^-1
 	double m_fPredictedEnergy;                    // In KJ mol^-1
+	bool m_bHaveEnergy;
 };
 
 
 
 
 std::vector<CPK_PKTool_Snapshot*> g_oaSnapshots;
+
+
+
+
+bool ExtractEnergyFromComment( const char *s, double & ener ) {
+
+	const char *p, *q;
+	char buf[ 64 ];
+
+	p = strstr( s, "E = " );
+
+	if (p == NULL)
+		return false;
+
+	p += 4;
+
+	while ((*p == ' ') || (*p == '\t'))
+		p++;
+
+	q = p;
+
+	while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
+		q++;
+
+	memcpy( buf, p, q-p );
+	buf[ q-p ] = 0;
+
+	if (!IsValidFloat( buf ))
+		return false;
+
+	ener = atof( buf );
+
+	return true;
+}
 
 
 
@@ -179,8 +214,14 @@ bool ReadTrajectory(
 		psnap->m_vaPositions.assign( coord.begin(), coord.end() );
 		psnap->m_saLabels.assign( labels.begin(), labels.end() );
 		psnap->m_sComment = comment;
-		psnap->m_fReferenceEnergy = 0; // For now, need to extract from comment line later
 
+		if (ExtractEnergyFromComment( comment.c_str(), psnap->m_fReferenceEnergy )) {
+			psnap->m_bHaveEnergy = true;
+			psnap->m_fReferenceEnergy *= ENER_HARTREE2KJMOL;
+		} else {
+			psnap->m_bHaveEnergy = false;
+			psnap->m_fReferenceEnergy = 0;
+		}
 
 		ret = inst.ReadXYZ( ffrc, coord, &labels2, NULL, &additional_columns );
 
@@ -284,6 +325,7 @@ int main( int argc, char *argv[] ) {
 
 	double t0;
 	int ret, z, ti, stepidx;
+	bool predict_energy;
 
 
 
@@ -302,9 +344,6 @@ int main( int argc, char *argv[] ) {
 
 
 
-
-
-	//PK_TIMER_START_1( ALL );  --> Moved into InitializeInstance()
 
 	pkprintf( "\n" );
 	pkprintf( "\n" );
@@ -444,6 +483,9 @@ int main( int argc, char *argv[] ) {
 	else
 		m_IN.GetSystem()->SetPeriodicity( false );
 
+	// Predict energies if the input snapshots have them
+	predict_energy = psnap->m_bHaveEnergy;
+
 	// System setup completed
 
 
@@ -453,6 +495,8 @@ int main( int argc, char *argv[] ) {
 	m_IN.pkiprintf( "\nModel setup...\n\n" );
 
 	m_IN.SelectModel( "xFlare" );
+
+	m_IN.SetPredictEnergy( predict_energy );
 
 	if (m_IN.Model()->InitializeModel() != PK_SUCCESS) {
 		pkprintf_err( "\nCould not initialize model.\n\n" );
@@ -513,10 +557,10 @@ int main( int argc, char *argv[] ) {
 					PKABORT;
 				}
 
-				//if ((ret = m_IN.ReceivePredictedEnergy( psnap->m_fPredictedEnergy )) != PK_SUCCESS) {
-				//	m_IN.pkiprintf( "\nError in ReceivePredictedEnergy().\n\n" );
-				//	PKABORT;
-				//}
+				if ((ret = m_IN.ReceivePredictedEnergy( psnap->m_fPredictedEnergy )) != PK_SUCCESS) {
+					m_IN.pkiprintf( "\nError in ReceivePredictedEnergy().\n\n" );
+					PKABORT;
+				}
 
 			} else { // "DFT Step"
 
@@ -525,6 +569,13 @@ int main( int argc, char *argv[] ) {
 				if ((ret = m_IN.SetReferenceForces( psnap->m_vaReferenceForces )) != PK_SUCCESS) {
 					m_IN.pkiprintf( "\nError in SetReferenceForces().\n\n" );
 					PKABORT;
+				}
+
+				if (predict_energy) {
+					if ((ret = m_IN.SetReferenceEnergy( psnap->m_fReferenceEnergy )) != PK_SUCCESS) {
+						m_IN.pkiprintf( "\nError in SetReferenceEnergy().\n\n" );
+						PKABORT;
+					}
 				}
 
 				if ((ret = m_IN.TrainOnSnapshot()) != PK_SUCCESS) {
@@ -557,8 +608,13 @@ int main( int argc, char *argv[] ) {
 			FormatBytes( (double)m_IN.m_iLowMemMaxLocal*sizeof(double) ).c_str() );
 	#endif
 
+
 	// Stops the ALL timer and prints the timing report
 	m_IN.DestroyInstance();
+
+
+	// After DestroyInstance(), the logfile is already closed.
+	// All output below will go to the screen, but not to the logfile.
 
 	pkprintf( "\nProgram was running for %.3f seconds.\n\n", PKGetTime() - t0 );
 

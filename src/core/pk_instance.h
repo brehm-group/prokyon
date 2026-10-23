@@ -111,7 +111,8 @@ public:
 			m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ), m_bNoConsoleColor( false ), m_fStreamError( stderr ),
 			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_iDoRestart( 0 ),
 			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ),
-			m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ), m_bInsideProkyon( false ) {
+			m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ), m_bInsideProkyon( false ),
+			m_bGlobalLogInstance( false ) {
 	}
 
 
@@ -257,6 +258,15 @@ public:
 
 
 	int SetPeriodicity( bool px, bool py, bool pz );
+
+
+	int SetPredictEnergy( bool b );
+
+
+	int SetPredictStressTensor( bool b );
+
+
+	int SetEnergyOffset( double e0 );
 
 
 	int NextSnapshot();
@@ -431,6 +441,8 @@ private:
 
 	bool m_bInsideProkyon;
 
+	// Is this the instance via which the global print functions print?
+	bool m_bGlobalLogInstance;
 };
 
 

@@ -71,14 +71,9 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 	if (m_sLogFileName.length() == 0)
 		m_sLogFileName = "prokyon.log";
 
-	//m_fLogFile = fopen( m_sLogFileName.c_str(), "wb" );
 	m_fLogFile = OpenFileWrite( m_sLogFileName.c_str() );
 
-/*	if (m_fLogFile == NULL)
-		pkiprintf_err( PK_COL_PINK, "\nWarning: Could not open \"%s\" for writing; will not write log file.\n",
-			m_sLogFileName.c_str() );
-	else*/
-		pkiprintf( "\nWill write log file to \"%s\".\n", m_sLogFileName.c_str() );
+	pkiprintf( "\nWill write log file to \"%s\".\n", m_sLogFileName.c_str() );
 
 	m_fStreamOut = stdout;
 	m_fStreamError = stderr;
@@ -100,6 +95,7 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 		PK_TIMER_START_1( ALL );
 	#endif
 
+
 	#ifdef PK_MEMLOG
 		m_MemLog.Initialize();
 	#endif
@@ -107,6 +103,8 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 
 	if (first) {
+
+		m_bGlobalLogInstance = true;
 
 		if (exename != NULL) {
 
@@ -325,6 +323,22 @@ void CPKInstance::DestroyInstance() {
 		m_pDatabase = NULL;
 	}
 
+	/*** Below this line, the log file is already closed --> no log file output anymore ***/
+
+	if (m_bGlobalLogInstance) {
+
+		if (m_fLogFile != NULL) {
+			fclose( m_fLogFile );
+			m_fLogFile = NULL;
+		}
+
+		g_fStreamOut = stdout;
+		g_fStreamError = stderr;
+		g_pFuncOut = NULL;
+		g_pFuncError = NULL;
+		g_fPKLog = NULL;
+	}
+
 	m_bInitialized = false;
 }
 
@@ -490,6 +504,99 @@ int CPKInstance::SelectModel( const char *s ) {
 CPKDatabaseSection* CPKInstance::DBRoot() {
 
 	return m_pDatabase->GetRootSection();
+}
+
+
+
+
+int CPKInstance::SetPredictEnergy( bool b ) {
+
+	int ret;
+
+	if (m_pSystem == NULL) {
+		pkiprintf_err( "\nCPKInstance::SetPredictEnergy(): Error: Instance is not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pModel == NULL) {
+		pkiprintf_err( "\nCPKInstance::SetPredictEnergy(): Error: No model was selected yet.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (Model()->m_bModelInitialized) {
+		pkiprintf_err( "\nCPKInstance::SetPredictEnergy(): Error: Model was already initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if ((ret = Model()->SetPredictEnergy( b )) != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::SetPredictEnergy(): Error: Could not set energy prediction in model (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetPredictStressTensor( bool b ) {
+
+	int ret;
+
+	if (m_pSystem == NULL) {
+		pkiprintf_err( "\nCPKInstance::SetPredictStressTensor(): Error: Instance is not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pModel == NULL) {
+		pkiprintf_err( "\nCPKInstance::SetPredictStressTensor(): Error: No model was selected yet.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (Model()->m_bModelInitialized) {
+		pkiprintf_err( "\nCPKInstance::SetPredictStressTensor(): Error: Model was already initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if ((ret = Model()->SetPredictStressTensor( b )) != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::SetPredictStressTensor(): Error: Could not set stress tensor prediction in model (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetEnergyOffset( double e0 ) {
+
+	int ret;
+
+	if (m_pSystem == NULL) {
+		pkiprintf_err( "\nCPKInstance::SetEnergyOffset(): Error: Instance is not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pModel == NULL) {
+		pkiprintf_err( "\nCPKInstance::SetEnergyOffset(): Error: No model was selected yet.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (Model()->m_bModelInitialized) {
+		pkiprintf_err( "\nCPKInstance::SetEnergyOffset(): Error: Model was already initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if ((ret = Model()->SetEnergyOffset( e0 )) != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::SetEnergyOffset(): Error: Could not set energy offset in model (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	return PK_SUCCESS;
 }
 
 

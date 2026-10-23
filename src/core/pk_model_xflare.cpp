@@ -165,7 +165,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_i_n_high_err( 0 ), m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( false ),
 		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iCURBuffer( 400 ), m_iAvgEnvPerType( 0 ), m_iMinEnvPerType( 500 ),
-		m_pImpl( NULL ) {
+		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0 ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -216,6 +216,49 @@ CPKModel_XFlare::~CPKModel_XFlare() {
 		delete m_pImpl;
 		m_pImpl = NULL;
 	}
+}
+
+
+
+
+int CPKModel_XFlare::SetPredictEnergy( bool b ) {
+	
+	m_bPredictEnergy = b;
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::SetPredictStressTensor( bool b ) {
+	
+	#ifdef PK_XFLARE_STRESS
+
+		m_bPredictStress = b;
+
+	#else
+
+		if (b) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetPredictStressTensor(): Error: Cannot predict stress tensor, PK_XFLARE_STRESS is not defined.\n\n" );
+			return PK_ERR_NOT_SUPPORTED;
+		} else
+			m_bPredictStress = false;
+
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::SetEnergyOffset( double e0 ) {
+
+	m_fReferenceEnergyOffset = e0;
+	m_bReferenceEnergyOffsetSet = true;
+
+	return PK_SUCCESS;
 }
 
 
@@ -284,10 +327,6 @@ int CPKModel_XFlare::InitializeModel() {
 
 	m_sModelName = "XFlare";
 
-
-	// For now
-	m_bPredictEnergy = false;
-	m_bPredictStress = false;
 
 
 
@@ -363,8 +402,17 @@ int CPKModel_XFlare::InitializeModel() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 
-	CPKDatabaseSection *sec_kernel;
+	if (!m_bReferenceEnergyOffsetSet) {
+		if (m_pDBModelSection->KeyExists( "energy_offset" )) {
+			if (!m_pDBModelSection->GetReal( m_fReferenceEnergyOffset, "energy_offset", "CPKModel_XFlare::InitializeModel()" ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+			m_bReferenceEnergyOffsetSet = true;
+		}
+	}
 
+
+
+	CPKDatabaseSection *sec_kernel;
 
 	sec_kernel = NULL;
 
@@ -721,6 +769,9 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel->m_min_env_per_type = m_iMinEnvPerType;
 	m_pImpl->m_pSGPModel->m_counts_per_type = GetSystem()->m_iaTypeCount;
 
+	// Flare is not agnostic to units! Depending on the energy scaling factor,
+	// the predictions become better or worse. This value worked well in some tests.
+	// We definitely need to further investigate this...
 	m_pImpl->m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
 
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
@@ -1058,8 +1109,12 @@ int CPKModel_XFlare::Predict() {
 
 	if (mean) {
 
-		if (m_bPredictEnergy)
-			pfs->m_fPredictedEnergy = str->m_mean_efs( 0 ) / m_fUnitFactor;
+		if (m_bPredictEnergy) {
+			if (m_bReferenceEnergyOffsetSet)
+				pfs->m_fPredictedEnergy = (str->m_mean_efs( 0 ) / m_fUnitFactor) + m_fReferenceEnergyOffset;
+			else
+				pfs->m_fPredictedEnergy = str->m_mean_efs( 0 ) / m_fUnitFactor;
+		}
 
 		if (m_bPredictStress) {
 			// ...
@@ -1206,7 +1261,10 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 
 	if (m_bPredictEnergy && pfs->m_bRefEnergySet) {
 		str->m_energy.Resize( 1 );
-		str->m_energy( 0 ) = pfs->m_fReferenceEnergy * m_fUnitFactor;
+		if (m_bReferenceEnergyOffsetSet)
+			str->m_energy( 0 ) = (pfs->m_fReferenceEnergy - m_fReferenceEnergyOffset) * m_fUnitFactor;
+		else
+			str->m_energy( 0 ) = pfs->m_fReferenceEnergy * m_fUnitFactor;
 	} else
 		str->m_energy.Clear();
 
@@ -1646,7 +1704,7 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 	if (snap->m_iID != -1)
 		fprintf( a, " frame_index=%d", snap->m_iID+1 );
 	if (snap->m_bRefEnergySet)
-		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy_Original );
+		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy );
 	fprintf( a, "\n" );
 
 	for (z=0;z<GetSystem()->GetAtomCount();z++)
@@ -1729,7 +1787,7 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, co
 	if (snap->m_iID != -1)
 		fprintf( a, " frame_index=%d", snap->m_iID+1 );
 	if (snap->m_bRefEnergySet)
-		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy_Original );
+		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy );
 	fprintf( a, "\n" );
 
 	for (z=0;z<GetSystem()->GetAtomCount();z++)
@@ -2488,14 +2546,14 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
 				q++;
 			*q = 0;
+
 			if (IsValidFloat( p )) {
-				snap->m_fReferenceEnergy_Original = atof( p );
-				if (GetSystem()->m_fReferenceEnergyOffset == 0) {
-					GetSystem()->m_fReferenceEnergyOffset = snap->m_fReferenceEnergy_Original * ENER_HARTREE2KJMOL + 70.0*GetSystem()->GetAtomCount();
-					m_IN.pkiprintf( "    Set reference energy offset to %f\n", GetSystem()->m_fReferenceEnergyOffset );
-					snap->m_fReferenceEnergy = -70.0*GetSystem()->GetAtomCount();
-				} else
-					snap->m_fReferenceEnergy = (snap->m_fReferenceEnergy_Original * ENER_HARTREE2KJMOL) - GetSystem()->m_fReferenceEnergyOffset;
+				snap->m_fReferenceEnergy = atof( p ) * ENER_HARTREE2KJMOL;
+				if (!m_bReferenceEnergyOffsetSet) {
+					m_fReferenceEnergyOffset = snap->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount();
+					m_bReferenceEnergyOffsetSet = true;
+					m_IN.pkiprintf( "    Set reference energy offset to %f\n", m_fReferenceEnergyOffset );
+				}
 				snap->m_bRefEnergySet = true;
 			} else
 				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
@@ -2594,7 +2652,10 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 		// Mirror the AddTrainingStructure: only attach an energy label when energy training is enabled for this run
 		if (m_bPredictEnergy && snap->m_bRefEnergySet) {
 			str->m_energy.Resize( 1 );
-			str->m_energy( 0 ) = snap->m_fReferenceEnergy * m_fUnitFactor;
+			if (m_bReferenceEnergyOffsetSet)
+				str->m_energy( 0 ) = (snap->m_fReferenceEnergy - m_fReferenceEnergyOffset) * m_fUnitFactor;
+			else
+				str->m_energy( 0 ) = snap->m_fReferenceEnergy * m_fUnitFactor;
 		} else
 			str->m_energy.Clear();
 

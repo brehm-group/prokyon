@@ -171,6 +171,10 @@ extern "C" int prokyon_set_atom_count( const int instance, const int count );
 extern "C" int prokyon_set_atom_labels( const int instance, const int nlabels, const char **pplabels );
 extern "C" int prokyon_set_periodicity( const int instance, const int px, const int py, const int pz );
 
+extern "C" int prokyon_set_predict_energy( const int instance, const int i );
+extern "C" int prokyon_set_predict_stress_tensor( const int instance, const int i );
+extern "C" int prokyon_set_energy_offset( const int instance, const double e0 );
+
 extern "C" int prokyon_next_snapshot( const int instance );
 extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, const double *pval );
 extern "C" int prokyon_set_cell_ortho( const int instance, const double px, const double py, const double pz );
