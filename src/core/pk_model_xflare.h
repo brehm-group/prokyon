@@ -233,12 +233,12 @@ private:
 	int UpdateModel();
 
 
-	int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int nenvs=0,
-		const std::vector<double> & threshold=std::vector<double>(), const int n_high_err=0, const double err_threshold=20.0 );
+	int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::vector<int> & nenvs=std::vector<int>(),
+		const std::vector<double> & threshold=std::vector<double>(), const int high_err_nenvs=0, const double thresh_err=20.0 );
 
 
-	int AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const int nenvs,
-		const std::vector<double> & threshold, const int n_high_err, const double err_threshold );
+	int AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const std::vector<int> & nenvs,
+		const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err );
 
 
 	int UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str );
@@ -287,11 +287,12 @@ private:
 	double m_fThresh_Predict;
 	double m_fThresh_Env;
 
-	int m_i_n_high_err;
-	double m_f_err_thresh;
+	int m_iHighErrorEnvs;
+	double m_fThresh_Error;
 
 	std::vector<double> m_faThresh_Predict;
 	std::vector<double> m_faThresh_Env;
+	std::vector<int> m_iaMaxNEnvs;
 
 	double m_fNoiseEnergy; 
 	double m_fNoiseForce;

@@ -167,6 +167,8 @@ public:
 
 	int GetLineNumber() const;
 
+	int GetSource() const;
+
 	bool IsKeyUnique() const;
 
 	void Touch();
@@ -288,6 +290,8 @@ public:
 
 	bool GetReal( double & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
+	bool GetRealList( std::vector<double> & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
 
 
 	bool GetString_Silent( std::string & dest, const char *key, const char *fname=NULL, int *pline=NULL );
@@ -301,6 +305,8 @@ public:
 	bool GetBoolean_Silent( bool & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
 	bool GetReal_Silent( double & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
+	bool GetRealList_Silent( std::vector<double> & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
 
 

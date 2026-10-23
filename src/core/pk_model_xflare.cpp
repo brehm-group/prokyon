@@ -162,10 +162,10 @@ public:
 CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ), m_fUnitFactor( 0.01 ),
 		m_fMaxCutoff( 0.0 ), m_fDefaultKernelSigma( 2.0 ), m_iDefaultKernelPower( 2 ), m_fDefaultCutoff( 3.7 ),
 		m_iDefault_NBas_Rad( 12 ), m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.005 ), m_fThresh_Env( 0.001 ),
-		m_i_n_high_err( 0 ), m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
-		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( false ),
-		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iCURBuffer( 400 ), m_iAvgEnvPerType( 0 ), m_iMinEnvPerType( 500 ),
-		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0 ), m_pImpl( NULL ) {
+		m_iHighErrorEnvs( 0 ), m_fThresh_Error( 20.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
+		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ),
+		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iCURBuffer( 400 ), m_iAvgEnvPerType( 2000 ), m_iMinEnvPerType( 500 ),
+		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -275,11 +275,20 @@ bool CPKModel_XFlare::IsEnergyOffsetSet() {
 int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	CPKDatabaseSection *sec_kernel, *sec_desc;
+	std::string ts;
 
 
-	m_pDBModelSection->CreateMissingEntry_Flag( "solver_method", "QR", PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "QR",          PK_DATABASE_SOURCE_DEFAULT );
 
-	m_pDBModelSection->CreateMissingEntry_Boolean( "CUR", false, PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Flag(    "sparse_method",  "CUR",         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_matrix", "Kuu",         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_method", "sequential",  PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "buffer_size",    400,           PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "avg_nenvs",      2000,          PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "min_nenvs",      500,           PK_DATABASE_SOURCE_DEFAULT );
+
+	m_pDBModelSection->CreateMissingEntry_Integer( "high_err_nenvs", 0,             PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "thresh_err",     20.0,          PK_DATABASE_SOURCE_DEFAULT );
 
 
 	// No kernels set yet --> Add default kernel
@@ -288,20 +297,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateEntry_Flag( "type",        "NDP",  PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateEntry_Real( "power",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateEntry_Real( "sigma",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
-
-		// These two have moved downwards, because we also need to insert them into existing kernels if missing...
-		//sec_kernel->CreateEntry_Real( "thresh_env",  0.001,  PK_DATABASE_SOURCE_DEFAULT );
-		//sec_kernel->CreateEntry_Real( "thresh_ref",  0.005,  PK_DATABASE_SOURCE_DEFAULT );
-
-		sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
-
-		sec_desc->CreateEntry_Flag(    "type",       "B2",   PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateEntry_Real(    "cutoff",     3.7,    PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateEntry_Integer( "nbas_rad",   12,     PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateEntry_Integer( "lmax",       3,      PK_DATABASE_SOURCE_DEFAULT );
+		// All kernel and descriptor entries are inserted below, in the same way as for kernels from the input
+		sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
 	}
 
 
@@ -311,9 +308,44 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
 
+		sec_kernel->CreateMissingEntry_Flag(    "type",      "NDP", PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "power",     2.0,   PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "sigma",     2.0,   PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Integer( "max_nenvs", 0,     PK_DATABASE_SOURCE_DEFAULT );
+
 		sec_kernel->CreateMissingEntry_Real( "thresh_env", 0.001, PK_DATABASE_SOURCE_DEFAULT );
 
 		sec_kernel->CreateMissingEntry_Real( "thresh_ref", 0.005, PK_DATABASE_SOURCE_DEFAULT );
+
+		// A missing descriptor is reported in InitializeModel()
+		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL)
+			continue;
+
+		sec_desc->CreateMissingEntry_Flag( "type", "B2", PK_DATABASE_SOURCE_DEFAULT );
+
+		// The defaults depend on the descriptor type; an invalid type is reported in InitializeModel()
+		if (!sec_desc->GetFlag_Silent( ts, "type" ))
+			continue;
+
+		if (Match( ts, "B1" )) {
+
+			sec_desc->CreateMissingEntry_Real(    "cutoff",   7.0, PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 28,  PK_DATABASE_SOURCE_DEFAULT );
+
+		} else if (Match( ts, "B3" )) {
+
+			sec_desc->CreateMissingEntry_Real(    "cutoff",   2.8, PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 8,   PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "lmax",     3,   PK_DATABASE_SOURCE_DEFAULT );
+
+		} else {
+
+			sec_desc->CreateMissingEntry_Real(    "cutoff",   3.7, PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 12,  PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "lmax",     3,   PK_DATABASE_SOURCE_DEFAULT );
+		}
+
+		sec_desc->CreateMissingEntry_Flag( "cutoff_mode", "uniform", PK_DATABASE_SOURCE_DEFAULT );
 	}
 
 
@@ -406,14 +438,149 @@ int CPKModel_XFlare::InitializeModel() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
-	if (!m_pDBModelSection->GetBoolean( m_bCUR, "CUR", "CPKModel_XFlare::InitializeModel()" ))
+
+	if (!m_pDBModelSection->GetFlag( ts, "sparse_method", "CPKModel_XFlare::InitializeModel()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
+	if (Match( ts, "None" )) {
 
-	if (!m_bReferenceEnergyOffsetSet) {
-		if (m_pDBModelSection->KeyExists( "energy_offset" )) {
-			if (!m_pDBModelSection->GetReal( m_fReferenceEnergyOffset, "energy_offset", "CPKModel_XFlare::InitializeModel()" ))
-				return PK_ERR_INVALID_FILE_FORMAT;
+		m_bCUR = false;
+
+	} else if (Match( ts, "CUR" )) {
+
+		m_bCUR = true;
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown sparse method \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	if (!m_pDBModelSection->GetFlag( ts, "scoring_matrix", "CPKModel_XFlare::InitializeModel()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (Match( ts, "Kuu" )) {
+
+		m_iCURMethod = XFLARE_CUR_KUU;
+
+	} else if (Match( ts, "KnK" )) {
+
+		m_iCURMethod = XFLARE_CUR_KNK;
+
+	} else if (Match( ts, "Kuu_KnK" )) {
+
+		m_iCURMethod = XFLARE_CUR_KUU_KNK;
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown scoring matrix \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	if (!m_pDBModelSection->GetFlag( ts, "scoring_method", "CPKModel_XFlare::InitializeModel()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (Match( ts, "sequential" )) {
+
+		m_bCURSeqScores = true;
+
+	} else if (Match( ts, "onetime" )) {
+
+		m_bCURSeqScores = false;
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown scoring method \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	if (!m_pDBModelSection->GetInteger( m_iCURBuffer, "buffer_size", "CPKModel_XFlare::InitializeModel()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (m_iCURBuffer < 1) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"buffer_size\" must be at least 1, but %d was given in input line %d.\n\n",
+			m_iCURBuffer, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	if (!m_pDBModelSection->GetInteger( m_iAvgEnvPerType, "avg_nenvs", "CPKModel_XFlare::InitializeModel()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (m_iAvgEnvPerType < 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"avg_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
+			m_iAvgEnvPerType, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	if (!m_pDBModelSection->GetInteger( m_iMinEnvPerType, "min_nenvs", "CPKModel_XFlare::InitializeModel()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (m_iMinEnvPerType < 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"min_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
+			m_iMinEnvPerType, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	if ((m_iAvgEnvPerType > 0) && (m_iMinEnvPerType > m_iAvgEnvPerType)) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"min_nenvs\" (%d) must not exceed \"avg_nenvs\" (%d).\n\n",
+			m_iMinEnvPerType, m_iAvgEnvPerType );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	// The CUR settings were read above (so they count as known), but without CUR they have no effect
+	if (!m_bCUR) {
+		const char *cur_keys[ 5 ] = { "scoring_matrix", "scoring_method", "buffer_size", "avg_nenvs", "min_nenvs" };
+		for (z=0;z<5;z++)
+			if (m_pDBModelSection->GetNextEntryByKey( cur_keys[ z ] )->GetSource() != PK_DATABASE_SOURCE_DEFAULT) {
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::InitializeModel(): Warning: CUR settings are ignored because sparse_method = None.\n\n" );
+				break;
+			}
+	}
+
+
+	if (!m_pDBModelSection->GetInteger( m_iHighErrorEnvs, "high_err_nenvs", "CPKModel_XFlare::InitializeModel()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (m_iHighErrorEnvs < 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"high_err_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
+			m_iHighErrorEnvs, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	if (!m_pDBModelSection->GetReal( m_fThresh_Error, "thresh_err", "CPKModel_XFlare::InitializeModel()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (m_fThresh_Error <= 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"thresh_err\" must be positive, but %f was given in input line %d.\n\n",
+			m_fThresh_Error, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	// Always read (so the entry counts as known), but a value set by the host takes precedence
+	if (m_pDBModelSection->KeyExists( "energy_offset" )) {
+
+		double e0;
+
+		if (!m_pDBModelSection->GetReal( e0, "energy_offset", "CPKModel_XFlare::InitializeModel()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (m_bReferenceEnergyOffsetSet)
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::InitializeModel(): Warning: Energy offset %f kJ mol^-1 from input line %d is ignored, the host has set %f kJ mol^-1.\n\n",
+				e0, li, m_fReferenceEnergyOffset );
+		else {
+			m_fReferenceEnergyOffset = e0;
 			m_bReferenceEnergyOffsetSet = true;
 		}
 	}
@@ -436,11 +603,23 @@ int CPKModel_XFlare::InitializeModel() {
 
 			double sigma, power;
 
-			if (!sec_kernel->GetReal( power, "power", "CPKModel_XFlare::InitializeModel()" ))
+			if (!sec_kernel->GetReal( power, "power", "CPKModel_XFlare::InitializeModel()", &li ))
 				return PK_ERR_INVALID_FILE_FORMAT;
 
-			if (!sec_kernel->GetReal( sigma, "sigma", "CPKModel_XFlare::InitializeModel()" ))
+			if (power <= 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"power\" must be positive, but %f was given in input line %d.\n\n",
+					power, li );
 				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			if (!sec_kernel->GetReal( sigma, "sigma", "CPKModel_XFlare::InitializeModel()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+
+			if (sigma <= 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"sigma\" must be positive, but %f was given in input line %d.\n\n",
+					sigma, li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
 
 			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma, power ) );
 
@@ -454,18 +633,44 @@ int CPKModel_XFlare::InitializeModel() {
 
 		double thresh_env;
 
-		if (!sec_kernel->GetReal( thresh_env, "thresh_env", "CPKModel_XFlare::InitializeModel()" ))
+		if (!sec_kernel->GetReal( thresh_env, "thresh_env", "CPKModel_XFlare::InitializeModel()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (thresh_env < 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"thresh_env\" must not be negative, but %f was given in input line %d.\n\n",
+				thresh_env, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 
 		m_faThresh_Env.push_back( thresh_env );
 
 
 		double thresh_ref;
 
-		if (!sec_kernel->GetReal( thresh_ref, "thresh_ref", "CPKModel_XFlare::InitializeModel()" ))
+		if (!sec_kernel->GetReal( thresh_ref, "thresh_ref", "CPKModel_XFlare::InitializeModel()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
+		if (thresh_ref <= 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"thresh_ref\" must be positive, but %f was given in input line %d.\n\n",
+				thresh_ref, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
 		m_faThresh_Predict.push_back( thresh_ref );
+
+
+		int max_nenvs;
+
+		if (!sec_kernel->GetInteger( max_nenvs, "max_nenvs", "CPKModel_XFlare::InitializeModel()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (max_nenvs < 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"max_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
+				max_nenvs, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		m_iaMaxNEnvs.push_back( max_nenvs );
 
 		if (thresh_env > thresh_ref)
 			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::InitializeModel(): Warning: thresh_env = %f > thresh_ref = %f for kernel " PK_PF_ST ". This is most likely not a good idea.\n\n",
@@ -485,37 +690,131 @@ int CPKModel_XFlare::InitializeModel() {
 		if (!sec_desc->GetFlag( ts, "type", "CPKModel_XFlare::InitializeModel()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
-		if (Match( ts, "B1" )) {
+		int desc_type;
 
-			int nbas_rad;
-			double cutoff;
-
-			if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()" ))
-				return PK_ERR_INVALID_FILE_FORMAT;
-			if (!sec_desc->GetReal(    cutoff,   "cutoff",   "CPKModel_XFlare::InitializeModel()" ))
-				return PK_ERR_INVALID_FILE_FORMAT;
-
-			AddDescriptor_B1( cutoff, nbas_rad );
-
-		} else if (Match( ts, "B2" )) {
-
-			int nbas_rad, lmax;
-			double cutoff;
-
-			if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()" ))
-				return PK_ERR_INVALID_FILE_FORMAT;
-			if (!sec_desc->GetInteger( lmax,     "lmax",     "CPKModel_XFlare::InitializeModel()" ))
-				return PK_ERR_INVALID_FILE_FORMAT;
-			if (!sec_desc->GetReal(    cutoff,   "cutoff",   "CPKModel_XFlare::InitializeModel()" ))
-				return PK_ERR_INVALID_FILE_FORMAT;
-
-			AddDescriptor_B2( cutoff, nbas_rad, lmax );
-
-		} else {
-
+		if (Match( ts, "B1" ))
+			desc_type = XFLARE_DESCRIPTOR_B1;
+		else if (Match( ts, "B2" ))
+			desc_type = XFLARE_DESCRIPTOR_B2;
+		else if (Match( ts, "B2_Simple" ))
+			desc_type = XFLARE_DESCRIPTOR_B2_SIMPLE;
+		else if (Match( ts, "B2_Norm" ))
+			desc_type = XFLARE_DESCRIPTOR_B2_NORM;
+		else if (Match( ts, "B3" ))
+			desc_type = XFLARE_DESCRIPTOR_B3;
+		else {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown descriptor type \"%s\" in input line %d.\n\n",
 				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+
+		int nbas_rad, lmax;
+
+		if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (nbas_rad < 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"nbas_rad\" must be at least 1, but %d was given in input line %d.\n\n",
+				nbas_rad, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		// B1 has no angular part (an "lmax" entry stays untouched and is reported as unknown)
+		lmax = 0;
+
+		if (desc_type != XFLARE_DESCRIPTOR_B1) {
+
+			if (!sec_desc->GetInteger( lmax, "lmax", "CPKModel_XFlare::InitializeModel()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+
+			if (lmax < 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"lmax\" must be at least 0, but %d was given in input line %d.\n\n",
+					lmax, li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+		}
+
+
+		std::vector<double> cutoff;
+		int cutoff_li;
+
+		if (!sec_desc->GetRealList( cutoff, "cutoff", "CPKModel_XFlare::InitializeModel()", &cutoff_li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		for (z=0;z<(int)cutoff.size();z++) {
+			if (cutoff[ z ] <= 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: All cutoff values must be positive, but %f was given in input line %d.\n\n",
+					cutoff[ z ], cutoff_li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+		}
+
+
+		int cutoff_mode;
+
+		if (!sec_desc->GetFlag( ts, "cutoff_mode", "CPKModel_XFlare::InitializeModel()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (Match( ts, "uniform" ))
+			cutoff_mode = XFLARE_CUTOFF_MODE_UNIFORM;
+		else if (Match( ts, "central" ))
+			cutoff_mode = XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE;
+		else if (Match( ts, "neighbor" ))
+			cutoff_mode = XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE;
+		else if (Match( ts, "pairs" ))
+			cutoff_mode = XFLARE_CUTOFF_MODE_PER_PAIR;
+		else {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown cutoff mode \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+
+		if (cutoff_mode == XFLARE_CUTOFF_MODE_UNIFORM) {
+
+			if (cutoff.size() != 1) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Cutoff mode \"uniform\" needs exactly 1 value, but %d were given in input line %d.\n\n",
+					(int)cutoff.size(), cutoff_li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			switch( desc_type ) {
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad );       break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad, lmax ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad, lmax ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad, lmax ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad, lmax ); break;
+			}
+
+		} else {
+
+			// The number of values needed depends on the species, so they must be known here
+			if (GetSystem()->m_iNSpecies < 1) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Cutoff mode \"%s\" needs the atom species, which are not yet known.\n\n",
+					ts.c_str() );
+				return PK_ERR_INVALID_CALL;
+			}
+
+			CPKLAMatrixD desc_cutoffs( m_IN );
+			std::string err;
+
+			if (BuildCutoffMatrix( cutoff_mode, cutoff, desc_cutoffs, err ) != PK_SUCCESS) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: %s (input line %d)\n\n",
+					err.c_str(), cutoff_li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			m_IN.pkiprintf( "Cutoff matrix of kernel " PK_PF_ST " (cutoff mode \"%s\"):\n", m_pImpl->m_oaKernels.size(), ts.c_str() );
+			PrintCutoffMatrix( desc_cutoffs );
+
+			switch( desc_type ) {
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, nbas_rad );       break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, nbas_rad, lmax ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, nbas_rad, lmax ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, nbas_rad, lmax ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, nbas_rad, lmax ); break;
+			}
 		}
 
 	}
@@ -834,6 +1133,7 @@ int CPKModel_XFlare::ReleaseModel() {
 
 	m_faThresh_Env.clear();
 	m_faThresh_Predict.clear();
+	m_iaMaxNEnvs.clear();
 
 	if (m_pImpl->m_pSGPModel != NULL) {
 		delete m_pImpl->m_pSGPModel;
@@ -1077,7 +1377,7 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	#endif
 
 
-	// First 2 steps are always DFT steps...
+	// First 2 steps are always reference steps...
 	if (m_oaTrainingStructures.size() < 2)
 		canpredict = false;
 
@@ -1243,10 +1543,11 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		return PK_ERR_INVALID_CALL;
 	}
 
+	// The first structure contributes all its environments
 	if (m_oaTrainingStructures.size() != 0)
-		ret = AddTrainingStructure( pfs, 0, m_faThresh_Env, m_i_n_high_err, m_f_err_thresh );
+		ret = AddTrainingStructure( pfs, m_iaMaxNEnvs, m_faThresh_Env, m_iHighErrorEnvs, m_fThresh_Error );
 	else
-		ret = AddTrainingStructure( pfs, 0, { 0.0 } );
+		ret = AddTrainingStructure( pfs, std::vector<int>( m_iaMaxNEnvs.size(), 0 ), { 0.0 } );
 
 	if (ret != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Could not add training structure (%s).\n\n",
@@ -1268,7 +1569,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 
 
-int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int nenvs, const std::vector<double> & threshold, const int n_high_err, const double err_threshold ) {
+int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::vector<int> & nenvs, const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err ) {
 
 	int ret, z;
 
@@ -1310,7 +1611,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 	m_pImpl->m_pSGPModel->add_training_structure( *str );
 
 
-	ret = AddEnvironments( pfs, str, nenvs, threshold, n_high_err, err_threshold );
+	ret = AddEnvironments( pfs, str, nenvs, threshold, high_err_nenvs, thresh_err );
 
 	if (ret != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not add environments (%s).\n\n",
@@ -1365,9 +1666,28 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const int ne
 
 
 
-int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void *str, const int nenvs, const std::vector<double> & threshold, const int n_high_err, const double err_threshold ) {
+int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void *str, const std::vector<int> & nenvs, const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err ) {
 
 	PK_TIMER_START_1( XFLARE_ML_AddEnvironments );
+
+	// Maximum number of uncertain envs per kernel (0 = all); an empty vector means 0 for every kernel
+	std::vector<int> n_added( m_pImpl->m_pSGPModel->m_n_kernels, 0 );
+
+	if (nenvs.size() != 0) {
+		if ((int)nenvs.size() != m_pImpl->m_pSGPModel->m_n_kernels) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddEnvironments(): Error: Expected one \"max_nenvs\" value per kernel, but got " PK_PF_ST " values for %d kernels.\n\n",
+				nenvs.size(), m_pImpl->m_pSGPModel->m_n_kernels );
+			PK_TIMER_STOP_1( XFLARE_ML_AddEnvironments );
+			return PK_ERR_INTERNAL;
+		}
+		n_added = nenvs;
+	}
+
+	bool any_nenvs = false;
+
+	for (std::size_t i = 0; i < n_added.size(); i++)
+		if (n_added[ i ] != 0)
+			any_nenvs = true;
 
 	// Build the per-kernel uncertainty thresholds. A single value is replicated across
 	// all kernels, otherwise a per-kernel vector populated from descriptor-specific inputs
@@ -1386,18 +1706,16 @@ int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void
 			max_threshold = thresholds[ i ];
 
 	// Add uncertain envs
-	if ((nenvs != 0) || (max_threshold >= 1.0e-12)) {
-
-		std::vector<int> n_added( m_pImpl->m_pSGPModel->m_n_kernels, nenvs );
+	if (any_nenvs || (max_threshold >= 1.0e-12)) {
 
 		// Also add N highest-error envs
-		if (n_high_err > 0) {
+		if (high_err_nenvs > 0) {
 
 			std::vector<int> atoms;
-			pfs->GetHighErrorAtomIndices( atoms, err_threshold );
+			pfs->GetHighErrorAtomIndices( atoms, thresh_err );
 
-			if ((int)atoms.size() > n_high_err)
-				atoms.resize( n_high_err );
+			if ((int)atoms.size() > high_err_nenvs)
+				atoms.resize( high_err_nenvs );
 
 			// The same atoms for every kernel
 			const std::vector<std::vector<int> > high_err_atoms( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
@@ -1409,11 +1727,11 @@ int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void
 
 	} else {
 
-		// Add only high-error envs using err_threshold (triggered by a `thresh_env` < 1.0e-12)
-		if (n_high_err > 0) {
+		// Add only high-error envs using thresh_err (triggered by a `thresh_env` < 1.0e-12)
+		if (high_err_nenvs > 0) {
 
 			std::vector<int> atoms;
-			pfs->GetHighErrorAtomIndices( atoms, err_threshold );
+			pfs->GetHighErrorAtomIndices( atoms, thresh_err );
 
 			// The same atoms for every kernel
 			const std::vector<std::vector<int> > high_err_atoms( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
@@ -2362,15 +2680,15 @@ int CPKModel_XFlare::BuildCutoffMatrix(
 			break;
 		case XFLARE_CUTOFF_MODE_PER_PAIR:
 			n_needed = n_types * ( n_types + 1 ) / 2;
-			mode_name = "per-pair";
+			mode_name = "pairs";
 			break;
 		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
 			n_needed = n_types;
-			mode_name = "per-central-type";
+			mode_name = "central";
 			break;
 		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
 			n_needed = n_types;
-			mode_name = "per-neighbor-type";
+			mode_name = "neighbor";
 			break;
 		default:
 			snprintf( buf, sizeof(buf), "Unknown cutoff mode %d.", mode );

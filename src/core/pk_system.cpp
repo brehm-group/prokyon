@@ -276,7 +276,7 @@ int CPKSnapshot::CalcForceDeviation( double & mae, double & rmse, double & max )
 		tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaReferenceForces[ z/3 ][ z%3 ];
 		//if (z < 9)
 		//	m_IN.pkiprintf( "@ %d: %12.5f - %12.5f = %12.5f\n",
-		//		z+1, m_vaMLForces[ z/3 ][ z%3 ], m_vaDFTForces[ z/3 ][ z%3 ], tf );
+		//		z+1, m_vaPredictedForces[ z/3 ][ z%3 ], m_vaReferenceForces[ z/3 ][ z%3 ], tf );
 		mae += fabs( tf );
 		rmse += tf * tf;
 		if (fabs( tf ) > max)
