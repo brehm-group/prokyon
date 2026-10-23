@@ -264,6 +264,14 @@ int CPKModel_XFlare::SetEnergyOffset( double e0 ) {
 
 
 
+bool CPKModel_XFlare::IsEnergyOffsetSet() {
+
+	return m_bReferenceEnergyOffsetSet;
+}
+
+
+
+
 int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	CPKDatabaseSection *sec_kernel, *sec_desc;
@@ -962,6 +970,20 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 	m_pCurrentSnapshot = s;
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
+
+
+	// When the energy offset was never set, set it according to the first loaded frame.
+	// This is important, as an offset value of zero will lead to huge energy numbers and numeric precision loss.
+
+	if (m_bPredictEnergy && !m_bReferenceEnergyOffsetSet && pfs->m_bRefEnergySet) {
+
+		// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
+		SetEnergyOffset( pfs->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount() );
+
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::LoadSnapshot(): Warning: Energy offset not set yet, using a value of %f kJ mol^-1.\n\n",
+			m_fReferenceEnergyOffset );
+	}
+
 
 	CXF_Structure *str;
 
@@ -2550,6 +2572,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 			if (IsValidFloat( p )) {
 				snap->m_fReferenceEnergy = atof( p ) * ENER_HARTREE2KJMOL;
 				if (!m_bReferenceEnergyOffsetSet) {
+					// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
 					m_fReferenceEnergyOffset = snap->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount();
 					m_bReferenceEnergyOffsetSet = true;
 					m_IN.pkiprintf( "    Set reference energy offset to %f\n", m_fReferenceEnergyOffset );

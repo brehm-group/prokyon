@@ -124,6 +124,9 @@ public:
 	int SetEnergyOffset( double e0 ) override;
 
 
+	bool IsEnergyOffsetSet() override;
+
+
 	int ParseModelInputSection( CPKDatabaseSection *ps ) override;
 
 

@@ -496,7 +496,25 @@ int main( int argc, char *argv[] ) {
 
 	m_IN.SelectModel( "xFlare" );
 
-	m_IN.SetPredictEnergy( predict_energy );
+
+	if (predict_energy) {
+
+		m_IN.SetPredictEnergy( predict_energy );
+
+		// Not yet set via input file...
+		if (!m_IN.IsEnergyOffsetSet()) {
+
+			// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
+			const double e0 = psnap->m_fReferenceEnergy + 70.0*m_IN.GetSystem()->GetAtomCount();
+
+			m_IN.SetEnergyOffset( e0 );
+
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy offset not set yet, using a value of %f kJ mol^-1.\n\n",
+				e0 );
+		}
+	}
+
+
 
 	if (m_IN.Model()->InitializeModel() != PK_SUCCESS) {
 		pkprintf_err( "\nCould not initialize model.\n\n" );

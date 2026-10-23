@@ -229,6 +229,9 @@ public:
 	virtual int SetEnergyOffset( double e0 ) = 0;
 
 
+	virtual bool IsEnergyOffsetSet() = 0;
+
+
 	virtual int ParseModelInputSection( CPKDatabaseSection *ps ) = 0;
 
 

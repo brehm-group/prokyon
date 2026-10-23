@@ -269,6 +269,9 @@ public:
 	int SetEnergyOffset( double e0 );
 
 
+	bool IsEnergyOffsetSet();
+
+
 	int NextSnapshot();
 
 
@@ -300,9 +303,6 @@ public:
 
 
 	int LoadSnapshot();
-
-
-	//int LoadSnapshot( CPKSnapshot *psnap );
 
 
 	int TrainOnSnapshot();

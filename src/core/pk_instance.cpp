@@ -585,18 +585,41 @@ int CPKInstance::SetEnergyOffset( double e0 ) {
 		return PK_ERR_INVALID_CALL;
 	}
 
-	if (Model()->m_bModelInitialized) {
+	if (m_pModel->m_bModelInitialized) {
 		pkiprintf_err( "\nCPKInstance::SetEnergyOffset(): Error: Model was already initialized.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
-	if ((ret = Model()->SetEnergyOffset( e0 )) != PK_SUCCESS) {
+	if ((ret = m_pModel->SetEnergyOffset( e0 )) != PK_SUCCESS) {
 		pkiprintf_err( "\nCPKInstance::SetEnergyOffset(): Error: Could not set energy offset in model (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
 
 	return PK_SUCCESS;
+}
+
+
+
+
+bool CPKInstance::IsEnergyOffsetSet() {
+
+	if (m_pSystem == NULL) {
+		pkiprintf_err( "\nCPKInstance::IsEnergyOffsetSet(): Error: Instance is not yet initialized.\n\n" );
+		PKABORT;
+	}
+
+	if (m_pModel == NULL) {
+		pkiprintf_err( "\nCPKInstance::IsEnergyOffsetSet(): Error: No model was selected yet.\n\n" );
+		PKABORT;
+	}
+
+	if (m_pModel->m_bModelInitialized) {
+		pkiprintf_err( "\nCPKInstance::IsEnergyOffsetSet(): Error: Model was already initialized.\n\n" );
+		PKABORT;
+	}
+
+	return m_pModel->IsEnergyOffsetSet();
 }
 
 
@@ -883,28 +906,6 @@ int CPKInstance::LoadSnapshot() {
 
 	return PK_SUCCESS;
 }
-
-
-
-
-/*
-int CPKInstance::LoadSnapshot( CPKSnapshot *psnap ) {
-
-	m_pCurrentSnapshot = psnap;
-
-	int ret = m_pModel->LoadSnapshot( m_pCurrentSnapshot );
-
-	if (ret != PK_SUCCESS) {
-		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: Could not load snapshot (%s).\n\n",
-			PK_GetErrorIDString( ret ) );
-		return ret;
-	}
-
-	m_pCurrentSnapshot->m_bSnapshotLoaded = true;
-
-	return PK_SUCCESS;
-}
-*/
 
 
 
