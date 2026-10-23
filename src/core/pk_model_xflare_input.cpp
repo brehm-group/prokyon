@@ -68,30 +68,14 @@ const char *GetSourceVersion_pk_model_xflare_input() {
 #include "../xflare/sparse_gp.h"
 
 
+#define PK_MODEL_XFLARE_IMPLEMENTATION // Second time to include the PIMPL class declaration
+#include "pk_model_xflare.h"
 
 
 
 
 
-// PIMPL idiom
-// This class declaration is duplicated, see pk_model_xflare.cpp...
-// Both need to be kept identical.
-class CPKModel_XFlare_Implementation {
-public:
 
-	CPKModel_XFlare_Implementation() : m_pSGPModel( NULL ) {
-	}
-
-
-	// Avoid copies: Delete copy constructor and assignment operator
-	CPKModel_XFlare_Implementation( const CPKModel_XFlare_Implementation & ) = delete;
-	CPKModel_XFlare_Implementation & operator = ( const CPKModel_XFlare_Implementation & ) = delete;
-
-
-	std::vector<CXF_Descriptor*> m_oaDescriptors;
-	std::vector<CXF_Kernel*> m_oaKernels;
-	CXF_SparseGP *m_pSGPModel;
-};
 
 
 

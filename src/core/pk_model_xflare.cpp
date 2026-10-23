@@ -47,8 +47,8 @@ const char *GetSourceVersion_pk_model_xflare() {
 }
 
 
-
 #include "pk_model_xflare.h"
+
 
 #include "pk_tools.h"
 #include "pk_database.h"
@@ -69,31 +69,11 @@ const char *GetSourceVersion_pk_model_xflare() {
 #include "../xflare/sparse_gp.h"
 
 
+#define PK_MODEL_XFLARE_IMPLEMENTATION // Second time to include the PIMPL class declaration
+#include "pk_model_xflare.h"
 
 
 
-
-
-
-// PIMPL idiom
-// This class declaration is duplicated, see pk_model_xflare_input.cpp...
-// Both need to be kept identical.
-class CPKModel_XFlare_Implementation {
-public:
-
-	CPKModel_XFlare_Implementation() : m_pSGPModel( NULL ) {
-	}
-
-
-	// Avoid copies: Delete copy constructor and assignment operator
-	CPKModel_XFlare_Implementation( const CPKModel_XFlare_Implementation & ) = delete;
-	CPKModel_XFlare_Implementation & operator = ( const CPKModel_XFlare_Implementation & ) = delete;
-
-
-	std::vector<CXF_Descriptor*> m_oaDescriptors;
-	std::vector<CXF_Kernel*> m_oaKernels;
-	CXF_SparseGP *m_pSGPModel;
-};
 
 
 
@@ -110,8 +90,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_iDefault_NBas_Rad( 12 ), m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.005 ), m_fThresh_Env( 0.001 ),
 		m_iHighErrorEnvs( 0 ), m_fThresh_Error( 20.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ),
-		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iCURBuffer( 400 ), m_iAvgEnvPerType( 2000 ), m_iMinEnvPerType( 500 ),
-		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_pImpl( NULL ) {
+		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iCURBuffer( 400 ), m_iAvgEnvPerType( 2000 ),
+		m_iMinEnvPerType( 500 ), m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();

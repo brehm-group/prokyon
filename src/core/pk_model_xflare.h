@@ -24,6 +24,34 @@
 //>>>HEADER
 
 
+
+
+#ifdef PK_MODEL_XFLARE_IMPLEMENTATION
+
+	// This part is active *only* when the header was included from inside the actual implementation.
+	// Please keep it here outside of the include guard.
+
+	// PIMPL idiom, private and hidden to outside
+	class CPKModel_XFlare_Implementation {
+	public:
+
+		CPKModel_XFlare_Implementation() : m_pSGPModel( NULL ) {
+		}
+
+		// Avoid copies: Delete copy constructor and assignment operator
+		CPKModel_XFlare_Implementation( const CPKModel_XFlare_Implementation & ) = delete;
+		CPKModel_XFlare_Implementation & operator = ( const CPKModel_XFlare_Implementation & ) = delete;
+
+		std::vector<CXF_Descriptor*> m_oaDescriptors;
+		std::vector<CXF_Kernel*> m_oaKernels;
+		CXF_SparseGP *m_pSGPModel;
+	};
+
+#endif
+
+
+
+
 #ifndef INC__PK_MODEL_XFLARE_H
 #define INC__PK_MODEL_XFLARE_H
 
@@ -70,8 +98,7 @@
 
 
 
-
-// Use PIMPL idiom to hide flare-internal data types from the header
+// Forward declaration for PIMPL idiom
 class CPKModel_XFlare_Implementation;
 
 
