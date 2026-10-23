@@ -561,7 +561,7 @@ int main( int argc, char *argv[] ) {
 
 		double t_load, t_train, t_pred;
 
-		m_IN.pkiprintf( "   Step  Mode  t_Load  t_Pred   t_Trn" );
+		m_IN.pkiprintf( "   Step  Mode  t_Load  t_Pred  t_Train" );
 		if (model->GetKernelCount() > 1) {
 			for (z=0;z<model->GetKernelCount();z++)
 				m_IN.pkiprintf( "  Local%d", z+1 );
@@ -577,7 +577,7 @@ int main( int argc, char *argv[] ) {
 		else
 			m_IN.pkiprintf( "    Environments\n" );
 
-		m_IN.pkiprintf( " --------------------------------------------------------------------------------------------------------------------------" );
+		m_IN.pkiprintf( " ---------------------------------------------------------------------------------------------------------------------------" );
 		for (z=1;z<model->GetKernelCount();z++)
 			m_IN.pkiprintf( "--------" );
 		m_IN.pkiprintf( "\n" );
@@ -677,7 +677,7 @@ _nopredict:
 			if (ipredict != 0) { // "ML Step"
 			//////////////////////////////////////////////////////////
 
-				m_IN.pkiprintf( "  %5d  %-4s  %6.2f  %6.2f  %6s", stepidx+1, "ML", t_load, t_pred, "" );
+				m_IN.pkiprintf( "  %5d  %-4s %7.3f %7.3f %8s", stepidx+1, "ML", t_load, t_pred, "" );
 
 				for (z2=0;z2<model->GetKernelCount();z2++)
 					m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
@@ -716,11 +716,11 @@ _nopredict:
 				m_IN.pkiprintf( "  %5d  %-4s", stepidx+1, " DFT" );
 
 				if (stepidx != 0)
-					m_IN.pkiprintf( "  %6.2f  %6.2f", t_load, t_pred );
+					m_IN.pkiprintf( " %7.3f %7.3f", t_load, t_pred );
 				else
-					m_IN.pkiprintf( "  %6.2f  %6s", t_load, "" );
+					m_IN.pkiprintf( " %7.3f %7s", t_load, "" );
 
-				m_IN.pkiprintf( "  %6.2f", t_train );
+				m_IN.pkiprintf( " %8.3f", t_train );
 
 				for (z=0;z<model->GetKernelCount();z++) {
 					if (stepidx != 0)
@@ -766,12 +766,12 @@ _nopredict:
 
 
 
-		m_IN.pkiprintf( " --------------------------------------------------------------------------------------------------------------------------" );
+		m_IN.pkiprintf( " ---------------------------------------------------------------------------------------------------------------------------" );
 		for (z=1;z<model->GetKernelCount();z++)
 			m_IN.pkiprintf( "--------" );
 		m_IN.pkiprintf( "\n" );
 
-		m_IN.pkiprintf( "   Step  Mode  t_Load  t_Pred   t_Trn" );
+		m_IN.pkiprintf( "   Step  Mode  t_Load  t_Pred  t_Train" );
 		if (model->GetKernelCount() > 1) {
 			for (z=0;z<model->GetKernelCount();z++)
 				m_IN.pkiprintf( "  Local%d", z+1 );
