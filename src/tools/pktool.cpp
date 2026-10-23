@@ -548,9 +548,6 @@ int main( int argc, char *argv[] ) {
 
 
 
-	PK_TIMER_STOP_1( ALL );
-
-
 	#ifdef PK_MEMLOG
 		m_IN.m_MemLog.Report();
 	#endif
@@ -560,15 +557,12 @@ int main( int argc, char *argv[] ) {
 			FormatBytes( (double)m_IN.m_iLowMemMaxLocal*sizeof(double) ).c_str() );
 	#endif
 
-	m_IN.m_Timer.Report();
-
-	m_IN.Model()->ReleaseModel();
+	// Stops the ALL timer and prints the timing report
+	m_IN.DestroyInstance();
 
 	pkprintf( "\nProgram was running for %.3f seconds.\n\n", PKGetTime() - t0 );
 
 	pkprintf( "\n---------------------------------------------------------------------------------\n\n" );
-
-	m_IN.DestroyInstance();
 
 	return 0;
 }

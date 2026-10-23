@@ -162,7 +162,7 @@ public:
 CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ), m_fUnitFactor( 0.01 ),
 		m_fMaxCutoff( 0.0 ), m_fDefaultKernelSigma( 2.0 ), m_iDefaultKernelPower( 2 ), m_fDefaultCutoff( 3.7 ),
 		m_iDefault_NBas_Rad( 12 ), m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.005 ), m_fThresh_Env( 0.001 ),
-		m_i_n_high_err( 0 ), m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
+		m_i_n_high_err( 0 ), m_f_err_thresh( 20.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( false ),
 		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iCURBuffer( 400 ), m_iAvgEnvPerType( 0 ), m_iMinEnvPerType( 500 ),
 		m_pImpl( NULL ) {
@@ -226,10 +226,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	CPKDatabaseSection *sec_kernel, *sec_desc;
 
 
-	//if (!m_pDBModelSection->KeyExists( "solver_method" ))
 	m_pDBModelSection->CreateMissingEntry_Flag( "solver_method", "QR", PK_DATABASE_SOURCE_DEFAULT );
 
-	//if (!m_pDBModelSection->KeyExists( "CUR" ))
 	m_pDBModelSection->CreateMissingEntry_Boolean( "CUR", false, PK_DATABASE_SOURCE_DEFAULT );
 
 
@@ -262,10 +260,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
 
-		//if (!sec_kernel->KeyExists( "thresh_env" ))
 		sec_kernel->CreateMissingEntry_Real( "thresh_env", 0.001, PK_DATABASE_SOURCE_DEFAULT );
 
-		//if (!sec_kernel->KeyExists( "thresh_ref" ))
 		sec_kernel->CreateMissingEntry_Real( "thresh_ref", 0.005, PK_DATABASE_SOURCE_DEFAULT );
 	}
 
@@ -2456,7 +2452,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	a = fopen( fname, "rb" );
 
 	if (a == NULL) {
-		m_IN.pkiprintf_err( "\nCMLModel::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n", fname );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n", fname );
 		PKABORT;
 	}
 
@@ -2537,7 +2533,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	// No frames parsed: sparse_descriptors was never initialized, so the Kuu/Kuf
 	// rebuild below would index empty vectors. Abort with a clear message instead.
 	if (snaparr.empty()) {
-		m_IN.pkiprintf_err( "\nCMLModel::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n", fname );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n", fname );
 		PKABORT;
 	}
 
@@ -2802,7 +2798,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	else if (m_iSolverMethod == XFLARE_SOLVER_QR)
 		m_pImpl->m_pSGPModel->update_matrices_QR();
 	else {
-		m_IN.pkiprintf_err( "\nCMLModel::ReadRestartFile(): Error: Unknown solver method %d.\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Unknown solver method %d.\n\n",
 			m_iSolverMethod );
 		PKABORT;
 	}

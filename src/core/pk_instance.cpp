@@ -199,10 +199,9 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 	}
 
 
-	InitParallelization();
-
-
 _noinp:
+
+	InitParallelization();
 
 	m_pSystem = new CPKSystem( *this );
 
@@ -223,7 +222,7 @@ void CPKInstance::InitParallelization() {
 
 	if (m_iMaxThreadCount < 1) { // If >= 1, it was already set from the host
 
-		if (m_pDatabase->GetRootSection()->KeyExists( "max_threads" )) {
+		if (m_pDatabase->IsFileLoaded() && m_pDatabase->GetRootSection()->KeyExists( "max_threads" )) {
 
 			int ti;
 
@@ -296,6 +295,12 @@ void CPKInstance::InitParallelization() {
 
 
 void CPKInstance::DestroyInstance() {
+
+	// Started in InitializeInstance()
+	#ifdef PK_TIMING_LEVEL
+		PK_TIMER_STOP_1( ALL );
+		m_Timer.Report();
+	#endif
 
 	if (m_pModel != NULL) {
 		m_pModel->ReleaseModel();
@@ -380,12 +385,13 @@ void CPKInstance::HostToProkyon() {
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 
-		if (m_iMaxThreadCount > 0) {
-			// The "max_threads" vs "num_threads" is not an oversight.
-			// According to the documentation, it shall work as written here...
-			m_iHostMaxThreadCount = omp_get_max_threads();
+		// The "max_threads" vs "num_threads" is not an oversight.
+		// According to the documentation, it shall work as written here...
+		// Saved even if m_iMaxThreadCount is still 0
+		m_iHostMaxThreadCount = omp_get_max_threads();
+
+		if (m_iMaxThreadCount > 0)
 			omp_set_num_threads( m_iMaxThreadCount );
-		}
 
 	#endif
 
@@ -404,7 +410,7 @@ void CPKInstance::ProkyonToHost() {
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 
-		if (m_iMaxThreadCount > 0)
+		if (m_iHostMaxThreadCount > 0)
 			omp_set_num_threads( m_iHostMaxThreadCount );
 
 	#endif
@@ -644,7 +650,7 @@ int CPKInstance::SetReferenceForces( const std::vector<CPKVector3> & frc ) {
 int CPKInstance::SetReferenceStressTensor( const CPKMatrix3 & stress ) {
 
 	if (m_pCurrentSnapshot->m_bRefStressTensorSet) {
-		pkiprintf_err( "\nCPKInstance::SetReferenceStressTensor(): Error: Reference forces already set for this snapshot.\n\n" );
+		pkiprintf_err( "\nCPKInstance::SetReferenceStressTensor(): Error: Reference stress tensor already set for this snapshot.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 

@@ -1293,7 +1293,7 @@ extern "C" int prokyon_receive_predicted_stress_tensor( const int instance, cons
 	PK_INTERFACE_GET_INSTANCE( "prokyon_receive_predicted_stress_tensor()", instance, pi );
 
 	if (nstress != 9) {
-		pkprintf_err( "\nprokyon_receive_predicted_stress_tensor(): Error: Force buffer size mismatch: %d != 9.\n\n",
+		pkprintf_err( "\nprokyon_receive_predicted_stress_tensor(): Error: Stress tensor buffer size mismatch: %d != 9.\n\n",
 			nstress  );
 		return PK_ERR_INVALID_PARAMETER;
 	}
