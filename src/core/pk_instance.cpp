@@ -231,6 +231,11 @@ void CPKInstance::InitParallelization() {
 				PKABORT;
 			}
 
+			if (ti < 1) {
+				pkiprintf_err( "\nCPKInstance::InitParallelization(): Error: \"max_threads\" must be at least 1, but %d was given.\n\n", ti );
+				PKABORT;
+			}
+
 			m_iMaxThreadCount = ti;
 
 			#if !defined(PK_USE_OMP) || !defined(_OPENMP)

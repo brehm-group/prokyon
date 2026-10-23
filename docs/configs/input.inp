@@ -1,0 +1,93 @@
+# Prokyon input file
+
+# Maximum number of OpenMP threads used inside Prokyon (OpenMP builds only)
+# Default: the global OpenMP setting. A value set by the host through prokyon_set_max_threads() takes precedence
+max_threads = 32
+
+
+# Settings of the stand-alone program pktool
+<PKTool>
+
+	# Replay a trajectory, train on uncertain steps
+	mode = rehearsal
+	# Position trajectory (XYZ, Angstrom)
+	# If the comment lines contain "E = <value>" (Hartree), energies are trained and predicted as well
+	postrj = "pos.xyz"
+	# Force trajectory (XYZ, Hartree/Bohr, CP2K format), same atom order as postrj
+	frctrj = "frc.xyz"
+	# Optional: number of frames to read from the trajectory (default: all)
+	nsteps = 100
+	# Optional: use every n-th frame (default: 1)
+	nstride = 1
+	# Optional: cubic cell edge in Angstrom; omit for a non-periodic system
+	cell_ortho = 14.0
+
+</PKTool>
+
+
+# Settings of the xFlare model
+<xFlare>
+
+	# Decomposition used to update the model: {QR, Cholesky} (default: QR)
+	solver_method = QR
+	# Sparsification method used to cap the number of sparse environments: {None, CUR} (default: CUR)
+	sparse_method = CUR
+	# CUR: covariance matrix used to score the sparse environments: {Kuu, KnK, Kuu_KnK} (default: Kuu)
+	scoring_matrix = Kuu
+	# CUR: scoring method used to score the sparse environments: {sequential, onetime} (default: sequential)
+	scoring_method = sequential
+	# CUR: minimum number of newly collected sparse environments per kernel to trigger CUR sparsification (default: 400)
+	buffer_size = 400
+	# CUR: reference number of sparse environments to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_nenvs)
+	avg_nenvs = 2000
+	# CUR: lower bound for the per-type cap (default: 500)
+	min_nenvs = 500
+	# Number of atom environments with highest force error to be added to the sparse set (default: 0)
+	high_err_nenvs = 0
+	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0)
+	thresh_err = 20.0
+	# Optional (kJ/mol): subtracted from reference energies before training and added back to predicted energies (default: no offset)
+	# A value set by the host takes precedence
+	energy_offset = 0.0
+
+	# One <Kernel> section per kernel; several kernels are allowed
+	# Without any <Kernel> section, the default option shown here is used
+	<Kernel>
+
+		# Kernel type: {NDP} (default: NDP)
+		type = NDP
+		# Kernel exponent (default: 2.0)
+		power = 2.0
+		# Kernel signal variance (default: 2.0)
+		sigma = 2.0
+		# Uncertainty above which a reference calculation is triggered (default: 0.005)
+		thresh_ref = 0.005
+		# Uncertainty above which an environment is added to the sparse set (default: 0.001)
+		thresh_env = 0.001
+		# Maximum number of uncertain environments per reference frame to add to the sparse set (default: 0 = all)
+		max_nenvs = 0
+
+		# Exactly one <Descriptor> per kernel
+		<Descriptor>
+
+			# Descriptor type: {B1, B2, B2_Simple, B2_Norm, B3} (default: B2)
+			type = B2
+			# Cutoff radius in Angstrom (default: B1: 7.0, B2*: 3.7, B3: 2.8)
+			cutoff = 3.7
+			# Number of radial basis functions (default: B1: 28, B2*: 12, B3: 8)
+			nbas_rad = 12
+			# Maximum angular momentum (default: 3) (not B1)
+			lmax = 3
+			# How the cutoff matrix is built from cutoff value(s) {uniform, central, neighbor, pairs}:
+			# uniform  : requires a single value used for all atom species (default)
+			# central  : requires n values, the cutoff of each species as the central atom
+			# neighbor : requires n values, the visibility range of each species as a neighbor
+			# pairs    : requires n*(n+1)/2 values, the cutoff per pair of species, e.g. {c_11, c_12, c_13, c_22, c_23, c_33} for 3 species
+			# Species are ordered by first appearance in the trajectory
+			cutoff_mode = uniform
+
+		</Descriptor>
+
+	</Kernel>
+
+</xFlare>

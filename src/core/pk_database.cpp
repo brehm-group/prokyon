@@ -785,6 +785,14 @@ int CPKDatabaseEntry::GetLineNumber() const {
 
 
 
+int CPKDatabaseEntry::GetSource() const {
+
+	return m_iSource;
+}
+
+
+
+
 bool CPKDatabaseEntry::IsKeyUnique() const {
 
 	return (m_pSection->GetEntryCountByKey( m_sKey.c_str() ) == 1);
@@ -1528,6 +1536,61 @@ bool CPKDatabaseSection::GetReal( double & dest, const char *key, const char *fn
 
 
 
+bool CPKDatabaseSection::GetRealList( std::vector<double> & dest, const char *key, const char *fname, int *pline ) {
+
+	int z;
+
+	if (!KeyExists( key )) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Missing entry \"%s\" in input file section \"%s\".\n\n",
+			key, GetName() );
+		return false;
+	}
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	dest.clear();
+	// A single value is accepted as a list with one entry
+	if ((temp_entry->GetType() == PK_DATABASE_TYPE_REAL) || (temp_entry->GetType() == PK_DATABASE_TYPE_INTEGER)) {
+		dest.push_back( temp_entry->GetReal() );
+	} else if (temp_entry->GetType() == PK_DATABASE_TYPE_LIST) {
+		if (temp_entry->GetListSize() == 0) {
+			pkprintf_err( "\n" );
+			if (fname != NULL)
+				pkprintf_err( "%s: ", fname );
+			pkprintf_err( "Error: List \"%s\" in input file section \"%s\" is empty.\n\n",
+				key, GetName() );
+			return false;
+		}
+		for (z=0;z<(int)temp_entry->GetListSize();z++) {
+			const CPKDatabaseValue *val = temp_entry->GetListEntry( z );
+			if ((val->GetType() != PK_DATABASE_TYPE_REAL) && (val->GetType() != PK_DATABASE_TYPE_INTEGER)) {
+				pkprintf_err( "\n" );
+				if (fname != NULL)
+					pkprintf_err( "%s: ", fname );
+				pkprintf_err( "Error: Entry %d of list \"%s\" in input file section \"%s\" is \"%s\", but must be a Real.\n\n",
+					z+1, key, GetName(), PKDatabaseTypeString( val->GetType() ) );
+				return false;
+			}
+			dest.push_back( val->GetReal() );
+		}
+	} else {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a Real or a list of Reals, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
 
 
 
@@ -1660,6 +1723,55 @@ bool CPKDatabaseSection::GetReal_Silent( double & dest, const char *key, const c
 		return false;
 	}
 	dest = temp_entry->GetReal();
+	temp_entry->Touch();
+	if (pline != NULL)
+		*pline = temp_entry->GetLineNumber();
+	return true;
+}
+
+
+
+
+bool CPKDatabaseSection::GetRealList_Silent( std::vector<double> & dest, const char *key, const char *fname, int *pline ) {
+
+	int z;
+
+	if (!KeyExists( key ))
+		return false;
+	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
+	dest.clear();
+	// A single value is accepted as a list with one entry
+	if ((temp_entry->GetType() == PK_DATABASE_TYPE_REAL) || (temp_entry->GetType() == PK_DATABASE_TYPE_INTEGER)) {
+		dest.push_back( temp_entry->GetReal() );
+	} else if (temp_entry->GetType() == PK_DATABASE_TYPE_LIST) {
+		if (temp_entry->GetListSize() == 0) {
+			pkprintf_err( "\n" );
+			if (fname != NULL)
+				pkprintf_err( "%s: ", fname );
+			pkprintf_err( "Error: List \"%s\" in input file section \"%s\" is empty.\n\n",
+				key, GetName() );
+			return false;
+		}
+		for (z=0;z<(int)temp_entry->GetListSize();z++) {
+			const CPKDatabaseValue *val = temp_entry->GetListEntry( z );
+			if ((val->GetType() != PK_DATABASE_TYPE_REAL) && (val->GetType() != PK_DATABASE_TYPE_INTEGER)) {
+				pkprintf_err( "\n" );
+				if (fname != NULL)
+					pkprintf_err( "%s: ", fname );
+				pkprintf_err( "Error: Entry %d of list \"%s\" in input file section \"%s\" is \"%s\", but must be a Real.\n\n",
+					z+1, key, GetName(), PKDatabaseTypeString( val->GetType() ) );
+				return false;
+			}
+			dest.push_back( val->GetReal() );
+		}
+	} else {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a Real or a list of Reals, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_entry->GetType() ) );
+		return false;
+	}
 	temp_entry->Touch();
 	if (pline != NULL)
 		*pline = temp_entry->GetLineNumber();

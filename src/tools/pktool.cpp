@@ -423,20 +423,49 @@ int main( int argc, char *argv[] ) {
 	if (!pdb_pktool->GetFlag( mode, "Mode", "PKTool", &li ))
 		PKABORT;
 
+	// Checked here already, so that a wrong mode fails before the trajectory is read
+	if (!Match( mode, "rehearsal" )) {
+		m_IN.pkiprintf_err( "\nError: Unknown mode \"%s\" in input line %d.\n\n", mode.c_str(), li );
+		PKABORT;
+	}
+
 	if (!pdb_pktool->GetString( postrj, "postrj", "PKTool", &li ))
 		PKABORT;
 
 	if (!pdb_pktool->GetString( frctrj, "frctrj", "PKTool", &li ))
 		PKABORT;
 
-	if (!pdb_pktool->GetInteger_Silent( nsteps, "nsteps", "PKTool", &li ))
-		nsteps = -1; // Optional
+	// The optional entries are only checked when present (a present entry of wrong type is an error)
 
-	if (!pdb_pktool->GetInteger_Silent( nstride, "nstride", "PKTool", &li ))
-		nstride = 1; // Optional
+	if (pdb_pktool->KeyExists( "nsteps" )) {
+		if (!pdb_pktool->GetInteger( nsteps, "nsteps", "PKTool", &li ))
+			PKABORT;
+		if (nsteps < 1) {
+			m_IN.pkiprintf_err( "\nError: \"nsteps\" must be at least 1, but %d was given in input line %d.\n\n", nsteps, li );
+			PKABORT;
+		}
+	} else
+		nsteps = -1; // All frames
 
-	if (!pdb_pktool->GetReal_Silent( cell_ortho, "cell_ortho", "PKTool", &li ))
-		cell_ortho = -1.0; // Optional
+	if (pdb_pktool->KeyExists( "nstride" )) {
+		if (!pdb_pktool->GetInteger( nstride, "nstride", "PKTool", &li ))
+			PKABORT;
+		if (nstride < 1) {
+			m_IN.pkiprintf_err( "\nError: \"nstride\" must be at least 1, but %d was given in input line %d.\n\n", nstride, li );
+			PKABORT;
+		}
+	} else
+		nstride = 1;
+
+	if (pdb_pktool->KeyExists( "cell_ortho" )) {
+		if (!pdb_pktool->GetReal( cell_ortho, "cell_ortho", "PKTool", &li ))
+			PKABORT;
+		if (cell_ortho <= 0) {
+			m_IN.pkiprintf_err( "\nError: \"cell_ortho\" must be positive, but %f was given in input line %d.\n\n", cell_ortho, li );
+			PKABORT;
+		}
+	} else
+		cell_ortho = -1.0; // Non-periodic
 
 
 
@@ -523,8 +552,11 @@ int main( int argc, char *argv[] ) {
 
 		m_IN.SetPredictEnergy( predict_energy );
 
-		// Not yet set via input file...
-		if (!m_IN.IsEnergyOffsetSet()) {
+		// The model reads the input file only in InitializeModel(), so look for the entry here
+		const CPKDatabaseSection *pdb_model = m_IN.DBRoot()->GetNextSubsectionByName( "xFlare" );
+
+		// Neither set before nor in the input file...
+		if (!m_IN.IsEnergyOffsetSet() && ((pdb_model == NULL) || !pdb_model->KeyExists( "energy_offset" ))) {
 
 			// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
 			const double e0 = psnap->m_fReferenceEnergy + 70.0*m_IN.GetSystem()->GetAtomCount();
