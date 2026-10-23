@@ -90,6 +90,8 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 		m_bNoConsoleErrorColor = true;
 
 
+	m_fStartTime = PKGetTime();
+
 	#ifdef PK_TIMING_LEVEL
 		m_Timer.Initialize();
 		PK_TIMER_START_1( ALL );
@@ -322,6 +324,12 @@ void CPKInstance::DestroyInstance() {
 		delete m_pDatabase;
 		m_pDatabase = NULL;
 	}
+
+
+	pkiprintf( "\nProkyon was running for %.3f seconds.\n\n", PKGetTime() - m_fStartTime );
+
+	pkiprintf( "\n---------------------------------------------------------------------------------\n\n" );
+
 
 	/*** Below this line, the log file is already closed --> no log file output anymore ***/
 

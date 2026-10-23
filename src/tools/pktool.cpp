@@ -323,13 +323,10 @@ int main( int argc, char *argv[] ) {
 
 	UNUSED(argc);
 
-	double t0;
 	int ret, z, ti, stepidx;
 	bool predict_energy;
 
 
-
-	t0 = PKGetTime();
 
 	CPKInstance m_IN;
 
@@ -509,7 +506,7 @@ int main( int argc, char *argv[] ) {
 
 			m_IN.SetEnergyOffset( e0 );
 
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy offset not set yet, using a value of %f kJ mol^-1.\n\n",
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy offset not yet set, using a value of %f kJ mol^-1.\n\n",
 				e0 );
 		}
 	}
@@ -634,9 +631,6 @@ int main( int argc, char *argv[] ) {
 	// After DestroyInstance(), the logfile is already closed.
 	// All output below will go to the screen, but not to the logfile.
 
-	pkprintf( "\nProgram was running for %.3f seconds.\n\n", PKGetTime() - t0 );
-
-	pkprintf( "\n---------------------------------------------------------------------------------\n\n" );
 
 	return 0;
 }

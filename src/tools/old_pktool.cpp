@@ -240,7 +240,7 @@ int main( int argc, char *argv[] ) {
 	double kernel_ls = 1.0;
 	int kernel_pow = 2;
 	double noise_e = 0.5, noise_f = 0.5;
-	double t0;
+	//double t0;
 	int mode = 1;
 	int iopthyp = 0;
 	bool shuffle = false;
@@ -270,7 +270,7 @@ int main( int argc, char *argv[] ) {
 	#endif
 
 
-	t0 = PKGetTime();
+	//t0 = PKGetTime();
 
 	//InitProkyon_Legacy( argc, argv );
 
@@ -285,7 +285,7 @@ int main( int argc, char *argv[] ) {
 
 	///////////////////////////////////////////////////////////////////////
 
-	#if 1
+	#if 0
 
 		m_IN.SelectModel( "xFlare" );
 
@@ -315,7 +315,7 @@ int main( int argc, char *argv[] ) {
 	///////////////////////////////////////////////////////////////////////
 
 
-	PK_TIMER_START_1( ALL );
+	//PK_TIMER_START_1( ALL );
 
 	pkprintf( "\n" );
 	pkprintf( "\n" );
@@ -2198,21 +2198,23 @@ int main( int argc, char *argv[] ) {
 		m_IN.m_MemLog.Report();
 	#endif
 
-	delete ml;
-	delete sys;
-
-	PK_TIMER_STOP_1( ALL );
-
-	m_IN.m_Timer.Report();
-
 	#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
 		pkprintf( "\nLargest LOWMEM_MATRIX local storage was %s.\n\n",
 			FormatBytes( (double)m_IN.m_iLowMemMaxLocal*sizeof(double) ).c_str() );
 	#endif
 
-	pkprintf( "\nProgram was running for %.3f seconds.\n\n", PKGetTime() - t0 );
+	delete ml;
+	delete sys;
 
-	pkprintf( "\n---------------------------------------------------------------------------------\n\n" );
+	//PK_TIMER_STOP_1( ALL );
+
+	//m_IN.m_Timer.Report();
+
+	//pkprintf( "\nProgram was running for %.3f seconds.\n\n", PKGetTime() - t0 );
+
+	//pkprintf( "\n---------------------------------------------------------------------------------\n\n" );
+
+	// This is now all included in DestroyInstance() ...
 
 	m_IN.DestroyInstance();
 

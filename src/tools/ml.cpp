@@ -1865,7 +1865,7 @@ void CMLModel::PrepareStructure( CSnapshot *snap ) {
 
 void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool sor, bool dtc ) {
 
-	PK_TIMER_START_1( XFLARE_ML_PredictStructure );
+	PK_TIMER_START_1( XFLARE_ML_Predict );
 
 	int z, z2;
 	CXF_Structure *str;
@@ -1977,7 +1977,7 @@ void CMLModel::PredictStructure( CSnapshot *snap, bool mean, bool local, bool so
 			snap->m_faDTC[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
 	}
 
-	PK_TIMER_STOP_1( XFLARE_ML_PredictStructure );
+	PK_TIMER_STOP_1( XFLARE_ML_Predict );
 }
 
 

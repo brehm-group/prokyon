@@ -112,7 +112,7 @@ public:
 			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_iDoRestart( 0 ),
 			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ),
 			m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ), m_bInsideProkyon( false ),
-			m_bGlobalLogInstance( false ) {
+			m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ) {
 	}
 
 
@@ -443,6 +443,8 @@ private:
 
 	// Is this the instance via which the global print functions print?
 	bool m_bGlobalLogInstance;
+
+	double m_fStartTime;
 };
 
 
