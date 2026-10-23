@@ -202,10 +202,11 @@ public:
 class CPKTimerSlot {
 public:
 
-	CPKTimerSlot( CPKTimerEngine & eng ) : m_Engine( eng ), m_iID( -1 ), m_iCounter( 0 ), m_fTime( 0.0 ), m_fCPUTime( 0.0 )
+	CPKTimerSlot( CPKTimerEngine & eng ) : m_Engine( eng ), m_iID( -1 ), m_iCounter( 0 ), m_fTime( 0.0 ), m_fCPUTime( 0.0 ),
+		m_fTempStartTime( 0.0 ), m_fTempStartCPUTime( 0.0 )
 		#ifdef PK_TIMING_SELF_TIME
-			, m_fSelfTime( 0.0 ), m_fSelfMin( 1.0e30 ), m_fSelfMax( 0.0 ), m_fSelfCPUTime( 0.0 ), m_fSelfCPUMin( 1.0e30 ),
-			m_fSelfCPUMax( 0.0 )
+			, m_fSelfTime( 0.0 ), m_fSelfMin( 1.0e30 ), m_fSelfMax( 0.0 ), m_fTempSubTime( 0.0 ), m_fSelfCPUTime( 0.0 ),
+			m_fSelfCPUMin( 1.0e30 ), m_fSelfCPUMax( 0.0 ), m_fTempSubCPUTime( 0.0 )
 		#endif
 	{
 	}

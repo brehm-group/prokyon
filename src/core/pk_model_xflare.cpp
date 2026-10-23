@@ -71,67 +71,13 @@ const char *GetSourceVersion_pk_model_xflare() {
 
 
 
-#define XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT       1
-#define XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM   2
-#define XFLARE_KERNEL_SQUARED_EXPONENTIAL          3
-
-
-
-#define XFLARE_DESCRIPTOR_B1               1
-#define XFLARE_DESCRIPTOR_B2               2
-#define XFLARE_DESCRIPTOR_B2_SIMPLE        3
-#define XFLARE_DESCRIPTOR_B2_NORM          4
-#define XFLARE_DESCRIPTOR_B3               5
-#define XFLARE_DESCRIPTOR_TWOBODY          6
-#define XFLARE_DESCRIPTOR_THREEBODY        7
-#define XFLARE_DESCRIPTOR_THREEBODY_WIDE   8
-#define XFLARE_DESCRIPTOR_FOURBODY         9
-
-
-
-// How the per-type-pair cutoff matrix is built from the values given on the
-// command line. Element (i, j) of the matrix is the cutoff for a central atom
-// of species i and a neighbor of species j.
-#define XFLARE_CUTOFF_MODE_UNIFORM             1  // One value for every pair.
-#define XFLARE_CUTOFF_MODE_PER_PAIR            2  // Symmetric; n*(n+1)/2 values, upper triangle incl. diagonal.
-#define XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE    3  // n values c_i, matrix(i, j) = c_i (every column identical).
-#define XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE   4  // n values c_j, matrix(i, j) = c_j (every row identical).
-
-
-
-
-/** True for the B-family descriptors, which carry a radial basis, an L_max, a
-* per-descriptor uncertainty threshold, and a per-type-pair cutoff matrix. The
-* n-body descriptors carry only a single scalar cutoff.
-*/
-/*
-static bool IsBFamilyDescriptor( int id ) {
-	return (id == XFLARE_DESCRIPTOR_B1) || (id == XFLARE_DESCRIPTOR_B2) ||
-		(id == XFLARE_DESCRIPTOR_B2_SIMPLE) || (id == XFLARE_DESCRIPTOR_B2_NORM) ||
-		(id == XFLARE_DESCRIPTOR_B3);
-}
-*/
-
-
-
-
-/** Name of a cutoff mode, for printing and error messages. */
-/*
-static const char* CutoffModeName( int mode ) {
-	switch( mode ) {
-		case XFLARE_CUTOFF_MODE_UNIFORM:           return "uniform";
-		case XFLARE_CUTOFF_MODE_PER_PAIR:          return "per-pair";
-		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:  return "per-central-type";
-		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE: return "per-neighbor-type";
-	}
-	return "unknown";
-}
-*/
 
 
 
 
 // PIMPL idiom
+// This class declaration is duplicated, see pk_model_xflare_input.cpp...
+// Both need to be kept identical.
 class CPKModel_XFlare_Implementation {
 public:
 
@@ -182,30 +128,6 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 
 
 CPKModel_XFlare::~CPKModel_XFlare() {
-
-
-	// This has been shifted to ::ReleaseModel()
-
-	/*
-	int i;
-
-	for (i=0;i<(int)m_pImpl->m_oaKernels.size();i++)
-		delete m_pImpl->m_oaKernels[ i ];
-	m_pImpl->m_oaKernels.clear();
-
-	for (i=0;i<(int)m_pImpl->m_oaDescriptors.size();i++)
-		delete m_pImpl->m_oaDescriptors[ i ];
-	m_pImpl->m_oaDescriptors.clear();
-
-	if (m_pImpl->m_pSGPModel != NULL) {
-		delete m_pImpl->m_pSGPModel;
-		m_pImpl->m_pSGPModel = NULL;
-	}
-
-	for (i=0;i<(int)m_oaTrainingStructures.size();i++)
-		delete m_oaTrainingStructures[ i ];
-	m_oaTrainingStructures.clear();
-	*/
 
 	if (m_bModelInitialized) {
 		m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::~CPKModel_XFlare(): Warning: Model has not been released yet.\n\n" );
@@ -272,92 +194,9 @@ bool CPKModel_XFlare::IsEnergyOffsetSet() {
 
 
 
-int CPKModel_XFlare::SetDefaults_XFlare() {
-
-	CPKDatabaseSection *sec_kernel, *sec_desc;
-	std::string ts;
-
-
-	m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "QR",          PK_DATABASE_SOURCE_DEFAULT );
-
-	m_pDBModelSection->CreateMissingEntry_Flag(    "sparse_method",  "CUR",         PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_matrix", "Kuu",         PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_method", "sequential",  PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Integer( "buffer_size",    400,           PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Integer( "avg_nenvs",      2000,          PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Integer( "min_nenvs",      500,           PK_DATABASE_SOURCE_DEFAULT );
-
-	m_pDBModelSection->CreateMissingEntry_Integer( "high_err_nenvs", 0,             PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "thresh_err",     20.0,          PK_DATABASE_SOURCE_DEFAULT );
-
-
-	// No kernels set yet --> Add default kernel
-
-	if (!m_pDBModelSection->SubsectionExists( "Kernel" )) {
-
-		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_DEFAULT );
-
-		// All kernel and descriptor entries are inserted below, in the same way as for kernels from the input
-		sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
-	}
-
-
-	// Go through all kernels (no matter if from input or newly created above) to insert missing entries
-
-	sec_kernel = NULL;
-
-	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
-
-		sec_kernel->CreateMissingEntry_Flag(    "type",      "NDP", PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "power",     2.0,   PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "sigma",     2.0,   PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Integer( "max_nenvs", 0,     PK_DATABASE_SOURCE_DEFAULT );
-
-		sec_kernel->CreateMissingEntry_Real( "thresh_env", 0.001, PK_DATABASE_SOURCE_DEFAULT );
-
-		sec_kernel->CreateMissingEntry_Real( "thresh_ref", 0.005, PK_DATABASE_SOURCE_DEFAULT );
-
-		// A missing descriptor is reported in InitializeModel()
-		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL)
-			continue;
-
-		sec_desc->CreateMissingEntry_Flag( "type", "B2", PK_DATABASE_SOURCE_DEFAULT );
-
-		// The defaults depend on the descriptor type; an invalid type is reported in InitializeModel()
-		if (!sec_desc->GetFlag_Silent( ts, "type" ))
-			continue;
-
-		if (Match( ts, "B1" )) {
-
-			sec_desc->CreateMissingEntry_Real(    "cutoff",   7.0, PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 28,  PK_DATABASE_SOURCE_DEFAULT );
-
-		} else if (Match( ts, "B3" )) {
-
-			sec_desc->CreateMissingEntry_Real(    "cutoff",   2.8, PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 8,   PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "lmax",     3,   PK_DATABASE_SOURCE_DEFAULT );
-
-		} else {
-
-			sec_desc->CreateMissingEntry_Real(    "cutoff",   3.7, PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 12,  PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "lmax",     3,   PK_DATABASE_SOURCE_DEFAULT );
-		}
-
-		sec_desc->CreateMissingEntry_Flag( "cutoff_mode", "uniform", PK_DATABASE_SOURCE_DEFAULT );
-	}
-
-
-	return PK_SUCCESS;
-}
-
-
-
-
 int CPKModel_XFlare::InitializeModel() {
 
-	int z, ret;
+	int ret;
 
 	if ((ret = InitializeModel_Before()) != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error before model initialization (%s).\n\n",
@@ -369,470 +208,10 @@ int CPKModel_XFlare::InitializeModel() {
 
 
 
-
-	// Set defaults for all parameters which are neither set in the input file nor via CPKModel::SetParameter calls
-
-	m_IN.pkiprintf( "Setting default values...\n" );
-
-	if ((ret = SetDefaults_XFlare()) != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not set default values (%s).\n\n",
+	if ((ret = Parse_Input()) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not parse input file (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
 		return ret;
-	}
-
-	m_IN.pkiprintf( "\nOutput of database tree after defaults have been set:\n" );
-
-	m_IN.Database()->PrintTree();
-
-
-
-
-	// Explicitly state which sections and entries may appear multiple times
-
-	m_pDBModelSection->AllowDuplicateSubsection( "Kernel" );
-
-
-
-	// Check for (invalid) duplicates in the input file
-
-	std::vector<std::string> sa_dupli;
-
-	m_pDBModelSection->CheckDuplicates( sa_dupli );
-
-	if (sa_dupli.size() != 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: The following input file elements appear multiple times:\n" );
-		for (z=0;z<(int)sa_dupli.size();z++)
-			m_IN.pkiprintf_err( "    \"%s\"\n", sa_dupli[ z ].c_str() );
-		m_IN.pkiprintf_err( "\n" );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-
-
-	// Process input file
-
-	m_pDBModelSection->ResetTouched();
-	m_pDBModelSection->Touch();
-
-
-	std::string ts;
-	int li;
-
-
-	if (!m_pDBModelSection->GetFlag( ts, "solver_method", "CPKModel_XFlare::InitializeModel()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (Match( ts, "QR" )) {
-
-		m_iSolverMethod = XFLARE_SOLVER_QR;
-
-	} else if (Match( ts, "Cholesky" )) {
-
-		m_iSolverMethod = XFLARE_SOLVER_CHOLESKY;
-
-	} else {
-
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown solver method \"%s\" in input line %d.\n\n",
-			ts.c_str(), li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if (!m_pDBModelSection->GetFlag( ts, "sparse_method", "CPKModel_XFlare::InitializeModel()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (Match( ts, "None" )) {
-
-		m_bCUR = false;
-
-	} else if (Match( ts, "CUR" )) {
-
-		m_bCUR = true;
-
-	} else {
-
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown sparse method \"%s\" in input line %d.\n\n",
-			ts.c_str(), li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if (!m_pDBModelSection->GetFlag( ts, "scoring_matrix", "CPKModel_XFlare::InitializeModel()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (Match( ts, "Kuu" )) {
-
-		m_iCURMethod = XFLARE_CUR_KUU;
-
-	} else if (Match( ts, "KnK" )) {
-
-		m_iCURMethod = XFLARE_CUR_KNK;
-
-	} else if (Match( ts, "Kuu_KnK" )) {
-
-		m_iCURMethod = XFLARE_CUR_KUU_KNK;
-
-	} else {
-
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown scoring matrix \"%s\" in input line %d.\n\n",
-			ts.c_str(), li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if (!m_pDBModelSection->GetFlag( ts, "scoring_method", "CPKModel_XFlare::InitializeModel()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (Match( ts, "sequential" )) {
-
-		m_bCURSeqScores = true;
-
-	} else if (Match( ts, "onetime" )) {
-
-		m_bCURSeqScores = false;
-
-	} else {
-
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown scoring method \"%s\" in input line %d.\n\n",
-			ts.c_str(), li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if (!m_pDBModelSection->GetInteger( m_iCURBuffer, "buffer_size", "CPKModel_XFlare::InitializeModel()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (m_iCURBuffer < 1) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"buffer_size\" must be at least 1, but %d was given in input line %d.\n\n",
-			m_iCURBuffer, li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if (!m_pDBModelSection->GetInteger( m_iAvgEnvPerType, "avg_nenvs", "CPKModel_XFlare::InitializeModel()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (m_iAvgEnvPerType < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"avg_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
-			m_iAvgEnvPerType, li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if (!m_pDBModelSection->GetInteger( m_iMinEnvPerType, "min_nenvs", "CPKModel_XFlare::InitializeModel()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (m_iMinEnvPerType < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"min_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
-			m_iMinEnvPerType, li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if ((m_iAvgEnvPerType > 0) && (m_iMinEnvPerType > m_iAvgEnvPerType)) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"min_nenvs\" (%d) must not exceed \"avg_nenvs\" (%d).\n\n",
-			m_iMinEnvPerType, m_iAvgEnvPerType );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	// The CUR settings were read above (so they count as known), but without CUR they have no effect
-	if (!m_bCUR) {
-		const char *cur_keys[ 5 ] = { "scoring_matrix", "scoring_method", "buffer_size", "avg_nenvs", "min_nenvs" };
-		for (z=0;z<5;z++)
-			if (m_pDBModelSection->GetNextEntryByKey( cur_keys[ z ] )->GetSource() != PK_DATABASE_SOURCE_DEFAULT) {
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::InitializeModel(): Warning: CUR settings are ignored because sparse_method = None.\n\n" );
-				break;
-			}
-	}
-
-
-	if (!m_pDBModelSection->GetInteger( m_iHighErrorEnvs, "high_err_nenvs", "CPKModel_XFlare::InitializeModel()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (m_iHighErrorEnvs < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"high_err_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
-			m_iHighErrorEnvs, li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if (!m_pDBModelSection->GetReal( m_fThresh_Error, "thresh_err", "CPKModel_XFlare::InitializeModel()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (m_fThresh_Error <= 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"thresh_err\" must be positive, but %f was given in input line %d.\n\n",
-			m_fThresh_Error, li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	// Always read (so the entry counts as known), but a value set by the host takes precedence
-	if (m_pDBModelSection->KeyExists( "energy_offset" )) {
-
-		double e0;
-
-		if (!m_pDBModelSection->GetReal( e0, "energy_offset", "CPKModel_XFlare::InitializeModel()", &li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		if (m_bReferenceEnergyOffsetSet)
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::InitializeModel(): Warning: Energy offset %f kJ mol^-1 from input line %d is ignored, the host has set %f kJ mol^-1.\n\n",
-				e0, li, m_fReferenceEnergyOffset );
-		else {
-			m_fReferenceEnergyOffset = e0;
-			m_bReferenceEnergyOffsetSet = true;
-		}
-	}
-
-
-
-	CPKDatabaseSection *sec_kernel;
-
-	sec_kernel = NULL;
-
-	// Loop over all kernels
-	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
-
-		sec_kernel->Touch();
-
-		if (!sec_kernel->GetFlag( ts, "type", "CPKModel_XFlare::InitializeModel()", &li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		if (Match( ts, "NDP" )) {
-
-			double sigma, power;
-
-			if (!sec_kernel->GetReal( power, "power", "CPKModel_XFlare::InitializeModel()", &li ))
-				return PK_ERR_INVALID_FILE_FORMAT;
-
-			if (power <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"power\" must be positive, but %f was given in input line %d.\n\n",
-					power, li );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			if (!sec_kernel->GetReal( sigma, "sigma", "CPKModel_XFlare::InitializeModel()", &li ))
-				return PK_ERR_INVALID_FILE_FORMAT;
-
-			if (sigma <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"sigma\" must be positive, but %f was given in input line %d.\n\n",
-					sigma, li );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma, power ) );
-
-		} else {
-
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown kernel type \"%s\" in input line %d.\n\n",
-				ts.c_str(), li );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-
-		double thresh_env;
-
-		if (!sec_kernel->GetReal( thresh_env, "thresh_env", "CPKModel_XFlare::InitializeModel()", &li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		if (thresh_env < 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"thresh_env\" must not be negative, but %f was given in input line %d.\n\n",
-				thresh_env, li );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-		m_faThresh_Env.push_back( thresh_env );
-
-
-		double thresh_ref;
-
-		if (!sec_kernel->GetReal( thresh_ref, "thresh_ref", "CPKModel_XFlare::InitializeModel()", &li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		if (thresh_ref <= 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"thresh_ref\" must be positive, but %f was given in input line %d.\n\n",
-				thresh_ref, li );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-		m_faThresh_Predict.push_back( thresh_ref );
-
-
-		int max_nenvs;
-
-		if (!sec_kernel->GetInteger( max_nenvs, "max_nenvs", "CPKModel_XFlare::InitializeModel()", &li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		if (max_nenvs < 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"max_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
-				max_nenvs, li );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-		m_iaMaxNEnvs.push_back( max_nenvs );
-
-		if (thresh_env > thresh_ref)
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::InitializeModel(): Warning: thresh_env = %f > thresh_ref = %f for kernel " PK_PF_ST ". This is most likely not a good idea.\n\n",
-				thresh_env, thresh_ref, m_pImpl->m_oaKernels.size() );
-
-
-		CPKDatabaseSection *sec_desc;
-
-		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Missing \"Descriptor\" subsection in \"Kernel\" section in input line %d.\n\n",
-				sec_kernel->GetLineNumber() );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-		sec_desc->Touch();
-
-		if (!sec_desc->GetFlag( ts, "type", "CPKModel_XFlare::InitializeModel()", &li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		int desc_type;
-
-		if (Match( ts, "B1" ))
-			desc_type = XFLARE_DESCRIPTOR_B1;
-		else if (Match( ts, "B2" ))
-			desc_type = XFLARE_DESCRIPTOR_B2;
-		else if (Match( ts, "B2_Simple" ))
-			desc_type = XFLARE_DESCRIPTOR_B2_SIMPLE;
-		else if (Match( ts, "B2_Norm" ))
-			desc_type = XFLARE_DESCRIPTOR_B2_NORM;
-		else if (Match( ts, "B3" ))
-			desc_type = XFLARE_DESCRIPTOR_B3;
-		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown descriptor type \"%s\" in input line %d.\n\n",
-				ts.c_str(), li );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-
-		int nbas_rad, lmax;
-
-		if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::InitializeModel()", &li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		if (nbas_rad < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"nbas_rad\" must be at least 1, but %d was given in input line %d.\n\n",
-				nbas_rad, li );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-		// B1 has no angular part (an "lmax" entry stays untouched and is reported as unknown)
-		lmax = 0;
-
-		if (desc_type != XFLARE_DESCRIPTOR_B1) {
-
-			if (!sec_desc->GetInteger( lmax, "lmax", "CPKModel_XFlare::InitializeModel()", &li ))
-				return PK_ERR_INVALID_FILE_FORMAT;
-
-			if (lmax < 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"lmax\" must be at least 0, but %d was given in input line %d.\n\n",
-					lmax, li );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-		}
-
-
-		std::vector<double> cutoff;
-		int cutoff_li;
-
-		if (!sec_desc->GetRealList( cutoff, "cutoff", "CPKModel_XFlare::InitializeModel()", &cutoff_li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		for (z=0;z<(int)cutoff.size();z++) {
-			if (cutoff[ z ] <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: All cutoff values must be positive, but %f was given in input line %d.\n\n",
-					cutoff[ z ], cutoff_li );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-		}
-
-
-		int cutoff_mode;
-
-		if (!sec_desc->GetFlag( ts, "cutoff_mode", "CPKModel_XFlare::InitializeModel()", &li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		if (Match( ts, "uniform" ))
-			cutoff_mode = XFLARE_CUTOFF_MODE_UNIFORM;
-		else if (Match( ts, "central" ))
-			cutoff_mode = XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE;
-		else if (Match( ts, "neighbor" ))
-			cutoff_mode = XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE;
-		else if (Match( ts, "pairs" ))
-			cutoff_mode = XFLARE_CUTOFF_MODE_PER_PAIR;
-		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown cutoff mode \"%s\" in input line %d.\n\n",
-				ts.c_str(), li );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-
-		if (cutoff_mode == XFLARE_CUTOFF_MODE_UNIFORM) {
-
-			if (cutoff.size() != 1) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Cutoff mode \"uniform\" needs exactly 1 value, but %d were given in input line %d.\n\n",
-					(int)cutoff.size(), cutoff_li );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad );       break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad, lmax ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad, lmax ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad, lmax ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad, lmax ); break;
-			}
-
-		} else {
-
-			// The number of values needed depends on the species, so they must be known here
-			if (GetSystem()->m_iNSpecies < 1) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Cutoff mode \"%s\" needs the atom species, which are not yet known.\n\n",
-					ts.c_str() );
-				return PK_ERR_INVALID_CALL;
-			}
-
-			CPKLAMatrixD desc_cutoffs( m_IN );
-			std::string err;
-
-			if (BuildCutoffMatrix( cutoff_mode, cutoff, desc_cutoffs, err ) != PK_SUCCESS) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: %s (input line %d)\n\n",
-					err.c_str(), cutoff_li );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			m_IN.pkiprintf( "Cutoff matrix of kernel " PK_PF_ST " (cutoff mode \"%s\"):\n", m_pImpl->m_oaKernels.size(), ts.c_str() );
-			PrintCutoffMatrix( desc_cutoffs );
-
-			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, nbas_rad );       break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, nbas_rad, lmax ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, nbas_rad, lmax ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, nbas_rad, lmax ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, nbas_rad, lmax ); break;
-			}
-		}
-
-	}
-
-
-
-	// Check for unknown (and therefore untouched) entries in input file
-
-	std::vector<std::string> sa_untouched;
-
-	m_pDBModelSection->CheckUntouched( sa_untouched );
-
-	if (sa_untouched.size() != 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: The following input file elements are unknown:\n" );
-		for (z=0;z<(int)sa_untouched.size();z++)
-			m_IN.pkiprintf_err( "    %s\n", sa_untouched[ z ].c_str() );
-		m_IN.pkiprintf_err( "\n" );
-		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
 
@@ -847,227 +226,6 @@ int CPKModel_XFlare::InitializeModel() {
 	);
 
 
-
-	
-#if 0
-
-	//////////////// This code is from pktool.cpp
-
-	if ((m_oaKernelList.size() != 0) || (m_oaDescriptorList.size() != 0)) {
-
-		if (m_oaKernelList.size() != m_oaDescriptorList.size()) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Number of kernel entries (" PK_PF_ST ") and descriptor entries (" PK_PF_ST ") does not match.\n\n",
-				m_oaKernelList.size(), m_oaDescriptorList.size() );
-			return PK_ERR_INTERNAL;
-		}
-
-		for (z=0;z<(int)m_oaKernelList.size();z++) {
-
-			const std::vector<double> & kernel_hyps = m_oaKernelList[ z ].second;
-
-			// The ICM kernel couples clusters of different central species. Cutoff modes 2
-			// and 3 make the cutoff depend on the central species, so those clusters end up
-			// on different radial basis and the coupling would compare unlike quantities.
-			if ((m_oaKernelList[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM) &&
-				(m_oaCutoffModeList[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM) &&
-				(m_oaCutoffModeList[ z ].first != XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Kernel %d of " PK_PF_ST ": The \"ndp_icm\" kernel only supports cutoff modes 1 (uniform) "
-					"and 4 (per_neighbor_type), but mode %d (%s) was given.\n\n",
-					z+1, m_oaKernelList.size(), m_oaCutoffModeList[ z ].first, CutoffModeName( m_oaCutoffModeList[ z ].first ) );
-				return PK_ERR_NOT_SUPPORTED;
-			}
-
-			if (m_oaKernelList[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT)
-				AddKernel( XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
-			else if (m_oaKernelList[ z ].first == XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM)
-				AddKernel( XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM, kernel_hyps[ 0 ], kernel_hyps[ 1 ],
-					std::vector<double>( kernel_hyps.begin() + 2, kernel_hyps.end() ) );
-			else if (m_oaKernelList[ z ].first == XFLARE_KERNEL_SQUARED_EXPONENTIAL)
-				AddKernel( XFLARE_KERNEL_SQUARED_EXPONENTIAL, kernel_hyps[ 0 ], kernel_hyps[ 1 ] );
-			else {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown kernel type %d.\n\n",
-					m_oaKernelList[ z ].first );
-				return PK_ERR_INVALID_PARAMETER;
-			}
-
-			// A non-uniform cutoff mode resolves into a matrix here, where the
-			// species (and hence the expected number of values) are known.
-			const bool matrix_cutoffs = (m_oaCutoffModeList[ z ].first != XFLARE_CUTOFF_MODE_UNIFORM);
-			CPKLAMatrixD desc_cutoffs( m_IN );
-
-			if (!matrix_cutoffs && (m_oaCutoffModeList[ z ].second.size() != 1)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Descriptor %d of " PK_PF_ST ": Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
-					z+1, m_oaDescriptorList.size(), m_oaCutoffModeList[ z ].second.size() );
-				return PK_ERR_INVALID_PARAMETER;
-			}
-
-			if (matrix_cutoffs) {
-				std::string err;
-				if (BuildCutoffMatrix( m_oaCutoffModeList[ z ].first, m_oaCutoffModeList[ z ].second, desc_cutoffs, err ) != PK_SUCCESS) {
-					m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Descriptor %d of " PK_PF_ST ": %s\n\n", z+1, m_oaDescriptorList.size(), err.c_str() );
-					return PK_ERR_INVALID_PARAMETER;
-				}
-				m_IN.pkiprintf( "  Descriptor %d of " PK_PF_ST ", cutoff mode \"%s\":\n", z+1, m_oaDescriptorList.size(),
-					CutoffModeName( m_oaCutoffModeList[ z ].first ) );
-				PrintCutoffMatrix( desc_cutoffs );
-			}
-
-			if (m_oaDescriptorList[ z ].first == XFLARE_DESCRIPTOR_B1) {
-				if (matrix_cutoffs)
-					AddDescriptor_B1( desc_cutoffs, (int)m_oaDescriptorList[ z ].second[ 1 ] );
-				else
-					AddDescriptor_B1( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[ z ].second[ 1 ] );
-			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_B2) {
-				if (matrix_cutoffs)
-					AddDescriptor_B2( desc_cutoffs, (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
-				else
-					AddDescriptor_B2( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
-			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_B2_SIMPLE) {
-				if (matrix_cutoffs)
-					AddDescriptor_B2_Simple( desc_cutoffs, (int)m_oaDescriptorList[z].second[ 1 ], (int)m_oaDescriptorList[ z ].second[2] );
-				else
-					AddDescriptor_B2_Simple( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[z].second[ 1 ], (int)m_oaDescriptorList[ z ].second[2] );
-			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_B2_NORM) {
-				if (matrix_cutoffs)
-					AddDescriptor_B2_Norm( desc_cutoffs, (int)m_oaDescriptorList[z].second[ 1 ], (int)m_oaDescriptorList[ z ].second[2] );
-				else
-					AddDescriptor_B2_Norm( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[z].second[ 1 ], (int)m_oaDescriptorList[ z ].second[2] );
-			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_B3) {
-				if (matrix_cutoffs)
-					AddDescriptor_B3( desc_cutoffs, (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
-				else
-					AddDescriptor_B3( m_oaDescriptorList[ z ].second[ 0 ], (int)m_oaDescriptorList[ z ].second[ 1 ], (int)m_oaDescriptorList[ z ].second[ 2 ] );
-			} else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_TWOBODY)
-				AddDescriptor_TwoBody( m_oaDescriptorList[ z ].second[ 0 ] );
-			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_THREEBODY)
-				AddDescriptor_ThreeBody( m_oaDescriptorList[ z ].second[ 0 ] );
-			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_THREEBODY_WIDE)
-				AddDescriptor_ThreeBody_Wide( m_oaDescriptorList[ z ].second[ 0 ] );
-			else if (m_oaDescriptorList[z].first == XFLARE_DESCRIPTOR_FOURBODY)
-				AddDescriptor_FourBody( m_oaDescriptorList[ z ].second[ 0 ] );
-			else {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown descriptor type %d.\n\n",
-					m_oaDescriptorList[z].first );
-				return PK_ERR_INVALID_PARAMETER;
-			}
-		}
-
-		m_IN.pkiprintf( "Added " PK_PF_ST " kernel(s) as specified in the command line.\n\n\n", m_oaKernelList.size() );
-		
-	} else { // Not specified: Use defaults
-
-		AddKernel( XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT, m_fDefaultKernelSigma, m_iDefaultKernelPower );
-
-/*		if ((custom_cutoff.length() != 0) || (custom_radial.length() != 0)) {
-			// A custom radial basis brings its own hyperparameters, which the
-			// cutoff matrix would have to stay consistent with.
-			if (cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"-cutoff_mode %s\" cannot be combined with \"-custom_cutoff\" or \"-custom_radial\".\n\n",
-					CutoffModeName( cutoff_mode ) );
-				return -1;
-			}
-			AddDescriptor_B2_Custom( cutoff, nbas_rad, nbas_ang, custom_cutoff, custom_cutoff_hyps, custom_radial, custom_radial_hyps );
-		} else if (cutoff_mode != XFLARE_CUTOFF_MODE_UNIFORM) {
-			CPKLAMatrixD desc_cutoffs;
-			std::string err;
-			if (BuildCutoffMatrix( cutoff_mode, cutoff_list, desc_cutoffs, err ) != PK_SUCCESS) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: %s\n\n", err.c_str() );
-				return -1;
-			}
-			m_IN.pkiprintf( "Cutoff mode \"%s\":\n", CutoffModeName( cutoff_mode ) );
-			PrintCutoffMatrix( desc_cutoffs );
-			AddDescriptor_B2( desc_cutoffs, nbas_rad, nbas_ang );
-		} else if (cutoff_list.size() > 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Cutoff mode \"uniform\" needs exactly 1 value, but " PK_PF_ST " were given.\n\n",
-				cutoff_list.size() );
-			return -1;
-		} else*/
-			AddDescriptor_B2( m_fDefaultCutoff, m_iDefault_NBas_Rad, m_iDefault_LMax );
-
-		m_IN.pkiprintf( "Added one kernel (default NDP/B2).\n\n\n" );
-	}
-
-
-	// Per-descriptor uncertainty thresholds (one per kernel)
-	if (m_oaDescriptorList.size() != 0) {
-		for (z=0;z<(int)m_oaDescriptorList.size();z++) {
-			if (IsBFamilyDescriptor( m_oaDescriptorList[ z ].first ))
-				m_faThresh_Env.push_back( m_oaDescriptorList[ z ].second[ 3 ] );
-			else
-				m_faThresh_Env.push_back( m_fThresh_Env );
-		}
-	} else
-		m_faThresh_Env.push_back( m_fThresh_Env );
-
-
-
-	///////  This is the code from CMLModel::Initialize()
-
-	if (m_pImpl->m_oaDescriptors.size() != m_oaKernelList.size()) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Number of descriptors (" PK_PF_ST ") does not match number of kernels (" PK_PF_ST ").\n\n",
-			m_pImpl->m_oaDescriptors.size(), m_oaKernelList.size() );
-		return PK_ERR_INTERNAL;
-	}
-
-	for (z=0;z<(int)m_oaKernelList.size();z++) {
-
-		switch( m_oaKernelList[z].first ) {
-
-			case XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT:
-				m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
-				break;
-
-			case XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM: {
-
-				const int n_types = GetSystem()->m_iNSpecies;
-				const int n_off   = n_types * ( n_types - 1 ) / 2;
-				const int n_given = (int)m_oaKernelList[z].second.size() - 2;
-
-				if ((n_given != 0) && (n_given != n_off)) {
-					m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: The ICM kernel needs %d off-diagonal coefficient(s) for %d species, but %d were given.\n\n",
-						n_off, n_types, n_given );
-					return PK_ERR_INVALID_PARAMETER;
-				}
-
-				// Symmetric, unit diagonal; the identity when no coefficients were supplied.
-				CPKLAMatrixD icm_coeffs = CPKLAMatrixD::Identity( m_IN, n_types, n_types );
-
-				int counter = 0;
-				for (int a = 0; a < n_types; a++) {
-					for (int b = a + 1; b < n_types; b++) {
-						if (n_given != 0) {
-							icm_coeffs( a, b ) = m_oaKernelList[z].second[ 2 + counter ];
-							icm_coeffs( b, a ) = m_oaKernelList[z].second[ 2 + counter ];
-						}
-						counter++;
-					}
-				}
-
-				m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct_ICM( m_IN, m_oaKernelList[z].second[0], m_oaKernelList[z].second[1], icm_coeffs ) );
-				break;
-			}
-
-			case XFLARE_KERNEL_SQUARED_EXPONENTIAL:
-				m_pImpl->m_oaKernels.push_back( new CXF_SquaredExponential( m_IN, m_oaKernelList[z].second[0], m_oaKernelList[z].second[1] ) );
-				break;
-
-			default:
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Unknown kernel type: %d.\n\n",
-					m_oaKernelList[z].first );
-				return PK_ERR_INVALID_PARAMETER;
-		}
-	}
-
-
-	m_pImpl->m_pSGPModel = new CXF_SparseGP(
-		m_IN,
-		m_pImpl->m_oaKernels,
-		m_fNoiseEnergy * GetAtomCount() * m_fUnitFactor, // Energy noise of the frame
-		m_fNoiseForce * m_fUnitFactor,                   // Force noise
-		m_fNoiseStress                                   // Stress noise (should it be scaled?)
-	);
-
-#endif
 
 	m_pImpl->m_pSGPModel->m_CUR_seq_scores = m_bCURSeqScores;
 	m_pImpl->m_pSGPModel->m_CUR_method = m_iCURMethod;
@@ -1626,7 +784,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 	// Mark all atoms which are part of some cluster
 
 	if (str->m_iaaaClusters.size() > 0) {
-		for (z=0; z<(int)str->m_iaaaClusters[0].size(); z++) {
+		for (z=0; z<(int)str->m_iaaaClusters[ 0 ].size(); z++) {
 			if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2) 
 				continue;
 			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) // cluster atoms
@@ -2137,9 +1295,9 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, co
 
 	fprintf( a, "%d\n", GetSystem()->GetAtomCount() );
 	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
-			 snap->m_mCell[0], snap->m_mCell[1], snap->m_mCell[2],
-			 snap->m_mCell[3], snap->m_mCell[4], snap->m_mCell[5],
-			 snap->m_mCell[6], snap->m_mCell[7], snap->m_mCell[8]
+			 snap->m_mCell[ 0 ], snap->m_mCell[ 1 ], snap->m_mCell[ 2 ],
+			 snap->m_mCell[ 3 ], snap->m_mCell[ 4 ], snap->m_mCell[ 5 ],
+			 snap->m_mCell[ 6 ], snap->m_mCell[ 7 ], snap->m_mCell[ 8 ]
 	);
 	if (GetSystem()->IsPeriodic())
 		fprintf( a, " pbc=\"T T T\"" );
@@ -2166,38 +1324,6 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, co
 
 	return PK_SUCCESS;
 }
-
-
-
-
-/*
-int CPKModel_XFlare::AddKernel( int id, double sigma, double hyp_2 ) {
-
-	m_oaKernelList.push_back( std::pair<int,std::vector<double> >( id, std::vector<double>() ) );
-	m_oaKernelList.back().second.push_back( sigma );
-	m_oaKernelList.back().second.push_back( hyp_2 );
-
-	return PK_SUCCESS;
-}
-
-
-
-
-// ICM variant: the trailing values are the off-diagonal coregionalization coefficients,
-// in the order ( 0,1 ), ( 0,2 ), ... ( 0,n-1 ), ( 1,2 ), ... ( n-2,n-1 ). An empty list
-// leaves the coregionalization matrix as the identity.
-int CPKModel_XFlare::AddKernel( int id, double sigma, double power, const std::vector<double> & icm_coeffs ) {
-
-	m_oaKernelList.push_back( std::pair<int,std::vector<double> >( id, std::vector<double>() ) );
-	m_oaKernelList.back().second.push_back( sigma );
-	m_oaKernelList.back().second.push_back( power );
-
-	for (int z = 0; z < (int)icm_coeffs.size(); z++)
-		m_oaKernelList.back().second.push_back( icm_coeffs[ z ] );
-
-	return PK_SUCCESS;
-}
-*/
 
 
 
@@ -2840,6 +1966,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 
 	// No CUR from restart file
 	const bool CUR_requested = m_bCUR;
+
 	if (CUR_requested)
 		m_bCUR = false;
 
@@ -2849,7 +1976,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	m_bRestartStarted = true;
 
 	FILE *a;
-	char buf[1024], *p, *q;
+	char buf[ 1024 ], *p, *q;
 	CPKSnapshot_XFlare *snap;
 	std::vector<CPKSnapshot_XFlare*> snaparr;
 	double t0, t1, t2;
@@ -3193,7 +2320,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	//m_IN.pkiprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
 	m_IN.pkiprintf( "\n" );
-	m_IN.pkiprintf( "    The total number of restarted environments:\n" );
+	m_IN.pkiprintf( "    Total number of restarted environments:\n" );
 
 	for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++) {
 		std::vector<int> iaenvs_kernel;// = iaenvs[ikernel];
@@ -3231,7 +2358,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 
 	/*************************************************************************/
 
-	m_IN.pkiprintf( "The total restart time: %.3f seconds.\n", PKGetTime()-t0 );
+	m_IN.pkiprintf( "Total restart time: %.3f seconds.\n", PKGetTime()-t0 );
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
 
@@ -3404,7 +2531,7 @@ int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
 	time_t now;
 	struct tm *tm_now;
 	const char *month;
-	char elStr[5];
+	char elStr[ 5 ];
 	FILE *f;
 
 
@@ -3452,12 +2579,12 @@ int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
 
 	for (z=0;z<m_SYS.GetAtomCount();z++) {
 
-		sprintf( elStr, "%2s", m_SYS.m_saLabels[z].c_str() );
+		sprintf( elStr, "%2s", m_SYS.m_saLabels[ z ].c_str() );
 
 		double tf;
 
 		if (m_faLoc.size() != 0)
-			tf = m_faLoc[z] * 50.0; // To fill the "%6.2f" format...
+			tf = m_faLoc[ z ] * 50.0; // To fill the "%6.2f" format...
 		else
 			tf = 0;
 
@@ -3465,11 +2592,11 @@ int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
 			f,
 			"HETATM%5d %3s  LIG  %4d    %8.3f%8.3f%8.3f%6.2f%6.2f          %2s  \n",
 			z+1,
-			m_SYS.m_saLabels[z].c_str(),
+			m_SYS.m_saLabels[ z ].c_str(),
 			1,
-			m_vaPositions[z][0],
-			m_vaPositions[z][1],
-			m_vaPositions[z][2],
+			m_vaPositions[ z ][ 0 ],
+			m_vaPositions[ z ][ 1 ],
+			m_vaPositions[ z ][ 2 ],
 			0.0,
 			tf,
 			elStr
@@ -3502,179 +2629,6 @@ int CPKSnapshot_XFlare::GetDescriptorCount( int kernel ) const {
 	return ((CXF_Structure*)m_pStructure)->m_descriptors[ kernel ].m_n_descriptors;
 }
 
-
-
-
-#if 0
-
-
-int CPKSnapshot_XFlare::ReadXYZ( FILE *f, bool force, bool restart ) {
-
-	UNUSED( f ); UNUSED( force ); UNUSED( restart );
-
-	PKABORT;
-
-	PK_TIMER_START_1( XFLARE_ML_ReadXYZ );
-
-/*	int ret;
-	std::vector<CPKVector3> coord;
-	std::vector<std::vector<double> > additional_columns;
-	std::vector<std::string> labels;
-	std::string comment;
-
-	ret = m_IN.ReadXYZ( f, coord, &labels, &comment, &additional_columns );*/
-
-	PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-
-	return PK_SUCCESS;
-
-
-
-/*	PK_TIMER_START_1( XFLARE_ML_ReadXYZ );
-
-	char buf[1024], *p, *q;
-	int n, z, z2, nc;
-	bool needlabels;
-
-
-	if (f == NULL) {
-		m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: File handle is NULL.\n\n" );
-		PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-		return PK_ERR_FILE_NOT_FOUND;
-	}
-
-	fgets( buf, 1023, f );
-
-	if (feof(f)) {
-		PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-		return -1;
-	}
-
-	n = atoi( buf );
-
-	fgets( buf, 1023, f );
-
-	if (!force || restart)
-		m_sComment = (const char*)buf;
-
-	if (!restart && (m_SYS.GetAtomCount() == 0)) {
-		m_SYS.m_iAtomCount = n;
-		m_SYS.m_saLabels.resize( n );
-		needlabels = true;
-	} else {
-		if (m_SYS.GetAtomCount() != n) {
-			m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected atom count %d != %d.\n\n",
-				n, m_SYS.GetAtomCount() );
-			PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-			return -1;
-		}
-		needlabels = false;
-	}
-
-	m_vaPositions.resize( n );
-	m_vaReferenceForces.resize( n );
-
-	if (restart)
-		m_iaEnvsAdded.resize( n );
-
-	nc = 0;
-
-	for (z=0;z<n;z++) {
-		fgets( buf, 1023, f );
-		if (feof( f )) {
-			m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected end of file at coordinate line %d/%d.\n\n",
-				z+1, n );
-			PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-			return -1;
-		}
-		p = buf;
-		for (z2=0;z2<8;z2++) {
-			while ((*p == ' ') || (*p == '\t'))
-				p++;
-			q = p;
-			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
-				q++;
-			if ((*q == 0) || (q == p)) {
-				if (z != 0) {
-					if (nc != z2) {
-						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns (%d != %d) in line %d.\n\n",
-							z2, nc, z+1 );
-						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-						return -1;
-					}
-				} else {
-					nc = z2;
-					// A restart file has to carry the 8th column, which holds the m_iaEnvsAdded bitmask.
-					if (restart) {
-						if (nc != 8) {
-							m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: A restart file needs 8 columns, but %d were found.\n\n",
-								nc );
-							PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-							return -1;
-						}
-					} else if ((nc != 4) && (nc != 7)) {
-						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected number of columns %d.\n\n",
-							nc );
-						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-						return -1;
-					}
-				}
-				break;
-			}
-			*q = 0;
-			switch(z2) {
-				case 0:
-					if (needlabels)
-						m_SYS.m_saLabels[z] = (const char*)p;
-					else if (strcmp( p, m_SYS.m_saLabels[z].c_str() ) != 0) {
-						m_IN.pkiprintf_err( "\nCSnapshot::ReadXYZ(): Error: Unexpected label at position %d/%d: \"%s\" != \"%s\".\n\n",
-							z+1, n, p, m_SYS.m_saLabels[z].c_str() );
-						PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-						return -1;
-					}
-					break;
-				case 1:
-					if (force)
-						m_vaReferenceForces[z][0] = atof( p );
-					else
-						m_vaPositions[z][0] = atof( p );
-					break;
-				case 2:
-					if (force)
-						m_vaReferenceForces[z][1] = atof( p );
-					else
-						m_vaPositions[z][1] = atof( p );
-					break;
-				case 3:
-					if (force)
-						m_vaReferenceForces[z][2] = atof( p );
-					else
-						m_vaPositions[z][2] = atof( p );
-					break;
-				case 4:
-					m_vaReferenceForces[z][0] = atof( p );
-					break;
-				case 5:
-					m_vaReferenceForces[z][1] = atof( p );
-					break;
-				case 6:
-					m_vaReferenceForces[z][2] = atof( p );
-					break;
-				case 7:
-					if (restart)
-						m_iaEnvsAdded[z] = atoi( p );
-					break;
-			}
-			p = q+1;
-		}
-	}
-
-	PK_TIMER_STOP_1( XFLARE_ML_ReadXYZ );
-
-	return PK_SUCCESS;*/
-}
-
-#endif
 
 
 

@@ -185,7 +185,7 @@ void CXF_Structure::compute_descriptors() {
 
 	m_descriptors.clear();
 	for (int i = 0; i < (int)m_descriptor_calculators.size(); i++)
-		m_descriptors.push_back( m_descriptor_calculators[i]->compute_struc( *this ) );
+		m_descriptors.push_back( m_descriptor_calculators[ i ]->compute_struc( *this ) );
 }
 
 
@@ -221,15 +221,15 @@ void CXF_Structure::compute_neighbors() {
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < m_noa; i++) {
 
-			const CPKVector3 pos_atom = m_wrapped_positions[i];
+			const CPKVector3 pos_atom = m_wrapped_positions[ i ];
 			const int i_index = i * m_noa * sweep_no;
 			int counter = 0;
 
 			for (int j = 0; j < m_noa; j++) {
 
-				const double dx = m_wrapped_positions[j][0] - pos_atom[0];
-				const double dy = m_wrapped_positions[j][1] - pos_atom[1];
-				const double dz = m_wrapped_positions[j][2] - pos_atom[2];
+				const double dx = m_wrapped_positions[ j ][ 0 ] - pos_atom[ 0 ];
+				const double dy = m_wrapped_positions[ j ][ 1 ] - pos_atom[ 1 ];
+				const double dz = m_wrapped_positions[ j ][ 2 ] - pos_atom[ 2 ];
 
 				for (int s1 = -m_sweep; s1 < m_sweep + 1; s1++) {
 					for (int s2 = -m_sweep; s2 < m_sweep + 1; s2++) {
@@ -243,13 +243,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 							// Store coordinates and distance.
 							if ((distsq < cutoffsq) && (distsq != 0)) {
-								m_neighbor_count[i]++;
+								m_neighbor_count[ i ]++;
 								const int row_index = i_index + counter;
 								all_positions( row_index, 0 ) = sqrt( distsq );
 								all_positions( row_index, 1 ) = imx;
 								all_positions( row_index, 2 ) = imy;
 								all_positions( row_index, 3 ) = imz;
-								all_indices[row_index] = j;
+								all_indices[ row_index ] = j;
 								counter++;
 							}
 						}

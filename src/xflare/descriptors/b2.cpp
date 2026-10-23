@@ -302,7 +302,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_count = atom_n_count[ i ];
 		const int cum_neigh = cumulative_neighbor_count[ i ];
 
-		desc.m_descriptors[s].AssignRow( B2_vals, i, s_count );
+		desc.m_descriptors[ s ].AssignRow( B2_vals, i, s_count );
 
 		#ifndef PK_XFLARE_LOWMEM
 			desc.m_descriptor_force_dervs[ s ].AssignBlock( B2_force_dervs, n_neigh * 3, n_d,
@@ -310,7 +310,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		#endif
 
 		desc.m_neighbor_coordinates[ s ].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
-		desc.m_descriptor_norms[s](s_count) = B2_norms( i );
+		desc.m_descriptor_norms[ s ]( s_count ) = B2_norms( i );
 		desc.m_descriptor_force_dots[ s ].AssignSegment( B2_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
 
 		desc.m_neighbor_counts[ s ][ s_count ] = n_neigh;
@@ -422,7 +422,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						const int n2_l = n2 * n_harmonics + l * l;
 
 						for (int m = 0; m < (2 * l + 1); m++)
-							a += sbv[(n1_l+m)+(atom)*sbv_y] * sbv[(n2_l+m)+(atom)*sbv_y];
+							a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbv[ (n2_l+m)+(atom)*sbv_y ];
 							//single_bond_vals( n1_l+m,atom ) * single_bond_vals( n2_l+m,atom);
 
 						B2_vals( atom, counter ) = a;
@@ -435,8 +435,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 								for (int m = 0; m < (2 * l + 1); m++) {
 									b +=
-										sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
-										sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+										sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+										sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
 									} // m
 
 									#ifdef PK_XFLARE_LOWMEM
@@ -964,11 +964,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 										//     desc.single_bond_vals( atom, n2_l+m ) * desc.single_bond_force_dervs( ind, n1_l+m );
 										//a += sbv[atom+(n1_l+m)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
 										//     sbv[atom+(n2_l+m)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
-										a += sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
-											 sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
 									}
 									//descriptor_force_dervs( counter, tcol ) = a;
-									dfd[counter+tcol*dfd_y] = a;
+									dfd[ counter+tcol*dfd_y ] = a;
 								#else // Not PK_OPT_RS
 									for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
 										descriptor_force_dervs( counter, tcol ) +=
@@ -1065,24 +1065,24 @@ PK_PRAGMA_OMP( "omp parallel for" )
 PK_PRAGMA_OMP( "omp parallel for" )
 			for (int atom = 0; atom < n_atoms; atom++) {
 
-				if (species != str.species[atom])
+				if (species != str.species[ atom ])
 					continue;
 
 				int col_counter = 0;
 
 				for (int atom_i=0; atom_i < atom; atom_i++)
-					if (str.species[atom_i] == species)
-						col_counter += str.neighbor_count[atom_i] * 3;
+					if (str.species[ atom_i ] == species)
+						col_counter += str.neighbor_count[ atom_i ] * 3;
 
-				const int force_start = str.cumulative_neighbor_count[atom] * 3;
+				const int force_start = str.cumulative_neighbor_count[ atom ] * 3;
 
-				if (col_counter + (str.neighbor_count[atom]-1)*3 + 2 >= force_dot.GetCols()) {
+				if (col_counter + (str.neighbor_count[ atom ]-1)*3 + 2 >= force_dot.GetCols()) {
 					m_IN.pkiprintf_err( "\nCXF_B2::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
-						col_counter + (str.neighbor_count[atom]-1)*3 + 2, force_dot.GetCols() );
+						col_counter + (str.neighbor_count[ atom ]-1)*3 + 2, force_dot.GetCols() );
 					PKABORT;
 				}
 
-				for (int n = 0; n < str.neighbor_count[atom]; n++) {
+				for (int n = 0; n < str.neighbor_count[ atom ]; n++) {
 
 					for (int comp = 0; comp < 3; comp++) {
 
@@ -1214,10 +1214,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 								#ifdef PK_OPT_RS
 									for (int m = 0; m < n_m; m++)
-										a += sbv1[m] * sbfd[ind+(n2_l+m)*sbfd_y] +
-											 sbv2[m] * sbfd[ind+(n1_l+m)*sbfd_y];
+										a += sbv1[ m ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+											 sbv2[ m ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
 
-									dfd[trow + counter * dfd_y] = a;
+									dfd[ trow + counter * dfd_y ] = a;
 								#else
 									for (int m = 0; m < n_m; m++)
 										a += desc.m_single_bond_vals( atom, n1_l + m ) * desc.m_single_bond_force_dervs( ind, n2_l + m ) +

@@ -1266,7 +1266,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 					}
 				}
 
-				if (m_training_structures[j]->m_stresses.GetDim() != 0) {
+				if (m_training_structures[ j ]->m_stresses.GetDim() != 0) {
 					kern_mat.AssignBlock( m_Kuf_kernels[ i ], n3, 6, n1, m_label_count[ j ] + current_count, u_ind,      m_label_count[ j ] + current_count );
 					kern_mat.AssignBlock( envs_struc_kernels, n4, 6, n2, n_atoms * 3 + 1,                    u_ind + n3, m_label_count[ j ] + current_count );
 				}
@@ -2057,15 +2057,15 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 
 	for (int i = 0; i < m_n_kernels; i++) {
 
-		n_hyps = (int)m_kernels[i]->m_kernel_hyperparameters.size();
+		n_hyps = (int)m_kernels[ i ]->m_kernel_hyperparameters.size();
 
 		hyps_curr = std::vector<double>( n_hyps );
 		for (int z=0;z<n_hyps;z++)
 			hyps_curr[ z ] = m_hyperparameters[ hyp_index + z ];
 
-		const int size = m_Kuu_kernels[i].GetRows();
+		const int size = m_Kuu_kernels[ i ].GetRows();
 
-		Kuu_grad = m_kernels[i]->Kuu_grad( m_sparse_descriptors[ i ], m_Kuu_kernels[ i ], hyps_curr );
+		Kuu_grad = m_kernels[ i ]->Kuu_grad( m_sparse_descriptors[ i ], m_Kuu_kernels[ i ], hyps_curr );
 		if (!precomputed_KnK)
 			Kuf_grad = m_kernels[ i ]->Kuf_grad( m_sparse_descriptors[ i ], m_training_structures, i, m_Kuf_kernels[ i ], hyps_curr );
 
@@ -2561,7 +2561,7 @@ void CXF_SparseGP::write_mapping_coefficients( std::string file_name, std::strin
 	coeff_file << contributor << "\n";
 
 	// Write the kernel power
-	m_kernels[kernel_index]->write_info(coeff_file);
+	m_kernels[ kernel_index ]->write_info(coeff_file);
 
 	// Write descriptor information to file.
 	int coeff_size = mapping_coeffs.GetRowVector( 0 ).GetDim();

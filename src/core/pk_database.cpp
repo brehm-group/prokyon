@@ -51,7 +51,7 @@ const char *GetSourceVersion_pk_database() {
 
 bool CPKDatabaseValue::ReadFile_internal( CPKDatabase *pdb, CPKMemFile & mf, bool force ) {
 
-	char buf[256];
+	char buf[ 256 ];
 	const char *p, *q, *r;
 	int i;
 
@@ -107,7 +107,7 @@ _begin:
 		i = (int)strspn( p, "0123456789.+-eE" );
 
 		memcpy( buf, p, i );
-		buf[i] = 0;
+		buf[ i ] = 0;
 
 		if (IsValidInteger( buf )) {
 			m_iType = PK_DATABASE_TYPE_INTEGER;
@@ -189,7 +189,7 @@ _quotnext:
 			i = (int)strspn( p, PK_DATABASE_IDENTIFIER_CHARSET );
 
 			memcpy( buf, p, i );
-			buf[i] = 0;
+			buf[ i ] = 0;
 
 			m_pData = new std::string( buf );
 
@@ -223,7 +223,7 @@ _quotnext:
 bool CPKDatabaseSection::ReadFile_internal( CPKDatabase *pdb, CPKMemFile & mf, int source ) {
 
 	const char *p, *q;
-	char buf[256];
+	char buf[ 256 ];
 	int i;
 
 
@@ -329,7 +329,7 @@ _cnext:
 	}
 
 	memcpy( buf, p+2, q-p-2 );
-	buf[q-p-2] = 0;
+	buf[ q-p-2 ] = 0;
 
 	if (strcmp_nocase( buf, m_sName.c_str() ) != 0) {
 		pkprintf_err( "\nCPKDatabaseSection::ReadFile_internal(): Error: Opening and closing section names do not match (\"<%s> ... </%s>\").\n\n",
@@ -352,7 +352,7 @@ bool CPKDatabaseSection::ReadFile_internal_inner( CPKDatabase *pdb, CPKMemFile &
 	const char *p;
 	CPKDatabaseSection *pn;
 	CPKDatabaseEntry *pe;
-	char buf[256];
+	char buf[ 256 ];
 	int i;
 
 
@@ -397,7 +397,7 @@ bool CPKDatabaseSection::ReadFile_internal_inner( CPKDatabase *pdb, CPKMemFile &
 			i = (int)strspn( p, PK_DATABASE_IDENTIFIER_CHARSET );
 
 			mf.fread( buf, i );
-			buf[i] = 0;
+			buf[ i ] = 0;
 			pe->m_sKey = (const char*)buf;
 
 			//mf.SkipEmpty( " \t\r\n" );
@@ -536,6 +536,12 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 		pkprintf_or_file( a, "|\n" );
 	}
 
+	int maxl=0;
+
+	for (z=0;z<(int)elem->m_oaEntries.size();z++)
+		if ((int)strlen( elem->m_oaEntries[ z ]->GetKey() ) > maxl)
+			maxl = (int)strlen( elem->m_oaEntries[ z ]->GetKey() );
+
 	for (z=0;z<(int)elem->m_oaEntries.size();z++) {
 		pkprintf_or_file( a, "  " );
 		for (z2=1;z2<depth;z2++) if ((bitmask & pow2n(z2)) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
@@ -544,10 +550,10 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 			pkprintf_or_file( a, "`--" );
 		else
 			pkprintf_or_file( a, "|--" );
-		pkprintf_or_file( a, " %s", elem->m_oaEntries[z]->GetKey() );
-		if (elem->m_oaEntries[z]->GetValue()->GetType() != PK_DATABASE_TYPE_VOID) {
+		pkprintf_or_file( a, " %-*s", maxl, elem->m_oaEntries[ z ]->GetKey() );
+		if (elem->m_oaEntries[ z ]->GetValue()->GetType() != PK_DATABASE_TYPE_VOID) {
 			pkprintf_or_file( a, " --> " );
-			REC_PrintValue( a, elem->m_oaEntries[z]->GetValue() );
+			REC_PrintValue( a, elem->m_oaEntries[ z ]->GetValue() );
 		}
 		pkprintf_or_file( a, "\n" );
 	}
@@ -576,7 +582,8 @@ void CPKDatabase::REC_PrintValue( FILE *a, const CPKDatabaseValue *val ) const {
 			break;
 
 		case PK_DATABASE_TYPE_REAL:
-			pkprintf_or_file( a, "%f", val->GetReal() );
+			//pkprintf_or_file( a, "%f", val->GetReal() );
+			pkprintf_or_file( a, "%s", FormatReal_Crop( val->GetReal(), 6 ).c_str() );
 			break;
 
 		case PK_DATABASE_TYPE_BOOLEAN:
@@ -880,12 +887,12 @@ CPKDatabaseSection::~CPKDatabaseSection() {
 	int z;
 
 	for (z=0;z<(int)m_oaChildSections.size();z++)
-		delete m_oaChildSections[z];
+		delete m_oaChildSections[ z ];
 
 	m_oaChildSections.clear();
 
 	for (z=0;z<(int)m_oaEntries.size();z++)
-		delete m_oaEntries[z];
+		delete m_oaEntries[ z ];
 
 	m_oaEntries.clear();
 }
@@ -1568,7 +1575,7 @@ bool CPKDatabaseSection::GetRealList( std::vector<double> & dest, const char *ke
 				pkprintf_err( "\n" );
 				if (fname != NULL)
 					pkprintf_err( "%s: ", fname );
-				pkprintf_err( "Error: Entry %d of list \"%s\" in input file section \"%s\" is \"%s\", but must be a Real.\n\n",
+				pkprintf_err( "Error: Entry %d of list \"%s\" in input file section \"%s\" is \"%s\", expected a Real.\n\n",
 					z+1, key, GetName(), PKDatabaseTypeString( val->GetType() ) );
 				return false;
 			}
@@ -1758,7 +1765,7 @@ bool CPKDatabaseSection::GetRealList_Silent( std::vector<double> & dest, const c
 				pkprintf_err( "\n" );
 				if (fname != NULL)
 					pkprintf_err( "%s: ", fname );
-				pkprintf_err( "Error: Entry %d of list \"%s\" in input file section \"%s\" is \"%s\", but must be a Real.\n\n",
+				pkprintf_err( "Error: Entry %d of list \"%s\" in input file section \"%s\" is \"%s\", expected a Real.\n\n",
 					z+1, key, GetName(), PKDatabaseTypeString( val->GetType() ) );
 				return false;
 			}

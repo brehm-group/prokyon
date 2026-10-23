@@ -261,8 +261,8 @@ extern bool g_bTTYError;
 extern void (*g_pFuncOut)( const char *s, va_list args );
 extern void (*g_pFuncError)( const char *s, va_list args );
 
-extern char g_sExeName[512];
-extern char g_sExeNameShort[512];
+extern char g_sExeName[ 512 ];
+extern char g_sExeNameShort[ 512 ];
 
 //>>>BETA
 extern bool g_bBetaMode;
@@ -278,6 +278,8 @@ extern bool g_bBetaMode;
 #endif
 
 
+
+std::string FormatReal_Crop( double val, int prec );
 
 bool FileExists( const char *s );
 
@@ -668,7 +670,7 @@ inline bool IsRegExPatternDelim( char c ) {
 
 inline unsigned int pow2i(int i) {
 
-	static unsigned int table[32] = {
+	static unsigned int table[ 32 ] = {
 		1,
 		2,
 		4,
@@ -702,7 +704,7 @@ inline unsigned int pow2i(int i) {
 		1073741824,
 		2147483648
 	};
-	return table[i];
+	return table[ i ];
 }
 
 

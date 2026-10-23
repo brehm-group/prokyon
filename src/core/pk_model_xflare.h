@@ -41,6 +41,36 @@
 
 
 
+#define XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT       1
+#define XFLARE_KERNEL_NORMALIZED_DOT_PRODUCT_ICM   2
+#define XFLARE_KERNEL_SQUARED_EXPONENTIAL          3
+
+
+
+#define XFLARE_DESCRIPTOR_B1               1
+#define XFLARE_DESCRIPTOR_B2               2
+#define XFLARE_DESCRIPTOR_B2_SIMPLE        3
+#define XFLARE_DESCRIPTOR_B2_NORM          4
+#define XFLARE_DESCRIPTOR_B3               5
+#define XFLARE_DESCRIPTOR_TWOBODY          6
+#define XFLARE_DESCRIPTOR_THREEBODY        7
+#define XFLARE_DESCRIPTOR_THREEBODY_WIDE   8
+#define XFLARE_DESCRIPTOR_FOURBODY         9
+
+
+
+// How the per-type-pair cutoff matrix is built from the values given on the
+// command line. Element (i, j) of the matrix is the cutoff for a central atom
+// of species i and a neighbor of species j.
+#define XFLARE_CUTOFF_MODE_UNIFORM             1  // One value for every pair.
+#define XFLARE_CUTOFF_MODE_PER_PAIR            2  // Symmetric; n*(n+1)/2 values, upper triangle incl. diagonal.
+#define XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE    3  // n values c_i, matrix(i, j) = c_i (every column identical).
+#define XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE   4  // n values c_j, matrix(i, j) = c_j (every row identical).
+
+
+
+
+
 // Use PIMPL idiom to hide flare-internal data types from the header
 class CPKModel_XFlare_Implementation;
 
@@ -182,6 +212,9 @@ public:
 private:
 
 	int SetDefaults_XFlare();
+
+
+	int Parse_Input();
 
 
 	int AddDescriptor_B1( double cutoff, int n_rad );

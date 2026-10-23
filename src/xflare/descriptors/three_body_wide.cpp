@@ -274,7 +274,7 @@ CXF_DescriptorValues CXF_ThreeBodyWide::compute_struc( CXF_Structure & structure
 
 						//desc.descriptor_force_dots[current_type](count * 2 * 3 + 3 + m) =
 						//	desc.descriptor_force_dervs[current_type].row(count * 2 * 3 + 3 + m).dot(desc.descriptors[current_type].row(count));
-						desc.m_descriptor_force_dots[current_type](count * 2 * 3 + 3 + m) = LA_DotP(
+						desc.m_descriptor_force_dots[ current_type ]( count * 2 * 3 + 3 + m ) = LA_DotP(
 							desc.m_descriptor_force_dervs[ current_type ].GetRowVector( count * 2 * 3 + 3 + m ),
 							desc.m_descriptors[ current_type ].GetRowVector( count ) );
 

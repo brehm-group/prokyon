@@ -164,7 +164,7 @@ CXF_DescriptorValues CXF_ThreeBody::compute_struc( CXF_Structure & structure ) {
 			// Record species and neighbor count.
 			// (For the 3-body descriptor, there are 2 neighbors.)
 			desc.m_n_clusters_by_type.push_back( n_s );
-			desc.m_cumulative_type_count.push_back( desc.m_cumulative_type_count[s] + n_s );
+			desc.m_cumulative_type_count.push_back( desc.m_cumulative_type_count[ s ] + n_s );
 			desc.m_n_clusters += n_s;
 			desc.m_n_neighbors_by_type.push_back( n_neigh );
 

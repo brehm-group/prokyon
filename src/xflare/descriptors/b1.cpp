@@ -308,7 +308,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		desc.m_descriptors[ s ].AssignRow( B1_vals, i, s_count );
 
 // #ifndef PK_XFLARE_LOWMEM
-		desc.m_descriptor_force_dervs[s].AssignBlock( B1_force_dervs, n_neigh * 3, n_d, cum_neigh * 3, 0, n_count * 3, 0 );
+		desc.m_descriptor_force_dervs[ s ].AssignBlock( B1_force_dervs, n_neigh * 3, n_d, cum_neigh * 3, 0, n_count * 3, 0 );
 // #endif
 
 		desc.m_neighbor_coordinates[ s ].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
@@ -407,7 +407,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			#ifdef PK_OPT_RS
 
-				const double val = sbv[n1 + atom * sbv_y];
+				const double val = sbv[ n1 + atom * sbv_y ];
 				B1_vals( atom, n1 ) = val;
 
 				// Store force derivatives.
@@ -478,7 +478,7 @@ CPKLAMatrixD CXF_B1::compute_force_dot(
 
 	PK_TIMER_START_2( XFLARE_B1_compute_force_dot );
 
-	const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[species] );
+	const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[ species ] );
 
 	PK_TIMER_STOP_2( XFLARE_B1_compute_force_dot );
 
@@ -494,7 +494,7 @@ CPKLAMatrixD CXF_B1::compute_force_dervs(
 
 	PK_TIMER_START_2( XFLARE_B1_compute_force_dervs );
 
-	const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[species];
+	const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[ species ];
 
 	PK_TIMER_STOP_2( XFLARE_B1_compute_force_dervs );
 

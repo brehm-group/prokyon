@@ -205,7 +205,7 @@ int CPKMemFile::printf( const char *s, ... ) {
 
 int CPKMemFile::vprintf( const char *s, va_list vl ) {
 
-	static char buf[4096];
+	static char buf[ 4096 ];
 	int i;
 
 	if (strlen(s) > 4095) {
@@ -273,7 +273,7 @@ void CPKMemFile::fgets( char *buf, PK_INT_TYPE len ) {
 		i = len-1;
 
 	memcpy( buf, &m_pBuffer[ m_iPointerRead ], i );
-	buf[i] = 0;
+	buf[ i ] = 0;
 
 	m_iPointerRead += i;
 }
@@ -380,7 +380,7 @@ bool CPKMemFile::ReadFile( const char *s ) {
 
 	fclose( a );
 
-	m_pBuffer[len] = 0;
+	m_pBuffer[ len ] = 0;
 
 	m_iContent = (PK_INT_TYPE)len;
 	m_iPointerRead = 0;
@@ -422,10 +422,10 @@ bool CPKMemFile::WriteFile( const char *s ) {
 int CPKMemFile::scanf( const char *s, void *data ) {
 
 	int i;
-	char buf[4096];
+	char buf[ 4096 ];
 	unsigned char *p, *q;
 
-	p = &m_pBuffer[m_iPointerRead];
+	p = &m_pBuffer[ m_iPointerRead ];
 
 	while ((*p == ' ') || (*p == '\r') || (*p == '\n')) {
 		p++;
@@ -448,7 +448,7 @@ int CPKMemFile::scanf( const char *s, void *data ) {
 	}
 
 	memcpy( buf, p, q-p );
-	buf[q-p] = 0;
+	buf[ q-p ] = 0;
 
 	i = sscanf( buf, s, data );
 

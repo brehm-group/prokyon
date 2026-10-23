@@ -128,17 +128,17 @@ void CPKMemLogEngine::Report() {
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>>>>>>>>>>> Memory Report >>>>>>>>>>>>\n\n" );
 
-	m_IN.pkiprintf( "  Name                                     |   Count |    Cumul |        CurrSize         |         MaxSize\n" );
+	m_IN.pkiprintf( "  Name                                     |   Count |    Cumul |      Curr. Size         |       Max. Size\n" );
 	m_IN.pkiprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
 
 	for (z=0;z<(int)m_oaMemLogSlots.size();z++) {
 
-		if (m_oaMemLogSlots[z] == NULL) {
+		if (m_oaMemLogSlots[ z ] == NULL) {
 			nl = true;
 			continue;
 		}
 
-		if (m_oaMemLogSlots[z]->m_iCumulativeCounter == 0)
+		if (m_oaMemLogSlots[ z ]->m_iCumulativeCounter == 0)
 			continue;
 
 		if (nl) {
@@ -147,36 +147,36 @@ void CPKMemLogEngine::Report() {
 		}
 
 		PK_CONSOLE_COLOR col;
-		if (((double)m_oaMemLogSlots[z]->m_iCurrentSize/m_iMemlogTotal >= 0.1) ||
-			((double)m_oaMemLogSlots[z]->m_iMaxSize/m_iMemlogTotalMax >= 0.1))
+		if (((double)m_oaMemLogSlots[ z ]->m_iCurrentSize/m_iMemlogTotal >= 0.1) ||
+			((double)m_oaMemLogSlots[ z ]->m_iMaxSize/m_iMemlogTotalMax >= 0.1))
 			col = PK_COL_RED;
-		else if (((double)m_oaMemLogSlots[z]->m_iCurrentSize/m_iMemlogTotal >= 0.01) ||
-			((double)m_oaMemLogSlots[z]->m_iMaxSize/m_iMemlogTotalMax >= 0.01))
+		else if (((double)m_oaMemLogSlots[ z ]->m_iCurrentSize/m_iMemlogTotal >= 0.01) ||
+			((double)m_oaMemLogSlots[ z ]->m_iMaxSize/m_iMemlogTotalMax >= 0.01))
 			col = PK_COL_YELLOW;
 		else
 			col = PK_COL_NORMAL;
 
-		m_IN.pkiprintf( col, "  %-40s", m_oaMemLogSlots[z]->m_sName.c_str() );
+		m_IN.pkiprintf( col, "  %-40s", m_oaMemLogSlots[ z ]->m_sName.c_str() );
 		m_IN.pkiprintf( " | " );
-		m_IN.pkiprintf( col, "%7d", m_oaMemLogSlots[z]->m_iCounter );
+		m_IN.pkiprintf( col, "%7d", m_oaMemLogSlots[ z ]->m_iCounter );
 		m_IN.pkiprintf( " | " );
-		m_IN.pkiprintf( col, "%8d", m_oaMemLogSlots[z]->m_iCumulativeCounter );
+		m_IN.pkiprintf( col, "%8d", m_oaMemLogSlots[ z ]->m_iCumulativeCounter );
 		m_IN.pkiprintf( " | " );
 		m_IN.pkiprintf( col, "%11.3f MiB =%5.1f%%",
-			(double)m_oaMemLogSlots[z]->m_iCurrentSize/1024.0/1024.0,
-			(double)m_oaMemLogSlots[z]->m_iCurrentSize/m_iMemlogTotal*100.0
+			(double)m_oaMemLogSlots[ z ]->m_iCurrentSize/1024.0/1024.0,
+			(double)m_oaMemLogSlots[ z ]->m_iCurrentSize/m_iMemlogTotal*100.0
 		);
 		m_IN.pkiprintf( " | " );
-		m_IN.pkiprintf( col, "%11.3f MiB", (double)m_oaMemLogSlots[z]->m_iMaxSize/1024.0/1024.0 );
+		m_IN.pkiprintf( col, "%11.3f MiB", (double)m_oaMemLogSlots[ z ]->m_iMaxSize/1024.0/1024.0 );
 		m_IN.pkiprintf( "\n" );
 	}
 
 	m_IN.pkiprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
-	m_IN.pkiprintf( "  Name                                     |   Count |    Cumul |        CurrSize         |         MaxSize\n" );
+	m_IN.pkiprintf( "  Name                                     |   Count |    Cumul |      Curr. Size         |       Max. Size\n" );
 
 	m_IN.pkiprintf( "\n\n" );
-	m_IN.pkiprintf( "  Current allocation: %11s\n", FormatBytes( (double)m_iMemlogTotal ).c_str() );
-	m_IN.pkiprintf( "  Maximum allocation: %11s\n", FormatBytes( (double)m_iMemlogTotalMax ).c_str() );
+	m_IN.pkiprintf( "  Current total allocation: %11s\n", FormatBytes( (double)m_iMemlogTotal ).c_str() );
+	m_IN.pkiprintf( "  Maximum total allocation: %11s\n", FormatBytes( (double)m_iMemlogTotalMax ).c_str() );
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<<<<<<<< Memory Report <<<<<<<<<<<<\n\n" );
 }

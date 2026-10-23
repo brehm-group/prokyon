@@ -92,8 +92,8 @@ FILE *g_fStreamError = stderr;
 void (*g_pFuncError)( const char *s, va_list args ) = NULL;
 bool g_bTTYError = true;
 
-char g_sExeName[512];
-char g_sExeNameShort[512];
+char g_sExeName[ 512 ];
+char g_sExeNameShort[ 512 ];
 
 
 std::vector<CPKLibraryCredits*> g_oaLibraryCredits;
@@ -114,6 +114,18 @@ std::vector<CPKLibraryCredits*> g_oaLibraryCredits;
 
 
 
+std::string FormatReal_Crop( double val, int prec ) {
+	char buf[ 64 ], *p;
+	sprintf( buf, "%.*f", prec, val );
+	p = &buf[ strlen( buf ) -1 ];
+	while ((*p == '0') && (*(p-1) != '.') && (p-1 >= buf))
+		*(p--) = 0;
+	return buf;
+}
+
+
+
+
 bool FileExists( const char *s ) {
 
 	FILE *a;
@@ -130,7 +142,7 @@ bool FileExists( const char *s ) {
 
 void FreeFileName( const char *s ) {
 
-	char tbuf[256], buf[384];
+	char tbuf[ 256 ], buf[ 384 ];
 	const char *p, *q;
 	int z;
 
@@ -202,7 +214,7 @@ void FreeFileName( const char *s ) {
 FILE* OpenFileWrite( const char *buf, bool text, std::string *out ) {
 
 	FILE *a;
-	char tmpbuf[256];
+	char tmpbuf[ 256 ];
 
 	if (strlen( buf ) > 220) {
 		memcpy( tmpbuf, buf, 100 );
@@ -1533,7 +1545,7 @@ bool IsValidInteger( const char *s ) {
 
 std::string FormatBytes( double i ) {
 
-	char buf[64], buf2[64];
+	char buf[ 64 ], buf2[ 64 ];
 
 	if (i < 0) {
 		buf2[ 0 ] = '-';
@@ -1560,7 +1572,7 @@ std::string FormatBytes( double i ) {
 
 std::string FormatBytesShort( double i ) {
 
-	char buf[64], buf2[64];
+	char buf[ 64 ], buf2[ 64 ];
 
 	if (i < 0) {
 		buf2[ 0 ] = '-';
@@ -1607,7 +1619,7 @@ std::string FormatList( const std::vector<int> & list, bool sort ) {
 
 	std::string ts;
 	std::vector<int> tlist;
-	char buf[128];
+	char buf[ 128 ];
 	int z, b;
 
 
@@ -1651,7 +1663,7 @@ std::string FormatList( const std::vector<int> & list, bool sort ) {
 long CheckLargestNumber( const char *s ) {
 
 	const char *p, *q;
-	char buf[32];
+	char buf[ 32 ];
 	long ti, ti2;
 
 
@@ -1734,7 +1746,7 @@ void PK_UninstallSignalHandler();
 unsigned long FindRelAddress( const char *msg ) {
 
 	const char *p, *q;
-	char buf[32], *endptr;
+	char buf[ 32 ], *endptr;
 	unsigned long addr;
 
 
@@ -2045,6 +2057,8 @@ void PK_InstallSignalHandler() {
 
 
 
+const char* GetRevisionInfo_pk_calibrate( unsigned int len );
+const char* GetSourceVersion_pk_calibrate();
 const char* GetRevisionInfo_pk_database( unsigned int len );
 const char* GetSourceVersion_pk_database();
 const char* GetRevisionInfo_pk_file( unsigned int len );
@@ -2076,6 +2090,8 @@ const char* GetSourceVersion_pk_tools();
 #ifdef PK_MODEL_XFLARE
 	const char* GetRevisionInfo_pk_model_xflare( unsigned int len );
 	const char* GetSourceVersion_pk_model_xflare();
+	const char* GetRevisionInfo_pk_model_xflare_input( unsigned int len );
+	const char* GetSourceVersion_pk_model_xflare_input();
 #endif
 
 
@@ -2106,6 +2122,7 @@ void WriteRevisionInfo() {
 
 _begin:
 
+	sa.push_back( GetRevisionInfo_pk_calibrate( len ) );
 	sa.push_back( GetRevisionInfo_pk_database( len ) );
 	sa.push_back( GetRevisionInfo_pk_file( len ) );
 	sa.push_back( GetRevisionInfo_pk_instance( len ) );
@@ -2122,6 +2139,7 @@ _begin:
 
 	#ifdef PK_MODEL_XFLARE
 		sa.push_back( GetRevisionInfo_pk_model_xflare( len ) );
+		sa.push_back( GetRevisionInfo_pk_model_xflare_input( len ) );
 	#endif
 
 	#ifdef PK_BUILD_OLD_PKTOOL
@@ -2159,6 +2177,7 @@ void CheckSourceVersion() {
 
 	p = GetSourceVersion_pk_tools();
 
+	if (strcmp( p, GetSourceVersion_pk_calibrate() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_database() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_file() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_instance() ) != 0) b = true;
@@ -2174,6 +2193,7 @@ void CheckSourceVersion() {
 
 	#ifdef PK_MODEL_XFLARE
 		if (strcmp( p, GetSourceVersion_pk_model_xflare() ) != 0) b = true;
+		if (strcmp( p, GetSourceVersion_pk_model_xflare_input() ) != 0) b = true;
 	#endif
 
 	#ifdef PK_BUILD_OLD_PKTOOL

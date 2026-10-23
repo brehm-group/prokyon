@@ -129,7 +129,7 @@ CXF_DescriptorValues CXF_TwoBody::compute_struc( CXF_Structure & structure ) {
 			// Record species and neighbor count.
 			// (For the 2-body descriptor, there is 1 neighbor.)
 			desc.m_n_clusters_by_type.push_back( n_s );
-			desc.m_cumulative_type_count.push_back( desc.m_cumulative_type_count[s] + n_s );
+			desc.m_cumulative_type_count.push_back( desc.m_cumulative_type_count[ s ] + n_s );
 			desc.m_n_clusters += n_s;
 			desc.m_n_neighbors_by_type.push_back( n_s );
 

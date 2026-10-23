@@ -56,6 +56,7 @@ const char *GetSourceVersion_pktool() {
 #include "../core/pk_model_xflare.h"
 #include "../core/pk_tools.h"
 #include "../core/pk_database.h"
+#include "../core/pk_calibrate.h"
 
 #include <vector>
 
@@ -344,6 +345,7 @@ _end:
 
 
 
+
 int main( int argc, char *argv[] ) {
 
 	UNUSED(argc);
@@ -577,6 +579,8 @@ int main( int argc, char *argv[] ) {
 	}
 
 
+	m_IN.pkiprintf( "\n" );
+
 	model->StartArchiveAndRestart();
 
 	// Model setup completed
@@ -592,6 +596,19 @@ int main( int argc, char *argv[] ) {
 	/**************************************************************************************************************************/
 
 		double t_load, t_train, t_pred;
+		int n_ml = 0;
+
+		double run_t0 = PKGetTime();
+
+
+
+		// Test calibration (one calibration curve per species, linear regression)
+
+		CPKCalibrateEngine cali;
+
+		cali.Initialize( m_IN.GetSystem()->m_iNSpecies, PK_CALIBRATE_MODEL_LINREG );
+
+
 
 		m_IN.pkiprintf( "   Step  Mode  t_Load  t_Pred  t_Train" );
 		if (model->GetKernelCount() > 1) {
@@ -693,7 +710,7 @@ int main( int argc, char *argv[] ) {
 				amaxloc[ z ] = 0;
 				for (z2=0;z2<m_IN.GetSystem()->GetAtomCount();z2++)
 					if (psnap_xf->m_faaLoc[ z ][ z2 ] > amaxloc[ z ])
-						amaxloc[ z ] = psnap_xf->m_faaLoc[z][ z2 ];
+						amaxloc[ z ] = psnap_xf->m_faaLoc[ z ][ z2 ];
 			}
 
 			psnap->CalcForceDeviation( mae, rmse, maxe );
@@ -701,6 +718,25 @@ int main( int argc, char *argv[] ) {
 			delta_e = (psnap->m_fPredictedEnergy - psnap->m_fReferenceEnergy) / m_IN.GetSystem()->GetAtomCount();
 
 			t_pred = PKGetTime() - t_pred;
+
+
+
+			// Train calibration
+			for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++)
+				cali.AddTrainingPoint(
+					m_IN.GetSystem()->m_iaType[ z ], // Slot = Species
+					psnap_xf->m_faaLoc[ 0 ][ z ],    // independent variable = local uncertainty
+					(psnap->m_vaPredictedForces[ z ] - psnap->m_vaReferenceForces[ z ]).GetLength()  // dependent variable = force real error
+				);
+
+			// Print calibration
+			cali.PerformFit();
+			for (z=0;z<m_IN.GetSystem()->m_iNSpecies;z++) {
+				char buf[ 256 ];
+				sprintf( buf, "cali_%s.csv", m_IN.GetSystem()->m_saTypes[ z ].c_str() );
+				cali.Plot( z, buf );
+			}
+
 
 
 _nopredict:
@@ -719,6 +755,8 @@ _nopredict:
 				#ifdef PK_MEMLOG
 					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
 				#endif
+
+				n_ml++;
 
 			//////////////////////////////////////////////////////////
 			} else { // "DFT Step"
@@ -819,7 +857,14 @@ _nopredict:
 		else
 			m_IN.pkiprintf( "    Environments\n" );
 
-		m_IN.pkiprintf( "\n" );
+		m_IN.pkiprintf( "\n\n" );
+
+
+		m_IN.pkiprintf( "Average time per processed frame: %f seconds\n\n",
+			(PKGetTime() - run_t0) / g_oaSnapshots.size() );
+
+		m_IN.pkiprintf( "%d out of " PK_PF_ST " frames were predicted via ML (%.3f%%).\n\n",
+			n_ml, g_oaSnapshots.size(), (double)n_ml/g_oaSnapshots.size() * 100.0 );
 
 
 	/**************************************************************************************************************************/

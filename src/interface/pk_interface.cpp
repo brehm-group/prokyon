@@ -874,7 +874,7 @@ extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, con
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( ">>> prokyon_set_cell_vectors( %d, %d, %p ) >>>\n", instance, nval, (void*)pval );
 		for (int z=0;z<nval;z++)
-			pkprintf( "   %2d.)  %12.9f\n", z+1, pval[z] );
+			pkprintf( "   %2d.)  %12.9f\n", z+1, pval[ z ] );
 	#endif
 
 	if (pval == NULL) {
@@ -954,7 +954,7 @@ extern "C" int prokyon_send_positions( const int instance, const int npos, const
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( ">>> prokyon_send_positions( %d, %d, %p ) >>>\n", instance, npos, (void*)ppos );
 		for (int z=0;z<npos/3;z++)
-			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, ppos[z*3], ppos[z*3+1], ppos[z*3+2] );
+			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, ppos[ z*3 ], ppos[ z*3+1 ], ppos[ z*3+2 ] );
 	#endif
 
 	if (ppos == NULL) {
@@ -1080,7 +1080,7 @@ extern "C" int prokyon_send_ref_forces( const int instance, const int nfrc, cons
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( ">>> prokyon_send_ref_forces( %d, %d, %p ) >>>\n", instance, nfrc, (void*)pfrc );
 		for (int z=0;z<nfrc/3;z++)
-			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, pfrc[z*3], pfrc[z*3+1], pfrc[z*3+2] );
+			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, pfrc[ z*3 ], pfrc[ z*3+1 ], pfrc[ z*3+2 ] );
 	#endif
 
 	if (pfrc == NULL) {
@@ -1363,7 +1363,7 @@ extern "C" int prokyon_receive_predicted_forces( const int instance, const int n
 
 	#ifdef PK_DEBUG_INTERFACE
 		for (int z=0;z<nfrc/3;z++)
-			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, pfrc[z*3], pfrc[z*3+1], pfrc[z*3+2] );
+			pkprintf( "   %6d.)  %12.9f  %12.9f  %12.9f\n", z+1, pfrc[ z*3 ], pfrc[ z*3+1 ], pfrc[ z*3+2 ] );
 		pkprintf( "<<< prokyon_receive_predicted_forces <<<\n" );
 	#endif
 

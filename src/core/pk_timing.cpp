@@ -203,7 +203,7 @@ void CPKTimerEngine::Report() {
 	if (m_oaTimerSlotStack.size() != 0) {
 		m_IN.pkiprintf_err( PK_COL_PINK, "Warning: Timer stack is not empty.\n" );
 		for (z=0;z<(int)m_oaTimerSlotStack.size();z++)
-			m_IN.pkiprintf( "    %d.) %s\n", z+1, m_oaTimerSlotStack[z]->m_sName.c_str() );
+			m_IN.pkiprintf( "    %d.) %s\n", z+1, m_oaTimerSlotStack[ z ]->m_sName.c_str() );
 		m_IN.pkiprintf( "\n\n" );
 	}
 
@@ -221,12 +221,12 @@ void CPKTimerEngine::Report() {
 
 	for (z=0;z<(int)m_oaTimerSlots.size();z++) {
 
-		if (m_oaTimerSlots[z] == NULL) {
+		if (m_oaTimerSlots[ z ] == NULL) {
 			nl = true;
 			continue;
 		}
 
-		if (m_oaTimerSlots[z]->m_iCounter == 0)
+		if (m_oaTimerSlots[ z ]->m_iCounter == 0)
 			continue;
 
 		// For readability: empty line after each new timer category
@@ -239,20 +239,20 @@ void CPKTimerEngine::Report() {
 			m_IN.pkiprintf( "\n" );
 		}
 
-		if (m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 >= 10.0)
+		if (m_oaTimerSlots[ z ]->m_fSelfTime/ttot*100.0 >= 10.0)
 			col = PK_COL_RED;
-		else if (m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 >= 1.0)
+		else if (m_oaTimerSlots[ z ]->m_fSelfTime/ttot*100.0 >= 1.0)
 			col = PK_COL_YELLOW;
 		else
 			col = PK_COL_NORMAL;
 
-		m_IN.pkiprintf( col, "  %-35s", m_oaTimerSlots[z]->m_sName.c_str() );
+		m_IN.pkiprintf( col, "  %-35s", m_oaTimerSlots[ z ]->m_sName.c_str() );
 		m_IN.pkiprintf( "|" );
-		m_IN.pkiprintf( col, "%9d", m_oaTimerSlots[z]->m_iCounter );
+		m_IN.pkiprintf( col, "%9d", m_oaTimerSlots[ z ]->m_iCounter );
 		m_IN.pkiprintf( " |" );
-		m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fTime, m_oaTimerSlots[z]->m_fTime/ttot*100.0 );
+		m_IN.pkiprintf( "%14.7f =%5.1f%%", m_oaTimerSlots[ z ]->m_fTime, m_oaTimerSlots[ z ]->m_fTime/ttot*100.0 );
 		m_IN.pkiprintf( " |" );
-		double c1 = m_oaTimerSlots[z]->m_fCPUTime / m_oaTimerSlots[z]->m_fTime;
+		double c1 = m_oaTimerSlots[ z ]->m_fCPUTime / m_oaTimerSlots[ z ]->m_fTime;
 		if (c1 > 999.999)
 			c1 = 999.999;
 		if (c1 < 0.5)
@@ -264,16 +264,16 @@ void CPKTimerEngine::Report() {
 
 		#ifdef PK_TIMING_SELF_TIME
 			m_IN.pkiprintf( " |" );
-			if ((m_oaTimerSlots[z]->m_fSelfTime < 0) || (m_oaTimerSlots[z]->m_fSelfTime > 1.0e6)) {
+			if ((m_oaTimerSlots[ z ]->m_fSelfTime < 0) || (m_oaTimerSlots[ z ]->m_fSelfTime > 1.0e6)) {
 				m_IN.pkiprintf( col, "%14.7f        ", -1.0 );
 				m_IN.pkiprintf( " |" );
 				m_IN.pkiprintf( col, "%13s", "" );
 				m_IN.pkiprintf( " |" );
 				m_IN.pkiprintf( col, "%13s", "" );
 			} else {
-				m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[z]->m_fSelfTime, m_oaTimerSlots[z]->m_fSelfTime/ttot*100.0 );
+				m_IN.pkiprintf( col, "%14.7f =%5.1f%%", m_oaTimerSlots[ z ]->m_fSelfTime, m_oaTimerSlots[ z ]->m_fSelfTime/ttot*100.0 );
 				m_IN.pkiprintf( " |" );
-				double c2 = m_oaTimerSlots[z]->m_fSelfCPUTime / m_oaTimerSlots[z]->m_fSelfTime;
+				double c2 = m_oaTimerSlots[ z ]->m_fSelfCPUTime / m_oaTimerSlots[ z ]->m_fSelfTime;
 				if (c2 > 999.999)
 					c2 = 999.999;
 				if (c2 < 0.5)
@@ -283,13 +283,13 @@ void CPKTimerEngine::Report() {
 				else
 					m_IN.pkiprintf( " %7.3f", c2 );
 				m_IN.pkiprintf( " |" );
-				if (m_oaTimerSlots[z]->m_iCounter > 1)
-					m_IN.pkiprintf( col, "%13.7f", m_oaTimerSlots[z]->m_fSelfMin );
+				if (m_oaTimerSlots[ z ]->m_iCounter > 1)
+					m_IN.pkiprintf( col, "%13.7f", m_oaTimerSlots[ z ]->m_fSelfMin );
 				else
 					m_IN.pkiprintf( col, "%13s", "" );
 				m_IN.pkiprintf( " |" );
-				if (m_oaTimerSlots[z]->m_iCounter > 1)
-					m_IN.pkiprintf( col, "%13.7f", m_oaTimerSlots[z]->m_fSelfMax );
+				if (m_oaTimerSlots[ z ]->m_iCounter > 1)
+					m_IN.pkiprintf( col, "%13.7f", m_oaTimerSlots[ z ]->m_fSelfMax );
 				else
 					m_IN.pkiprintf( col, "%13s", "" );
 			}

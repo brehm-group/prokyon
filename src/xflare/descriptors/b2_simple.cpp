@@ -273,9 +273,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_count = atom_n_count[ i ];
 		const int cum_neigh = cumulative_neighbor_count[ i ];
 
-		desc.m_descriptors[s].AssignRow( B2_vals, i, s_count );
+		desc.m_descriptors[ s ].AssignRow( B2_vals, i, s_count );
 
-		desc.m_descriptor_force_dervs[s].AssignBlock( B2_force_dervs, n_neigh * 3, n_d, cum_neigh * 3, 0, n_count * 3, 0 );
+		desc.m_descriptor_force_dervs[ s ].AssignBlock( B2_force_dervs, n_neigh * 3, n_d, cum_neigh * 3, 0, n_count * 3, 0 );
 
 		desc.m_neighbor_coordinates[ s ].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
 		desc.m_descriptor_norms[ s ]( s_count ) = B2_norms( i );
@@ -359,7 +359,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				#ifdef PK_OPT_RS
 					// Store descriptor value
 					for (int m = 0; m < (2 * l + 1); m++)
-						a += sbv[(n1_l + m) + atom * sbv_y] * sbv[(n1_l + m) + atom * sbv_y];
+						a += sbv[ (n1_l + m) + atom * sbv_y ] * sbv[ (n1_l + m) + atom * sbv_y ];
 
 					B2_vals( atom, counter ) = a;
 
@@ -370,7 +370,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							const int ind = force_start + n * 3 + comp;
 
 							for (int m = 0; m < (2 * l + 1); m++)
-								b += 2 * sbv[(n1_l + m) + atom * sbv_y] * sbfd[ind + (n1_l + m) * sbfd_y];
+								b += 2 * sbv[ (n1_l + m) + atom * sbv_y ] * sbfd[ ind + (n1_l + m) * sbfd_y ];
 
 							B2_force_dervs( ind, counter ) = b;
 						}
@@ -429,7 +429,7 @@ CPKLAMatrixD CXF_B2_Simple::compute_force_dot(
 
 	PK_TIMER_START_2( XFLARE_B2_Simple_comp_force_dot );
 
-	const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[species] );
+	const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[ species ] );
 
 	PK_TIMER_STOP_2( XFLARE_B2_Simple_comp_force_dot );
 
@@ -445,7 +445,7 @@ CPKLAMatrixD CXF_B2_Simple::compute_force_dervs(
 
 	PK_TIMER_START_2( XFLARE_B2_Simple_comp_force_dervs );
 
-	const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[species];
+	const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[ species ];
 
 	PK_TIMER_STOP_2( XFLARE_B2_Simple_comp_force_dervs );
 

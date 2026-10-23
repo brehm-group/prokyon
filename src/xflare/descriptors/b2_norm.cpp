@@ -263,8 +263,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		#endif
 
 		desc.m_neighbor_coordinates[ s ].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
-		desc.m_descriptor_norms[s](s_count) = B2_norms( i );
-		desc.m_unnormalized_norms[s](s_count) = B2_unnorm_norms( i );
+		desc.m_descriptor_norms[ s ]( s_count ) = B2_norms( i );
+		desc.m_unnormalized_norms[ s ]( s_count ) = B2_unnorm_norms( i );
 		desc.m_descriptor_force_dots[ s ].AssignSegment( B2_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
 
 		desc.m_neighbor_counts[ s ][ s_count ] = n_neigh;
@@ -469,13 +469,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			//    Both were established once in compute_struc.
 			const double norm_val = desc.m_unnormalized_norms[ species ]( cluster );
 
-			std::vector<double> B_hat(n_d);
+			std::vector<double> B_hat( n_d );
 			for (int c = 0; c < n_d; c++)
-				B_hat[c] = desc.m_descriptors[ species ]( cluster, c );
+				B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
 
 			// Reused by every (neighbor, component) below; each pass assigns all n_d
 			// entries before reading them, so no re-initialization is needed.
-			std::vector<double> J_col(n_d);
+			std::vector<double> J_col( n_d );
 
 			// 2. Compute the unnormalized descriptor derivatives (J)
 			for (int n = 0; n < n_atom_neighbors; n++) {
@@ -498,8 +498,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 								#ifdef PK_OPT_RS
 									for (int m = 0; m < (2 * l + 1); m++) {
-										a += sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
-											 sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
 									}
 								#else
 									for (int m = 0; m < (2 * l + 1); m++) {
@@ -510,8 +510,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									}
 								#endif
 
-								J_col[counter] = a;
-								B_hat_J_dot += a * B_hat[counter]; // This is (B_hat * J)
+								J_col[ counter ] = a;
+								B_hat_J_dot += a * B_hat[ counter ]; // This is (B_hat * J)
 								counter++;
 							} // l
 						} // n2
@@ -520,19 +520,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					// 3. Apply the quotient rule
 					if (norm_val > 0.0) {
 						for (int c = 0; c < n_d; c++) {
-							double val = (J_col[c] - B_hat[c] * B_hat_J_dot) / norm_val; // This is ∇B_hat
+							double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
 							#ifdef PK_OPT_RS
-								dfd[c + tcol * dfd_y] = val;
+								dfd[ c + tcol * dfd_y ] = val;
 							#else
-								descriptor_force_dervs(c, tcol) = val;
+								descriptor_force_dervs( c, tcol ) = val;
 							#endif
 						}
 					} else {
 						for (int c = 0; c < n_d; c++) {
 							#ifdef PK_OPT_RS
-								dfd[c + tcol * dfd_y] = 0.0;
+								dfd[ c + tcol * dfd_y ] = 0.0;
 							#else
-								descriptor_force_dervs(c, tcol) = 0.0;
+								descriptor_force_dervs( c, tcol ) = 0.0;
 							#endif
 						}
 					}
@@ -623,9 +623,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		// 1. Fetch the normalized descriptor (B_hat) and the norm it was divided by.
 		const double norm_val = desc.m_unnormalized_norms[ species ]( cluster );
 
-		std::vector<double> B_hat(n_d);
+		std::vector<double> B_hat( n_d );
 		for (int c = 0; c < n_d; c++)
-			B_hat[c] = desc.m_descriptors[ species ]( cluster, c );
+			B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
 
 		// Reused by every (neighbor, component) below
 		std::vector<double> J_col(n_d);
@@ -651,8 +651,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 							#ifdef PK_OPT_RS
 								for (int m = 0; m < (2 * l + 1); m++) {
-									a += sbv[(n1_l+m)+(atom)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
-										 sbv[(n2_l+m)+(atom)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+									a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+										 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
 								}
 							#else
 								for (int m = 0; m < (2 * l + 1); m++) {
@@ -663,8 +663,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								}
 							#endif
 
-							J_col[counter] = a;
-							B_hat_J_dot += a * B_hat[counter]; // This is (B_hat * J)
+							J_col[ counter ] = a;
+							B_hat_J_dot += a * B_hat[ counter ]; // This is (B_hat * J)
 							counter++;
 						} // l
 					} // n2
@@ -673,19 +673,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// 3. Apply the quotient rule
 				if (norm_val > 0.0) {
 					for (int c = 0; c < n_d; c++) {
-						double val = (J_col[c] - B_hat[c] * B_hat_J_dot) / norm_val; // This is ∇B_hat
+						double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
 						#ifdef PK_OPT_RS
-							dfd[trow + c * dfd_y] = val;
+							dfd[ trow + c * dfd_y ] = val;
 						#else
-							descriptor_force_dervs(trow, c) = val;
+							descriptor_force_dervs( trow, c ) = val;
 						#endif
 					}
 				} else {
 					for (int c = 0; c < n_d; c++) {
 						#ifdef PK_OPT_RS
-							dfd[trow + c * dfd_y] = 0.0;
+							dfd[ trow + c * dfd_y ] = 0.0;
 						#else
-							descriptor_force_dervs(trow, c) = 0.0;
+							descriptor_force_dervs( trow, c ) = 0.0;
 						#endif
 					}
 				}

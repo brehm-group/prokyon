@@ -130,12 +130,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			int current_count = 0;
 
 			if (strucs[ i ]->m_energy.GetDim() != 0) {
-				Kuf_grad[j].AssignBlock( envs_struc[ j ], n_sparse, 1, 0, 0, 0, label_count[ i ] );
+				Kuf_grad[ j ].AssignBlock( envs_struc[ j ], n_sparse, 1, 0, 0, 0, label_count[ i ] );
 				current_count++;
 			}
 
-			if (strucs[i]->m_forces.GetDim() != 0) {
-				Kuf_grad[j].AssignBlock( envs_struc[ j ], n_sparse, n_atoms * 3, 0, 1, 0, label_count[ i ] + current_count );
+			if (strucs[ i ]->m_forces.GetDim() != 0) {
+				Kuf_grad[ j ].AssignBlock( envs_struc[ j ], n_sparse, n_atoms * 3, 0, 1, 0, label_count[ i ] + current_count );
 				current_count += n_atoms * 3;
 			}
 

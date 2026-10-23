@@ -176,7 +176,7 @@ void WriteHeader( CPKInstance & inst ) {
 	bool b;
 	struct tm *today;
 	time_t ltime;
-	char buf[256], host[256];
+	char buf[ 256 ], host[ 256 ];
 	const char *cwd;
 	int z, ti;
 	std::vector<std::string> tsa;
@@ -378,7 +378,7 @@ void WriteHeader( CPKInstance & inst ) {
 	buf[ strlen( buf )-1 ] = 0;
 	inst.pkiprintf( PK_COL_WHITE, "  * " );
 
-	if (host[0] != 0)
+	if (host[ 0 ] != 0)
 		inst.pkiprintf( "Running on %s at %s", host, buf );
 	else
 		inst.pkiprintf( "Running at %s", buf );

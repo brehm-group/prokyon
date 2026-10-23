@@ -92,7 +92,7 @@ public:
 
 	~CPKModelParameter() {
 		for (int z=0;z<(int)m_oaValues.size();z++)
-			delete m_oaValues[z];
+			delete m_oaValues[ z ];
 		m_oaValues.clear();
 	}
 

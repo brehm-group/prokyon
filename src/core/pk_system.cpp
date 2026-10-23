@@ -53,7 +53,7 @@ const char *GetSourceVersion_pk_system() {
 void CPKSystem::BuildAtomTypes() {
 
 	int z, z2;
-	char buf[128], *p;
+	char buf[ 128 ], *p;
 
 	m_saTypes.clear();
 	m_iaTypeCount.clear();
@@ -343,7 +343,7 @@ int CPKSnapshot::GetHighErrorAtomIndices( std::vector<int> & indices, double thr
 
 	// Sort the collected indices based on the error values in descending order
 	std::sort( indices.begin(), indices.end(), [&atomic]( int a, int b ) {
-		return atomic[a] > atomic[b];
+		return atomic[ a ] > atomic[ b ];
 	});
 
 	return PK_SUCCESS;
