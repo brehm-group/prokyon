@@ -1661,6 +1661,28 @@ int CPKModel_XFlare::UpdateModel() {
 
 
 
+int CPKModel_XFlare::StartArchiveAndRestart() {
+
+	FILE *a;
+
+	if (!m_bArchiveStarted) {
+		a = OpenFileWrite( "structures.xyz" );
+		m_bArchiveStarted = true;
+		fclose( a );
+	}
+
+	if (!m_bRestartStarted) {
+		a = OpenFileWrite( "prokyon.restart" );
+		m_bRestartStarted = true;
+		fclose( a );
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
 /**
  * @brief Append one reference frame to the `structures.xyz` archive.
  *
@@ -2901,6 +2923,14 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
 
 	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::GetKernelCount() const {
+
+	return (int)m_pImpl->m_oaKernels.size();
 }
 
 

@@ -167,6 +167,18 @@ public:
 	}
 
 
+	int GetKernelCount() const;
+
+
+	int GetNumEnvironments() const;
+
+
+	void GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel ) const;
+
+
+	int StartArchiveAndRestart();
+
+
 private:
 
 	int SetDefaults_XFlare();
@@ -250,12 +262,6 @@ private:
 	void PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const;
 
 
-	int GetNumEnvironments() const;
-
-
-	void GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel ) const;
-
-
 	int ReadRestartFile( const char *fname );
 
 
@@ -263,6 +269,9 @@ private:
 
 
 	int Scan_Hyperparameters( CPKSnapshot_XFlare *snap );
+
+
+	/***************************************************************************/
 
 
 	double m_fUnitFactor;
@@ -287,10 +296,6 @@ private:
 	double m_fNoiseEnergy; 
 	double m_fNoiseForce;
 	double m_fNoiseStress; 
-
-	//std::vector<std::pair<int,std::vector<double> > > m_oaDescriptorList;
-	//std::vector<std::pair<int,std::vector<double> > > m_oaKernelList;
-	//std::vector<std::pair<int,std::vector<double> > > m_oaCutoffModeList;
 
 	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;
 

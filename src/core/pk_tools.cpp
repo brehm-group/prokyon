@@ -130,7 +130,7 @@ bool FileExists( const char *s ) {
 
 void FreeFileName( const char *s ) {
 
-	char tbuf[256], buf[256];
+	char tbuf[256], buf[384];
 	const char *p, *q;
 	int z;
 

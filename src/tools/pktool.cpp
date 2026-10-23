@@ -64,6 +64,30 @@ const char *GetSourceVersion_pktool() {
 
 class CPK_PKTool_Snapshot {
 public:
+
+
+	void CalcForceDeviation( double & mae, double & rmse, double & max ) const {
+
+		int z;
+		double tf;
+
+		mae = 0;
+		rmse = 0;
+		max = 0;
+
+		for (z=0;z<(int)m_vaPositions.size()*3;z++) {
+			tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaReferenceForces[ z/3 ][ z%3 ];
+			mae += fabs( tf );
+			rmse += tf * tf;
+			if (fabs( tf ) > max)
+				max = fabs( tf );
+		}
+
+		mae /= (double)(m_vaPositions.size()*3);
+		rmse = sqrt( rmse / (double)(m_vaPositions.size()*3) );
+	}
+
+
 	std::vector<CPKVector3> m_vaPositions;        // In Angstrom
 	std::vector<CPKVector3> m_vaReferenceForces;  // In KJ mol^-1 Angstrom^-1
 	std::vector<CPKVector3> m_vaPredictedForces;  // In KJ mol^-1 Angstrom^-1
@@ -73,6 +97,7 @@ public:
 	double m_fPredictedEnergy;                    // In KJ mol^-1
 	bool m_bHaveEnergy;
 };
+
 
 
 
@@ -323,7 +348,7 @@ int main( int argc, char *argv[] ) {
 
 	UNUSED(argc);
 
-	int ret, z, ti, stepidx;
+	int ret, z, z2, stepidx;
 	bool predict_energy;
 
 
@@ -512,11 +537,15 @@ int main( int argc, char *argv[] ) {
 	}
 
 
+	CPKModel_XFlare *model = (CPKModel_XFlare*)m_IN.Model();
 
-	if (m_IN.Model()->InitializeModel() != PK_SUCCESS) {
+	if (model->InitializeModel() != PK_SUCCESS) {
 		pkprintf_err( "\nCould not initialize model.\n\n" );
 		PKABORT;
 	}
+
+
+	model->StartArchiveAndRestart();
 
 	// Model setup completed
 
@@ -530,9 +559,38 @@ int main( int argc, char *argv[] ) {
 	if (Match( mode, "rehearsal" )) {
 	/**************************************************************************************************************************/
 
+		double t_load, t_train, t_pred;
+
+		m_IN.pkiprintf( "   Step  Mode  t_Load  t_Pred   t_Trn" );
+		if (model->GetKernelCount() > 1) {
+			for (z=0;z<model->GetKernelCount();z++)
+				m_IN.pkiprintf( "  Local%d", z+1 );
+		} else
+			m_IN.pkiprintf( "   Local" );
+
+		m_IN.pkiprintf( "        MAE       RMSE        Max    Delta_E" );
+		#ifdef PK_MEMLOG
+			m_IN.pkiprintf( "        Memory" );
+		#endif
+		if (model->GetKernelCount() > 1)
+			m_IN.pkiprintf( "    Environments per kernel\n" );
+		else
+			m_IN.pkiprintf( "    Environments\n" );
+
+		m_IN.pkiprintf( " --------------------------------------------------------------------------------------------------------------------------" );
+		for (z=1;z<model->GetKernelCount();z++)
+			m_IN.pkiprintf( "--------" );
+		m_IN.pkiprintf( "\n" );
+
+
 		for (stepidx=0;stepidx<(int)g_oaSnapshots.size();stepidx++) {
 
-			m_IN.pkiprintf( "Step %d...\n", stepidx+1 );
+			t_load = 0.0;
+			t_train = 0.0;
+			t_pred = 0.0;
+
+
+			t_load = PKGetTime();
 
 			psnap = g_oaSnapshots[ stepidx ];
 
@@ -558,28 +616,83 @@ int main( int argc, char *argv[] ) {
 				PKABORT;
 			}
 
-			if ((ret = m_IN.ReceiveCanPredict( ti )) != PK_SUCCESS) {
+			CPKSnapshot_XFlare *psnap_xf = (CPKSnapshot_XFlare*)m_IN.GetCurrentSnapshot();
+
+			t_load = PKGetTime() - t_load;
+
+
+			std::vector<double> amaxloc;
+			double mae=0.0, rmse=0.0, maxe=0.0, delta_e=0.0;
+			int ipredict=0;
+
+
+			if (stepidx == 0)
+				goto _nopredict;
+
+
+			t_pred = PKGetTime();
+
+			if ((ret = m_IN.ReceiveCanPredict( ipredict )) != PK_SUCCESS) {
 				m_IN.pkiprintf( "\nError in ReceiveCanPredict().\n\n" );
 				PKABORT;
 			}
 
-			if (ti != 0) { // "Prediction"
+			// For XFlare, "Predict()" is already called inside "ReceiveCanPredict()".
+			// But we keep it general here. Predict is not called twice internally.
+			if ((ret = m_IN.Predict()) != PK_SUCCESS) {
+				m_IN.pkiprintf( "\nError in Predict().\n\n" );
+				PKABORT;
+			}
 
-				m_IN.pkiprintf( "    --> ML step\n" );
+			if ((ret = m_IN.ReceivePredictedForces( psnap->m_vaPredictedForces )) != PK_SUCCESS) {
+				m_IN.pkiprintf( "\nError in ReceivePredictedForces().\n\n" );
+				PKABORT;
+			}
 
-				if ((ret = m_IN.ReceivePredictedForces( psnap->m_vaPredictedForces )) != PK_SUCCESS) {
-					m_IN.pkiprintf( "\nError in ReceivePredictedForces().\n\n" );
-					PKABORT;
-				}
+			if ((ret = m_IN.ReceivePredictedEnergy( psnap->m_fPredictedEnergy )) != PK_SUCCESS) {
+				m_IN.pkiprintf( "\nError in ReceivePredictedEnergy().\n\n" );
+				PKABORT;
+			}
 
-				if ((ret = m_IN.ReceivePredictedEnergy( psnap->m_fPredictedEnergy )) != PK_SUCCESS) {
-					m_IN.pkiprintf( "\nError in ReceivePredictedEnergy().\n\n" );
-					PKABORT;
-				}
 
+			amaxloc.resize( model->GetKernelCount() );
+
+			for (z=0;z<model->GetKernelCount();z++) {
+				amaxloc[ z ] = 0;
+				for (z2=0;z2<m_IN.GetSystem()->GetAtomCount();z2++)
+					if (psnap_xf->m_faaLoc[ z ][ z2 ] > amaxloc[ z ])
+						amaxloc[ z ] = psnap_xf->m_faaLoc[z][ z2 ];
+			}
+
+			psnap->CalcForceDeviation( mae, rmse, maxe );
+
+			delta_e = (psnap->m_fPredictedEnergy - psnap->m_fReferenceEnergy) / m_IN.GetSystem()->GetAtomCount();
+
+			t_pred = PKGetTime() - t_pred;
+
+
+_nopredict:
+
+			//////////////////////////////////////////////////////////
+			if (ipredict != 0) { // "ML Step"
+			//////////////////////////////////////////////////////////
+
+				m_IN.pkiprintf( "  %5d  %-4s  %6.2f  %6.2f  %6s", stepidx+1, "ML", t_load, t_pred, "" );
+
+				for (z2=0;z2<model->GetKernelCount();z2++)
+					m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
+
+				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.2f", mae, rmse, maxe, delta_e );
+
+				#ifdef PK_MEMLOG
+					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
+				#endif
+
+			//////////////////////////////////////////////////////////
 			} else { // "DFT Step"
+			//////////////////////////////////////////////////////////
 
-				m_IN.pkiprintf( "    --> DFT step\n" );
+				t_train = PKGetTime();
 
 				if ((ret = m_IN.SetReferenceForces( psnap->m_vaReferenceForces )) != PK_SUCCESS) {
 					m_IN.pkiprintf( "\nError in SetReferenceForces().\n\n" );
@@ -597,8 +710,85 @@ int main( int argc, char *argv[] ) {
 					m_IN.pkiprintf( "\nError in TrainOnSnapshot().\n\n" );
 					PKABORT;
 				}
-			}
+
+				t_train = PKGetTime() - t_train;
+
+				m_IN.pkiprintf( "  %5d  %-4s", stepidx+1, " DFT" );
+
+				if (stepidx != 0)
+					m_IN.pkiprintf( "  %6.2f  %6.2f", t_load, t_pred );
+				else
+					m_IN.pkiprintf( "  %6.2f  %6s", t_load, "" );
+
+				m_IN.pkiprintf( "  %6.2f", t_train );
+
+				for (z=0;z<model->GetKernelCount();z++) {
+					if (stepidx != 0)
+						m_IN.pkiprintf( "  %6.4f", amaxloc[ z ] );
+					else
+						m_IN.pkiprintf( "  %6s", "" );
+				}
+
+				if (stepidx != 0)
+					m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.2f", mae, rmse, maxe, delta_e );
+				else
+					m_IN.pkiprintf( "  %9s  %9s  %9s  %9s", "", "", "", "" );
+
+				#ifdef PK_MEMLOG
+					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
+				#endif
+
+				m_IN.pkiprintf( "    " );
+
+				for (z=0;z<model->GetKernelCount();z++) {
+
+					std::vector<int> iaenvs;
+
+					model->GetNumEnvironmentsBySpecies( iaenvs, z );
+
+					if (z > 0)
+						m_IN.pkiprintf( "  /  " );
+
+					for (z2=0;z2<m_IN.GetSystem()->m_iNSpecies;z2++) {
+						if (z2 != 0)
+							m_IN.pkiprintf( ", " );
+						m_IN.pkiprintf( "%s%5d", m_IN.GetSystem()->m_saTypes[ z2 ].c_str(), iaenvs[ z2 ] );
+					}
+				}
+
+			//////////////////////////////////////////////////////////
+			} // End IF DFT step
+			//////////////////////////////////////////////////////////
+
+
+			m_IN.pkiprintf( "\n" );
 		}
+
+
+
+		m_IN.pkiprintf( " --------------------------------------------------------------------------------------------------------------------------" );
+		for (z=1;z<model->GetKernelCount();z++)
+			m_IN.pkiprintf( "--------" );
+		m_IN.pkiprintf( "\n" );
+
+		m_IN.pkiprintf( "   Step  Mode  t_Load  t_Pred   t_Trn" );
+		if (model->GetKernelCount() > 1) {
+			for (z=0;z<model->GetKernelCount();z++)
+				m_IN.pkiprintf( "  Local%d", z+1 );
+		} else
+			m_IN.pkiprintf( "   Local" );
+
+		m_IN.pkiprintf( "        MAE       RMSE        Max    Delta_E" );
+		#ifdef PK_MEMLOG
+			m_IN.pkiprintf( "        Memory" );
+		#endif
+		if (model->GetKernelCount() > 1)
+			m_IN.pkiprintf( "    Environments per kernel\n" );
+		else
+			m_IN.pkiprintf( "    Environments\n" );
+
+		m_IN.pkiprintf( "\n" );
+
 
 	/**************************************************************************************************************************/
 	} else {
