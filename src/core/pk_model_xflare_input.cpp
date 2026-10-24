@@ -93,7 +93,6 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Flag(    "sparse_method",  "CUR",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_matrix", "Kuu",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_method", "sequential",  PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Integer( "buffer_size",    400,           PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Integer( "avg_nenvs",      2000,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Integer( "min_nenvs",      500,           PK_DATABASE_SOURCE_DEFAULT );
 
@@ -118,14 +117,16 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
 
-		sec_kernel->CreateMissingEntry_Flag(    "type",      "NDP", PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "power",     2.0,   PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "sigma",     2.0,   PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Integer( "max_nenvs", 0,     PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Flag(    "type",        "NDP",  PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "power",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "sigma",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateMissingEntry_Real( "thresh_env", 0.001, PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "thresh_ref",  0.005,  PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "thresh_env",  0.001,  PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateMissingEntry_Real( "thresh_ref", 0.005, PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Integer( "max_nenvs",   0,      PK_DATABASE_SOURCE_DEFAULT );
+
+		sec_kernel->CreateMissingEntry_Integer( "buffer_size", 400,    PK_DATABASE_SOURCE_DEFAULT );
 
 		// A missing descriptor is reported in InitializeModel()
 		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL)
@@ -139,20 +140,20 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		if (Match( ts, "B1" )) {
 
-			sec_desc->CreateMissingEntry_Real(    "cutoff",   7.0, PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 28,  PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Real(    "cutoff",   7.0,  PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 28,   PK_DATABASE_SOURCE_DEFAULT );
 
 		} else if (Match( ts, "B3" )) {
 
-			sec_desc->CreateMissingEntry_Real(    "cutoff",   2.8, PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 8,   PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "lmax",     3,   PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Real(    "cutoff",   2.8,  PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 8,    PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "lmax",     3,    PK_DATABASE_SOURCE_DEFAULT );
 
 		} else { // B2 or other
 
-			sec_desc->CreateMissingEntry_Real(    "cutoff",   3.7, PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 12,  PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "lmax",     3,   PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Real(    "cutoff",   3.7,  PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 12,   PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer( "lmax",     3,    PK_DATABASE_SOURCE_DEFAULT );
 		}
 
 		sec_desc->CreateMissingEntry_Flag( "cutoff_mode", "uniform", PK_DATABASE_SOURCE_DEFAULT );
@@ -301,16 +302,6 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	if (!m_pDBModelSection->GetInteger( m_iCURBuffer, "buffer_size", "CPKModel_XFlare::Parse_Input()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (m_iCURBuffer < 1) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"buffer_size\" must be at least 1, but %d was given in input line %d.\n\n",
-			m_iCURBuffer, li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
 	if (!m_pDBModelSection->GetInteger( m_iAvgEnvPerType, "avg_nenvs", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
@@ -340,12 +331,22 @@ int CPKModel_XFlare::Parse_Input() {
 
 	// The CUR settings were read above (so they count as known), but without CUR they have no effect
 	if (!m_bCUR) {
-		const char *cur_keys[ 5 ] = { "scoring_matrix", "scoring_method", "buffer_size", "avg_nenvs", "min_nenvs" };
-		for (z=0;z<5;z++)
-			if (m_pDBModelSection->GetNextEntryByKey( cur_keys[ z ] )->GetSource() != PK_DATABASE_SOURCE_DEFAULT) {
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: CUR settings are ignored because sparse_method = None.\n\n" );
-				break;
-			}
+
+		bool cur_given = false;
+
+		const char *cur_keys[ 4 ] = { "scoring_matrix", "scoring_method", "avg_nenvs", "min_nenvs" };
+		for (z=0;z<4;z++)
+			if (m_pDBModelSection->GetNextEntryByKey( cur_keys[ z ] )->GetSource() != PK_DATABASE_SOURCE_DEFAULT)
+				cur_given = true;
+
+		// buffer_size is set per kernel
+		const CPKDatabaseSection *sec_cur = NULL;
+		while ((sec_cur = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_cur )) != NULL)
+			if (sec_cur->GetNextEntryByKey( "buffer_size" )->GetSource() != PK_DATABASE_SOURCE_DEFAULT)
+				cur_given = true;
+
+		if (cur_given)
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: CUR settings are ignored because sparse_method = None.\n\n" );
 	}
 
 
@@ -473,6 +474,20 @@ int CPKModel_XFlare::Parse_Input() {
 
 		m_iaMaxNEnvs.push_back( max_nenvs );
 
+
+		int buffer_size;
+
+		if (!sec_kernel->GetInteger( buffer_size, "buffer_size", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (buffer_size < 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"buffer_size\" must be at least 1, but %d was given in input line %d.\n\n",
+				buffer_size, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		m_iaCURBuffer.push_back( buffer_size );
+
 		if (thresh_env > thresh_ref)
 			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: thresh_env = %f > thresh_ref = %f for kernel " PK_PF_ST ". This is most likely not a good idea.\n\n",
 				thresh_env, thresh_ref, m_pImpl->m_oaKernels.size() );
@@ -560,11 +575,11 @@ int CPKModel_XFlare::Parse_Input() {
 		if (Match( ts, "uniform" ))
 			cutoff_mode = XFLARE_CUTOFF_MODE_UNIFORM;
 		else if (Match( ts, "central" ))
-			cutoff_mode = XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE;
+			cutoff_mode = XFLARE_CUTOFF_MODE_CENTRAL;
 		else if (Match( ts, "neighbor" ))
-			cutoff_mode = XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE;
+			cutoff_mode = XFLARE_CUTOFF_MODE_NEIGHBOR;
 		else if (Match( ts, "pairs" ))
-			cutoff_mode = XFLARE_CUTOFF_MODE_PER_PAIR;
+			cutoff_mode = XFLARE_CUTOFF_MODE_PAIRS;
 		else {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown cutoff mode \"%s\" in input line %d.\n\n",
 				ts.c_str(), li );

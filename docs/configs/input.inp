@@ -36,8 +36,6 @@ max_threads = 32
 	scoring_matrix = Kuu
 	# CUR: scoring method used to score the sparse environments: {sequential, onetime} (default: sequential)
 	scoring_method = sequential
-	# CUR: minimum number of newly collected sparse environments per kernel to trigger CUR sparsification (default: 400)
-	buffer_size = 400
 	# CUR: reference number of sparse environments to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_nenvs)
 	avg_nenvs = 2000
 	# CUR: lower bound for the per-type cap (default: 500)
@@ -66,6 +64,8 @@ max_threads = 32
 		thresh_env = 0.001
 		# Maximum number of uncertain environments per reference frame to add to the sparse set (default: 0 = all)
 		max_nenvs = 0
+		# CUR: minimum number of newly collected sparse environments for this kernel to trigger its CUR sparsification (default: 400)
+		buffer_size = 400
 
 		# Exactly one <Descriptor> per kernel
 		<Descriptor>

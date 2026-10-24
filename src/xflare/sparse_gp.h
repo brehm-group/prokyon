@@ -208,7 +208,7 @@ public:
 	std::vector<CPKLAMatrixD> m_Kuf_e_noise_Kfu, m_Kuf_f_noise_Kfu, m_Kuf_s_noise_Kfu;
 	int m_n_kernels;
 	std::vector<std::vector <int> > m_CUR_buffer; //[kernel][type] envs added to a kernel since its last prune
-	int m_CUR_buffer_threshold; // applied to each kernel individually
+	std::vector<int> m_CUR_buffer_threshold; //[kernel] envs a kernel must collect before it is pruned
 	int m_CUR_method; // CUR method: 1 = Kuu, 2 = KnK (noise-weighted Kuf-row Gram), 3 = Kuu + KnK (normalized)
 	bool m_CUR_seq_scores; // update the scores after each removed env (sequential greedy selection)
 	int m_avg_env_per_type; // CUR per-type cap mean-anchored by system composition (0 = all types capped at min_env_per_type)
