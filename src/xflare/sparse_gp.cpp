@@ -75,7 +75,6 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	m_frame_id_counter = 0;
 	m_CUR_method = XFLARE_CUR_KUU; // default: Kuu-based CUR
 	m_CUR_seq_scores = true; // default: sequential scoring
-	m_CUR_buffer_threshold = 400;
 	m_avg_env_per_type = 0; // per-type cap (0 = flat cap at min_env_per_type)
 	m_min_env_per_type = 500; // floor for the per-type cap
 	m_eps_floor = 1.0e-10; // regularizer for the CUR diag-inverse scores
@@ -88,6 +87,8 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 
 	m_kernels = kernels;
 	m_n_kernels = (int)kernels.size();
+
+	m_CUR_buffer_threshold.assign( m_n_kernels, 400 );
 
 	// Count hyperparameters.
 	int n_hyps = 0;
@@ -3369,8 +3370,7 @@ void CXF_SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
  * environments to be pruned.
  *
  * A kernel is pruned once its own buffer, i.e. the number of sparse envs added to it
- * since its last prune, reaches CUR_buffer_threshold. The threshold applies to each
- * kernel individually.
+ * since its last prune, reaches its own CUR_buffer_threshold.
  *
  * @return  Per-kernel mask (size n_kernels), an all-false mask means no kernel buffer is full.
  */
@@ -3379,9 +3379,15 @@ std::vector<bool> CXF_SparseGP::CUR_full_buffer() const {
 	std::vector<bool> full( m_n_kernels, false );
 	std::vector<int>  full_ids;
 
+	if ((int)m_CUR_buffer_threshold.size() != m_n_kernels) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::CUR_full_buffer(): Error: CUR_buffer_threshold has " PK_PF_ST " entries, but there are %d kernels.\n\n",
+			m_CUR_buffer_threshold.size(), m_n_kernels );
+		PKABORT;
+	}
+
 	for (int i = 0; (i < m_n_kernels) && (i < (int)m_CUR_buffer.size()); i++) {
 		const int count = std::accumulate( m_CUR_buffer[ i ].begin(), m_CUR_buffer[ i ].end(), 0 );
-		full[ i ] = (count >= m_CUR_buffer_threshold);
+		full[ i ] = (count >= m_CUR_buffer_threshold[ i ]);
 		if (full[ i ])
 			full_ids.push_back( i );
 	}

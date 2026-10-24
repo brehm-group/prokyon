@@ -1326,7 +1326,7 @@ void CMLModel::Initialize() {
 
 	m_pSGPModel->m_CUR_seq_scores = m_bCURSeqScores;
 	m_pSGPModel->m_CUR_method = m_iCURMethod;
-	m_pSGPModel->m_CUR_buffer_threshold = m_iCURBuffer;
+	m_pSGPModel->m_CUR_buffer_threshold.assign( m_pSGPModel->m_n_kernels, m_iCURBuffer );
 	m_pSGPModel->m_avg_env_per_type = m_iAvgEnvPerType;
 	m_pSGPModel->m_min_env_per_type = m_iMinEnvPerType;
 	m_pSGPModel->m_counts_per_type = m_pSystem->m_iaTypeCount;

@@ -87,13 +87,12 @@
 
 
 
-// How the per-type-pair cutoff matrix is built from the values given on the
-// command line. Element (i, j) of the matrix is the cutoff for a central atom
-// of species i and a neighbor of species j.
-#define XFLARE_CUTOFF_MODE_UNIFORM             1  // One value for every pair.
-#define XFLARE_CUTOFF_MODE_PER_PAIR            2  // Symmetric; n*(n+1)/2 values, upper triangle incl. diagonal.
-#define XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE    3  // n values c_i, matrix(i, j) = c_i (every column identical).
-#define XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE   4  // n values c_j, matrix(i, j) = c_j (every row identical).
+// How the per-type-pair cutoff matrix is built from the "cutoff" values of a <Descriptor> ("cutoff_mode").
+// Element (i, j) of the matrix is the cutoff for a central atom of species i and a neighbor of species j.
+#define XFLARE_CUTOFF_MODE_UNIFORM    1  // One value for every pair
+#define XFLARE_CUTOFF_MODE_CENTRAL    2  // n values c_i, matrix(i, j) = c_i (every column identical)
+#define XFLARE_CUTOFF_MODE_NEIGHBOR   3  // n values c_j, matrix(i, j) = c_j (every row identical)
+#define XFLARE_CUTOFF_MODE_PAIRS      4  // Symmetric; n*(n+1)/2 values, upper triangle incl. diagonal
 
 
 
@@ -334,46 +333,43 @@ private:
 	/***************************************************************************/
 
 
+	// Units and noise
 	double m_fUnitFactor;
+	double m_fNoiseEnergy;
+	double m_fNoiseForce;
+	double m_fNoiseStress;
 
+	// Reference energy offset
+	bool m_bReferenceEnergyOffsetSet;
+	double m_fReferenceEnergyOffset;
+
+	// Largest cutoff over all descriptors
 	double m_fMaxCutoff;
 
-	double m_fDefaultKernelSigma;
-	int m_iDefaultKernelPower;
-	double m_fDefaultCutoff;
-	int m_iDefault_NBas_Rad;
-	int m_iDefault_LMax;
-
-	double m_fThresh_Predict;
-	double m_fThresh_Env;
-
+	// High-error environments
 	int m_iHighErrorEnvs;
 	double m_fThresh_Error;
 
+	// Per-kernel settings, one entry per <Kernel>
 	std::vector<double> m_faThresh_Predict;
 	std::vector<double> m_faThresh_Env;
 	std::vector<int> m_iaMaxNEnvs;
+	std::vector<int> m_iaCURBuffer;
 
-	double m_fNoiseEnergy; 
-	double m_fNoiseForce;
-	double m_fNoiseStress; 
-
-	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;
-
-	bool m_bArchiveStarted;
-	bool m_bRestartStarted;
-
+	// Solver
 	int m_iSolverMethod;
 
+	// Sparsification
 	bool m_bCUR;
 	bool m_bCURSeqScores;
 	int m_iCURMethod;
-	int m_iCURBuffer;
 	int m_iAvgEnvPerType;
 	int m_iMinEnvPerType;
 
-	bool m_bReferenceEnergyOffsetSet;
-	double m_fReferenceEnergyOffset;
+	// Training structures and output files
+	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;
+	bool m_bArchiveStarted;
+	bool m_bRestartStarted;
 
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;

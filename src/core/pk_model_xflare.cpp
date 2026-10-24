@@ -85,13 +85,12 @@ const char *GetSourceVersion_pk_model_xflare() {
 
 
 
-CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ), m_fUnitFactor( 0.01 ),
-		m_fMaxCutoff( 0.0 ), m_fDefaultKernelSigma( 2.0 ), m_iDefaultKernelPower( 2 ), m_fDefaultCutoff( 3.7 ),
-		m_iDefault_NBas_Rad( 12 ), m_iDefault_LMax( 3 ), m_fThresh_Predict( 0.005 ), m_fThresh_Env( 0.001 ),
-		m_iHighErrorEnvs( 0 ), m_fThresh_Error( 20.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
-		m_bArchiveStarted( false ), m_bRestartStarted( false ), m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ),
-		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iCURBuffer( 400 ), m_iAvgEnvPerType( 2000 ),
-		m_iMinEnvPerType( 500 ), m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_pImpl( NULL ) {
+CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ),
+		m_fUnitFactor( 0.01 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
+		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_fMaxCutoff( 0.0 ),
+		m_iHighErrorEnvs( 0 ), m_fThresh_Error( 20.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
+		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
+		m_iMinEnvPerType( 500 ), m_bArchiveStarted( false ), m_bRestartStarted( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -209,7 +208,7 @@ int CPKModel_XFlare::InitializeModel() {
 
 	m_pImpl->m_pSGPModel->m_CUR_seq_scores = m_bCURSeqScores;
 	m_pImpl->m_pSGPModel->m_CUR_method = m_iCURMethod;
-	m_pImpl->m_pSGPModel->m_CUR_buffer_threshold = m_iCURBuffer;
+	m_pImpl->m_pSGPModel->m_CUR_buffer_threshold = m_iaCURBuffer;
 	m_pImpl->m_pSGPModel->m_avg_env_per_type = m_iAvgEnvPerType;
 	m_pImpl->m_pSGPModel->m_min_env_per_type = m_iMinEnvPerType;
 	m_pImpl->m_pSGPModel->m_counts_per_type = GetSystem()->m_iaTypeCount;
@@ -272,6 +271,7 @@ int CPKModel_XFlare::ReleaseModel() {
 	m_faThresh_Env.clear();
 	m_faThresh_Predict.clear();
 	m_iaMaxNEnvs.clear();
+	m_iaCURBuffer.clear();
 
 	if (m_pImpl->m_pSGPModel != NULL) {
 		delete m_pImpl->m_pSGPModel;
@@ -489,7 +489,8 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 			if (pfs->m_faLoc[ z ] > maxloc)
 				maxloc = pfs->m_faLoc[ z ];
 
-		if (maxloc >= m_fThresh_Predict)
+		// One threshold for all kernels: the largest of the per-kernel thresh_ref values
+		if (maxloc >= *std::max_element( m_faThresh_Predict.begin(), m_faThresh_Predict.end() ))
 			canpredict = false;
 
 	#else // ... or locally with thresholds for each kernel
@@ -843,40 +844,33 @@ int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void
 		if (thresholds[ i ] > max_threshold)
 			max_threshold = thresholds[ i ];
 
-	// Add uncertain envs
+	// The high_err_nenvs atoms with the largest force error above thresh_err,
+	// the same atoms for every kernel
+	std::vector<std::vector<int> > high_err_atoms;
+
+	if (high_err_nenvs > 0) {
+		std::vector<int> atoms;
+		pfs->GetHighErrorAtomIndices( atoms, thresh_err );
+		if ((int)atoms.size() > high_err_nenvs)
+			atoms.resize( high_err_nenvs );
+		high_err_atoms.assign( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
+	}
+
+	// Add envs
 	if (any_nenvs || (max_threshold >= 1.0e-12)) {
 
-		// Also add N highest-error envs
-		if (high_err_nenvs > 0) {
-
-			std::vector<int> atoms;
-			pfs->GetHighErrorAtomIndices( atoms, thresh_err );
-
-			if ((int)atoms.size() > high_err_nenvs)
-				atoms.resize( high_err_nenvs );
-
-			// The same atoms for every kernel
-			const std::vector<std::vector<int> > high_err_atoms( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
-
+		// Add uncertain and high-error envs (thresh_env > 0 or max_nenvs > 0 in any kernel, and high_err_nenvs > 0)
+		if (high_err_nenvs > 0)
 			m_pImpl->m_pSGPModel->add_mix_environments( *(CXF_Structure*)str, n_added, thresholds, high_err_atoms, m_bCUR );
-
-		} else
+		else // Add only uncertain envs (thresh_env > 0 or max_nenvs > 0 in any kernel, and high_err_nenvs = 0)
 			m_pImpl->m_pSGPModel->add_uncertain_environments( *(CXF_Structure*)str, n_added, thresholds, m_bCUR );
 
 	} else {
 
-		// Add only high-error envs using thresh_err (triggered by a `thresh_env` < 1.0e-12)
-		if (high_err_nenvs > 0) {
-
-			std::vector<int> atoms;
-			pfs->GetHighErrorAtomIndices( atoms, thresh_err );
-
-			// The same atoms for every kernel
-			const std::vector<std::vector<int> > high_err_atoms( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
-
+		// Add only high-error envs (thresh_env = 0 and max_nenvs = 0 in all kernels, and high_err_nenvs > 0)
+		if (high_err_nenvs > 0)
 			m_pImpl->m_pSGPModel->add_specific_environments( *(CXF_Structure*)str, high_err_atoms, m_bCUR );
-
-		} else // Add all envs
+		else // Add all envs (thresh_env = 0 and max_nenvs = 0 in all kernels, and high_err_nenvs = 0)
 			m_pImpl->m_pSGPModel->add_all_environments( *(CXF_Structure*)str, m_bCUR );
 	}
 
@@ -1784,17 +1778,17 @@ int CPKModel_XFlare::BuildCutoffMatrix(
 			n_needed = 1;
 			mode_name = "uniform";
 			break;
-		case XFLARE_CUTOFF_MODE_PER_PAIR:
-			n_needed = n_types * ( n_types + 1 ) / 2;
-			mode_name = "pairs";
-			break;
-		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
+		case XFLARE_CUTOFF_MODE_CENTRAL:
 			n_needed = n_types;
 			mode_name = "central";
 			break;
-		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
+		case XFLARE_CUTOFF_MODE_NEIGHBOR:
 			n_needed = n_types;
 			mode_name = "neighbor";
+			break;
+		case XFLARE_CUTOFF_MODE_PAIRS:
+			n_needed = n_types * ( n_types + 1 ) / 2;
+			mode_name = "pairs";
 			break;
 		default:
 			snprintf( buf, sizeof(buf), "Unknown cutoff mode %d.", mode );
@@ -1826,9 +1820,23 @@ int CPKModel_XFlare::BuildCutoffMatrix(
 			cutoffs = CPKLAMatrixD::Constant( m_IN, n_types, n_types, values[ 0 ] );
 			break;
 
+		// Depends on the central species only, i.e. every column is identical.
+		case XFLARE_CUTOFF_MODE_CENTRAL:
+			for (int a = 0; a < n_types; a++)
+				for (int b = 0; b < n_types; b++)
+					cutoffs( a, b ) = values[ a ];
+			break;
+
+		// Depends on the neighbor species only, i.e. every row is identical.
+		case XFLARE_CUTOFF_MODE_NEIGHBOR:
+			for (int a = 0; a < n_types; a++)
+				for (int b = 0; b < n_types; b++)
+					cutoffs( a, b ) = values[ b ];
+			break;
+
 		// Row-major upper triangle including the diagonal:
 		// ( 0,0 ), ( 0,1 ), ... ( 0,n-1 ), ( 1,1 ), ... ( n-1,n-1 ).
-		case XFLARE_CUTOFF_MODE_PER_PAIR: {
+		case XFLARE_CUTOFF_MODE_PAIRS: {
 			int counter = 0;
 			for (int a = 0; a < n_types; a++) {
 				for (int b = a; b < n_types; b++) {
@@ -1839,20 +1847,6 @@ int CPKModel_XFlare::BuildCutoffMatrix(
 			}
 			break;
 		}
-
-		// Depends on the central species only, i.e. every column is identical.
-		case XFLARE_CUTOFF_MODE_PER_CENTRAL_TYPE:
-			for (int a = 0; a < n_types; a++)
-				for (int b = 0; b < n_types; b++)
-					cutoffs( a, b ) = values[ a ];
-			break;
-
-		// Depends on the neighbor species only, i.e. every row is identical.
-		case XFLARE_CUTOFF_MODE_PER_NEIGHBOR_TYPE:
-			for (int a = 0; a < n_types; a++)
-				for (int b = 0; b < n_types; b++)
-					cutoffs( a, b ) = values[ b ];
-			break;
 	}
 
 	return PK_SUCCESS;
