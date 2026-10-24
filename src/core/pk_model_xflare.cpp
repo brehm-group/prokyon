@@ -843,40 +843,33 @@ int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void
 		if (thresholds[ i ] > max_threshold)
 			max_threshold = thresholds[ i ];
 
-	// Add uncertain envs
+	// The high_err_nenvs atoms with the largest force error above thresh_err,
+	// the same atoms for every kernel
+	std::vector<std::vector<int> > high_err_atoms;
+
+	if (high_err_nenvs > 0) {
+		std::vector<int> atoms;
+		pfs->GetHighErrorAtomIndices( atoms, thresh_err );
+		if ((int)atoms.size() > high_err_nenvs)
+			atoms.resize( high_err_nenvs );
+		high_err_atoms.assign( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
+	}
+
+	// Add envs
 	if (any_nenvs || (max_threshold >= 1.0e-12)) {
 
-		// Also add N highest-error envs
-		if (high_err_nenvs > 0) {
-
-			std::vector<int> atoms;
-			pfs->GetHighErrorAtomIndices( atoms, thresh_err );
-
-			if ((int)atoms.size() > high_err_nenvs)
-				atoms.resize( high_err_nenvs );
-
-			// The same atoms for every kernel
-			const std::vector<std::vector<int> > high_err_atoms( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
-
+		// Add uncertain and high-error envs (thresh_env > 0 or max_nenvs > 0 in any kernel, and high_err_nenvs > 0)
+		if (high_err_nenvs > 0)
 			m_pImpl->m_pSGPModel->add_mix_environments( *(CXF_Structure*)str, n_added, thresholds, high_err_atoms, m_bCUR );
-
-		} else
+		else // Add only uncertain envs (thresh_env > 0 or max_nenvs > 0 in any kernel, and high_err_nenvs = 0)
 			m_pImpl->m_pSGPModel->add_uncertain_environments( *(CXF_Structure*)str, n_added, thresholds, m_bCUR );
 
 	} else {
 
-		// Add only high-error envs using thresh_err (triggered by a `thresh_env` < 1.0e-12)
-		if (high_err_nenvs > 0) {
-
-			std::vector<int> atoms;
-			pfs->GetHighErrorAtomIndices( atoms, thresh_err );
-
-			// The same atoms for every kernel
-			const std::vector<std::vector<int> > high_err_atoms( m_pImpl->m_pSGPModel->m_n_kernels, atoms );
-
+		// Add only high-error envs (thresh_env = 0 and max_nenvs = 0 in all kernels, and high_err_nenvs > 0)
+		if (high_err_nenvs > 0)
 			m_pImpl->m_pSGPModel->add_specific_environments( *(CXF_Structure*)str, high_err_atoms, m_bCUR );
-
-		} else // Add all envs
+		else // Add all envs (thresh_env = 0 and max_nenvs = 0 in all kernels, and high_err_nenvs = 0)
 			m_pImpl->m_pSGPModel->add_all_environments( *(CXF_Structure*)str, m_bCUR );
 	}
 
