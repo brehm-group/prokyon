@@ -45,6 +45,7 @@ const char *GetSourceVersion_pk_database() {
 
 #include "pk_database.h"
 
+#include <algorithm>
 
 
 
@@ -449,6 +450,8 @@ bool CPKDatabase::ReadFile( const char *s, int source ) {
 		return false;
 	}
 
+	StableSort();
+
 	m_bInputFileLoaded = true;
 
 	return true;
@@ -603,6 +606,14 @@ void CPKDatabase::REC_PrintValue( FILE *a, const CPKDatabaseValue *val ) const {
 			pkprintf_or_file( a, " }" );
 			break;
 	}
+}
+
+
+
+
+void CPKDatabase::StableSort() {
+
+	m_pRootNode->StableSort();
 }
 
 
@@ -1022,6 +1033,26 @@ void CPKDatabaseSection::CheckUntouched( std::vector<std::string> & sa ) const {
 
 	for (z=0;z<(int)m_oaChildSections.size();z++)
 		m_oaChildSections[ z ]->CheckUntouched( sa );
+}
+
+
+
+
+void CPKDatabaseSection::StableSort() {
+
+	// Sort both entries and subsections alphabetically (case insensitive),
+	// but make sure the order of equivalent entries / subsections is not changed.
+
+	std::stable_sort( m_oaEntries.begin(), m_oaEntries.end(), []( CPKDatabaseEntry * const & a, CPKDatabaseEntry * const & b ) {
+		return (strcmp_nocase( a->GetKey(), b->GetKey() ) < 0);
+	});
+
+	std::stable_sort( m_oaChildSections.begin(), m_oaChildSections.end(), []( CPKDatabaseSection * const & a, CPKDatabaseSection * const & b ) {
+		return (strcmp_nocase( a->GetName(), b->GetName() ) < 0);
+	});
+
+	for (int z=0;z<(int)m_oaChildSections.size();z++)
+		m_oaChildSections[ z ]->StableSort();
 }
 
 

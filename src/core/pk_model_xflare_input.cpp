@@ -184,6 +184,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return ret;
 	}
 
+	m_IN.Database()->StableSort();
+
 	m_IN.pkiprintf( "\nOutput of database tree after defaults have been set:\n" );
 
 	m_IN.Database()->PrintTree();

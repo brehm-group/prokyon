@@ -258,6 +258,8 @@ public:
 
 	bool KeyExists( const char *key ) const;
 
+	void StableSort();
+
 
 
 	const CPKDatabaseSection* GetNextSubsection( const CPKDatabaseSection *previous=NULL ) const;
@@ -387,6 +389,8 @@ public:
 	const CPKDatabaseSection* GetRootSection() const;
 
 	bool IsFileLoaded() const;
+
+	void StableSort();
 
 
 private:
