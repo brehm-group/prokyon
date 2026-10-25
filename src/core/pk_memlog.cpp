@@ -101,6 +101,8 @@ void CPKMemLogEngine::Initialize() {
 	ADD_MEMLOG( MAT_SGP_R_inv );
 	ADD_MEMLOG( MAT_SGP_L_inv );
 	ADD_MEMLOG( MAT_SGP_Sigma );
+	ADD_MEMLOG( MAT_SGP_Other );
+	ADD_MEMLOG( VEC_SGP_Other );
 
 	ADD_MEMLOG( MAT_DESCVALS_single_bond_vals      );
 	ADD_MEMLOG( MAT_DESCVALS_single_bond_frc_dervs );

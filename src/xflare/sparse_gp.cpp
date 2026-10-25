@@ -125,10 +125,25 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	#ifdef PK_MEMLOG
 		m_Kuu.SetID( PK_MEMLOG_MAT_SGP_Kuu );
 		m_Kuf.SetID( PK_MEMLOG_MAT_SGP_Kuf );
+		m_KnK_e.SetID( PK_MEMLOG_MAT_SGP_Other );
+		m_KnK_f.SetID( PK_MEMLOG_MAT_SGP_Other );
+		m_KnK_s.SetID( PK_MEMLOG_MAT_SGP_Other );
+		m_Sigma.SetID( PK_MEMLOG_MAT_SGP_Sigma );
 		m_Kuu_inverse.SetID( PK_MEMLOG_MAT_SGP_Kuu_inverse );
 		m_R_inv.SetID( PK_MEMLOG_MAT_SGP_R_inv );
 		m_L_inv.SetID( PK_MEMLOG_MAT_SGP_L_inv );
-		m_Sigma.SetID( PK_MEMLOG_MAT_SGP_Sigma );
+		m_alpha.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_R_inv_diag.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_L_diag.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_noise_vector.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_y.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_e_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_f_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_s_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_inv_e_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_inv_f_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_inv_s_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
+		m_likelihood_gradient.SetID( PK_MEMLOG_VEC_SGP_Other );
 	#endif
 }
 
@@ -1775,8 +1790,10 @@ void CXF_SparseGP::predict_local_uncertainties( CXF_Structure & test_structure )
 
 	test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
 
-	const std::vector<CPKLAVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
-	test_structure.m_local_uncertainties = local_uncertainties;
+	// MB 24.10.2026: Unclear why this intermediate step shall be required...
+	//const std::vector<CPKLAVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
+	//test_structure.m_local_uncertainties = local_uncertainties;
+	test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
 
 	PK_TIMER_STOP_2( XFLARE_predict_local_uncert );
 }
@@ -1857,8 +1874,10 @@ void CXF_SparseGP::predict_multiple( CXF_Structure & test_structure, bool mean, 
 		test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
 
 	if (local) {
-		const std::vector<CPKLAVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
-		test_structure.m_local_uncertainties = local_uncertainties;
+		// MB 24.10.2026: Unclear why this intermediate step shall be required...
+		//const std::vector<CPKLAVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
+		//test_structure.m_local_uncertainties = local_uncertainties;
+		test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
 	}
 
 	if (sor) {

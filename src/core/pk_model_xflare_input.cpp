@@ -99,6 +99,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Integer( "high_err_nenvs", 0,             PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real(    "thresh_err",     20.0,          PK_DATABASE_SOURCE_DEFAULT );
 
+	m_pDBModelSection->CreateMissingEntry_Real(    "unit_factor",    1.0,           PK_DATABASE_SOURCE_DEFAULT );
+
 
 	// No kernels set yet --> Add default kernel
 
@@ -366,6 +368,16 @@ int CPKModel_XFlare::Parse_Input() {
 	if (m_fThresh_Error <= 0) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"thresh_err\" must be positive, but %f was given in input line %d.\n\n",
 			m_fThresh_Error, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+	if (!m_pDBModelSection->GetReal( m_fUnitFactor, "unit_factor", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (m_fUnitFactor <= 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"unit_factor\" must be positive, but %f was given in input line %d.\n\n",
+			m_fUnitFactor, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 

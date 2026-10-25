@@ -947,25 +947,25 @@ CPKLAMatrixD CXF_NormalizedDotProduct::compute_map_coeff_pow1( const CXF_SparseG
 	// Loop over types.
 	for (int i = 0; i < n_species; i++) {
 
-		int n_types = gp_model.m_sparse_descriptors[ kernel_index ].m_n_clusters_by_type[ i ];
-		int c_types = gp_model.m_sparse_descriptors[ kernel_index ].m_cumulative_type_count[ i ];
+		const int n_types = gp_model.m_sparse_descriptors[ kernel_index ].m_n_clusters_by_type[ i ];
+		const int c_types = gp_model.m_sparse_descriptors[ kernel_index ].m_cumulative_type_count[ i ];
 
 		// Loop over clusters within each type.
 		for (int j = 0; j < n_types; j++) {
 
-			CPKLAVectorD p_current = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ i ].GetRowVector( j );
-			double p_norm = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptor_norms[ i ]( j );
+			const CPKLAVectorD p_current = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ i ].GetRowVector( j );
+			const double p_norm = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptor_norms[ i ]( j );
 
 			// Skip empty environments.
 			if (p_norm < empty_thresh)
 				continue;
 
-			double alpha_val = gp_model.m_alpha( alpha_ind + c_types + j );
+			const double alpha_val = gp_model.m_alpha( alpha_ind + c_types + j );
 			int beta_count = 0;
 
 			// First loop over descriptor values.
 			for (int k = 0; k < p_size; k++) {
-				double p_ik = p_current( k ) / p_norm;
+				const double p_ik = p_current( k ) / p_norm;
 				mapping_coeffs( i, beta_count ) += m_sig2 * p_ik * alpha_val;
 				beta_count++;
 			}
@@ -996,32 +996,32 @@ CPKLAMatrixD CXF_NormalizedDotProduct::compute_map_coeff_pow2( const CXF_SparseG
 	// Loop over types.
 	for (int i = 0; i < n_species; i++) {
 
-		int n_types = gp_model.m_sparse_descriptors[ kernel_index ].m_n_clusters_by_type[ i ];
-		int c_types = gp_model.m_sparse_descriptors[ kernel_index ].m_cumulative_type_count[ i ];
+		const int n_types = gp_model.m_sparse_descriptors[ kernel_index ].m_n_clusters_by_type[ i ];
+		const int c_types = gp_model.m_sparse_descriptors[ kernel_index ].m_cumulative_type_count[ i ];
 
 		// Loop over clusters within each type.
 		for (int j = 0; j < n_types; j++) {
 
-			CPKLAVectorD p_current = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ i ].GetRowVector( j );
-			double p_norm = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptor_norms[ i ]( j );
+			const CPKLAVectorD p_current = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ i ].GetRowVector( j );
+			const double p_norm = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptor_norms[ i ]( j );
 
 			// Skip empty environments.
 			if (p_norm < empty_thresh)
 				continue;
 
-			double alpha_val = gp_model.m_alpha( alpha_ind + c_types + j );
+			const double alpha_val = gp_model.m_alpha( alpha_ind + c_types + j );
 			int beta_count = 0;
 
 			// First loop over descriptor values.
 			for (int k = 0; k < p_size; k++) {
 
-				double p_ik = p_current( k ) / p_norm;
+				const double p_ik = p_current( k ) / p_norm;
 
 				// Second loop over descriptor values.
 				for (int l = k; l < p_size; l++) {
 
-					double p_il = p_current( l ) / p_norm;
-					double beta_val = m_sig2 * p_ik * p_il * alpha_val;
+					const double p_il = p_current( l ) / p_norm;
+					const double beta_val = m_sig2 * p_ik * p_il * alpha_val;
 
 					// Update beta vector.
 					if (k != l)
@@ -1053,25 +1053,25 @@ CPKLAMatrixD CXF_NormalizedDotProduct::compute_varmap_coefficients( const CXF_Sp
 		//return mapping_coeffs;
 	}
 
-	double empty_thresh = 1.0e-8;
+	const double empty_thresh = 1.0e-8;
 
 	// Initialize beta vector.
-	int p_size = gp_model.m_sparse_descriptors[ kernel_index ].m_n_descriptors;
-	int n_species = gp_model.m_sparse_descriptors[ kernel_index ].m_n_types;
+	const int p_size = gp_model.m_sparse_descriptors[ kernel_index ].m_n_descriptors;
+	const int n_species = gp_model.m_sparse_descriptors[ kernel_index ].m_n_types;
 	mapping_coeffs = CPKLAMatrixD::Zero( m_IN, n_species, p_size * p_size ); // can be reduced by symmetry
 
-	double jitter_root = sqrt( gp_model.m_Kuu_jitter );
+	const double jitter_root = sqrt( gp_model.m_Kuu_jitter );
 
 	// Loop over types.
 	for (int s = 0; s < n_species; s++) {
 
-		int n_types = gp_model.m_sparse_descriptors[ kernel_index ].m_n_clusters_by_type[ s ];
+		const int n_types = gp_model.m_sparse_descriptors[ kernel_index ].m_n_clusters_by_type[ s ];
 		CPKLAMatrixD pi = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ s ];
 
 		// Loop over clusters within each type.
 		for (int i = 0; i < n_types; i++) {
 
-			double pi_norm = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptor_norms[ s ]( i );
+			const double pi_norm = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptor_norms[ s ]( i );
 
 			// Skip empty environments.
 			if (pi_norm < empty_thresh)
@@ -1092,7 +1092,7 @@ CPKLAMatrixD CXF_NormalizedDotProduct::compute_varmap_coefficients( const CXF_Sp
 
 		//Eigen::HouseholderQR<CPKLAMatrixD> qr(A);
 		//CPKLAMatrixD Q = qr.householderQ(); // (p_size + n_types, n_types)
-		CPKLAMatrixD Q = A.HouseholderQ();
+		const CPKLAMatrixD Q = A.HouseholderQ();
 
 		int beta_count = 0;
 		for (int i = 0; i < p_size; i++) {

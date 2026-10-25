@@ -1114,7 +1114,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 											std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
 
 											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
-											double b =
+											const double b =
 												(sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag()) +
 												(sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag()) +
 												(sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag());
@@ -1453,7 +1453,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 											std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
 
 											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
-											double b =
+											const double b =
 												(sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag()) +
 												(sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag()) +
 												(sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag());

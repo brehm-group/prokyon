@@ -492,8 +492,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					for (int n1 = 0; n1 < n_radial; n1++) {
 						for (int n2 = n1; n2 < n_radial; n2++) {
 							for (int l = 0; l < (lmax + 1); l++) {
-								int n1_l = n1 * n_harmonics + l * l;
-								int n2_l = n2 * n_harmonics + l * l;
+								const int n1_l = n1 * n_harmonics + l * l;
+								const int n2_l = n2 * n_harmonics + l * l;
 								double a = 0;
 
 								#ifdef PK_OPT_RS
@@ -520,7 +520,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					// 3. Apply the quotient rule
 					if (norm_val > 0.0) {
 						for (int c = 0; c < n_d; c++) {
-							double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
+							const double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
 							#ifdef PK_OPT_RS
 								dfd[ c + tcol * dfd_y ] = val;
 							#else
@@ -645,8 +645,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int n1 = 0; n1 < n_radial; n1++) {
 					for (int n2 = n1; n2 < n_radial; n2++) {
 						for (int l = 0; l < (lmax + 1); l++) {
-							int n1_l = n1 * n_harmonics + l * l;
-							int n2_l = n2 * n_harmonics + l * l;
+							const int n1_l = n1 * n_harmonics + l * l;
+							const int n2_l = n2 * n_harmonics + l * l;
 							double a = 0;
 
 							#ifdef PK_OPT_RS
@@ -673,7 +673,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// 3. Apply the quotient rule
 				if (norm_val > 0.0) {
 					for (int c = 0; c < n_d; c++) {
-						double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
+						const double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
 						#ifdef PK_OPT_RS
 							dfd[ trow + c * dfd_y ] = val;
 						#else

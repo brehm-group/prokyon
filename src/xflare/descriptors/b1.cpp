@@ -87,8 +87,8 @@ CXF_B1::CXF_B1(
 	set_cutoff( cutoff_function, m_cutoff_pointer );
 
 	// Create cutoff matrix.
-	int n_species = descriptor_settings[ 0 ];
-	double cutoff_val = radial_hyps[ 1 ];
+	const int n_species = descriptor_settings[ 0 ];
+	const double cutoff_val = radial_hyps[ 1 ];
 	m_cutoffs = CPKLAMatrixD::Constant( m_IN, n_species, n_species, cutoff_val );
 }
 
