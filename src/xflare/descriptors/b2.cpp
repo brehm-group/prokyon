@@ -962,8 +962,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
 										//a += desc.single_bond_vals( atom, n1_l+m ) * desc.single_bond_force_dervs( ind, n2_l+m ) +
 										//     desc.single_bond_vals( atom, n2_l+m ) * desc.single_bond_force_dervs( ind, n1_l+m );
-										//a += sbv[atom+(n1_l+m)*sbv_y] * sbfd[ind+(n2_l+m)*sbfd_y] +
-										//     sbv[atom+(n2_l+m)*sbv_y] * sbfd[ind+(n1_l+m)*sbfd_y];
+										//a += sbv[ atom+(n1_l+m)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+										//     sbv[ atom+(n2_l+m)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
 										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
 											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
 									}

@@ -57,15 +57,11 @@ public:
 
 	CPKLAVectorD_Eigen( const CPKLAVectorD_Eigen & vec );
 
-	#ifdef PK_MEMLOG
-		CPKLAVectorD_Eigen( CPKInstance & inst, CPKMemLogID id );
-	#endif
+	CPKLAVectorD_Eigen( CPKInstance & inst, CPKMemLogID id );
 
 	CPKLAVectorD_Eigen( CPKInstance & inst, int n );
 
-	#ifdef PK_MEMLOG
-		CPKLAVectorD_Eigen( CPKInstance & inst, int n, CPKMemLogID id );
-	#endif
+	CPKLAVectorD_Eigen( CPKInstance & inst, int n, CPKMemLogID id );
 
 	~CPKLAVectorD_Eigen();
 
@@ -128,15 +124,11 @@ public:
 
 	CPKLAVectorC_Eigen( const CPKLAVectorC_Eigen & vec );
 
-	#ifdef PK_MEMLOG
-		CPKLAVectorC_Eigen( CPKInstance & inst, CPKMemLogID id );
-	#endif
+	CPKLAVectorC_Eigen( CPKInstance & inst, CPKMemLogID id );
 
 	CPKLAVectorC_Eigen( CPKInstance & inst, int n );
 
-	#ifdef PK_MEMLOG
-		CPKLAVectorC_Eigen( CPKInstance & inst, int n, CPKMemLogID id );
-	#endif
+	CPKLAVectorC_Eigen( CPKInstance & inst, int n, CPKMemLogID id );
 
 	~CPKLAVectorC_Eigen();
 
@@ -186,15 +178,11 @@ public:
 
 	CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat );
 
-	#ifdef PK_MEMLOG
-		CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat, CPKMemLogID id );
-	#endif
+	CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat, CPKMemLogID id );
 
 	CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c );
 
-	#ifdef PK_MEMLOG
-		CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
-	#endif
+	CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
 
 	~CPKLAMatrixD_Eigen();
 
@@ -306,15 +294,11 @@ public:
 
 	CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat );
 
-	#ifdef PK_MEMLOG
-		CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat, CPKMemLogID id );
-	#endif
+	CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat, CPKMemLogID id );
 
 	CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c );
 
-	#ifdef PK_MEMLOG
-		CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
-	#endif
+	CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
 
 	~CPKLAMatrixC_Eigen();
 

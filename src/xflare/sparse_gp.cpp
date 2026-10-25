@@ -57,11 +57,28 @@
 
 
 CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels, double energy_noise,
-		double force_noise, double stress_noise ) : m_IN( inst ), m_LA( inst.m_LA ), m_Kuu( inst ),
-		m_Kuf( inst ), m_KnK_e( inst ), m_KnK_f( inst ), m_KnK_s( inst ), m_Sigma( inst ), m_Kuu_inverse( inst ),
-		m_R_inv( inst ), m_L_inv( inst ), m_alpha( inst ), m_R_inv_diag( inst ), m_L_diag( inst ),
-		m_noise_vector( inst ), m_y( inst ), m_e_noise_one( inst ), m_f_noise_one( inst ), m_s_noise_one( inst ),
-		m_inv_e_noise_one( inst ), m_inv_f_noise_one( inst ), m_inv_s_noise_one( inst ), m_likelihood_gradient( inst )
+		double force_noise, double stress_noise ) : m_IN( inst ), m_LA( inst.m_LA ),
+		m_Kuu(                 inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu ),
+		m_Kuf(                 inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuf ),
+		m_KnK_e(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
+		m_KnK_f(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
+		m_KnK_s(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
+		m_Sigma(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Sigma ),
+		m_Kuu_inverse(         inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_inverse ),
+		m_R_inv(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_R_inv ),
+		m_L_inv(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_L_inv ),
+		m_alpha(               inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_R_inv_diag(          inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_L_diag(              inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_noise_vector(        inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_y(                   inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_e_noise_one(         inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_f_noise_one(         inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_s_noise_one(         inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_inv_e_noise_one(     inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_inv_f_noise_one(     inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_inv_s_noise_one(     inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_likelihood_gradient( inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other )
 {
 
 	m_new_restart = false;
@@ -121,30 +138,6 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		m_Kuu_kernels.push_back( CPKLAMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_kernels ) );
 		m_Kuf_kernels.push_back( CPKLAMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuf_kernels ) );
 	}
-
-	#ifdef PK_MEMLOG
-		m_Kuu.SetID( PK_MEMLOG_MAT_SGP_Kuu );
-		m_Kuf.SetID( PK_MEMLOG_MAT_SGP_Kuf );
-		m_KnK_e.SetID( PK_MEMLOG_MAT_SGP_Other );
-		m_KnK_f.SetID( PK_MEMLOG_MAT_SGP_Other );
-		m_KnK_s.SetID( PK_MEMLOG_MAT_SGP_Other );
-		m_Sigma.SetID( PK_MEMLOG_MAT_SGP_Sigma );
-		m_Kuu_inverse.SetID( PK_MEMLOG_MAT_SGP_Kuu_inverse );
-		m_R_inv.SetID( PK_MEMLOG_MAT_SGP_R_inv );
-		m_L_inv.SetID( PK_MEMLOG_MAT_SGP_L_inv );
-		m_alpha.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_R_inv_diag.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_L_diag.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_noise_vector.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_y.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_e_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_f_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_s_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_inv_e_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_inv_f_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_inv_s_noise_one.SetID( PK_MEMLOG_VEC_SGP_Other );
-		m_likelihood_gradient.SetID( PK_MEMLOG_VEC_SGP_Other );
-	#endif
 }
 
 

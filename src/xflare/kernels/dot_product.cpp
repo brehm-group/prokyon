@@ -426,7 +426,7 @@ CPKLAMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, c
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_struc1; i++) {
 
-			const double norm_i = struc1.m_descriptor_norms[s](i);
+			const double norm_i = struc1.m_descriptor_norms[ s ]( i );
 
 			// Continue if atom i has no neighbors.
 			if (norm_i < empty_thresh)
@@ -437,7 +437,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			for (int j = 0; j < n_struc2; j++) {
 
-				const double norm_j = struc2.m_descriptor_norms[s](j);
+				const double norm_j = struc2.m_descriptor_norms[ s ]( j );
 
 				// Continue if atom j has no neighbors.
 				if (norm_j < empty_thresh)
@@ -473,7 +473,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				const int n_neigh_1 = struc1.m_neighbor_counts[ s ][ i ];
 				const int c_neigh_1 = struc1.m_cumulative_neighbor_counts[ s] [ i ];
-				const int c_ind_1 = struc1.m_atom_indices[ s ] [i ];
+				const int c_ind_1 = struc1.m_atom_indices[ s ][ i ];
 
 				const int n_neigh_2 = struc2.m_neighbor_counts[ s ][ j ];
 				const int c_neigh_2 = struc2.m_cumulative_neighbor_counts[ s ][ j ];
@@ -679,7 +679,7 @@ CPKLAVectorD CXF_DotProduct::self_kernel_struc( const CXF_DescriptorValues & str
 		#ifdef PK_XFLARE_LOWMEM
 			const CPKLAMatrixD force_dervs = struc.m_pDescriptor->compute_force_dervs( struc, s );
 		#else
-			const CPKLAMatrixD & force_dervs = struc.m_descriptor_force_dervs[s];
+			const CPKLAMatrixD & force_dervs = struc.m_descriptor_force_dervs[ s ];
 		#endif
 
 		const CPKLAMatrixD force_dot   = LA_MatMatMul_NT( force_dervs, struc.m_descriptors[ s ] );
@@ -968,8 +968,8 @@ CPKLAMatrixD CXF_DotProduct::compute_map_coeff_pow2( const CXF_SparseGP & gp_mod
 	// Loop over types.
 	for (int i = 0; i < n_species; i++) {
 
-		const int n_types = gp_model.m_sparse_descriptors[ kernel_index ].m_n_clusters_by_type[i];
-		const int c_types = gp_model.m_sparse_descriptors[ kernel_index ].m_cumulative_type_count[i];
+		const int n_types = gp_model.m_sparse_descriptors[ kernel_index ].m_n_clusters_by_type[ i ];
+		const int c_types = gp_model.m_sparse_descriptors[ kernel_index ].m_cumulative_type_count[ i ];
 
 		// Loop over clusters within each type.
 		for (int j = 0; j < n_types; j++) {

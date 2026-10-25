@@ -96,12 +96,12 @@ CXF_NormalizedDotProduct_ICM::CXF_NormalizedDotProduct_ICM( CPKInstance & inst, 
 	m_no_types = icm_coeffs.GetRows();
 	m_n_icm_coeffs = m_no_types * (m_no_types + 1) / 2;
 	std::vector<double> hyps( 1 + m_n_icm_coeffs, 0 );
-	hyps[0] = sigma;
+	hyps[ 0 ] = sigma;
 	int icm_counter = 0;
 	for (int i = 0; i < m_no_types; i++) {
 		for (int j = i; j < m_no_types; j++) {
 			hyps[ 1 + icm_counter ] = icm_coeffs( i, j );
-			icm_counter ++;
+			icm_counter++;
 		}
 	}
 	m_kernel_hyperparameters = hyps;
@@ -135,7 +135,7 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::envs_envs( const CXF_ClusterDescripto
 	}
 
 	CPKLAMatrixD kern_mat = CPKLAMatrixD::Zero( m_IN, envs1.m_n_clusters, envs2.m_n_clusters );
-	int n_types = n_types_1;
+	const int n_types = n_types_1;
 	const double empty_thresh = 1.0e-8;
 
 	for (int s1 = 0; s1 < n_types; s1++) {
@@ -146,44 +146,44 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::envs_envs( const CXF_ClusterDescripto
 				(envs2.m_descriptors[ s2 ].GetRows() == 0) || (envs2.m_descriptors[ s2 ].GetCols() == 0))
 				continue;
 
-			int icm_index = get_icm_index( s1, s2, n_types );
-			double icm_val = hyps[ 1 + icm_index ];
+			const int icm_index = get_icm_index( s1, s2, n_types );
+			const double icm_val = hyps[ 1 + icm_index ];
 
 			// Compute dot products. (Should be done in parallel with MKL.)
 			//CPKLAMatrixD dot_vals = envs1.descriptors[s1] * envs2.descriptors[s2].transpose();
-			CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[s1], envs2.m_descriptors[s2] );
+			const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s1 ], envs2.m_descriptors[ s2 ] );
 
 			// Compute kernels.
-			int n_sparse_1 = envs1.m_n_clusters_by_type[ s1 ];
-			int c_sparse_1 = envs1.m_cumulative_type_count[ s1 ];
-			int n_sparse_2 = envs2.m_n_clusters_by_type[ s2 ];
-			int c_sparse_2 = envs2.m_cumulative_type_count[ s2 ];
+			const int n_sparse_1 = envs1.m_n_clusters_by_type[ s1 ];
+			const int c_sparse_1 = envs1.m_cumulative_type_count[ s1 ];
+			const int n_sparse_2 = envs2.m_n_clusters_by_type[ s2 ];
+			const int c_sparse_2 = envs2.m_cumulative_type_count[ s2 ];
 
 PK_PRAGMA_OMP( "omp parallel for" )
 			for (int i = 0; i < n_sparse_1; i++) {
 
-				double norm_i = envs1.m_descriptor_norms[ s1 ]( i );
+				const double norm_i = envs1.m_descriptor_norms[ s1 ]( i );
 
 				// Continue if sparse environment i has no neighbors.
 				if (norm_i < empty_thresh)
 					continue;
 
-				int ind1 = c_sparse_1 + i;
+				const int ind1 = c_sparse_1 + i;
 
 				for (int j = 0; j < n_sparse_2; j++) {
 
-					double norm_j = envs2.m_descriptor_norms[ s2 ]( j );
-					double norm_ij = norm_i * norm_j;
+					const double norm_j = envs2.m_descriptor_norms[ s2 ]( j );
+					const double norm_ij = norm_i * norm_j;
 
 					// Continue if atom j has no neighbors.
 					if (norm_j < empty_thresh)
 						continue;
 
-					int ind2 = c_sparse_2 + j;
+					const int ind2 = c_sparse_2 + j;
 
 					// Energy kernel.
-					double norm_dot = dot_vals( i, j ) / norm_ij;
-					double kern_val = sig_sq * icm_val * pow( norm_dot, m_power );
+					const double norm_dot = dot_vals( i, j ) / norm_ij;
+					const double kern_val = sig_sq * icm_val * pow( norm_dot, m_power );
 					kern_mat( ind1, ind2 ) += kern_val;
 				}
 			}
@@ -285,43 +285,43 @@ std::vector<CPKLAMatrixD> CXF_NormalizedDotProduct_ICM::envs_envs_grad( const CX
 				continue;
 
 			// Map the specific (s1, s2) pair to its hyperparameter index
-			int icm_index = get_icm_index( s1, s2, n_types );
-			double icm_val = hyps[ 1 + icm_index ];
+			const int icm_index = get_icm_index( s1, s2, n_types );
+			const double icm_val = hyps[ 1 + icm_index ];
 
 			// Compute dot products for this species block
 			CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s1 ], envs2.m_descriptors[ s2 ] );
 
 			// Compute kernels
-			int n_sparse_1 = envs1.m_n_clusters_by_type[ s1 ];
-			int c_sparse_1 = envs1.m_cumulative_type_count[ s1 ];
-			int n_sparse_2 = envs2.m_n_clusters_by_type[ s2 ];
-			int c_sparse_2 = envs2.m_cumulative_type_count[ s2 ];
+			const int n_sparse_1 = envs1.m_n_clusters_by_type[ s1 ];
+			const int c_sparse_1 = envs1.m_cumulative_type_count[ s1 ];
+			const int n_sparse_2 = envs2.m_n_clusters_by_type[ s2 ];
+			const int c_sparse_2 = envs2.m_cumulative_type_count[ s2 ];
 
 PK_PRAGMA_OMP( "omp parallel for" )
 			for (int i = 0; i < n_sparse_1; i++) {
 
-				double norm_i = envs1.m_descriptor_norms[ s1 ]( i );
+				const double norm_i = envs1.m_descriptor_norms[ s1 ]( i );
 
 				// Continue if atom i has no neighbors.
 				if (norm_i < empty_thresh)
 					continue;
 
-				int sparse_index_1 = c_sparse_1 + i;
+				const int sparse_index_1 = c_sparse_1 + i;
 
 				for (int j = 0; j < n_sparse_2; j++) {
 
-					double norm_j = envs2.m_descriptor_norms[ s2 ]( j );
+					const double norm_j = envs2.m_descriptor_norms[ s2 ]( j );
 
 					// Continue if atom j has no neighbors.
 					if (norm_j < empty_thresh)
 						continue;
 
-					int sparse_index_2 = c_sparse_2 + j;
+					const int sparse_index_2 = c_sparse_2 + j;
 
-					double norm_ij = norm_i * norm_j;
-					double norm_dot = dot_vals( i, j ) / norm_ij;
+					const double norm_ij = norm_i * norm_j;
+					const double norm_dot = dot_vals( i, j ) / norm_ij;
 
-					double dot_pow = pow( norm_dot, m_power );
+					const double dot_pow = pow( norm_dot, m_power );
 
 					// Accumulate Base Kernel: K = sig^2 * B * (dot)^p
 					kern_mat( sparse_index_1, sparse_index_2 ) += sig_sq * icm_val * dot_pow;
@@ -380,11 +380,11 @@ std::vector<CPKLAMatrixD> CXF_NormalizedDotProduct_ICM::envs_struc_grad( const C
 	for (int i = 0; i < m_n_icm_coeffs; i++)
 		icm_mats.push_back( init_mat );
 
-	int n_types = envs.m_n_types;
-	double empty_thresh = 1.0e-8;
+	const int n_types = envs.m_n_types;
+	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = 1.0 / struc.m_volume;
 	#endif
 
 	// s2 outermost: the force derivatives of a structure species depend on s2 alone, so this
@@ -405,15 +405,15 @@ std::vector<CPKLAMatrixD> CXF_NormalizedDotProduct_ICM::envs_struc_grad( const C
 
 		const CPKLAVectorD & struc_force_dot = struc.m_descriptor_force_dots[ s2 ];
 
-		int n_struc = struc.m_n_clusters_by_type[ s2 ];
+		const int n_struc = struc.m_n_clusters_by_type[ s2 ];
 
 		for (int s1 = 0; s1 < n_types; s1++) {
 
 			if ((envs.m_descriptors[ s1 ].GetRows() == 0) || (envs.m_descriptors[ s1 ].GetCols() == 0))
 				continue;
 
-			int icm_index = get_icm_index( s1, s2, n_types );
-			double icm_val = hyps[ 1 + icm_index ];
+			const int icm_index = get_icm_index( s1, s2, n_types );
+			const double icm_val = hyps[ 1 + icm_index ];
 
 			#ifdef PK_XFLARE_LOWMEM
 				if (!have_dervs_2) {
@@ -423,23 +423,23 @@ std::vector<CPKLAMatrixD> CXF_NormalizedDotProduct_ICM::envs_struc_grad( const C
 			#endif
 
 			// Compute dot products. (Should be done in parallel with MKL.)
-			CPKLAMatrixD dot_vals  = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
-			CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], force_dervs_2 );
+			const CPKLAMatrixD dot_vals  = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
+			const CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], force_dervs_2 );
 
 			// Compute kernels. Can parallelize over environments.
-			int n_sparse = envs.m_n_clusters_by_type[ s1 ];
-			int c_sparse = envs.m_cumulative_type_count[ s1 ];
+			const int n_sparse = envs.m_n_clusters_by_type[ s1 ];
+			const int c_sparse = envs.m_cumulative_type_count[ s1 ];
 
 PK_PRAGMA_OMP( "omp parallel for" )
 			for (int i = 0; i < n_sparse; i++) {
 
-				double norm_i = envs.m_descriptor_norms[ s1 ]( i );
+				const double norm_i = envs.m_descriptor_norms[ s1 ]( i );
 
 				// Continue if sparse environment i has no neighbors.
 				if (norm_i < empty_thresh)
 					continue;
 
-				int sparse_index = c_sparse + i;
+				const int sparse_index = c_sparse + i;
 
 				// Both matrices are column-major, so every scattered write below would land on
 				// its own cache line. Accumulate into contiguous rows and scatter once per i.
@@ -448,31 +448,31 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				for (int j = 0; j < n_struc; j++) {
 
-					double norm_j = struc.m_descriptor_norms[ s2 ]( j );
+					const double norm_j = struc.m_descriptor_norms[ s2 ]( j );
 
 					// Continue if atom j has no neighbors.
 					if (norm_j < empty_thresh)
 						continue;
 
-					double norm_ij = norm_i * norm_j;
-					double norm_ij3 = norm_ij * norm_j * norm_j;
+					const double norm_ij = norm_i * norm_j;
+					const double norm_ij3 = norm_ij * norm_j * norm_j;
 
 					// Energy kernel.
-					double norm_dot = dot_vals( i, j ) / norm_ij;
-					double dot_pow = pow( norm_dot, m_power );
-					double dval = m_power * pow( norm_dot, m_power - 1 );
+					const double norm_dot = dot_vals( i, j ) / norm_ij;
+					const double dot_pow = pow( norm_dot, m_power );
+					const double dval = m_power * pow( norm_dot, m_power - 1 );
 
 					row_kern[ 0 ] += sig_sq * icm_val * dot_pow;
 					row_icm [ 0 ] += sig_sq * dot_pow;
 
 					// Force kernel.
-					int n_neigh = struc.m_neighbor_counts[ s2 ][ j ];
-					int c_neigh = struc.m_cumulative_neighbor_counts[ s2 ][ j ];
-					int atom_index = struc.m_atom_indices[ s2 ][ j ];
+					const int n_neigh = struc.m_neighbor_counts[ s2 ][ j ];
+					const int c_neigh = struc.m_cumulative_neighbor_counts[ s2 ][ j ];
+					const int atom_index = struc.m_atom_indices[ s2 ][ j ];
 
 					for (int k = 0; k < n_neigh; k++) {
 
-						int neighbor_index = struc.m_neighbor_indices[ s2 ][ c_neigh + k ];
+						const int neighbor_index = struc.m_neighbor_indices[ s2 ][ c_neigh + k ];
 
 						#ifdef PK_XFLARE_STRESS
 							int stress_counter = 0;
@@ -480,13 +480,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 						for (int comp = 0; comp < 3; comp++) {
 
-							int ind = c_neigh + k;
-							int force_index = 3 * ind + comp;
-							double f1 = force_dot( i, force_index ) / norm_ij;
-							double f2 = dot_vals( i, j ) * struc_force_dot( force_index ) / norm_ij3;
-							double f3 = f1 - f2;
-							double force_kern_val = sig_sq * icm_val * dval * f3;
-							double icm_force_derv = sig_sq * dval * f3;
+							const int ind = c_neigh + k;
+							const int force_index = 3 * ind + comp;
+							const double f1 = force_dot( i, force_index ) / norm_ij;
+							const double f2 = dot_vals( i, j ) * struc_force_dot( force_index ) / norm_ij3;
+							const double f3 = f1 - f2;
+							const double force_kern_val = sig_sq * icm_val * dval * f3;
+							const double icm_force_derv = sig_sq * dval * f3;
 
 							row_kern[ 1 + 3 * neighbor_index + comp ] -= force_kern_val;
 							row_kern[ 1 + 3 * atom_index + comp ] += force_kern_val;
@@ -517,7 +517,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	// dK/dsigma = (2/sigma) * K exactly, so it is scaled once here
 	// rather than accumulated term by term alongside kern_mat.
-	CPKLAMatrixD sig_mat = LA_MatScale( 2.0 / sig_new, kern_mat );
+	const CPKLAMatrixD sig_mat = LA_MatScale( 2.0 / sig_new, kern_mat );
 
 	std::vector<CPKLAMatrixD> kernel_gradients;
 	kernel_gradients.push_back( kern_mat );
@@ -561,7 +561,7 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::envs_struc( const CXF_ClusterDescript
 	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = 1.0 / struc.m_volume;
 	#endif
 
 	// s2 outermost: the force derivatives of a structure species depend on s2 alone, so this
@@ -582,15 +582,15 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::envs_struc( const CXF_ClusterDescript
 
 		const CPKLAVectorD & struc_force_dot = struc.m_descriptor_force_dots[ s2 ];
 
-		int n_struc = struc.m_n_clusters_by_type[ s2 ];
+		const int n_struc = struc.m_n_clusters_by_type[ s2 ];
 
 		for (int s1 = 0; s1 < n_types; s1++) {
 
 			if ((envs.m_descriptors[ s1 ].GetRows() == 0) || (envs.m_descriptors[ s1 ].GetCols() == 0))
 				continue;
 
-			int icm_index = get_icm_index( s1, s2, n_types );
-			double icm_val = hyps[ 1 + icm_index ];
+			const int icm_index = get_icm_index( s1, s2, n_types );
+			const double icm_val = hyps[ 1 + icm_index ];
 
 			// Every term this function accumulates carries a factor icm_val,
 			// so a zero coefficient makes the whole block zero.
@@ -605,23 +605,23 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::envs_struc( const CXF_ClusterDescript
 			#endif
 
 			// Compute dot products. (Should be done in parallel with MKL.)
-			CPKLAMatrixD dot_vals  = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
-			CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], force_dervs_2 );
+			const CPKLAMatrixD dot_vals  = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
+			const CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], force_dervs_2 );
 
 			// Compute kernels. Can parallelize over environments.
-			int n_sparse = envs.m_n_clusters_by_type[ s1 ];
-			int c_sparse = envs.m_cumulative_type_count[ s1 ];
+			const int n_sparse = envs.m_n_clusters_by_type[ s1 ];
+			const int c_sparse = envs.m_cumulative_type_count[ s1 ];
 
 PK_PRAGMA_OMP( "omp parallel for" )
 			for (int i = 0; i < n_sparse; i++) {
 
-				double norm_i = envs.m_descriptor_norms[ s1 ]( i );
+				const double norm_i = envs.m_descriptor_norms[ s1 ]( i );
 
 				// Continue if sparse environment i has no neighbors.
 				if (norm_i < empty_thresh)
 					continue;
 
-				int sparse_index = c_sparse + i;
+				const int sparse_index = c_sparse + i;
 
 				// kern_mat is column-major, so the scattered writes below would each land on their own
 				// cache line. Accumulate into a contiguous row and scatter once per i.
@@ -629,28 +629,28 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				for (int j = 0; j < n_struc; j++) {
 
-					double norm_j = struc.m_descriptor_norms[ s2 ]( j );
+					const double norm_j = struc.m_descriptor_norms[ s2 ]( j );
 
 					// Continue if atom j has no neighbors.
 					if (norm_j < empty_thresh)
 						continue;
 
-					double norm_ij = norm_i * norm_j;
-					double norm_ij3 = norm_ij * norm_j * norm_j;
+					const double norm_ij = norm_i * norm_j;
+					const double norm_ij3 = norm_ij * norm_j * norm_j;
 
 					// Energy kernel.
-					double norm_dot = dot_vals( i, j ) / norm_ij;
-					double dval = m_power * pow( norm_dot, m_power - 1 );
+					const double norm_dot = dot_vals( i, j ) / norm_ij;
+					const double dval = m_power * pow( norm_dot, m_power - 1 );
 					row[ 0 ] += sig_sq * icm_val * pow( norm_dot, m_power );
 
 					// Force kernel.
-					int n_neigh = struc.m_neighbor_counts[ s2 ][ j ];
-					int c_neigh = struc.m_cumulative_neighbor_counts[ s2 ][ j ];
-					int atom_index = struc.m_atom_indices[ s2 ][ j ];
+					const int n_neigh = struc.m_neighbor_counts[ s2 ][ j ];
+					const int c_neigh = struc.m_cumulative_neighbor_counts[ s2 ][ j ];
+					const int atom_index = struc.m_atom_indices[ s2 ][ j ];
 
 					for (int k = 0; k < n_neigh; k++) {
 
-						int neighbor_index = struc.m_neighbor_indices[ s2 ][ c_neigh + k ];
+						const int neighbor_index = struc.m_neighbor_indices[ s2 ][ c_neigh + k ];
 
 						#ifdef PK_XFLARE_STRESS
 							int stress_counter = 0;
@@ -658,19 +658,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 						for (int comp = 0; comp < 3; comp++) {
 
-							int ind = c_neigh + k;
-							int force_index = 3 * ind + comp;
-							double f1 = force_dot( i, force_index ) / norm_ij;
-							double f2 = dot_vals( i, j ) * struc_force_dot( force_index ) / norm_ij3;
-							double f3 = f1 - f2;
-							double force_kern_val = sig_sq * icm_val * dval * f3;
+							const int ind = c_neigh + k;
+							const int force_index = 3 * ind + comp;
+							const double f1 = force_dot( i, force_index ) / norm_ij;
+							const double f2 = dot_vals( i, j ) * struc_force_dot( force_index ) / norm_ij3;
+							const double f3 = f1 - f2;
+							const double force_kern_val = sig_sq * icm_val * dval * f3;
 
 							row[ 1 + 3 * neighbor_index + comp ] -= force_kern_val;
 							row[ 1 + 3 * atom_index + comp ] += force_kern_val;
 
 							#ifdef PK_XFLARE_STRESS
 								for (int comp2 = comp; comp2 < 3; comp2++) {
-									double coord = struc.m_neighbor_coordinates[ s2 ]( ind, comp2 );
+									const double coord = struc.m_neighbor_coordinates[ s2 ]( ind, comp2 );
 									row[ 1 + 3 * struc.m_n_atoms + stress_counter ] -= force_kern_val * coord * vol_inv;
 									stress_counter++;
 								}
@@ -724,12 +724,12 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::struc_struc( const CXF_DescriptorValu
 	}
 
 	#ifdef PK_XFLARE_STRESS
-		double vol_inv_1 = 1.0 / struc1.m_volume;
-		double vol_inv_2 = 1.0 / struc2.m_volume;
-		std::vector<int> stress_inds { 0, 3, 5 };
+		const double vol_inv_1 = 1.0 / struc1.m_volume;
+		const double vol_inv_2 = 1.0 / struc2.m_volume;
+		const std::vector<int> stress_inds { 0, 3, 5 };
 	#endif
 
-	double empty_thresh = 1.0e-8;
+	const double empty_thresh = 1.0e-8;
 
 	for (int s1 = 0; s1 < n_types_1; s1++) {
 
@@ -738,7 +738,7 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::struc_struc( const CXF_DescriptorValu
 			continue;
 
 		#ifdef PK_XFLARE_LOWMEM
-			CPKLAMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs( struc1, s1 );
+			const CPKLAMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs( struc1, s1 );
 		#else
 			const CPKLAMatrixD & force_dervs_1 = struc1.m_descriptor_force_dervs[ s1 ];
 		#endif
@@ -748,35 +748,35 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::struc_struc( const CXF_DescriptorValu
 			if ((struc2.m_descriptors[ s2 ].GetRows() == 0) || (struc2.m_descriptors[ s2 ].GetCols() == 0))
 				continue;
 
-			int icm_index = get_icm_index( s1, s2, n_types_1 );
-			double icm_val = hyps[ 1 + icm_index ];
+			const int icm_index = get_icm_index( s1, s2, n_types_1 );
+			const double icm_val = hyps[ 1 + icm_index ];
 
 			// Compute dot products.
 			//CPKLAMatrixD dot_vals = struc1.descriptors[s1] * struc2.descriptors[s2].transpose();
 			//CPKLAMatrixD force_dot_1 = struc1.descriptor_force_dervs[s1] * struc2.descriptors[s2].transpose();
 			//CPKLAMatrixD force_dot_2 = struc2.descriptor_force_dervs[s2] * struc1.descriptors[s1].transpose();
 			//CPKLAMatrixD force_force = struc1.descriptor_force_dervs[s1] * struc2.descriptor_force_dervs[s2].transpose();
-			CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc1.m_descriptors[ s1 ], struc2.m_descriptors[ s2 ] );
+			const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc1.m_descriptors[ s1 ], struc2.m_descriptors[ s2 ] );
 			// CPKLAMatrixD force_dot_1 = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s1], struc2.descriptors[s2] );
 			// CPKLAMatrixD force_dot_2 = PK_MatMatMul_NT( struc2.descriptor_force_dervs[s2], struc1.descriptors[s1] );
 			// CPKLAMatrixD force_force = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s1], struc2.descriptor_force_dervs[s2] );
 
 			#ifdef PK_XFLARE_LOWMEM
-				CPKLAMatrixD force_dervs_2 = struc2.m_pDescriptor->compute_force_dervs( struc2, s2 );
+				const CPKLAMatrixD force_dervs_2 = struc2.m_pDescriptor->compute_force_dervs( struc2, s2 );
 			#else
 				const CPKLAMatrixD & force_dervs_2 = struc2.m_descriptor_force_dervs[ s2 ];
 			#endif
 
-			CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.m_descriptors[ s2 ] );
-			CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.m_descriptors[ s1 ] );
-			CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );
+			const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.m_descriptors[ s2 ] );
+			const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.m_descriptors[ s1 ] );
+			const CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );
 
-			CPKLAVectorD struc_force_dot_1 = struc1.m_descriptor_force_dots[ s1 ];
-			CPKLAVectorD struc_force_dot_2 = struc2.m_descriptor_force_dots[ s2 ];
+			const CPKLAVectorD struc_force_dot_1 = struc1.m_descriptor_force_dots[ s1 ];
+			const CPKLAVectorD struc_force_dot_2 = struc2.m_descriptor_force_dots[ s2 ];
 
 			// Compute kernels.
-			int n_struc1 = struc1.m_n_clusters_by_type[ s1 ];
-			int n_struc2 = struc2.m_n_clusters_by_type[ s2 ];
+			const int n_struc1 = struc1.m_n_clusters_by_type[ s1 ];
+			const int n_struc2 = struc2.m_n_clusters_by_type[ s2 ];
 
 			// TODO: Parallelize.
 			std::vector<CPKLAMatrixD> par_mat( n_struc1, CPKLAMatrixD::Zero( m_IN, n_elements_1, n_elements_2 ) );
@@ -784,50 +784,50 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::struc_struc( const CXF_DescriptorValu
 PK_PRAGMA_OMP( "omp parallel for" )
 			for (int i = 0; i < n_struc1; i++) {
 
-				double norm_i = struc1.m_descriptor_norms[ s1 ]( i );
+				const double norm_i = struc1.m_descriptor_norms[ s1 ]( i );
 
 				// Continue if atom i has no neighbors.
 				if (norm_i < empty_thresh)
 					continue;
 
-				double norm_i2 = norm_i * norm_i;
-				double norm_i3 = norm_i2 * norm_i;
+				const double norm_i2 = norm_i * norm_i;
+				const double norm_i3 = norm_i2 * norm_i;
 
 				for (int j = 0; j < n_struc2; j++) {
 
-					double norm_j = struc2.m_descriptor_norms[ s2 ]( j );
+					const double norm_j = struc2.m_descriptor_norms[ s2 ]( j );
 
 					// Continue if atom j has no neighbors.
 					if (norm_j < empty_thresh)
 						continue;
 
-					double norm_j2 = norm_j * norm_j;
-					double norm_j3 = norm_j2 * norm_j;
-					double norm_ij = norm_i * norm_j;
+					const double norm_j2 = norm_j * norm_j;
+					const double norm_j3 = norm_j2 * norm_j;
+					const double norm_ij = norm_i * norm_j;
 
 					// Energy/energy kernel.
-					double norm_dot = dot_vals( i, j ) / norm_ij;
+					const double norm_dot = dot_vals( i, j ) / norm_ij;
 					if ((std::fabs( norm_dot ) < empty_thresh) && (m_power < 2)) {
 						m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 						PKABORT;
 					}
-					double c1 = (m_power - 1) * m_power * pow( norm_dot, m_power - 2 );
-					double c2 = m_power * pow( norm_dot, m_power - 1 );
-					par_mat[i](0, 0) += sig_sq * icm_val * pow( norm_dot, m_power );
+					const double c1 = (m_power - 1) * m_power * pow( norm_dot, m_power - 2 );
+					const double c2 = m_power * pow( norm_dot, m_power - 1 );
+					par_mat[ i ]( 0, 0 ) += sig_sq * icm_val * pow( norm_dot, m_power );
 
-					int n_neigh_1 = struc1.m_neighbor_counts[ s1 ][ i ];
-					int c_neigh_1 = struc1.m_cumulative_neighbor_counts[ s1 ][ i ];
-					int c_ind_1 = struc1.m_atom_indices[ s1 ][ i ];
+					const int n_neigh_1 = struc1.m_neighbor_counts[ s1 ][ i ];
+					const int c_neigh_1 = struc1.m_cumulative_neighbor_counts[ s1 ][ i ];
+					const int c_ind_1 = struc1.m_atom_indices[ s1 ][ i ];
 
-					int n_neigh_2 = struc2.m_neighbor_counts[ s2 ][ j ];
-					int c_neigh_2 = struc2.m_cumulative_neighbor_counts[ s2 ][ j ];
-					int c_ind_2 = struc2.m_atom_indices[ s2 ][ j ];
+					const int n_neigh_2 = struc2.m_neighbor_counts[ s2 ][ j ];
+					const int c_neigh_2 = struc2.m_cumulative_neighbor_counts[ s2 ][ j ];
+					const int c_ind_2 = struc2.m_atom_indices[ s2 ][ j ];
 
 					// Energy/force and energy/stress kernels.
 					for (int k = 0; k < n_neigh_2; k++) {
 
-						int ind = c_neigh_2 + k;
-						int neighbor_index = struc2.m_neighbor_indices[ s2 ][ ind ];
+						const int ind = c_neigh_2 + k;
+						const int neighbor_index = struc2.m_neighbor_indices[ s2 ][ ind ];
 
 						#ifdef PK_XFLARE_STRESS
 							int stress_counter = 0;
@@ -835,11 +835,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 						for (int comp = 0; comp < 3; comp++) {
 
-							int force_index = 3 * ind + comp;
-							double f1 = force_dot_2( force_index, i ) / norm_ij;
-							double f2 = dot_vals( i, j ) * struc_force_dot_2( force_index ) / (norm_i * norm_j3);
-							double f3 = f1 - f2;
-							double force_kern_val = sig_sq * icm_val * c2 * f3;
+							const int force_index = 3 * ind + comp;
+							const double f1 = force_dot_2( force_index, i ) / norm_ij;
+							const double f2 = dot_vals( i, j ) * struc_force_dot_2( force_index ) / (norm_i * norm_j3);
+							const double f3 = f1 - f2;
+							const double force_kern_val = sig_sq * icm_val * c2 * f3;
 
 							// Energy/force.
 							par_mat[ i ]( 0, 1 + 3 * neighbor_index + comp ) -= force_kern_val;
@@ -848,7 +848,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							#ifdef PK_XFLARE_STRESS
 								// Energy/stress.
 								for (int comp2 = comp; comp2 < 3; comp2++) {
-									double coord = struc2.m_neighbor_coordinates[ s2 ]( ind, comp2 );
+									const double coord = struc2.m_neighbor_coordinates[ s2 ]( ind, comp2 );
 									par_mat[ i ]( 0, 1 + 3 * struc2.m_n_atoms + stress_counter ) -=
 										force_kern_val * coord * vol_inv_2;
 									stress_counter++;
@@ -860,8 +860,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					// Force/energy and stress/energy kernels.
 					for (int k = 0; k < n_neigh_1; k++) {
 
-						int ind = c_neigh_1 + k;
-						int neighbor_index = struc1.m_neighbor_indices[ s1 ][ ind ];
+						const int ind = c_neigh_1 + k;
+						const int neighbor_index = struc1.m_neighbor_indices[ s1 ][ ind ];
 
 						#ifdef PK_XFLARE_STRESS
 							int stress_counter = 0;
@@ -869,11 +869,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 						for (int comp = 0; comp < 3; comp++) {
 
-							int force_index = 3 * ind + comp;
-							double f1 = force_dot_1( force_index, j ) / norm_ij;
-							double f2 = dot_vals( i, j ) * struc_force_dot_1( force_index ) / (norm_j * norm_i3);
-							double f3 = f1 - f2;
-							double force_kern_val = sig_sq * icm_val * c2 * f3;
+							const int force_index = 3 * ind + comp;
+							const double f1 = force_dot_1( force_index, j ) / norm_ij;
+							const double f2 = dot_vals( i, j ) * struc_force_dot_1( force_index ) / (norm_j * norm_i3);
+							const double f3 = f1 - f2;
+							const double force_kern_val = sig_sq * icm_val * c2 * f3;
 
 							// Force/energy.
 							par_mat[ i ]( 1 + 3 * neighbor_index + comp, 0 ) -= force_kern_val;
@@ -882,7 +882,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							#ifdef PK_XFLARE_STRESS
 								// Stress/energy.
 								for (int comp2 = comp; comp2 < 3; comp2++) {
-									double coord = struc1.m_neighbor_coordinates[ s1 ]( ind, comp2 );
+									const double coord = struc1.m_neighbor_coordinates[ s1 ]( ind, comp2 );
 									par_mat[ i ]( 1 + 3 * struc1.m_n_atoms + stress_counter, 0 ) -=
 										force_kern_val * coord * vol_inv_1;
 									stress_counter++;
@@ -894,29 +894,29 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					// Force/force, force/stress, stress/force, and stress/stress kernels.
 					for (int k = 0; k < n_neigh_1; k++) {
 
-						int ind1 = c_neigh_1 + k;
-						int n_ind_1 = struc1.m_neighbor_indices[ s1 ][ ind1 ];
+						const int ind1 = c_neigh_1 + k;
+						const int n_ind_1 = struc1.m_neighbor_indices[ s1 ][ ind1 ];
 
 						for (int l = 0; l < n_neigh_2; l++) {
 
-							int ind2 = c_neigh_2 + l;
-							int n_ind_2 = struc2.m_neighbor_indices[ s2 ][ ind2 ];
+							const int ind2 = c_neigh_2 + l;
+							const int n_ind_2 = struc2.m_neighbor_indices[ s2 ][ ind2 ];
 
 							for (int m = 0; m < 3; m++) {
 
-								int f_ind_1 = 3 * ind1 + m;
+								const int f_ind_1 = 3 * ind1 + m;
 
 								for (int n = 0; n < 3; n++) {
 
-									int f_ind_2 = 3 * ind2 + n;
-									double v1 = force_dot_1( f_ind_1, j ) / norm_ij - norm_dot * struc_force_dot_1( f_ind_1 ) / norm_i2;
-									double v2 = force_dot_2( f_ind_2, i ) / norm_ij - norm_dot * struc_force_dot_2( f_ind_2 ) / norm_j2;
-									double v3 = force_force( f_ind_1, f_ind_2 ) / norm_ij;
-									double v4 = struc_force_dot_1( f_ind_1 ) * force_dot_2( f_ind_2, i ) / (norm_i3 * norm_j);
-									double v5 = struc_force_dot_2( f_ind_2 ) * force_dot_1( f_ind_1, j ) / (norm_i * norm_j3);
-									double v6 = struc_force_dot_1( f_ind_1 ) * struc_force_dot_2( f_ind_2 ) * norm_dot / (norm_i2 * norm_j2);
+									const int f_ind_2 = 3 * ind2 + n;
+									const double v1 = force_dot_1( f_ind_1, j ) / norm_ij - norm_dot * struc_force_dot_1( f_ind_1 ) / norm_i2;
+									const double v2 = force_dot_2( f_ind_2, i ) / norm_ij - norm_dot * struc_force_dot_2( f_ind_2 ) / norm_j2;
+									const double v3 = force_force( f_ind_1, f_ind_2 ) / norm_ij;
+									const double v4 = struc_force_dot_1( f_ind_1 ) * force_dot_2( f_ind_2, i ) / (norm_i3 * norm_j);
+									const double v5 = struc_force_dot_2( f_ind_2 ) * force_dot_1( f_ind_1, j ) / (norm_i * norm_j3);
+									const double v6 = struc_force_dot_1( f_ind_1 ) * struc_force_dot_2( f_ind_2 ) * norm_dot / (norm_i2 * norm_j2);
 
-									double kern_val = sig_sq * icm_val * (c1 * v1 * v2 + c2 * (v3 - v4 - v5 + v6));
+									const double kern_val = sig_sq * icm_val * (c1 * v1 * v2 + c2 * (v3 - v4 - v5 + v6));
 
 									// Force/force.
 									par_mat[ i ]( 1 + c_ind_1 * 3 + m, 1 + c_ind_2 * 3 + n ) += kern_val;
@@ -930,7 +930,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 										int stress_ind_1 = stress_inds[ m ];
 
 										for (int p = m; p < 3; p++) {
-											double coord = struc1.m_neighbor_coordinates[ s1 ]( ind1, p );
+											const double coord = struc1.m_neighbor_coordinates[ s1 ]( ind1, p );
 											par_mat[ i ]( 1 + 3 * struc1.m_n_atoms + stress_ind_1, 1 + c_ind_2 * 3 + n ) -=
 												kern_val * coord * vol_inv_1;
 											par_mat[ i ]( 1 + 3 * struc1.m_n_atoms + stress_ind_1, 1 + n_ind_2 * 3 + n ) +=
@@ -941,7 +941,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 										// Force/stress.
 										int stress_ind_2 = stress_inds[ n ];
 										for (int p = n; p < 3; p++) {
-											double coord = struc2.m_neighbor_coordinates[ s2 ]( ind2, p );
+											const double coord = struc2.m_neighbor_coordinates[ s2 ]( ind2, p );
 											par_mat[ i ]( 1 + c_ind_1 * 3 + m, 1 + 3 * struc2.m_n_atoms + stress_ind_2 ) -=
 												kern_val * coord * vol_inv_2;
 											par_mat[ i ]( 1 + n_ind_1 * 3 + m, 1 + 3 * struc2.m_n_atoms + stress_ind_2 ) +=
@@ -952,10 +952,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 										// Stress/stress.
 										stress_ind_1 = stress_inds[ m ];
 										for (int p = m; p < 3; p++) {
-											double coord1 = struc1.m_neighbor_coordinates[ s1 ]( ind1, p );
+											const double coord1 = struc1.m_neighbor_coordinates[ s1 ]( ind1, p );
 											stress_ind_2 = stress_inds[ n ];
 											for (int q = n; q < 3; q++) {
-												double coord2 = struc2.m_neighbor_coordinates[ s2 ]( ind2, q );
+												const double coord2 = struc2.m_neighbor_coordinates[ s2 ]( ind2, q );
 												par_mat[ i ]( 1 + 3 * struc1.m_n_atoms + stress_ind_1, 1 + 3 * struc2.m_n_atoms + stress_ind_2 ) +=
 													kern_val * coord1 * coord2 * vol_inv_1 * vol_inv_2;
 												stress_ind_2++;
@@ -1035,13 +1035,13 @@ CPKLAVectorD CXF_NormalizedDotProduct_ICM::self_kernel_struc( const CXF_Descript
 	//CPKLAVectorD kernel_vector = kernel_matrix.diagonal();
 	// CPKLAVectorD kernel_vector = kernel_matrix.GetDiagonalVector();
 
-	double sig_sq = hyps[ 0 ] * hyps[ 0 ];
-	int n_elements = 1 + 3 * struc.m_n_atoms + 6;
-	double empty_thresh = 1.0e-8;
+	const double sig_sq = hyps[ 0 ] * hyps[ 0 ];
+	const int n_elements = 1 + 3 * struc.m_n_atoms + 6;
+	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		double vol_inv = 1.0 / struc.m_volume;
-		std::vector<int> stress_inds{0, 3, 5};
+		const double vol_inv = 1.0 / struc.m_volume;
+		const std::vector<int> stress_inds{0, 3, 5};
 	#endif
 
 	CPKLAVectorD kernel_vector = CPKLAVectorD::Zero( m_IN, n_elements );
@@ -1055,7 +1055,7 @@ CPKLAVectorD CXF_NormalizedDotProduct_ICM::self_kernel_struc( const CXF_Descript
 
 		#ifdef PK_XFLARE_LOWMEM
 			// Compute s1 derivatives ONCE per s1 loop!
-			CPKLAMatrixD force_dervs_1 = struc.m_pDescriptor->compute_force_dervs( struc, s1 );
+			const CPKLAMatrixD force_dervs_1 = struc.m_pDescriptor->compute_force_dervs( struc, s1 );
 		#else
 			const CPKLAMatrixD & force_dervs_1 = struc.m_descriptor_force_dervs[ s1 ];
 		#endif
@@ -1065,7 +1065,7 @@ CPKLAVectorD CXF_NormalizedDotProduct_ICM::self_kernel_struc( const CXF_Descript
 			if ((struc.m_descriptors[ s2 ].GetRows() == 0) || (struc.m_descriptors[ s2 ].GetCols() == 0))
 				continue;
 
-			double icm_val = hyps[ 1 + get_icm_index( s1, s2, m_no_types ) ];
+			const double icm_val = hyps[ 1 + get_icm_index( s1, s2, m_no_types ) ];
 
 			#ifdef PK_XFLARE_LOWMEM
 				// Only reconstruct when the species differ. Bound by reference, so s1 == s2 reuses
@@ -1075,21 +1075,21 @@ CPKLAVectorD CXF_NormalizedDotProduct_ICM::self_kernel_struc( const CXF_Descript
 					force_dervs_2_storage = struc.m_pDescriptor->compute_force_dervs( struc, s2 );
 				const CPKLAMatrixD & force_dervs_2 = ((s1 == s2) ? force_dervs_1 : force_dervs_2_storage);
 			#else
-				const CPKLAMatrixD & force_dervs_2 = struc.m_descriptor_force_dervs[s2];
+				const CPKLAMatrixD & force_dervs_2 = struc.m_descriptor_force_dervs[ s2 ];
 			#endif
 
 			// Compute dot products.
-			CPKLAMatrixD dot_vals    = LA_MatMatMul_NT( struc.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
-			CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc.m_descriptors[ s2 ] );
-			CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc.m_descriptors[ s1 ] );
+			const CPKLAMatrixD dot_vals    = LA_MatMatMul_NT( struc.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
+			const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc.m_descriptors[ s2 ] );
+			const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc.m_descriptors[ s1 ] );
 
 			#ifdef PK_XFLARE_STRESS
 				CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );
 			#else
 				// Only the (k,l) pairs kept by the test in the inner loop are ever read, a fraction
 				// of the (3 * n_neigh_total)^2 entries, so the full product is never formed.
-				CPKLAMatrixD force_dervs_1_T = force_dervs_1.Transpose();
-				CPKLAMatrixD force_dervs_2_T = force_dervs_2.Transpose();
+				const CPKLAMatrixD force_dervs_1_T = force_dervs_1.Transpose();
+				const CPKLAMatrixD force_dervs_2_T = force_dervs_2.Transpose();
 				const double * const fdT_1 = force_dervs_1_T.GetRawPointer_CM_Const();
 				const double * const fdT_2 = force_dervs_2_T.GetRawPointer_CM_Const();
 				const size_t n_desc = (size_t)force_dervs_1_T.GetRows();
@@ -1098,8 +1098,8 @@ CPKLAVectorD CXF_NormalizedDotProduct_ICM::self_kernel_struc( const CXF_Descript
 			const CPKLAVectorD & struc_force_dot_1 = struc.m_descriptor_force_dots[ s1 ];
 			const CPKLAVectorD & struc_force_dot_2 = struc.m_descriptor_force_dots[ s2 ];
 
-			int n_struc1 = struc.m_n_clusters_by_type[ s1 ];
-			int n_struc2 = struc.m_n_clusters_by_type[ s2 ];
+			const int n_struc1 = struc.m_n_clusters_by_type[ s1 ];
+			const int n_struc2 = struc.m_n_clusters_by_type[ s2 ];
 
 			// Thread-safe accumulator matrix
 			CPKLAMatrixD par_mat = CPKLAMatrixD::Zero( m_IN, n_struc1, n_elements );
@@ -1107,65 +1107,65 @@ CPKLAVectorD CXF_NormalizedDotProduct_ICM::self_kernel_struc( const CXF_Descript
 PK_PRAGMA_OMP( "omp parallel for" )
 			for (int i = 0; i < n_struc1; i++) {
 
-				double norm_i = struc.m_descriptor_norms[ s1 ]( i );
+				const double norm_i = struc.m_descriptor_norms[ s1 ]( i );
 
 				// Continue if atom i has no neighbors.
 				if (norm_i < empty_thresh)
 					continue;
 
-				double norm_i2 = norm_i * norm_i;
-				double norm_i3 = norm_i2 * norm_i;
+				const double norm_i2 = norm_i * norm_i;
+				const double norm_i3 = norm_i2 * norm_i;
 
 				// Optimize atomic interactions (Upper triangle if species are the same)
 				int j_start = (s1 == s2) ? i : 0;
 
 				for (int j = j_start; j < n_struc2; j++) {
 
-					double norm_j = struc.m_descriptor_norms[ s2 ]( j );
+					const double norm_j = struc.m_descriptor_norms[ s2 ]( j );
 
 					// Continue if atom j has no neighbors.
 					if (norm_j < empty_thresh)
 						continue;
 
 					// If we are off-diagonal (either different species or different atoms), double it!
-					double mult_fac = ((s1 == s2) && (i == j)) ? 1.0 : 2.0;
+					const double mult_fac = ((s1 == s2) && (i == j)) ? 1.0 : 2.0;
 
-					double norm_j2 = norm_j * norm_j;
-					double norm_j3 = norm_j2 * norm_j;
-					double norm_ij = norm_i * norm_j;
+					const double norm_j2 = norm_j * norm_j;
+					const double norm_j3 = norm_j2 * norm_j;
+					const double norm_ij = norm_i * norm_j;
 
 					// Energy/energy kernel.
-					double norm_dot = dot_vals( i, j ) / norm_ij;
+					const double norm_dot = dot_vals( i, j ) / norm_ij;
 
 					if ((std::fabs( norm_dot ) < empty_thresh) && (m_power < 2.0)) {
 						m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct_ICM::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 						PKABORT;
 					}
 
-					double c1 = (m_power - 1) * m_power * pow( norm_dot, m_power - 2 );
-					double c2 = m_power * pow( norm_dot, m_power - 1 );
+					const double c1 = (m_power - 1) * m_power * pow( norm_dot, m_power - 2 );
+					const double c2 = m_power * pow( norm_dot, m_power - 1 );
 
 					// Add to Energy variance
 					par_mat( i, 0 ) += sig_sq * icm_val * mult_fac * pow( norm_dot, m_power );
 
-					int n_neigh_1 = struc.m_neighbor_counts[ s1 ][ i ];
-					int c_neigh_1 = struc.m_cumulative_neighbor_counts[ s1 ][ i ];
-					int c_ind_1 = struc.m_atom_indices[ s1 ][ i ];
+					const int n_neigh_1 = struc.m_neighbor_counts[ s1 ][ i ];
+					const int c_neigh_1 = struc.m_cumulative_neighbor_counts[ s1 ][ i ];
+					const int c_ind_1 = struc.m_atom_indices[ s1 ][ i ];
 
-					int n_neigh_2 = struc.m_neighbor_counts[ s2 ][ j ];
-					int c_neigh_2 = struc.m_cumulative_neighbor_counts[ s2 ][ j ];
-					int c_ind_2 = struc.m_atom_indices[ s2 ][ j ];
+					const int n_neigh_2 = struc.m_neighbor_counts[ s2 ][ j ];
+					const int c_neigh_2 = struc.m_cumulative_neighbor_counts[ s2 ][ j ];
+					const int c_ind_2 = struc.m_atom_indices[ s2 ][ j ];
 
 					// Force/force and stress/stress diagonal components.
 					for (int k = 0; k < n_neigh_1; k++) {
 
-						int ind1 = c_neigh_1 + k;
-						int n_ind_1 = struc.m_neighbor_indices[ s1 ][ ind1 ];
+						const int ind1 = c_neigh_1 + k;
+						const int n_ind_1 = struc.m_neighbor_indices[ s1 ][ ind1 ];
 
 						for (int l = 0; l < n_neigh_2; l++) {
 
-							int ind2 = c_neigh_2 + l;
-							int n_ind_2 = struc.m_neighbor_indices[ s2 ][ ind2 ];
+							const int ind2 = c_neigh_2 + l;
+							const int n_ind_2 = struc.m_neighbor_indices[ s2 ][ ind2 ];
 
 							#ifndef PK_XFLARE_STRESS
 								// kern_val is consumed only by the four index tests below, so a (k,l) pair that matches
@@ -1176,22 +1176,22 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 							for (int m = 0; m < 3; m++) {
 
-								int f_ind_1 = 3 * ind1 + m;
-								int f_ind_2 = 3 * ind2 + m;
+								const int f_ind_1 = 3 * ind1 + m;
+								const int f_ind_2 = 3 * ind2 + m;
 
 								// Quotient rules as the Normalized Dot Product kernel
-								double v1 = force_dot_1( f_ind_1, j ) / norm_ij - norm_dot * struc_force_dot_1( f_ind_1 ) / norm_i2;
-								double v2 = force_dot_2( f_ind_2, i ) / norm_ij - norm_dot * struc_force_dot_2( f_ind_2 ) / norm_j2;
+								const double v1 = force_dot_1( f_ind_1, j ) / norm_ij - norm_dot * struc_force_dot_1( f_ind_1 ) / norm_i2;
+								const double v2 = force_dot_2( f_ind_2, i ) / norm_ij - norm_dot * struc_force_dot_2( f_ind_2 ) / norm_j2;
 								#ifdef PK_XFLARE_STRESS
-									double v3 = force_force( f_ind_1, f_ind_2 ) / norm_ij;
+									const double v3 = force_force( f_ind_1, f_ind_2 ) / norm_ij;
 								#else
-									double v3 = force_force_entry( fdT_1, fdT_2, n_desc, f_ind_1, f_ind_2 ) / norm_ij;
+									const double v3 = force_force_entry( fdT_1, fdT_2, n_desc, f_ind_1, f_ind_2 ) / norm_ij;
 								#endif
-								double v4 = struc_force_dot_1( f_ind_1 ) * force_dot_2( f_ind_2, i ) / (norm_i3 * norm_j);
-								double v5 = struc_force_dot_2( f_ind_2 ) * force_dot_1( f_ind_1, j ) / (norm_i * norm_j3);
-								double v6 = struc_force_dot_1( f_ind_1 ) * struc_force_dot_2( f_ind_2 ) * norm_dot / (norm_i2 * norm_j2);
+								const double v4 = struc_force_dot_1( f_ind_1 ) * force_dot_2( f_ind_2, i ) / (norm_i3 * norm_j);
+								const double v5 = struc_force_dot_2( f_ind_2 ) * force_dot_1( f_ind_1, j ) / (norm_i * norm_j3);
+								const double v6 = struc_force_dot_1( f_ind_1 ) * struc_force_dot_2( f_ind_2 ) * norm_dot / (norm_i2 * norm_j2);
 
-								double kern_val = sig_sq * icm_val * mult_fac * (c1 * v1 * v2 + c2 * (v3 - v4 - v5 + v6));
+								const double kern_val = sig_sq * icm_val * mult_fac * (c1 * v1 * v2 + c2 * (v3 - v4 - v5 + v6));
 
 								// Force variance (Accumulate only on matching atom indices)
 								if (c_ind_1 == c_ind_2)
@@ -1207,8 +1207,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									// Stress variance
 									int stress_ind = stress_inds[ m ];
 									for (int n = m; n < 3; n++) {
-										double coord1 = struc.m_neighbor_coordinates[ s1 ]( ind1, n );
-										double coord2 = struc.m_neighbor_coordinates[ s2 ]( ind2, n );
+										const double coord1 = struc.m_neighbor_coordinates[ s1 ]( ind1, n );
+										const double coord2 = struc.m_neighbor_coordinates[ s2 ]( ind2, n );
 										par_mat( i, 1 + 3 * struc.m_n_atoms + stress_ind ) +=
 											kern_val * coord1 * coord2 * vol_inv * vol_inv;
 										stress_ind++;
@@ -1307,11 +1307,11 @@ bool CXF_NormalizedDotProduct_ICM::couples_types() const {
 
 int get_icm_index( int s1, int s2, int n_types ) {
 
-	int s_min = std::min( s1, s2 );
-	int diff_1 = n_types - s_min;
-	int diff_2 = abs( s1 - s2 );
-	int index_1 = (n_types * (n_types + 1) / 2) - (diff_1 * (diff_1 + 1) / 2);
-	int icm_index = index_1 + diff_2;
+	const int s_min = std::min( s1, s2 );
+	const int diff_1 = n_types - s_min;
+	const int diff_2 = abs( s1 - s2 );
+	const int index_1 = (n_types * (n_types + 1) / 2) - (diff_1 * (diff_1 + 1) / 2);
+	const int icm_index = index_1 + diff_2;
 	return icm_index;
 }
 

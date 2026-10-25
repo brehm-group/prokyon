@@ -547,9 +547,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					if (desc.atom_indices[ ts ][ ti ] < atom)
 						force_start += desc.neighbor_counts[ ts ][ ti ] * 3;
 
-			if (col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2 >= descriptor_force_dervs.GetCols()) {
+			if (col_counter + (desc.neighbor_counts[ species ][ cluster ]-1)*3 + 2 >= descriptor_force_dervs.GetCols()) {
 				m_IN.pkiprintf_err( "\nB1::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
-					col_counter + (desc.neighbor_counts[species][cluster]-1)*3 + 2, descriptor_force_dervs.GetCols() );
+					col_counter + (desc.neighbor_counts[ species ][ cluster ]-1)*3 + 2, descriptor_force_dervs.GetCols() );
 				PKABORT;
 			}
 
@@ -561,7 +561,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 					for (int n1 = 0; n1 < n_radial; n1++) {
 						#ifdef PK_OPT_RS
-							dfd[n1 + tcol * dfd_y] = sbfd[ind + n1 * sbfd_y];
+							dfd[ n1 + tcol * dfd_y ] = sbfd[ ind + n1 * sbfd_y ];
 						#else
 							descriptor_force_dervs( n1, tcol ) = desc.single_bond_force_dervs( ind, n1 );
 						#endif
@@ -627,7 +627,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 					for (int n1 = 0; n1 < n_radial; n1++) {
 						#ifdef PK_OPT_RS
-							descriptor_force_dervs_row( n1 ) = sbfd[ind + n1 * sbfd_y];
+							descriptor_force_dervs_row( n1 ) = sbfd[ ind + n1 * sbfd_y ];
 						#else
 							descriptor_force_dervs_row( n1 ) = desc.single_bond_force_dervs( ind, n1 );
 						#endif
@@ -705,7 +705,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				for (int n1 = 0; n1 < n_radial; n1++) {
 					#ifdef PK_OPT_RS
-						dfd[trow + n1 * dfd_y] = sbfd[ind + n1 * sbfd_y];
+						dfd[ trow + n1 * dfd_y ] = sbfd[ ind + n1 * sbfd_y ];
 					#else
 						descriptor_force_dervs( trow, n1 ) = desc.single_bond_force_dervs( ind, n1 );
 					#endif

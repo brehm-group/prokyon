@@ -95,11 +95,16 @@ CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( const CPKLAVectorD_Eigen & vec ) : m_IN(
 
 
 
-#ifdef PK_MEMLOG
-	CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
-		m_pVector = new Eigen::VectorXd();
-	}
-#endif
+CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pVector = new Eigen::VectorXd();
+}
 
 
 
@@ -116,12 +121,17 @@ CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, int n ) : m_IN( inst
 
 
 
-#ifdef PK_MEMLOG
-	CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, int n, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
-		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)n*sizeof(double) );
-		m_pVector = new Eigen::VectorXd( n );
-	}
-#endif
+CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, int n, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)n*sizeof(double) );
+	m_pVector = new Eigen::VectorXd( n );
+}
 
 
 
@@ -367,11 +377,16 @@ CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( const CPKLAVectorC_Eigen & vec ) : m_IN(
 
 
 
-#ifdef PK_MEMLOG
-	CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
-		m_pVector = new Eigen::VectorXcd();
-	}
-#endif
+CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pVector = new Eigen::VectorXcd();
+}
 
 
 
@@ -388,12 +403,17 @@ CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, int n ) : m_IN( inst
 
 
 
-#ifdef PK_MEMLOG
-	CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, int n, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
-		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)n*2*sizeof(double) );
-		m_pVector = new Eigen::VectorXcd( n );
-	}
-#endif
+CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, int n, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)n*2*sizeof(double) );
+	m_pVector = new Eigen::VectorXcd( n );
+}
 
 
 
@@ -559,13 +579,17 @@ CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat ) : m_IN(
 
 
 
-#ifdef PK_MEMLOG
-	CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat, CPKMemLogID id ) : m_IN( mat.m_IN )
-		, m_iMemLogID( id.m_iID ) {
-		m_pMatrix = new Eigen::MatrixXd( *(Eigen::MatrixXd*)mat.m_pMatrix );
-		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
-	}
-#endif
+CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( const CPKLAMatrixD_Eigen & mat, CPKMemLogID id ) : m_IN( mat.m_IN )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pMatrix = new Eigen::MatrixXd( *(Eigen::MatrixXd*)mat.m_pMatrix );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
+}
 
 
 
@@ -582,12 +606,17 @@ CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c ) : m_I
 
 
 
-#ifdef PK_MEMLOG
-	CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
-		m_pMatrix = new Eigen::MatrixXd( r, c );
-		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*sizeof(double) );
-	}
-#endif
+CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pMatrix = new Eigen::MatrixXd( r, c );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*sizeof(double) );
+}
 
 
 
@@ -948,6 +977,9 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Identity( CPKInstance & inst, int r, int 
 
 
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Identity( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
 	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Identity( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
@@ -968,6 +1000,9 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Constant( CPKInstance & inst, int r, int 
 
 
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Constant( CPKInstance & inst, int r, int c, double f, CPKMemLogID id ) {
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
 	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Constant( r, c, f );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
@@ -1079,13 +1114,17 @@ CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat ) : m_IN(
 
 
 
-#ifdef PK_MEMLOG
-	CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat, CPKMemLogID id ) : m_IN( mat.m_IN ),
-		m_iMemLogID( id.m_iID ) {
-		m_pMatrix = new Eigen::MatrixXcd( *(Eigen::MatrixXcd*)mat.m_pMatrix );
-		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double) );
-	}
-#endif
+CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( const CPKLAMatrixC_Eigen & mat, CPKMemLogID id ) : m_IN( mat.m_IN )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pMatrix = new Eigen::MatrixXcd( *(Eigen::MatrixXcd*)mat.m_pMatrix );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double) );
+}
 
 
 
@@ -1102,12 +1141,17 @@ CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c ) : m_I
 
 
 
-#ifdef PK_MEMLOG
-	CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst ), m_iMemLogID( id.m_iID ) {
-		m_pMatrix = new Eigen::MatrixXcd( r, c );
-		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*2*sizeof(double) );
-	}
-#endif
+CPKLAMatrixC_Eigen::CPKLAMatrixC_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pMatrix = new Eigen::MatrixXcd( r, c );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*2*sizeof(double) );
+}
 
 
 
