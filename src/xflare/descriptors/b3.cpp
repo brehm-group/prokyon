@@ -159,7 +159,7 @@ void CXF_B3::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 	coeff_file << m_cutoff_function << "\n";
 
 	// Report cutoffs to 2 decimal places.
-	coeff_file << std::fixed << std::setprecision(2);
+	coeff_file << std::fixed << std::setprecision( 2 );
 	for (int i = 0; i < n_species; i ++)
 		for (int j = 0; j < n_species; j ++)
 			coeff_file << m_cutoffs( i, j ) << " ";
@@ -965,7 +965,7 @@ void CXF_B3::precompute_angular_indices( int lmax ) {
 		for (int l2 = 0; l2 < (lmax + 1); l2++) {
 			const int ind_2 = ind_1 + lp1_2 * l2 * l2 * (2 * l1 + 1);
 			for (int l3 = 0; l3 < (lmax + 1); l3++) {
-				if ((abs(l1 - l2) > l3) || (l3 > l1 + l2))
+				if ((abs( l1 - l2 ) > l3) || (l3 > l1 + l2))
 					continue;
 				const int ind_3 = ind_2 + l3 * l3 * (2 * l2 + 1) * (2 * l1 + 1);
 
@@ -1243,7 +1243,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 					#ifdef PK_OPT_RS
 						// Zero out this column before accumulating
-						for(size_t i = 0; i < static_cast<size_t>(n_d); ++i)
+						for (size_t i = 0; i < static_cast<size_t>(n_d); ++i)
 							dfd[i + static_cast<size_t>(tcol) * static_cast<size_t>(dfd_y)] = 0;
 					#endif
 

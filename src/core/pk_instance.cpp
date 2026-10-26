@@ -123,9 +123,9 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 			strcpy( g_sExeNameShort, p );
 
-			if (strlen(g_sExeNameShort) > 4)
-				if (strcmp_nocase( &g_sExeNameShort[ strlen(g_sExeNameShort)-4 ], ".exe" ) == 0)
-					g_sExeNameShort[ strlen(g_sExeNameShort)-4 ] = 0;
+			if (strlen( g_sExeNameShort ) > 4)
+				if (strcmp_nocase( &g_sExeNameShort[ strlen( g_sExeNameShort )-4 ], ".exe" ) == 0)
+					g_sExeNameShort[ strlen( g_sExeNameShort )-4 ] = 0;
 
 		} else {
 
@@ -161,13 +161,19 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 
 		// Test if NaNs are properly detected...
-		double tf = log( -1.0 );
-
-		if (CheckFinite( tf )) {
+		double tf1 = log( atof( "-1.0" ) );
+		if (CheckFinite( tf1 )) {
 			pkiprintf_err( "\nError: isfinite( log( -1.0 ) ) == true.\n" );
 			pkiprintf_err( "Please specify \"-fno-finite-math-only\" when compiling Prokyon.\n\n" );
 			PKABORT;
 		}
+		double tf2 = 1.0 / atof( "0.0" );
+		if (CheckFinite( tf2 )) {
+			pkiprintf_err( "\nError: isfinite( 1.0 / 0.0 ) == true.\n" );
+			pkiprintf_err( "Please specify \"-fno-finite-math-only\" when compiling Prokyon.\n\n" );
+			PKABORT;
+		}
+
 
 
 		CheckSourceVersion();

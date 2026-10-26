@@ -2574,20 +2574,20 @@ void CXF_SparseGP::write_mapping_coefficients( std::string file_name, std::strin
 	coeff_file << contributor << "\n";
 
 	// Write the kernel power
-	m_kernels[ kernel_index ]->write_info(coeff_file);
+	m_kernels[ kernel_index ]->write_info( coeff_file );
 
 	// Write descriptor information to file.
 	int coeff_size = mapping_coeffs.GetRowVector( 0 ).GetDim();
 	m_training_structures[ 0 ]->m_descriptor_calculators[ kernel_index ]->write_to_file( coeff_file, coeff_size );
 
 	// Write beta vectors to file.
-	coeff_file << std::scientific << std::setprecision(16);
+	coeff_file << std::scientific << std::setprecision( 16 );
 
 	int count = 0;
 
 	for (int i = 0; i < mapping_coeffs.GetRows(); i++) {
 
-		CPKLAVectorD coeff_vals = mapping_coeffs.GetRowVector(i);
+		CPKLAVectorD coeff_vals = mapping_coeffs.GetRowVector( i );
 
 		// Start a new line for each beta.
 		if (count != 0)
@@ -2630,13 +2630,13 @@ void CXF_SparseGP::write_varmap_coefficients( std::string file_name, std::string
 
 	// Make beta file.
 	std::ofstream coeff_file;
-	coeff_file.open(file_name);
+	coeff_file.open( file_name );
 
 	// Record the date.
 	time_t now = std::time( 0 );
 	std::string t( ctime( &now ) );
 	coeff_file << "DATE: ";
-	coeff_file << t.substr(0, t.length() - 1) << " ";
+	coeff_file << t.substr( 0, t.length() - 1 ) << " ";
 
 	// Record the contributor.
 	coeff_file << "CONTRIBUTOR: ";
@@ -2644,23 +2644,23 @@ void CXF_SparseGP::write_varmap_coefficients( std::string file_name, std::string
 
 	// Record the hyps
 	coeff_file << m_hyperparameters.size() << "\n";
-	coeff_file << std::scientific << std::setprecision(16);
+	coeff_file << std::scientific << std::setprecision( 16 );
 	for (int i = 0; i < (int)m_hyperparameters.size(); i++)
-		coeff_file << m_hyperparameters[i] << " ";
-	coeff_file << "\n" << m_kernels[kernel_index]->m_kernel_name << "\n";
+		coeff_file << m_hyperparameters[ i ] << " ";
+	coeff_file << "\n" << m_kernels[ kernel_index ]->m_kernel_name << "\n";
 
 	// Write descriptor information to file.
-	int coeff_size = varmap_coeffs.GetRowVector(0).GetDim();
-	m_training_structures[0]->m_descriptor_calculators[kernel_index]->write_to_file( coeff_file, coeff_size );
+	int coeff_size = varmap_coeffs.GetRowVector( 0 ).GetDim();
+	m_training_structures[ 0 ]->m_descriptor_calculators[ kernel_index ]->write_to_file( coeff_file, coeff_size );
 
 	// Write beta vectors to file.
-	coeff_file << std::scientific << std::setprecision(16);
+	coeff_file << std::scientific << std::setprecision( 16 );
 
 	int count = 0;
 
 	for (int i = 0; i < varmap_coeffs.GetRows(); i++) {
 
-		CPKLAVectorD coeff_vals = varmap_coeffs.GetRowVector(i);
+		CPKLAVectorD coeff_vals = varmap_coeffs.GetRowVector( i );
 
 		// Start a new line for each beta.
 		if (count != 0) {
@@ -2670,7 +2670,7 @@ void CXF_SparseGP::write_varmap_coefficients( std::string file_name, std::string
 
 		for (int j = 0; j < coeff_vals.GetDim(); j++) {
 
-			double coeff_val = coeff_vals(j);
+			double coeff_val = coeff_vals( j );
 
 			// Pad with 2 spaces if positive, 1 if negative.
 			if (coeff_val > 0)
@@ -2679,7 +2679,7 @@ void CXF_SparseGP::write_varmap_coefficients( std::string file_name, std::string
 				coeff_file << " ";
 
 			//coeff_file << coeff_vals[j];
-			coeff_file << coeff_vals(j);
+			coeff_file << coeff_vals( j );
 			count++;
 
 			// New line if 5 numbers have been added.
@@ -2700,16 +2700,16 @@ void CXF_SparseGP::write_L_inverse( std::string file_name, std::string contribut
 
 	// Make beta file.
 	std::ofstream coeff_file;
-	coeff_file.open(file_name);
+	coeff_file.open( file_name );
 
 	// Record file name
 	coeff_file << "L_inverse_block file ";
 
 	// Record the date.
-	time_t now = std::time(0);
-	std::string t(ctime(&now));
+	time_t now = std::time( 0 );
+	std::string t( ctime( &now ) );
 	coeff_file << "DATE: ";
-	coeff_file << t.substr(0, t.length() - 1) << " ";
+	coeff_file << t.substr( 0, t.length() - 1 ) << " ";
 
 	// Record the contributor.
 	coeff_file << "CONTRIBUTOR: ";
@@ -2744,7 +2744,7 @@ void CXF_SparseGP::write_L_inverse( std::string file_name, std::string contribut
 		int count = 1;
 		for (int j = 0; j < n_clusters; j++) {
 			for (int k = 0; k <= j; k++) {
-				coeff_file << L_inverse_block(j, k) << " ";
+				coeff_file << L_inverse_block( j, k ) << " ";
 
 				// Change line after writing 5 numbers
 				if (count % 5 == 0) coeff_file << "\n";
@@ -2767,7 +2767,7 @@ void CXF_SparseGP::write_sparse_descriptors( std::string file_name, std::string 
 
 	// Make beta file.
 	std::ofstream coeff_file;
-	coeff_file.open(file_name);
+	coeff_file.open( file_name );
 
 	// Record file name
 	coeff_file << "sparse_descriptors file ";
@@ -2776,7 +2776,7 @@ void CXF_SparseGP::write_sparse_descriptors( std::string file_name, std::string 
 	time_t now = std::time( 0 );
 	std::string t( ctime( &now ) );
 	coeff_file << "DATE: ";
-	coeff_file << t.substr(0, t.length() - 1) << " ";
+	coeff_file << t.substr( 0, t.length() - 1 ) << " ";
 
 	// Record the contributor.
 	coeff_file << "CONTRIBUTOR: ";
@@ -2807,7 +2807,7 @@ void CXF_SparseGP::write_sparse_descriptors( std::string file_name, std::string 
 					if (m_sparse_descriptors[ i ].m_descriptor_norms[ s ]( j ) < empty_thresh) {
 						coeff_file << 0.0 << " ";
 					} else {
-						if (m_kernels[ i ]->m_kernel_name.find("NormalizedDotProduct") != std::string::npos)
+						if (m_kernels[ i ]->m_kernel_name.find( "NormalizedDotProduct" ) != std::string::npos)
 							coeff_file << m_sparse_descriptors[ i ].m_descriptors[ s ]( j, k ) /
 								m_sparse_descriptors[ i ].m_descriptor_norms[ s ]( j ) << " ";
 						else

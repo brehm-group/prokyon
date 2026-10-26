@@ -444,7 +444,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 
 		// Compute descriptor norm and force dot products.
-		B1_norms(atom) = sqrt( inst.m_LA.DotP( B1_vals.GetRowVector(atom), B1_vals.GetRowVector( atom ) ) );
+		B1_norms( atom ) = sqrt( inst.m_LA.DotP( B1_vals.GetRowVector(atom), B1_vals.GetRowVector( atom ) ) );
 
 		if (n_atom_neighbors > 0) {
 			// #ifdef PK_XFLARE_LOWMEM

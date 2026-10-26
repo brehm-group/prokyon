@@ -761,7 +761,7 @@ void WriteHeader( CPKInstance & inst ) {
 	{ /*********   Operating System   **********************************************************************************/
 
 		DumpOSInfo( buf );
-		if (strlen(buf) != 0) {
+		if (strlen( buf ) != 0) {
 			inst.pkiprintf( PK_COL_WHITE, "  * " );
 			inst.pkiprintf( "Op. System:    %s\n", buf );
 		}
@@ -772,7 +772,7 @@ void WriteHeader( CPKInstance & inst ) {
 	{ /*********   Physical Memory   **********************************************************************************/
 
 		DumpMemoryInfo( buf );
-		if (strlen(buf) != 0) {
+		if (strlen( buf ) != 0) {
 			inst.pkiprintf( PK_COL_WHITE, "  * " );
 			inst.pkiprintf( "Phys. Memory:  %s\n", buf );
 		}
@@ -783,7 +783,7 @@ void WriteHeader( CPKInstance & inst ) {
 	{ /*********   Stack   **********************************************************************************/
 
 		DumpStackInfo( buf );
-		if (strlen(buf) != 0) {
+		if (strlen( buf ) != 0) {
 			inst.pkiprintf( PK_COL_WHITE, "  * " );
 			inst.pkiprintf( "Stack size:    %s\n", buf );
 		}

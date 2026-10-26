@@ -150,7 +150,7 @@ void CXF_B2_Simple::write_to_file( std::ofstream & coeff_file, int coeff_size ) 
 	coeff_file << std::fixed << std::setprecision( 2 );
 	for (int i = 0; i < n_species; i ++)
 		for (int j = 0; j < n_species; j ++)
-			coeff_file << m_cutoffs(i, j) << " ";
+			coeff_file << m_cutoffs( i, j ) << " ";
 
 	coeff_file << "\n";
 }
@@ -398,7 +398,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 
 		// Compute descriptor norm and force dot products.
-		B2_norms(atom) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector(atom), B2_vals.GetRowVector( atom ) ) );
+		B2_norms( atom ) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
 
 		if (n_atom_neighbors > 0) {
 			B2_force_dots.AssignSegment(

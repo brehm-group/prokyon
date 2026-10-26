@@ -1986,11 +1986,11 @@ void CPKLinAlg_Eigen::StableSortVector( CPKLAVectorD_Eigen & vec, bool reverse )
 		stable_sort( indices.begin(), indices.end(), [&vec](int i1, int i2) { return vec(i1) > vec(i2); } );
 	else
 		stable_sort( indices.begin(), indices.end(), [&vec](int i1, int i2) { return vec(i1) < vec(i2); } );
-	CPKLAVectorD_Eigen tmp(vec.GetDim());
+	CPKLAVectorD_Eigen tmp( vec.GetDim() );
 	for (int z=0;z<vec.GetDim();z++)
-		tmp(z) = vec(indices[z]);
+		tmp( z ) = vec( indices[ z ] );
 	for (int z=0;z<vec.GetDim();z++)
-		vec(z) = tmp(z);*/
+		vec( z ) = tmp( z );*/
 }
 
 
@@ -2000,8 +2000,8 @@ void CPKLinAlg_Eigen::SelfAdjointEigenSolver( const CPKLAMatrixD_Eigen & kernel,
 		CPKLAVectorD_Eigen & eigvals ) {
 	PK_TIMER_START_4( LINALG_SelfAdjointEigenSolver );
 	//Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es;
-	//es.compute(*(Eigen::MatrixXd*)kernel.m_pMatrix);
-	//Eigen::EigenSolver<Eigen::MatrixXd> es(*(Eigen::MatrixXd*)kernel.m_pMatrix);
+	//es.compute( *(Eigen::MatrixXd*)kernel.m_pMatrix );
+	//Eigen::EigenSolver<Eigen::MatrixXd> es( *(Eigen::MatrixXd*)kernel.m_pMatrix );
 	Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es( *(Eigen::MatrixXd*)kernel.m_pMatrix );
 	//std::cout << "The eigenvalues of Kernel are:" << std::endl << es.eigenvalues() << std::endl;
 	PK_MEMLOG_FREE_VAR( eigvecs.m_iMemLogID, ((Eigen::MatrixXd*)eigvecs.m_pMatrix)->rows() * ((Eigen::MatrixXd*)eigvecs.m_pMatrix)->cols()*sizeof(double) );
@@ -2012,7 +2012,7 @@ void CPKLinAlg_Eigen::SelfAdjointEigenSolver( const CPKLAMatrixD_Eigen & kernel,
 	PK_MEMLOG_ALLOCATE_VAR( eigvals.m_iMemLogID, ((Eigen::VectorXd*)eigvals.m_pVector)->rows()*sizeof(double) );
 	//std::cout << "Again:" << std::endl;
 	//for (int i=0; i < eigvals.GetDim(); i++ )
-	//  std::cout << eigvals(i) << std::endl;
+	//  std::cout << eigvals( i ) << std::endl;
 	PK_TIMER_STOP_4( LINALG_SelfAdjointEigenSolver );
 }
 

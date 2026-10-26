@@ -29,14 +29,14 @@
 
 
 const char *GetRevisionInfo_pk_random( unsigned int len ) {
-	static char buf[256];
+	static char buf[ 256 ];
 	GET_REVISION_INFO( buf, len );
 	return buf;
 }
 
 
 const char *GetSourceVersion_pk_random() {
-	static char buf[256];
+	static char buf[ 256 ];
 	GET_SOURCE_VERSION( buf );
 	return buf;
 }
@@ -222,15 +222,15 @@ CPKRandom::CPKRandom() {
 
 
 
-/* initializes mt[N] with a seed */
+/* initializes mt[ N ] with a seed */
 void CPKRandom::init_genrand( unsigned int s ) {
 
-    m_iaMT[0]= s & 0xffffffffUL;
+    m_iaMT[ 0 ]= s & 0xffffffffUL;
     for (m_iMTI=1; m_iMTI<N; m_iMTI++) {
         m_iaMT[m_iMTI] = (1812433253UL * (m_iaMT[m_iMTI-1] ^ (m_iaMT[m_iMTI-1] >> 30)) + m_iMTI); 
         /* See Knuth TAOCP Vol2. 3rd Ed. P.106 for multiplier. */
         /* In the previous versions, MSBs of the seed affect   */
-        /* only MSBs of the array mt[].                        */
+        /* only MSBs of the array mt[  ].                        */
         /* 2002/01/09 modified by Makoto Matsumoto             */
         m_iaMT[m_iMTI] &= 0xffffffffUL;
         /* for >32 bit machines */
@@ -253,27 +253,27 @@ void CPKRandom::init_by_array( unsigned int init_key[], int key_length ) {
 	j=0;
     k = (N>key_length ? N : key_length);
     for (; k; k--) {
-        m_iaMT[i] = (m_iaMT[i] ^ ((m_iaMT[i-1] ^ (m_iaMT[i-1] >> 30)) * 1664525UL)) + init_key[j] + j; /* non linear */
-        m_iaMT[i] &= 0xffffffffUL; /* for WORDSIZE > 32 machines */
+        m_iaMT[ i ] = (m_iaMT[ i ] ^ ((m_iaMT[i-1] ^ (m_iaMT[i-1] >> 30)) * 1664525UL)) + init_key[ j ] + j; /* non linear */
+        m_iaMT[ i ] &= 0xffffffffUL; /* for WORDSIZE > 32 machines */
         i++; j++;
         if (i >= N) {
-			m_iaMT[0] = m_iaMT[N-1];
+			m_iaMT[ 0 ] = m_iaMT[N-1];
 			i=1;
 		}
         if (j >= key_length)
 			j=0;
     }
     for (k=N-1; k; k--) {
-        m_iaMT[i] = (m_iaMT[i] ^ ((m_iaMT[i-1] ^ (m_iaMT[i-1] >> 30)) * 1566083941UL)) - i; /* non linear */
-        m_iaMT[i] &= 0xffffffffUL; /* for WORDSIZE > 32 machines */
+        m_iaMT[ i ] = (m_iaMT[ i ] ^ ((m_iaMT[i-1] ^ (m_iaMT[i-1] >> 30)) * 1566083941UL)) - i; /* non linear */
+        m_iaMT[ i ] &= 0xffffffffUL; /* for WORDSIZE > 32 machines */
         i++;
         if (i>=N) {
-			m_iaMT[0] = m_iaMT[N-1];
+			m_iaMT[ 0 ] = m_iaMT[N-1];
 			i=1;
 		}
     }
 
-    m_iaMT[0] = 0x80000000UL; /* MSB is 1; assuring non-zero initial array */ 
+    m_iaMT[ 0 ] = 0x80000000UL; /* MSB is 1; assuring non-zero initial array */ 
 }
 
 
@@ -283,8 +283,8 @@ void CPKRandom::init_by_array( unsigned int init_key[], int key_length ) {
 unsigned int CPKRandom::genrand_int32() {
 
     unsigned int y;
-    static unsigned int mag01[2]={0x0UL, MATRIX_A};
-    /* mag01[x] = x * MATRIX_A  for x=0,1 */
+    static unsigned int mag01[ 2 ]={0x0UL, MATRIX_A};
+    /* mag01[ x ] = x * MATRIX_A  for x=0,1 */
 
     if (m_iMTI >= N) { /* generate N words at one time */
         int kk;
@@ -293,14 +293,14 @@ unsigned int CPKRandom::genrand_int32() {
             init_genrand(5489UL); /* a default initial seed is used */
 
         for (kk=0;kk<N-M;kk++) {
-            y = (m_iaMT[kk]&UPPER_MASK) | (m_iaMT[kk+1]&LOWER_MASK);
-            m_iaMT[kk] = m_iaMT[kk+M] ^ (y >> 1) ^ mag01[y & 0x1UL];
+            y = (m_iaMT[ kk ]&UPPER_MASK) | (m_iaMT[kk+1]&LOWER_MASK);
+            m_iaMT[ kk ] = m_iaMT[kk+M] ^ (y >> 1) ^ mag01[y & 0x1UL];
         }
         for (;kk<N-1;kk++) {
-            y = (m_iaMT[kk]&UPPER_MASK) | (m_iaMT[kk+1]&LOWER_MASK);
-            m_iaMT[kk] = m_iaMT[kk+(M-N)] ^ (y >> 1) ^ mag01[y & 0x1UL];
+            y = (m_iaMT[ kk ]&UPPER_MASK) | (m_iaMT[kk+1]&LOWER_MASK);
+            m_iaMT[ kk ] = m_iaMT[kk+(M-N)] ^ (y >> 1) ^ mag01[y & 0x1UL];
         }
-        y = (m_iaMT[N-1]&UPPER_MASK) | (m_iaMT[0]&LOWER_MASK);
+        y = (m_iaMT[N-1]&UPPER_MASK) | (m_iaMT[ 0 ]&LOWER_MASK);
         m_iaMT[N-1] = m_iaMT[M-1] ^ (y >> 1) ^ mag01[y & 0x1UL];
 
         m_iMTI = 0;

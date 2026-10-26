@@ -238,7 +238,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_count = atom_n_count[ i ];
 		const int cum_neigh = cumulative_neighbor_count[ i ];
 
-/*		desc.descriptors[s].row(s_count) = B2_vals.row(i);
+/*		desc.descriptors[ s ].row( s_count ) = B2_vals.row( i );
 		desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) =
 			B2_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
 		
@@ -365,8 +365,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		//B2_vals.row(i) = B2_vals_1.row(i) / norm_val;
 		B2_vals.AssignRow_Scale( B2_vals_1, inv_norm, i, i );
 
-		B2_norms(i) = 1.0;
-		B2_unnorm_norms(i) = norm_val;
+		B2_norms( i ) = 1.0;
+		B2_unnorm_norms( i ) = norm_val;
 
 		#ifndef PK_XFLARE_LOWMEM
 			const double inv_norm_3 = inv_norm * inv_norm * inv_norm;
@@ -628,7 +628,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
 
 		// Reused by every (neighbor, component) below
-		std::vector<double> J_col(n_d);
+		std::vector<double> J_col( n_d );
 
 		// 2. Compute the unnormalized descriptor derivatives (J)
 		for (int n = 0; n < n_atom_neighbors; n++) {

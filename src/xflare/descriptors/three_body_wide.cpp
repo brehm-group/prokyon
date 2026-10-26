@@ -235,7 +235,7 @@ CXF_DescriptorValues CXF_ThreeBodyWide::compute_struc( CXF_Structure & structure
 					const double x2 = structure.m_relative_positions( neigh_index_2, 1 );
 					const double y2 = structure.m_relative_positions( neigh_index_2, 2 );
 					const double z2 = structure.m_relative_positions( neigh_index_2, 3 );
-					const double r3 = sqrt( pow(x2 - x1, 2) + pow(y2 - y1, 2) + pow(z2 - z1, 2) );
+					const double r3 = sqrt( pow( x2 - x1, 2 ) + pow( y2 - y1, 2 ) + pow( z2 - z1, 2 ) );
 
 					const int current_type = t1 + t2 + t3;
 					const int count = type_counter[ current_type ];

@@ -446,7 +446,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				// Energy/energy kernel.
 				const double norm_dot = dot_vals( i, j ) / norm_ij;
-				if ((abs(norm_dot) < empty_thresh) && (m_power < 2)) {
+				if ((abs( norm_dot ) < empty_thresh) && (m_power < 2)) {
 					m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::struc_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 					PKABORT;
 				}
@@ -758,7 +758,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					const double c2 = 2.0 * norm_dot;
 					par_mat( i, 0 ) += sig_sq * mult_fac * norm_dot * norm_dot;
 				#else
-					if ((abs(norm_dot) < empty_thresh) && (power < 2)) {
+					if ((abs( norm_dot ) < empty_thresh) && (power < 2)) {
 						m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 						PKABORT;
 					}

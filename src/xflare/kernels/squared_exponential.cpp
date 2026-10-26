@@ -1034,7 +1034,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		// Reduce thread-safe matrix
 		for (int i = 0; i < n_struc; i++)
-			for(int j = 0; j < n_elements; j++)
+			for (int j = 0; j < n_elements; j++)
 				kernel_vector( j ) += par_mat( i, j );
 
 	}

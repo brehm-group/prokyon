@@ -121,7 +121,7 @@ CXF_DescriptorValues CXF_FourBody::compute_struc( CXF_Structure & structure ) {
 				const int t2 = (m_n_species - i_species) * (m_n_species - i_species + 1) * (m_n_species - i_species + 2) / 6 -
 					(m_n_species - j_species) * (m_n_species - j_species + 1) * (m_n_species - j_species + 2) / 6;
 
-				const double r1 = structure.m_relative_positions(neigh_index_1, 0);
+				const double r1 = structure.m_relative_positions( neigh_index_1, 0 );
 
 				if (r1 > m_cutoff)
 					continue;
@@ -250,7 +250,7 @@ CXF_DescriptorValues CXF_FourBody::compute_struc( CXF_Structure & structure ) {
 					const double x2 = structure.m_relative_positions( neigh_index_2, 1 );
 					const double y2 = structure.m_relative_positions( neigh_index_2, 2 );
 					const double z2 = structure.m_relative_positions( neigh_index_2, 3 );
-					const double r3 = sqrt( pow(x2 - x1, 2) + pow(y2 - y1, 2) + pow(z2 - z1, 2) );
+					const double r3 = sqrt( pow( x2 - x1, 2 ) + pow( y2 - y1, 2 ) + pow( z2 - z1, 2 ) );
 
 					// Third loop over neighbors.
 					for (int l = 0; l < i_neighbors; l++) {
@@ -274,8 +274,8 @@ CXF_DescriptorValues CXF_FourBody::compute_struc( CXF_Structure & structure ) {
 						const double x3 = structure.m_relative_positions( neigh_index_3, 1 );
 						const double y3 = structure.m_relative_positions( neigh_index_3, 2 );
 						const double z3 = structure.m_relative_positions( neigh_index_3, 3 );
-						const double r5 = sqrt( pow(x3 - x1, 2) + pow(y3 - y1, 2) + pow(z3 - z1, 2) );
-						const double r6 = sqrt( pow(x3 - x2, 2) + pow(y3 - y2, 2) + pow(z3 - z2, 2) );
+						const double r5 = sqrt( pow( x3 - x1, 2 ) + pow( y3 - y1, 2 ) + pow( z3 - z1, 2 ) );
+						const double r6 = sqrt( pow( x3 - x2, 2 ) + pow( y3 - y2, 2 ) + pow( z3 - z2, 2 ) );
 
 						const int current_type = t1 + t2 + t3 + t4;
 						const int count = type_counter[ current_type ];

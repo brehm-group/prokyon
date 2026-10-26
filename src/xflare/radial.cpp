@@ -349,23 +349,23 @@ void weighted_positive_chebyshev(
 
 	for (int n = 0; n < N; n++) {
 		if (n == 0) {
-			cheby_vals[n] = 1;
-			cheby_derivs[n] = 0;
+			cheby_vals[ n ] = 1;
+			cheby_derivs[ n ] = 0;
 
-			basis_vals[n] = 1;
-			basis_derivs[n] = 0;
+			basis_vals[ n ] = 1;
+			basis_derivs[ n ] = 0;
 		} else if (n == 1) {
-			cheby_vals[n] = x_weighted;
-			cheby_derivs[n] = 1;
+			cheby_vals[ n ] = x_weighted;
+			cheby_derivs[ n ] = 1;
 
-			basis_vals[n] = half * (1 - x_weighted);
-			basis_derivs[n] = -half * dx_dr;
+			basis_vals[ n ] = half * (1 - x_weighted);
+			basis_derivs[ n ] = -half * dx_dr;
 		} else {
-			cheby_vals[n] = 2 * x_weighted * cheby_vals[n - 1] - cheby_vals[n - 2];
-			cheby_derivs[n] = 2 * cheby_vals[n - 1] + 2 * x_weighted * cheby_derivs[n - 1] - cheby_derivs[n - 2];
+			cheby_vals[ n ] = 2 * x_weighted * cheby_vals[ n - 1 ] - cheby_vals[ n - 2 ];
+			cheby_derivs[ n ] = 2 * cheby_vals[ n - 1 ] + 2 * x_weighted * cheby_derivs[ n - 1 ] - cheby_derivs[ n - 2 ];
 
-			basis_vals[n] = half * (1 - cheby_vals[n]);
-			basis_derivs[n] = -half * cheby_derivs[n] * dx_dr;
+			basis_vals[ n ] = half * (1 - cheby_vals[ n ]);
+			basis_derivs[ n ] = -half * cheby_derivs[ n ] * dx_dr;
 		}
 	}
 }
@@ -422,7 +422,7 @@ void calculate_radial(
 	PK_TIMER_START_3B( inst, XFLARE_calculate_radial );
 
 	// Calculate cutoff values.
-	std::vector<double> rcut_vals(2, 0);
+	std::vector<double> rcut_vals( 2, 0 );
 
 	cutoff_function( rcut_vals, r, rcut, cutoff_hyps );
 
@@ -438,10 +438,10 @@ void calculate_radial(
 	const double zrel = z / r;
 
 	for (int n = 0; n < N; n++) {
-		comb_vals[n] = basis_vals[n] * rcut_vals[0];
-		comb_x[n] = basis_derivs[n] * xrel * rcut_vals[0] + basis_vals[n] * xrel * rcut_vals[1];
-		comb_y[n] = basis_derivs[n] * yrel * rcut_vals[0] + basis_vals[n] * yrel * rcut_vals[1];
-		comb_z[n] = basis_derivs[n] * zrel * rcut_vals[0] + basis_vals[n] * zrel * rcut_vals[1];
+		comb_vals[ n ] = basis_vals[ n ] * rcut_vals[ 0 ];
+		comb_x[ n ] = basis_derivs[ n ] * xrel * rcut_vals[ 0 ] + basis_vals[ n ] * xrel * rcut_vals[ 1 ];
+		comb_y[ n ] = basis_derivs[ n ] * yrel * rcut_vals[ 0 ] + basis_vals[ n ] * yrel * rcut_vals[ 1 ];
+		comb_z[ n ] = basis_derivs[ n ] * zrel * rcut_vals[ 0 ] + basis_vals[ n ] * zrel * rcut_vals[ 1 ];
 	}
 
 	PK_TIMER_STOP_3B( inst, XFLARE_calculate_radial );

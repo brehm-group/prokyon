@@ -150,9 +150,9 @@ template<typename T, typename A> inline void RandomShuffleArray( std::vector<T,A
 
 		i = (int)rnd.UniformRandInteger( 0, z );
 
-		T temp = arr[z];
-		arr[z] = arr[i];
-		arr[i] = temp;
+		T temp = arr[ z ];
+		arr[ z ] = arr[ i ];
+		arr[ i ] = temp;
 	}
 }
 

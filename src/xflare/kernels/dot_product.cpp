@@ -164,7 +164,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				const int ind2 = c_sparse_2 + j;
 
 				// Energy kernel.
-				const double norm_dot = dot_vals(i, j);
+				const double norm_dot = dot_vals( i, j );
 
 				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
 					m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_envs(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
@@ -172,7 +172,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					PKABORT;
 				}
 
-				kern_mat(ind1, ind2) += sig_sq * pow( norm_dot, m_power );
+				kern_mat( ind1, ind2 ) += sig_sq * pow( norm_dot, m_power );
 			}
 		}
 	}
@@ -187,11 +187,11 @@ std::vector<CPKLAMatrixD> CXF_DotProduct::envs_envs_grad( const CXF_ClusterDescr
 	const CXF_ClusterDescriptor & envs2, const std::vector<double> & hyps ) {
 
 	std::vector<CPKLAMatrixD> grad_mats;
-	CPKLAMatrixD kern = envs_envs(envs1, envs2, hyps);
-	//CPKLAMatrixD grad = 2 * kern / hyps(0);
+	CPKLAMatrixD kern = envs_envs( envs1, envs2, hyps );
+	//CPKLAMatrixD grad = 2 * kern / hyps( 0 );
 	CPKLAMatrixD grad = LA_MatScale( 2.0 / hyps[ 0 ], kern );
-	grad_mats.push_back(kern);
-	grad_mats.push_back(grad);
+	grad_mats.push_back( kern );
+	grad_mats.push_back( grad );
 	return grad_mats;
 }
 
@@ -203,10 +203,10 @@ std::vector<CPKLAMatrixD> CXF_DotProduct::envs_struc_grad( const CXF_ClusterDesc
 
 	std::vector<CPKLAMatrixD> grad_mats;
 	CPKLAMatrixD kern = envs_struc( envs, struc, hyps );
-	//CPKLAMatrixD grad = 2 * kern / hyps(0);
+	//CPKLAMatrixD grad = 2 * kern / hyps( 0 );
 	CPKLAMatrixD grad = LA_MatScale( 2.0 / hyps[ 0 ], kern );
-	grad_mats.push_back(kern);
-	grad_mats.push_back(grad);
+	grad_mats.push_back( kern );
+	grad_mats.push_back( grad );
 	return grad_mats;
 }
 
@@ -318,8 +318,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 						const int ind = c_neigh + k;
 						const int force_index = 3 * ind + comp;
-						const double f1 = force_dot(i, force_index); // / norm_ij;
-						//double f2 = dot_vals(i, j) * struc_force_dot(force_index) / norm_ij3;
+						const double f1 = force_dot( i, force_index ); // / norm_ij;
+						//double f2 = dot_vals( i, j ) * struc_force_dot( force_index ) / norm_ij3;
 						const double f3 = f1; // - f2;
 						const double force_kern_val = sig_sq * dval * f3;
 
@@ -348,7 +348,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 CPKLAMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
 	const std::vector<double> & hyps ) {
 
-	//throw std::logic_error("struc_struc kernel for DotProduct is not implemented");
+	//throw std::logic_error( "struc_struc kernel for DotProduct is not implemented" );
 
 	// Set square of the signal variance.
 	double sig_sq = hyps[ 0 ] * hyps[ 0 ];
@@ -448,7 +448,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// double norm_ij = norm_i * norm_j;
 
 				// Energy/energy kernel.
-				const double norm_dot = dot_vals(i, j); // / norm_ij;
+				const double norm_dot = dot_vals( i, j ); // / norm_ij;
 
 				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
 					m_IN.pkiprintf_err( "\nCXF_DotProduct::struc_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
@@ -492,8 +492,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					for (int comp = 0; comp < 3; comp++) {
 
 						const int force_index = 3 * ind + comp;
-						// double f1 = force_dot_2(force_index, i) / norm_ij;
-						// double f2 = dot_vals(i, j) * struc_force_dot_2(force_index) / (norm_i * norm_j3);
+						// double f1 = force_dot_2( force_index, i ) / norm_ij;
+						// double f2 = dot_vals( i, j ) * struc_force_dot_2( force_index ) / (norm_i * norm_j3);
 						// double f3 = f1 - f2;
 						const double f3 = force_dot_2( force_index, i );
 						const double force_kern_val = sig_sq * c2 * f3;
@@ -526,8 +526,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					for (int comp = 0; comp < 3; comp++) {
 
 						const int force_index = 3 * ind + comp;
-						// double f1 = force_dot_1(force_index, j) / norm_ij;
-						// double f2 = dot_vals(i, j) * struc_force_dot_1(force_index) / (norm_j * norm_i3);
+						// double f1 = force_dot_1( force_index, j ) / norm_ij;
+						// double f2 = dot_vals( i, j ) * struc_force_dot_1( force_index ) / (norm_j * norm_i3);
 						// double f3 = f1 - f2;
 						const double f3 = force_dot_1( force_index, j );
 						const double force_kern_val = sig_sq * c2 * f3;
@@ -565,12 +565,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							for (int n = 0; n < 3; n++) {
 
 								const int f_ind_2 = 3 * ind2 + n;
-								// double v1 = force_dot_1(f_ind_1, j) / norm_ij - norm_dot * struc_force_dot_1(f_ind_1) / norm_i2;
-								// double v2 = force_dot_2(f_ind_2, i) / norm_ij - norm_dot * struc_force_dot_2(f_ind_2) / norm_j2;
-								// double v3 = force_force(f_ind_1, f_ind_2) / norm_ij;
-								// double v4 = struc_force_dot_1(f_ind_1) * force_dot_2(f_ind_2, i) / (norm_i3 * norm_j);
-								// double v5 = struc_force_dot_2(f_ind_2) * force_dot_1(f_ind_1, j) / (norm_i * norm_j3);
-								// double v6 = struc_force_dot_1(f_ind_1) * struc_force_dot_2(f_ind_2) * norm_dot / (norm_i2 * norm_j2);
+								// double v1 = force_dot_1( f_ind_1, j ) / norm_ij - norm_dot * struc_force_dot_1( f_ind_1 ) / norm_i2;
+								// double v2 = force_dot_2( f_ind_2, i ) / norm_ij - norm_dot * struc_force_dot_2( f_ind_2 ) / norm_j2;
+								// double v3 = force_force( f_ind_1, f_ind_2 ) / norm_ij;
+								// double v4 = struc_force_dot_1( f_ind_1 ) * force_dot_2( f_ind_2, i ) / (norm_i3 * norm_j);
+								// double v5 = struc_force_dot_2( f_ind_2 ) * force_dot_1( f_ind_1, j ) / (norm_i * norm_j3);
+								// double v6 = struc_force_dot_1( f_ind_1 ) * struc_force_dot_2( f_ind_2 ) * norm_dot / (norm_i2 * norm_j2);
 
 								// double kern_val = sig_sq * (c1 * v1 * v2 + c2 * (v3 - v4 - v5 + v6));
 
@@ -925,7 +925,7 @@ CPKLAMatrixD CXF_DotProduct::compute_map_coeff_pow1( const CXF_SparseGP & gp_mod
 		// Loop over clusters within each type.
 		for (int j = 0; j < n_types; j++) {
 
-			const CPKLAVectorD p_current = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ i ].GetRowVector(j);
+			const CPKLAVectorD p_current = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ i ].GetRowVector( j );
 			const double p_norm = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptor_norms[ i ]( j );
 
 			// Skip empty environments.
@@ -1076,7 +1076,7 @@ CPKLAMatrixD CXF_DotProduct::compute_varmap_coefficients( const CXF_SparseGP & g
 
 void CXF_DotProduct::write_info( std::ofstream & coeff_file ) {
 
-	coeff_file << std::fixed << std::setprecision(0);
+	coeff_file << std::fixed << std::setprecision( 0 );
 	coeff_file << m_power << " DotProduct\n";
 }
 

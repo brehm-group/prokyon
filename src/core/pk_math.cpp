@@ -29,14 +29,14 @@
 
 
 const char *GetRevisionInfo_pk_math( unsigned int len ) {
-	static char buf[256];
+	static char buf[ 256 ];
 	GET_REVISION_INFO( buf, len );
 	return buf;
 }
 
 
 const char *GetSourceVersion_pk_math() {
-	static char buf[256];
+	static char buf[ 256 ];
 	GET_SOURCE_VERSION( buf );
 	return buf;
 }
@@ -139,7 +139,7 @@ CPKVector3 PointFromRAD( CPKVector3 r1, CPKVector3 r2, CPKVector3 r3, double r, 
 	d2 = d2 - DotP( d2, d1 ) * d1;
 	d2.Normalize();
 	d3.Normalize();
-	res = r1 + r * ( (double)cos(a) * d1 + (double)(sin(a) * cos(d)) * d2 + (double)(sin(a) * sin(d)) * d3);
+	res = r1 + r * ( (double)cos( a ) * d1 + (double)(sin( a ) * cos( d )) * d2 + (double)(sin( a ) * sin( d )) * d3);
 
 	return res;
 }
@@ -151,7 +151,7 @@ void PointRootCoefficients( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 point, 
 
 	CPKVector3 vn;
 
-	vn = CrossP(vec1,vec2);
+	vn = CrossP( vec1, vec2 );
 
 	const double & ax = vec1[ 0 ];
 	const double & ay = vec1[ 1 ];
@@ -190,12 +190,12 @@ void CPKMatrix3::AlignmentMatrix( const CPKVector3 & vec1, const CPKVector3 & ve
 	CPKVector3 vectemp, vecx, vecy, vec2n, vectemp2;
 	double a;
 
-	vecx[0] = 1.0;
-	vecx[1] = 0.0;
-	vecx[2] = 0.0;
-	vecy[0] = 0.0;
-	vecy[1] = 1.0;
-	vecy[2] = 0.0;
+	vecx[ 0 ] = 1.0;
+	vecx[ 1 ] = 0.0;
+	vecx[ 2 ] = 0.0;
+	vecy[ 0 ] = 0.0;
+	vecy[ 1 ] = 1.0;
+	vecy[ 2 ] = 0.0;
 
 	// Zu erst vec1 auf X drehen
 	vectemp = CrossP( vec1, vecx );
@@ -298,7 +298,7 @@ CPKMatrixMN TensorProduct( const CPKVectorN & vec1, const CPKVectorN & vec2 ) {
 	CPKMatrixMN tm = CPKMatrixMN( vec1.GetDim(), vec2.GetDim() );
 	for (zr=0;zr<vec1.GetDim();zr++)
 		for (zc=0;zc<vec2.GetDim();zc++)
-			tm(zr,zc) = vec1[ zr ] * vec2[ zc ];
+			tm( zr, zc ) = vec1[ zr ] * vec2[ zc ];
 	return tm;
 }
 
@@ -410,7 +410,7 @@ void CPKEllipsoid::PointRootDistance(
 		double *distance
 	) {
 
-	// Requires m_faExtent[0] >= m_faExtent[1] >= m_faExtent[2] > 0
+	// Requires m_faExtent[ 0 ] >= m_faExtent[ 1 ] >= m_faExtent[ 2 ] > 0
 	// and y0, y1, y2 >= 0
 
 	double x0, x1, x2;
@@ -426,12 +426,12 @@ void CPKEllipsoid::PointRootDistance(
 	double z0 = y0 / m_faExtent[ 0 ];
 	double z1 = y1 / m_faExtent[ 1 ];
 	double z2 = y2 / m_faExtent[ 2 ];
-	double g = Sqr(z0) + Sqr(z1) + Sqr(z2) - 1;
+	double g = Sqr( z0 ) + Sqr( z1 ) + Sqr( z2 ) - 1;
 
 	if (g != 0) {
 
-		double r0 = Sqr(m_faExtent[ 0 ] / m_faExtent[ 2 ]);
-		double r1 = Sqr(m_faExtent[ 1 ] / m_faExtent[ 2 ]);
+		double r0 = Sqr( m_faExtent[ 0 ] / m_faExtent[ 2 ] );
+		double r1 = Sqr( m_faExtent[ 1 ] / m_faExtent[ 2 ] );
 		double sbar = GetRoot( r0, r1, z0, z1, z2, g ) ;
 
 		x0 = r0 * y0 / (sbar + r0);
@@ -439,7 +439,7 @@ void CPKEllipsoid::PointRootDistance(
 		x2 = y2 / (sbar + 1);
 
 		if (distance != NULL) {
-			*distance = sqrt( Sqr(x0 - y0) + Sqr(x1 - y1) + Sqr(x2 - y2) );
+			*distance = sqrt( Sqr( x0 - y0 ) + Sqr( x1 - y1 ) + Sqr( x2 - y2 ) );
 
 			if (pow2( y0 )/pow2( m_faExtent[ 0 ] ) + pow2( y1 )/pow2( m_faExtent[ 1 ] ) + pow2( y2 )/pow2( m_faExtent[ 2 ] ) < 1.0)
 				*distance *= -1.0;
@@ -479,7 +479,7 @@ double CPKEllipsoid::GetRoot( double r0, double r1, double z0, double z1, double
 	double n0 = r0 * z0;
 	double n1 = r1 * z1;
 	double s0 = z2 - 1;
-	double s1 = ( (g < 0) ? 0 : (sqrt( Sqr(n0) + Sqr(n1) + Sqr(z2) ) - 1) );
+	double s1 = ( (g < 0) ? 0 : (sqrt( Sqr( n0 ) + Sqr( n1 ) + Sqr( z2 ) ) - 1) );
 	double s = 0;
 
 	for (int i = 0 ; i < 1000 ; ++i ) {
@@ -534,48 +534,48 @@ bool Assignment_Solve_Hungarian( const CPKMatrixMN &dist, std::vector<int> &assi
 	used.resize( m+1 );
 
 	for (z=0;z<m+1;z++) {
-		p[z] = 0;
-		way[z] = 0;
-		u[z] = 0;
-		v[z] = 0;
+		p[ z ] = 0;
+		way[ z ] = 0;
+		u[ z ] = 0;
+		v[ z ] = 0;
 	}
 
 	for (i=1;i<=n;i++) {
-		p[0] = i;
+		p[ 0 ] = i;
 		j0 = 0;
 		for (z=0;z<m+1;z++) {
-			minv[z] = 1.0e30;
-			used[z] = 0;
+			minv[ z ] = 1.0e30;
+			used[ z ] = 0;
 		}
 		do {
-			used[j0] = 1;
-			i0 = p[j0];
+			used[ j0 ] = 1;
+			i0 = p[ j0 ];
 			delta = 1.0e30;
 			for (j=1;j<=m;j++) {
-				if (used[j] == 0) {
-					cur = dist( i0-1, j-1 ) - u[i0] - v[j];
-					if (cur < minv[j]) {
-						minv[j] = cur;
-						way[j] = j0;
+				if (used[ j ] == 0) {
+					cur = dist( i0-1, j-1 ) - u[ i0 ] - v[ j ];
+					if (cur < minv[ j ]) {
+						minv[ j ] = cur;
+						way[ j ] = j0;
 					}
-					if (minv[j] < delta) {
-						delta = minv[j];
+					if (minv[ j ] < delta) {
+						delta = minv[ j ];
 						j1 = j;
 					}
 				}
 			}
 			for (j=0;j<=m;j++) {
-				if (used[j] != 0) {
-					u[p[j]] += delta;
-					v[j] -= delta;
+				if (used[ j ] != 0) {
+					u[p[ j ]] += delta;
+					v[ j ] -= delta;
 				} else
-					minv[j] -= delta;
+					minv[ j ] -= delta;
 			}
 			j0 = j1;
-		} while (p[j0] != 0);
+		} while (p[ j0 ] != 0);
 		do {
-			j1 = way[j0];
-			p[j0] = p[j1];
+			j1 = way[ j0 ];
+			p[ j0 ] = p[ j1 ];
 			j0 = j1;
 		} while (j0 != 0);
 	}
@@ -622,28 +622,28 @@ or invert a matrix. */
 	for (i=1;i<=n;i++) { // Loop over rows to get the implicit scaling information.
 		big=0.0; 
 		for (j=1;j<=n;j++)
-			if ((temp=fabs(a[i][j])) > big) big=temp;
+			if ((temp=fabs(a[ i ][ j ])) > big) big=temp;
 		if (big == 0.0) {
 			pkprintf_err( "\nError: Singular matrix in routine ludcmp.\n\n" );
-			delete[] vv;
+			delete[  ] vv;
 			return false;
 		}
 		// No nonzero largest element.
-		vv[i]=1.0/big; // Save the scaling.
+		vv[ i ]=1.0/big; // Save the scaling.
 	}
 	for (j=1;j<=n;j++) { // This is the loop over columns of Crout's method.
 		for (i=1;i<j;i++) { // This is equation (2.3.12) except for i = j.
-			sum=a[i][j];
-			for (k=1;k<i;k++) sum -= a[i][k]*a[k][j];
-			a[i][j]=sum;
+			sum=a[ i ][ j ];
+			for (k=1;k<i;k++) sum -= a[ i ][ k ]*a[ k ][ j ];
+			a[ i ][ j ]=sum;
 		}
 		big=0.0; // Initialize for the search for largest pivot element.
 		for (i=j;i<=n;i++) { // This is i = j of equation (2.3.12) and i = j+1. . .N of equation (2.3.13).
-			sum=a[i][j]; 
+			sum=a[ i ][ j ]; 
 			for (k=1;k<j;k++)
-				sum -= a[i][k]*a[k][j];
-			a[i][j]=sum;
-			if ( (dum=vv[i]*fabs(sum)) >= big) {
+				sum -= a[ i ][ k ]*a[ k ][ j ];
+			a[ i ][ j ]=sum;
+			if ( (dum=vv[ i ]*fabs(sum)) >= big) {
 				// Is the figure of merit for the pivot better than the best so far?
 				big=dum;
 				imax=i;
@@ -651,31 +651,31 @@ or invert a matrix. */
 		}
 		if (j != imax) { // Do we need to interchange rows?
 			for (k=1;k<=n;k++) { // Yes, do so...
-				dum=a[imax][k];
-				a[imax][k]=a[j][k];
-				a[j][k]=dum;
+				dum=a[ imax ][ k ];
+				a[ imax ][ k ]=a[ j ][ k ];
+				a[ j ][ k ]=dum;
 			}
 			*d = -(*d); // ...and change the parity of d.
-			vv[imax]=vv[j]; // Also interchange the scale factor.
+			vv[ imax ]=vv[ j ]; // Also interchange the scale factor.
 		}
-		indx[j]=imax;
-		if (a[j][j] == 0.0) a[j][j]=TINY;
+		indx[ j ]=imax;
+		if (a[ j ][ j ] == 0.0) a[ j ][ j ]=TINY;
 		// If the pivot element is zero the matrix is singular (at least to the precision of the
 		// algorithm). For some applications on singular matrices, it is desirable to substitute
 		// TINY for zero.
 		if (j != n) { // Now, finally, divide by the pivot element.
-			dum=1.0/(a[j][j]);
-			for (i=j+1;i<=n;i++) a[i][j] *= dum;
+			dum=1.0/(a[ j ][ j ]);
+			for (i=j+1;i<=n;i++) a[ i ][ j ] *= dum;
 		}
 	} // Go back for the next column in the reduction.
-	delete[] vv;
+	delete[  ] vv;
 	return true;
 }
 
 
 
 
-void lubksb( double **a, int n, int *indx, double b[] ) {
+void lubksb( double **a, int n, int *indx, double b[  ] ) {
 
 /* Solves the set of n linear equations A*X = B. Here a[1..n][1..n] is input, not as the matrix
 A but rather as its LU decomposition, determined by the routine ludcmp. indx[1..n] is input
@@ -695,18 +695,18 @@ in matrix inversion. */
 		// do the forward substitution, equation (2.3.6). The
 		// only new wrinkle is to unscramble the permutation
 		// as we go.
-		ip=indx[i];
-		sum=b[ip];
-		b[ip]=b[i];
+		ip=indx[ i ];
+		sum=b[ ip ];
+		b[ ip ]=b[ i ];
 		if (ii)
-			for (j=ii;j<=i-1;j++) sum -= a[i][j]*b[j];
+			for (j=ii;j<=i-1;j++) sum -= a[ i ][ j ]*b[ j ];
 		else if (sum) ii=i; // A nonzero element was encountered, so from now on we will have to do the sums in the loop above.
-			b[i]=sum;
+			b[ i ]=sum;
 	}
 	for (i=n;i>=1;i--) { // Now we do the backsubstitution, equation (2.3.7).
-		sum=b[i];
-		for (j=i+1;j<=n;j++) sum -= a[i][j]*b[j];
-		b[i]=sum/a[i][i]; // Store a component of the solution vector X.
+		sum=b[ i ];
+		for (j=i+1;j<=n;j++) sum -= a[ i ][ j ]*b[ j ];
+		b[ i ]=sum/a[ i ][ i ]; // Store a component of the solution vector X.
 	} // All done!
 }
 
@@ -741,7 +741,7 @@ bool SolveLinearLU( const CPKMatrixMN & a, const CPKVectorN & b, CPKVectorN & x 
 		PK_NEW_ARRAY( ta[z+1], double, n+1 );
 		for (z2=0;z2<n;z2++)
 			ta[z+1][z2+1] = a(z,z2);
-		tb[z+1] = b[z];
+		tb[z+1] = b[ z ];
 	}
 
 	if (!ludcmp( ta, (int)n, indx, &d )) {
@@ -755,14 +755,14 @@ bool SolveLinearLU( const CPKMatrixMN & a, const CPKVectorN & b, CPKVectorN & x 
 		x = CPKVectorN( n );
 
 	for (z=0;z<n;z++)
-		x[z] = tb[z+1];
+		x[ z ] = tb[z+1];
 
 _end:
-	delete[] indx;
-	delete[] tb;
+	delete[  ] indx;
+	delete[  ] tb;
 	for (z=0;z<n;z++)
-		delete[] ta[z+1];
-	delete[] ta;
+		delete[  ] ta[z+1];
+	delete[  ] ta;
 
 	return ret;
 }
@@ -810,11 +810,11 @@ void QR_back_solve( double **mat, double *rhs, int rows, int cols, double *sol, 
 
 	/* Fill the solution with zeros initially. */
 	for (i = 0; i < cols; i++)
-		sol[i] = 0.0;
+		sol[ i ] = 0.0;
 
 	/* Find the first non-zero row from the bottom and start solving from here. */
 	for (i = rows - 1; i >= 0; i--)
-		if (fabs(mat[i][p[cols - 1]]) > 1.0e-7) {
+		if (fabs(mat[ i ][p[cols - 1]]) > 1.0e-7) {
 			bottom = i;
 			break;
 		}
@@ -825,12 +825,12 @@ void QR_back_solve( double **mat, double *rhs, int rows, int cols, double *sol, 
 
 		for (j = cols - 1; j >= 0; j--)
 			if (j > i)
-				sum += sol[p[j]]*mat[i][p[j]];
+				sum += sol[p[ j ]]*mat[ i ][p[ j ]];
 
-		if (mat[i][p[i]] > 1.0e-7)
-			sol[p[i]] = (rhs[i] - sum)/mat[i][p[i]];
+		if (mat[ i ][p[ i ]] > 1.0e-7)
+			sol[p[ i ]] = (rhs[ i ] - sum)/mat[ i ][p[ i ]];
 		else
-			sol[p[i]] = 0.0;
+			sol[p[ i ]] = 0.0;
 	}
 }
 
@@ -846,21 +846,21 @@ void QR_householder( double **mat, int rows, int cols, int row_pos, int col_pos,
 
 	norm = 0;
 	for (i = row_pos; i < rows; i++)
-		norm += mat[i][col_pos]*mat[i][col_pos];
+		norm += mat[ i ][col_pos]*mat[ i ][col_pos];
 
 	if (norm == 0)
 		return;
 
 	norm = sqrt( norm );
 
-	result[0] = (mat[row_pos][col_pos] - norm);
+	result[ 0 ] = (mat[row_pos][col_pos] - norm);
 
 	for (i = 1; i < (rows - row_pos); i++)
-		result[i] = mat[i+row_pos][col_pos];
+		result[ i ] = mat[i+row_pos][col_pos];
 
 	norm = 0;
 	for (i = 0; i < (rows - row_pos); i++)
-		norm += result[i]*result[i];
+		norm += result[ i ]*result[ i ];
 
 	if (norm == 0)
 		return;
@@ -868,7 +868,7 @@ void QR_householder( double **mat, int rows, int cols, int row_pos, int col_pos,
 	norm = sqrt( norm );
 
 	for (i = 0; i < (rows - row_pos); i++)
-		result[i] *= (1.0/norm);
+		result[ i ] *= (1.0/norm);
 }
 
 
@@ -890,8 +890,8 @@ void QR_apply_householder( double **mat, double *rhs, int rows, int cols, double
 	if (hhmat == NULL)
 		abort();
 	for (i = 0; i < n; i++) {
-		hhmat[i] = (double*)malloc( sizeof(double)*n );
-		if (hhmat[i] == NULL)
+		hhmat[ i ] = (double*)malloc( sizeof(double)*n );
+		if (hhmat[ i ] == NULL)
 			abort();
 	}
 
@@ -899,8 +899,8 @@ void QR_apply_householder( double **mat, double *rhs, int rows, int cols, double
 	if (mat_cpy == NULL)
 		abort();
 	for (i = 0; i < rows; i++) {
-		mat_cpy[i] = (double*)malloc( sizeof(double)*cols );
-		if (mat_cpy[i] == NULL)
+		mat_cpy[ i ] = (double*)malloc( sizeof(double)*cols );
+		if (mat_cpy[ i ] == NULL)
 			abort();
 	}
 
@@ -911,45 +911,45 @@ void QR_apply_householder( double **mat, double *rhs, int rows, int cols, double
 	// Copy the matrix.
 	for (i = 0; i < rows; i++)
 		for (j = 0; j < cols; j++)
-			mat_cpy[i][j] = mat[i][j];
+			mat_cpy[ i ][ j ] = mat[ i ][ j ];
 
 	// Copy the right hand side.
 	for (i = 0; i < rows; i++)
-		rhs_cpy[i] = rhs[i];
+		rhs_cpy[ i ] = rhs[ i ];
 
 	// Build the Q matrix from the Householder transform.
 	for (j = 0; j < n; j++)
 		for (i = 0; i < n; i++)
 			if (i != j)
-				hhmat[i][j] = -2.0*house[j]*house[i];
+				hhmat[ i ][ j ] = -2.0*house[ j ]*house[ i ];
 			else
-				hhmat[i][j] = 1.0 - 2.0*house[j]*house[i];
+				hhmat[ i ][ j ] = 1.0 - 2.0*house[ j ]*house[ i ];
 
 	// Multiply by the Q matrix.
 	for (k = 0; k < cols; k++)
 		for (j = 0; j < n; j++) {
 			sum = 0.0;
 			for (i = 0; i < n; i++)
-				sum += hhmat[j][i]*mat_cpy[i + row_pos][p[k]];
+				sum += hhmat[ j ][ i ]*mat_cpy[i + row_pos][p[ k ]];
 
-			mat[j + row_pos][p[k]] = sum;
+			mat[j + row_pos][p[ k ]] = sum;
 		}
 
 	// Multiply the rhs by the Q matrix.
 	for (j = 0; j < n; j++) {
 		sum = 0.0;
 		for (i = 0; i < n; i++)
-			sum += hhmat[i][j]*rhs_cpy[i + row_pos];
+			sum += hhmat[ i ][ j ]*rhs_cpy[i + row_pos];
 
 		rhs[j + row_pos] = sum;
 	}
 
 	// Collect garbage.
 	for (i = 0; i < (rows - row_pos); i++)
-		free( hhmat[i] );
+		free( hhmat[ i ] );
 
 	for (i = 0; i < rows; i++)
-		free( mat_cpy[i] );
+		free( mat_cpy[ i ] );
 
 	free( hhmat );
 	free( mat_cpy );
@@ -972,17 +972,17 @@ int QR_get_next_col( double **mat, int rows, int cols, int row_pos, int *p ) {
 
 	// Compute the norms of the sub columns.
 	for (j = 0; j < cols; j++) {
-		col_norms[j] = 0;
+		col_norms[ j ] = 0;
 
 		for (i = row_pos; i < rows; i++)
-			col_norms[j] += mat[i][p[j]]*mat[i][p[j]];
+			col_norms[ j ] += mat[ i ][p[ j ]]*mat[ i ][p[ j ]];
 	}
 
 	// Find the maximum location.
 	max = 1.0e-7;
 	for (i = 0; i < cols; i++)
-		if (col_norms[i] > max) {
-			max = col_norms[i];
+		if (col_norms[ i ] > max) {
+			max = col_norms[ i ];
 			max_loc = i;
 		}
 
@@ -1022,7 +1022,7 @@ void QR_least_squares( double **mat, double *rhs, double *sol, int rows, int col
 
 	/* Initial permutation vector. */
 	for (i = 0; i < cols; i++)
-		p[i] = i;
+		p[ i ] = i;
 
 	/* Apply rotators to make R and Q'*b */
 	for (i = 0; i < cols; i++) {
@@ -1031,7 +1031,7 @@ void QR_least_squares( double **mat, double *rhs, double *sol, int rows, int col
 		if (max_loc >= 0)
 			QR_swap_cols( p, i, max_loc );
 
-		QR_householder( mat, rows, cols, i, p[i], v );
+		QR_householder( mat, rows, cols, i, p[ i ], v );
 		QR_apply_householder( mat, rhs, rows, cols, v, i, p );
 	}
 
@@ -1056,9 +1056,9 @@ void QR_mat_vec( double **mat, int rows, int cols, double *vec, double *rhs ) {
 
 		sum = 0.0;
 		for (j = 0; j < cols; j++)
-			sum += mat[i][j]*vec[j];
+			sum += mat[ i ][ j ]*vec[ j ];
 
-		rhs[i] = sum;
+		rhs[ i ] = sum;
 	}
 }
 
@@ -1074,9 +1074,9 @@ void QR_display_mat( double **mat, int rows, int cols, int *p ) {
 
 		for (j = 0; j < cols; j++)
 			if (p != NULL)
-				pkprintf( "\t%-3.5f ", mat[i][p[j]] );
+				pkprintf( "\t%-3.5f ", mat[ i ][p[ j ]] );
 			else
-				pkprintf( "\t%-3.5f ", mat[i][j] );
+				pkprintf( "\t%-3.5f ", mat[ i ][ j ] );
 
 		pkprintf( "\n" );
 	}
@@ -1094,9 +1094,9 @@ void QR_display_vec( double *vec, int rows, int *p ) {
 
 	for (i = 0; i < rows; i++)
 		if (p != NULL)
-			pkprintf( "\t%-3.5f\n", vec[p[i]] );
+			pkprintf( "\t%-3.5f\n", vec[p[ i ]] );
 		else
-			pkprintf( "\t%-3.5f\n", vec[i] );
+			pkprintf( "\t%-3.5f\n", vec[ i ] );
 
 	pkprintf( "\n" );
 }
@@ -1133,28 +1133,28 @@ int QR_Test() {
 
 	/* Use a 2D array for the matrices. */
 	for(i = 0; i < M; i++) {
-		A[i] = (double*)malloc( sizeof(double)*N );
-		B[i] = (double*)malloc( sizeof(double)*N );
-		if ((A[i] == NULL) || (B[i] == NULL))
+		A[ i ] = (double*)malloc( sizeof(double)*N );
+		B[ i ] = (double*)malloc( sizeof(double)*N );
+		if ((A[ i ] == NULL) || (B[ i ] == NULL))
 			abort();
 	}
 
 	/* Assign the matrix and the right hand side. Notice the format. */
-	A[0][0] = 1;   A[0][1] = 2;   A[0][2] = 3;    b[0] = 3; 
-	A[1][0] = 4;   A[1][1] = 5;   A[1][2] = 6;    b[1] = 9; 
-	A[2][0] = 7;   A[2][1] = 8;   A[2][2] = 9;    b[2] = 15; 
-	A[3][0] = 10;  A[3][1] = 11;  A[3][2] = 12;   b[3] = 22; 
-	A[4][0] = 13;  A[4][1] = 14;  A[4][2] = 15;   b[4] = 27; 
-	A[5][0] = 16;  A[5][1] = 17;  A[5][2] = -5;   b[5] = 33;
+	A[ 0 ][ 0 ] = 1;   A[ 0 ][ 1 ] = 2;   A[ 0 ][ 2 ] = 3;    b[ 0 ] = 3; 
+	A[ 1 ][ 0 ] = 4;   A[ 1 ][ 1 ] = 5;   A[ 1 ][ 2 ] = 6;    b[ 1 ] = 9; 
+	A[ 2 ][ 0 ] = 7;   A[ 2 ][ 1 ] = 8;   A[ 2 ][ 2 ] = 9;    b[ 2 ] = 15; 
+	A[ 3 ][ 0 ] = 10;  A[ 3 ][ 1 ] = 11;  A[ 3 ][ 2 ] = 12;   b[ 3 ] = 22; 
+	A[ 4 ][ 0 ] = 13;  A[ 4 ][ 1 ] = 14;  A[ 4 ][ 2 ] = 15;   b[ 4 ] = 27; 
+	A[ 5 ][ 0 ] = 16;  A[ 5 ][ 1 ] = 17;  A[ 5 ][ 2 ] = -5;   b[ 5 ] = 33;
 
 	/* Copy the matrix A into B since the QR routine will overwrite A. */
 	for(i = 0; i < M; i++)
 		for(j = 0; j < N; j++)
-			B[i][j] = A[i][j];  
+			B[ i ][ j ] = A[ i ][ j ];  
 
 	/* Copy the vector b into d since the QR routine will overwrite b. */
 	for(i = 0; i < M; i++)
-		d[i] = b[i];
+		d[ i ] = b[ i ];
 
 	pkprintf( "\n" );
 	pkprintf( "--------------------------------------------\n" );
@@ -1184,7 +1184,7 @@ int QR_Test() {
 	* and the right hand side computed from the least squares solution. */
 	r = 0.0;
 	for(i = 0; i < M; i++)
-		r += (c[i] - d[i])*(c[i] - d[i]);
+		r += (c[ i ] - d[ i ])*(c[ i ] - d[ i ]);
 	r = sqrt( r );
 
 	pkprintf( "Least squares residual: r = %f\n", r );
@@ -1192,8 +1192,8 @@ int QR_Test() {
 
 	/* Collect garbage. */
 	for(i = 0; i < M; i++) {
-		free( A[i] );
-		free( B[i] );
+		free( A[ i ] );
+		free( B[ i ] );
 	}
 
 	/* Collect more garbage. */
@@ -1342,13 +1342,13 @@ static double PYTHAG(double a, double b) {
 
 
 /* m - rows, n - cols
-   a[zm][zn] = a[zm*n + zn]; */
+   a[ zm ][ zn ] = a[zm*n + zn]; */
 bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 
 	int flag, i, its, j, jj, k, l = 0, nm = 0;
 	double c, f, h, s, x, y, z;
 	double anorm = 0.0, g = 0.0, scale = 0.0;
-	double *rv1, smallrv1[10];
+	double *rv1, smallrv1[ 10 ];
 
   
 	if (m < n) {
@@ -1370,7 +1370,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 
 		/* left-hand reduction */
 		l = i + 1;
-		rv1[i] = scale * g;
+		rv1[ i ] = scale * g;
 		g = 0.0;
 		s = 0.0;
 		scale = 0.0;
@@ -1399,7 +1399,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 					a[k*n+i] = a[k*n+i]*scale;
 			}
 		}
-		w[i] = scale * g;
+		w[ i ] = scale * g;
 	
 		/* right-hand reduction */
 		g = 0.0;
@@ -1419,20 +1419,20 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 				h = f * g - s;
 				a[i*n+l] = f - g;
 				for (k = l; k < n; k++) 
-					rv1[k] = a[i*n+k] / h;
+					rv1[ k ] = a[i*n+k] / h;
 				if (i != m - 1) {
 					for (j = l; j < m; j++) {
 						for (s = 0.0, k = l; k < n; k++) 
 							s += a[j*n+k] * a[i*n+k];
 						for (k = l; k < n; k++) 
-							a[j*n+k] += s * rv1[k];
+							a[j*n+k] += s * rv1[ k ];
 					}
 				}
 				for (k = l; k < n; k++) 
 					a[i*n+k] = a[i*n+k]*scale;
 			}
 		}
-		anorm = MAX( anorm, (fabs(w[i]) + fabs(rv1[i])) );
+		anorm = MAX( anorm, (fabs(w[ i ]) + fabs(rv1[ i ])) );
 	}
   
 	/* accumulate the right-hand transformation */
@@ -1453,7 +1453,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 				v[i*n+j] = v[j*n+i] = 0.0;
 		}
 		v[i*n+i] = 1.0;
-		g = rv1[i];
+		g = rv1[ i ];
 		l = i;
 	}
   
@@ -1461,7 +1461,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 	for (i = n - 1; i >= 0; i--) {
 
 		l = i + 1;
-		g = w[i];
+		g = w[ i ];
 		if (i < n - 1) 
 			for (j = l; j < n; j++) 
 				a[i*n+j] = 0.0;
@@ -1493,22 +1493,22 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 			flag = 1;
 			for (l = k; l >= 0; l--) { /* test for splitting */
 				nm = l - 1;
-				if (fabs(rv1[l]) + anorm == anorm) {
+				if (fabs(rv1[ l ]) + anorm == anorm) {
 					flag = 0;
 					break;
 				}
-				if (fabs(w[nm]) + anorm == anorm) 
+				if (fabs(w[ nm ]) + anorm == anorm) 
 					break;
 			}
 			if (flag) {
 				c = 0.0;
 				s = 1.0;
 				for (i = l; i <= k; i++) {
-					f = s * rv1[i];
+					f = s * rv1[ i ];
 					if (fabs(f) + anorm != anorm) {
-						g = w[i];
+						g = w[ i ];
 						h = PYTHAG( f, g );
-						w[i] = h; 
+						w[ i ] = h; 
 						h = 1.0 / h;
 						c = g * h;
 						s = (- f * h);
@@ -1521,10 +1521,10 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 					}
 				}
 			}
-			z = w[k];
+			z = w[ k ];
 			if (l == k) {	/* convergence */
 				if (z < 0.0) {	 /* make singular value nonnegative */
-					w[k] = -z;
+					w[ k ] = -z;
 					for (j = 0; j < n; j++) 
 						v[j*n+k] = (-v[j*n+k]);
 				}
@@ -1538,11 +1538,11 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 			}
 	
 			/* shift from bottom 2 x 2 minor */
-			x = w[l];
+			x = w[ l ];
 			nm = k - 1;
-			y = w[nm];
-			g = rv1[nm];
-			h = rv1[k];
+			y = w[ nm ];
+			g = rv1[ nm ];
+			h = rv1[ k ];
 			f = ((y - z) * (y + z) + (g - h) * (g + h)) / (2.0 * h * y);
 			g = PYTHAG( f, 1.0 );
 			f = ((x - z) * (x + z) + h * ((y / (f + SIGN( g, f ))) - h)) / x;
@@ -1552,12 +1552,12 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 			s = 1.0;
 			for (j = l; j <= nm; j++) {
 				i = j + 1;
-				g = rv1[i];
-				y = w[i];
+				g = rv1[ i ];
+				y = w[ i ];
 				h = s * g;
 				g = c * g;
 				z = PYTHAG( f, h );
-				rv1[j] = z;
+				rv1[ j ] = z;
 				c = f / z;
 				s = h / z;
 				f = x * c + g * s;
@@ -1571,7 +1571,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 					v[jj*n+i] = z * c - x * s;
 				}
 				z = PYTHAG( f, h );
-				w[j] = z;
+				w[ j ] = z;
 				if (z) {
 					z = 1.0 / z;
 					c = f * z;
@@ -1586,9 +1586,9 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 					a[jj*n+i] = z * c - y * s;
 				}
 			}
-			rv1[l] = 0.0;
-			rv1[k] = f;
-			w[k] = x;
+			rv1[ l ] = 0.0;
+			rv1[ k ] = f;
+			w[ k ] = x;
 		}
 	}
 
@@ -1612,7 +1612,7 @@ bool PK_ComputeSVD( const CPKMatrixMN & input, CPKMatrixMN & out_u, CPKVectorN &
 	n = (int)input.GetCols();
 
 	//mat_a = new double[m*n];
-	//mat_b = new double[n];
+	//mat_b = new double[ n ];
 	//mat_c = new double[n*n];
 	PK_NEW_ARRAY( mat_a, double, m*n );
 	PK_NEW_ARRAY( mat_b, double, n );
@@ -1622,9 +1622,9 @@ bool PK_ComputeSVD( const CPKMatrixMN & input, CPKMatrixMN & out_u, CPKVectorN &
 		for (z2=0;z2<n;z2++) {
 			if (!CheckFinite( input(z1,z2) )) {
 				pkprintf_err( "\nPK_ComputeSVD(): Error: Input matrix has non-finite entries. Not computing SVD.\n\n" );
-				delete[] mat_a;
-				delete[] mat_b;
-				delete[] mat_c;
+				delete[  ] mat_a;
+				delete[  ] mat_b;
+				delete[  ] mat_c;
 				return false;
 			}
 			mat_a[z1*n+z2] = input(z1,z2);
@@ -1648,9 +1648,9 @@ bool PK_ComputeSVD( const CPKMatrixMN & input, CPKMatrixMN & out_u, CPKVectorN &
 		for (z2=0;z2<n;z2++)
 			out_v( z2, z1 ) = mat_c[z2*n+z1];
 
-	delete[] mat_a;
-	delete[] mat_b;
-	delete[] mat_c;
+	delete[  ] mat_a;
+	delete[  ] mat_b;
+	delete[  ] mat_c;
 
 	return true;
 }
@@ -1670,7 +1670,7 @@ CPKMatrixMN PK_ComputePseudoInverse( CPKMatrixMN input ) {
 	n = (int)input.GetCols();
 
 	//mat_a = new double[m*n];
-	//mat_b = new double[n];
+	//mat_b = new double[ n ];
 	//mat_c = new double[n*n];
 	PK_NEW_ARRAY( mat_a, double, m*n );
 	PK_NEW_ARRAY( mat_b, double, n );
@@ -1682,9 +1682,9 @@ CPKMatrixMN PK_ComputePseudoInverse( CPKMatrixMN input ) {
 		for (z2=0;z2<n;z2++) {
 			if (!CheckFinite( input(z1,z2) )) {
 				pkprintf_err( "\nPK_ComputePseudoInverse(): Error: Input matrix has non-finite entries. Not computing SVD.\n\n" );
-				delete[] mat_a;
-				delete[] mat_b;
-				delete[] mat_c;
+				delete[  ] mat_a;
+				delete[  ] mat_b;
+				delete[  ] mat_c;
 				return mout;
 			}
 			mat_a[z1*n+z2] = input(z1,z2);
@@ -1694,11 +1694,11 @@ CPKMatrixMN PK_ComputePseudoInverse( CPKMatrixMN input ) {
 	PK_ComputeSVD_Flat( mat_a, m, n, mat_b, mat_c );
 
 	for (z1=0;z1<n;z1++) {
-		if (mat_b[z1] != 0) {
-			if (fabs(mat_b[z1]) > 1.0E-13)
-				mat_b[z1] = 1.0 / mat_b[z1];
+		if (mat_b[ z1 ] != 0) {
+			if (fabs(mat_b[ z1 ]) > 1.0E-13)
+				mat_b[ z1 ] = 1.0 / mat_b[ z1 ];
 			else
-				mat_b[z1] = 0;
+				mat_b[ z1 ] = 0;
 		}
 	}
 
@@ -1709,15 +1709,15 @@ CPKMatrixMN PK_ComputePseudoInverse( CPKMatrixMN input ) {
 			tf = 0;
 
 			for (z3=0;z3<n;z3++)
-				tf += mat_c[z1*n+z3] * mat_b[z3] * mat_a[z2*n+z3];
+				tf += mat_c[z1*n+z3] * mat_b[ z3 ] * mat_a[z2*n+z3];
 
 			mout(z1,z2) = tf;
 		}
 	}
 
-	delete[] mat_a;
-	delete[] mat_b;
-	delete[] mat_c;
+	delete[  ] mat_a;
+	delete[  ] mat_b;
+	delete[  ] mat_c;
 
 	return mout;
 }
@@ -1727,7 +1727,7 @@ CPKMatrixMN PK_ComputePseudoInverse( CPKMatrixMN input ) {
 
 CPKMatrix3 PK_ComputePseudoInverse( CPKMatrix3 input ) {
 
-	double mat_a[9], mat_b[3], mat_c[9], tf;
+	double mat_a[ 9 ], mat_b[ 3 ], mat_c[ 9 ], tf;
 	int z1, z2, z3;
 	CPKMatrix3 mout;
 
@@ -1745,11 +1745,11 @@ CPKMatrix3 PK_ComputePseudoInverse( CPKMatrix3 input ) {
 	PK_ComputeSVD_Flat( mat_a, 3, 3, mat_b, mat_c );
 
 	for (z1=0;z1<3;z1++) {
-		if (mat_b[z1] != 0) {
-			if (fabs(mat_b[z1]) > 1.0E-13)
-				mat_b[z1] = 1.0 / mat_b[z1];
+		if (mat_b[ z1 ] != 0) {
+			if (fabs(mat_b[ z1 ]) > 1.0E-13)
+				mat_b[ z1 ] = 1.0 / mat_b[ z1 ];
 			else
-				mat_b[z1] = 0;
+				mat_b[ z1 ] = 0;
 		}
 	}
 
@@ -1757,7 +1757,7 @@ CPKMatrix3 PK_ComputePseudoInverse( CPKMatrix3 input ) {
 		for (z2=0;z2<3;z2++) {
 			tf = 0;
 			for (z3=0;z3<3;z3++)
-				tf += mat_c[z1*3+z3] * mat_b[z3] * mat_a[z2*3+z3];
+				tf += mat_c[z1*3+z3] * mat_b[ z3 ] * mat_a[z2*3+z3];
 			mout(z1,z2) = tf;
 		}
 	}
@@ -1770,7 +1770,7 @@ CPKMatrix3 PK_ComputePseudoInverse( CPKMatrix3 input ) {
 
 CPKVector3 PK_ComputeSingularValues( CPKMatrix3 input ) {
 
-	double mat_a[9], mat_b[3], mat_c[9];
+	double mat_a[ 9 ], mat_b[ 3 ], mat_c[ 9 ];
 	int z1, z2;
 
 	for (z1=0;z1<3;z1++) {
@@ -1785,7 +1785,7 @@ CPKVector3 PK_ComputeSingularValues( CPKMatrix3 input ) {
 
 	PK_ComputeSVD_Flat( mat_a, 3, 3, mat_b, mat_c );
 
-	return CPKVector3( mat_b[0], mat_b[1], mat_b[2] );
+	return CPKVector3( mat_b[ 0 ], mat_b[ 1 ], mat_b[ 2 ] );
 }
 
 
@@ -1803,8 +1803,8 @@ void PK_TestPseudoInverse() {
 	//mat_out = CPKMatrixMN(mat_M,mat_M);
 
 	for (z=0;z<mat_M;z++) {
-//		mat_a[z] = new double[mat_M];
-//		mat_c[z] = new double[mat_M];
+//		mat_a[ z ] = new double[mat_M];
+//		mat_c[ z ] = new double[mat_M];
 		for (z2=0;z2<mat_M;z2++)
 			mat_in(z,z2) = ((rand()%20001)-10000)/1000.0;
 	}
@@ -1861,8 +1861,8 @@ void PK_TestSVD() {
 	PK_NEW_ARRAY( mat_c, double, mat_M*mat_M );
 
 	for (z=0;z<mat_M;z++) {
-//		mat_a[z] = new double[mat_M];
-//		mat_c[z] = new double[mat_M];
+//		mat_a[ z ] = new double[mat_M];
+//		mat_c[ z ] = new double[mat_M];
 		for (z2=0;z2<mat_M;z2++)
 			mat_a[z*mat_M+z2] = ((rand()%20001)-10000)/1000.0;
 	}
@@ -1905,7 +1905,7 @@ void PK_TestSVD() {
 		pkprintf( "{ " );
 		for (z2=0;z2<mat_M;z2++) {
 			if (z == z2)
-				pkprintf( "%10G", mat_b[z] );
+				pkprintf( "%10G", mat_b[ z ] );
 			else
 				pkprintf( "%10G", 0.0 );
 			if (z2 < mat_M-1)

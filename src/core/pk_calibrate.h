@@ -161,7 +161,7 @@ public:
 
 
 	double EvaluateBackward( double error ) {
-		UNUSED(error);
+		UNUSED( error );
 		PKABORT;
 	}
 

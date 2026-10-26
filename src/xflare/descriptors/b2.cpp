@@ -142,10 +142,10 @@ void CXF_B2::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 	coeff_file << m_cutoff_function << "\n";
 
 	// Report cutoffs to 2 decimal places.
-	coeff_file << std::fixed << std::setprecision(2);
+	coeff_file << std::fixed << std::setprecision( 2 );
 	for (int i = 0; i < n_species; i ++)
 		for (int j = 0; j < n_species; j ++)
-			coeff_file << m_cutoffs(i, j) << " ";
+			coeff_file << m_cutoffs( i, j ) << " ";
 
 	coeff_file << "\n";
 }

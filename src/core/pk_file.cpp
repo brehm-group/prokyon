@@ -208,9 +208,9 @@ int CPKMemFile::vprintf( const char *s, va_list vl ) {
 	static char buf[ 4096 ];
 	int i;
 
-	if (strlen(s) > 4095) {
+	if (strlen( s ) > 4095) {
 		pkprintf_err( "\nCPKMemFile::vprintf(): Error: Format string too long (" PK_PF_ST " > 4095).\n\n",
-			strlen(s) );
+			strlen( s ) );
 		PKABORT;
 	}
 
@@ -509,7 +509,7 @@ void CPKMemFile::ReverseReadWord( char *buf, PK_INT_TYPE len ) {
 	#ifdef _MSC_VER
 		strrev( buf );
 	#else
-		std::reverse( buf, buf+strlen(buf) );
+		std::reverse( buf, buf+strlen( buf ) );
 	#endif
 }
 
@@ -523,7 +523,7 @@ void CPKMemFile::ReadWord( char *buf, PK_INT_TYPE len, const char *sep ) {
 	SkipEmpty( sep );
 
 	p = buf;
-	while ((m_iPointerRead < m_iContent) &&  (strchr(sep,m_pBuffer[ m_iPointerRead ]) == 0)) {
+	while ((m_iPointerRead < m_iContent) &&  (strchr( sep, m_pBuffer[ m_iPointerRead ] ) == 0)) {
 		*p = m_pBuffer[ m_iPointerRead ];
 		m_iPointerRead++;
 		p++;
@@ -608,7 +608,7 @@ int CPKMemFile::memcmp( const char *s, PK_INT_TYPE len ) const {
 
 bool CPKMemFile::Peek( const char *s ) const {
 
-	if (memcmp( s, (int)strlen(s) ) == 0)
+	if (memcmp( s, (int)strlen( s ) ) == 0)
 		return true;
 	else
 		return false;

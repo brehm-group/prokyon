@@ -180,18 +180,18 @@ void FreeFileName( const char *s ) {
 					pkprintf( PK_COL_GREY, "[Renaming existing File %s to %s ...", s, buf );
 
 				if (rename( s, buf ) != 0) {
-					pkprintf_err("Error.]\n");
-					pkprintf_err("Could not rename file \"%s\".\n",s);
-					pkprintf_err("Make sure you have writing permission and the file is not opened by any external program.\n\n");
-					pkprintf_err("Aborting Program Execution.\n");
+					pkprintf_err( "Error.]\n" );
+					pkprintf_err( "Could not rename file \"%s\".\n", s );
+					pkprintf_err( "Make sure you have writing permission and the file is not opened by any external program.\n\n" );
+					pkprintf_err( "Aborting Program Execution.\n" );
 					PKABORT;
 				}
 
 				if (FileExists( s )) {
-					pkprintf_err( "Error.]\n");
-					pkprintf_err( "File \"%s\" still existed after attempt to rename.\n",s);
-					pkprintf_err( "Make sure you have writing permission and the file is not opened by any external program.\n\n");
-					pkprintf_err( "Aborting Program Execution.\n");
+					pkprintf_err( "Error.]\n" );
+					pkprintf_err( "File \"%s\" still existed after attempt to rename.\n", s );
+					pkprintf_err( "Make sure you have writing permission and the file is not opened by any external program.\n\n" );
+					pkprintf_err( "Aborting Program Execution.\n" );
 					PKABORT;
 				}
 
@@ -220,14 +220,14 @@ FILE* OpenFileWrite( const char *buf, bool text, std::string *out ) {
 		memcpy( tmpbuf, buf, 100 );
 		tmpbuf[ 100 ] = 0;
 		strcat( tmpbuf, "..." );
-		memcpy( &tmpbuf[ 103 ], &buf[ strlen(buf)-100 ], 100 );
+		memcpy( &tmpbuf[ 103 ], &buf[ strlen( buf )-100 ], 100 );
 		tmpbuf[ 203 ] = 0;
 		pkprintf( "[" );
 		pkprintf( PK_COL_RED, "Warning:" );
 		pkprintf( " File name too long (%lu), shortening to \"%s\"]\n",
-			(unsigned long)strlen(buf), tmpbuf );
+			(unsigned long)strlen( buf ), tmpbuf );
 	} else
-		strcpy(tmpbuf,buf);
+		strcpy( tmpbuf, buf );
 
 	FreeFileName( tmpbuf );
 
@@ -607,9 +607,9 @@ bool IsTTY( FILE *f ) {
 		return false;
 
 	#ifdef _MSC_VER
-		return (_isatty(_fileno(f))!=0);
+		return (_isatty( _fileno( f ) ) != 0);
 	#else
-		return (isatty(fileno(f))!=0);
+		return (isatty( fileno( f ) ) != 0);
 	#endif
 }
 
@@ -669,7 +669,7 @@ bool IsTTY( FILE *f ) {
 				return;
 			}
 
-			switch(col) {
+			switch( col ) {
 				case PK_COL_BLACK:      c =  0; break;
 				case PK_COL_DIM_RED:    c =  1; break;
 				case PK_COL_DIM_GREEN:  c =  2; break;
@@ -729,7 +729,7 @@ bool IsTTY( FILE *f ) {
 				return;
 			}
 
-			switch(col) {
+			switch( col ) {
 				case PK_COL_BLACK:      c =  0; break;
 				case PK_COL_DIM_RED:    c =  1; break;
 				case PK_COL_DIM_GREEN:  c =  2; break;
@@ -815,7 +815,7 @@ bool IsTTY( FILE *f ) {
 				return;
 			}
 
-			switch(col) {
+			switch( col ) {
 				case PK_COL_BLACK:      c = 30; break;
 				case PK_COL_DIM_RED:    c = 31; break;
 				case PK_COL_DIM_GREEN:  c = 32; break;
@@ -859,7 +859,7 @@ bool IsTTY( FILE *f ) {
 				return;
 			}
 
-			switch(col) {
+			switch( col ) {
 				case PK_COL_BLACK:      c = 30; break;
 				case PK_COL_DIM_RED:    c = 31; break;
 				case PK_COL_DIM_GREEN:  c = 32; break;
@@ -1162,7 +1162,7 @@ _miss:;
 
 /*	pkprintf( "%s\n", sin.c_str() );
 	for (zi=0;zi<(int)stencil.size();zi++)
-		if (stencil[zi] == 0)
+		if (stencil[ zi ] == 0)
 			pkprintf( "." );
 		else
 			pkprintf( "#" );
@@ -1340,7 +1340,7 @@ bool pk_str_to_double( const char *str, double & f, bool silent ) {
 		if (!silent)
 			pkprintf_err( "\npk_str_to_double(): Error: Invalid real - unspecified error: \"%s\".\n", str );
 		return false;
-	} else if (endptr < str+strlen(str)) {
+	} else if (endptr < str+strlen( str )) {
 		if (!silent)
 			pkprintf_err( "\npk_str_to_double(): Error: Invalid real - trailing data after %ld characters: \"%s\".\n",
 				endptr-str, str );
@@ -1816,14 +1816,14 @@ void DumpLinuxBacktrace() {
 				continue;
 			addr--;
 			sprintf( buf, "0x%lX", addr );
-			if ((int)strlen(buf) > ml1)
-				ml1 = (int)strlen(buf);
+			if ((int)strlen( buf ) > ml1)
+				ml1 = (int)strlen( buf );
 			sprintf( buf, "%p", buffer[z] );
-			if ((int)strlen(buf) > ml2)
-				ml2 = (int)strlen(buf);
+			if ((int)strlen( buf ) > ml2)
+				ml2 = (int)strlen( buf );
 		}
 		for (z=0;z<n;z++) {
-			addr = FindRelAddress( strings[z] );
+			addr = FindRelAddress( strings[ z ] );
 			if (addr == 0)
 				continue;
 			addr--;
@@ -1865,7 +1865,7 @@ void DumpLinuxBacktrace() {
 					i++;
 				}
 			}
-			fclose(a);
+			fclose( a );
 			pkprintf_err( "\n" );
 		}
 		remove( "pktmp.txt" );
@@ -2153,8 +2153,8 @@ _begin:
 
 	if (len == 0) {
 		for (z=0;z<sa.size();z++)
-			if (strlen(sa[z]) > len)
-				len = (unsigned int)strlen(sa[z]);
+			if (strlen( sa[ z ] ) > len)
+				len = (unsigned int)strlen( sa[ z ] );
 		sa.clear();
 		goto _begin;
 	}
@@ -2421,7 +2421,7 @@ unsigned long PK_HSV_to_RGB_Integer( double h, double s, double v ) {
 	q = v * (1.0 - s * f);
 	t = v * (1.0 - s * (1.0 - f) );
 
-	switch(hi) {
+	switch( hi ) {
 		case 0:
 		case 6: r = v; g = t; b = p; break;
 		case 1: r = q; g = v; b = p; break;
@@ -2513,7 +2513,7 @@ void pk_gets( std::string &buf ) {
 		tbuf[0] = 0;
 		fgets( tbuf, 256, stdin );
 		buf += (const char*)tbuf;
-		if (strlen(tbuf) < 255)
+		if (strlen( tbuf ) < 255)
 			break;
 	}
 
@@ -3123,8 +3123,8 @@ void DummyStack( int depth ) {
 
 
 
-CPKCPUID::CPKCPUID() : m_iStepping(-1), m_iModel(-1),	m_iFamily(-1), m_iNPages(-1), m_iNExtPages(-1),
-                         m_bGathered(false) {
+CPKCPUID::CPKCPUID() : m_iStepping( -1 ), m_iModel( -1 ), m_iFamily( -1 ), m_iNPages( -1 ), m_iNExtPages( -1 ),
+                         m_bGathered( false ) {
 
 	// see  https://en.wikipedia.org/wiki/CPUID
 	// [Name], [Page], [Subpage], [Register e{a,b,c,d}x], [Bit]
@@ -3179,7 +3179,7 @@ void CPKCPUID::GatherInfo() {
 	memcpy( &buf[4], &res[3], 4 );
 	memcpy( &buf[8], &res[2], 4 );
 	buf[12] = 0;
-	p = &buf[strlen(buf)-1];
+	p = &buf[ strlen( buf )-1 ];
 	while ((*p == ' ') || (*p == '\t') || (*p == '\r') || (*p == '\n')) {
 		*p = 0;
 		p--;
@@ -3249,7 +3249,7 @@ void CPKCPUID::GatherInfo() {
 		memcpy( &brand[16], &m_oaExtPages[3].m_iaaVal[0][0], 16 );
 		memcpy( &brand[32], &m_oaExtPages[4].m_iaaVal[0][0], 16 );
 		brand[48] = 0;
-		p = &brand[strlen(brand)-1];
+		p = &brand[ strlen( brand )-1 ];
 		while ((*p == ' ') || (*p == '\t') || (*p == '\r') || (*p == '\n')) {
 			*p = 0;
 			p--;

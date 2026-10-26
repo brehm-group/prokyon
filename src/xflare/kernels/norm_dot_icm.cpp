@@ -207,8 +207,8 @@ std::vector<CPKLAMatrixD> NormalizedDotProduct_ICM::envs_envs_grad( const Cluste
 	CPKLAMatrixD kern = envs_envs( envs1, envs2, hyps );
 	CPKLAMatrixD grad = PK_MatScale( 2.0 / hyps[0], kern );
 
-	grad_mats.push_back(kern);
-	grad_mats.push_back(grad);
+	grad_mats.push_back( kern );
+	grad_mats.push_back( grad );
 
 	// Initialize ICM gradients.
 	CPKLAMatrixD init_mat = CPKLAMatrixD::Zero(envs1.n_clusters, envs2.n_clusters);

@@ -110,7 +110,7 @@ public:
 	}
 
 
-	double & operator [] ( int i ) {
+	double & operator [  ] ( int i ) {
 		return GetAt( i );
 	}
 
@@ -126,7 +126,7 @@ public:
 	}
 
 
-	const double & operator [] ( int i ) const {
+	const double & operator [  ] ( int i ) const {
 		return GetAt( i );
 	}
 
@@ -319,7 +319,7 @@ inline double Angle( CPKVector3 vec1, CPKVector3 vec2 ) {
 	double t;
 	if ((vec1.GetLength() == 0) || (vec2.GetLength() == 0)) {
 		pkprintf_err( PK_COL_PINK, "\nAngle(): Warning: Indeterminate angle between ( %f | %f | %f ) and ( %f | %f | %f ).  ",
-			vec1[0], vec1[1], vec1[2], vec2[0], vec2[1], vec2[2] );
+			vec1[ 0 ], vec1[ 1 ], vec1[ 2 ], vec2[ 0 ], vec2[ 1 ], vec2[ 2 ] );
 		abort();
 		return 0;
 	}
@@ -337,7 +337,7 @@ inline double Angle_Deg( CPKVector3 vec1, CPKVector3 vec2 ) {
 	double t;
 	if ((vec1.GetLength() == 0) || (vec2.GetLength() == 0)) {
 		pkprintf_err( PK_COL_PINK, "\nAngle_Deg(): Warning: Indeterminate angle between ( %f | %f | %f ) and ( %f | %f | %f ).  ",
-			vec1[0], vec1[1], vec1[2], vec2[0], vec2[1], vec2[2] );
+			vec1[ 0 ], vec1[ 1 ], vec1[ 2 ], vec2[ 0 ], vec2[ 1 ], vec2[ 2 ] );
 		return 0;
 	}
 	t = DotP(vec1,vec2) / vec1.GetLength() / vec2.GetLength();
@@ -352,7 +352,7 @@ inline double Angle_Deg( CPKVector3 vec1, CPKVector3 vec2 ) {
 
 
 inline double VecDist( CPKVector3 vec1, CPKVector3 vec2 ) {
-	return sqrt((vec1[0]-vec2[0])*(vec1[0]-vec2[0]) + (vec1[1]-vec2[1])*(vec1[1]-vec2[1]) + (vec1[2]-vec2[2])*(vec1[2]-vec2[2]));
+	return sqrt((vec1[ 0 ]-vec2[ 0 ])*(vec1[ 0 ]-vec2[ 0 ]) + (vec1[ 1 ]-vec2[ 1 ])*(vec1[ 1 ]-vec2[ 1 ]) + (vec1[ 2 ]-vec2[ 2 ])*(vec1[ 2 ]-vec2[ 2 ]));
 }
 
 
@@ -360,7 +360,7 @@ inline double VecDist( CPKVector3 vec1, CPKVector3 vec2 ) {
 inline CPKVector3 Normalize( CPKVector3 vec ) {
 	double tf;
 	tf = vec.GetLength();
-	return CPKVector3( vec[0]/tf, vec[1]/tf, vec[2]/tf );
+	return CPKVector3( vec[ 0 ]/tf, vec[ 1 ]/tf, vec[ 2 ]/tf );
 }
 
 
@@ -401,7 +401,7 @@ public:
 
 	CPKMatrix3() {
 		for (int z=0;z<9;z++)
-			m_pData[z] = 0;
+			m_pData[ z ] = 0;
 	}
 
 
@@ -411,32 +411,32 @@ public:
 
 	CPKMatrix3( const CPKMatrix3 & m ) {
 		for (int z=0;z<9;z++)
-			m_pData[z] = m.m_pData[z];
+			m_pData[ z ] = m.m_pData[ z ];
 	}
 
 
 	explicit CPKMatrix3( double f ) {
 		for (int z=0;z<9;z++)
-			m_pData[z] = f;
+			m_pData[ z ] = f;
 	}
 
 
 	CPKMatrix3( double a, double b, double c, double d, double e, double f, double g, double h, double i ) {
-		m_pData[0] = a;
-		m_pData[1] = b;
-		m_pData[2] = c;
-		m_pData[3] = d;
-		m_pData[4] = e;
-		m_pData[5] = f;
-		m_pData[6] = g;
-		m_pData[7] = h;
-		m_pData[8] = i;
+		m_pData[ 0 ] = a;
+		m_pData[ 1 ] = b;
+		m_pData[ 2 ] = c;
+		m_pData[ 3 ] = d;
+		m_pData[ 4 ] = e;
+		m_pData[ 5 ] = f;
+		m_pData[ 6 ] = g;
+		m_pData[ 7 ] = h;
+		m_pData[ 8 ] = i;
 	}
 
 
 	CPKMatrix3 & operator = ( const CPKMatrix3 &m ) {
 		for (int z=0;z<9;z++)
-			m_pData[z] = m.m_pData[z];
+			m_pData[ z ] = m.m_pData[ z ];
 		return *this;
 	}
 
@@ -448,7 +448,7 @@ public:
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -459,7 +459,7 @@ public:
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -485,12 +485,12 @@ public:
 	}
 
 
-	double & operator [] ( int i ) {
+	double & operator [  ] ( int i ) {
 		return GetAt( i );
 	}
 
 
-	const double & operator [] ( int i ) const {
+	const double & operator [  ] ( int i ) const {
 		return GetAt( i );
 	}
 
@@ -507,20 +507,20 @@ public:
 
 	void operator *= ( double f ) {
 		for (int z=0;z<9;z++)
-			m_pData[z] *= f;
+			m_pData[ z ] *= f;
 	}
 
 
 	void operator /= ( double f ) {
 		for (int z=0;z<9;z++)
-			m_pData[z] /= f;
+			m_pData[ z ] /= f;
 	}
 
 
 	CPKMatrix3 operator - () const {
 		CPKMatrix3 r;
 		for (int z=0;z<9;z++)
-			r[z] = -m_pData[z];
+			r[ z ] = -m_pData[ z ];
 		return r;
 	}
 
@@ -542,9 +542,9 @@ public:
 
 	CPKVector3 operator * ( const CPKVector3 &v ) const {
 		return CPKVector3(
-			GetAt(0,0)*v[0] + GetAt(1,0)*v[1] + GetAt(2,0)*v[2],
-			GetAt(0,1)*v[0] + GetAt(1,1)*v[1] + GetAt(2,1)*v[2],
-			GetAt(0,2)*v[0] + GetAt(1,2)*v[1] + GetAt(2,2)*v[2]);
+			GetAt(0,0)*v[ 0 ] + GetAt(1,0)*v[ 1 ] + GetAt(2,0)*v[ 2 ],
+			GetAt(0,1)*v[ 0 ] + GetAt(1,1)*v[ 1 ] + GetAt(2,1)*v[ 2 ],
+			GetAt(0,2)*v[ 0 ] + GetAt(1,2)*v[ 1 ] + GetAt(2,2)*v[ 2 ]);
 	}
 
 
@@ -580,17 +580,17 @@ public:
 
 	CPKMatrix3 operator * ( double f ) const {
 		return CPKMatrix3(
-			m_pData[0]*f, m_pData[1]*f, m_pData[2]*f,
-			m_pData[3]*f, m_pData[4]*f, m_pData[5]*f,
-			m_pData[6]*f, m_pData[7]*f, m_pData[8]*f );
+			m_pData[ 0 ]*f, m_pData[ 1 ]*f, m_pData[ 2 ]*f,
+			m_pData[ 3 ]*f, m_pData[ 4 ]*f, m_pData[ 5 ]*f,
+			m_pData[ 6 ]*f, m_pData[ 7 ]*f, m_pData[ 8 ]*f );
 	}
 
 
 	CPKMatrix3 operator / ( double f ) const {
 		return CPKMatrix3(
-			m_pData[0]/f, m_pData[1]/f, m_pData[2]/f,
-			m_pData[3]/f, m_pData[4]/f, m_pData[5]/f,
-			m_pData[6]/f, m_pData[7]/f, m_pData[8]/f );
+			m_pData[ 0 ]/f, m_pData[ 1 ]/f, m_pData[ 2 ]/f,
+			m_pData[ 3 ]/f, m_pData[ 4 ]/f, m_pData[ 5 ]/f,
+			m_pData[ 6 ]/f, m_pData[ 7 ]/f, m_pData[ 8 ]/f );
 	}
 
 
@@ -598,15 +598,15 @@ public:
 		double ca, sa;
 		ca = cos( a );
 		sa = sin( a );
-		GetAt( 0, 0 ) = (double)(vec[0]*vec[0]*(1.0-ca) + ca);
-		GetAt( 1, 0 ) = (double)(vec[0]*vec[1]*(1.0-ca) - vec[2]*sa);
-		GetAt( 2, 0 ) = (double)(vec[0]*vec[2]*(1.0-ca) + vec[1]*sa);
-		GetAt( 0, 1 ) = (double)(vec[1]*vec[0]*(1.0-ca) + vec[2]*sa);
-		GetAt( 1, 1 ) = (double)(vec[1]*vec[1]*(1.0-ca) + ca);
-		GetAt( 2, 1 ) = (double)(vec[1]*vec[2]*(1.0-ca) - vec[0]*sa);
-		GetAt( 0, 2 ) = (double)(vec[2]*vec[0]*(1.0-ca) - vec[1]*sa);
-		GetAt( 1, 2 ) = (double)(vec[2]*vec[1]*(1.0-ca) + vec[0]*sa);
-		GetAt( 2, 2 ) = (double)(vec[2]*vec[2]*(1.0-ca) + ca);
+		GetAt( 0, 0 ) = (double)(vec[ 0 ]*vec[ 0 ]*(1.0-ca) + ca);
+		GetAt( 1, 0 ) = (double)(vec[ 0 ]*vec[ 1 ]*(1.0-ca) - vec[ 2 ]*sa);
+		GetAt( 2, 0 ) = (double)(vec[ 0 ]*vec[ 2 ]*(1.0-ca) + vec[ 1 ]*sa);
+		GetAt( 0, 1 ) = (double)(vec[ 1 ]*vec[ 0 ]*(1.0-ca) + vec[ 2 ]*sa);
+		GetAt( 1, 1 ) = (double)(vec[ 1 ]*vec[ 1 ]*(1.0-ca) + ca);
+		GetAt( 2, 1 ) = (double)(vec[ 1 ]*vec[ 2 ]*(1.0-ca) - vec[ 0 ]*sa);
+		GetAt( 0, 2 ) = (double)(vec[ 2 ]*vec[ 0 ]*(1.0-ca) - vec[ 1 ]*sa);
+		GetAt( 1, 2 ) = (double)(vec[ 2 ]*vec[ 1 ]*(1.0-ca) + vec[ 0 ]*sa);
+		GetAt( 2, 2 ) = (double)(vec[ 2 ]*vec[ 2 ]*(1.0-ca) + ca);
 	}
 
 
@@ -705,7 +705,7 @@ public:
 	void AlignmentMatrix( const CPKVector3 &vec1, const CPKVector3 &vec2 );
 
 private:
-	double m_pData[9];
+	double m_pData[ 9 ];
 };
 
 
@@ -723,7 +723,7 @@ inline CPKMatrix3 TensorProduct( const CPKVector3 &v1, const CPKVector3 &v2 ) {
 
 	for (zr=0;zr<3;zr++)
 		for (zc=0;zc<3;zc++)
-			m(zr,zc) = v1[zr] * v2[zc];
+			m(zr,zc) = v1[ zr ] * v2[ zc ];
 
 	return m;
 }
@@ -782,7 +782,7 @@ public:
 	}
 
 
-	double &operator [] ( int i ) {
+	double &operator [  ] ( int i ) {
 		return GetAt( i );
 	}
 
@@ -798,7 +798,7 @@ public:
 	}
 
 
-	const double & operator [] ( int i ) const {
+	const double & operator [  ] ( int i ) const {
 		return GetAt( i );
 	}
 
@@ -961,10 +961,10 @@ public:
 	CPKQuaternion Inverse() const {
 		CPKQuaternion v;
 		double normsq = m_pData[ 0 ]*m_pData[ 0 ] + m_pData[ 1 ]*m_pData[ 1 ] + m_pData[ 2 ]*m_pData[ 2 ] + m_pData[ 3 ]*m_pData[ 3 ];
-		v.m_pData[0] =  m_pData[ 0 ] / normsq;
-		v.m_pData[1] = -m_pData[ 1 ] / normsq;
-		v.m_pData[2] = -m_pData[ 2 ] / normsq;
-		v.m_pData[3] = -m_pData[ 3 ] / normsq;
+		v.m_pData[ 0 ] =  m_pData[ 0 ] / normsq;
+		v.m_pData[ 1 ] = -m_pData[ 1 ] / normsq;
+		v.m_pData[ 2 ] = -m_pData[ 2 ] / normsq;
+		v.m_pData[ 3 ] = -m_pData[ 3 ] / normsq;
 		return v;
 	}
 
@@ -972,16 +972,16 @@ public:
 	// http://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
 	void set_from_euler_angles( double phi_in, double theta_in, double psi_in ) {
 
-		m_pData[0] = cos( phi_in/2.0 ) * cos( theta_in/2.0 ) * cos( psi_in/2.0 )
+		m_pData[ 0 ] = cos( phi_in/2.0 ) * cos( theta_in/2.0 ) * cos( psi_in/2.0 )
 		           + sin( phi_in/2.0 ) * sin( theta_in/2.0 ) * sin( psi_in/2.0 );
 						 			 		 			 		 		  
-		m_pData[1] = sin( phi_in/2.0 ) * cos( theta_in/2.0 ) * cos( psi_in/2.0 )
+		m_pData[ 1 ] = sin( phi_in/2.0 ) * cos( theta_in/2.0 ) * cos( psi_in/2.0 )
 		           - cos( phi_in/2.0 ) * sin( theta_in/2.0 ) * sin( psi_in/2.0 );
 						 			 		 			 		 		  
-		m_pData[2] = cos( phi_in/2.0 ) * sin( theta_in/2.0 ) * cos( psi_in/2.0 )
+		m_pData[ 2 ] = cos( phi_in/2.0 ) * sin( theta_in/2.0 ) * cos( psi_in/2.0 )
 		           + sin( phi_in/2.0 ) * cos( theta_in/2.0 ) * sin( psi_in/2.0 );
 						 			 		 			 		 		  
-		m_pData[3] = cos( phi_in/2.0 ) * cos( theta_in/2.0 ) * sin( psi_in/2.0 )
+		m_pData[ 3 ] = cos( phi_in/2.0 ) * cos( theta_in/2.0 ) * sin( psi_in/2.0 )
 		           - sin( phi_in/2.0 ) * sin( theta_in/2.0 ) * cos( psi_in/2.0 );
 	}
 
@@ -1009,10 +1009,10 @@ public:
 /*
 	friend inline CPKQuaternion operator * ( const CPKQuaternion &q1, const CPKQuaternion &q2 ) {
 		return CPKQuaternion(
-			q1.m_pData[0]*q2.m_pData[0] - q1.m_pData[1]*q2.m_pData[1] - q1.m_pData[2]*q2.m_pData[2] - q1.m_pData[3]*q2.m_pData[3],
-			q1.m_pData[0]*q2.m_pData[1] + q1.m_pData[1]*q2.m_pData[0] + q1.m_pData[2]*q2.m_pData[3] - q1.m_pData[3]*q2.m_pData[2],
-			q1.m_pData[0]*q2.m_pData[2] + q1.m_pData[2]*q2.m_pData[0] + q1.m_pData[3]*q2.m_pData[1] - q1.m_pData[1]*q2.m_pData[3],
-			q1.m_pData[0]*q2.m_pData[3] + q1.m_pData[3]*q2.m_pData[0] + q1.m_pData[1]*q2.m_pData[2] - q1.m_pData[2]*q2.m_pData[1]
+			q1.m_pData[ 0 ]*q2.m_pData[ 0 ] - q1.m_pData[ 1 ]*q2.m_pData[ 1 ] - q1.m_pData[ 2 ]*q2.m_pData[ 2 ] - q1.m_pData[ 3 ]*q2.m_pData[ 3 ],
+			q1.m_pData[ 0 ]*q2.m_pData[ 1 ] + q1.m_pData[ 1 ]*q2.m_pData[ 0 ] + q1.m_pData[ 2 ]*q2.m_pData[ 3 ] - q1.m_pData[ 3 ]*q2.m_pData[ 2 ],
+			q1.m_pData[ 0 ]*q2.m_pData[ 2 ] + q1.m_pData[ 2 ]*q2.m_pData[ 0 ] + q1.m_pData[ 3 ]*q2.m_pData[ 1 ] - q1.m_pData[ 1 ]*q2.m_pData[ 3 ],
+			q1.m_pData[ 0 ]*q2.m_pData[ 3 ] + q1.m_pData[ 3 ]*q2.m_pData[ 0 ] + q1.m_pData[ 1 ]*q2.m_pData[ 2 ] - q1.m_pData[ 2 ]*q2.m_pData[ 1 ]
 		);
 	}
 */
@@ -1045,7 +1045,7 @@ public:
 
 	~CPKVectorN() {
 		if (m_pData != NULL) {
-			delete[] m_pData;
+			delete[  ] m_pData;
 			m_pData = NULL;
 		}
 	}
@@ -1062,7 +1062,7 @@ public:
 	CPKVectorN & operator = ( const CPKVectorN &v ) {
 		if (&v != this) {
 			if (m_pData != NULL)
-				delete[] m_pData;
+				delete[  ] m_pData;
 			m_iDim = v.m_iDim;
 			//m_pData = new double[m_iDim];
 			PK_NEW_ARRAY( m_pData, double, m_iDim );
@@ -1082,7 +1082,7 @@ public:
 		//m_pData = new double[m_iDim];
 		PK_NEW_ARRAY( m_pData, double, m_iDim );
 		for (z=0;z<m_iDim;z++)
-			m_pData[z] = f;
+			m_pData[ z ] = f;
 	}
 
 
@@ -1096,7 +1096,7 @@ public:
 		//m_pData = new double[m_iDim];
 		PK_NEW_ARRAY( m_pData, double, m_iDim );
 		for (z=0;z<m_iDim;z++)
-			m_pData[z] = 0;
+			m_pData[ z ] = 0;
 	}
 
 
@@ -1117,7 +1117,7 @@ public:
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -1128,29 +1128,29 @@ public:
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
-	double & operator [] ( PK_INT_TYPE i ) {
+	double & operator [  ] ( PK_INT_TYPE i ) {
 		#ifdef BOUND_MATVEC
 			if ((i < 0) || (i >= m_iDim)) {
-				pkprintf_err( "\n&CPKVectorN::operator [] (int): Boundary Error (" PK_PF_I "/" PK_PF_I ").\n\n", i, m_iDim );
+				pkprintf_err( "\n&CPKVectorN::operator [  ] (int): Boundary Error (" PK_PF_I "/" PK_PF_I ").\n\n", i, m_iDim );
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
-	const double & operator [] ( PK_INT_TYPE i ) const {
+	const double & operator [  ] ( PK_INT_TYPE i ) const {
 		#ifdef BOUND_MATVEC
 			if ((i < 0) || (i >= m_iDim)) {
-				pkprintf_err( "\nCPKVectorN::operator [] (int): Boundary Error (" PK_PF_I "/" PK_PF_I ").\n\n", i, m_iDim );
+				pkprintf_err( "\nCPKVectorN::operator [  ] (int): Boundary Error (" PK_PF_I "/" PK_PF_I ").\n\n", i, m_iDim );
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -1162,7 +1162,7 @@ public:
 		CPKVectorN r( m_iDim );
 		PK_INT_TYPE z;
 		for (z=0;z<m_iDim;z++)
-			r.m_pData[z] = m_pData[z] + v.m_pData[z];
+			r.m_pData[ z ] = m_pData[ z ] + v.m_pData[ z ];
 		return r;
 	}
 
@@ -1175,7 +1175,7 @@ public:
 		CPKVectorN r( m_iDim );
 		PK_INT_TYPE z;
 		for (z=0;z<m_iDim;z++)
-			r.m_pData[z] = m_pData[z] - v.m_pData[z];
+			r.m_pData[ z ] = m_pData[ z ] - v.m_pData[ z ];
 		return r;
 	}
 
@@ -1184,7 +1184,7 @@ public:
 		CPKVectorN r( m_iDim );
 		PK_INT_TYPE z;
 		for (z=0;z<m_iDim;z++)
-			r.m_pData[z] = -m_pData[z];
+			r.m_pData[ z ] = -m_pData[ z ];
 		return r;
 	}
 
@@ -1194,7 +1194,7 @@ public:
 		CPKVectorN r( m_iDim );
 		PK_INT_TYPE z;
 		for (z=0;z<m_iDim;z++)
-			r.m_pData[z] = m_pData[z] * f;
+			r.m_pData[ z ] = m_pData[ z ] * f;
 		return r;
 	}
 
@@ -1203,7 +1203,7 @@ public:
 		CPKVectorN r( m_iDim );
 		PK_INT_TYPE z;
 		for (z=0;z<m_iDim;z++)
-			r.m_pData[z] = m_pData[z] / f;
+			r.m_pData[ z ] = m_pData[ z ] / f;
 		return r;
 	}
 
@@ -1215,7 +1215,7 @@ public:
 		}
 		PK_INT_TYPE z;
 		for (z=0;z<m_iDim;z++)
-			m_pData[z] += v.m_pData[z];
+			m_pData[ z ] += v.m_pData[ z ];
 	}
 
 
@@ -1226,21 +1226,21 @@ public:
 		}
 		PK_INT_TYPE z;
 		for (z=0;z<m_iDim;z++)
-			m_pData[z] -= v.m_pData[z];
+			m_pData[ z ] -= v.m_pData[ z ];
 	}
 
 
 	void operator *= ( double f ) {
 		PK_INT_TYPE z;
 		for (z=0;z<m_iDim;z++)
-			m_pData[z] *= f;
+			m_pData[ z ] *= f;
 	}
 
 
 	void operator /= ( double f ) {
 		PK_INT_TYPE z;
 		for (z=0;z<m_iDim;z++)
-			m_pData[z] /= f;
+			m_pData[ z ] /= f;
 	}
 
 
@@ -1248,7 +1248,7 @@ public:
 		PK_INT_TYPE z;
 		double r=0;
 		for (z=0;z<m_iDim;z++)
-			r += m_pData[z]*m_pData[z];
+			r += m_pData[ z ]*m_pData[ z ];
 		return sqrt( r );
 	}
 
@@ -1257,7 +1257,7 @@ public:
 		PK_INT_TYPE z;
 		double r=0;
 		for (z=0;z<m_iDim;z++)
-			r += m_pData[z]*m_pData[z];
+			r += m_pData[ z ]*m_pData[ z ];
 		return r;
 	}
 
@@ -1267,7 +1267,7 @@ public:
 		double l;
 		l = GetLength();
 		for (z=0;z<m_iDim;z++)
-			m_pData[z] /= l;
+			m_pData[ z ] /= l;
 	}
 
 
@@ -1293,7 +1293,7 @@ inline double DotP( const CPKVectorN &vec1, const CPKVectorN &vec2 ) {
 	PK_INT_TYPE z;
 	double f=0;
 	for (z=0;z<vec1.GetDim();z++)
-		f += vec1[z]*vec2[z];
+		f += vec1[ z ]*vec2[ z ];
 	return f;
 }
 
@@ -1359,7 +1359,7 @@ public:
 
 	~CPKMatrixMN() {
 		if (m_pData != NULL) {
-			delete[] m_pData;
+			delete[  ] m_pData;
 			m_pData = NULL;
 		}
 	}
@@ -1377,7 +1377,7 @@ public:
 	CPKMatrixMN & operator = ( const CPKMatrixMN &m ) {
 		if (&m != this) {
 			if (m_pData != NULL)
-				delete[] m_pData;
+				delete[  ] m_pData;
 			m_iRows = m.m_iRows;
 			m_iCols = m.m_iCols;
 			//m_pData = new double[m_iRows*m_iCols];
@@ -1399,7 +1399,7 @@ public:
 		//m_pData = new double[m_iRows*m_iCols];
 		PK_NEW_ARRAY( m_pData, double, m_iRows*m_iCols );
 		for (z=0;z<m_iRows*m_iCols;z++)
-			m_pData[z] = f;
+			m_pData[ z ] = f;
 	}
 
 
@@ -1414,7 +1414,7 @@ public:
 		//m_pData = new double[m_iRows*m_iCols];
 		PK_NEW_ARRAY( m_pData, double, m_iRows*m_iCols );
 		for (z=0;z<m_iRows*m_iCols;z++)
-			m_pData[z] = 0;
+			m_pData[ z ] = 0;
 	}
 
 
@@ -1450,7 +1450,7 @@ public:
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -1461,7 +1461,7 @@ public:
 			PKABORT;
 		}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -1487,19 +1487,19 @@ public:
 	}
 
 
-	double & operator [] ( PK_INT_TYPE i ) {
+	double & operator [  ] ( PK_INT_TYPE i ) {
 		return GetAt( i );
 	}
 
 
-	const double & operator [] ( PK_INT_TYPE i ) const {
+	const double & operator [  ] ( PK_INT_TYPE i ) const {
 		#ifdef BOUND_MATVEC
 			if ((i < 0) || (i >= m_iRows*m_iCols)) {
-				pkprintf_err( "\nCPKMatrixMN::operator [] (int): Boundary error (" PK_PF_I "/" PK_PF_I ").\n\n", i, m_iRows*m_iCols );
+				pkprintf_err( "\nCPKMatrixMN::operator [  ] (int): Boundary error (" PK_PF_I "/" PK_PF_I ").\n\n", i, m_iRows*m_iCols );
 				PKABORT;
 			}
 		#endif
-		return m_pData[i];
+		return m_pData[ i ];
 	}
 
 
@@ -1528,14 +1528,14 @@ public:
 	void operator *= ( double f ) {
 		PK_INT_TYPE z;
 		for (z=0;z<m_iRows*m_iCols;z++)
-			m_pData[z] *= f;
+			m_pData[ z ] *= f;
 	}
 
 
 	void operator /= ( double f ) {
 		PK_INT_TYPE z;
 		for (z=0;z<m_iRows*m_iCols;z++)
-			m_pData[z] /= f;
+			m_pData[ z ] /= f;
 	}
 
 
@@ -1604,7 +1604,7 @@ public:
 		}
 		PK_INT_TYPE z;
 		for (z=0;z<m_iRows*m_iCols;z++)
-			m_pData[z] += m.m_pData[z];
+			m_pData[ z ] += m.m_pData[ z ];
 	}
 
 
@@ -1615,7 +1615,7 @@ public:
 		}
 		PK_INT_TYPE z;
 		for (z=0;z<m_iRows*m_iCols;z++)
-			m_pData[z] -= m.m_pData[z];
+			m_pData[ z ] -= m.m_pData[ z ];
 	}
 
 
@@ -1723,10 +1723,10 @@ private:
 	double GetRoot( double r0, double r1, double z0, double z1, double z2, double g );
 
 
-	CPKVector3 m_vaVectors[3];
+	CPKVector3 m_vaVectors[ 3 ];
 
-	// Requires m_faExtent[0] >= m_faExtent[1] >= m_faExtent[2] > 0
-	double m_faExtent[3];
+	// Requires m_faExtent[ 0 ] >= m_faExtent[ 1 ] >= m_faExtent[ 2 ] > 0
+	double m_faExtent[ 3 ];
 
 	CPKMatrix3 m_mFromOrtho;
 	CPKMatrix3 m_mToOrtho;
@@ -1769,7 +1769,7 @@ void QR_householder( double **mat, int rows, int cols, int row_pos, int col_pos,
  * right hand side. */
 void QR_apply_householder( double **mat, double *rhs, int rows, int cols, double *house, int row_pos, int *p );
 
-/* Get the column with the largest sub-norm starting from i = p[j] = row_pos. */
+/* Get the column with the largest sub-norm starting from i = p[ j ] = row_pos. */
 int QR_get_next_col( double **mat, int rows, int cols, int row_pos, int *p );
 
 /* Solve the least squares problem, sol = mat\rhs . */

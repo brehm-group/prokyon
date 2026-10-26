@@ -909,7 +909,7 @@ int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/vo
 		for (int ikernel = 0; ikernel < (int)m_pImpl->m_pSGPModel->m_sparse_indices.size(); ikernel++) {
 
 			// last structure already taken care of while cleaning after CUR
-			for (int istr =0; istr < (int)m_pImpl->m_pSGPModel->m_sparse_indices[ikernel].size()-1; istr++) { 
+			for (int istr =0; istr < (int)m_pImpl->m_pSGPModel->m_sparse_indices[ ikernel ].size()-1; istr++) { 
 
 				// clear the bit
 				for (int ienv=0; ienv < GetSystem()->GetAtomCount() ; ienv++)
@@ -1340,7 +1340,7 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad )
 	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
-	// The neighbor list has to reach the largest pair cutoff, and radial_hyps[1]
+	// The neighbor list has to reach the largest pair cutoff, and radial_hyps[ 1 ]
 	// is only the fallback endpoint of the radial basis (each pair overrides it
 	// with its own cutoff), so the maximum is the honest value for both.
 	const double cutoff = max_cutoff( cutoffs );
@@ -1915,7 +1915,7 @@ void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int k
 			//			idx = m_pSGPModel->sparse_indices[ z ][ z2 ][ z3 ];
 			//			res[ m_pSystem->m_iaType[ idx ] ]++;
 			//		}
-			//		res[ z ] = m_pSGPModel->sparse_descriptors[0].n_clusters_by_type[z];
+			//		res[ z ] = m_pSGPModel->sparse_descriptors[ 0 ].n_clusters_by_type[ z ];
 			//	}
 			//}
 		} else {
@@ -1925,8 +1925,8 @@ void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int k
 			//		idx = m_pSGPModel->sparse_indices[ kernel ][ z2 ][ z3 ];
 			//		res[ m_pSystem->m_iaType[ idx ] ]++;
 			//	}
-			//	//m_IN.pkiprintf( "NC0 %d %d\n", z2, res[z2] );
-			//	//m_IN.pkiprintf( "NC1 %d %d\n", z2, m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[z2] );
+			//	//m_IN.pkiprintf( "NC0 %d %d\n", z2, res[ z 2] );
+			//	//m_IN.pkiprintf( "NC1 %d %d\n", z2, m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[ z2 ] );
 			//}
 		}
 	}
@@ -2205,7 +2205,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 		// Add training data without kernel update
 		m_pImpl->m_pSGPModel->add_training_structure( *str, {-1}, 1.0, 1.0, 1.0, no_kernel_update );
 
-		//m_IN.pkiprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[0].size(), m_pSystem->m_iNOA );
+		//m_IN.pkiprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[ 0 ].size(), m_pSystem->m_iNOA );
 		m_IN.pkiprintf( "    %7.3f     (", PKGetTime()-t2 ); // add_struc: stop
 		for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++) {
 			if (ikernel != 0)
@@ -2298,7 +2298,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	m_IN.pkiprintf( "    Total number of restarted environments:\n" );
 
 	for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++) {
-		std::vector<int> iaenvs_kernel;// = iaenvs[ikernel];
+		std::vector<int> iaenvs_kernel;// = iaenvs[ ikernel ];
 
 		GetNumEnvironmentsBySpecies( iaenvs_kernel, ikernel );
 		m_IN.pkiprintf( "      Kernel %d:  ", ikernel );
@@ -2521,7 +2521,7 @@ int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
 	now = time( NULL );
 	tm_now = localtime( &now );
 
-	switch(tm_now->tm_mon) {
+	switch( tm_now->tm_mon ) {
 		case  0: month = "JAN"; break;
 		case  1: month = "FEB"; break;
 		case  2: month = "MAR"; break;

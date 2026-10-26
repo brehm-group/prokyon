@@ -498,7 +498,7 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 
 
 	pkprintf_or_file( a, "  " );
-	for (z=1;z<depth;z++) if ((bitmask & pow2n(z)) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
+	for (z=1;z<depth;z++) if ((bitmask & pow2n( z )) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
 	if (depth != 0) { if (w) pkprintf_or_file( a, "|--" ); else pkprintf_or_file( a, "`--" );	}
 
 	if (elem->m_pParent != NULL)
@@ -509,7 +509,7 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 
 	if ((elem->m_oaChildSections.size() != 0) || !w) {
 		pkprintf_or_file( a, "  " );
-		for (z=1;z<depth;z++) if ((bitmask & pow2n(z)) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
+		for (z=1;z<depth;z++) if ((bitmask & pow2n( z )) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
 		if (depth != 0) { if (w) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " ); }
 		if (elem->m_oaChildSections.size() != 0) pkprintf_or_file( a, "|" );
 		pkprintf_or_file( a, "\n" );
@@ -520,12 +520,12 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 	for (z=0;z<(int)elem->m_oaChildSections.size();z++) {
 		if ((z+1 == (int)elem->m_oaChildSections.size()) && (elem->m_oaEntries.size() == 0)) {
 			last = true;
-			bitmask -= pow2n(depth+1);
+			bitmask -= pow2n( depth+1 );
 		}
 		REC_PrintOrFileTree( a, elem->m_oaChildSections[ z ], depth+1, bitmask, !last );
 		if (z+1 != (int)elem->m_oaChildSections.size()) {
 			pkprintf_or_file( a, "  " );
-			for (z2=1;z2<depth;z2++) if ((bitmask & pow2n(z2)) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
+			for (z2=1;z2<depth;z2++) if ((bitmask & pow2n( z2 )) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
 			if (depth != 0) { if (w) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " ); }
 			if (elem->m_oaChildSections.size() != 0) pkprintf_or_file( a, "|" );
 			pkprintf_or_file( a, "\n" );
@@ -534,7 +534,7 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 
 	if (elem->m_oaEntries.size() != 0) {
 		pkprintf_or_file( a, "  " );
-		for (z=1;z<depth;z++) if ((bitmask & pow2n(z)) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
+		for (z=1;z<depth;z++) if ((bitmask & pow2n( z )) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
 		if (depth != 0) { if (w) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " ); }
 		pkprintf_or_file( a, "|\n" );
 	}
@@ -547,7 +547,7 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 
 	for (z=0;z<(int)elem->m_oaEntries.size();z++) {
 		pkprintf_or_file( a, "  " );
-		for (z2=1;z2<depth;z2++) if ((bitmask & pow2n(z2)) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
+		for (z2=1;z2<depth;z2++) if ((bitmask & pow2n( z2 )) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
 		if (depth != 0) { if (w) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " ); }
 		if (z+1 == (int)elem->m_oaEntries.size())
 			pkprintf_or_file( a, "`--" );
