@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Oct 26 2026"
+#define PK_SOURCE_VERSION "Oct 27 2026"
 
 
 
@@ -99,6 +99,46 @@
 
 
 /********   Don't change anything below this line   ********/
+
+
+
+// Detect C++ language standard
+
+#ifdef _MSVC_LANG // New version of Visual Studio
+	#if (_MSVC_LANG >= 202302L)
+		#define SAN_CPP_STD_23
+	#endif
+	#if (_MSVC_LANG >= 202002L)
+		#define SAN_CPP_STD_20
+	#endif
+	#if (_MSVC_LANG >= 201703L)
+		#define SAN_CPP_STD_17
+	#endif
+	#if (_MSVC_LANG >= 201402L)
+		#define SAN_CPP_STD_14
+	#endif
+	#if (_MSVC_LANG >= 201103L)
+		#define SAN_CPP_STD_11
+	#endif
+#elif defined(_MSC_VER) // Old version of Visual Studio
+	// None of these standards...
+#elif defined(__cplusplus) // Not Visual Studio
+	#if (__cplusplus >= 202302L)
+		#define SAN_CPP_STD_23
+	#endif
+	#if (__cplusplus >= 202002L)
+		#define SAN_CPP_STD_20
+	#endif
+	#if (__cplusplus >= 201703L)
+		#define SAN_CPP_STD_17
+	#endif
+	#if (__cplusplus >= 201402L)
+		#define SAN_CPP_STD_14
+	#endif
+	#if (__cplusplus >= 201103L)
+		#define SAN_CPP_STD_11
+	#endif
+#endif
 
 
 

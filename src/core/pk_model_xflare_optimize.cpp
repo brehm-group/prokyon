@@ -234,7 +234,7 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 	for (z=0;z<(int)local_hyps.size();z++) {
 		if (flags[z] != 0) {
 			hypidx[ i ] = z;
-			m_IN.pkiprintf( "%3d: %10s  %f\n", i+1, salabels[ z ].c_str(), local_hyps[ z ] / hypunit[ z ] );
+			m_IN.pkiprintf( "%3d: %10s  %12.6f\n", i+1, salabels[ z ].c_str(), local_hyps[ z ] / hypunit[ z ] );
 			i++;
 		}
 	}
@@ -527,7 +527,7 @@ _done:
 
 	m_IN.pkiprintf( "Final values:\n" );
 	for (z=0;z<n;z++)
-		m_IN.pkiprintf( "%3d: %10s  %f\n", z+1, salabels[ hypidx[ z ] ].c_str(),
+		m_IN.pkiprintf( "%3d: %10s  %12.6f\n", z+1, salabels[ hypidx[ z ] ].c_str(),
 			gp->m_hyperparameters[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ] );
 
 	// Free the KnK cache, it is only valid for the current training set

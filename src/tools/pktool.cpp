@@ -907,7 +907,9 @@ _nopredict:
 	} else {
 	/**************************************************************************************************************************/
 
-		m_IN.pkiprintf_err( "\nError: Unknown mode \"%s\".\n\n", mode.c_str() );
+		// Already checked above, should not happen, but just to be safe...
+
+		m_IN.pkiprintf_err( "\nInternal Error: Unknown mode \"%s\".\n\n", mode.c_str() );
 		PKABORT;
 	}
 
