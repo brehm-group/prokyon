@@ -722,11 +722,8 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 		pfs->m_faRealForceError.resize( GetSystem()->m_iAtomCount );
 
-		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
-			//if (z < 10)
-			//	pkprintf( "## %f\n", (pfs->m_vaPredictedForces[ z ] - pfs->m_vaReferenceForces[ z ]).GetLength() );
+		for (z=0;z<GetSystem()->m_iAtomCount;z++)
 			pfs->m_faRealForceError[ z ] = (pfs->m_vaPredictedForces[ z ] - pfs->m_vaReferenceForces[ z ]).GetLength();
-		}
 	}
 
 

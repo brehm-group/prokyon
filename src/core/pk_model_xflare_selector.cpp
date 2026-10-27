@@ -86,9 +86,6 @@ void CPKXFlareSelector_Mode2::ProcessReferenceFrame(
 		PKABORT;
 	}
 
-	//for (int z=0;z<10;z++)
-	//	pkprintf( "ÖÖ %f\n", (*pfrcerr)[ z ] );
-
 	m_oaFrameBuffer.Push( CPKXFlareSelectorFrame_Mode2( *plocal, *pfrcerr ) );
 }
 
@@ -121,20 +118,16 @@ bool CPKXFlareSelector_Mode2::DecideReferenceCalculation(
 		double sum_local = 0.0;
 		for (z2=0;z2<m_oaFrameBuffer.GetEntries();z2++) {
 			const CPKXFlareSelectorFrame_Mode2 & ref_frame = m_oaFrameBuffer.Get( z2 );
-			//pkprintf( "|| %f %f\n", ref_frame.m_faRealError[ z ], ref_frame.m_faLocalUncertainty[ z ] );
 			sum_err_sq += pow( ref_frame.m_faRealError[ z ], 2 );
 			sum_local += ref_frame.m_faLocalUncertainty[ z ];
 		}
 		if (fabs( sum_local ) < 1.0e-8) // Denominator is very small...
 			m_Model.m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKXFlareSelector_Mode2::DecideReferenceCalculation(): Warning: fabs( sum_local ) < 1.0e-8.\n\n" );
 		const double c_a = sum_err_sq / sum_local;
-		//pkprintf( "$$ msl += %f / %f\n", c_a, (*plocal)[ z ] );
 		msl += c_a * (*plocal)[ z ];
 	}
 
 	const double rmsl = sqrt( msl / m_Model.GetSystem()->m_iAtomCount );
-
-	//pkprintf( "@ %f + %f >= %f\n", m_fAccRMSL, pow( rmsl / m_fThreshold_RefCalc, m_iExponent ), m_fN_RefCalc );
 
 	m_fAccRMSL += pow( rmsl / m_fThreshold_RefCalc, m_iExponent );
 
@@ -158,7 +151,6 @@ void CPKXFlareSelector_Mode2::SelectEnvironmentsToAdd(
 	) {
 
 	UNUSED(pfrcerr);
-	UNUSED(plocal);
 	UNUSED(psor);
 	UNUSED(pdtc);
 
