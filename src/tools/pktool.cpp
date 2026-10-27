@@ -352,8 +352,8 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 	int z;
 
 	inst.pkiprintf( "   Step  Mode  t_Load  t_Pred  t_Train" );
-	if (model->GetKernelCount() > 1) {
-		for (z=0;z<model->GetKernelCount();z++)
+	if (model->KernelCount() > 1) {
+		for (z=0;z<model->KernelCount();z++)
 			inst.pkiprintf( "  Local%d", z+1 );
 	} else
 		inst.pkiprintf( "   Local" );
@@ -363,7 +363,7 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 	#ifdef PK_MEMLOG
 		inst.pkiprintf( "        Memory" );
 	#endif
-	if (model->GetKernelCount() > 1)
+	if (model->KernelCount() > 1)
 		inst.pkiprintf( "    Environments per kernel\n" );
 	else
 		inst.pkiprintf( "    Environments\n" );
@@ -378,7 +378,7 @@ void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
 
 	inst.pkiprintf( " ---------------------------------------------------------------------------------------------------------------------------" );
 	inst.pkiprintf( "----------------------" ); // SOR columns
-	for (z=1;z<model->GetKernelCount();z++)
+	for (z=1;z<model->KernelCount();z++)
 		inst.pkiprintf( "--------" );
 	inst.pkiprintf( "\n" );
 }
@@ -727,9 +727,9 @@ int main( int argc, char *argv[] ) {
 			}
 
 
-			amaxloc.resize( model->GetKernelCount() );
+			amaxloc.resize( model->KernelCount() );
 
-			for (z=0;z<model->GetKernelCount();z++) {
+			for (z=0;z<model->KernelCount();z++) {
 				amaxloc[ z ] = 0;
 				for (z2=0;z2<m_IN.GetSystem()->GetAtomCount();z2++)
 					if (psnap_xf->m_faaLoc[ z ][ z2 ] > amaxloc[ z ])
@@ -783,7 +783,7 @@ _nopredict:
 
 				m_IN.pkiprintf( "  %5d  %-4s %7.3f %7.3f %8s", stepidx+1, "ML", t_load, t_pred, "" );
 
-				for (z2=0;z2<model->GetKernelCount();z2++)
+				for (z2=0;z2<model->KernelCount();z2++)
 					m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
 
 				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
@@ -843,7 +843,7 @@ _nopredict:
 
 				m_IN.pkiprintf( " %8.3f", t_train );
 
-				for (z=0;z<model->GetKernelCount();z++) {
+				for (z=0;z<model->KernelCount();z++) {
 					if (stepidx != 0)
 						m_IN.pkiprintf( "  %6.4f", amaxloc[ z ] );
 					else
@@ -867,7 +867,7 @@ _nopredict:
 
 				m_IN.pkiprintf( "    " );
 
-				for (z=0;z<model->GetKernelCount();z++) {
+				for (z=0;z<model->KernelCount();z++) {
 
 					std::vector<int> iaenvs;
 

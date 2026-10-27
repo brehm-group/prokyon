@@ -157,8 +157,8 @@ public:
 
 		if (m_iNRef == 0) {
 			// No training yet: Add all environments
-			iaenvs.resize( m_Model.GetSystem()->m_iAtomCount );
-			for (int z=0;z<m_Model.GetSystem()->m_iAtomCount;z++)
+			iaenvs.resize( m_Model.AtomCount() );
+			for (int z=0;z<m_Model.AtomCount();z++)
 				iaenvs[ z ] = z;
 			return;
 		}

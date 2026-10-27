@@ -181,6 +181,8 @@ std::vector<std::vector<int> > CXF_SparseGP::sort_clusters_by_uncertainty(
 		const CXF_Structure & structure, std::vector<CPKLAVectorD> & variances
 	) {
 
+	// No longer used in new Prokyon since Selector class. Keep anyway for backward compatibility.
+
 	// Compute cluster uncertainties.
 	variances = compute_cluster_uncertainties( structure );
 
@@ -202,6 +204,8 @@ std::vector<std::vector<int> > CXF_SparseGP::sort_clusters_by_uncertainty(
 
 
 std::vector<std::vector<int> > CXF_SparseGP::sort_clusters_by_uncertainty( const CXF_Structure & structure ) {
+
+	// No longer used in new Prokyon since Selector class. Keep anyway for backward compatibility.
 
 	// Compute cluster uncertainties.
 	std::vector<CPKLAVectorD> variances = compute_cluster_uncertainties( structure );
@@ -292,6 +296,8 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
  */
 void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, const std::vector<std::vector<int> > & atoms,
 	bool cur, bool no_kernel_update ) {
+
+	// This is the only add_*_environments function which is still in use in the new Prokyon code
 
 	PK_TIMER_START_2( XFLARE_add_specific_envs );
 
@@ -459,6 +465,8 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, const std::vector<int>& n_added,
 	const std::vector<double> & thresholds, bool cur ) {
 
+	// No longer used in new Prokyon since Selector class. Keep anyway for backward compatibility.
+
 	PK_TIMER_START_2( XFLARE_add_uncertain_envs );
 
 	if ((int)n_added.size() != m_n_kernels) {
@@ -611,6 +619,8 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, 
 void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure,
 	const std::vector<int> & n_added, bool cur ) {
 
+	// No longer used in new Prokyon since Selector class. Keep anyway for backward compatibility.
+
 	PK_TIMER_START_2( XFLARE_add_uncertain_envs );
 
 	if ((int)n_added.size() != m_n_kernels) {
@@ -747,6 +757,8 @@ void CXF_SparseGP::add_mix_environments(
 		const std::vector<std::vector<int> > & atoms,
 		bool cur
 	) {
+
+	// No longer used in new Prokyon since Selector class. Keep anyway for backward compatibility.
 
 	PK_TIMER_START_2( XFLARE_add_mix_envs );
 
@@ -967,6 +979,8 @@ void CXF_SparseGP::add_mix_environments(
 void CXF_SparseGP::add_random_environments( const CXF_Structure & structure,
 		const std::vector<int> & n_added, bool cur ) {
 
+	// No longer used in new Prokyon since Selector class. Keep anyway for backward compatibility.
+
 	PK_TIMER_START_2( XFLARE_add_random_envs );
 
 	if ((int)n_added.size() != m_n_kernels) {
@@ -1087,6 +1101,8 @@ void CXF_SparseGP::add_random_environments( const CXF_Structure & structure,
  * Kuu_jitter.
  */
 void CXF_SparseGP::add_all_environments( const CXF_Structure & structure, bool cur ) {
+
+	// No longer used in new Prokyon since Selector class. Keep anyway for backward compatibility.
 
 	PK_TIMER_START_2( XFLARE_add_all_envs );
 
@@ -1715,12 +1731,12 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 			dmax = d;
 	}
 
-	const double cond_M = (dmin > 0) ? (dmax/dmin)*(dmax/dmin) : -1.0;
+	const double cond_M = (dmin > 0.0) ? (dmax/dmin)*(dmax/dmin) : -1.0;
 
 	if (!silent)
 		m_IN.pkiprintf( "Cholesky: cond2( Sigma^-1 ) >= %.3E, relative error ~%.1E\n", cond_M, cond_M * DBL_EPSILON );
 
-	if (cond_M < 0) {
+	if (cond_M < 0.0) {
 
 		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky(): Warning: The condition number of Sigma^-1 could not be estimated, R_inv has a zero on its diagonal.\n" );
 
@@ -2008,15 +2024,15 @@ void CXF_SparseGP::compute_likelihood_stable() {
 	m_constant_term = -(1.0 / 2.0) * m_n_labels * log( 2.0 * Pi );
 
 	// Compute complexity penalty.
-	double noise_det = 0;
+	double noise_det = 0.0;
 	for (int i = 0; i < m_noise_vector.GetDim(); i++)
 		noise_det += log( m_noise_vector( i ) );
 
-	double Kuu_inv_det = 0;
+	double Kuu_inv_det = 0.0;
 	for (int i = 0; i < m_L_diag.GetDim(); i++)
 		Kuu_inv_det -= 2.0 * log( abs( m_L_diag( i ) ) );
 
-	double sigma_inv_det = 0;
+	double sigma_inv_det = 0.0;
 	for (int i = 0; i < m_R_inv_diag.GetDim(); i++)
 		sigma_inv_det += 2.0 * log( abs( m_R_inv_diag( i ) ) );
 
@@ -2052,7 +2068,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 	m_constant_term = -(1.0 / 2.0) * m_n_labels * log( 2.0 * Pi );
 
 	// Compute complexity penalty.
-	double noise_det = 0;
+	double noise_det = 0.0;
 	for (int i = 0; i < m_noise_vector.GetDim(); i++)
 		noise_det += log( m_noise_vector( i ) );
 
@@ -2062,8 +2078,8 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 		PKABORT;
 	}
 
-	double Kuu_inv_det = 0;
-	double sigma_inv_det = 0;
+	double Kuu_inv_det = 0.0;
+	double sigma_inv_det = 0.0;
 
 //PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < m_L_diag.GetDim(); i++) {

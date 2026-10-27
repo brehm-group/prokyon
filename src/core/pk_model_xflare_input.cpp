@@ -592,8 +592,8 @@ int CPKModel_XFlare::Parse_Input() {
 		m_iaCURBuffer.push_back( buffer_size );
 
 		if (mode1_thresh_env > mode1_thresh_ref)
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: thresh_env = %f > thresh_ref = %f for kernel " PK_PF_ST ". This is most likely not a good idea.\n\n",
-				mode1_thresh_env, mode1_thresh_ref, m_pImpl->m_oaKernels.size() );
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: thresh_env = %f > thresh_ref = %f for kernel %d. This is most likely not a good idea.\n\n",
+				mode1_thresh_env, mode1_thresh_ref, KernelCount() );
 
 
 		CPKDatabaseSection *sec_desc;
@@ -724,7 +724,7 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
-			m_IN.pkiprintf( "Cutoff matrix of kernel " PK_PF_ST " (cutoff mode \"%s\"):\n", m_pImpl->m_oaKernels.size(), ts.c_str() );
+			m_IN.pkiprintf( "Cutoff matrix of kernel %d (cutoff mode \"%s\"):\n", KernelCount(), ts.c_str() );
 			PrintCutoffMatrix( desc_cutoffs );
 
 			switch( desc_type ) {

@@ -233,9 +233,6 @@ public:
 	}
 
 
-	int GetKernelCount() const;
-
-
 	int GetNumEnvironments() const;
 
 
@@ -243,6 +240,12 @@ public:
 
 
 	int StartArchiveAndRestart();
+
+
+	int KernelCount() const;
+
+
+	int AtomCount() const;
 
 
 private:
@@ -302,15 +305,17 @@ private:
 	int UpdateModel();
 
 
-	int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::vector<int> & nenvs=std::vector<int>(),
-		const std::vector<double> & threshold=std::vector<double>(), const int high_err_nenvs=0, const double thresh_err=20.0 );
+	// No longer used since Selector class
+	//int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::vector<int> & nenvs=std::vector<int>(),
+	//	const std::vector<double> & threshold=std::vector<double>(), const int high_err_nenvs=0, const double thresh_err=20.0 );
 
 
 	int AddTrainingStructure_SpecificEnvs( CPKSnapshot_XFlare *pfs, const std::vector<std::vector<int> > & env_ids );
 
 
-	int AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const std::vector<int> & nenvs,
-		const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err );
+	// No longer used since Selector class
+	//int AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const std::vector<int> & nenvs,
+	//	const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err );
 
 
 	int AddSpecificEnvironments( /*Structure*/ void *str, const std::vector<std::vector<int> > & env_ids );

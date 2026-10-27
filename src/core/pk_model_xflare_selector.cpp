@@ -69,9 +69,9 @@ void CPKXFlareSelector_Mode2::ProcessReferenceFrame(
 		PKABORT;
 	}
 
-	if ((int)plocal->size() != m_Model.GetSystem()->m_iAtomCount) {
+	if ((int)plocal->size() != m_Model.AtomCount()) {
 		m_Model.m_IN.pkiprintf_err( "\nCPKXFlareSelector_Mode2::ProcessReferenceFrame(): Error: plocal->size() == " PK_PF_ST " != %d.\n\n",
-			plocal->size(), m_Model.GetSystem()->m_iAtomCount );
+			plocal->size(), m_Model.AtomCount() );
 		PKABORT;
 	}
 
@@ -80,9 +80,9 @@ void CPKXFlareSelector_Mode2::ProcessReferenceFrame(
 		PKABORT;
 	}
 
-	if ((int)pfrcerr->size() != m_Model.GetSystem()->m_iAtomCount) {
+	if ((int)pfrcerr->size() != m_Model.AtomCount()) {
 		m_Model.m_IN.pkiprintf_err( "\nCPKXFlareSelector_Mode2::ProcessReferenceFrame(): Error: pfrcerr->size() == " PK_PF_ST " != %d.\n\n",
-			pfrcerr->size(), m_Model.GetSystem()->m_iAtomCount );
+			pfrcerr->size(), m_Model.AtomCount() );
 		PKABORT;
 	}
 
@@ -113,7 +113,7 @@ bool CPKXFlareSelector_Mode2::DecideReferenceCalculation(
 
 	double msl = 0.0;
 
-	for (z=0;z<m_Model.GetSystem()->m_iAtomCount;z++) {
+	for (z=0;z<m_Model.AtomCount();z++) {
 		double sum_err_sq = 0.0;
 		double sum_local = 0.0;
 		for (z2=0;z2<m_oaFrameBuffer.GetEntries();z2++) {
@@ -127,7 +127,7 @@ bool CPKXFlareSelector_Mode2::DecideReferenceCalculation(
 		msl += c_a * (*plocal)[ z ];
 	}
 
-	const double rmsl = sqrt( msl / m_Model.GetSystem()->m_iAtomCount );
+	const double rmsl = sqrt( msl / m_Model.AtomCount() );
 
 	m_fAccRMSL += pow( rmsl / m_fThreshold_RefCalc, m_iExponent );
 
@@ -160,8 +160,8 @@ void CPKXFlareSelector_Mode2::SelectEnvironmentsToAdd(
 
 	if (m_oaFrameBuffer.GetEntries() == 0) {
 		// No training yet --> Add all environments
-		iaenvs.resize( m_Model.GetSystem()->m_iAtomCount );
-		for (z=0;z<m_Model.GetSystem()->m_iAtomCount;z++)
+		iaenvs.resize( m_Model.AtomCount() );
+		for (z=0;z<m_Model.AtomCount();z++)
 			iaenvs[ z ] = z;
 		return;
 	}
@@ -171,7 +171,7 @@ void CPKXFlareSelector_Mode2::SelectEnvironmentsToAdd(
 		PKABORT;
 	}
 
-	for (z=0;z<m_Model.GetSystem()->m_iAtomCount;z++) {
+	for (z=0;z<m_Model.AtomCount();z++) {
 		double sum_err_sq = 0.0;
 		double sum_local = 0.0;
 		for (z2=0;z2<m_oaFrameBuffer.GetEntries();z2++) {

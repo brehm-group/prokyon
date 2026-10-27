@@ -250,7 +250,7 @@ int CPKModel_XFlare::ReleaseModel() {
 	}
 
 
-	for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++)
+	for (z=0;z<KernelCount();z++)
 		delete m_pImpl->m_oaKernels[ z ];
 	m_pImpl->m_oaKernels.clear();
 
@@ -417,6 +417,22 @@ int CPKModel_XFlare::QueryModelStatus_String( const char *s, int idx, std::strin
 
 
 
+int CPKModel_XFlare::KernelCount() const {
+
+	return (int)m_pImpl->m_oaKernels.size();
+}
+
+
+
+
+int CPKModel_XFlare::AtomCount() const {
+
+	return GetSystem()->m_iAtomCount;
+}
+
+
+
+
 int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 	m_pCurrentSnapshot = s;
@@ -514,9 +530,9 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
 		int z2;
 
-		std::vector<double> amaxloc( m_pImpl->m_oaKernels.size() );
+		std::vector<double> amaxloc( KernelCount() );
 
-		for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++) {
+		for (z=0;z<KernelCount();z++) {
 			amaxloc[ z ] = 0;
 			for (z2=0;z2<GetSystem()->GetAtomCount();z2++)
 				if (pfs->m_faaLoc[ z ][ z2 ] > amaxloc[ z ])
@@ -524,7 +540,7 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 		}
 
 		// When one kernel is over its threshold, we can't predict
-		for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++) {
+		for (z=0;z<KernelCount();z++) {
 			//m_IN.pkiprintf( "@%d: %f <--> %f\n", z+1, amaxloc[ z ], m_faThresh_Predict[ z ] );
 			if (amaxloc[ z ] > m_faThresh_Predict[ z ])
 				canpredict = false;
@@ -536,7 +552,7 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
 	// New decision based on Selectors
 
-	for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++) {
+	for (z=0;z<KernelCount();z++) {
 		if (m_oaSelectors[ z ]->DecideReferenceCalculation( &pfs->m_faaLoc[ z ], &pfs->m_faSOR, &pfs->m_faDTC )) {
 			canpredict = false;
 			break;
@@ -569,7 +585,7 @@ int CPKModel_XFlare::Predict() {
 
 	const bool mean = true;
 	const bool local = true;
-	const bool sor = true;
+	const bool sor = false; // MB: I switched that off for now, as it is not used
 	const bool dtc = false;
 
 	int z, z2;
@@ -612,9 +628,9 @@ int CPKModel_XFlare::Predict() {
 			// ...
 		}
 
-		pfs->m_vaPredictedForces.resize( GetSystem()->m_iAtomCount );
+		pfs->m_vaPredictedForces.resize( AtomCount() );
 
-		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
+		for (z=0;z<AtomCount();z++) {
 			pfs->m_vaPredictedForces[ z ][ 0 ] = str->m_mean_efs( z*3+1 ) / m_fUnitFactor;
 			pfs->m_vaPredictedForces[ z ][ 1 ] = str->m_mean_efs( z*3+2 ) / m_fUnitFactor;
 			pfs->m_vaPredictedForces[ z ][ 2 ] = str->m_mean_efs( z*3+3 ) / m_fUnitFactor;
@@ -624,14 +640,14 @@ int CPKModel_XFlare::Predict() {
 
 	if (local) {
 
-		const int n_kernel = (int)m_pImpl->m_oaKernels.size();
+		const int n_kernel = KernelCount();
 
-		pfs->m_faLoc.resize( GetSystem()->m_iAtomCount );
+		pfs->m_faLoc.resize( AtomCount() );
 		pfs->m_faaLoc.resize( n_kernel );
 		for (z=0;z<n_kernel;z++)
-			pfs->m_faaLoc[ z ].resize( GetSystem()->m_iAtomCount );
+			pfs->m_faaLoc[ z ].resize( AtomCount() );
 
-		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
+		for (z=0;z<AtomCount();z++) {
 			pfs->m_faLoc[ z ] = 0;
 			for (z2=0;z2<n_kernel;z2++)
 				pfs->m_faaLoc[ z2 ][ z ] = 0;
@@ -667,22 +683,22 @@ int CPKModel_XFlare::Predict() {
 
 	if (sor) { // SOR = "Subset of Regressors"
 
-		pfs->m_faSOR.resize( GetSystem()->m_iAtomCount );
+		pfs->m_faSOR.resize( AtomCount() );
 
 		// Std as per-component RMS, the convention of CalcAtomForceDeviation()
-		for (z=0;z<GetSystem()->m_iAtomCount;z++)
+		for (z=0;z<AtomCount();z++)
 			pfs->m_faSOR[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
 	}
 
 
 	if (dtc) { // DTC = "Deterministic Training Conditional"
 
-		pfs->m_faDTC.resize( GetSystem()->m_iAtomCount );
+		pfs->m_faDTC.resize( AtomCount() );
 
 		m_pImpl->m_pSGPModel->predict_DTC( *str );
 
 		// Std as per-component RMS
-		for (z=0;z<GetSystem()->m_iAtomCount;z++)
+		for (z=0;z<AtomCount();z++)
 			pfs->m_faDTC[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
 	}
 
@@ -720,9 +736,9 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 		// In the first frame, there is no prediction yet, and therefore also no real force error...
 
-		pfs->m_faRealForceError.resize( GetSystem()->m_iAtomCount );
+		pfs->m_faRealForceError.resize( AtomCount() );
 
-		for (z=0;z<GetSystem()->m_iAtomCount;z++)
+		for (z=0;z<AtomCount();z++)
 			pfs->m_faRealForceError[ z ] = (pfs->m_vaPredictedForces[ z ] - pfs->m_vaReferenceForces[ z ]).GetLength();
 	}
 
@@ -746,11 +762,11 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 
 
-	// This is the new code to pick environments, based on Selectors
+	// This is the new code to pick environments, based on Selector classes
 
-	std::vector<std::vector<int> > iaa_env_ids( m_pImpl->m_oaKernels.size() );
+	std::vector<std::vector<int> > iaa_env_ids( KernelCount() );
 
-	for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++) {
+	for (z=0;z<KernelCount();z++) {
 
 		if (m_oaTrainingStructures.size() != 0) {
 
@@ -763,6 +779,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 			// In the first frame, there is no prediction yet...
 
+			// Not needed without prediction
 			//m_oaSelectors[ z ]->ProcessReferenceFrame( NULL, NULL, NULL, NULL );
 
 			m_oaSelectors[ z ]->SelectEnvironmentsToAdd( iaa_env_ids[ z ], NULL, NULL, NULL, NULL );
@@ -795,7 +812,11 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 		m_IN.pkiprintf( "\nOptimizing hyperparameters after reference step %d...\n", m_iRefSteps );
 
-		ret = Optimize_Hyperparameters_LBFGS( 25 /*max_steps*/, 2.0e-3 /*thresh, per label*/, 1.0 /*trust_radius, log space*/ );
+		ret = Optimize_Hyperparameters_LBFGS(
+				25,     // max_steps
+				2.0e-3, // thresh, per label
+				1.0     // trust_radius, log space
+			);
 
 		if (ret != PK_SUCCESS) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Could not optimize hyperparameters (%s).\n\n",
@@ -808,6 +829,11 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 }
 
 
+
+
+// No longer used since Selector class
+
+#if 0
 
 
 int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::vector<int> & nenvs, const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err ) {
@@ -903,6 +929,9 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 
 	return PK_SUCCESS;
 }
+
+
+#endif
 
 
 
@@ -1004,6 +1033,11 @@ int CPKModel_XFlare::AddTrainingStructure_SpecificEnvs( CPKSnapshot_XFlare *pfs,
 
 
 
+// No longer used since Selector class
+
+#if 0
+
+
 int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const std::vector<int> & nenvs, const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err ) {
 
 	PK_TIMER_START_1( XFLARE_ML_AddEnvironments );
@@ -1077,6 +1111,9 @@ int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ voi
 
 	return PK_SUCCESS;
 }
+
+
+#endif
 
 
 
@@ -2562,14 +2599,6 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
 
 	return PK_SUCCESS;
-}
-
-
-
-
-int CPKModel_XFlare::GetKernelCount() const {
-
-	return (int)m_pImpl->m_oaKernels.size();
 }
 
 
