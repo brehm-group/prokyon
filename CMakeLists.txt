@@ -82,32 +82,26 @@ check_cxx_compiler_flag(-march=native PROKYON_HAS_MARCH_NATIVE)
 # ---------------------------------------------------------------------------
 # Sources
 # ---------------------------------------------------------------------------
-set(prokyon_core_sources
-	src/tools/pktool.cpp
-	src/core/pk_engine.cpp
-	src/core/pk_linalg_eigen.cpp
-	src/core/pk_math.cpp
-	src/core/pk_memlog.cpp
-	src/core/pk_misc.cpp
-	src/core/pk_model.cpp
-	src/core/pk_model_flare.cpp
-	src/core/pk_random.cpp
-	src/core/pk_timing.cpp
-	src/core/pk_tools.cpp)
-
-file(GLOB_RECURSE prokyon_glob_sources CONFIGURE_DEPENDS
+# Same set as make/Makefile. pk_config.h selects the tool (PK_BUILD_PKTOOL or
+# PK_BUILD_OLD_PKTOOL), the other one compiles to nothing.
+file(GLOB_RECURSE prokyon_sources CONFIGURE_DEPENDS
+	${CMAKE_SOURCE_DIR}/src/core/*.cpp
+	${CMAKE_SOURCE_DIR}/src/interface/*.cpp
+	${CMAKE_SOURCE_DIR}/src/tools/*.cpp
 	${CMAKE_SOURCE_DIR}/src/xflare/*.cpp
 	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c/*.cpp
-	${CMAKE_SOURCE_DIR}/contrib/cg/*.c
-	${CMAKE_SOURCE_DIR}/src/tools/*.cpp)
-list(FILTER prokyon_glob_sources EXCLUDE REGEX ".*notused.*")
+	${CMAKE_SOURCE_DIR}/contrib/cg/*.c)
+list(FILTER prokyon_sources EXCLUDE REGEX ".*notused.*")
 
-set(prokyon_sources ${prokyon_core_sources} ${prokyon_glob_sources})
+# The two files that can hold main().
+set(prokyon_main_sources
+	${CMAKE_SOURCE_DIR}/src/tools/pktool.cpp
+	${CMAKE_SOURCE_DIR}/src/tools/old_pktool.cpp)
 
-# Everything except the pktool main(). prokyon.omp and pktests build these with
+# Everything except the main() files. prokyon.omp and pktests build these with
 # identical flags, so they are compiled once into an object library and shared.
 set(prokyon_shared_sources ${prokyon_sources})
-list(FILTER prokyon_shared_sources EXCLUDE REGEX "(^|/)pktool\\.cpp$")
+list(REMOVE_ITEM prokyon_shared_sources ${prokyon_main_sources})
 
 # Suppresses -Warray-bounds for the f2c 1-based indexing idiom (--iwa, then iwa[1..n]).
 set_source_files_properties(
@@ -150,7 +144,7 @@ if(BUILD_TESTS)
 	endif()
 endif()
 
-add_executable(prokyon.omp src/tools/pktool.cpp)
+add_executable(prokyon.omp ${prokyon_main_sources})
 target_link_libraries(prokyon.omp PRIVATE prokyon_core)
 
 # These are the targets that actually get installed, so they are the ones that
