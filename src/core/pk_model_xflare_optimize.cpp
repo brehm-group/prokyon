@@ -117,6 +117,7 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 	int z, z2, i, steps, ret;
 	std::vector<int> flags, hypidx;
 	std::vector<std::string> salabels;
+	std::vector<std::string> saunitstrings;
 	std::vector<double> hypunit; // Divisor that converts each hyperparameter to input units
 	std::vector<int> no_energy_unit; // 1 for kernel hyperparameters other than sigma
 	bool aborted;
@@ -155,16 +156,21 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 		const int n_kernel_hyps = (int)kern->m_kernel_hyperparameters.size();
 
 		for (z2=0;z2<n_kernel_hyps;z2++) {
+			const char *p_unit_string;
 			salabels.push_back( "" );
 			if (gp->m_n_kernels > 1) {
 				sprintf( buf, "K%d_", z+1 );
 				salabels.back() += (const char*)buf;
 			}
-			if (z2 == 0)
+			if (z2 == 0) {
 				strcpy( buf, "Sigma" );
-			else
+				p_unit_string = "kJ mol^-1";
+			} else {
 				sprintf( buf, "P%d", z2+1 );
+				p_unit_string = "";
+			}
 			salabels.back() += (const char*)buf;
+			saunitstrings.push_back( p_unit_string );
 
 			// Sigma carries the energy unit, the other kernel hyperparameters do not
 			hypunit.push_back( (z2 == 0) ? m_fUnitFactor : 1.0 );
@@ -191,8 +197,13 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 	}
 
 	salabels.push_back( "N(E)" );
+	saunitstrings.push_back( "kJ mol^-1" );
+
 	salabels.push_back( "N(F)" );
+	saunitstrings.push_back( "kJ mol^-1 Angstrom^-1" );
+
 	salabels.push_back( "N(S)" );
+	saunitstrings.push_back( "kJ mol^-1 Angstrom^-3" );
 
 	// The GP holds the energy noise of the whole frame, it is printed per atom
 	hypunit.push_back( m_fUnitFactor * GetAtomCount() );
@@ -226,7 +237,7 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 
 	hypidx.resize( n );
 
-	m_IN.pkiprintf( "This is a %d-dimensional optimization problem.\n", (int)n );
+	m_IN.pkiprintf( "This is a %d-dimensional optimization problem.\n\n", (int)n );
 	//m_IN.pkiprintf( "Values in input units: Sigma in kJ/mol, N(E) in kJ/mol per atom, N(F) in kJ/mol/A, N(S) in kJ/mol/A^3.\n\n" );
 
 	m_IN.pkiprintf( "Current values:\n" );
@@ -234,7 +245,8 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 	for (z=0;z<(int)local_hyps.size();z++) {
 		if (flags[z] != 0) {
 			hypidx[ i ] = z;
-			m_IN.pkiprintf( "%3d: %10s  %12.6f\n", i+1, salabels[ z ].c_str(), local_hyps[ z ] / hypunit[ z ] );
+			m_IN.pkiprintf( "%3d: %10s  %12s %s\n", i+1, salabels[ z ].c_str(),
+				FormatReal_Crop_TrailingSpace( local_hyps[ z ] / hypunit[ z ], 12, 6 ).c_str(), saunitstrings[ z ].c_str() );
 			i++;
 		}
 	}
@@ -527,8 +539,8 @@ _done:
 
 	m_IN.pkiprintf( "Final values:\n" );
 	for (z=0;z<n;z++)
-		m_IN.pkiprintf( "%3d: %10s  %12.6f\n", z+1, salabels[ hypidx[ z ] ].c_str(),
-			gp->m_hyperparameters[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ] );
+		m_IN.pkiprintf( "%3d: %10s  %12.6f %s\n", z+1, salabels[ hypidx[ z ] ].c_str(),
+			gp->m_hyperparameters[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ], saunitstrings[ z ].c_str() );
 
 	// Free the KnK cache, it is only valid for the current training set
 	gp->m_Kuf_e_noise_Kfu.clear();

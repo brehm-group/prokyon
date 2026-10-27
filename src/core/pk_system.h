@@ -117,7 +117,7 @@ public:
 	double m_fReferenceEnergy;            // In KJ mol^-1
 	double m_fPredictedEnergy;            // In KJ mol^-1
 
-	//double m_fReferenceEnergy_Original;
+	std::vector<double> m_faRealForceError;
 
 	CPKMatrix3 m_mReferenceStressTensor;
 	CPKMatrix3 m_mPredictedStressTensor;

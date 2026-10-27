@@ -49,6 +49,8 @@ const char *GetSourceVersion_pk_model_xflare() {
 
 #include "pk_model_xflare.h"
 
+#include "pk_model_xflare_selector.h"
+
 
 #include "pk_tools.h"
 #include "pk_database.h"
@@ -490,6 +492,9 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	bool canpredict = true;
 
 
+	// Old decision
+
+/*
 	#if 0 // Either do it globally for all kernels
 
 		double maxloc = 0.0;
@@ -523,11 +528,25 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 		}
 
 	#endif
+*/
 
 
-	// First 2 steps are always reference steps...
-	if (m_oaTrainingStructures.size() < 2)
-		canpredict = false;
+	// New decision based on Selectors
+
+	for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++) {
+		if (m_oaSelectors[ z ]->DecideReferenceCalculation( &pfs->m_faaLoc[ z ], &pfs->m_faSOR, &pfs->m_faDTC )) {
+			canpredict = false;
+			break;
+		}
+	}
+
+
+	// This moved into the selector
+
+	//// First 2 steps are always reference steps...
+	//if (m_oaTrainingStructures.size() < 2)
+	//	canpredict = false;
+
 
 	// Return result
 	if (canpredict)
@@ -677,7 +696,7 @@ int CPKModel_XFlare::Predict() {
 
 int CPKModel_XFlare::TrainOnSnapshot() {
 
-	int ret;
+	int ret, z;
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
@@ -691,6 +710,24 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		return PK_ERR_INVALID_CALL;
 	}
 
+
+	// Compute real force error
+
+	if (m_oaTrainingStructures.size() != 0) {
+
+		// In the first frame, there is no prediction yet, and therefore also no real force error...
+
+		pfs->m_faRealForceError.resize( GetSystem()->m_iAtomCount );
+
+		for (z=0;z<GetSystem()->m_iAtomCount;z++)
+			pfs->m_faRealForceError[ z ] = (pfs->m_vaPredictedForces[ z ] - pfs->m_vaReferenceForces[ z ]).GetLength();
+	}
+
+
+
+	// This is the old code to pick environments
+
+/*
 	// The first structure contributes all its environments
 	if (m_oaTrainingStructures.size() != 0)
 		ret = AddTrainingStructure( pfs, m_iaMaxNEnvs, m_faThresh_Env, m_iHighErrorEnvs, m_fThresh_Error );
@@ -702,6 +739,44 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
+*/
+
+
+
+	// This is the new code to pick environments, based on Selectors
+
+	std::vector<std::vector<int> > iaa_env_ids( m_pImpl->m_oaKernels.size() );
+
+	for (z=0;z<(int)m_pImpl->m_oaKernels.size();z++) {
+
+		if (m_oaTrainingStructures.size() != 0) {
+
+			m_oaSelectors[ z ]->ProcessReferenceFrame( &pfs->m_faRealForceError, &pfs->m_faaLoc[ z ], &pfs->m_faSOR, &pfs->m_faDTC );
+
+			m_oaSelectors[ z ]->SelectEnvironmentsToAdd( iaa_env_ids[ z ], &pfs->m_faRealForceError,
+				&pfs->m_faaLoc[ z ], &pfs->m_faSOR, &pfs->m_faDTC );
+
+		} else {
+
+			// In the first frame, there is no prediction yet...
+
+			//m_oaSelectors[ z ]->ProcessReferenceFrame( NULL, NULL, NULL, NULL );
+
+			m_oaSelectors[ z ]->SelectEnvironmentsToAdd( iaa_env_ids[ z ], NULL, NULL, NULL, NULL );
+		}
+	}
+
+	ret = AddTrainingStructure_SpecificEnvs( pfs, iaa_env_ids );
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Could not add training structure (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	// End of new code
+
+
 
 	ret = UpdateModel();
 
@@ -829,7 +904,104 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 
 
 
-int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void *str, const std::vector<int> & nenvs, const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err ) {
+int CPKModel_XFlare::AddTrainingStructure_SpecificEnvs( CPKSnapshot_XFlare *pfs, const std::vector<std::vector<int> > & env_ids ) {
+
+	int ret, z;
+
+	PK_TIMER_START_1( XFLARE_ML_AddTrainingStructure );
+
+	CXF_Structure *str = (CXF_Structure*)pfs->m_pStructure;
+
+	str->m_forces.Resize( 3*GetSystem()->GetAtomCount() );
+
+	for (z=0;z<3*GetSystem()->GetAtomCount();z++)
+		str->m_forces( z ) = pfs->m_vaReferenceForces[ z/3 ][ z%3 ] * m_fUnitFactor;
+
+	if (m_bPredictEnergy && pfs->m_bRefEnergySet) {
+		str->m_energy.Resize( 1 );
+		if (m_bReferenceEnergyOffsetSet)
+			str->m_energy( 0 ) = (pfs->m_fReferenceEnergy - m_fReferenceEnergyOffset) * m_fUnitFactor;
+		else
+			str->m_energy( 0 ) = pfs->m_fReferenceEnergy * m_fUnitFactor;
+	} else
+		str->m_energy.Clear();
+
+	if (m_bPredictStress && pfs->m_bRefStressTensorSet) {
+		// ...
+	}
+
+	m_oaTrainingStructures.push_back( pfs );
+	pfs->m_bSnapshotKeptForTraining = true;
+
+	// Store every reference frame as added, before any later CUR can drop it from the active model/restart
+	ret = WriteStructureToArchive( pfs );
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure_SpecificEnvs(): Error: Could not write structure to archive (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
+		return ret;
+	}
+
+	m_pImpl->m_pSGPModel->add_training_structure( *str );
+
+
+	ret = AddSpecificEnvironments( str, env_ids );
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure_SpecificEnvs(): Error: Could not add environments (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
+		return ret;
+	}
+
+
+	pfs->m_iaEnvsAdded.assign( m_pImpl->m_pSGPModel->m_iaEnvsAdded.begin(), m_pImpl->m_pSGPModel->m_iaEnvsAdded.end() );
+
+	// Mark all atoms which are part of some cluster
+
+	if (str->m_iaaaClusters.size() > 0) {
+		for (z=0; z<(int)str->m_iaaaClusters[ 0 ].size(); z++) {
+			if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2) 
+				continue;
+			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) // cluster atoms
+				if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
+					pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
+		}
+	}
+
+	#ifdef PK_STORE_CLUSTERS
+		// Export clusters to Pseudo-XYZ file
+		if ((str->m_iaaaClusters.size() > 0) && (m_pImpl->m_pSGPModel->m_new_restart == false)) {
+			ret = ExportClusters( pfs, "clusters.xyz" );
+			if (ret != PK_SUCCESS) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not export clusters (%s).\n\n",
+					PK_GetErrorIDString( ret ) );
+				PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
+				return ret;
+			}
+		}
+	#endif
+
+
+	ret = UpdateRestartFile( pfs, str );
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not update restart file (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
+		return ret;
+	}
+
+	PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const std::vector<int> & nenvs, const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err ) {
 
 	PK_TIMER_START_1( XFLARE_ML_AddEnvironments );
 
@@ -897,6 +1069,27 @@ int CPKModel_XFlare::AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/void
 		else // Add all envs (thresh_env = 0 and max_nenvs = 0 in all kernels, and high_err_nenvs = 0)
 			m_pImpl->m_pSGPModel->add_all_environments( *(CXF_Structure*)str, m_bCUR );
 	}
+
+	PK_TIMER_STOP_1( XFLARE_ML_AddEnvironments );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddSpecificEnvironments( /*Structure*/ void *str, const std::vector<std::vector<int> > & env_ids ) {
+
+	PK_TIMER_START_1( XFLARE_ML_AddEnvironments );
+
+	if ((int)env_ids.size() != m_pImpl->m_pSGPModel->m_n_kernels) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddSpecificEnvironments(): Error: Expected one \"max_nenvs\" value per kernel, but got " PK_PF_ST " values for %d kernels.\n\n",
+			env_ids.size(), m_pImpl->m_pSGPModel->m_n_kernels );
+		PK_TIMER_STOP_1( XFLARE_ML_AddEnvironments );
+		return PK_ERR_INTERNAL;
+	}
+
+	m_pImpl->m_pSGPModel->add_specific_environments( *(CXF_Structure*)str, env_ids, m_bCUR );
 
 	PK_TIMER_STOP_1( XFLARE_ML_AddEnvironments );
 

@@ -126,6 +126,30 @@ std::string FormatReal_Crop( double val, int prec ) {
 
 
 
+std::string FormatReal_Crop( double val, int width, int prec ) {
+	char buf[ 64 ], *p;
+	sprintf( buf, "%*.*f", width, prec, val );
+	p = &buf[ strlen( buf ) -1 ];
+	while ((*p == '0') && (*(p-1) != '.') && (p-1 >= buf))
+		*(p--) = 0;
+	return buf;
+}
+
+
+
+
+std::string FormatReal_Crop_TrailingSpace( double val, int width, int prec ) {
+	char buf[ 64 ], *p;
+	sprintf( buf, "%*.*f", width, prec, val );
+	p = &buf[ strlen( buf ) -1 ];
+	while ((*p == '0') && (*(p-1) != '.') && (p-1 >= buf))
+		*(p--) = ' ';
+	return buf;
+}
+
+
+
+
 bool FileExists( const char *s ) {
 
 	FILE *a;

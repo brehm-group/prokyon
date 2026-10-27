@@ -50,6 +50,8 @@ const char *GetSourceVersion_pk_model_xflare_input() {
 
 #include "pk_model_xflare.h"
 
+#include "pk_model_xflare_selector.h"
+
 #include "pk_tools.h"
 #include "pk_database.h"
 
@@ -70,11 +72,6 @@ const char *GetSourceVersion_pk_model_xflare_input() {
 
 #define PK_MODEL_XFLARE_IMPLEMENTATION // Second time to include the PIMPL class declaration
 #include "pk_model_xflare.h"
-
-
-
-
-
 
 
 
@@ -460,7 +457,7 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
-			// sigma is given in kJ/mol
+			// sigma is given in kJ mol^-1
 			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma * m_fUnitFactor, power ) );
 
 		} else {
@@ -671,7 +668,16 @@ int CPKModel_XFlare::Parse_Input() {
 			}
 		}
 
-	}
+		
+		// Here, the kind of selector is chosen for each kernel
+
+		CPKXFlareSelector *psel;
+
+		psel = new CPKXFlareSelector_Mode1( *this, m_faThresh_Predict.back(), m_faThresh_Env.back() );
+
+		m_oaSelectors.push_back( psel );
+
+	} // END loop over all kernels
 
 
 

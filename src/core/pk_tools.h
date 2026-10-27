@@ -281,6 +281,10 @@ extern bool g_bBetaMode;
 
 std::string FormatReal_Crop( double val, int prec );
 
+std::string FormatReal_Crop( double val, int width, int prec );
+
+std::string FormatReal_Crop_TrailingSpace( double val, int width, int prec );
+
 bool FileExists( const char *s );
 
 void FreeFileName( const char *s );

@@ -102,6 +102,10 @@ class CPKModel_XFlare_Implementation;
 
 
 
+class CPKXFlareSelector;
+
+
+
 
 
 class CPKSnapshot_XFlare : public CPKSnapshot {
@@ -296,8 +300,14 @@ private:
 		const std::vector<double> & threshold=std::vector<double>(), const int high_err_nenvs=0, const double thresh_err=20.0 );
 
 
+	int AddTrainingStructure_SpecificEnvs( CPKSnapshot_XFlare *pfs, const std::vector<std::vector<int> > & env_ids );
+
+
 	int AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const std::vector<int> & nenvs,
 		const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err );
+
+
+	int AddSpecificEnvironments( /*Structure*/ void *str, const std::vector<std::vector<int> > & env_ids );
 
 
 	int UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str );
@@ -377,6 +387,8 @@ private:
 	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;
 	bool m_bArchiveStarted;
 	bool m_bRestartStarted;
+
+	std::vector<CPKXFlareSelector*> m_oaSelectors; // One per kernel
 
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;
