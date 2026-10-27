@@ -211,7 +211,7 @@ bool ReadTrajectory(
 	}
 
 
-	inst.pkiprintf( "Reading..." );
+	inst.pkiprintf( "Reading" );
 
 	while (true) {
 
@@ -299,6 +299,8 @@ bool ReadTrajectory(
 		g_oaSnapshots.push_back( psnap );
 
 		inst.pkiprintf( "." );
+		if ((g_oaSnapshots.size() % 90) == 0)
+			inst.pkiprintf( "\n       " );
 
 		if ((nsteps > 0) && ((int)g_oaSnapshots.size() >= nsteps))
 			break;
@@ -330,9 +332,9 @@ bool ReadTrajectory(
 
 _end:
 	if (feof( fpos ))
-		inst.pkiprintf( "\n    End of position trajectory reached.\n" );
+		inst.pkiprintf( "\nEnd of position trajectory reached.\n" );
 	else
-		inst.pkiprintf( "\n    Requested frame number reached.\n" );
+		inst.pkiprintf( "\nRequested frame number reached.\n" );
 
 	inst.pkiprintf( "Done. Read " PK_PF_ST " frames.\n\n", g_oaSnapshots.size() );
 
@@ -340,6 +342,45 @@ _end:
 	fclose (fpos );
 
 	return true;
+}
+
+
+
+
+void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
+
+	int z;
+
+	inst.pkiprintf( "   Step  Mode  t_Load  t_Pred  t_Train" );
+	if (model->GetKernelCount() > 1) {
+		for (z=0;z<model->GetKernelCount();z++)
+			inst.pkiprintf( "  Local%d", z+1 );
+	} else
+		inst.pkiprintf( "   Local" );
+
+	inst.pkiprintf( "        MAE       RMSE        MAX    Delta_E" );
+	inst.pkiprintf( "   RMS(SOR)   MAX(SOR)" ); // SOR columns
+	#ifdef PK_MEMLOG
+		inst.pkiprintf( "        Memory" );
+	#endif
+	if (model->GetKernelCount() > 1)
+		inst.pkiprintf( "    Environments per kernel\n" );
+	else
+		inst.pkiprintf( "    Environments\n" );
+}
+
+
+
+
+void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
+
+	int z;
+
+	inst.pkiprintf( " ---------------------------------------------------------------------------------------------------------------------------" );
+	inst.pkiprintf( "----------------------" ); // SOR columns
+	for (z=1;z<model->GetKernelCount();z++)
+		inst.pkiprintf( "--------" );
+	inst.pkiprintf( "\n" );
 }
 
 
@@ -609,27 +650,8 @@ int main( int argc, char *argv[] ) {
 		cali.Initialize( m_IN.GetSystem()->m_iNSpecies, PK_CALIBRATE_MODEL_LINREG );
 
 
-
-		m_IN.pkiprintf( "   Step  Mode  t_Load  t_Pred  t_Train" );
-		if (model->GetKernelCount() > 1) {
-			for (z=0;z<model->GetKernelCount();z++)
-				m_IN.pkiprintf( "  Local%d", z+1 );
-		} else
-			m_IN.pkiprintf( "   Local" );
-
-		m_IN.pkiprintf( "        MAE       RMSE        Max    Delta_E" );
-		#ifdef PK_MEMLOG
-			m_IN.pkiprintf( "        Memory" );
-		#endif
-		if (model->GetKernelCount() > 1)
-			m_IN.pkiprintf( "    Environments per kernel\n" );
-		else
-			m_IN.pkiprintf( "    Environments\n" );
-
-		m_IN.pkiprintf( " ---------------------------------------------------------------------------------------------------------------------------" );
-		for (z=1;z<model->GetKernelCount();z++)
-			m_IN.pkiprintf( "--------" );
-		m_IN.pkiprintf( "\n" );
+		PrintStepTableHeader( m_IN, model );
+		PrintStepTableLine( m_IN, model );
 
 
 		for (stepidx=0;stepidx<(int)g_oaSnapshots.size();stepidx++) {
@@ -672,6 +694,7 @@ int main( int argc, char *argv[] ) {
 
 			std::vector<double> amaxloc;
 			double mae=0.0, rmse=0.0, maxe=0.0, delta_e=0.0;
+			double sor_rms=0.0, sor_max=0.0;
 			int ipredict=0;
 
 
@@ -717,6 +740,16 @@ int main( int argc, char *argv[] ) {
 
 			delta_e = (psnap->m_fPredictedEnergy - psnap->m_fReferenceEnergy) / m_IN.GetSystem()->GetAtomCount();
 
+
+			// SOR is a per-component std, so its RMS over atoms predicts the force RMSE
+			for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
+				sor_rms += SQR( psnap_xf->m_faSOR[ z ] );
+				if (psnap_xf->m_faSOR[ z ] > sor_max)
+					sor_max = psnap_xf->m_faSOR[ z ];
+			}
+			sor_rms = sqrt( sor_rms / m_IN.GetSystem()->GetAtomCount() );
+
+
 			t_pred = PKGetTime() - t_pred;
 
 
@@ -750,7 +783,8 @@ _nopredict:
 				for (z2=0;z2<model->GetKernelCount();z2++)
 					m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
 
-				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.2f", mae, rmse, maxe, delta_e );
+				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
+				m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max ); // SOR columns
 
 				#ifdef PK_MEMLOG
 					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
@@ -776,6 +810,11 @@ _nopredict:
 					}
 				}
 
+				int nopt_before = 0, nopt_after = 0;
+
+				if (model->QueryModelStatus_Int( "HypOptCount", 0, &nopt_before ) != PK_SUCCESS)
+					PKABORT;
+
 				if ((ret = m_IN.TrainOnSnapshot()) != PK_SUCCESS) {
 					m_IN.pkiprintf( "\nError in TrainOnSnapshot().\n\n" );
 					PKABORT;
@@ -783,7 +822,16 @@ _nopredict:
 
 				t_train = PKGetTime() - t_train;
 
-				m_IN.pkiprintf( "  %5d  %-4s", stepidx+1, " DFT" );
+				if (model->QueryModelStatus_Int( "HypOptCount", 0, &nopt_after ) != PK_SUCCESS)
+					PKABORT;
+
+				// The optimization printed its own table, so show the column titles again
+				if (nopt_after != nopt_before) {
+					PrintStepTableHeader( m_IN, model );
+					PrintStepTableLine( m_IN, model );
+				}
+
+				m_IN.pkiprintf( "  %5d  %-4s", stepidx+1, "DFT" );
 
 				if (stepidx != 0)
 					m_IN.pkiprintf( " %7.3f %7.3f", t_load, t_pred );
@@ -800,9 +848,15 @@ _nopredict:
 				}
 
 				if (stepidx != 0)
-					m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.2f", mae, rmse, maxe, delta_e );
+					m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 				else
 					m_IN.pkiprintf( "  %9s  %9s  %9s  %9s", "", "", "", "" );
+
+				// SOR columns
+				if (stepidx != 0)
+					m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max );
+				else
+					m_IN.pkiprintf( "  %9s  %9s", "", "" );
 
 				#ifdef PK_MEMLOG
 					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
@@ -836,26 +890,8 @@ _nopredict:
 
 
 
-		m_IN.pkiprintf( " ---------------------------------------------------------------------------------------------------------------------------" );
-		for (z=1;z<model->GetKernelCount();z++)
-			m_IN.pkiprintf( "--------" );
-		m_IN.pkiprintf( "\n" );
-
-		m_IN.pkiprintf( "   Step  Mode  t_Load  t_Pred  t_Train" );
-		if (model->GetKernelCount() > 1) {
-			for (z=0;z<model->GetKernelCount();z++)
-				m_IN.pkiprintf( "  Local%d", z+1 );
-		} else
-			m_IN.pkiprintf( "   Local" );
-
-		m_IN.pkiprintf( "        MAE       RMSE        Max    Delta_E" );
-		#ifdef PK_MEMLOG
-			m_IN.pkiprintf( "        Memory" );
-		#endif
-		if (model->GetKernelCount() > 1)
-			m_IN.pkiprintf( "    Environments per kernel\n" );
-		else
-			m_IN.pkiprintf( "    Environments\n" );
+		PrintStepTableLine( m_IN, model );
+		PrintStepTableHeader( m_IN, model );
 
 		m_IN.pkiprintf( "\n\n" );
 

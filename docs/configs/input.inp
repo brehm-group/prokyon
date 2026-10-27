@@ -44,9 +44,12 @@ max_threads = 32
 	high_err_nenvs = 0
 	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0)
 	thresh_err = 20.0
-	# Optional (kJ/mol): subtracted from reference energies before training and added back to predicted energies (default: no offset)
+	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 5)
+	optimize_hyps = 5
+	# Energy offset in kJ/mol: subtracted from the reference energies before training, added back to the predicted energies.
+	# Needed for raw DFT total energies. If omitted, pktool uses its own estimate; other hosts use no offset.
 	# A value set by the host takes precedence
-	energy_offset = 0.0
+	#energy_offset = 0.0
 
 	# One <Kernel> section per kernel; several kernels are allowed
 	# Without any <Kernel> section, the default option shown here is used
@@ -56,8 +59,8 @@ max_threads = 32
 		type = NDP
 		# Kernel exponent (default: 2.0)
 		power = 2.0
-		# Kernel signal variance (default: 2.0)
-		sigma = 2.0
+		# Kernel signal amplitude (kJ/mol) (default: 200.0)
+		sigma = 200.0
 		# Uncertainty above which a reference calculation is triggered (default: 0.005)
 		thresh_ref = 0.005
 		# Uncertainty above which an environment is added to the sparse set (default: 0.001)

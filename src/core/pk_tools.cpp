@@ -2092,10 +2092,13 @@ const char* GetSourceVersion_pk_tools();
 	const char* GetSourceVersion_pk_model_xflare();
 	const char* GetRevisionInfo_pk_model_xflare_input( unsigned int len );
 	const char* GetSourceVersion_pk_model_xflare_input();
+	const char* GetRevisionInfo_pk_model_xflare_optimize( unsigned int len );
+	const char* GetSourceVersion_pk_model_xflare_optimize();
 #endif
 
 
-#ifdef PK_BUILD_OLD_PKTOOL
+// The tools are not listed here: they hold main(), and the core has to link without them (e.g. in the tests).
+/*#ifdef PK_BUILD_OLD_PKTOOL
 	const char* GetRevisionInfo_ml( unsigned int len );
 	const char* GetSourceVersion_ml();
 	const char* GetRevisionInfo_old_pktool( unsigned int len );
@@ -2106,7 +2109,7 @@ const char* GetSourceVersion_pk_tools();
 #ifdef PK_BUILD_PKTOOL
 	const char* GetRevisionInfo_pktool( unsigned int len );
 	const char* GetSourceVersion_pktool();
-#endif
+#endif*/
 
 
 
@@ -2140,16 +2143,18 @@ _begin:
 	#ifdef PK_MODEL_XFLARE
 		sa.push_back( GetRevisionInfo_pk_model_xflare( len ) );
 		sa.push_back( GetRevisionInfo_pk_model_xflare_input( len ) );
+		sa.push_back( GetRevisionInfo_pk_model_xflare_optimize( len ) );
 	#endif
 
-	#ifdef PK_BUILD_OLD_PKTOOL
+	// Tools not listed, see the declarations above
+/*	#ifdef PK_BUILD_OLD_PKTOOL
 		sa.push_back( GetRevisionInfo_ml( len ) );
 		sa.push_back( GetRevisionInfo_old_pktool( len ) );
 	#endif
 
 	#ifdef PK_BUILD_PKTOOL
 		sa.push_back( GetRevisionInfo_pktool( len ) );
-	#endif
+	#endif*/
 
 	if (len == 0) {
 		for (z=0;z<sa.size();z++)
@@ -2194,16 +2199,18 @@ void CheckSourceVersion() {
 	#ifdef PK_MODEL_XFLARE
 		if (strcmp( p, GetSourceVersion_pk_model_xflare() ) != 0) b = true;
 		if (strcmp( p, GetSourceVersion_pk_model_xflare_input() ) != 0) b = true;
+		if (strcmp( p, GetSourceVersion_pk_model_xflare_optimize() ) != 0) b = true;
 	#endif
 
-	#ifdef PK_BUILD_OLD_PKTOOL
+	// Tools not checked, see the declarations above
+/*	#ifdef PK_BUILD_OLD_PKTOOL
 		if (strcmp( p, GetSourceVersion_ml() ) != 0) b = true;
 		if (strcmp( p, GetSourceVersion_old_pktool() ) != 0) b = true;
 	#endif
 
 	#ifdef PK_BUILD_PKTOOL
 		if (strcmp( p, GetSourceVersion_pktool() ) != 0) b = true;
-	#endif
+	#endif*/
 
 
 	if (b) {

@@ -158,7 +158,7 @@ void CMLModel::Optimize_Hyperparameters() {
 	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Optimization >>>>>>\n\n" );
 
 	//m_pSGPModel->m_fEnergyUnitFactor = 5.5 * m_fUnitFactor * 100.0; // Work with eV internally
-	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
+	//m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
 	//std::vector<double> local_hyps = m_pSGPModel->hyperparameters;
 
@@ -300,7 +300,7 @@ void CMLModel::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double
 	pkprintf( "\n" );
 
 	//m_pSGPModel->m_fEnergyUnitFactor = 5.5 * m_fUnitFactor * 100.0; // Work with eV internally
-	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
+	//m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
 	std::vector<double> local_hyps = m_pSGPModel->m_hyperparameters;
 
@@ -744,7 +744,7 @@ void CMLModel::Optimize_Hyperparameters_CG( int nsteps, double thresh, double tr
 	pkprintf( "\n" );
 
 	//m_pSGPModel->m_fEnergyUnitFactor = 5.5 * m_fUnitFactor * 100.0; // Work with eV internally
-	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
+	//m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
 	local_hyps = m_pSGPModel->m_hyperparameters;
 

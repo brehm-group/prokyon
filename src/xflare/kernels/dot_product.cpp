@@ -1052,7 +1052,8 @@ CPKLAMatrixD CXF_DotProduct::compute_varmap_coefficients( const CXF_SparseGP & g
 		//A.block(p_size, 0, n_types, n_types) = jitter_root * CPKLAMatrixD::Identity(n_types, n_types) / sigma;
 
 		A.AssignBlock( pi.Transpose(), p_size, n_types, 0, 0, 0, 0 );
-		A.AssignBlock( LA_MatScale( jitter_root / m_sigma, CPKLAMatrixD::Identity( m_IN, n_types, n_types ) ), n_types, n_types, 0, 0, p_size, 0 );
+		// sqrt( jitter * sigma^2 ) / sigma, as Kuu_jitter is relative to sigma^2
+		A.AssignBlock( LA_MatScale( jitter_root, CPKLAMatrixD::Identity( m_IN, n_types, n_types ) ), n_types, n_types, 0, 0, p_size, 0 );
 
 		//Eigen::HouseholderQR<CPKLAMatrixD> qr(A);
 		//CPKLAMatrixD Q = qr.householderQ(); // (p_size + n_types, n_types)

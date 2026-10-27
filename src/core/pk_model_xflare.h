@@ -330,6 +330,9 @@ private:
 	int Scan_Hyperparameters( CPKSnapshot_XFlare *snap );
 
 
+	int Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double trust_radius );
+
+
 	/***************************************************************************/
 
 
@@ -365,6 +368,10 @@ private:
 	int m_iCURMethod;
 	int m_iAvgEnvPerType;
 	int m_iMinEnvPerType;
+
+	// Hyperparameter optimization
+	std::vector<int> m_iaOptimizeHyps; // Reference step counts after which to optimize, ascending
+	int m_iRefSteps;                   // TrainOnSnapshot() calls so far
 
 	// Training structures and output files
 	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;

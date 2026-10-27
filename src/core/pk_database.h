@@ -294,6 +294,8 @@ public:
 
 	bool GetRealList( std::vector<double> & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
+	bool GetIntegerList( std::vector<int> & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
 
 
 	bool GetString_Silent( std::string & dest, const char *key, const char *fname=NULL, int *pline=NULL );

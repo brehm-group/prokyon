@@ -101,6 +101,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	m_pDBModelSection->CreateMissingEntry_Real(    "unit_factor",    1.0,           PK_DATABASE_SOURCE_DEFAULT );
 
+	m_pDBModelSection->CreateMissingEntry_Integer( "optimize_hyps",  5,             PK_DATABASE_SOURCE_DEFAULT );
+
 
 	// No kernels set yet --> Add default kernel
 
@@ -121,7 +123,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		sec_kernel->CreateMissingEntry_Flag(    "type",        "NDP",  PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateMissingEntry_Real(    "power",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "sigma",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "sigma",       200.0,  PK_DATABASE_SOURCE_DEFAULT );
 
 		sec_kernel->CreateMissingEntry_Real(    "thresh_ref",  0.005,  PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateMissingEntry_Real(    "thresh_env",  0.001,  PK_DATABASE_SOURCE_DEFAULT );
@@ -384,6 +386,27 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
+	if (!m_pDBModelSection->GetIntegerList( m_iaOptimizeHyps, "optimize_hyps", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	// A single 0 switches the optimization off
+	if ((m_iaOptimizeHyps.size() == 1) && (m_iaOptimizeHyps[ 0 ] == 0))
+		m_iaOptimizeHyps.clear();
+
+	for (z=0;z<(int)m_iaOptimizeHyps.size();z++) {
+		if (m_iaOptimizeHyps[ z ] < 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"optimize_hyps\" entries must be at least 1 (or a single 0 = off), but %d was given in input line %d.\n\n",
+				m_iaOptimizeHyps[ z ], li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+		if ((z > 0) && (m_iaOptimizeHyps[ z ] <= m_iaOptimizeHyps[ z-1 ])) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"optimize_hyps\" must be strictly increasing, but %d follows %d in input line %d.\n\n",
+				m_iaOptimizeHyps[ z ], m_iaOptimizeHyps[ z-1 ], li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+	}
+
+
 	// Always read (so the entry counts as known), but a value set by the host takes precedence
 	if (m_pDBModelSection->KeyExists( "energy_offset" )) {
 
@@ -437,7 +460,8 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
-			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma, power ) );
+			// sigma is given in kJ/mol
+			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma * m_fUnitFactor, power ) );
 
 		} else {
 

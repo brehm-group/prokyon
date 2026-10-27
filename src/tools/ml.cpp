@@ -1331,7 +1331,7 @@ void CMLModel::Initialize() {
 	m_pSGPModel->m_min_env_per_type = m_iMinEnvPerType;
 	m_pSGPModel->m_counts_per_type = m_pSystem->m_iaTypeCount;
 
-	m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
+	//m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0; // Work with eV internally
 
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
 	m_bRestartStarted = false; // prokyon.restart is started on the first write
@@ -2671,7 +2671,7 @@ void CMLModel::Scan_Hyperparameters( CSnapshot *snap ) {
 	pkprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Scan >>>>>>\n\n" );
 
 	//m_pSGPModel->m_fEnergyUnitFactor = 0.5 * m_fUnitFactor * 100.0; // Work with eV internally
-	m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
+	//m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
 	pkprintf( "Current values:\n" );
 	for (z=0;z<(int)m_pSGPModel->m_hyperparameters.size();z++)

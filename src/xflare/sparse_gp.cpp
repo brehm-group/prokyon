@@ -96,8 +96,7 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	m_min_env_per_type = 500; // floor for the per-type cap
 	m_eps_floor = 1.0e-10; // regularizer for the CUR diag-inverse scores
 	m_tie_rel_tol = 1.0e-2; // CUR score tie tolerance (relative)
-	m_Kuu_jitter = 1.0e-8; // default value
-	m_fEnergyUnitFactor = 1.0;
+	m_Kuu_jitter = 2.5e-9; // default value (1e-8 absolute at sigma = 2)
 	m_label_count = std::vector<int>( 1, 0 );
 
 	//CUR_buffer.clear(); // not needed
@@ -1525,6 +1524,28 @@ void CXF_SparseGP::stack_Kuu() {
 
 
 
+// Kuu + jitter * sigma^2 * I per kernel block, so the jitter scales with the energy unit
+CPKLAMatrixD CXF_SparseGP::Kuu_jittered() const {
+
+	CPKLAVectorD jitter( m_IN, m_Kuu.GetRows() );
+	int count = 0;
+
+	for (int i = 0; i < (int)m_Kuu_kernels.size(); i++) {
+
+		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+		const int size = m_Kuu_kernels[ i ].GetRows();
+
+		for (int j = 0; j < size; j++)
+			jitter( count + j ) = m_Kuu_jitter * sig * sig;
+		count += size;
+	}
+
+	return LA_MatAdd( m_Kuu, jitter.ToDiagonalMatrix() );
+}
+
+
+
+
 void CXF_SparseGP::stack_Kuf() {
 
 	PK_TIMER_START_2( XFLARE_stack_Kuf );
@@ -1560,13 +1581,12 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
 	// Get the inverse of Kuu from Cholesky decomposition.
 	const CPKLAMatrixD Kuu_eye = CPKLAMatrixD::Identity( m_IN, m_Kuu.GetRows(), m_Kuu.GetCols() );
 
-	// Cholesky decompose Kuu + jitter * I.
+	// Cholesky decompose Kuu + jitter * sigma^2 * I.
 	//Eigen::LLT<CPKLAMatrixD> chol( Kuu + Kuu_jitter * CPKLAMatrixD::Identity(Kuu.GetRows(), Kuu.GetCols()));
 	//L_inv = chol.matrixL().solve(Kuu_eye);
 
 	CPKLAMatrixD L( m_IN );
-	LA_Cholesky_Solve( LA_MatAdd( m_Kuu, LA_MatScale( m_Kuu_jitter, CPKLAMatrixD::Identity( m_IN, m_Kuu.GetRows(), m_Kuu.GetCols() ) ) ),
-		L, Kuu_eye, m_L_inv );
+	LA_Cholesky_Solve( Kuu_jittered(), L, Kuu_eye, m_L_inv );
 
 	m_L_diag = m_L_inv.GetDiagonalVector();
 	// Kuu_inverse is not built here anymore. It costs ~n^3 and stores an n^2 matrix, while
@@ -1639,10 +1659,9 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	// Get the inverse of Kuu from Cholesky decomposition.
 	const CPKLAMatrixD Kuu_eye = CPKLAMatrixD::Identity( m_IN, m_Kuu.GetRows(), m_Kuu.GetCols() );
 
-	// Cholesky decompose Kuu + jitter * I.
+	// Cholesky decompose Kuu + jitter * sigma^2 * I.
 	CPKLAMatrixD L( m_IN );
-	LA_Cholesky_Solve( LA_MatAdd( m_Kuu, LA_MatScale( m_Kuu_jitter, CPKLAMatrixD::Identity( m_IN, m_Kuu.GetRows(), m_Kuu.GetCols() ) ) ),
-		L, Kuu_eye, m_L_inv );
+	LA_Cholesky_Solve( Kuu_jittered(), L, Kuu_eye, m_L_inv );
 
 	m_L_diag = m_L_inv.GetDiagonalVector();
 	//Kuu_inverse = LA_MatMatMul_TN( L_inv, L_inv ); // no need to built here anymore!
@@ -1984,7 +2003,7 @@ void CXF_SparseGP::compute_likelihood_stable() {
 	*/
 
 	//data_fit = -(1.0 / 2.0) * LA_DotP( y, LA_MatVecMul( noise_diag, LA_VecDiff( y, LA_MatVecMul_T( Kuf, alpha ) ) ) );
-	m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, LA_MatVecMul_T( m_Kuf, m_alpha ) ) ) ) / SQR( m_fEnergyUnitFactor );
+	m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, LA_MatVecMul_T( m_Kuf, m_alpha ) ) ) );
 
 	m_constant_term = -(1.0 / 2.0) * m_n_labels * log( 2.0 * Pi );
 
@@ -2028,7 +2047,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 	const CPKLAVectorD K_alpha = LA_MatVecMul_T( m_Kuf, m_alpha );
 	const CPKLAVectorD y_K_alpha = LA_VecDiff( m_y, K_alpha );
 
-	m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, y_K_alpha ) ) / SQR( m_fEnergyUnitFactor );
+	m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, y_K_alpha ) );
 
 	m_constant_term = -(1.0 / 2.0) * m_n_labels * log( 2.0 * Pi );
 
@@ -2121,8 +2140,8 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 			} else
 				dK_alpha = LA_MatVecMul_T( Kuf_grads[ hyp_index + j ], m_alpha );
 
-			datafit_grad( hyp_index + j ) += LA_DotP( dK_alpha, LA_VecVecCWMul( m_noise_vector, y_K_alpha) ) / SQR( m_fEnergyUnitFactor );
-			datafit_grad( hyp_index + j ) += -1.0/2.0 * LA_DotP( m_alpha, LA_MatVecMul( Kuu_grads[ hyp_index + j ] , m_alpha ) ) / SQR( m_fEnergyUnitFactor );
+			datafit_grad( hyp_index + j ) += LA_DotP( dK_alpha, LA_VecVecCWMul( m_noise_vector, y_K_alpha) );
+			datafit_grad( hyp_index + j ) += -1.0/2.0 * LA_DotP( m_alpha, LA_MatVecMul( Kuu_grads[ hyp_index + j ] , m_alpha ) );
 
 			//m_IN.pkiprintf( "@ %d %f %f\n", hyp_index + j, complexity_grad( hyp_index + j ), datafit_grad( hyp_index + j ) );
 			m_likelihood_gradient( hyp_index + j ) += complexity_grad( hyp_index + j ) + datafit_grad( hyp_index + j );
@@ -2146,11 +2165,11 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 
 	// Derivative of data_fit over noise
 	datafit_grad( hyp_index     ) = LA_DotP( y_K_alpha, LA_VecVecCWMul( m_e_noise_one, y_K_alpha ) );
-	datafit_grad( hyp_index     ) /= en3 * SQR( m_fEnergyUnitFactor );
+	datafit_grad( hyp_index     ) /= en3;
 	datafit_grad( hyp_index + 1 ) = LA_DotP( y_K_alpha, LA_VecVecCWMul( m_f_noise_one, y_K_alpha ) );
-	datafit_grad( hyp_index + 1 ) /= fn3 * SQR( m_fEnergyUnitFactor );
+	datafit_grad( hyp_index + 1 ) /= fn3;
 	datafit_grad( hyp_index + 2 ) = LA_DotP( y_K_alpha, LA_VecVecCWMul( m_s_noise_one, y_K_alpha ) );
-	datafit_grad( hyp_index + 2 ) /= sn3 * SQR( m_fEnergyUnitFactor );
+	datafit_grad( hyp_index + 2 ) /= sn3;
 
 	m_likelihood_gradient( hyp_index     ) += complexity_grad( hyp_index     ) + datafit_grad( hyp_index     );
 	m_likelihood_gradient( hyp_index + 1 ) += complexity_grad( hyp_index + 1 ) + datafit_grad( hyp_index + 1 );

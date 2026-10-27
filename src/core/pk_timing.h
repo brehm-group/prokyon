@@ -64,6 +64,7 @@ class CPKInstance;
 #define PK_TIMER_XFLARE_ML_ReadTrajectory            18
 #define PK_TIMER_XFLARE_ML_ReadXYZ                   19
 #define PK_TIMER_XFLARE_ML_ExportClusters            20
+#define PK_TIMER_XFLARE_ML_OptimizeHyps              21
 
 #define PK_TIMER_XFLARE_B1_compute_b1                25
 #define PK_TIMER_XFLARE_B1_compute_struc             26

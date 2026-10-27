@@ -109,6 +109,8 @@ public:
 
 	void stack_Kuf();
 
+	CPKLAMatrixD Kuu_jittered() const;
+
 	void CUR_Kuu_legacy( const int max_n = 200, const double cutoff = 1.0e-10 );
 
 	void CUR_Kuu( const std::vector<bool> & prune_kernel = {} );
@@ -216,7 +218,7 @@ public:
 	double m_eps_floor; // floor for the CUR score regularizer
 	double m_tie_rel_tol; // CUR scores within this relative tolerance are ties, resolved oldest-first
 	std::vector<int> m_counts_per_type; // number of atoms per type in the system, to weight the per-type cap
-	double m_Kuu_jitter;
+	double m_Kuu_jitter; // relative to sigma^2 of each kernel
 	bool m_new_restart;
 
 
@@ -240,8 +242,6 @@ public:
 	double m_log_marginal_likelihood, m_data_fit, m_complexity_penalty, m_trace_term, m_constant_term;
 
 	std::vector<unsigned int> m_iaEnvsAdded;
-
-	double m_fEnergyUnitFactor;
 
 	// RNG used by add_random_environments(). Left unseeded it falls back to the fixed
 	// mt19937 default seed, so the selection is reproducible across runs; call

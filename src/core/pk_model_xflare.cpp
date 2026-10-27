@@ -68,6 +68,8 @@ const char *GetSourceVersion_pk_model_xflare() {
 #include "../xflare/kernels/squared_exponential.h"
 #include "../xflare/sparse_gp.h"
 
+#include <algorithm>
+
 
 #define PK_MODEL_XFLARE_IMPLEMENTATION // Second time to include the PIMPL class declaration
 #include "pk_model_xflare.h"
@@ -88,20 +90,18 @@ const char *GetSourceVersion_pk_model_xflare() {
 CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ),
 		m_fUnitFactor( 1.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_fMaxCutoff( 0.0 ),
-		m_iHighErrorEnvs( 0 ), m_fThresh_Error( 20.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
-		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
-		m_iMinEnvPerType( 500 ), m_bArchiveStarted( false ), m_bRestartStarted( false ), m_pImpl( NULL ) {
+		m_iHighErrorEnvs( 0 ), m_fThresh_Error( 20.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ),
+		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ), m_iMinEnvPerType( 500 ),
+		m_iRefSteps( 0 ), m_bArchiveStarted( false ), m_bRestartStarted( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
 
-	// Default noise values; converted to the model units in InitializeModel(), where the atom count is known.
-	// All noises are *unitless*. This is hard to understand, but the equations are very clear there...
-	// The values are rescaled to give the same results as those earlier with assumed units.
+	// Default noise values; converted to the model units in InitializeModel()
 	SetNoise(
-		0.0005,  // Energy noise
-		0.0005,  // Force noise
-		0.059    // Stress noise
+		0.50,   // Energy noise (in kJ/mol/atom, so about 5 meV/atom)
+		2.00,   // Force  noise (in kJ/mol/A, so about 20 meV/A)
+		0.06    // Stress noise (in kJ/mol/A^3, so about 0.1 GPa)
 	);
 }
 
@@ -197,13 +197,13 @@ int CPKModel_XFlare::InitializeModel() {
 
 
 
-	// Remember: Noise parameters are *unitless*, this is really strange, but it is like it is.
+	// The model works in units of m_fUnitFactor * kJ/mol, so the noises are converted to them
 	m_pImpl->m_pSGPModel = new CXF_SparseGP(
 		m_IN,
 		m_pImpl->m_oaKernels,
-		m_fNoiseEnergy * GetAtomCount() /* * m_fUnitFactor*/, // Energy noise of the frame
-		m_fNoiseForce /* * m_fUnitFactor*/,                   // Force noise
-		m_fNoiseStress                                        // Stress noise
+		m_fNoiseEnergy * GetAtomCount() * m_fUnitFactor, // Energy noise of the frame
+		m_fNoiseForce * m_fUnitFactor,                   // Force noise
+		m_fNoiseStress * m_fUnitFactor                   // Stress noise
 	);
 
 
@@ -214,10 +214,6 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel->m_avg_env_per_type = m_iAvgEnvPerType;
 	m_pImpl->m_pSGPModel->m_min_env_per_type = m_iMinEnvPerType;
 	m_pImpl->m_pSGPModel->m_counts_per_type = GetSystem()->m_iaTypeCount;
-
-	// This strange leftover unit factor is only used in the old hyperparameter optimization.
-	// I don't know if there is any reason to keep it.
-	m_pImpl->m_pSGPModel->m_fEnergyUnitFactor = /* 0.5 * */ m_fUnitFactor * 100.0;
 
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
 	m_bRestartStarted = false; // prokyon.restart is started on the first write
@@ -345,10 +341,22 @@ int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int *presult 
 
 	UNUSED(idx);
 
+	int z;
+
 	if (strcmp_nocase( s, "Bla" ) == 0) {
 
 		if (presult != NULL)
 			*presult = 0;
+
+	} else if (strcmp_nocase( s, "HypOptCount" ) == 0) {
+
+		// Hyperparameter optimizations performed so far
+		if (presult != NULL) {
+			*presult = 0;
+			for (z=0;z<(int)m_iaOptimizeHyps.size();z++)
+				if (m_iaOptimizeHyps[ z ] <= m_iRefSteps)
+					(*presult)++;
+		}
 
 	} else {
 
@@ -701,6 +709,21 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Could not update model (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
 		return ret;
+	}
+
+	m_iRefSteps++;
+
+	if (std::find( m_iaOptimizeHyps.begin(), m_iaOptimizeHyps.end(), m_iRefSteps ) != m_iaOptimizeHyps.end()) {
+
+		m_IN.pkiprintf( "\nOptimizing hyperparameters after reference step %d...\n", m_iRefSteps );
+
+		ret = Optimize_Hyperparameters_LBFGS( 25 /*max_steps*/, 2.0e-3 /*thresh, per label*/, 1.0 /*trust_radius, log space*/ );
+
+		if (ret != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Could not optimize hyperparameters (%s).\n\n",
+				PK_GetErrorIDString( ret ) );
+			return ret;
+		}
 	}
 
 	return PK_SUCCESS;
@@ -2382,9 +2405,6 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>>>> Hyperparameter Scan >>>>>>\n\n" );
-
-	//m_pImpl->m_pSGPModel->m_fEnergyUnitFactor = 0.5 * m_fUnitFactor * 100.0; // Work with eV internally
-	m_pImpl->m_pSGPModel->m_fEnergyUnitFactor = m_fUnitFactor * 100.0; // Work with eV internally
 
 	m_IN.pkiprintf( "Current values:\n" );
 	for (z=0;z<(int)m_pImpl->m_pSGPModel->m_hyperparameters.size();z++)

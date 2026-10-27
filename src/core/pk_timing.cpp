@@ -102,6 +102,7 @@ void CPKTimerEngine::Initialize() {
 	ADD_TIMER( XFLARE_ML_ReadTrajectory );
 	ADD_TIMER( XFLARE_ML_ReadXYZ );
 	ADD_TIMER( XFLARE_ML_ExportClusters );
+	ADD_TIMER( XFLARE_ML_OptimizeHyps );
 
 
 	ADD_TIMER( XFLARE_B1_compute_b1      );
