@@ -359,7 +359,11 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 		inst.pkiprintf( "   Local" );
 
 	inst.pkiprintf( "        MAE       RMSE        MAX    Delta_E" );
-	inst.pkiprintf( "   RMS(SOR)   MAX(SOR)" ); // SOR columns
+
+	#ifdef PK_XFLARE_COMPUTE_SOR
+		inst.pkiprintf( "   RMS(SOR)   MAX(SOR)" ); // SOR columns
+	#endif
+
 	#ifdef PK_MEMLOG
 		inst.pkiprintf( "        Memory" );
 	#endif
@@ -377,7 +381,11 @@ void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
 	int z;
 
 	inst.pkiprintf( " ---------------------------------------------------------------------------------------------------------------------------" );
-	inst.pkiprintf( "----------------------" ); // SOR columns
+
+	#ifdef PK_XFLARE_COMPUTE_SOR
+		inst.pkiprintf( "----------------------" ); // SOR columns
+	#endif
+
 	for (z=1;z<model->KernelCount();z++)
 		inst.pkiprintf( "--------" );
 	inst.pkiprintf( "\n" );
@@ -694,8 +702,11 @@ int main( int argc, char *argv[] ) {
 
 			std::vector<double> amaxloc;
 			double mae=0.0, rmse=0.0, maxe=0.0, delta_e=0.0;
-			double sor_rms=0.0, sor_max=0.0;
 			int ipredict=0;
+
+			#ifdef PK_XFLARE_COMPUTE_SOR
+				double sor_rms=0.0, sor_max=0.0;
+			#endif
 
 
 			if (stepidx == 0)
@@ -740,14 +751,15 @@ int main( int argc, char *argv[] ) {
 
 			delta_e = (psnap->m_fPredictedEnergy - psnap->m_fReferenceEnergy) / m_IN.GetSystem()->GetAtomCount();
 
-
-			// SOR is a per-component std, so its RMS over atoms predicts the force RMSE
-			for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
-				sor_rms += SQR( psnap_xf->m_faSOR[ z ] );
-				if (psnap_xf->m_faSOR[ z ] > sor_max)
-					sor_max = psnap_xf->m_faSOR[ z ];
-			}
-			sor_rms = sqrt( sor_rms / m_IN.GetSystem()->GetAtomCount() );
+			#ifdef PK_XFLARE_COMPUTE_SOR
+				// SOR is a per-component std, so its RMS over atoms predicts the force RMSE
+				for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
+					sor_rms += SQR( psnap_xf->m_faSOR[ z ] );
+					if (psnap_xf->m_faSOR[ z ] > sor_max)
+						sor_max = psnap_xf->m_faSOR[ z ];
+				}
+				sor_rms = sqrt( sor_rms / m_IN.GetSystem()->GetAtomCount() );
+			#endif
 
 
 			t_pred = PKGetTime() - t_pred;
@@ -787,7 +799,10 @@ _nopredict:
 					m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
 
 				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
-				m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max ); // SOR columns
+
+				#ifdef PK_XFLARE_COMPUTE_SOR
+					m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max ); // SOR columns
+				#endif
 
 				#ifdef PK_MEMLOG
 					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
@@ -855,11 +870,13 @@ _nopredict:
 				else
 					m_IN.pkiprintf( "  %9s  %9s  %9s  %9s", "", "", "", "" );
 
-				// SOR columns
-				if (stepidx != 0)
-					m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max );
-				else
-					m_IN.pkiprintf( "  %9s  %9s", "", "" );
+				#ifdef PK_XFLARE_COMPUTE_SOR
+					// SOR columns
+					if (stepidx != 0)
+						m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max );
+					else
+						m_IN.pkiprintf( "  %9s  %9s", "", "" );
+				#endif
 
 				#ifdef PK_MEMLOG
 					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );

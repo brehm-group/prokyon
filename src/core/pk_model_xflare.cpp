@@ -585,8 +585,13 @@ int CPKModel_XFlare::Predict() {
 
 	const bool mean = true;
 	const bool local = true;
-	const bool sor = false; // MB: I switched that off for now, as it is not used
 	const bool dtc = false;
+
+	#ifdef PK_XFLARE_COMPUTE_SOR
+		const bool sor = true;
+	#else
+		const bool sor = false;
+	#endif
 
 	int z, z2;
 

@@ -45,6 +45,9 @@
 // Build the XFlare library?
 #define PK_MODEL_XFLARE
 
+// Compute SOR uncertainty along with prediction?
+//#define PK_XFLARE_COMPUTE_SOR
+
 // Use the Eigen linear algebra library?
 #define PK_BUILD_EIGEN
 

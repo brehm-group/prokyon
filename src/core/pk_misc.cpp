@@ -266,11 +266,17 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_BUILD_OLD_PKTOOL
 		tsa.push_back( "OLD_PKTOOL" );
 	#endif
+	#ifdef PK_BUILD_PKTOOL
+		tsa.push_back( "PKTOOL" );
+	#endif
 	#ifdef PK_XFLARE_LOWMEM
 		tsa.push_back( "XFLARE_LOWMEM" );
 	#endif
 	#ifdef PK_OPT_RS
 		tsa.push_back( "OPT_RS" );
+	#endif
+	#ifdef PK_XFLARE_COMPUTE_SOR
+		tsa.push_back( "COMPUTE_SOR" );
 	#endif
 
 	if (tsa.size() != 0) {
