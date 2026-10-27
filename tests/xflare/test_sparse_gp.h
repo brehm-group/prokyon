@@ -32,7 +32,7 @@
 // Householder QR of the tall matrix A, with A^T A = Sigma^-1. The reference path.
 struct QRUpdate_Householder {
 
-	void update( SparseGP & gp ) const { gp.update_matrices_QR(); }
+	void update( CXF_SparseGP & gp ) const { gp.update_matrices_QR(); }
 
 	// Backward stable QR of A keeps alpha at eps * cond2( A ) = eps * sqrt( cond2( Sigma^-1 ) ).
 	double solution_error( double cond_M ) const { return DBL_EPSILON * std::sqrt( cond_M ); }
@@ -45,7 +45,7 @@ struct QRUpdate_Householder {
 // One-pass CholeskyQR of M = A^T A = Sigma^-1.
 struct QRUpdate_Cholesky {
 
-	void update( SparseGP & gp ) const { gp.update_matrices_QR_Cholesky(); }
+	void update( CXF_SparseGP & gp ) const { gp.update_matrices_Cholesky(); }
 
 	// Forming Sigma^-1 explicitly costs the square root, so alpha lands at eps * cond2( Sigma^-1 ).
 	double solution_error( double cond_M ) const { return DBL_EPSILON * cond_M; }
@@ -59,19 +59,19 @@ struct QRUpdate_Cholesky {
 class SparseGPTest : public KernelTest {
 protected:
 	double sigma_e, sigma_f, sigma_s;
-	CPKMatrixD icm_coeffs;
+	CPKLAMatrixD icm_coeffs{m_IN};
 
-	B1* descriptor_2 = nullptr;
+	CXF_B1* descriptor_2 = nullptr;
 
-	NormalizedDotProduct* kernel_1 = nullptr;
-	NormalizedDotProduct* kernel_2 = nullptr;
+	CXF_NormalizedDotProduct* kernel_1 = nullptr;
+	CXF_NormalizedDotProduct* kernel_2 = nullptr;
 
-	// NormalizedDotProduct_ICM* kernel_1 = nullptr;
-	// NormalizedDotProduct_ICM* kernel_2 = nullptr;
+	// CXF_NormalizedDotProduct_ICM* kernel_1 = nullptr;
+	// CXF_NormalizedDotProduct_ICM* kernel_2 = nullptr;
 
-	std::vector<Kernel*> kernels;
+	std::vector<CXF_Kernel*> kernels;
 
-	SparseGP* sparse_gp = nullptr;
+	CXF_SparseGP* sparse_gp = nullptr;
 
 	SparseGPTest() = default;
 	SparseGPTest( const SparseGPTest & ) = delete;
@@ -84,24 +84,28 @@ protected:
 		// Initialize a second descriptor (B1)
 		int N = 12;
 		std::vector<int> settings = {nos, N};
-		descriptor_2 = new B1(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
+		descriptor_2 = new CXF_B1(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
 
 		// Initialize a second descriptor (B3)
 		// int N    = 4;
 		// int lmax = 2;
 		// std::vector<int> settings = {nos, N, lmax};
-		// descriptor_2 = new B3(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
+		// descriptor_2 = new CXF_B3(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
 
 		// Re-initialize structures with two descriptors
 		// Structure constructor will automatically compute both descriptors!
-		std::vector<Descriptor*> calcs_2 = {descriptor, descriptor_2};
+		std::vector<CXF_Descriptor*> calcs_2 = {descriptor, descriptor_2};
 		// Positions from the KernelTest Setup
-		struc_1 = Structure(cell, species, struc_1.positions, cutoff, calcs_2);
-		struc_2 = Structure(cell, species, struc_2.positions, cutoff, calcs_2);
+		CXF_Structure* old_struc_1 = struc_1;
+		CXF_Structure* old_struc_2 = struc_2;
+		struc_1 = new CXF_Structure(m_IN, cell, species, old_struc_1->m_positions, cutoff, calcs_2);
+		struc_2 = new CXF_Structure(m_IN, cell, species, old_struc_2->m_positions, cutoff, calcs_2);
+		delete old_struc_1;
+		delete old_struc_2;
 
 		// Setup an ICM coefficients matrix for NDP_ICM kernel
-		int n_types = descriptor->compute_struc(struc_1).n_types;
-		icm_coeffs = CPKMatrixD::Identity(n_types, n_types);
+		int n_types = descriptor->compute_struc(*struc_1).m_n_types;
+		icm_coeffs = CPKLAMatrixD::Identity(m_IN, n_types, n_types);
 		// Set the cross-species coefficients
 		for (int i = 0; i < n_types; i++)
 			for (int j = 0; j < n_types; j++)
@@ -109,13 +113,13 @@ protected:
 					icm_coeffs(i, j) += 0.01;
 
 		// Initialize 2 Kernels (one for each descriptor)
-		double sigma = 1.0, power = 2.0; // kernel hyps
-		kernel_1 = new NormalizedDotProduct(sigma, power);
-		kernel_2 = new NormalizedDotProduct(sigma, power);
+		double sigma = 2.0, power = 2.0; // kernel hyps
+		kernel_1 = new CXF_NormalizedDotProduct(m_IN, sigma, power);
+		kernel_2 = new CXF_NormalizedDotProduct(m_IN, sigma, power);
 
 		// For using kernels other than (Normalized)DotProduct, comment-out the `PrecomputedKnK` test!
-		// kernel_1 = new NormalizedDotProduct_ICM(sigma, power, icm_coeffs);
-		// kernel_2 = new NormalizedDotProduct_ICM(sigma, power, icm_coeffs);
+		// kernel_1 = new CXF_NormalizedDotProduct_ICM(m_IN, sigma, power, icm_coeffs);
+		// kernel_2 = new CXF_NormalizedDotProduct_ICM(m_IN, sigma, power, icm_coeffs);
 
 		kernels = {kernel_1, kernel_2};
 
@@ -125,7 +129,7 @@ protected:
 		sigma_s = 0.3;
 
 		// Initialize GP
-		sparse_gp = new SparseGP(kernels, sigma_e, sigma_f, sigma_s);
+		sparse_gp = new CXF_SparseGP(m_IN, kernels, sigma_e, sigma_f, sigma_s);
 
 		// Attach labels to the structures
 		// - Initialize deterministic random number generator
@@ -133,8 +137,8 @@ protected:
 		std::uniform_real_distribution<double> dist(-1.0, 1.0);
 
 		// - Helper to generate random force and stress labels
-		auto gen_rand_vec = [&rng, &dist](int size) {
-			CPKVectorD vec = CPKVectorD::Constant(size, 0.0);
+		auto gen_rand_vec = [this, &rng, &dist](int size) {
+			CPKLAVectorD vec = CPKLAVectorD::Constant(m_IN, size, 0.0);
 			for (int i = 0; i < size; ++i) {
 				vec(i) = dist(rng);
 			}
@@ -142,24 +146,24 @@ protected:
 		};
 
 		// - Labels for Structure 1 from StructureTest:SetUp()
-		struc_1.energy   = energy;
-		struc_1.forces   = forces;
-		struc_1.stresses = stress;
+		struc_1->m_energy   = energy;
+		struc_1->m_forces   = forces;
+		struc_1->m_stresses = stress;
 
 		// - Labels for Structure 2 (randomly shift Structure 1 labels)
-		struc_2.energy   = PK_VecAdd(energy, CPKVectorD::Constant(1, 15.0));
-		struc_2.forces   = PK_VecAdd(forces, gen_rand_vec(struc_1.noa * 3));
-		struc_2.stresses = PK_VecAdd(stress, gen_rand_vec(6));
+		struc_2->m_energy   = LA_VecAdd(energy, CPKLAVectorD::Constant(m_IN, 1, 15.0));
+		struc_2->m_forces   = LA_VecAdd(forces, gen_rand_vec(struc_1->m_noa * 3));
+		struc_2->m_stresses = LA_VecAdd(stress, gen_rand_vec(6));
 
 		// - Random labels for Structure 1
-		// struc_1.energy   = CPKVectorD::Constant(1, -150.0);
-		// struc_1.forces   = gen_rand_vec(struc_1.noa * 3);
-		// struc_1.stresses = PK_VecScale(2.0, gen_rand_vec(6));
+		// struc_1->m_energy   = CPKLAVectorD::Constant(m_IN, 1, -150.0);
+		// struc_1->m_forces   = gen_rand_vec(struc_1->m_noa * 3);
+		// struc_1->m_stresses = LA_VecScale(2.0, gen_rand_vec(6));
 
 		// - Random labels for Structure 2
-		// struc_2.energy   = CPKVectorD::Constant(1, -145.0);
-		// struc_2.forces   = gen_rand_vec(struc_2.noa * 3);
-		// struc_2.stresses = PK_VecScale(2.0, gen_rand_vec(6));
+		// struc_2->m_energy   = CPKLAVectorD::Constant(m_IN, 1, -145.0);
+		// struc_2->m_forces   = gen_rand_vec(struc_2->m_noa * 3);
+		// struc_2->m_stresses = LA_VecScale(2.0, gen_rand_vec(6));
 	}
 
 	void TearDown() override {
@@ -174,7 +178,12 @@ protected:
 
 	// Sparse envs per-atom-type for one kernel
 	std::vector<int> counts(int k) const {
-		return sparse_gp->sparse_descriptors[k].n_clusters_by_type;
+		return sparse_gp->m_sparse_descriptors[k].m_n_clusters_by_type;
+	}
+
+	// The same atom list for every kernel (add_specific/mix_environments take one per kernel)
+	std::vector<std::vector<int>> per_kernel(const std::vector<int>& atoms) const {
+		return std::vector<std::vector<int>>(kernels.size(), atoms);
 	}
 
 	// The most populated atom type (ties resolve to the lowest type index)
@@ -205,24 +214,24 @@ protected:
 	}
 
 	// The index of the first atom of the given type, or -1 if the structure has none
-	static int first_atom_of_type(const Structure& s, int type) {
-		for (size_t i = 0; i < s.species.size(); i++)
-			if (s.species[i] == type)
+	static int first_atom_of_type(const CXF_Structure& s, int type) {
+		for (size_t i = 0; i < s.m_species.size(); i++)
+			if (s.m_species[i] == type)
 				return (int)i;
 		return -1;
 	}
 
 	// The indices of all atoms of the given type
-	static std::vector<int> atoms_of_type(const Structure& s, int type) {
+	static std::vector<int> atoms_of_type(const CXF_Structure& s, int type) {
 		std::vector<int> atoms;
-		for (size_t i = 0; i < s.species.size(); i++)
-			if (s.species[i] == type)
+		for (size_t i = 0; i < s.m_species.size(); i++)
+			if (s.m_species[i] == type)
 				atoms.push_back((int)i);
 		return atoms;
 	}
 
 	// Whether row `ia` of `a` and row `ib` of `b` hold identical entries
-	static bool rows_equal(const CPKMatrixD& a, int ia, const CPKMatrixD& b, int ib) {
+	static bool rows_equal(const CPKLAMatrixD& a, int ia, const CPKLAMatrixD& b, int ib) {
 		if (a.GetCols() != b.GetCols())
 			return false;
 		for (int c = 0; c < a.GetCols(); c++)
@@ -232,7 +241,7 @@ protected:
 	}
 
 	// Do the two matrices hold the same rows, ignoring order?
-	static bool same_row_multiset(const CPKMatrixD& a, const CPKMatrixD& b) {
+	static bool same_row_multiset(const CPKLAMatrixD& a, const CPKLAMatrixD& b) {
 		if ((a.GetRows() != b.GetRows()) || (a.GetCols() != b.GetCols()))
 			return false;
 		std::vector<bool> taken(b.GetRows(), false);
@@ -251,7 +260,7 @@ protected:
 	}
 
 	// How many rows of `a` are identical to row `ib` of `b`?
-	static int count_rows_equal_to(const CPKMatrixD& a, const CPKMatrixD& b, int ib) {
+	static int count_rows_equal_to(const CPKLAMatrixD& a, const CPKLAMatrixD& b, int ib) {
 		int count = 0;
 		for (int ia = 0; ia < a.GetRows(); ia++)
 			if (rows_equal(a, ia, b, ib))
@@ -260,7 +269,7 @@ protected:
 	}
 
 	// Does the matrix hold two identical rows?
-	static bool has_duplicate_rows(const CPKMatrixD& a) {
+	static bool has_duplicate_rows(const CPKLAMatrixD& a) {
 		for (int i = 0; i < a.GetRows(); i++)
 			for (int j = i + 1; j < a.GetRows(); j++)
 				if (rows_equal(a, i, a, j))
@@ -270,24 +279,31 @@ protected:
 
 	// Reference Quantities ---------------------------------------
 
-	// Rebuild  Sigma^-1 = Kuu + Kuu_jitter * I + Kuf * diag( noise_vector ) * Kuf^T  from the raw inputs.
-	CPKMatrixD reference_M() const {
-		const CPKMatrixD eye = CPKMatrixD::Identity( sparse_gp->Kuu.GetRows(), sparse_gp->Kuu.GetCols() );
-		return PK_MatAdd(
-			PK_MatAdd( sparse_gp->Kuu, PK_MatScale( sparse_gp->Kuu_jitter, eye ) ),
-			PK_MatMatMatMul( sparse_gp->Kuf, sparse_gp->noise_vector.ToDiagonalMatrix(),
-				sparse_gp->Kuf.Transpose() ) );
+	// Rebuild  Sigma^-1 = Kuu + Kuu_jitter * sigma_k^2 * I + Kuf * diag( noise_vector ) * Kuf^T  from the raw inputs.
+	// sigma_k is the signal amplitude of the kernel that owns the sparse env.
+	CPKLAMatrixD reference_M() const {
+		CPKLAVectorD jitter( m_IN, sparse_gp->m_Kuu.GetRows() );
+		int row = 0;
+		for (size_t k = 0; k < kernels.size(); k++) {
+			const double sig = kernels[k]->m_kernel_hyperparameters[0];
+			for (int i = 0; i < sparse_gp->m_Kuu_kernels[k].GetRows(); i++)
+				jitter( row++ ) = sparse_gp->m_Kuu_jitter * sig * sig;
+		}
+		return LA_MatAdd(
+			LA_MatAdd( sparse_gp->m_Kuu, jitter.ToDiagonalMatrix() ),
+			LA_MatMatMatMul( sparse_gp->m_Kuf, sparse_gp->m_noise_vector.ToDiagonalMatrix(),
+				sparse_gp->m_Kuf.Transpose() ) );
 	}
 
-	// A lower bound on cond2( Sigma^-1 ), read off the diagonal of R_inv as update_matrices_QR_Cholesky() does.
+	// A lower bound on cond2( Sigma^-1 ), read off the diagonal of R_inv as update_matrices_Cholesky() does.
 	// Returns -1 when the estimate is unavailable, i.e. a zero on the diagonal.
 	double condition_estimate() const {
 
 		double dmin = 1.0e300;
 		double dmax = 0.0;
 
-		for (int i = 0; i < sparse_gp->R_inv_diag.GetDim(); i++) {
-			const double d = std::abs( sparse_gp->R_inv_diag(i) );
+		for (int i = 0; i < sparse_gp->m_R_inv_diag.GetDim(); i++) {
+			const double d = std::abs( sparse_gp->m_R_inv_diag(i) );
 			if (d < dmin)
 				dmin = d;
 			if (d > dmax)
@@ -339,27 +355,27 @@ protected:
 	template <typename UpdateMethod>
 	void check_mat_update_and_dimension(UpdateMethod& method) {
 
-		sparse_gp->add_training_structure(struc_1);
+		sparse_gp->add_training_structure(*struc_1);
 
 		// Before matrix update, global matrices should be uninitialized
-		EXPECT_EQ(sparse_gp->Sigma.GetRows(), 0) << "Uninitialized Sigma matrix is not empty!";
-		EXPECT_EQ(sparse_gp->Kuu_inverse.GetRows(), 0) << "Uninitialized Kuu_inverse matrix is not empty!";
+		EXPECT_EQ(sparse_gp->m_Sigma.GetRows(), 0) << "Uninitialized Sigma matrix is not empty!";
+		EXPECT_EQ(sparse_gp->m_Kuu_inverse.GetRows(), 0) << "Uninitialized Kuu_inverse matrix is not empty!";
 
 		// Add specified subset of environments
 		std::vector<int> atoms = {0, 2, 4};
-		sparse_gp->add_specific_environments(struc_1, atoms, false); // No CUR
+		sparse_gp->add_specific_environments(*struc_1, per_kernel(atoms), false); // No CUR
 		method.update(*sparse_gp);
 
 		// The total number of sparse envs should be the sum of clusters across all kernels
-		int sparse_size = sparse_gp->sparse_descriptors[0].n_clusters +
-						  sparse_gp->sparse_descriptors[1].n_clusters;
+		int sparse_size = sparse_gp->m_sparse_descriptors[0].m_n_clusters +
+						  sparse_gp->m_sparse_descriptors[1].m_n_clusters;
 
-		EXPECT_EQ(sparse_gp->Sigma.GetRows(), sparse_size) << "Incorrect Sigma matrix dimensionality!";
+		EXPECT_EQ(sparse_gp->m_Sigma.GetRows(), sparse_size) << "Incorrect Sigma matrix dimensionality!";
 
-		// Kuu_inverse is deliberately not built by update_matrices_QR*() anymore: predict_DTC()
+		// Kuu_inverse is deliberately not built by update_matrices_QR/Cholesky() anymore: predict_DTC()
 		// uses the L_inv factor instead, and the compute_likelihood*() variants build their own
 		// local copy. The member stays declared but empty.
-		EXPECT_EQ(sparse_gp->Kuu_inverse.GetRows(), 0) << "Kuu_inverse matrix should not be built!";
+		EXPECT_EQ(sparse_gp->m_Kuu_inverse.GetRows(), 0) << "Kuu_inverse matrix should not be built!";
 	}
 
 
@@ -372,20 +388,20 @@ protected:
 	template <typename UpdateMethod>
 	void check_positive_uncertainties(UpdateMethod& method) {
 
-		sparse_gp->add_training_structure(struc_1);
-		sparse_gp->add_all_environments(struc_1, false); // No CUR
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
 		method.update(*sparse_gp);
 
 		// Predict variances on Structure 2
-		sparse_gp->predict_DTC(struc_2); // or predict_SOR()
+		sparse_gp->predict_DTC(*struc_2); // or predict_SOR()
 
 		// Check that variances on all labels are positive
-		int size = struc_2.variance_efs.GetDim();
+		int size = struc_2->m_variance_efs.GetDim();
 		for (int i = 0; i < size; i++)
-			EXPECT_GE(struc_2.variance_efs(i), 0.0) << "Negative variance at index " << i;
+			EXPECT_GE(struc_2->m_variance_efs(i), 0.0) << "Negative variance at index " << i;
 
 		// Compute cluster uncertainties
-		std::vector<CPKVectorD> cluster_variances = sparse_gp->compute_cluster_uncertainties(struc_2);
+		std::vector<CPKLAVectorD> cluster_variances = sparse_gp->compute_cluster_uncertainties(*struc_2);
 
 		for (int i = 0; i < (int)cluster_variances.size(); i++)
 			for (int j = 0; j < cluster_variances[i].GetDim(); j++)
@@ -402,13 +418,13 @@ protected:
 	template <typename UpdateMethod>
 	void check_sort_clusters_by_uncertainty(UpdateMethod& method) {
 
-		sparse_gp->add_training_structure(struc_1);
-		sparse_gp->add_all_environments(struc_1, false); // No CUR
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
 		method.update(*sparse_gp);
 
 		// Calculate and sort uncertainties for Structure 2
-		std::vector<CPKVectorD> variances;
-		std::vector<std::vector<int>> sorted_indices = sparse_gp->sort_clusters_by_uncertainty(struc_2, variances);
+		std::vector<CPKLAVectorD> variances;
+		std::vector<std::vector<int>> sorted_indices = sparse_gp->sort_clusters_by_uncertainty(*struc_2, variances);
 
 		// Ensure we got a sorting array for each kernel
 		ASSERT_EQ(sorted_indices.size(), kernels.size());
@@ -440,33 +456,33 @@ protected:
 	void check_set_hyperparameters(UpdateMethod& method) {
 
 		// GP1
-		sparse_gp->add_training_structure(struc_1);
-		sparse_gp->add_all_environments(struc_1, false); // No CUR
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
 		method.update(*sparse_gp);
 		sparse_gp->compute_likelihood_stable();
 
-		double likelihood_1 = sparse_gp->log_marginal_likelihood;
+		double likelihood_1 = sparse_gp->m_log_marginal_likelihood;
 
 		// Initialize a second GP with different noise hyperparameters
-		SparseGP sparse_gp_2(kernels, sigma_e + 0.5, sigma_f + 0.5, sigma_s + 0.5);
+		CXF_SparseGP sparse_gp_2(m_IN, kernels, sigma_e + 0.5, sigma_f + 0.5, sigma_s + 0.5);
 
-		sparse_gp_2.add_training_structure(struc_1);
-		sparse_gp_2.add_all_environments(struc_1, false); // No CUR
+		sparse_gp_2.add_training_structure(*struc_1);
+		sparse_gp_2.add_all_environments(*struc_1, false); // No CUR
 		method.update(sparse_gp_2);
 		sparse_gp_2.compute_likelihood_stable();
 
-		double likelihood_2 = sparse_gp_2.log_marginal_likelihood;
+		double likelihood_2 = sparse_gp_2.m_log_marginal_likelihood;
 
 		EXPECT_NE(likelihood_1, likelihood_2);
 
 		// Set GP2 hyperparameters equal to GP1
-		std::vector<double> gp1_hyps = sparse_gp->hyperparameters;
+		std::vector<double> gp1_hyps = sparse_gp->m_hyperparameters;
 		sparse_gp_2.set_hyperparameters(gp1_hyps);
 
 		method.update(sparse_gp_2);
 		sparse_gp_2.compute_likelihood_stable();
 
-		double likelihood_new = sparse_gp_2.log_marginal_likelihood;
+		double likelihood_new = sparse_gp_2.m_log_marginal_likelihood;
 
 		double tolerance = 1e-10;
 
@@ -481,21 +497,21 @@ protected:
 	template <typename UpdateMethod>
 	void check_likelihood_gradient_stable(UpdateMethod& method) {
 
-		sparse_gp->add_training_structure(struc_1);
-		sparse_gp->add_all_environments(struc_1, false); // No CUR
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
 
 		std::vector<int> atoms = {0, 3, 4};
-		sparse_gp->add_training_structure(struc_2);
-		sparse_gp->add_specific_environments(struc_2, atoms, false); // No CUR
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_specific_environments(*struc_2, per_kernel(atoms), false); // No CUR
 
 		method.update(*sparse_gp);
 
 		// Compute analytical gradient
 		sparse_gp->compute_likelihood_gradient_stable(false); // No precomputed KnK
-		CPKVectorD anal_grad = sparse_gp->likelihood_gradient;
+		CPKLAVectorD anal_grad = sparse_gp->m_likelihood_gradient;
 
 		// Setup Finite Difference
-		std::vector<double> base_hyps = sparse_gp->hyperparameters;
+		std::vector<double> base_hyps = sparse_gp->m_hyperparameters;
 
 		ASSERT_EQ(anal_grad.GetDim(), base_hyps.size())
 			<< "Gradient dimension mismatch!";
@@ -519,7 +535,7 @@ protected:
 			sparse_gp->set_hyperparameters(hyps_frwd);
 			method.update(*sparse_gp);
 			sparse_gp->compute_likelihood_stable();
-			double likelihood_frwd = sparse_gp->log_marginal_likelihood;
+			double likelihood_frwd = sparse_gp->m_log_marginal_likelihood;
 
 			// Backward step
 			std::vector<double> hyps_bkwd = base_hyps;
@@ -527,7 +543,7 @@ protected:
 			sparse_gp->set_hyperparameters(hyps_bkwd);
 			method.update(*sparse_gp);
 			sparse_gp->compute_likelihood_stable();
-			double likelihood_bkwd = sparse_gp->log_marginal_likelihood;
+			double likelihood_bkwd = sparse_gp->m_log_marginal_likelihood;
 
 			// Central Finite Difference
 			double num_grad = (likelihood_frwd - likelihood_bkwd) / (2.0 * delta);
@@ -553,12 +569,12 @@ protected:
 	template <typename UpdateMethod>
 	void check_precomputed_KnK(UpdateMethod& method) {
 
-		sparse_gp->add_training_structure(struc_1);
-		sparse_gp->add_all_environments(struc_1, false); // No CUR
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
 
 		std::vector<int> atoms = {0, 3, 4};
-		sparse_gp->add_training_structure(struc_2);
-		sparse_gp->add_specific_environments(struc_2, atoms, false); // No CUR
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_specific_environments(*struc_2, per_kernel(atoms), false); // No CUR
 
 		method.update(*sparse_gp);
 
@@ -567,13 +583,13 @@ protected:
 
 		// Standard path (precomputed_KnK = false)
 		sparse_gp->compute_likelihood_gradient_stable(false);
-		double likelihood_standard = sparse_gp->log_marginal_likelihood;
-		CPKVectorD grad_standard = sparse_gp->likelihood_gradient;
+		double likelihood_standard = sparse_gp->m_log_marginal_likelihood;
+		CPKLAVectorD grad_standard = sparse_gp->m_likelihood_gradient;
 
 		// Precomputed path (precomputed_KnK = true)
 		sparse_gp->compute_likelihood_gradient_stable(true);
-		double likelihood_precomputed = sparse_gp->log_marginal_likelihood;
-		CPKVectorD grad_precomputed = sparse_gp->likelihood_gradient;
+		double likelihood_precomputed = sparse_gp->m_log_marginal_likelihood;
+		CPKLAVectorD grad_precomputed = sparse_gp->m_likelihood_gradient;
 
 		double tolerance = 1e-5;
 
@@ -594,23 +610,23 @@ protected:
 	// ------------------------------------------------------------
 	// Sigma is the Posterior Covariance
 	// ------------------------------------------------------------
-	// Sigma must be the inverse of Sigma^-1 = Kuu + jitter*I + Kuf * D * Kuf^T, rebuilt
+	// Sigma must be the inverse of Sigma^-1 = Kuu + jitter*sigma_k^2*I + Kuf * D * Kuf^T, rebuilt
 	// here independently of the factorization. This is the check that catches a factor
 	// that sits at the wrong power, e.g. a Sigma that comes out as Sigma^2.
 	template <typename UpdateMethod>
 	void check_sigma_is_inverse(UpdateMethod& method) {
 
-		sparse_gp->add_training_structure(struc_1);
-		sparse_gp->add_all_environments(struc_1, false); // No CUR
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
 
 		std::vector<int> atoms = {0, 3, 4};
-		sparse_gp->add_training_structure(struc_2);
-		sparse_gp->add_specific_environments(struc_2, atoms, false); // No CUR
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_specific_environments(*struc_2, per_kernel(atoms), false); // No CUR
 
 		method.update(*sparse_gp);
 
-		const CPKMatrixD M    = reference_M();
-		const CPKMatrixD prod = PK_MatMatMul(sparse_gp->Sigma, M);
+		const CPKLAMatrixD M    = reference_M();
+		const CPKLAMatrixD prod = LA_MatMatMul(sparse_gp->m_Sigma, M);
 
 		ASSERT_EQ(prod.GetRows(), M.GetRows()) << "Sigma has the wrong dimensionality!";
 		ASSERT_EQ(prod.GetCols(), M.GetCols()) << "Sigma has the wrong dimensionality!";
@@ -634,18 +650,18 @@ protected:
 	template <typename UpdateMethod>
 	void check_alpha_solves_normal_equations(UpdateMethod& method) {
 
-		sparse_gp->add_training_structure(struc_1);
-		sparse_gp->add_all_environments(struc_1, false); // No CUR
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
 
 		std::vector<int> atoms = {0, 3, 4};
-		sparse_gp->add_training_structure(struc_2);
-		sparse_gp->add_specific_environments(struc_2, atoms, false); // No CUR
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_specific_environments(*struc_2, per_kernel(atoms), false); // No CUR
 
 		method.update(*sparse_gp);
 
-		const CPKMatrixD M   = reference_M();
-		const CPKVectorD rhs = PK_MatVecMul(sparse_gp->Kuf, PK_VecVecCWMul(sparse_gp->noise_vector, sparse_gp->y));
-		const CPKVectorD lhs = PK_MatVecMul(M, sparse_gp->alpha);
+		const CPKLAMatrixD M   = reference_M();
+		const CPKLAVectorD rhs = LA_MatVecMul(sparse_gp->m_Kuf, LA_VecVecCWMul(sparse_gp->m_noise_vector, sparse_gp->m_y));
+		const CPKLAVectorD lhs = LA_MatVecMul(M, sparse_gp->m_alpha);
 
 		ASSERT_EQ(lhs.GetDim(), rhs.GetDim()) << "alpha has the wrong dimensionality!";
 
@@ -671,30 +687,30 @@ protected:
 	template <typename UpdateMethod>
 	void check_r_inv_factorizes_M(UpdateMethod& method) {
 
-		sparse_gp->add_training_structure(struc_1);
-		sparse_gp->add_all_environments(struc_1, false); // No CUR
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
 
 		std::vector<int> atoms = {0, 3, 4};
-		sparse_gp->add_training_structure(struc_2);
-		sparse_gp->add_specific_environments(struc_2, atoms, false); // No CUR
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_specific_environments(*struc_2, per_kernel(atoms), false); // No CUR
 
 		method.update(*sparse_gp);
 
-		const int n = sparse_gp->Kuu.GetRows();
+		const int n = sparse_gp->m_Kuu.GetRows();
 
 		// R_inv must actually have been written
-		ASSERT_EQ(sparse_gp->R_inv.GetRows(), n) << "R_inv was not built!";
-		ASSERT_EQ(sparse_gp->R_inv.GetCols(), n) << "R_inv is not square!";
+		ASSERT_EQ(sparse_gp->m_R_inv.GetRows(), n) << "R_inv was not built!";
+		ASSERT_EQ(sparse_gp->m_R_inv.GetCols(), n) << "R_inv is not square!";
 
 		// The inverse of an upper triangular matrix is upper triangular
 		for (int i = 0; i < n; i++)
 			for (int j = 0; j < i; j++)
-				EXPECT_DOUBLE_EQ(sparse_gp->R_inv(i, j), 0.0)
+				EXPECT_DOUBLE_EQ(sparse_gp->m_R_inv(i, j), 0.0)
 					<< "R_inv is not upper triangular at (" << i << "," << j << ")";
 
 		// R^T R = Sigma^-1, hence R_inv^T * Sigma^-1 * R_inv = I.
-		const CPKMatrixD M    = reference_M();
-		const CPKMatrixD prod = PK_MatMatMatMul_TNN(sparse_gp->R_inv, M, sparse_gp->R_inv);
+		const CPKLAMatrixD M    = reference_M();
+		const CPKLAMatrixD prod = LA_MatMatMatMul_TNN(sparse_gp->m_R_inv, M, sparse_gp->m_R_inv);
 
 		// Follows the conditioning rather than the factorization
 		double tolerance = inverse_tolerance();
@@ -705,12 +721,12 @@ protected:
 					<< "R_inv^T * Sigma^-1 * R_inv is not the identity at (" << i << "," << j << ")";
 
 		// Cholesky always yields a positive diagonal, Householder does not normalize the sign.
-		// Mixed signs on a Cholesky run therefore mean PK_QR_Cholesky() failed and
-		// update_matrices_QR_Cholesky() silently fell back to the Householder path, which
+		// Mixed signs on a Cholesky run therefore mean Cholesky_Stuff() failed and
+		// update_matrices_Cholesky() silently fell back to the Householder path, which
 		// would leave every check above passing without the Cholesky path being exercised.
 		if (method.expects_positive_R_diagonal()) {
-			for (int i = 0; i < sparse_gp->R_inv_diag.GetDim(); i++)
-				EXPECT_GT(sparse_gp->R_inv_diag(i), 0.0)
+			for (int i = 0; i < sparse_gp->m_R_inv_diag.GetDim(); i++)
+				EXPECT_GT(sparse_gp->m_R_inv_diag(i), 0.0)
 					<< "R_inv diagonal not positive at " << i
 					<< " -- CholeskyQR fell back to the Householder path";
 		}

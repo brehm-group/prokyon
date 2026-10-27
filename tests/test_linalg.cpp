@@ -3,18 +3,24 @@
 #include <cmath>
 #include <random>
 
+#include "test_instance.h"
 #include "../src/core/pk_linalg.h"
 
 
 
 namespace {
 
+// The LA_* macros call m_LA
+CPKInstance & m_IN = g_IN;
+CPKLinAlg & m_LA = g_IN.m_LA;
+
+
 // A deterministic n x m matrix with entries in [-1, 1)
-CPKMatrixD random_matrix(int n, int m, unsigned seed) {
+CPKLAMatrixD random_matrix(int n, int m, unsigned seed) {
 	std::mt19937 rng(seed);
 	std::uniform_real_distribution<double> dist(-1.0, 1.0);
 
-	CPKMatrixD a = CPKMatrixD::Zero(n, m);
+	CPKLAMatrixD a = CPKLAMatrixD::Zero(m_IN, n, m);
 	for (int i = 0; i < n; i++)
 		for (int j = 0; j < m; j++)
 			a(i, j) = dist(rng);
@@ -23,19 +29,19 @@ CPKMatrixD random_matrix(int n, int m, unsigned seed) {
 
 
 // A symmetric PSD Gram matrix, M = A * A^T
-CPKMatrixD random_psd(int n, int rank, unsigned seed) {
-	return PK_MatMatMul_NT(random_matrix(n, rank, seed), random_matrix(n, rank, seed));
+CPKLAMatrixD random_psd(int n, int rank, unsigned seed) {
+	return LA_MatMatMul_NT(random_matrix(n, rank, seed), random_matrix(n, rank, seed));
 }
 
 
 // The reference score CUR used before the Cholesky path:
 // diag((M + shift*I)^-1)_e = sum_i eigvec(e,i)^2 / (max(eigval_i, 0) + shift)
-CPKVectorD diag_inverse_via_eigen(const CPKMatrixD& m, double shift) {
-	CPKVectorD eigvals;
-	CPKMatrixD eigvecs;
-	PK_SelfAdjointEigenSolver(m, eigvecs, eigvals);
+CPKLAVectorD diag_inverse_via_eigen(const CPKLAMatrixD& m, double shift) {
+	CPKLAVectorD eigvals(m_IN);
+	CPKLAMatrixD eigvecs(m_IN);
+	LA_SelfAdjointEigenSolver(m, eigvecs, eigvals);
 
-	CPKVectorD out = CPKVectorD::Zero(m.GetRows());
+	CPKLAVectorD out = CPKLAVectorD::Zero(m_IN, m.GetRows());
 	for (int i = 0; i < eigvals.GetDim(); i++) {
 		const double w = 1.0 / (std::max(eigvals(i), 0.0) + shift);
 		for (int e = 0; e < m.GetRows(); e++)
@@ -45,10 +51,10 @@ CPKVectorD diag_inverse_via_eigen(const CPKMatrixD& m, double shift) {
 }
 
 
-double largest_eigenvalue(const CPKMatrixD& m) {
-	CPKVectorD eigvals;
-	CPKMatrixD eigvecs;
-	PK_SelfAdjointEigenSolver(m, eigvecs, eigvals);
+double largest_eigenvalue(const CPKLAMatrixD& m) {
+	CPKLAVectorD eigvals(m_IN);
+	CPKLAMatrixD eigvecs(m_IN);
+	LA_SelfAdjointEigenSolver(m, eigvecs, eigvals);
 
 	double lmax = eigvals(0);
 	for (int i = 1; i < eigvals.GetDim(); i++)
@@ -59,8 +65,8 @@ double largest_eigenvalue(const CPKMatrixD& m) {
 
 
 // A Gram matrix a * a^T whose duplicate rows make exact duplicate environments
-CPKMatrixD gram(const CPKMatrixD& a) {
-	return PK_MatMatMul_NT(a, a);
+CPKLAMatrixD gram(const CPKLAMatrixD& a) {
+	return LA_MatMatMul_NT(a, a);
 }
 
 } // namespace
@@ -68,45 +74,45 @@ CPKMatrixD gram(const CPKMatrixD& a) {
 
 
 // ------------------------------------------------------------
-// PK_MatMaxAbsRowSum (Gershgorin Bound)
+// LA_MatMaxAbsRowSum (Gershgorin Bound)
 // ------------------------------------------------------------
 // CUR scales its regularizer by this value, so what matters is that it is an
 // upper bound on the largest eigenvalue and that it is tight at both extremes.
 
 TEST(LinalgMaxAbsRowSum, Identity) {
-	EXPECT_DOUBLE_EQ(PK_MatMaxAbsRowSum(CPKMatrixD::Identity(8, 8)), 1.0);
+	EXPECT_DOUBLE_EQ(LA_MatMaxAbsRowSum(CPKLAMatrixD::Identity(m_IN, 8, 8)), 1.0);
 }
 
 
 TEST(LinalgMaxAbsRowSum, AllOnes) {
 	// The all-ones matrix has lambda_max == n, so the bound is exact here too
 	const int n = 8;
-	EXPECT_DOUBLE_EQ(PK_MatMaxAbsRowSum(CPKMatrixD::Constant(n, n, 1.0)), (double)n);
+	EXPECT_DOUBLE_EQ(LA_MatMaxAbsRowSum(CPKLAMatrixD::Constant(m_IN, n, n, 1.0)), (double)n);
 }
 
 
 TEST(LinalgMaxAbsRowSum, UsesAbsoluteValues) {
 	// Off-diagonal signs must not cancel: row 0 sums to |2| + |-3| + |1| == 6
-	CPKMatrixD m = CPKMatrixD::Zero(3, 3);
+	CPKLAMatrixD m = CPKLAMatrixD::Zero(m_IN, 3, 3);
 	m(0, 0) =  2.0; m(0, 1) = -3.0; m(0, 2) =  1.0;
 	m(1, 0) = -3.0; m(1, 1) =  1.0; m(1, 2) =  0.0;
 	m(2, 0) =  1.0; m(2, 1) =  0.0; m(2, 2) =  1.0;
 
-	EXPECT_DOUBLE_EQ(PK_MatMaxAbsRowSum(m), 6.0);
+	EXPECT_DOUBLE_EQ(LA_MatMaxAbsRowSum(m), 6.0);
 }
 
 
 TEST(LinalgMaxAbsRowSum, EmptyMatrix) {
-	CPKMatrixD m; // 0 x 0
-	EXPECT_DOUBLE_EQ(PK_MatMaxAbsRowSum(m), 0.0);
+	CPKLAMatrixD m(m_IN); // 0 x 0
+	EXPECT_DOUBLE_EQ(LA_MatMaxAbsRowSum(m), 0.0);
 }
 
 
 TEST(LinalgMaxAbsRowSum, BoundsLargestEigenvalue) {
-	// The `PK_MatMaxAbsRowSum` should return the upper bound on lambda_max
+	// The `LA_MatMaxAbsRowSum` should return the upper bound on lambda_max
 	for (unsigned seed = 1; seed <= 4; seed++) {
-		const CPKMatrixD m = random_psd(40, 25, seed);
-		const double bound = PK_MatMaxAbsRowSum(m);
+		const CPKLAMatrixD m = random_psd(40, 25, seed);
+		const double bound = LA_MatMaxAbsRowSum(m);
 		const double lmax  = largest_eigenvalue(m);
 
 		EXPECT_GE(bound, lmax) << "Gershgorin bound is below lambda_max, seed " << seed;
@@ -124,16 +130,16 @@ TEST(LinalgMaxAbsRowSum, BoundsLargestEigenvalue) {
 
 
 // ------------------------------------------------------------
-// PK_DiagInverseSPD (Cholesky Diag-Inverse)
+// LA_DiagRegInverse (Cholesky Diag-Inverse)
 // ------------------------------------------------------------
 // Given the same shift, the Cholesky path must reproduce the eigendecomposition.
 
 TEST(LinalgDiagInverseSPD, MatchesEigendecomp) {
-	const CPKMatrixD m = random_psd(30, 30, 7); // well conditioned
-	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(m);
+	const CPKLAMatrixD m = random_psd(30, 30, 7); // well conditioned
+	const double shift = 1.0e-6 * LA_MatMaxAbsRowSum(m);
 
-	const CPKVectorD chol = PK_DiagInverseSPD(m, shift);
-	const CPKVectorD eig  = diag_inverse_via_eigen(m, shift);
+	const CPKLAVectorD chol = LA_DiagRegInverse(m, shift);
+	const CPKLAVectorD eig  = diag_inverse_via_eigen(m, shift);
 
 	ASSERT_EQ(chol.GetDim(), eig.GetDim());
 	for (int i = 0; i < chol.GetDim(); i++)
@@ -148,17 +154,17 @@ TEST(LinalgDiagInverseSPD, MatchesEigendecompRankDeficient) {
 	const int n = 24;
 	// `A` must be at least as wide as it is tall, so that the only null directions of M = A * A^T
 	// are the two the duplicate rows create. A narrower `A` would be rank deficient on its own.
-	CPKMatrixD A = random_matrix(n, n, 3);
+	CPKLAMatrixD A = random_matrix(n, n, 3);
 	for (int j = 0; j < A.GetCols(); j++) { // rows 0 and 1, and rows n-2 and n-1, become identical
 		A(1, j) = A(0, j);
 		A(n - 1, j) = A(n - 2, j);
 	}
-	const CPKMatrixD M = PK_MatMatMul_NT(A, A);
+	const CPKLAMatrixD M = LA_MatMatMul_NT(A, A);
 
-	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(M);
+	const double shift = 1.0e-6 * LA_MatMaxAbsRowSum(M);
 
-	const CPKVectorD chol = PK_DiagInverseSPD(M, shift);
-	const CPKVectorD eig  = diag_inverse_via_eigen(M, shift);
+	const CPKLAVectorD chol = LA_DiagRegInverse(M, shift);
+	const CPKLAVectorD eig  = diag_inverse_via_eigen(M, shift);
 
 	ASSERT_EQ(chol.GetDim(), eig.GetDim());
 	for (int i = 0; i < chol.GetDim(); i++)
@@ -177,13 +183,13 @@ TEST(LinalgDiagInverseSPD, RetriesWhenCholeskyFails) {
 	// A PSD matrix can come out numerically indefinite, in which case the shift
 	// may not be enough to restore the Cholesky's positivity test. Rather than
 	// abort, the shift is grown by 100x until the factorization succeeds.
-	CPKMatrixD m = CPKMatrixD::Zero(3, 3);
+	CPKLAMatrixD m = CPKLAMatrixD::Zero(m_IN, 3, 3);
 	m(0, 0) =  1.0;
 	m(1, 1) =  1.0;
 	m(2, 2) = -1.0; // indefinite by far more than the shift
 
 	// Shifts tried: 3e-5, 3e-3, 0.3, 30 -> the fourth succeeds (-1 + 30 == 29)
-	const CPKVectorD d = PK_DiagInverseSPD(m, 3.0e-5);
+	const CPKLAVectorD d = LA_DiagRegInverse(m, 3.0e-5);
 
 	ASSERT_EQ(d.GetDim(), 3);
 	for (int i = 0; i < 3; i++) {
@@ -198,7 +204,7 @@ TEST(LinalgDiagInverseSPD, RetriesWhenCholeskyFails) {
 
 
 // ------------------------------------------------------------
-// PK_SeqDiagInverseDiscard (Sequential Greedy Selection)
+// LA_DiagRegInvSeqDiscard (Sequential Greedy Selection)
 // ------------------------------------------------------------
 // Greedy removal by largest diag((M + shift*I)^-1), with the survivors re-scored
 // after every removal via rank-one downdates of the inverse. The distinguishing
@@ -207,19 +213,19 @@ TEST(LinalgDiagInverseSPD, RetriesWhenCholeskyFails) {
 
 TEST(LinalgSeqDiscard, OneCopyPerPair) {
 	// Envs {0,1} and {2,3} are duplicate pairs; 4 and 5 are unique
-	CPKMatrixD a = random_matrix(6, 12, 11);
+	CPKLAMatrixD a = random_matrix(6, 12, 11);
 	for (int j = 0; j < a.GetCols(); j++) {
 		a(1, j) = a(0, j);
 		a(3, j) = a(2, j);
 	}
-	const CPKMatrixD m = gram(a);
-	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(m);
+	const CPKLAMatrixD m = gram(a);
+	const double shift = 1.0e-6 * LA_MatMaxAbsRowSum(m);
 
 	// One group, capped at 4 -> two removals
 	const std::vector<int> env_type(6, 0);
 	const std::vector<int> caps(1, 4);
 
-	const std::vector<int> discard = PK_SeqDiagInverseDiscard(m, shift, env_type, caps, 1.0e-2);
+	const std::vector<int> discard = LA_DiagRegInvSeqDiscard(m, shift, env_type, caps, 1.0e-2);
 
 	// One copy per pair, the oldest of each: sequential re-scoring collapses the
 	// partner's score after the first removal, so the second removal moves to the
@@ -232,20 +238,20 @@ TEST(LinalgSeqDiscard, OneCopyPerPair) {
 
 TEST(LinalgSeqDiscard, TripletAndPair) {
 	// Envs {0,1,2} are a duplicate triplet, {3,4} a pair; 5, 6, 7 are unique
-	CPKMatrixD a = random_matrix(8, 16, 12);
+	CPKLAMatrixD a = random_matrix(8, 16, 12);
 	for (int j = 0; j < a.GetCols(); j++) {
 		a(1, j) = a(0, j);
 		a(2, j) = a(0, j);
 		a(4, j) = a(3, j);
 	}
-	const CPKMatrixD m = gram(a);
-	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(m);
+	const CPKLAMatrixD m = gram(a);
+	const double shift = 1.0e-6 * LA_MatMaxAbsRowSum(m);
 
 	// One group, capped at 5 -> three removals
 	const std::vector<int> env_type(8, 0);
 	const std::vector<int> caps(1, 5);
 
-	const std::vector<int> discard = PK_SeqDiagInverseDiscard(m, shift, env_type, caps, 1.0e-2);
+	const std::vector<int> discard = LA_DiagRegInvSeqDiscard(m, shift, env_type, caps, 1.0e-2);
 
 	// Two copies from the triplet and one from the pair
 	// (a one-shot ranking deletes the whole triplet, ids {0,1,2},
@@ -259,24 +265,24 @@ TEST(LinalgSeqDiscard, TripletAndPair) {
 
 TEST(LinalgSeqDiscard, RespectsCaps) {
 	// Group 0: envs {0,1,2}, with {0,1} duplicates; group 1: envs {3,4}, duplicates
-	CPKMatrixD a = random_matrix(5, 10, 13);
+	CPKLAMatrixD a = random_matrix(5, 10, 13);
 	for (int j = 0; j < a.GetCols(); j++) {
 		a(1, j) = a(0, j);
 		a(4, j) = a(3, j);
 	}
-	const CPKMatrixD m = gram(a);
-	const double shift = 1.0e-6 * PK_MatMaxAbsRowSum(m);
+	const CPKLAMatrixD m = gram(a);
+	const double shift = 1.0e-6 * LA_MatMaxAbsRowSum(m);
 
 	std::vector<int> env_type = {0, 0, 0, 1, 1};
 
 	// Group 0 is over its cap by one; group 1 is AT its cap and must lose nothing,
 	// even though it holds the most redundant envs of the whole set
 	std::vector<int> caps = {2, 2};
-	const std::vector<int> discard = PK_SeqDiagInverseDiscard(m, shift, env_type, caps, 1.0e-2);
+	const std::vector<int> discard = LA_DiagRegInvSeqDiscard(m, shift, env_type, caps, 1.0e-2);
 	ASSERT_EQ((int)discard.size(), 1);
 	EXPECT_EQ(discard[0], 0);
 
 	// No group over its cap -> nothing to do
 	caps = {3, 2};
-	EXPECT_TRUE(PK_SeqDiagInverseDiscard(m, shift, env_type, caps, 1.0e-2).empty());
+	EXPECT_TRUE(LA_DiagRegInvSeqDiscard(m, shift, env_type, caps, 1.0e-2).empty());
 }

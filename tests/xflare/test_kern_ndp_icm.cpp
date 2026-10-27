@@ -11,9 +11,9 @@ protected:
 	double sigma;
 	double power;
 
-	CPKMatrixD icm_coeffs;
+	CPKLAMatrixD icm_coeffs{m_IN};
 
-	NormalizedDotProduct_ICM kernel;
+	CXF_NormalizedDotProduct_ICM* kernel = nullptr;
 
 	void SetUp() override {
 		KernelTest::SetUp();
@@ -22,9 +22,9 @@ protected:
 		power = 2.0;
 
 		// Get the number of atom types
-		int n_types = envs.n_types;
+		int n_types = envs.m_n_types;
 		// Initialize the coregionalization matrix as an Identity matrix of size (n_types x n_types)
-		icm_coeffs = CPKMatrixD::Identity(n_types, n_types);
+		icm_coeffs = CPKLAMatrixD::Identity(m_IN, n_types, n_types);
 
 		// Nudge the off-diagonal elements to prevent divide-by-zero in the (now old) envs_envs_grad function!
 		// for (int i = 0; i < n_types; i++)
@@ -33,7 +33,12 @@ protected:
 		// 			icm_coeffs(i, j) += 0.1;
 
 		// Build the kernel
-		kernel = NormalizedDotProduct_ICM(sigma, power, icm_coeffs);
+		kernel = new CXF_NormalizedDotProduct_ICM(m_IN, sigma, power, icm_coeffs);
+	}
+
+	void TearDown() override {
+		delete kernel;
+		KernelTest::TearDown();
 	}
 
 
@@ -42,14 +47,14 @@ protected:
 	// ------------------------------------------------------------------
 	void check_ndp_equivalence() {
 		// 1. Initialize the base NDP kernel for comparison
-		NormalizedDotProduct base_kernel(sigma, power);
+		CXF_NormalizedDotProduct base_kernel(m_IN, sigma, power);
 
-		std::vector<double> hyps_icm  = kernel.kernel_hyperparameters;
-		std::vector<double> hyps_base = base_kernel.kernel_hyperparameters;
+		std::vector<double> hyps_icm  = kernel->m_kernel_hyperparameters;
+		std::vector<double> hyps_base = base_kernel.m_kernel_hyperparameters;
 
 		// Test 1: envs_envs Equivalence
-		CPKMatrixD K_uu_icm  = kernel.envs_envs(envs, envs, hyps_icm);
-		CPKMatrixD K_uu_base = base_kernel.envs_envs(envs, envs, hyps_base);
+		CPKLAMatrixD K_uu_icm  = kernel->envs_envs(envs, envs, hyps_icm);
+		CPKLAMatrixD K_uu_base = base_kernel.envs_envs(envs, envs, hyps_base);
 
 		ASSERT_EQ(K_uu_icm.GetRows(), K_uu_base.GetRows());
 		ASSERT_EQ(K_uu_icm.GetCols(), K_uu_base.GetCols());
@@ -62,8 +67,8 @@ protected:
 		}
 
 		// Test 2: envs_struc Equivalence
-		CPKMatrixD K_uf_icm  = kernel.envs_struc(envs, desc_2, hyps_icm);
-		CPKMatrixD K_uf_base = base_kernel.envs_struc(envs, desc_2, hyps_base);
+		CPKLAMatrixD K_uf_icm  = kernel->envs_struc(envs, *desc_2, hyps_icm);
+		CPKLAMatrixD K_uf_base = base_kernel.envs_struc(envs, *desc_2, hyps_base);
 
 		ASSERT_EQ(K_uf_icm.GetRows(), K_uf_base.GetRows());
 		ASSERT_EQ(K_uf_icm.GetCols(), K_uf_base.GetCols());
@@ -76,8 +81,8 @@ protected:
 		}
 
 		// Test 3: struc_struc Equivalence
-		CPKMatrixD K_ff_icm  = kernel.struc_struc(desc_1, desc_2, hyps_icm);
-		CPKMatrixD K_ff_base = base_kernel.struc_struc(desc_1, desc_2, hyps_base);
+		CPKLAMatrixD K_ff_icm  = kernel->struc_struc(*desc_1, *desc_2, hyps_icm);
+		CPKLAMatrixD K_ff_base = base_kernel.struc_struc(*desc_1, *desc_2, hyps_base);
 
 		ASSERT_EQ(K_ff_icm.GetRows(), K_ff_base.GetRows());
 		ASSERT_EQ(K_ff_icm.GetCols(), K_ff_base.GetCols());
@@ -95,61 +100,61 @@ protected:
 
 
 TEST_F(NormDotProductICMTest, KffMatrixSymmetry) {
-	check_Kff_symmetry(kernel);
+	check_Kff_symmetry(*kernel);
 }
 
 
 TEST_F(NormDotProductICMTest, KuuMatrixSymmetry) {
-	check_Kuu_symmetry(kernel);
+	check_Kuu_symmetry(*kernel);
 }
 
 TEST_F(NormDotProductICMTest, KuuMatchKff) {
-	check_Kuu_matches_Kff(kernel);
+	check_Kuu_matches_Kff(*kernel);
 }
 
 
 TEST_F(NormDotProductICMTest, KufMatchKff) {
-	check_Kuf_matches_Kff(kernel);
+	check_Kuf_matches_Kff(*kernel);
 }
 
 
 TEST_F(NormDotProductICMTest, SelfKernelMatchKff) {
-	check_self_kernel_diagonal(kernel);
+	check_self_kernel_diagonal(*kernel);
 }
 
 
 TEST_F(NormDotProductICMTest, EnergyForceGrad) {
-	check_energy_force_fd(kernel);
+	check_energy_force_fd(*kernel);
 }
 
-#ifdef PK_FLARE_STRESS
+#ifdef PK_XFLARE_STRESS
 TEST_F(NormDotProductICMTest, EnergyStressGrad) {
-	check_energy_stress_fd(kernel);
+	check_energy_stress_fd(*kernel);
 }
 #endif
 
 TEST_F(NormDotProductICMTest, ForceForceGrad) {
-	check_force_force_fd(kernel);
+	check_force_force_fd(*kernel);
 }
 
-#ifdef PK_FLARE_STRESS
+#ifdef PK_XFLARE_STRESS
 TEST_F(NormDotProductICMTest, ForceStressGrad) {
-	check_force_stress_fd(kernel);
+	check_force_stress_fd(*kernel);
 }
 
 
 TEST_F(NormDotProductICMTest, StressStressGrad) {
-	check_stress_stress_fd(kernel);
+	check_stress_stress_fd(*kernel);
 }
 #endif
 
 TEST_F(NormDotProductICMTest, EnvsEnvsGrad) {
-	check_envs_envs_grad_fd(kernel);
+	check_envs_envs_grad_fd(*kernel);
 }
 
 
 TEST_F(NormDotProductICMTest, EnvsStrucGrad) {
-	check_envs_struc_grad_fd(kernel);
+	check_envs_struc_grad_fd(*kernel);
 }
 
 

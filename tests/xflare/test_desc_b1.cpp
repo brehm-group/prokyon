@@ -10,43 +10,47 @@ protected:
 	std::vector<int> descriptor_settings;
 	int N = 8;    // Number of radial functions
 
-	B1 descriptor;
+	CXF_B1* descriptor = nullptr;
 
 	void SetUp() override {
 		DescriptorTest::SetUp();
 
 		descriptor_settings = {nos, N};
-		descriptor = B1(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+		descriptor = new CXF_B1(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+	}
+
+	void TearDown() override {
+		delete descriptor;
 	}
 };
 
 
 TEST_F(B1Test, Dimensionality) {
 	int n_radial = nos * N;
-	check_dimensionality(descriptor, n_radial);
+	check_dimensionality(*descriptor, n_radial);
 }
 
 
 TEST_F(B1Test, IsolatedAtom) {
-	check_isolated_atom(descriptor);
+	check_isolated_atom(*descriptor);
 }
 
 
 TEST_F(B1Test, TranslationalInvariance) {
-	check_translational_invariance(descriptor);
+	check_translational_invariance(*descriptor);
 }
 
 
 TEST_F(B1Test, RotationalInvariance) {
-	check_rotational_invariance(descriptor);
+	check_rotational_invariance(*descriptor);
 }
 
 
 TEST_F(B1Test, PermutationInvariance) {
-	check_permutational_invariance(descriptor);
+	check_permutational_invariance(*descriptor);
 }
 
 
 TEST_F(B1Test, DescriptorGradient) {
-	check_gradient(descriptor);
+	check_gradient(*descriptor);
 }

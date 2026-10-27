@@ -11,13 +11,17 @@ protected:
 	int N = 6;    // Number of radial functions
 	int lmax = 3; // Maximum spherical harmonic degree
 
-	B2_Simple descriptor;
+	CXF_B2_Simple* descriptor = nullptr;
 
 	void SetUp() override {
 		DescriptorTest::SetUp();
 
 		descriptor_settings = {nos, N, lmax};
-		descriptor = B2_Simple(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+		descriptor = new CXF_B2_Simple(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+	}
+
+	void TearDown() override {
+		delete descriptor;
 	}
 };
 
@@ -27,30 +31,30 @@ TEST_F(B2SimpleTest, Dimensionality) {
 	int n_radial = nos * N;
 	int expected_n_d = n_radial * (lmax + 1);
 
-	check_dimensionality(descriptor, expected_n_d);
+	check_dimensionality(*descriptor, expected_n_d);
 }
 
 
 TEST_F(B2SimpleTest, IsolatedAtom) {
-	check_isolated_atom(descriptor);
+	check_isolated_atom(*descriptor);
 }
 
 
 TEST_F(B2SimpleTest, TranslationalInvariance) {
-	check_translational_invariance(descriptor);
+	check_translational_invariance(*descriptor);
 }
 
 
 TEST_F(B2SimpleTest, RotationalInvariance) {
-	check_rotational_invariance(descriptor);
+	check_rotational_invariance(*descriptor);
 }
 
 
 TEST_F(B2SimpleTest, PermutationInvariance) {
-	check_permutational_invariance(descriptor);
+	check_permutational_invariance(*descriptor);
 }
 
 
 TEST_F(B2SimpleTest, DescriptorGradient) {
-	check_gradient(descriptor);
+	check_gradient(*descriptor);
 }

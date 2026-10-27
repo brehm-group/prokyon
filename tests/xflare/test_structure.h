@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include "../test_instance.h"
 #include "../../src/core/pk_math.h"
 #include "../../src/core/pk_linalg.h"
 
@@ -19,13 +20,16 @@
  */
 class StructureTest : public ::testing::Test {
 protected:
+	CPKInstance & m_IN = g_IN;
+	CPKLinAlg & m_LA = g_IN.m_LA;
+
 	std::vector<int> species;
 	std::vector<CPKVector3> positions;
 	CPKMatrix3 cell;
 
-	CPKVectorD energy;
-	CPKVectorD forces;
-	CPKVectorD stress;
+	CPKLAVectorD energy{m_IN};
+	CPKLAVectorD forces{m_IN};
+	CPKLAVectorD stress{m_IN};
 
 	int nos;
 	double cutoff;
@@ -58,10 +62,10 @@ protected:
 		positions.push_back(CPKVector3(6.0, 0.5, 1.5));
 
 		// Total energy
-		energy = CPKVectorD::Constant(1, -648.6);
+		energy = CPKLAVectorD::Constant(m_IN, 1, -648.6);
 
 		// Atomic forces
-		forces = CPKVectorD(species.size() * 3);
+		forces = CPKLAVectorD(m_IN, species.size() * 3);
 		std::vector<double> f = {
 			-2.531001, -1.780552, -1.484800,
 			-2.001608, -3.389642, -1.081089,
@@ -74,7 +78,7 @@ protected:
 			forces(i) = f[i];
 
 		// Stress tensor
-		stress = CPKVectorD(6);
+		stress = CPKLAVectorD(m_IN, 6);
 		std::vector<double> s = {
 			-0.06319821, -0.03438321,  0.01854060,
 			-0.10382885, -0.01797043, -0.03051468
@@ -125,10 +129,10 @@ protected:
 		positions.push_back(CPKVector3( 2.416030, 9.950310, 6.620120 ));
 
 		// Total energy
-		energy = CPKVectorD::Constant(1, -9223.24);
+		energy = CPKLAVectorD::Constant(m_IN, 1, -9223.24);
 
 		// Atomic forces
-		forces = CPKVectorD(species.size() * 3);
+		forces = CPKLAVectorD(m_IN, species.size() * 3);
 		std::vector<double> f = {
 			 0.544157, -0.357170,  2.289509,
 			 1.340309, -0.565931,  0.180027,
@@ -167,7 +171,7 @@ protected:
 			forces(i) = f[i];
 
 		// Stress tensor
-		stress = CPKVectorD(6);
+		stress = CPKLAVectorD(m_IN, 6);
 		std::vector<double> s = {
 			-0.01837629, -0.00045216, -0.00136638,
 			-0.01592033,  0.00311926, -0.02374864

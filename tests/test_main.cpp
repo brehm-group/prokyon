@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
-#include "../src/core/pk_timing.h"
-#include "../src/core/pk_memlog.h"
+#include "test_instance.h"
+
+
+CPKInstance g_IN;
 
 
 int main(int argc, char **argv) {
@@ -10,9 +12,12 @@ int main(int argc, char **argv) {
 	::testing::InitGoogleTest(&argc, argv);
 
 	// Initialize global state!
-	PK_Timer_Init();
+	// Not InitializeInstance(): its header printout would break gtest_discover_tests().
+	#ifdef PK_TIMING_LEVEL
+		g_IN.m_Timer.Initialize();
+	#endif
 	#ifdef PK_MEMLOG
-		PK_MemLog_Init();
+		g_IN.m_MemLog.Initialize();
 	#endif
 
 	// Run the tests

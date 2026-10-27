@@ -22,13 +22,13 @@ protected:
 	double power;
 	double length_scale;
 
-	NormalizedDotProduct ndp_kernel;
-	SquaredExponential se_kernel;
-	NormalizedDotProduct_ICM icm_kernel;
+	CXF_NormalizedDotProduct* ndp_kernel = nullptr;
+	CXF_SquaredExponential* se_kernel = nullptr;
+	CXF_NormalizedDotProduct_ICM* icm_kernel = nullptr;
 
-	B2* make_descriptor( const std::vector<int> & descriptor_settings ) override {
+	CXF_B2* make_descriptor( const std::vector<int> & descriptor_settings ) override {
 
-		return new B2( radial_basis, cutoff_function, radial_hyps, cutoff_hyps,
+		return new CXF_B2( m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps,
 			descriptor_settings, asymmetric_cutoffs() );
 	}
 
@@ -39,17 +39,24 @@ protected:
 		power        = 2.0;
 		length_scale = 2.5;
 
-		ndp_kernel = NormalizedDotProduct(sigma, power);
-		se_kernel  = SquaredExponential(sigma, length_scale);
+		ndp_kernel = new CXF_NormalizedDotProduct(m_IN, sigma, power);
+		se_kernel  = new CXF_SquaredExponential(m_IN, sigma, length_scale);
 
-		const int n_types = envs.n_types;
-		CPKMatrixD icm_coeffs = CPKMatrixD::Identity(n_types, n_types);
+		const int n_types = envs.m_n_types;
+		CPKLAMatrixD icm_coeffs = CPKLAMatrixD::Identity(m_IN, n_types, n_types);
 		for (int i = 0; i < n_types; i++)
 			for (int j = 0; j < n_types; j++)
 				if (i != j)
 					icm_coeffs(i, j) = 0.3;
 
-		icm_kernel = NormalizedDotProduct_ICM(sigma, power, icm_coeffs);
+		icm_kernel = new CXF_NormalizedDotProduct_ICM(m_IN, sigma, power, icm_coeffs);
+	}
+
+	void TearDown() override {
+		delete ndp_kernel;
+		delete se_kernel;
+		delete icm_kernel;
+		KernelTest::TearDown();
 	}
 
 };
@@ -60,17 +67,17 @@ protected:
 // energy block, which is what makes the predicted forces conservative.
 // ---------------------------------------------------------------------------
 TEST_F(MultiCutoffKernelTest, EnergyForceGradNDP) {
-	check_energy_force_fd(ndp_kernel);
+	check_energy_force_fd(*ndp_kernel);
 }
 
 
 TEST_F(MultiCutoffKernelTest, EnergyForceGradICM) {
-	check_energy_force_fd(icm_kernel);
+	check_energy_force_fd(*icm_kernel);
 }
 
 
 TEST_F(MultiCutoffKernelTest, EnergyForceGradSE) {
-	check_energy_force_fd(se_kernel);
+	check_energy_force_fd(*se_kernel);
 }
 
 
@@ -79,15 +86,15 @@ TEST_F(MultiCutoffKernelTest, EnergyForceGradSE) {
 // columns back to struc_struc, whose force row the checks above pin down.
 // ---------------------------------------------------------------------------
 TEST_F(MultiCutoffKernelTest, KufMatchKffNDP) {
-	check_Kuf_matches_Kff(ndp_kernel);
+	check_Kuf_matches_Kff(*ndp_kernel);
 }
 
 
 TEST_F(MultiCutoffKernelTest, KufMatchKffICM) {
-	check_Kuf_matches_Kff(icm_kernel);
+	check_Kuf_matches_Kff(*icm_kernel);
 }
 
 
 TEST_F(MultiCutoffKernelTest, KufMatchKffSE) {
-	check_Kuf_matches_Kff(se_kernel);
+	check_Kuf_matches_Kff(*se_kernel);
 }

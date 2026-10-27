@@ -28,27 +28,27 @@ protected:
 	}
 
 	// Helper function to compare two sets of descriptor values element by element.
-	void expect_same_values(const DescriptorValues& a, const DescriptorValues& b) {
-		ASSERT_EQ(a.n_descriptors, b.n_descriptors);
-		ASSERT_EQ(a.n_types, b.n_types);
-		ASSERT_EQ(a.n_neighbor_total, b.n_neighbor_total);
+	void expect_same_values(const CXF_DescriptorValues& a, const CXF_DescriptorValues& b) {
+		ASSERT_EQ(a.m_n_descriptors, b.m_n_descriptors);
+		ASSERT_EQ(a.m_n_types, b.m_n_types);
+		ASSERT_EQ(a.m_n_neighbor_total, b.m_n_neighbor_total);
 
-		for (int s = 0; s < a.n_types; s++) {
-			ASSERT_EQ(a.n_clusters_by_type[s], b.n_clusters_by_type[s]);
+		for (int s = 0; s < a.m_n_types; s++) {
+			ASSERT_EQ(a.m_n_clusters_by_type[s], b.m_n_clusters_by_type[s]);
 
-			for (int c = 0; c < a.n_clusters_by_type[s]; c++) {
-				EXPECT_DOUBLE_EQ(a.descriptor_norms[s](c), b.descriptor_norms[s](c))
+			for (int c = 0; c < a.m_n_clusters_by_type[s]; c++) {
+				EXPECT_DOUBLE_EQ(a.m_descriptor_norms[s](c), b.m_descriptor_norms[s](c))
 					<< "Norm mismatch for species " << s << ", cluster " << c;
 
-				for (int n = 0; n < a.n_descriptors; n++)
-					EXPECT_DOUBLE_EQ(a.descriptors[s](c, n), b.descriptors[s](c, n))
+				for (int n = 0; n < a.m_n_descriptors; n++)
+					EXPECT_DOUBLE_EQ(a.m_descriptors[s](c, n), b.m_descriptors[s](c, n))
 						<< "Mismatch for species " << s << ", cluster " << c << ", feature " << n;
 			}
 
 			// Built from the force derivatives, so this covers the gradient path too.
-			ASSERT_EQ(a.descriptor_force_dots[s].GetDim(), b.descriptor_force_dots[s].GetDim());
-			for (int n = 0; n < a.descriptor_force_dots[s].GetDim(); n++)
-				EXPECT_DOUBLE_EQ(a.descriptor_force_dots[s](n), b.descriptor_force_dots[s](n))
+			ASSERT_EQ(a.m_descriptor_force_dots[s].GetDim(), b.m_descriptor_force_dots[s].GetDim());
+			for (int n = 0; n < a.m_descriptor_force_dots[s].GetDim(); n++)
+				EXPECT_DOUBLE_EQ(a.m_descriptor_force_dots[s](n), b.m_descriptor_force_dots[s](n))
 					<< "Force dot mismatch for species " << s << ", entry " << n;
 		}
 	}
@@ -61,18 +61,18 @@ protected:
 // ---------------------------------------------------------------------------
 TEST_F(MultiCutoffTest, ConstantMatrixMatchesScalarB2) {
 
-	B2 desc_scalar(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
-	B2 desc_matrix(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
-		CPKMatrixD::Constant(nos, nos, cutoff));
+	CXF_B2 desc_scalar(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+	CXF_B2 desc_matrix(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
+		CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff));
 
-	std::vector<Descriptor*> scalar_calcs = {&desc_scalar};
-	std::vector<Descriptor*> matrix_calcs = {&desc_matrix};
+	std::vector<CXF_Descriptor*> scalar_calcs = {&desc_scalar};
+	std::vector<CXF_Descriptor*> matrix_calcs = {&desc_matrix};
 
-	Structure struc_scalar(cell, species, positions, cutoff, scalar_calcs);
-	Structure struc_matrix(cell, species, positions, cutoff, matrix_calcs);
+	CXF_Structure struc_scalar(m_IN, cell, species, positions, cutoff, scalar_calcs);
+	CXF_Structure struc_matrix(m_IN, cell, species, positions, cutoff, matrix_calcs);
 
-	DescriptorValues vals_scalar = desc_scalar.compute_struc(struc_scalar);
-	DescriptorValues vals_matrix = desc_matrix.compute_struc(struc_matrix);
+	CXF_DescriptorValues vals_scalar = desc_scalar.compute_struc(struc_scalar);
+	CXF_DescriptorValues vals_matrix = desc_matrix.compute_struc(struc_matrix);
 
 	expect_same_values(vals_scalar, vals_matrix);
 }
@@ -82,18 +82,18 @@ TEST_F(MultiCutoffTest, ConstantMatrixMatchesScalarB3) {
 
 	std::vector<int> b3_settings = {nos, 2, 2};
 
-	B3 desc_scalar(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings);
-	B3 desc_matrix(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings,
-		CPKMatrixD::Constant(nos, nos, cutoff));
+	CXF_B3 desc_scalar(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings);
+	CXF_B3 desc_matrix(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings,
+		CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff));
 
-	std::vector<Descriptor*> scalar_calcs = {&desc_scalar};
-	std::vector<Descriptor*> matrix_calcs = {&desc_matrix};
+	std::vector<CXF_Descriptor*> scalar_calcs = {&desc_scalar};
+	std::vector<CXF_Descriptor*> matrix_calcs = {&desc_matrix};
 
-	Structure struc_scalar(cell, species, positions, cutoff, scalar_calcs);
-	Structure struc_matrix(cell, species, positions, cutoff, matrix_calcs);
+	CXF_Structure struc_scalar(m_IN, cell, species, positions, cutoff, scalar_calcs);
+	CXF_Structure struc_matrix(m_IN, cell, species, positions, cutoff, matrix_calcs);
 
-	DescriptorValues vals_scalar = desc_scalar.compute_struc(struc_scalar);
-	DescriptorValues vals_matrix = desc_matrix.compute_struc(struc_matrix);
+	CXF_DescriptorValues vals_scalar = desc_scalar.compute_struc(struc_scalar);
+	CXF_DescriptorValues vals_matrix = desc_matrix.compute_struc(struc_matrix);
 
 	expect_same_values(vals_scalar, vals_matrix);
 }
@@ -115,21 +115,21 @@ TEST_F(MultiCutoffTest, ExcludedNeighborSpeciesZeroesItsBlocks) {
 	// StructureTest guarantees every interatomic distance exceeds 0.5 A, so no
 	// atom of the excluded species can be a neighbor at this range. Zero is not
 	// allowed, and would not be distinguishable from "no cutoff given" anyway.
-	CPKMatrixD cutoffs = CPKMatrixD::Constant(nos, nos, cutoff);
+	CPKLAMatrixD cutoffs = CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff);
 	for (int i = 0; i < nos; i++)
 		cutoffs(i, excluded) = 0.1;
 
-	B2 desc(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs);
+	CXF_B2 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs);
 
-	std::vector<Descriptor*> calcs = {&desc};
-	Structure struc(cell, species, positions, cutoff, calcs);
-	DescriptorValues desc_vals = desc.compute_struc(struc);
+	std::vector<CXF_Descriptor*> calcs = {&desc};
+	CXF_Structure struc(m_IN, cell, species, positions, cutoff, calcs);
+	CXF_DescriptorValues desc_vals = desc.compute_struc(struc);
 
 	const int n_radial = nos * N;
 	int nonzero_elsewhere = 0;
 
-	for (int s = 0; s < desc_vals.n_types; s++) {
-		for (int c = 0; c < desc_vals.n_clusters_by_type[s]; c++) {
+	for (int s = 0; s < desc_vals.m_n_types; s++) {
+		for (int c = 0; c < desc_vals.m_n_clusters_by_type[s]; c++) {
 
 			// Walk the (n1, n2, l) enumeration that compute_b2 uses.
 			int counter = 0;
@@ -140,10 +140,10 @@ TEST_F(MultiCutoffTest, ExcludedNeighborSpeciesZeroesItsBlocks) {
 						const bool touches_excluded = ((n1 / N) == excluded) || ((n2 / N) == excluded);
 
 						if (touches_excluded)
-							EXPECT_DOUBLE_EQ(desc_vals.descriptors[s](c, counter), 0.0)
+							EXPECT_DOUBLE_EQ(desc_vals.m_descriptors[s](c, counter), 0.0)
 								<< "Feature " << counter << " of species " << s << ", cluster " << c
 								<< " pairs the excluded species but is non-zero";
-						else if (desc_vals.descriptors[s](c, counter) != 0.0)
+						else if (desc_vals.m_descriptors[s](c, counter) != 0.0)
 							nonzero_elsewhere++;
 
 						counter++;
@@ -167,7 +167,7 @@ TEST_F(MultiCutoffTest, GradientWithAsymmetricCutoffsB2) {
 	if (present_species().size() < 2)
 		GTEST_SKIP() << "A non-symmetric cutoff matrix needs at least two species";
 
-	B2 desc(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs());
+	CXF_B2 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs());
 
 	check_gradient(desc);
 }
@@ -180,7 +180,7 @@ TEST_F(MultiCutoffTest, GradientWithAsymmetricCutoffsB3) {
 
 	std::vector<int> b3_settings = {nos, 2, 2};
 
-	B3 desc(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs());
+	CXF_B3 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs());
 
 	check_gradient(desc);
 }
@@ -193,19 +193,19 @@ TEST_F(MultiCutoffTest, GradientWithAsymmetricCutoffsB3) {
 TEST_F(MultiCutoffTest, RejectsMissizedMatrix) {
 
 	EXPECT_DEATH(
-		B2(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
-			CPKMatrixD::Constant(nos - 1, nos - 1, cutoff)),
+		CXF_B2(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
+			CPKLAMatrixD::Constant(m_IN, nos - 1, nos - 1, cutoff)),
 		"");
 }
 
 
 TEST_F(MultiCutoffTest, RejectsNonPositiveCutoff) {
 
-	CPKMatrixD cutoffs = CPKMatrixD::Constant(nos, nos, cutoff);
+	CPKLAMatrixD cutoffs = CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff);
 	cutoffs(0, 0) = 0.0;
 
 	EXPECT_DEATH(
-		B2(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs),
+		CXF_B2(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs),
 		"");
 }
 
@@ -215,10 +215,10 @@ TEST_F(MultiCutoffTest, RejectsNonPositiveCutoff) {
 // ---------------------------------------------------------------------------
 TEST_F(MultiCutoffTest, RejectsCutoffBeyondNeighborList) {
 
-	B2 desc(radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
-		CPKMatrixD::Constant(nos, nos, cutoff * 2.0));
+	CXF_B2 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
+		CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff * 2.0));
 
-	std::vector<Descriptor*> calcs = {&desc};
+	std::vector<CXF_Descriptor*> calcs = {&desc};
 
-	EXPECT_DEATH(Structure(cell, species, positions, cutoff, calcs), "");
+	EXPECT_DEATH(CXF_Structure(m_IN, cell, species, positions, cutoff, calcs), "");
 }

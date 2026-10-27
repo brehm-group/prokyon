@@ -53,11 +53,11 @@ protected:
 	// not see A.
 	// The largest entry stays equal to the fixture cutoff, since a descriptor may not reach
 	// past the neighbor list the Structure is built with.
-	CPKMatrixD asymmetric_cutoffs() const {
+	CPKLAMatrixD asymmetric_cutoffs() const {
 		const std::vector<int> present = present_species();
 		const int n_present = (int)present.size();
 
-		CPKMatrixD cutoffs = CPKMatrixD::Constant(nos, nos, cutoff);
+		CPKLAMatrixD cutoffs = CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff);
 
 		for (int k = 0; k < n_present; k++) {
 			const double range = cutoff * (1.0 - 0.3 * k / (double)std::max(1, n_present - 1));
@@ -74,15 +74,15 @@ protected:
 	// ------------------------------------------------------------
 	template <typename DescriptorType>
 	void check_dimensionality(DescriptorType& desc, int expected_n_d) {
-		std::vector<Descriptor*> calcs = {&desc};
-		Structure struc(cell, species, positions, cutoff, calcs);
-		DescriptorValues desc_vals = desc.compute_struc(struc);
+		std::vector<CXF_Descriptor*> calcs = {&desc};
+		CXF_Structure struc(m_IN, cell, species, positions, cutoff, calcs);
+		CXF_DescriptorValues desc_vals = desc.compute_struc(struc);
 
-		EXPECT_EQ(desc_vals.n_descriptors, expected_n_d) << "Total descriptor size mismatch.";
+		EXPECT_EQ(desc_vals.m_n_descriptors, expected_n_d) << "Total descriptor size mismatch.";
 
-		for (int s = 0; s < desc_vals.n_types; s++) {
-			if (desc_vals.n_clusters_by_type[s] > 0) {
-				EXPECT_EQ(desc_vals.descriptors[s].GetCols(), expected_n_d)
+		for (int s = 0; s < desc_vals.m_n_types; s++) {
+			if (desc_vals.m_n_clusters_by_type[s] > 0) {
+				EXPECT_EQ(desc_vals.m_descriptors[s].GetCols(), expected_n_d)
 					<< "Matrix column dimension mismatch for species " << s;
 			}
 		}
@@ -94,7 +94,7 @@ protected:
 	// ------------------------------------------------------------
 	template <typename DescriptorType>
 	void check_isolated_atom(DescriptorType& desc) {
-		std::vector<Descriptor*> calcs = {&desc};
+		std::vector<CXF_Descriptor*> calcs = {&desc};
 
 		// Pull the atoms apart so that none of them sees another
 		const double scale = 6.0;
@@ -108,23 +108,23 @@ protected:
 			for (int j = 0; j < 3; j++)
 				spread_cell(i, j) = cell(i, j) * scale;
 
-		Structure struc(spread_cell, species, spread_positions, cutoff, calcs);
-		DescriptorValues desc_vals = desc.compute_struc(struc);
+		CXF_Structure struc(m_IN, spread_cell, species, spread_positions, cutoff, calcs);
+		CXF_DescriptorValues desc_vals = desc.compute_struc(struc);
 
 		// Global check: no neighbors anywhere
-		EXPECT_EQ(desc_vals.n_neighbor_total, 0) << "Neighbors found despite isolating atoms!";
+		EXPECT_EQ(desc_vals.m_n_neighbor_total, 0) << "Neighbors found despite isolating atoms!";
 
 		// Test ALL atoms across ALL species
-		for (int s = 0; s < desc_vals.n_types; s++) {
-			for (int a = 0; a < desc_vals.n_clusters_by_type[s]; a++) {
+		for (int s = 0; s < desc_vals.m_n_types; s++) {
+			for (int a = 0; a < desc_vals.m_n_clusters_by_type[s]; a++) {
 
 				// The norm must be exactly zero
-				EXPECT_DOUBLE_EQ(desc_vals.descriptor_norms[s](a), 0.0)
+				EXPECT_DOUBLE_EQ(desc_vals.m_descriptor_norms[s](a), 0.0)
 					<< "Norm is non-zero for isolated atom of species " << s;
 
 				// Every single feature must be exactly zero
-				for (int n = 0; n < desc_vals.n_descriptors; n++) {
-					EXPECT_DOUBLE_EQ(desc_vals.descriptors[s](a, n), 0.0)
+				for (int n = 0; n < desc_vals.m_n_descriptors; n++) {
+					EXPECT_DOUBLE_EQ(desc_vals.m_descriptors[s](a, n), 0.0)
 						<< "Feature " << n << " is non-zero for isolated atom of species " << s;
 				} //n
 			} // cluster
@@ -137,11 +137,11 @@ protected:
 	// ------------------------------------------------------------
 	template <typename DescriptorType>
 	void check_translational_invariance(DescriptorType& desc) {
-		std::vector<Descriptor*> calcs = {&desc};
+		std::vector<CXF_Descriptor*> calcs = {&desc};
 
 		// Original structure
-		Structure struc_original(cell, species, positions, cutoff, calcs);
-		DescriptorValues desc_original = desc.compute_struc(struc_original);
+		CXF_Structure struc_original(m_IN, cell, species, positions, cutoff, calcs);
+		CXF_DescriptorValues desc_original = desc.compute_struc(struc_original);
 
 		// Shift all atoms by an arbitrary 3D vector
 		std::vector<CPKVector3> shifted_positions;
@@ -151,8 +151,8 @@ protected:
 		}
 
 		// Shifted structure
-		Structure struc_shifted(cell, species, shifted_positions, cutoff, calcs);
-		DescriptorValues desc_shifted = desc.compute_struc(struc_shifted);
+		CXF_Structure struc_shifted(m_IN, cell, species, shifted_positions, cutoff, calcs);
+		CXF_DescriptorValues desc_shifted = desc.compute_struc(struc_shifted);
 
 		// std::string filename = "test_desc_trans_inv.csv";
 		// std::ofstream out_file(filename, std::ios::app);
@@ -160,17 +160,17 @@ protected:
 		// out_file << std::fixed << std::setprecision(15);
 
 		// Compare original and shifted descriptor values
-		// out_file << desc_original.n_types << "\n";
-		for (int s = 0; s < desc_original.n_types; s++) {
-			// out_file << desc_original.n_clusters_by_type[s] << "\n";
-			for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
-				// out_file << desc_original.n_descriptors << "\n";
-				for (int n = 0; n < desc_original.n_descriptors; n++) {
-					EXPECT_NEAR(desc_original.descriptors[s](a, n), desc_shifted.descriptors[s](a, n), tolerance)
+		// out_file << desc_original.m_n_types << "\n";
+		for (int s = 0; s < desc_original.m_n_types; s++) {
+			// out_file << desc_original.m_n_clusters_by_type[s] << "\n";
+			for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
+				// out_file << desc_original.m_n_descriptors << "\n";
+				for (int n = 0; n < desc_original.m_n_descriptors; n++) {
+					EXPECT_NEAR(desc_original.m_descriptors[s](a, n), desc_shifted.m_descriptors[s](a, n), tolerance)
 						<< "Mismatch for species " << s << ", atom " << a << " at feature " << n;
 
-					// out_file << desc_original.descriptors[s](a, n) << ", " << desc_shifted.descriptors[s](a, n)
-					// 	<<  ", " << std::abs(desc_original.descriptors[s](a, n) - desc_shifted.descriptors[s](a, n)) << "\n";
+					// out_file << desc_original.m_descriptors[s](a, n) << ", " << desc_shifted.m_descriptors[s](a, n)
+					// 	<<  ", " << std::abs(desc_original.m_descriptors[s](a, n) - desc_shifted.m_descriptors[s](a, n)) << "\n";
 				} // n
 			} // cluster
 		} // species
@@ -184,11 +184,11 @@ protected:
 	// ------------------------------------------------------------
 	template <typename DescriptorType>
 	void check_rotational_invariance(DescriptorType& desc) {
-		std::vector<Descriptor*> calcs = {&desc};
+		std::vector<CXF_Descriptor*> calcs = {&desc};
 
 		// Original structure
-		Structure struc_original(cell, species, positions, cutoff, calcs);
-		DescriptorValues desc_original = desc.compute_struc(struc_original);
+		CXF_Structure struc_original(m_IN, cell, species, positions, cutoff, calcs);
+		CXF_DescriptorValues desc_original = desc.compute_struc(struc_original);
 
 		// Compound rotation angles
 		double theta_z = 45.0 * Pi / 180.0;
@@ -231,8 +231,8 @@ protected:
 		}
 
 		// Rotated structure
-		Structure struc_rotated(rotated_cell, species, rotated_positions, cutoff, calcs);
-		DescriptorValues desc_rotated = desc.compute_struc(struc_rotated);
+		CXF_Structure struc_rotated(m_IN, rotated_cell, species, rotated_positions, cutoff, calcs);
+		CXF_DescriptorValues desc_rotated = desc.compute_struc(struc_rotated);
 
 		// std::string filename = "test_desc_rot_inv.csv";
 		// std::ofstream out_file(filename, std::ios::app);
@@ -240,14 +240,14 @@ protected:
 		// out_file << std::fixed << std::setprecision(15);
 
 		// Compare original and rotated descriptor values
-		for (int s = 0; s < desc_original.n_types; s++) {
-			for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
-				for (int n = 0; n < desc_original.n_descriptors; n++) {
-					EXPECT_NEAR(desc_original.descriptors[s](a, n), desc_rotated.descriptors[s](a, n), tolerance)
+		for (int s = 0; s < desc_original.m_n_types; s++) {
+			for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
+				for (int n = 0; n < desc_original.m_n_descriptors; n++) {
+					EXPECT_NEAR(desc_original.m_descriptors[s](a, n), desc_rotated.m_descriptors[s](a, n), tolerance)
 						<< "Mismatch for species " << s << ", atom " << a << " at feature " << n;
 
-					// out_file << desc_original.descriptors[s](a, n) << ", " << desc_rotated.descriptors[s](a, n)
-					// 	<<  ", " << std::abs(desc_original.descriptors[s](a, n) - desc_rotated.descriptors[s](a, n)) << "\n";
+					// out_file << desc_original.m_descriptors[s](a, n) << ", " << desc_rotated.m_descriptors[s](a, n)
+					// 	<<  ", " << std::abs(desc_original.m_descriptors[s](a, n) - desc_rotated.m_descriptors[s](a, n)) << "\n";
 				} // n
 			} // cluster
 		} // species
@@ -261,25 +261,25 @@ protected:
 	// ------------------------------------------------------------
 	template <typename DescriptorType>
 	void check_permutational_invariance(DescriptorType& desc) {
-		std::vector<Descriptor*> calcs = {&desc};
+		std::vector<CXF_Descriptor*> calcs = {&desc};
 
 		// Original structure
-		Structure struc_original(cell, species, positions, cutoff, calcs);
-		DescriptorValues desc_original = desc.compute_struc(struc_original);
+		CXF_Structure struc_original(m_IN, cell, species, positions, cutoff, calcs);
+		CXF_DescriptorValues desc_original = desc.compute_struc(struc_original);
 
 		// Swap Atom 1 and Atom 2 (both are Species 1)
 		std::vector<CPKVector3> swapped_positions = positions;
 		std::swap(swapped_positions[1], swapped_positions[2]);
 
 		// Permuted structure
-		Structure struc_swapped(cell, species, swapped_positions, cutoff, calcs);
-		DescriptorValues desc_swapped = desc.compute_struc(struc_swapped);
+		CXF_Structure struc_swapped(m_IN, cell, species, swapped_positions, cutoff, calcs);
+		CXF_DescriptorValues desc_swapped = desc.compute_struc(struc_swapped);
 
 		// Test all atoms of Species 0
 		int s = species[0];
-		for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
-			for (int n = 0; n < desc_original.n_descriptors; n++) {
-				EXPECT_NEAR(desc_original.descriptors[s](a, n), desc_swapped.descriptors[s](a, n), tolerance)
+		for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
+			for (int n = 0; n < desc_original.m_n_descriptors; n++) {
+				EXPECT_NEAR(desc_original.m_descriptors[s](a, n), desc_swapped.m_descriptors[s](a, n), tolerance)
 					<< "Mismatch for atom " << a << " at feature " << n;
 			} // n
 		} // cluster
@@ -291,12 +291,12 @@ protected:
 	// ------------------------------------------------------------
 	template <typename DescriptorType>
 	void check_gradient(DescriptorType& desc) {
-		std::vector<Descriptor*> calcs = {&desc};
+		std::vector<CXF_Descriptor*> calcs = {&desc};
 
-		Structure struc_original(cell, species, positions, cutoff, calcs);
-		DescriptorValues desc_original = desc.compute_struc(struc_original);
+		CXF_Structure struc_original(m_IN, cell, species, positions, cutoff, calcs);
+		CXF_DescriptorValues desc_original = desc.compute_struc(struc_original);
 
-		int n_d = desc_original.n_descriptors;
+		int n_d = desc_original.m_n_descriptors;
 
 		double delta     = 1e-6;
 		double tolerance = 1e-8;
@@ -306,24 +306,24 @@ protected:
 		// out_file << "Analytical, Numerical, Difference\n";
 		// out_file << std::fixed << std::setprecision(15);
 
-		for (int s = 0; s < desc_original.n_types; s++) {
+		for (int s = 0; s < desc_original.m_n_types; s++) {
 
-			if (desc_original.n_clusters_by_type[s] == 0)
+			if (desc_original.m_n_clusters_by_type[s] == 0)
 				continue;
 
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 			// Use an Identity matrix to extract the analytical derivatives
 			// Use size (n_descriptors x n_descriptors) to get all features
-			CPKMatrixD identity_env = CPKMatrixD::Identity(n_d, n_d);
+			CPKLAMatrixD identity_env = CPKLAMatrixD::Identity(m_IN, n_d, n_d);
 			// The output will be a transposed matrix: (n_d) x (n_neighbors * 3)
-			CPKMatrixD lowmem_force_dot = desc.compute_force_dot(identity_env, desc_original, s);
+			CPKLAMatrixD lowmem_force_dot = desc.compute_force_dot(identity_env, desc_original, s);
 #endif
 
-			for (int a = 0; a < desc_original.n_clusters_by_type[s]; a++) {
+			for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
 
-				int n_neighbors = desc_original.neighbor_counts[s][a];
-				int cum_neighbors = desc_original.cumulative_neighbor_counts[s][a];
-				int central_atom_idx = desc_original.atom_indices[s][a];
+				int n_neighbors = desc_original.m_neighbor_counts[s][a];
+				int cum_neighbors = desc_original.m_cumulative_neighbor_counts[s][a];
+				int central_atom_idx = desc_original.m_atom_indices[s][a];
 
 				std::vector<int> unique_neighbors;
 
@@ -335,7 +335,7 @@ protected:
 				for (int neighbor_idx = 0; neighbor_idx < n_neighbors; neighbor_idx++) {
 
 					int force_idx = cum_neighbors + neighbor_idx;
-					int global_idx = desc_original.neighbor_indices[s][force_idx];
+					int global_idx = desc_original.m_neighbor_indices[s][force_idx];
 
 					int real_global_idx = global_idx % static_cast<int>(positions.size());
 
@@ -355,19 +355,19 @@ protected:
 						// Shift neighbor forward
 						std::vector<CPKVector3> pos_frwd = positions;
 						pos_frwd[real_global_idx][comp] += delta;
-						Structure struc_frwd(cell, species, pos_frwd, cutoff, calcs);
-						DescriptorValues desc_frwd = desc.compute_struc(struc_frwd);
+						CXF_Structure struc_frwd(m_IN, cell, species, pos_frwd, cutoff, calcs);
+						CXF_DescriptorValues desc_frwd = desc.compute_struc(struc_frwd);
 
 						// Shift neighbor backward
 						std::vector<CPKVector3> pos_bkwd = positions;
 						pos_bkwd[real_global_idx][comp] -= delta;
-						Structure struc_bkwd(cell, species, pos_bkwd, cutoff, calcs);
-						DescriptorValues desc_bkwd = desc.compute_struc(struc_bkwd);
+						CXF_Structure struc_bkwd(m_IN, cell, species, pos_bkwd, cutoff, calcs);
+						CXF_DescriptorValues desc_bkwd = desc.compute_struc(struc_bkwd);
 
 						for (int n = 0; n < n_d; n++) {
 
 							// Compute numerical derivative using Central Finite Difference
-							double num_derv = (desc_frwd.descriptors[s](a, n) - desc_bkwd.descriptors[s](a, n)) / (2.0 * delta);
+							double num_derv = (desc_frwd.m_descriptors[s](a, n) - desc_bkwd.m_descriptors[s](a, n)) / (2.0 * delta);
 
 							// Aggregate analytical derivatives for all images of a neighbor
 							double anal_derv = 0.0;
@@ -375,15 +375,15 @@ protected:
 							for (int neighbor_idx = 0; neighbor_idx < n_neighbors; neighbor_idx++) {
 
 								int force_idx = cum_neighbors + neighbor_idx;
-								int global_idx = desc_original.neighbor_indices[s][force_idx];
+								int global_idx = desc_original.m_neighbor_indices[s][force_idx];
 
 								int neighbor_real_idx = global_idx % static_cast<int>(positions.size());
 
 								double G_j = 0.0;
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 								G_j = lowmem_force_dot(n, force_idx * 3 + comp);
 #else
-								G_j = desc_original.descriptor_force_dervs[s](force_idx * 3 + comp, n);
+								G_j = desc_original.m_descriptor_force_dervs[s](force_idx * 3 + comp, n);
 #endif
 
 								// The atom being shifted is a neighbor
@@ -417,85 +417,85 @@ protected:
 	template <typename NormalizedType, typename UnnormalizedType>
 	void check_normalization(NormalizedType& norm_desc, UnnormalizedType& raw_desc) {
 
-		std::vector<Descriptor*> norm_calcs = {&norm_desc};
-		std::vector<Descriptor*> raw_calcs  = {&raw_desc};
+		std::vector<CXF_Descriptor*> norm_calcs = {&norm_desc};
+		std::vector<CXF_Descriptor*> raw_calcs  = {&raw_desc};
 
-		Structure struc_norm(cell, species, positions, cutoff, norm_calcs);
-		Structure struc_raw(cell, species, positions, cutoff, raw_calcs);
+		CXF_Structure struc_norm(m_IN, cell, species, positions, cutoff, norm_calcs);
+		CXF_Structure struc_raw(m_IN, cell, species, positions, cutoff, raw_calcs);
 
-		DescriptorValues desc_norm = norm_desc.compute_struc(struc_norm);
-		DescriptorValues desc_raw  = raw_desc.compute_struc(struc_raw);
+		CXF_DescriptorValues desc_norm = norm_desc.compute_struc(struc_norm);
+		CXF_DescriptorValues desc_raw  = raw_desc.compute_struc(struc_raw);
 
-		ASSERT_EQ(desc_norm.n_types, desc_raw.n_types)
+		ASSERT_EQ(desc_norm.m_n_types, desc_raw.m_n_types)
 			<< "The two descriptors disagree on the number of species.";
-		ASSERT_EQ(desc_norm.n_descriptors, desc_raw.n_descriptors)
+		ASSERT_EQ(desc_norm.m_n_descriptors, desc_raw.m_n_descriptors)
 			<< "The two descriptors disagree on the feature count.";
 
 		// A normalized descriptor has to retain the norm it divided by, otherwise the
 		// on-demand force derivatives have no way to reconstruct it.
-		ASSERT_EQ(static_cast<int>(desc_norm.unnormalized_norms.size()), desc_norm.n_types)
+		ASSERT_EQ(static_cast<int>(desc_norm.m_unnormalized_norms.size()), desc_norm.m_n_types)
 			<< "unnormalized_norms was not populated by compute_struc().";
 
-		const int n_d = desc_norm.n_descriptors;
+		const int n_d = desc_norm.m_n_descriptors;
 		const double empty_thresh = 1.0e-8;
 
-		for (int s = 0; s < desc_norm.n_types; s++) {
+		for (int s = 0; s < desc_norm.m_n_types; s++) {
 
-			ASSERT_EQ(desc_norm.n_clusters_by_type[s], desc_raw.n_clusters_by_type[s])
+			ASSERT_EQ(desc_norm.m_n_clusters_by_type[s], desc_raw.m_n_clusters_by_type[s])
 				<< "Cluster count mismatch for species " << s;
 
-			if (desc_norm.n_clusters_by_type[s] == 0)
+			if (desc_norm.m_n_clusters_by_type[s] == 0)
 				continue;
 
-			for (int a = 0; a < desc_norm.n_clusters_by_type[s]; a++) {
+			for (int a = 0; a < desc_norm.m_n_clusters_by_type[s]; a++) {
 
 				// Both descriptors must enumerate atoms in the same order for the rows to line up.
-				ASSERT_EQ(desc_norm.atom_indices[s][a], desc_raw.atom_indices[s][a])
+				ASSERT_EQ(desc_norm.m_atom_indices[s][a], desc_raw.m_atom_indices[s][a])
 					<< "Atom ordering differs for species " << s << ", cluster " << a;
 
 				// Norm of the unnormalized descriptor, recomputed here from its own features
 				// rather than trusted from descriptor_norms.
 				double raw_norm_sq = 0.0;
 				for (int n = 0; n < n_d; n++)
-					raw_norm_sq += desc_raw.descriptors[s](a, n) * desc_raw.descriptors[s](a, n);
+					raw_norm_sq += desc_raw.m_descriptors[s](a, n) * desc_raw.m_descriptors[s](a, n);
 				const double raw_norm = std::sqrt(raw_norm_sq);
 
 				// An atom with no neighbors has no direction to normalize. Both descriptors
 				// must then report an all-zero row, and the norm must be zero rather than one
 				// so the kernels skip it.
 				if (raw_norm < empty_thresh) {
-					EXPECT_DOUBLE_EQ(desc_norm.descriptor_norms[s](a), 0.0)
+					EXPECT_DOUBLE_EQ(desc_norm.m_descriptor_norms[s](a), 0.0)
 						<< "Empty environment reports a non-zero norm, species " << s << ", cluster " << a;
-					EXPECT_DOUBLE_EQ(desc_norm.unnormalized_norms[s](a), 0.0)
+					EXPECT_DOUBLE_EQ(desc_norm.m_unnormalized_norms[s](a), 0.0)
 						<< "Empty environment reports a non-zero unnormalized norm, species " << s << ", cluster " << a;
 					for (int n = 0; n < n_d; n++)
-						EXPECT_DOUBLE_EQ(desc_norm.descriptors[s](a, n), 0.0)
+						EXPECT_DOUBLE_EQ(desc_norm.m_descriptors[s](a, n), 0.0)
 							<< "Empty environment has feature " << n << " non-zero, species " << s;
 					continue;
 				}
 
 				// 1. The retained norm is the norm of the unnormalized descriptor.
-				EXPECT_NEAR(desc_norm.unnormalized_norms[s](a), raw_norm, tolerance * raw_norm)
+				EXPECT_NEAR(desc_norm.m_unnormalized_norms[s](a), raw_norm, tolerance * raw_norm)
 					<< "unnormalized_norms does not match ||B||, species " << s << ", cluster " << a;
 
 				// 2. The stored features are a unit vector.
 				double norm_sq = 0.0;
 				for (int n = 0; n < n_d; n++)
-					norm_sq += desc_norm.descriptors[s](a, n) * desc_norm.descriptors[s](a, n);
+					norm_sq += desc_norm.m_descriptors[s](a, n) * desc_norm.m_descriptors[s](a, n);
 				EXPECT_NEAR(std::sqrt(norm_sq), 1.0, tolerance)
 					<< "Stored descriptor is not unit length, species " << s << ", cluster " << a;
 
 				// 3. descriptor_norms is what the kernels divide by, so it has to agree with
 				// the descriptors actually stored.
-				EXPECT_NEAR(desc_norm.descriptor_norms[s](a), 1.0, tolerance)
+				EXPECT_NEAR(desc_norm.m_descriptor_norms[s](a), 1.0, tolerance)
 					<< "descriptor_norms disagrees with the stored descriptor, species " << s << ", cluster " << a;
 
 				// 4. Direction is preserved: scaling back by the retained norm reproduces the
 				// unnormalized descriptor feature by feature. Catches a normalization that
 				// used the wrong atom's norm, or that perturbed the direction.
 				for (int n = 0; n < n_d; n++) {
-					const double restored = desc_norm.descriptors[s](a, n) * desc_norm.unnormalized_norms[s](a);
-					EXPECT_NEAR(restored, desc_raw.descriptors[s](a, n), tolerance * raw_norm)
+					const double restored = desc_norm.m_descriptors[s](a, n) * desc_norm.m_unnormalized_norms[s](a);
+					EXPECT_NEAR(restored, desc_raw.m_descriptors[s](a, n), tolerance * raw_norm)
 						<< "Rescaled feature " << n << " does not reproduce the unnormalized "
 						<< "descriptor, species " << s << ", cluster " << a;
 				}
@@ -504,18 +504,18 @@ protected:
 			// 5. ||B_hat|| is 1 for every configuration, so differentiating gives 2 * B_hat . grad B_hat == 0.
 			// That is an exact identity, so it pins the quotient rule and it is what lets the force dot products
 			// below be left at zero.
-#ifdef PK_FLARE_LOWMEM
-			CPKMatrixD identity_env = CPKMatrixD::Identity(n_d, n_d);
+#ifdef PK_XFLARE_LOWMEM
+			CPKLAMatrixD identity_env = CPKLAMatrixD::Identity(m_IN, n_d, n_d);
 			// Transposed layout: (n_d) x (n_neighbors * 3)
-			CPKMatrixD grad = norm_desc.compute_force_dot(identity_env, desc_norm, s);
+			CPKLAMatrixD grad = norm_desc.compute_force_dot(identity_env, desc_norm, s);
 #endif
-			for (int a = 0; a < desc_norm.n_clusters_by_type[s]; a++) {
+			for (int a = 0; a < desc_norm.m_n_clusters_by_type[s]; a++) {
 
-				if (desc_norm.descriptor_norms[s](a) < empty_thresh)
+				if (desc_norm.m_descriptor_norms[s](a) < empty_thresh)
 					continue;
 
-				const int n_neighbors   = desc_norm.neighbor_counts[s][a];
-				const int cum_neighbors = desc_norm.cumulative_neighbor_counts[s][a];
+				const int n_neighbors   = desc_norm.m_neighbor_counts[s][a];
+				const int cum_neighbors = desc_norm.m_cumulative_neighbor_counts[s][a];
 
 				for (int neighbor_idx = 0; neighbor_idx < n_neighbors; neighbor_idx++) {
 					for (int comp = 0; comp < 3; comp++) {
@@ -524,12 +524,12 @@ protected:
 
 						double dot = 0.0, grad_norm_sq = 0.0;
 						for (int n = 0; n < n_d; n++) {
-#ifdef PK_FLARE_LOWMEM
+#ifdef PK_XFLARE_LOWMEM
 							const double g = grad(n, force_row);
 #else
-							const double g = desc_norm.descriptor_force_dervs[s](force_row, n);
+							const double g = desc_norm.m_descriptor_force_dervs[s](force_row, n);
 #endif
-							dot += g * desc_norm.descriptors[s](a, n);
+							dot += g * desc_norm.m_descriptors[s](a, n);
 							grad_norm_sq += g * g;
 						}
 
@@ -546,8 +546,8 @@ protected:
 
 			// 6. The same identity means the stored force dot products, B_hat . grad B_hat,
 			// must vanish. Both descriptor paths rely on this.
-			for (int k = 0; k < desc_norm.descriptor_force_dots[s].GetDim(); k++)
-				EXPECT_NEAR(desc_norm.descriptor_force_dots[s](k), 0.0, tolerance)
+			for (int k = 0; k < desc_norm.m_descriptor_force_dots[s].GetDim(); k++)
+				EXPECT_NEAR(desc_norm.m_descriptor_force_dots[s](k), 0.0, tolerance)
 					<< "Non-zero force dot product for a normalized descriptor, species " << s << ", entry " << k;
 
 		} // species

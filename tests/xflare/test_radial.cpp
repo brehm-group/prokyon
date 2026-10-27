@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iomanip>
 
+#include "../test_instance.h"
 #include "../../src/core/pk_math.h"
 #include "../../src/xflare/cutoffs.h"
 #include "../../src/xflare/radial.h"
@@ -11,6 +12,8 @@
 
 class RadialTest : public ::testing::Test {
 protected:
+	CPKInstance & m_IN = g_IN;
+
 	// Parameters used across tests
 	double r = 2.5;
 	int N = 10;
@@ -195,40 +198,40 @@ TEST_F(RadialTest, CalculateRadialGradients) {
 	std::vector<double> dummy(N, 0);
 
 	// Calculate at actual position
-	calculate_radial(g, gx, gy, gz, basis_function, cutoff_function,
+	calculate_radial(m_IN, g, gx, gy, gz, basis_function, cutoff_function,
 					 x, y, z,
 					 std::sqrt(x*x + y*y + z*z),
 					 rcut, N, radial_hyps, cutoff_hyps);
 
 	// X-shift
-	calculate_radial(g_x_frwd, dummy, dummy, dummy, basis_function, cutoff_function,
+	calculate_radial(m_IN, g_x_frwd, dummy, dummy, dummy, basis_function, cutoff_function,
 					 x + delta, y, z,
 					 std::sqrt((x+delta)*(x+delta) + y*y + z*z),
 					 rcut, N, radial_hyps, cutoff_hyps);
 
-	calculate_radial(g_x_bkwd, dummy, dummy, dummy, basis_function, cutoff_function,
+	calculate_radial(m_IN, g_x_bkwd, dummy, dummy, dummy, basis_function, cutoff_function,
 					 x - delta, y, z,
 					 std::sqrt((x-delta)*(x-delta) + y*y + z*z),
 					 rcut, N, radial_hyps, cutoff_hyps);
 
 	// Y-shift
-	calculate_radial(g_y_frwd, dummy, dummy, dummy, basis_function, cutoff_function,
+	calculate_radial(m_IN, g_y_frwd, dummy, dummy, dummy, basis_function, cutoff_function,
 					 x, y + delta, z,
 					 std::sqrt(x*x + (y+delta)*(y+delta) + z*z),
 					 rcut, N, radial_hyps, cutoff_hyps);
 
-	calculate_radial(g_y_bkwd, dummy, dummy, dummy, basis_function, cutoff_function,
+	calculate_radial(m_IN, g_y_bkwd, dummy, dummy, dummy, basis_function, cutoff_function,
 					 x, y - delta, z,
 					 std::sqrt(x*x + (y-delta)*(y-delta) + z*z),
 					 rcut, N, radial_hyps, cutoff_hyps);
 
 	// Z-shift
-	calculate_radial(g_z_frwd, dummy, dummy, dummy, basis_function, cutoff_function,
+	calculate_radial(m_IN, g_z_frwd, dummy, dummy, dummy, basis_function, cutoff_function,
 					 x, y, z + delta,
 					 std::sqrt(x*x + y*y + (z+delta)*(z+delta)),
 					 rcut, N, radial_hyps, cutoff_hyps);
 
-	calculate_radial(g_z_bkwd, dummy, dummy, dummy, basis_function, cutoff_function,
+	calculate_radial(m_IN, g_z_bkwd, dummy, dummy, dummy, basis_function, cutoff_function,
 					 x, y, z - delta,
 					 std::sqrt(x*x + y*y + (z-delta)*(z-delta)),
 					 rcut, N, radial_hyps, cutoff_hyps);

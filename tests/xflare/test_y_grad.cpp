@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iomanip>
 
+#include "../test_instance.h"
 #include "../../src/core/pk_math.h"
 #include "../../src/core/pk_linalg.h"
 #include "../../src/xflare/y_grad.h"
@@ -12,9 +13,12 @@
 
 class YGradTestBase : public ::testing::Test {
 protected:
+	CPKInstance & m_IN = g_IN;
+	CPKLinAlg & m_LA = g_IN.m_LA;
+
 	double scale, tolerance;
 
-	CPKVectorD vec, vec_rot, vec_scale, vec2, vec2_rot;
+	CPKLAVectorD vec{m_IN}, vec_rot{m_IN}, vec_scale{m_IN}, vec2{m_IN}, vec2_rot{m_IN};
 
 	void SetUp() override {
 
@@ -22,10 +26,10 @@ protected:
 		tolerance = 1e-12;
 
 		// Define two arbitrary vectors
-		vec = CPKVectorD::Zero(3);
+		vec = CPKLAVectorD::Zero(m_IN, 3);
 		vec(0) = 2.16; vec(1) = 7.12; vec(2) = -3.14;
 
-		vec2 = CPKVectorD::Zero(3);
+		vec2 = CPKLAVectorD::Zero(m_IN, 3);
 		vec2(0) = 10.12; vec2(1) = -5.23; vec2(2) = 5.6;
 
 		// Compound X, Y, and Z rotation
@@ -36,32 +40,32 @@ protected:
 		double cos_z = std::cos(theta_z), sin_z = std::sin(theta_z);
 
 		// Rotation matrices
-		CPKMatrixD Rx = CPKMatrixD::Zero(3, 3);
+		CPKLAMatrixD Rx = CPKLAMatrixD::Zero(m_IN, 3, 3);
 		Rx(0, 0) = 1.0; Rx(0, 1) =   0.0; Rx(0, 2) =    0.0;
 		Rx(1, 0) = 0.0; Rx(1, 1) = cos_x; Rx(1, 2) = -sin_x;
 		Rx(2, 0) = 0.0; Rx(2, 1) = sin_x; Rx(2, 2) =  cos_x;
 
-		CPKMatrixD Ry = CPKMatrixD::Zero(3, 3);
+		CPKLAMatrixD Ry = CPKLAMatrixD::Zero(m_IN, 3, 3);
 		Ry(0, 0) =  cos_y; Ry(0, 1) = 0.0; Ry(0, 2) = sin_y;
 		Ry(1, 0) =    0.0; Ry(1, 1) = 1.0; Ry(1, 2) =   0.0;
 		Ry(2, 0) = -sin_y; Ry(2, 1) = 0.0; Ry(2, 2) = cos_y;
 
-		CPKMatrixD Rz = CPKMatrixD::Zero(3, 3);
+		CPKLAMatrixD Rz = CPKLAMatrixD::Zero(m_IN, 3, 3);
 		Rz(0, 0) = cos_z; Rz(0, 1) = -sin_z; Rz(0, 2) = 0.0;
 		Rz(1, 0) = sin_z; Rz(1, 1) =  cos_z; Rz(1, 2) = 0.0;
 		Rz(2, 0) =   0.0; Rz(2, 1) =    0.0; Rz(2, 2) = 1.0;
 
 		// Compound rotation matrix (R = Rx * Ry * Rz)
-		CPKMatrixD rotation = PK_MatMatMatMul(Rx, Ry, Rz);
+		CPKLAMatrixD rotation = LA_MatMatMatMul(Rx, Ry, Rz);
 
 		// Rotated vector (vec_rot = R * vec)
-		vec_rot = PK_MatVecMul(rotation, vec);
+		vec_rot = LA_MatVecMul(rotation, vec);
 
 		// Rotated second vector (vec2_rot = R * vec2)
-		vec2_rot = PK_MatVecMul(rotation, vec2);
+		vec2_rot = LA_MatVecMul(rotation, vec2);
 
 		// Scaled vector (vec_scale = scale * vec)
-		vec_scale = PK_VecScale(scale, vec);
+		vec_scale = LA_VecScale(scale, vec);
 	}
 };
 
@@ -87,9 +91,9 @@ protected:
 		Y_rot.assign(size, 0); Yx_rot.assign(size, 0); Yy_rot.assign(size, 0); Yz_rot.assign(size, 0);
 		Y_scale.assign(size, 0); Yx_scale.assign(size, 0); Yy_scale.assign(size, 0); Yz_scale.assign(size, 0);
 
-		get_Y(Y, Yx, Yy, Yz, vec(0), vec(1), vec(2), lmax);
-		get_Y(Y_rot, Yx_rot, Yy_rot, Yz_rot, vec_rot(0), vec_rot(1), vec_rot(2), lmax);
-		get_Y(Y_scale, Yx_scale, Yy_scale, Yz_scale, vec_scale(0), vec_scale(1), vec_scale(2), lmax);
+		get_Y(m_IN, Y, Yx, Yy, Yz, vec(0), vec(1), vec(2), lmax);
+		get_Y(m_IN, Y_rot, Yx_rot, Yy_rot, Yz_rot, vec_rot(0), vec_rot(1), vec_rot(2), lmax);
+		get_Y(m_IN, Y_scale, Yx_scale, Yy_scale, Yz_scale, vec_scale(0), vec_scale(1), vec_scale(2), lmax);
 	}
 };
 
@@ -110,14 +114,14 @@ TEST_F(RealYGradTest, Gradients) {
 		for (int i = 0; i < size; i++) {
 
 			// Shift forward
-			CPKVectorD pos_frwd = vec;
+			CPKLAVectorD pos_frwd = vec;
 			pos_frwd(comp) += delta;
-			get_Y(Y_frwd, dx, dy, dz, pos_frwd(0), pos_frwd(1), pos_frwd(2), lmax);
+			get_Y(m_IN, Y_frwd, dx, dy, dz, pos_frwd(0), pos_frwd(1), pos_frwd(2), lmax);
 
 			// Shift backward
-			CPKVectorD pos_bkwd = vec;
+			CPKLAVectorD pos_bkwd = vec;
 			pos_bkwd(comp) -= delta;
-			get_Y(Y_bkwd, dx, dy, dz, pos_bkwd(0), pos_bkwd(1), pos_bkwd(2), lmax);
+			get_Y(m_IN, Y_bkwd, dx, dy, dz, pos_bkwd(0), pos_bkwd(1), pos_bkwd(2), lmax);
 
 			// Numerical derivative using Central Finite Difference
 			double num_derv = (Y_frwd[i] - Y_bkwd[i]) / (2.0 * delta);
@@ -144,10 +148,10 @@ TEST_F(RealYGradTest, AdditionTheorem) {
 	std::vector<double> Y2(size, 0), Y2_rot(size, 0), dx(size, 0), dy(size, 0), dz(size, 0);
 
 	// Compute spherical harmonics for the 2nd vector
-	get_Y(Y2, dx, dy, dz, vec2(0), vec2(1), vec2(2), lmax);
+	get_Y(m_IN, Y2, dx, dy, dz, vec2(0), vec2(1), vec2(2), lmax);
 
 	// Compute spherical harmonics for the rotated 2nd vector
-	get_Y(Y2_rot, dx, dy, dz, vec2_rot(0), vec2_rot(1), vec2_rot(2), lmax);
+	get_Y(m_IN, Y2_rot, dx, dy, dz, vec2_rot(0), vec2_rot(1), vec2_rot(2), lmax);
 
 	// std::ofstream out_file("test_y_grad_real_addition.csv", std::ios::app);
 	// out_file << "Original, Rotated, Difference\n";
@@ -260,9 +264,9 @@ class ComplexYGradTest : public YGradTestBase {
 protected:
 	int lmax, size;
 
-	CPKVectorC Y, Yx, Yy, Yz;
-	CPKVectorC Y_rot, Yx_rot, Yy_rot, Yz_rot;
-	CPKVectorC Y_scale, Yx_scale, Yy_scale, Yz_scale;
+	CPKLAVectorC Y{m_IN}, Yx{m_IN}, Yy{m_IN}, Yz{m_IN};
+	CPKLAVectorC Y_rot{m_IN}, Yx_rot{m_IN}, Yy_rot{m_IN}, Yz_rot{m_IN};
+	CPKLAVectorC Y_scale{m_IN}, Yx_scale{m_IN}, Yy_scale{m_IN}, Yz_scale{m_IN};
 
 	void SetUp() override {
 		YGradTestBase::SetUp();
@@ -270,9 +274,9 @@ protected:
 		lmax = 6; // complex spherical harmonics are implemented up to l = 6
 		size = (lmax + 1) * (lmax + 1);
 
-		get_complex_Y(Y, Yx, Yy, Yz, vec(0), vec(1), vec(2), lmax);
-		get_complex_Y(Y_rot, Yx_rot, Yy_rot, Yz_rot, vec_rot(0), vec_rot(1), vec_rot(2), lmax);
-		get_complex_Y(Y_scale, Yx_scale, Yy_scale, Yz_scale, vec_scale(0), vec_scale(1), vec_scale(2), lmax);
+		get_complex_Y(m_IN, Y, Yx, Yy, Yz, vec(0), vec(1), vec(2), lmax);
+		get_complex_Y(m_IN, Y_rot, Yx_rot, Yy_rot, Yz_rot, vec_rot(0), vec_rot(1), vec_rot(2), lmax);
+		get_complex_Y(m_IN, Y_scale, Yx_scale, Yy_scale, Yz_scale, vec_scale(0), vec_scale(1), vec_scale(2), lmax);
 	}
 };
 
@@ -283,7 +287,7 @@ TEST_F(ComplexYGradTest, Gradients) {
 	double delta     = 1e-6;
 	double tolerance = 1e-8;
 
-	CPKVectorC Y_frwd, Y_bkwd, dx, dy, dz;
+	CPKLAVectorC Y_frwd(m_IN), Y_bkwd(m_IN), dx(m_IN), dy(m_IN), dz(m_IN);
 
 	// std::ofstream out_file("test_y_grad_cmplx_dervs.csv", std::ios::app);
 	// out_file << "Analytical, Numerical, Difference\n";
@@ -293,14 +297,14 @@ TEST_F(ComplexYGradTest, Gradients) {
 		for (int i = 0; i < size; i++) {
 
 			// Shift forward
-			CPKVectorD pos_frwd = vec;
+			CPKLAVectorD pos_frwd = vec;
 			pos_frwd(comp) += delta;
-			get_complex_Y(Y_frwd, dx, dy, dz, pos_frwd(0), pos_frwd(1), pos_frwd(2), lmax);
+			get_complex_Y(m_IN, Y_frwd, dx, dy, dz, pos_frwd(0), pos_frwd(1), pos_frwd(2), lmax);
 
 			// Shift backward
-			CPKVectorD pos_bkwd = vec;
+			CPKLAVectorD pos_bkwd = vec;
 			pos_bkwd(comp) -= delta;
-			get_complex_Y(Y_bkwd, dx, dy, dz, pos_bkwd(0), pos_bkwd(1), pos_bkwd(2), lmax);
+			get_complex_Y(m_IN, Y_bkwd, dx, dy, dz, pos_bkwd(0), pos_bkwd(1), pos_bkwd(2), lmax);
 
 			// Numerical derivative using Central Finite Difference
 			double num_derv_real = (Y_frwd(i).real() - Y_bkwd(i).real()) / (2.0 * delta);
@@ -326,13 +330,13 @@ TEST_F(ComplexYGradTest, Gradients) {
 // The Addition Theorem
 TEST_F(ComplexYGradTest, AdditionTheorem) {
 
-	CPKVectorC Y2, Y2_rot, dx, dy, dz;
+	CPKLAVectorC Y2(m_IN), Y2_rot(m_IN), dx(m_IN), dy(m_IN), dz(m_IN);
 
 	// Compute spherical harmonics for the 2nd vector
-	get_complex_Y(Y2, dx, dy, dz, vec2(0), vec2(1), vec2(2), lmax);
+	get_complex_Y(m_IN, Y2, dx, dy, dz, vec2(0), vec2(1), vec2(2), lmax);
 
 	// Compute spherical harmonics for the rotated 2nd vector
-	get_complex_Y(Y2_rot, dx, dy, dz, vec2_rot(0), vec2_rot(1), vec2_rot(2), lmax);
+	get_complex_Y(m_IN, Y2_rot, dx, dy, dz, vec2_rot(0), vec2_rot(1), vec2_rot(2), lmax);
 
 	// std::ofstream out_file("test_y_grad_cmplx_addition.csv", std::ios::app);
 	// out_file << "Original, Rotated, Difference\n";
