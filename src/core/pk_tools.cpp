@@ -2118,6 +2118,8 @@ const char* GetSourceVersion_pk_tools();
 	const char* GetSourceVersion_pk_model_xflare_input();
 	const char* GetRevisionInfo_pk_model_xflare_optimize( unsigned int len );
 	const char* GetSourceVersion_pk_model_xflare_optimize();
+	const char* GetRevisionInfo_pk_model_xflare_selector( unsigned int len );
+	const char* GetSourceVersion_pk_model_xflare_selector();
 #endif
 
 
@@ -2168,6 +2170,7 @@ _begin:
 		sa.push_back( GetRevisionInfo_pk_model_xflare( len ) );
 		sa.push_back( GetRevisionInfo_pk_model_xflare_input( len ) );
 		sa.push_back( GetRevisionInfo_pk_model_xflare_optimize( len ) );
+		sa.push_back( GetRevisionInfo_pk_model_xflare_selector( len ) );
 	#endif
 
 	// Tools not listed, see the declarations above
@@ -2224,6 +2227,7 @@ void CheckSourceVersion() {
 		if (strcmp( p, GetSourceVersion_pk_model_xflare() ) != 0) b = true;
 		if (strcmp( p, GetSourceVersion_pk_model_xflare_input() ) != 0) b = true;
 		if (strcmp( p, GetSourceVersion_pk_model_xflare_optimize() ) != 0) b = true;
+		if (strcmp( p, GetSourceVersion_pk_model_xflare_selector() ) != 0) b = true;
 	#endif
 
 	// Tools not checked, see the declarations above

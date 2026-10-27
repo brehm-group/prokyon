@@ -163,6 +163,11 @@ public:
 			return;
 		}
 
+		if (plocal == NULL) {
+			m_Model.m_IN.pkiprintf_err( "\nCPKXFlareSelector_Mode1::SelectEnvironmentsToAdd(): Error: plocal == NULL.\n\n" );
+			PKABORT;
+		}
+
 		for (int z=0;z<(int)plocal->size();z++)
 			if ((*plocal)[ z ] > m_fThresh_Env)
 				iaenvs.push_back( z );
@@ -179,13 +184,38 @@ private:
 
 
 
+class CPKXFlareSelectorFrame_Mode2 {
+public:
+
+	CPKXFlareSelectorFrame_Mode2( const std::vector<double> & loc, const std::vector<double> & realerr ) :
+		m_faLocalUncertainty( loc ), m_faRealError( realerr ) {
+	}
+
+
+	std::vector<double> m_faLocalUncertainty;
+	std::vector<double> m_faRealError;
+};
+
+
+
+
+
 // This is the "new" approach as suggested by Omid
 
 class CPKXFlareSelector_Mode2 : public CPKXFlareSelector {
 public:
 
-	CPKXFlareSelector_Mode2( CPKModel_XFlare & model ) :
-			CPKXFlareSelector( model ) {
+	CPKXFlareSelector_Mode2(
+			CPKModel_XFlare & model,
+			int nhistory,
+			double thresh_refcalc,
+			double n_refcalc,
+			int expo,
+			double thresh_addenv
+		) : CPKXFlareSelector( model ), m_fThreshold_RefCalc( thresh_refcalc ), m_fN_RefCalc( n_refcalc ),
+			m_fAccRMSL( 0.0 ), m_iExponent( expo ), m_fThreshold_AddEnv( thresh_addenv ) {
+
+		m_oaFrameBuffer.SetDepth( nhistory );
 	}
 
 
@@ -198,30 +228,14 @@ public:
 			const std::vector<double> *plocal,
 			const std::vector<double> *psor,
 			const std::vector<double> *pdtc
-		) override {
-
-		UNUSED(pfrcerr);
-		UNUSED(plocal);
-		UNUSED(psor);
-		UNUSED(pdtc);
-
-		// Do nothing, no training
-	}
+		) override;
 
 
 	bool DecideReferenceCalculation(
 			const std::vector<double> *plocal,
 			const std::vector<double> *psor,
 			const std::vector<double> *pdtc
-		) override {
-
-		UNUSED(plocal);
-		UNUSED(psor);
-		UNUSED(pdtc);
-
-
-		return false;
-	}
+		) override;
 
 
 	void SelectEnvironmentsToAdd(
@@ -230,19 +244,18 @@ public:
 			const std::vector<double> *plocal,
 			const std::vector<double> *psor,
 			const std::vector<double> *pdtc
-		) override {
-
-		UNUSED(pfrcerr);
-		UNUSED(plocal);
-		UNUSED(psor);
-		UNUSED(pdtc);
-
-		iaenvs.clear();
-	}
+		) override;
 
 
 private:
 
+	double m_fThreshold_RefCalc;
+	double m_fN_RefCalc;
+	double m_fAccRMSL; // The accumulated RMSL over the steps
+	int m_iExponent; // The exponent "p" in Omid's derivation
+	double m_fThreshold_AddEnv;
+
+	CPKRingBuffer<CPKXFlareSelectorFrame_Mode2> m_oaFrameBuffer;
 };
 
 

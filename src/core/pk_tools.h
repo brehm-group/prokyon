@@ -846,6 +846,134 @@ void AddLibraryCredits();
 
 
 
+template<class T> class CPKRingBuffer {
+public:
+
+	CPKRingBuffer() : m_iPos(-1), m_iDepth(-1) {
+	}
+
+	void Clear() {
+		m_iPos = -1;
+		m_oaEntries.clear();
+		m_oaEntries.reserve( m_iDepth );
+	}
+
+	void SetDepth(int i) {
+		m_iDepth = i;
+		m_oaEntries.reserve( i );
+	}
+
+	void Push(const T &p) {
+		m_iPos++;
+		if (m_iPos >= m_iDepth)
+			m_iPos = 0;
+		if ((int)m_oaEntries.size() < m_iDepth)
+			m_oaEntries.push_back( p );
+		else
+			m_oaEntries[m_iPos] = p;
+	}
+
+	void Replace(const T &p) {
+		m_oaEntries[m_iPos] = p;
+	}
+
+	int GetEntries() const {
+		if ((int)m_oaEntries.size() < m_iDepth)
+			return (int)m_oaEntries.size();
+		else
+			return m_iDepth;
+	}
+
+	const T& Get(int i) const {
+		if ((i < 0) || (i >= GetEntries())) {
+			pkprintf_err( "\nCPKRingBuffer::Get(): Error: Index %d out of range (0 .. %d).\n\n",
+				i, GetEntries()-1 );
+			PKABORT;
+		}
+		int t;
+		t = m_iPos - i;
+		if (t < 0)
+			t += m_iDepth;
+		return m_oaEntries[ t ];
+	}
+
+	int m_iPos;
+	int m_iDepth;
+	std::vector<T> m_oaEntries;
+};
+
+
+
+
+template<class T> class CPKRingBufferPtr {
+public:
+
+	CPKRingBufferPtr() : m_iPos(-1), m_iDepth(-1) {
+	}
+
+	~CPKRingBufferPtr() {
+		for (int z=0;z<(int)m_oaEntries.size();z++)
+			delete m_oaEntries[ z ];
+	}
+
+	void Clear() {
+		m_iPos = -1;
+		for (int z=0;z<(int)m_oaEntries.size();z++)
+			delete m_oaEntries[ z ];
+		m_oaEntries.clear();
+		m_oaEntries.reserve( m_iDepth );
+	}
+
+	void SetDepth( int i ) {
+		m_iDepth = i;
+		m_oaEntries.reserve( i );
+	}
+
+	void Push( T *p ) {
+		m_iPos++;
+		if (m_iPos >= m_iDepth)
+			m_iPos = 0;
+		if ((int)m_oaEntries.size() < m_iDepth)
+			m_oaEntries.push_back( p );
+		else {
+			delete m_oaEntries[m_iPos];
+			m_oaEntries[m_iPos] = p;
+		}
+	}
+
+	void Replace( T *p ) {
+		delete m_oaEntries[m_iPos];
+		m_oaEntries[m_iPos] = p;
+	}
+
+	int GetEntries() const {
+		if ((int)m_oaEntries.size() < m_iDepth)
+			return (int)m_oaEntries.size();
+		else
+			return m_iDepth;
+	}
+
+	T* Get( int i ) const {
+		if ((i < 0) || (i >= GetEntries())) {
+			pkprintf_err( "\nCPKRingBufferPtr::Get(): Error: Index %d out of range (0 .. %d).\n\n",
+				i, GetEntries()-1 );
+			PKABORT;
+		}
+		int t;
+		t = m_iPos - i;
+		if (t < 0)
+			t += m_iDepth;
+		return m_oaEntries[ t ];
+	}
+
+	int m_iPos;
+	int m_iDepth;
+	std::vector<T*> m_oaEntries;
+};
+
+
+
+
 
 class CPKCPUID {
 

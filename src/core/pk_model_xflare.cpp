@@ -267,10 +267,13 @@ int CPKModel_XFlare::ReleaseModel() {
 	}
 	m_oaTrainingStructures.clear();
 
-	m_faThresh_Env.clear();
-	m_faThresh_Predict.clear();
-	m_iaMaxNEnvs.clear();
-	m_iaCURBuffer.clear();
+	// These variables no longer exist
+	//m_faThresh_Env.clear();
+	//m_faThresh_Predict.clear();
+
+	// std::vectors with non-pointer members are destructed automatically
+	//m_iaMaxNEnvs.clear();
+	//m_iaCURBuffer.clear();
 
 	if (m_pImpl->m_pSGPModel != NULL) {
 		delete m_pImpl->m_pSGPModel;
@@ -719,8 +722,11 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 		pfs->m_faRealForceError.resize( GetSystem()->m_iAtomCount );
 
-		for (z=0;z<GetSystem()->m_iAtomCount;z++)
+		for (z=0;z<GetSystem()->m_iAtomCount;z++) {
+			//if (z < 10)
+			//	pkprintf( "## %f\n", (pfs->m_vaPredictedForces[ z ] - pfs->m_vaReferenceForces[ z ]).GetLength() );
 			pfs->m_faRealForceError[ z ] = (pfs->m_vaPredictedForces[ z ] - pfs->m_vaReferenceForces[ z ]).GetLength();
+		}
 	}
 
 

@@ -754,6 +754,9 @@ int main( int argc, char *argv[] ) {
 
 
 
+			// The calibration stuff is not needed for now.
+			// Maybe we will need it later. I commented out the file output for the time being.
+
 			// Train calibration
 			for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++)
 				cali.AddTrainingPoint(
@@ -764,11 +767,11 @@ int main( int argc, char *argv[] ) {
 
 			// Print calibration
 			cali.PerformFit();
-			for (z=0;z<m_IN.GetSystem()->m_iNSpecies;z++) {
-				char buf[ 256 ];
-				sprintf( buf, "cali_%s.csv", m_IN.GetSystem()->m_saTypes[ z ].c_str() );
-				cali.Plot( z, buf );
-			}
+			//for (z=0;z<m_IN.GetSystem()->m_iNSpecies;z++) {
+			//	char buf[ 256 ];
+			//	sprintf( buf, "cali_%s.csv", m_IN.GetSystem()->m_saTypes[ z ].c_str() );
+			//	cali.Plot( z, buf );
+			//}
 
 
 

@@ -118,22 +118,30 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
 
-		sec_kernel->CreateMissingEntry_Flag(    "type",        "NDP",  PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "power",       2.0,    PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "sigma",       200.0,  PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Flag(    "type",                  "NDP",   PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "power",                 2.0,     PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "sigma",                 200.0,   PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateMissingEntry_Real(    "thresh_ref",  0.005,  PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "thresh_env",  0.001,  PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Flag(    "selector",              "mode1", PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateMissingEntry_Integer( "max_nenvs",   0,      PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "mode1_thresh_ref",      0.005,   PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "mode1_thresh_env",      0.001,   PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateMissingEntry_Integer( "buffer_size", 400,    PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Integer( "mode2_nhistory",        5,       PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "mode2_thresh_refcalc",  15.0,    PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "mode2_n_refcalc",       10.0,    PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Integer( "mode2_expo",            4,       PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(    "mode2_thresh_addenv",   10.0,    PK_DATABASE_SOURCE_DEFAULT );
+
+		sec_kernel->CreateMissingEntry_Integer( "max_nenvs",             0,       PK_DATABASE_SOURCE_DEFAULT );
+
+		sec_kernel->CreateMissingEntry_Integer( "buffer_size",           400,     PK_DATABASE_SOURCE_DEFAULT );
 
 		// A missing descriptor is reported in InitializeModel()
 		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL)
 			continue;
 
-		sec_desc->CreateMissingEntry_Flag( "type", "B2", PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Flag(      "type",                  "B2",    PK_DATABASE_SOURCE_DEFAULT );
 
 		// The defaults depend on the descriptor type; an invalid type is reported in InitializeModel()
 		if (!sec_desc->GetFlag_Silent( ts, "type" ))
@@ -468,32 +476,92 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 
-		double thresh_env;
+		double mode1_thresh_env;
 
-		if (!sec_kernel->GetReal( thresh_env, "thresh_env", "CPKModel_XFlare::Parse_Input()", &li ))
+		if (!sec_kernel->GetReal( mode1_thresh_env, "mode1_thresh_env", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
-		if (thresh_env < 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"thresh_env\" must not be negative, but %f was given in input line %d.\n\n",
-				thresh_env, li );
-			return PK_ERR_INVALID_FILE_FORMAT;
-		}
-
-		m_faThresh_Env.push_back( thresh_env );
-
-
-		double thresh_ref;
-
-		if (!sec_kernel->GetReal( thresh_ref, "thresh_ref", "CPKModel_XFlare::Parse_Input()", &li ))
-			return PK_ERR_INVALID_FILE_FORMAT;
-
-		if (thresh_ref <= 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"thresh_ref\" must be positive, but %f was given in input line %d.\n\n",
-				thresh_ref, li );
+		if (mode1_thresh_env < 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"mode1_thresh_env\" must not be negative, but %f was given in input line %d.\n\n",
+				mode1_thresh_env, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
-		m_faThresh_Predict.push_back( thresh_ref );
+		//m_faThresh_Env.push_back( thresh_env );
+
+
+		double mode1_thresh_ref;
+
+		if (!sec_kernel->GetReal( mode1_thresh_ref, "mode1_thresh_ref", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (mode1_thresh_ref <= 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"mode1_thresh_ref\" must be positive, but %f was given in input line %d.\n\n",
+				mode1_thresh_ref, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		//m_faThresh_Predict.push_back( thresh_ref );
+
+
+		int mode2_nhistory;
+
+		if (!sec_kernel->GetInteger( mode2_nhistory, "mode2_nhistory", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (mode2_nhistory < 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"mode2_nhistory\" must be positive, but %d was given in input line %d.\n\n",
+				mode2_nhistory, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+
+		double mode2_thresh_refcalc;
+
+		if (!sec_kernel->GetReal( mode2_thresh_refcalc, "mode2_thresh_refcalc", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (mode2_thresh_refcalc <= 0.0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"mode2_thresh_refcalc\" must be positive, but %f was given in input line %d.\n\n",
+				mode2_thresh_refcalc, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+
+		double mode2_n_refcalc;
+
+		if (!sec_kernel->GetReal( mode2_n_refcalc, "mode2_n_refcalc", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (mode2_n_refcalc <= 0.0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"mode2_n_refcalc\" must be positive, but %f was given in input line %d.\n\n",
+				mode2_n_refcalc, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+
+		int mode2_expo;
+
+		if (!sec_kernel->GetInteger( mode2_expo, "mode2_expo", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (mode2_expo < 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"mode2_expo\" must not be negative, but %d was given in input line %d.\n\n",
+				mode2_expo, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+
+		double mode2_thresh_addenv;
+
+		if (!sec_kernel->GetReal( mode2_thresh_addenv, "mode2_thresh_addenv", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (mode2_thresh_addenv <= 0.0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"mode2_thresh_addenv\" must be positive, but %f was given in input line %d.\n\n",
+				mode2_thresh_addenv, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 
 
 		int max_nenvs;
@@ -523,9 +591,9 @@ int CPKModel_XFlare::Parse_Input() {
 
 		m_iaCURBuffer.push_back( buffer_size );
 
-		if (thresh_env > thresh_ref)
+		if (mode1_thresh_env > mode1_thresh_ref)
 			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: thresh_env = %f > thresh_ref = %f for kernel " PK_PF_ST ". This is most likely not a good idea.\n\n",
-				thresh_env, thresh_ref, m_pImpl->m_oaKernels.size() );
+				mode1_thresh_env, mode1_thresh_ref, m_pImpl->m_oaKernels.size() );
 
 
 		CPKDatabaseSection *sec_desc;
@@ -673,7 +741,30 @@ int CPKModel_XFlare::Parse_Input() {
 
 		CPKXFlareSelector *psel;
 
-		psel = new CPKXFlareSelector_Mode1( *this, m_faThresh_Predict.back(), m_faThresh_Env.back() );
+		if (!sec_kernel->GetFlag( ts, "selector", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (Match( ts, "mode1" )) {
+
+			psel = new CPKXFlareSelector_Mode1( *this, mode1_thresh_ref, mode1_thresh_env );
+
+		} else if (Match( ts, "mode2" )) {
+
+			psel = new CPKXFlareSelector_Mode2(
+				*this,
+				mode2_nhistory,        // nhistory
+				mode2_thresh_refcalc,  // thresh_refcalc
+				mode2_n_refcalc,       // n_refcalc
+				mode2_expo,            // expo
+				mode2_thresh_addenv    // thresh_addenv
+			);
+
+		} else {
+
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown selector \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 
 		m_oaSelectors.push_back( psel );
 

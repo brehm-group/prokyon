@@ -103,6 +103,8 @@ class CPKModel_XFlare_Implementation;
 
 
 class CPKXFlareSelector;
+class CPKXFlareSelector_Mode1;
+class CPKXFlareSelector_Mode2;
 
 
 
@@ -157,6 +159,10 @@ private:
 
 class CPKModel_XFlare : public CPKModel {
 public:
+
+	friend class CPKXFlareSelector_Mode1;
+	friend class CPKXFlareSelector_Mode2;
+
 
 	CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys );
 
@@ -364,8 +370,8 @@ private:
 	double m_fThresh_Error;
 
 	// Per-kernel settings, one entry per <Kernel>
-	std::vector<double> m_faThresh_Predict;
-	std::vector<double> m_faThresh_Env;
+	//std::vector<double> m_faThresh_Predict;
+	//std::vector<double> m_faThresh_Env;
 	std::vector<int> m_iaMaxNEnvs;
 	std::vector<int> m_iaCURBuffer;
 
