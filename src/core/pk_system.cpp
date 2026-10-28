@@ -162,16 +162,18 @@ void CPKSnapshot::SetCellVectors( CPKVector3 a, CPKVector3 b, CPKVector3 c ) {
 		PKABORT;
 	}
 
+	// The cell vectors form the *columns* of the cell matrix
+
 	m_mCell( 0, 0 ) = a[ 0 ];
-	m_mCell( 0, 1 ) = a[ 1 ];
-	m_mCell( 0, 2 ) = a[ 2 ];
+	m_mCell( 1, 0 ) = a[ 1 ];
+	m_mCell( 2, 0 ) = a[ 2 ];
 
-	m_mCell( 1, 0 ) = b[ 0 ];
+	m_mCell( 0, 1 ) = b[ 0 ];
 	m_mCell( 1, 1 ) = b[ 1 ];
-	m_mCell( 1, 2 ) = b[ 2 ];
+	m_mCell( 2, 1 ) = b[ 2 ];
 
-	m_mCell( 2, 0 ) = c[ 0 ];
-	m_mCell( 2, 1 ) = c[ 1 ];
+	m_mCell( 0, 2 ) = c[ 0 ];
+	m_mCell( 1, 2 ) = c[ 1 ];
 	m_mCell( 2, 2 ) = c[ 2 ];
 
 	m_mCellInverse = m_mCell;
@@ -188,16 +190,18 @@ void CPKSnapshot::SetCellOrtho( double x, double y, double z ) {
 		PKABORT;
 	}
 
+	// The cell vectors form the *columns* of the cell matrix
+
 	m_mCell( 0, 0 ) = x;
-	m_mCell( 0, 1 ) = 0;
-	m_mCell( 0, 2 ) = 0;
-
 	m_mCell( 1, 0 ) = 0;
-	m_mCell( 1, 1 ) = y;
-	m_mCell( 1, 2 ) = 0;
-
 	m_mCell( 2, 0 ) = 0;
+
+	m_mCell( 0, 1 ) = 0;
+	m_mCell( 1, 1 ) = y;
 	m_mCell( 2, 1 ) = 0;
+
+	m_mCell( 0, 2 ) = 0;
+	m_mCell( 1, 2 ) = 0;
 	m_mCell( 2, 2 ) = z;
 
 	m_mCellInverse = m_mCell;

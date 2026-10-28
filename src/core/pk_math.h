@@ -423,13 +423,13 @@ public:
 
 	CPKMatrix3( double a, double b, double c, double d, double e, double f, double g, double h, double i ) {
 		m_pData[ 0 ] = a;
-		m_pData[ 1 ] = b;
-		m_pData[ 2 ] = c;
-		m_pData[ 3 ] = d;
+		m_pData[ 1 ] = d;
+		m_pData[ 2 ] = g;
+		m_pData[ 3 ] = b;
 		m_pData[ 4 ] = e;
-		m_pData[ 5 ] = f;
-		m_pData[ 6 ] = g;
-		m_pData[ 7 ] = h;
+		m_pData[ 5 ] = h;
+		m_pData[ 6 ] = c;
+		m_pData[ 7 ] = f;
 		m_pData[ 8 ] = i;
 	}
 
@@ -638,7 +638,7 @@ public:
 
 	CPKMatrix3 Transpose() const {
 		// Bugfix MB 28.10.2026: Transpose was not actually transposing!
-		//return CSANMatrix3(
+		//return CPKMatrix3(
 		//	GetAt( 0, 0 ), GetAt( 1, 0 ), GetAt( 2, 0 ),
 		//	GetAt( 0, 1 ), GetAt( 1, 1 ), GetAt( 2, 1 ),
 		//	GetAt( 0, 2 ), GetAt( 1, 2 ), GetAt( 2, 2 )

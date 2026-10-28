@@ -205,14 +205,16 @@ void CXF_Structure::compute_neighbors() {
 
 		std::vector<int> all_indices( m_noa * m_noa * sweep_no, 0 );
 
+		// The cell vectors form the *columns* of the cell matrix
+
 		const double ax = m_cell( 0, 0 );
-		const double ay = m_cell( 0, 1 );
-		const double az = m_cell( 0, 2 );
-		const double bx = m_cell( 1, 0 );
+		const double ay = m_cell( 1, 0 );
+		const double az = m_cell( 2, 0 );
+		const double bx = m_cell( 0, 1 );
 		const double by = m_cell( 1, 1 );
-		const double bz = m_cell( 1, 2 );
-		const double cx = m_cell( 2, 0 );
-		const double cy = m_cell( 2, 1 );
+		const double bz = m_cell( 2, 1 );
+		const double cx = m_cell( 0, 2 );
+		const double cy = m_cell( 1, 2 );
 		const double cz = m_cell( 2, 2 );
 
 		const double cutoffsq = m_cutoff*m_cutoff;
