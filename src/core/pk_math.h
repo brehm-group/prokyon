@@ -637,10 +637,16 @@ public:
 
 
 	CPKMatrix3 Transpose() const {
+		// Bugfix MB 28.10.2026: Transpose was not actually transposing!
+		//return CSANMatrix3(
+		//	GetAt( 0, 0 ), GetAt( 1, 0 ), GetAt( 2, 0 ),
+		//	GetAt( 0, 1 ), GetAt( 1, 1 ), GetAt( 2, 1 ),
+		//	GetAt( 0, 2 ), GetAt( 1, 2 ), GetAt( 2, 2 )
+		//);
 		return CPKMatrix3(
-			GetAt( 0, 0 ), GetAt( 1, 0 ), GetAt( 2, 0 ),
-			GetAt( 0, 1 ), GetAt( 1, 1 ), GetAt( 2, 1 ),
-			GetAt( 0, 2 ), GetAt( 1, 2 ), GetAt( 2, 2 )
+			GetAt( 0, 0 ), GetAt( 0, 1 ), GetAt( 0, 2 ),
+			GetAt( 1, 0 ), GetAt( 1, 1 ), GetAt( 1, 2 ),
+			GetAt( 2, 0 ), GetAt( 2, 1 ), GetAt( 2, 2 )
 		);
 	}
 
