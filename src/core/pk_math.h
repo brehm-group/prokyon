@@ -422,6 +422,11 @@ public:
 
 
 	CPKMatrix3( double a, double b, double c, double d, double e, double f, double g, double h, double i ) {
+		// This initializes the matrix in "natural reading order", i.e.:
+		// ( a b c )
+		// ( d e f )
+		// ( g h i )
+		// This does *not* correspond to the internal column-major storage.
 		m_pData[ 0 ] = a;
 		m_pData[ 1 ] = d;
 		m_pData[ 2 ] = g;
@@ -528,13 +533,13 @@ public:
 	CPKMatrix3 operator * ( const CPKMatrix3 &m ) const {
 		return CPKMatrix3(
 			GetAt(0,0)*m.GetAt(0,0) + GetAt(0,1)*m.GetAt(1,0) + GetAt(0,2)*m.GetAt(2,0),
-			GetAt(1,0)*m.GetAt(0,0) + GetAt(1,1)*m.GetAt(1,0) + GetAt(1,2)*m.GetAt(2,0),
-			GetAt(2,0)*m.GetAt(0,0) + GetAt(2,1)*m.GetAt(1,0) + GetAt(2,2)*m.GetAt(2,0),
 			GetAt(0,0)*m.GetAt(0,1) + GetAt(0,1)*m.GetAt(1,1) + GetAt(0,2)*m.GetAt(2,1),
-			GetAt(1,0)*m.GetAt(0,1) + GetAt(1,1)*m.GetAt(1,1) + GetAt(1,2)*m.GetAt(2,1),
-			GetAt(2,0)*m.GetAt(0,1) + GetAt(2,1)*m.GetAt(1,1) + GetAt(2,2)*m.GetAt(2,1),
 			GetAt(0,0)*m.GetAt(0,2) + GetAt(0,1)*m.GetAt(1,2) + GetAt(0,2)*m.GetAt(2,2),
+			GetAt(1,0)*m.GetAt(0,0) + GetAt(1,1)*m.GetAt(1,0) + GetAt(1,2)*m.GetAt(2,0),
+			GetAt(1,0)*m.GetAt(0,1) + GetAt(1,1)*m.GetAt(1,1) + GetAt(1,2)*m.GetAt(2,1),
 			GetAt(1,0)*m.GetAt(0,2) + GetAt(1,1)*m.GetAt(1,2) + GetAt(1,2)*m.GetAt(2,2),
+			GetAt(2,0)*m.GetAt(0,0) + GetAt(2,1)*m.GetAt(1,0) + GetAt(2,2)*m.GetAt(2,0),
+			GetAt(2,0)*m.GetAt(0,1) + GetAt(2,1)*m.GetAt(1,1) + GetAt(2,2)*m.GetAt(2,1),
 			GetAt(2,0)*m.GetAt(0,2) + GetAt(2,1)*m.GetAt(1,2) + GetAt(2,2)*m.GetAt(2,2)
 		);
 	}
@@ -542,25 +547,25 @@ public:
 
 	CPKVector3 operator * ( const CPKVector3 &v ) const {
 		return CPKVector3(
-			GetAt(0,0)*v[ 0 ] + GetAt(1,0)*v[ 1 ] + GetAt(2,0)*v[ 2 ],
-			GetAt(0,1)*v[ 0 ] + GetAt(1,1)*v[ 1 ] + GetAt(2,1)*v[ 2 ],
-			GetAt(0,2)*v[ 0 ] + GetAt(1,2)*v[ 1 ] + GetAt(2,2)*v[ 2 ]);
+			GetAt(0,0)*v[ 0 ] + GetAt(0,1)*v[ 1 ] + GetAt(0,2)*v[ 2 ],
+			GetAt(1,0)*v[ 0 ] + GetAt(1,1)*v[ 1 ] + GetAt(1,2)*v[ 2 ],
+			GetAt(2,0)*v[ 0 ] + GetAt(2,1)*v[ 1 ] + GetAt(2,2)*v[ 2 ]);
 	}
 
 
 	CPKMatrix3 operator + ( const CPKMatrix3 &v ) const {
 		return CPKMatrix3(
-			GetAt(0,0)+v(0,0), GetAt(1,0)+v(1,0), GetAt(2,0)+v(2,0),
-			GetAt(0,1)+v(0,1), GetAt(1,1)+v(1,1), GetAt(2,1)+v(2,1),
-			GetAt(0,2)+v(0,2), GetAt(1,2)+v(1,2), GetAt(2,2)+v(2,2) );
+			GetAt(0,0)+v(0,0), GetAt(0,1)+v(0,1), GetAt(0,2)+v(0,2),
+			GetAt(1,0)+v(1,0), GetAt(1,1)+v(1,1), GetAt(1,2)+v(1,2),
+			GetAt(2,0)+v(2,0), GetAt(2,1)+v(2,1), GetAt(2,2)+v(2,2) );
 	}
 
 
 	CPKMatrix3 operator - ( const CPKMatrix3 &v ) const {
 		return CPKMatrix3(
-			GetAt(0,0)-v(0,0), GetAt(1,0)-v(1,0), GetAt(2,0)-v(2,0),
-			GetAt(0,1)-v(0,1), GetAt(1,1)-v(1,1), GetAt(2,1)-v(2,1),
-			GetAt(0,2)-v(0,2), GetAt(1,2)-v(1,2), GetAt(2,2)-v(2,2) );
+			GetAt(0,0)-v(0,0), GetAt(0,1)-v(0,1), GetAt(0,2)-v(0,2),
+			GetAt(1,0)-v(1,0), GetAt(1,1)-v(1,1), GetAt(1,2)-v(1,2),
+			GetAt(2,0)-v(2,0), GetAt(2,1)-v(2,1), GetAt(2,2)-v(2,2) );
 	}
 
 
@@ -580,17 +585,17 @@ public:
 
 	CPKMatrix3 operator * ( double f ) const {
 		return CPKMatrix3(
-			m_pData[ 0 ]*f, m_pData[ 1 ]*f, m_pData[ 2 ]*f,
-			m_pData[ 3 ]*f, m_pData[ 4 ]*f, m_pData[ 5 ]*f,
-			m_pData[ 6 ]*f, m_pData[ 7 ]*f, m_pData[ 8 ]*f );
+			m_pData[ 0 ]*f, m_pData[ 3 ]*f, m_pData[ 6 ]*f,
+			m_pData[ 1 ]*f, m_pData[ 4 ]*f, m_pData[ 7 ]*f,
+			m_pData[ 2 ]*f, m_pData[ 5 ]*f, m_pData[ 8 ]*f );
 	}
 
 
 	CPKMatrix3 operator / ( double f ) const {
 		return CPKMatrix3(
-			m_pData[ 0 ]/f, m_pData[ 1 ]/f, m_pData[ 2 ]/f,
-			m_pData[ 3 ]/f, m_pData[ 4 ]/f, m_pData[ 5 ]/f,
-			m_pData[ 6 ]/f, m_pData[ 7 ]/f, m_pData[ 8 ]/f );
+			m_pData[ 0 ]/f, m_pData[ 3 ]/f, m_pData[ 6 ]/f,
+			m_pData[ 1 ]/f, m_pData[ 4 ]/f, m_pData[ 7 ]/f,
+			m_pData[ 2 ]/f, m_pData[ 5 ]/f, m_pData[ 8 ]/f );
 	}
 
 
@@ -637,16 +642,10 @@ public:
 
 
 	CPKMatrix3 Transpose() const {
-		// Bugfix MB 28.10.2026: Transpose was not actually transposing!
-		//return CPKMatrix3(
-		//	GetAt( 0, 0 ), GetAt( 1, 0 ), GetAt( 2, 0 ),
-		//	GetAt( 0, 1 ), GetAt( 1, 1 ), GetAt( 2, 1 ),
-		//	GetAt( 0, 2 ), GetAt( 1, 2 ), GetAt( 2, 2 )
-		//);
 		return CPKMatrix3(
-			GetAt( 0, 0 ), GetAt( 0, 1 ), GetAt( 0, 2 ),
-			GetAt( 1, 0 ), GetAt( 1, 1 ), GetAt( 1, 2 ),
-			GetAt( 2, 0 ), GetAt( 2, 1 ), GetAt( 2, 2 )
+			GetAt( 0, 0 ), GetAt( 1, 0 ), GetAt( 2, 0 ),
+			GetAt( 0, 1 ), GetAt( 1, 1 ), GetAt( 2, 1 ),
+			GetAt( 0, 2 ), GetAt( 1, 2 ), GetAt( 2, 2 )
 		);
 	}
 
