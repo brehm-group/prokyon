@@ -65,7 +65,7 @@ void CPKXFlareLocalCalibration::ScaleFactorsPerAtom( std::vector<double> & c ) c
 
 	// After the recent changes, the Calibration already knows the values of the
 	// current frame to predict here. So there will be one more entry.
-	if (m_oaFrameBuffer.GetEntries() < /*0*/1)
+	if (m_oaFrameBuffer.GetEntries() <= /*0*/1)
 		return;
 
 	const int natoms = (int)m_oaFrameBuffer.Get( /*0*/1 ).m_faLocalUncertainty.size();
@@ -399,7 +399,7 @@ void CPKXFlareSelector_ScaledLocal::ComputeScores(
 	// After the recent changes, the Calibration already knows the values of the
 	// current frame to predict here. So there will be one more entry.
 
-	if (m_Calibration.GetEntries() != /*0*/1) {
+	if (m_Calibration.GetEntries() > /*0*/1) {
 
 		m_Calibration.ScaleFactorsPerAtom( c );
 
