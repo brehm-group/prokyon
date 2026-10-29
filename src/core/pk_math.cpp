@@ -45,6 +45,11 @@ const char *GetSourceVersion_pk_math() {
 
 #include "pk_math.h"
 
+#include <algorithm>
+#include <numeric>
+#include <random>
+
+
 
 
 /************************************************************************
@@ -1936,6 +1941,765 @@ void PK_TestSVD() {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+/***********************************************************************************
+****                                                                            ****
+****    Find closest pair of 3D vectors quickly, using 3D divide and conquer    ****
+****    with integrated mergesort pruning                                       ****
+****                                                                            ****
+****    Non-Periodic Case                                                       ****
+****                                                                            ****
+****    (c) Martin Brehm, 2026                                                  ****
+****                                                                            ****
+***********************************************************************************/
+
+
+
+
+double CPKClosestPairSolver_Nonperiodic::findClosestPair( const std::vector<CPKVector3> & original_points,
+		int *pidx1, int *pidx2 ) {
+
+	const int n = (int)original_points.size();
+
+	if (n < 2)
+		return -1.0;
+
+	// 1. Separates Index-Array [0, 1, ..., n-1] anlegen
+	std::vector<int> indices( n );
+	std::iota( indices.begin(), indices.end(), 0 );
+
+	// 2. Indizes anhand der X-Koordinate der Originalpunkte sortieren
+	std::sort( indices.begin(), indices.end(), [ &original_points ]( int a, int b ) {
+			return original_points[ a ][ 0 ] < original_points[ b ][ 0 ];
+		} );
+
+	// 3. Punkte einmalig synchron zum sortierten Index-Array anordnen,
+	// damit alle nachfolgenden Zugriffe sequenziell im CPU-Cache liegen.
+	std::vector<CPKVector3> pts( n );
+	for (int i=0;i<n;i++)
+		pts[ i ] = original_points[ indices[ i ] ];
+
+	// Hilfspuffer für das synchrone Mergen und die Grenzstreifen-Pruefung
+	std::vector<CPKVector3> temp_pts( n );
+	std::vector<int> temp_indices( n );
+
+	double min_dist_sq = 1.0e100;
+	int best_id1 = -1;
+	int best_id2 = -1;
+
+	// 4. Rekursive Divide-and-Conquer-Suche
+	solve( pts, indices, temp_pts, temp_indices, 0, n, min_dist_sq, best_id1, best_id2 );
+
+	if (pidx1 != NULL)
+		*pidx1 = best_id1;
+
+	if (pidx2 != NULL)
+		*pidx2 = best_id2;
+
+	return sqrt( min_dist_sq );
+}
+
+
+
+
+void CPKClosestPairSolver_Nonperiodic::solve( std::vector<CPKVector3> & pts, std::vector<int> & indices,
+		std::vector<CPKVector3> & temp_pts, std::vector<int> & temp_indices, int left, int right,
+		double & min_dist_sq, int & best_id1, int & best_id2 ) {
+		
+	const int count = right - left;
+
+	// Base-Case für kleine Teilmengen
+	if (count <= BASE_CASE_CUTOFF) {
+		for (int i=left;i<right;i++) {
+			for (int j=i+1;j<right;j++) {
+				const double dx = pts[ j ][ 0 ] - pts[ i ][ 0 ];
+				if (dx * dx >= min_dist_sq)
+					break;
+				const double d2 = (pts[ i ] - pts[ j ]).GetLengthSqr();
+				if (d2 < min_dist_sq) {
+					min_dist_sq = d2;
+					best_id1 = indices[ i ];
+					best_id2 = indices[ j ];
+				}
+			}
+		}
+
+		// Synchroner Insertion-Sort nach Y für Punkte UND Indizes
+		// (Bei <= 32 Elementen schneller als std::sort)
+		for (int i=left+1;i<right;i++) {
+			const CPKVector3 key_pt = pts[ i ];
+			const int key_idx = indices[ i ];
+			int j = i - 1;
+			while ((j >= left) && (pts[ j ][ 1 ] > key_pt[ 1 ])) {
+				pts[ j+1 ] = pts[ j ];
+				indices[ j+1 ] = indices[ j ];
+				j--;
+			}
+			pts[ j+1 ] = key_pt;
+			indices[ j+1 ] = key_idx;
+		}
+		return;
+	}
+
+	const int mid = left + count / 2;
+	const double mid_x = pts[ mid ][ 0 ];
+
+	solve( pts, indices, temp_pts, temp_indices, left, mid,  min_dist_sq, best_id1, best_id2 );
+	solve( pts, indices, temp_pts, temp_indices, mid, right, min_dist_sq, best_id1, best_id2 );
+
+	// Synchrones Merge beider Hälften nach der Y-Koordinate
+	int i = left;
+	int j = mid;
+	int k = left;
+	while ((i < mid) && (j < right)) {
+		if (pts[ i ][ 1 ] < pts[ j ][ 1 ]) {
+			temp_pts[ k ] = pts[ i ];
+			temp_indices[ k ] = indices[ i ];
+			i++;
+		} else {
+			temp_pts[ k ] = pts[ j ];
+			temp_indices[ k ] = indices[ j ];
+			j++;
+		}
+		k++;
+	}
+	while (i < mid) {
+		temp_pts[ k ] = pts[ i ];
+		temp_indices[ k ] = indices[ i ];
+		i++;
+		k++;
+	}
+	while (j < right) {
+		temp_pts[ k ] = pts[ j ];
+		temp_indices[ k ] = indices[ j ];
+		j++;
+		k++;
+	}
+
+	// Zurueckkopieren und gleichzeitig den Grenzstreifen (Strip) aufbauen
+	int strip_size = 0;
+	for (int idx=left;idx<right;idx++) {
+		pts[ idx ] = temp_pts[ idx ];
+		indices[ idx ] = temp_indices[ idx ];
+		const double dx = pts[ idx ][ 0 ] - mid_x;
+		if (dx * dx < min_dist_sq) {
+			temp_pts[ left + strip_size ] = pts[ idx ];
+			temp_indices[ left + strip_size ] = indices[ idx ];
+			strip_size++;
+		}
+	}
+
+	// Nachbarschaft im Grenzstreifen pruefen
+	for (int s1=0;s1<strip_size;s1++) {
+
+		const CPKVector3 & p1 = temp_pts[ left + s1 ];
+
+		for (int s2=s1+1;s2<strip_size;s2++) {
+
+			const CPKVector3 & p2 = temp_pts[ left + s2 ];
+
+			const double dy = p2[ 1 ] - p1[ 1 ];
+			if (dy * dy >= min_dist_sq)
+				break;
+
+			const double dz = p2[ 2 ] - p1[ 2 ];
+			if (dz * dz >= min_dist_sq)
+				continue;
+
+			const double dx = p2[ 0 ] - p1[ 0 ];
+			const double d2 = dx * dx + dy * dy + dz * dz;
+
+			if (d2 < min_dist_sq) {
+				min_dist_sq = d2;
+				best_id1 = temp_indices[ left + s1 ];
+				best_id2 = temp_indices[ left + s2 ];
+			}
+		}
+	}
+}
+
+
+
+
+
+
+/***********************************************************************************
+****                                                                            ****
+****    Find closest pair of 3D vectors quickly, using 3D divide and conquer    ****
+****    with integrated mergesort pruning                                       ****
+****                                                                            ****
+****    Periodic Case                                                           ****
+****                                                                            ****
+****    (c) Martin Brehm, 2026                                                  ****
+****                                                                            ****
+***********************************************************************************/
+
+
+
+
+// Schneller O(N log N) Divide-and-Conquer-Algorithmus unter 3D-PBC.
+
+double CPKClosestPairSolver_Periodic::findClosestPair( const std::vector<CPKVector3> & original_points,
+		const CPKMatrix3 & cell, int *pidx1, int *pidx2 ) {
+
+	const int n = (int)original_points.size();
+
+	if (n < 2)
+		return -1.0;
+
+	// 1. Inverse Zellmatrix H^-1, Zellhoehen und vorskalierte Matrix scaledH berechnen
+	CPKMatrix3 invH;
+	BoxContext box{};
+	setupCellContext( cell, invH, box );
+
+	// 2. Punkte einmalig in skalierte fraktionale Koordinaten u_k in [0, h_k) projizieren
+	std::vector<CPKVector3> proj_initial( n );
+
+	for (int i=0;i<n;i++) {
+
+		CPKVector3 p = invH * original_points[ i ];
+
+		// In das Intervall [0, 1) falten (funktioniert auch für ungefaltete Punkte)
+		p[ 0 ] -= std::floor( p[ 0 ] );
+		if ((p[ 0 ] >= 1.0) || (p[ 0 ] < 0.0))
+			p[ 0 ] = 0.0;
+
+		p[ 1 ] -= std::floor( p[ 1 ] );
+		if ((p[ 1 ] >= 1.0) || (p[ 1 ] < 0.0))
+			p[ 1 ] = 0.0;
+
+		p[ 2 ] -= std::floor( p[ 2 ] );
+		if ((p[ 2 ] >= 1.0) || (p[ 2 ] < 0.0))
+			p[ 2 ] = 0.0;
+
+		proj_initial[ i ] = CPKVector3( p[ 0 ] * box.hx, p[ 1 ] * box.hy, p[ 2 ] * box.hz );
+	}
+
+	// 3. Separates Index-Array anlegen und nach x sortieren
+	std::vector<int> indices( n );
+	std::iota( indices.begin(), indices.end(), 0 );
+	std::sort( indices.begin(), indices.end(), [ &proj_initial ]( int a, int b ) {
+			return proj_initial[ a ][ 0 ] < proj_initial[ b ][ 0 ];
+		} );
+
+	// 4. Projizierte Punkte synchron zum Index-Array anordnen
+	std::vector<CPKVector3> pts( n );
+	for (int i=0;i<n;i++)
+		pts[ i ] = proj_initial[ indices[ i ] ];
+
+	proj_initial.clear();
+	proj_initial.shrink_to_fit();
+
+	std::vector<CPKVector3> temp_pts( n );
+	std::vector<int> temp_indices( n );
+
+	double min_dist_sq = 1.0e100;
+	int best_id1 = -1;
+	int best_id2 = -1;
+
+	// 5. Rekursive Divide-and-Conquer-Suche
+	solve( pts, indices, temp_pts, temp_indices, 0, n, box, min_dist_sq, best_id1, best_id2 );
+
+	// 6. Periodischer Wrap-Around-Streifen entlang der X-Grenze (ux ~ 0 und ux ~ hx)
+	int wrap_strip_size = 0;
+	for (int i=0;i<n;i++) {
+		const double d_left = pts[ i ][ 0 ];
+		const double d_right = box.hx - pts[ i ][ 0 ];
+		if ((d_left * d_left < min_dist_sq) || (d_right * d_right < min_dist_sq)) {
+			temp_pts[ wrap_strip_size ] = pts[ i ];
+			temp_indices[ wrap_strip_size ] = indices[ i ];
+			wrap_strip_size++;
+		}
+	}
+
+	checkStrip( temp_pts, temp_indices, 0, wrap_strip_size, box, min_dist_sq, best_id1, best_id2 );
+
+	if (best_id1 > best_id2)
+		std::swap( best_id1, best_id2 );
+
+	if (pidx1 != NULL)
+		*pidx1 = best_id1;
+
+	if (pidx2 != NULL)
+		*pidx2 = best_id2;
+
+	return sqrt( min_dist_sq );
+}
+
+
+
+
+// Simple O(N^2) Brute-Force-Ansatz ueber eine Doppelschleife (als Referenz zur Verifikation).
+
+double CPKClosestPairSolver_Periodic::findClosestPairBruteForce( const std::vector<CPKVector3> & points,
+		const CPKMatrix3 & cell, int *pidx1, int *pidx2 ) {
+
+	const int npoints = (int)points.size();
+
+	if (npoints < 2)
+		return -1.0;
+
+	CPKMatrix3 invH = cell;
+
+	if (!invH.Invert()) {
+		pkprintf_err( "\nCPKClosestPairSolver_Periodic::findClosestPairBruteForce(): Error: The cell matrix is singular.\n\n" );
+		PKABORT;
+	}
+
+	double min_dist_sq = 1.0e100;
+	int best_id1 = -1;
+	int best_id2 = -1;
+
+	for (int i=0;i<npoints;i++) {
+
+		for (int j=i+1;j<npoints;j++) {
+
+			CPKVector3 tv = invH * (points[ j ] - points[ i ]);
+
+			const int nx = (int)floor( tv[ 0 ] + 0.5 );
+			if (nx != 0)
+				tv[ 0 ] -= nx;
+
+			const int ny = (int)floor( tv[ 1 ] + 0.5 );
+			if (ny != 0)
+				tv[ 1 ] -= ny;
+
+			const int nz = (int)floor( tv[ 2 ] + 0.5 );
+			if (nz != 0)
+				tv[ 2 ] -= nz;
+
+			const double d2 = (cell * tv).GetLengthSqr();
+
+			if (d2 < min_dist_sq) {
+				min_dist_sq = d2;
+				best_id1 = i;
+				best_id2 = j;
+			}
+		}
+	}
+
+	if (pidx1 != NULL)
+		*pidx1 = best_id1;
+
+	if (pidx2 != NULL)
+		*pidx2 = best_id2;
+
+	return sqrt( min_dist_sq );
+}
+
+
+
+
+void CPKClosestPairSolver_Periodic::setupCellContext( const CPKMatrix3 & H, CPKMatrix3 & invH, BoxContext & box ) {
+
+	invH = H;
+	if (!invH.Invert()) {
+		pkprintf_err( "\nCPKClosestPairSolver_Periodic::setupCellContext(): Error: The cell matrix is singular.\n\n" );
+		PKABORT;
+	}
+
+	box.hx = 1.0 / sqrt( invH( 0, 0 ) * invH( 0, 0 ) + invH( 0, 1 ) * invH( 0, 1 ) + invH( 0, 2 ) * invH( 0, 2 ) );
+	box.hy = 1.0 / sqrt( invH( 1, 0 ) * invH( 1, 0 ) + invH( 1, 1 ) * invH( 1, 1 ) + invH( 1, 2 ) * invH( 1, 2 ) );
+	box.hz = 1.0 / sqrt( invH( 2, 0 ) * invH( 2, 0 ) + invH( 2, 1 ) * invH( 2, 1 ) + invH( 2, 2 ) * invH( 2, 2 ) );
+
+	box.half_hx = 0.5 * box.hx;
+	box.half_hy = 0.5 * box.hy;
+	box.half_hz = 0.5 * box.hz;
+
+	const double inv_hx = 1.0 / box.hx;
+	const double inv_hy = 1.0 / box.hy;
+	const double inv_hz = 1.0 / box.hz;
+
+	for (int row = 0; row < 3; ++row) {
+		box.scaledH( row, 0 ) = H( row, 0 ) * inv_hx;
+		box.scaledH( row, 1 ) = H( row, 1 ) * inv_hy;
+		box.scaledH( row, 2 ) = H( row, 2 ) * inv_hz;
+	}
+}
+
+
+
+
+void CPKClosestPairSolver_Periodic::checkStrip( const std::vector<CPKVector3> & strip_pts,
+		const std::vector<int> & strip_indices, int offset, int strip_size, const BoxContext & box,
+		double & min_dist_sq, int & best_id1, int & best_id2) {
+		
+	// A) Direkte Nachbarn entlang uy
+	for (int s1=0;s1<strip_size;s1++) {
+
+		const CPKVector3 & p1 = strip_pts[ offset + s1 ];
+
+		for (int s2=s1+1;s2<strip_size;s2++) {
+
+			const CPKVector3 & p2 = strip_pts[ offset + s2 ];
+
+			const double dy = p2[ 1 ] - p1[ 1 ];
+
+			if (dy * dy >= min_dist_sq)
+				break;
+
+			double dz = p2[ 2 ] - p1[ 2 ];
+
+			if (dz > box.half_hz)
+				dz -= box.hz;
+			else if (dz < -box.half_hz)
+				dz += box.hz;
+
+			if (dz * dz >= min_dist_sq)
+				continue;
+
+			double dx = p2[ 0 ] - p1[ 0 ];
+
+			if (dx > box.half_hx)
+				dx -= box.hx;
+			else if (dx < -box.half_hx)
+				dx += box.hx;
+
+			if (dx * dx >= min_dist_sq)
+				continue;
+
+			const double d2 = (box.scaledH * CPKVector3( dx, dy, dz )).GetLengthSqr();
+
+			if (d2 < min_dist_sq) {
+				min_dist_sq = d2;
+				best_id1 = strip_indices[ offset + s1 ];
+				best_id2 = strip_indices[ offset + s2 ];
+			}
+		}
+	}
+
+	// B) Periodischer Wrap-Around entlang uy
+	for (int s1=0;s1<strip_size;s1++) {
+
+		const CPKVector3 & p1 = strip_pts[ offset + s1 ];
+
+		if (p1[ 1 ] * p1[ 1 ] >= min_dist_sq)
+			break;
+
+		for (int s2=strip_size-1;s2>s1;s2--) {
+
+			const CPKVector3 & p2 = strip_pts[ offset + s2 ];
+
+			const double dy = (p2[ 1 ] - p1[ 1 ]) - box.hy;
+
+			if (dy * dy >= min_dist_sq)
+				break;
+
+			double dz = p2[ 2 ] - p1[ 2 ];
+
+			if (dz > box.half_hz)
+				dz -= box.hz;
+			else if (dz < -box.half_hz)
+				dz += box.hz;
+
+			if (dz * dz >= min_dist_sq)
+				continue;
+
+			double dx = p2[ 0 ] - p1[ 0 ];
+
+			if (dx > box.half_hx)
+				dx -= box.hx;
+			else if (dx < -box.half_hx)
+				dx += box.hx;
+
+			if (dx * dx >= min_dist_sq)
+				continue;
+
+			const double d2 = (box.scaledH * CPKVector3( dx, dy, dz )).GetLengthSqr();
+
+			if (d2 < min_dist_sq) {
+				min_dist_sq = d2;
+				best_id1 = strip_indices[ offset + s1 ];
+				best_id2 = strip_indices[ offset + s2 ];
+			}
+		}
+	}
+}
+
+
+
+
+void CPKClosestPairSolver_Periodic::solve( std::vector<CPKVector3> & pts, std::vector<int> & indices,
+		std::vector<CPKVector3> & temp_pts, std::vector<int> & temp_indices, int left, int right,
+		const BoxContext & box, double & min_dist_sq, int & best_id1, int & best_id2 ) {
+		
+	const int count = right - left;
+
+	if (count <= BASE_CASE_CUTOFF) {
+
+		for (int i=left;i<right;i++) {
+
+			const CPKVector3 & p1 = pts[ i ];
+
+			for (int j=i+1;j<right;j++) {
+
+				const CPKVector3 & p2 = pts[ j ];
+
+				double dx = p2[ 0 ] - p1[ 0 ];
+
+				if (dx * dx >= min_dist_sq)
+					break;
+
+				double dy = p2[ 1 ] - p1[ 1 ];
+
+				if (dy > box.half_hy)
+					dy -= box.hy;
+				else if (dy < -box.half_hy)
+					dy += box.hy;
+
+				if (dy * dy >= min_dist_sq)
+					continue;
+
+				double dz = p2[ 2 ] - p1[ 2 ];
+
+				if (dz > box.half_hz)
+					dz -= box.hz;
+				else if (dz < -box.half_hz)
+					dz += box.hz;
+
+				if (dz * dz >= min_dist_sq)
+					continue;
+
+				if (dx > box.half_hx)
+					dx -= box.hx;
+
+				const double d2 = (box.scaledH * CPKVector3( dx, dy, dz )).GetLengthSqr();
+
+				if (d2 < min_dist_sq) {
+					min_dist_sq = d2;
+					best_id1 = indices[ i ];
+					best_id2 = indices[ j ];
+				}
+			}
+		}
+
+		for (int i=left+1;i<right;i++) {
+			const CPKVector3 key_pt = pts[ i ];
+			const int key_idx = indices[ i ];
+			int j = i-1;
+			while ((j >= left) && (pts[j][ 1 ] > key_pt[ 1 ])) {
+				pts[ j + 1 ] = pts[ j ];
+				indices[ j + 1 ] = indices[ j ];
+				j--;
+			}
+			pts[ j + 1 ] = key_pt;
+			indices[ j + 1 ] = key_idx;
+		}
+
+		return;
+	}
+
+	const int mid = left + count / 2;
+	const double mid_ux = pts[ mid ][ 0 ];
+
+	solve( pts, indices, temp_pts, temp_indices, left, mid,  box, min_dist_sq, best_id1, best_id2 );
+	solve( pts, indices, temp_pts, temp_indices, mid, right, box, min_dist_sq, best_id1, best_id2 );
+
+	int i = left, j = mid, k = left;
+
+	while ((i < mid) && (j < right)) {
+		if (pts[ i ][ 1 ] < pts[ j ][ 1 ]) {
+			temp_pts[ k ] = pts[ i ];
+			temp_indices[ k ] = indices[ i ];
+			i++;
+		} else {
+			temp_pts[ k ] = pts[ j ];
+			temp_indices[ k ] = indices[ j ];
+			j++;
+		}
+		k++;
+	}
+	while (i < mid) {
+		temp_pts[ k ] = pts[ i ];
+		temp_indices[ k ] = indices[ i ];
+		i++;
+		k++;
+	}
+	while (j < right) {
+		temp_pts[ k ] = pts[ j ];
+		temp_indices[ k ] = indices[ j ];
+		j++;
+		k++;
+	}
+
+	int strip_size = 0;
+
+	for (int idx=left;idx<right;idx++) {
+
+		pts[ idx ] = temp_pts[ idx ];
+		indices[ idx ] = temp_indices[ idx ];
+
+		const double dx = pts[ idx ][ 0 ] - mid_ux;
+		if (dx * dx < min_dist_sq) {
+			temp_pts[ left + strip_size ] = pts[ idx ];
+			temp_indices[ left + strip_size ] = indices[ idx ];
+			strip_size++;
+		}
+	}
+
+	checkStrip( temp_pts, temp_indices, left, strip_size, box, min_dist_sq, best_id1, best_id2 );
+}
+
+
+
+
+
+
+
+
+
+
+
+void PK_TestClosestPairSolvers() {
+
+	pkprintf( "Constructing points...\n" );
+
+	constexpr int NUM_POINTS = 20000;
+
+	int z, z2, i1, i2;
+	double best, t0;
+
+	std::vector<CPKVector3> points( NUM_POINTS );
+
+	std::mt19937_64 rng(42);
+	std::uniform_real_distribution<double> dist( -2000.0, 5000.0 );
+
+	for (int i = 0; i < NUM_POINTS; i++)
+		points[i] = CPKVector3( dist(rng), dist(rng), dist(rng) );
+
+	pkprintf( "Done.\n\n" );
+
+
+
+	// First the non-periodic case
+
+	pkprintf( "*** First the non-periodic case ***\n\n" );
+
+	pkprintf( "Starting test...\n" );
+
+	t0 = PKGetTime();
+
+	best = 1.0e30;
+
+	for (z=0;z<NUM_POINTS;z++) {
+		for (z2=z+1;z2<NUM_POINTS;z2++) {
+			const double tf = (points[ z2 ] - points[ z ]).GetLengthSqr();
+			if (tf < best) {
+				best = tf;
+				i1 = z;
+				i2 = z2;
+			}
+		}
+	}
+
+	best = sqrt( best );
+
+	pkprintf( "Loop-based: The closest distance is %f, between points %d and %d.\n", best, i1, i2 );
+	pkprintf( "Execution took %f seconds.\n\n", PKGetTime()-t0 );
+
+
+	pkprintf( "Starting test...\n" );
+
+	t0 = PKGetTime();
+
+	best = CPKClosestPairSolver_Nonperiodic::findClosestPair( points, &i1, &i2 );
+
+	pkprintf( "New code: The closest distance is %f, between points %d and %d.\n", best, i1, i2 );
+	pkprintf( "Execution took %f seconds.\n\n", PKGetTime()-t0 );
+
+
+
+
+	// Now the periodic case
+
+
+	pkprintf( "*** Now periodic case ***\n\n" );
+
+	CPKMatrix3 cell(
+		1000.0,  150.0,   80.0,
+		   0.0,  950.0,  120.0,
+		   0.0,    0.0,  900.0
+	);
+
+	cell = cell.Transpose();
+
+	CPKMatrix3 cell_inv;
+	int n;
+
+	cell_inv = cell;
+	cell_inv.Invert();
+
+
+	pkprintf( "Starting test...\n" );
+
+	t0 = PKGetTime();
+
+	best = 1.0e30;
+
+	for (z=0;z<NUM_POINTS;z++) {
+		for (z2=z+1;z2<NUM_POINTS;z2++) {
+
+			CPKVector3 tv = cell_inv * (points[ z2 ] - points[ z ]);
+
+			n = (int)floor( tv[ 0 ] + 0.5 );
+			if (n != 0)
+				tv[ 0 ] -= n;
+
+			n = (int)floor( tv[ 1 ] + 0.5 );
+			if (n != 0)
+				tv[ 1 ] -= n;
+
+			n = (int)floor( tv[ 2 ] + 0.5 );
+			if (n != 0)
+				tv[ 2 ] -= n;
+
+			const double tf = (cell * tv).GetLengthSqr();
+
+			if (tf < best) {
+				best = tf;
+				i1 = z;
+				i2 = z2;
+			}
+		}
+	}
+
+	best = sqrt( best );
+
+	pkprintf( "Loop-based: The closest distance is %f, between points %d and %d.\n", best, i1, i2 );
+	pkprintf( "Execution took %f seconds.\n\n", PKGetTime()-t0 );
+
+
+
+	pkprintf( "Starting test...\n" );
+
+	t0 = PKGetTime();
+
+	best = CPKClosestPairSolver_Periodic::findClosestPair( points, cell, &i1, &i2 );
+
+	pkprintf( "New code: The closest distance is %f, between points %d and %d.\n", best, i1, i2 );
+	pkprintf( "Execution took %f seconds.\n\n", PKGetTime()-t0 );
+
+
+
+	pkprintf( "Starting test...\n" );
+
+	t0 = PKGetTime();
+
+	best = CPKClosestPairSolver_Periodic::findClosestPairBruteForce( points, cell, &i1, &i2 );
+
+	pkprintf( "New code (loop based): The closest distance is %f, between points %d and %d.\n", best, i1, i2 );
+	pkprintf( "Execution took %f seconds.\n\n", PKGetTime()-t0 );
+}
 
 
 

@@ -311,6 +311,14 @@ std::string FormatBytesShort( double i );
 
 bool IsTTY( FILE *f );
 
+bool ArrayCheckFinite( const std::vector<double> & fa );
+
+bool ArrayCheckFinite( const std::vector<CPKVector3> & va );
+
+double ArrayAbsMax( const std::vector<double> & fa );
+
+double ArrayAbsMax( const std::vector<CPKVector3> & va );
+
 
 
 enum PK_CONSOLE_COLOR {

@@ -783,6 +783,24 @@ int CPKInstance::SetReferenceForces( const std::vector<CPKVector3> & frc ) {
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
+
+	// Check for large forces
+
+	if (!ArrayCheckFinite( frc )) {
+		pkiprintf_err( "\nCPKInstance::SetReferenceForces(): Error: Some reference forces are non-numeric.\n\n" );
+		PK_TIMER_STOP_1( IN_LoadSnapshot );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	const double tfpos = ArrayAbsMax( frc );
+
+	if (m_bRefFrcLimited && (tfpos > PK_WARN_LARGEFRC)) {
+		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::SetReferenceForces(): Warning: Some reference force components are very large (%E).\n\n",
+			tfpos );
+		m_bRefFrcLimited = false; // Show this warning only once
+	}
+
+
 	m_pCurrentSnapshot->m_vaReferenceForces.resize( frc.size() );
 
 	for (int z=0;z<m_pSystem->GetAtomCount();z++)
@@ -910,6 +928,54 @@ int CPKInstance::LoadSnapshot() {
 		return PK_ERR_INVALID_CALL;
 	}
 
+
+	// Check for large position coordinates
+
+	if (!ArrayCheckFinite( m_pCurrentSnapshot->m_vaPositions )) {
+		pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: Some atom positions are non-numeric.\n\n" );
+		PK_TIMER_STOP_1( IN_LoadSnapshot );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	const double tfpos = ArrayAbsMax( m_pCurrentSnapshot->m_vaPositions );
+
+	if (m_bPosLimited && (tfpos > PK_WARN_LARGEPOS)) {
+		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::LoadSnapshot(): Warning: Some atom position components are very large (%E).\n\n",
+			tfpos );
+		m_bPosLimited = false; // Show this warning only once
+	}
+
+
+	// Check for overlapping atoms
+
+	double closest_dist = -1.0;
+	int idx1, idx2;
+
+	if ((m_pSystem->m_iPeriodic[ 0 ] != 0) || (m_pSystem->m_iPeriodic[ 1 ] != 0) || (m_pSystem->m_iPeriodic[ 2 ] != 0)) {
+
+		closest_dist = CPKClosestPairSolver_Periodic::findClosestPair(
+				m_pCurrentSnapshot->m_vaPositions,
+				m_pCurrentSnapshot->m_mCell,
+				&idx1,
+				&idx2
+			);
+
+	} else {
+
+		closest_dist = CPKClosestPairSolver_Nonperiodic::findClosestPair(
+				m_pCurrentSnapshot->m_vaPositions,
+				&idx1,
+				&idx2
+			);
+	}
+
+	if (closest_dist < PK_WARN_SMALLDIST) {
+		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::LoadSnapshot(): Warning: Some atoms are very close to each other.\n" );
+		pkiprintf_err( PK_COL_PINK,   "                             Closest pair distance: %.5f Angstrom (Atoms %d <--> %d).\n\n",
+			closest_dist, idx1+1, idx2+1 );
+	}
+
+
 	int ret = m_pModel->LoadSnapshot( m_pCurrentSnapshot );
 
 	if (ret != PK_SUCCESS) {
@@ -967,6 +1033,23 @@ int CPKInstance::ReceivePredictedForces( std::vector<CPKVector3> & va ) {
 
 	for (int z=0;z<(int)m_pCurrentSnapshot->m_vaPredictedForces.size();z++)
 		va[ z ] = m_pCurrentSnapshot->m_vaPredictedForces[ z ];
+
+
+	// Check for large forces
+
+	if (!ArrayCheckFinite( va )) {
+		pkiprintf_err( "\nCPKInstance::ReceivePredictedForces(): Error: Some predicted forces are non-numeric.\n\n" );
+		return PK_ERR_INTERNAL;
+	}
+
+	const double tfpos = ArrayAbsMax( va );
+
+	if (m_bPredFrcLimited && (tfpos > PK_WARN_LARGEFRC)) {
+		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::ReceivePredictedForces(): Warning: Some predicted force components are very large (%E).\n\n",
+			tfpos );
+		m_bPredFrcLimited = false; // Show this warning only once
+	}
+
 
 	return PK_SUCCESS;
 }

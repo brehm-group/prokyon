@@ -1822,6 +1822,82 @@ void PK_TestSVD();
 
 
 
+
+
+
+
+
+class CPKClosestPairSolver_Nonperiodic {
+public:
+
+	static double findClosestPair( const std::vector<CPKVector3> & original_points,
+			int *pidx1, int *pidx2 );
+
+
+private:
+
+	static constexpr int BASE_CASE_CUTOFF = 32;
+
+
+	static void solve( std::vector<CPKVector3> & pts, std::vector<int> & indices, std::vector<CPKVector3> & temp_pts,
+			std::vector<int> & temp_indices, int left, int right, double & min_dist_sq, int & best_id1, int & best_id2 );
+};
+
+
+
+
+
+class CPKClosestPairSolver_Periodic {
+public:
+
+
+	// Schneller O(N log N) Divide-and-Conquer-Algorithmus unter 3D-PBC.
+	static double findClosestPair( const std::vector<CPKVector3> & original_points,
+			const CPKMatrix3 & cell, int *pidx1, int *pidx2 );
+
+
+	// Simpler O(N^2) Brute-Force-Ansatz ueber eine Doppelschleife (als Referenz zur Verifikation).
+	static double findClosestPairBruteForce( const std::vector<CPKVector3> & points,
+			const CPKMatrix3 & cell, int *pidx1, int *pidx2 );
+
+
+private:
+
+	static constexpr int BASE_CASE_CUTOFF = 32;
+
+
+	struct BoxContext {
+		double hx, hy, hz;
+		double half_hx, half_hy, half_hz;
+		CPKMatrix3 scaledH;
+	};
+
+
+	static void setupCellContext( const CPKMatrix3 & H, CPKMatrix3 & invH, BoxContext & box );
+
+
+	static void checkStrip( const std::vector<CPKVector3> & strip_pts, const std::vector<int> & strip_indices,
+			int offset, int strip_size, const BoxContext & box, double & min_dist_sq, int & best_id1, int & best_id2 );
+
+
+	static void solve( std::vector<CPKVector3> & pts, std::vector<int> & indices, std::vector<CPKVector3> & temp_pts,
+			std::vector<int> & temp_indices, int left, int right, const BoxContext & box, double & min_dist_sq,
+			int & best_id1, int & best_id2 );
+
+};
+
+
+
+
+
+void PK_TestClosestPairSolvers();
+
+
+
+
+
+
+
 #endif
 
 

@@ -45,6 +45,8 @@ const char *GetSourceVersion_pk_tools() {
 
 #include "pk_tools.h"
 
+#include "pk_math.h"
+
 #include <string>
 #include <vector>
 #include <cstdlib>
@@ -2414,6 +2416,73 @@ bool ParseIntList( const char *s, std::vector<int> &ia ) {
 PK_INT_TYPE pk_modulo( PK_INT_TYPE k, PK_INT_TYPE n ) {
 	return ((k %= n) < 0) ? k+n : k;
 }
+
+
+
+
+bool ArrayCheckFinite( const std::vector<double> & fa ) {
+
+	int z;
+
+
+	for (z=0;z<(int)fa.size();z++)
+		if (!CheckFinite( fa[ z ] ))
+			return false;
+
+	return true;
+}
+
+
+
+
+bool ArrayCheckFinite( const std::vector<CPKVector3> & va ) {
+
+	int z;
+
+
+	for (z=0;z<(int)va.size();z++)
+		if (!CheckFinite( va[ z ][ 0 ] ) || !CheckFinite( va[ z ][ 1 ] ) || !CheckFinite( va[ z ][ 2 ] ))
+			return false;
+
+	return true;
+}
+
+
+
+
+double ArrayAbsMax( const std::vector<double> & fa ) {
+
+	int z;
+	double tf;
+
+
+	tf = 0;
+
+	for (z=0;z<(int)fa.size();z++)
+		if (fa[ z ] > tf)
+			tf = fa[ z ];
+
+	return tf;
+}
+
+
+
+
+double ArrayAbsMax( const std::vector<CPKVector3> & va ) {
+
+	int z;
+	double tf;
+
+
+	tf = 0;
+
+	for (z=0;z<(int)va.size();z++)
+		if (va[ z ].GetLengthSqr() > tf)
+			tf = va[ z ].GetLengthSqr();
+
+	return sqrt( tf );
+}
+
 
 
 

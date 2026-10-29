@@ -41,6 +41,16 @@
 
 
 
+
+// Thresholds for absolute values of per-atom position, velocity, force
+// above which a "large value" warning is printed out.
+#define PK_WARN_SMALLDIST        (0.6)     // Angstrom
+#define PK_WARN_LARGEPOS         (1.0e4)   // Angstrom
+#define PK_WARN_LARGEFRC         (1.0e4)   // kJ mol^-1 Angstrom^-1
+
+
+
+
 #define PK_HOST_UNKNOWN      0
 #define PK_HOST_STANDALONE   1
 #define PK_HOST_CP2K         2
@@ -112,7 +122,8 @@ public:
 			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_iDoRestart( 0 ),
 			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ),
 			m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ), m_bInsideProkyon( false ),
-			m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ) {
+			m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ), m_bPosLimited( true ), m_bRefFrcLimited( true ),
+			m_bPredFrcLimited( true) {
 	}
 
 
@@ -445,6 +456,10 @@ private:
 	bool m_bGlobalLogInstance;
 
 	double m_fStartTime;
+
+	bool m_bPosLimited;
+	bool m_bRefFrcLimited;
+	bool m_bPredFrcLimited;
 };
 
 
