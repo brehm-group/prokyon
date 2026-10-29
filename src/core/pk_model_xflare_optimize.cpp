@@ -540,7 +540,7 @@ _done:
 	m_IN.pkiprintf( "Final values:\n" );
 	for (z=0;z<n;z++)
 		m_IN.pkiprintf( "%3d: %10s  %12.6f %s\n", z+1, salabels[ hypidx[ z ] ].c_str(),
-			gp->m_hyperparameters[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ], saunitstrings[ z ].c_str() );
+			gp->m_hyperparameters[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ], saunitstrings[ hypidx[ z ] ].c_str() );
 
 	// Free the KnK cache, it is only valid for the current training set
 	gp->m_Kuf_e_noise_Kfu.clear();

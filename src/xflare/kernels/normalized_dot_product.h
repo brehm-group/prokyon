@@ -73,14 +73,8 @@ public:
 
 	CPKLAVectorD self_kernel_struc( const CXF_DescriptorValues & struc, const std::vector<double> & hyps ) override;
 
-
-	#ifdef UNUSED_CODE
-
-		CPKLAMatrixD struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
-			const std::vector<double> & hyps ) override;
-
-	#endif
-
+	CPKLAMatrixD struc_struc( const CXF_DescriptorValues & struc1, const CXF_DescriptorValues & struc2,
+		const std::vector<double> & hyps ) override;
 
 	// Because of the simplicity of this kernel, Kuu_grad and Kuf_grad can
 	// be significantly accelerated over the default implementation, which

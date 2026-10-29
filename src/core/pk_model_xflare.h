@@ -102,9 +102,12 @@ class CPKModel_XFlare_Implementation;
 
 
 
+class CPKXFlareTrigger;
+class CPKXFlareTrigger_MaxLocal;
+class CPKXFlareTrigger_RMScaledLocal;
 class CPKXFlareSelector;
-class CPKXFlareSelector_Mode1;
-class CPKXFlareSelector_Mode2;
+class CPKXFlareSelector_RawLocal;
+class CPKXFlareSelector_ScaledLocal;
 
 
 
@@ -160,8 +163,11 @@ private:
 class CPKModel_XFlare : public CPKModel {
 public:
 
-	friend class CPKXFlareSelector_Mode1;
-	friend class CPKXFlareSelector_Mode2;
+	friend class CPKXFlareTrigger_MaxLocal;
+	friend class CPKXFlareTrigger_RMScaledLocal;
+	friend class CPKXFlareSelector;
+	friend class CPKXFlareSelector_RawLocal;
+	friend class CPKXFlareSelector_ScaledLocal;
 
 
 	CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys );
@@ -256,6 +262,9 @@ private:
 	int Parse_Input();
 
 
+	void FreeModelData();
+
+
 	int AddDescriptor_B1( double cutoff, int n_rad );
 
 
@@ -305,20 +314,11 @@ private:
 	int UpdateModel();
 
 
-	// No longer used since Selector class
-	//int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::vector<int> & nenvs=std::vector<int>(),
-	//	const std::vector<double> & threshold=std::vector<double>(), const int high_err_nenvs=0, const double thresh_err=20.0 );
+	// env_ids: atoms whose environments are added, one list per kernel. NULL adds all environments
+	int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::vector<std::vector<int> > *env_ids );
 
 
-	int AddTrainingStructure_SpecificEnvs( CPKSnapshot_XFlare *pfs, const std::vector<std::vector<int> > & env_ids );
-
-
-	// No longer used since Selector class
-	//int AddEnvironments( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str, const std::vector<int> & nenvs,
-	//	const std::vector<double> & threshold, const int high_err_nenvs, const double thresh_err );
-
-
-	int AddSpecificEnvironments( /*Structure*/ void *str, const std::vector<std::vector<int> > & env_ids );
+	int AddEnvironments( /*Structure*/ void *str, const std::vector<std::vector<int> > *env_ids );
 
 
 	int UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str );
@@ -372,13 +372,18 @@ private:
 
 	// High-error environments
 	int m_iHighErrorEnvs;
-	double m_fThresh_Error;
+	double m_fThresholdError;
+
+	// Reference calculation trigger
+	int m_iHistoryRef;
+	double m_fThresholdRef;
+	double m_fIntervalRef;
+	double m_fRMScaledLocalExponent;
 
 	// Per-kernel settings, one entry per <Kernel>
-	//std::vector<double> m_faThresh_Predict;
-	//std::vector<double> m_faThresh_Env;
 	std::vector<int> m_iaMaxNEnvs;
 	std::vector<int> m_iaCURBuffer;
+	std::vector<double> m_faThresholdEnv;
 
 	// Solver
 	int m_iSolverMethod;
@@ -399,6 +404,7 @@ private:
 	bool m_bArchiveStarted;
 	bool m_bRestartStarted;
 
+	CPKXFlareTrigger *m_pTrigger;
 	std::vector<CPKXFlareSelector*> m_oaSelectors; // One per kernel
 
 	// PIMPL idiom

@@ -36,6 +36,7 @@ add_executable(pktests
 	xflare/test_sparse_gp.cpp
 	xflare/test_sgp_qr.cpp
 	xflare/test_sgp_chol.cpp
+	xflare/test_selector.cpp
 )
 
 target_include_directories(pktests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

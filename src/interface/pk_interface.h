@@ -115,7 +115,7 @@ prokyon_load_snapshot( const int instance );
 // Ask Prokyon if it is confident to predict this snapshot
 prokyon_receive_can_predict( const int instance, int *nres );
 
-// After DFT step: Send reference forces and energy
+// After reference step: Send reference forces and energy
 prokyon_send_ref_forces( const int instance, int nfrc, const double *pfrc );
 prokyon_send_ref_energy( const int instance, const double ener );
 

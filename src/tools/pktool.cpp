@@ -811,7 +811,7 @@ _nopredict:
 				n_ml++;
 
 			//////////////////////////////////////////////////////////
-			} else { // "DFT Step"
+			} else { // "Reference Step"
 			//////////////////////////////////////////////////////////
 
 				t_train = PKGetTime();
@@ -849,7 +849,7 @@ _nopredict:
 					PrintStepTableLine( m_IN, model );
 				}
 
-				m_IN.pkiprintf( "  %5d  %-4s", stepidx+1, "DFT" );
+				m_IN.pkiprintf( "  %5d  %-4s", stepidx+1, "REF" );
 
 				if (stepidx != 0)
 					m_IN.pkiprintf( " %7.3f %7.3f", t_load, t_pred );
@@ -901,7 +901,7 @@ _nopredict:
 				}
 
 			//////////////////////////////////////////////////////////
-			} // End IF DFT step
+			} // End IF Reference step
 			//////////////////////////////////////////////////////////
 
 

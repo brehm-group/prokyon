@@ -297,7 +297,7 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
 void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, const std::vector<std::vector<int> > & atoms,
 	bool cur, bool no_kernel_update ) {
 
-	// This is the only add_*_environments function which is still in use in the new Prokyon code
+	// Together with add_all_environments(), this is the only add_*_environments function still in use in the new Prokyon code
 
 	PK_TIMER_START_2( XFLARE_add_specific_envs );
 
@@ -1102,7 +1102,7 @@ void CXF_SparseGP::add_random_environments( const CXF_Structure & structure,
  */
 void CXF_SparseGP::add_all_environments( const CXF_Structure & structure, bool cur ) {
 
-	// No longer used in new Prokyon since Selector class. Keep anyway for backward compatibility.
+	// Used in the new Prokyon code for the first training structure
 
 	PK_TIMER_START_2( XFLARE_add_all_envs );
 

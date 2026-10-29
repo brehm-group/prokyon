@@ -40,6 +40,19 @@ max_threads = 32
 	avg_nenvs = 2000
 	# CUR: lower bound for the per-type cap (default: 500)
 	min_nenvs = 500
+	# Trigger metric for reference calculations: {max_local, rms_local} (default: rms_local)
+	# max_local : the largest local uncertainty over all atoms and kernels exceeds thresh_ref
+	# rms_local : the accumulated root mean of the per-atom scaled local uncertainty (RMSL) reaches interval_ref;
+	#             (each kernel's local uncertainty is scaled to a force error, then averaged over the kernels)
+	trigger_ref = rms_local
+	# Trigger threshold (default: max_local: 0.005, a local uncertainty in (0, 1]; rms_local: 10.0 kJ/mol/Angstrom, in the range of the expected force errors)
+	thresh_ref = 10.0
+	# Number of past reference steps used to fit scaling factors (default: 5)
+	history_ref = 5
+	# rms_local: reference steps interval while RMSL stays at thresh_ref (default: 15)
+	interval_ref = 15
+	# rms_local: exponent of the sum; 0 gives equidistant reference steps at each interval_ref (default: 4.0)
+	rmsl_exponent = 4.0
 	# Number of atom environments with highest force error to be added to the sparse set (default: 0)
 	high_err_nenvs = 0
 	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0)
@@ -47,7 +60,7 @@ max_threads = 32
 	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 5)
 	optimize_hyps = 5
 	# Energy offset in kJ/mol: subtracted from the reference energies before training, added back to the predicted energies.
-	# Needed for raw DFT total energies. If omitted, pktool uses its own estimate; other hosts use no offset.
+	# Needed for raw reference total energies. If omitted, pktool uses its own estimate; other hosts use no offset.
 	# A value set by the host takes precedence
 	#energy_offset = 0.0
 
@@ -61,10 +74,13 @@ max_threads = 32
 		power = 2.0
 		# Kernel signal amplitude (kJ/mol) (default: 200.0)
 		sigma = 200.0
-		# Uncertainty above which a reference calculation is triggered (default: 0.005)
-		thresh_ref = 0.005
-		# Uncertainty above which an environment is added to the sparse set (default: 0.001)
-		thresh_env = 0.001
+		# Score metric for adding environments to the sparse set: {raw_local, scaled_local} (default: scaled_local)
+		# raw_local    : local uncertainty of this kernel
+		# scaled_local : local uncertainty of this kernel, scaled per atom to a force error over the last history_ref reference steps
+		selector_env = scaled_local
+		# Score above which an environment is added (default: raw_local: 0.001, in [0, 1]; scaled_local: 15.0 kJ/mol/Angstrom, in the range of the expected force errors)
+		# 0 = no threshold: the max_nenvs highest scores, or only the high_err_nenvs environments if max_nenvs = 0
+		thresh_env = 15.0
 		# Maximum number of uncertain environments per reference frame to add to the sparse set (default: 0 = all)
 		max_nenvs = 0
 		# CUR: minimum number of newly collected sparse environments for this kernel to trigger its CUR sparsification (default: 400)

@@ -37,40 +37,93 @@
 
 
 
+// The arguments pfrcerr, plocal, psor, pdtc of the methods below are per-atom vectors of the current frame:
+// the real force error (per-component RMS), the local uncertainty, and the SOR and DTC uncertainties.
+// NULL means "not available". The trigger gets paalocal, the local uncertainty of every kernel
+// (one vector per kernel); an environment selector gets plocal, the local uncertainty of its own kernel.
 
 
-// This is the purely virtual parent class for all Selectors
 
-class CPKXFlareSelector {
+
+class CPKXFlareSelectorFrame {
 public:
 
-	explicit CPKXFlareSelector( CPKModel_XFlare & model ) : m_Model( model ), m_iNRef( 0 ) {
+	CPKXFlareSelectorFrame( const std::vector<double> & loc, const std::vector<double> & realerr ) :
+		m_faLocalUncertainty( loc ), m_faRealError( realerr ) {
 	}
 
 
-	virtual ~CPKXFlareSelector() {
+	std::vector<double> m_faLocalUncertainty;
+	std::vector<double> m_faRealError;
+};
+
+
+
+
+
+// Per-atom factors c_a = sum( err_a^2 ) / sum( local_a ) over the last reference frames,
+// which scale the local uncertainty to a squared force error.
+
+class CPKXFlareLocalCalibration {
+public:
+
+	explicit CPKXFlareLocalCalibration( int nhistory ) {
+		m_oaFrameBuffer.SetDepth( nhistory );
 	}
 
 
+	void Push( const std::vector<double> & loc, const std::vector<double> & realerr ) {
+		m_oaFrameBuffer.Push( CPKXFlareSelectorFrame( loc, realerr ) );
+	}
+
+
+	int GetEntries() const {
+		return m_oaFrameBuffer.GetEntries();
+	}
+
+
+	// c_a = 0 where the summed local uncertainty vanishes (e.g. an atom without neighbors)
+	void ScaleFactorsPerAtom( std::vector<double> & c ) const;
+
+
+	// One factor per species, fitted on a single frame; used while there are no past reference frames
+	static void ScaleFactorsPerSpecies( std::vector<double> & c, const std::vector<double> & loc,
+		const std::vector<double> & realerr, const std::vector<int> & types );
+
+
+private:
+
+	CPKRingBuffer<CPKXFlareSelectorFrame> m_oaFrameBuffer;
+};
+
+
+
+
+
+// This is the purely virtual parent class for all reference calculation triggers (one per model)
+
+class CPKXFlareTrigger {
+public:
+
+	explicit CPKXFlareTrigger( CPKModel_XFlare & model ) : m_Model( model ), m_iNRef( 0 ) {
+	}
+
+
+	virtual ~CPKXFlareTrigger() {
+	}
+
+
+	// Called after every reference step with a prediction, also after those the trigger did not request
 	virtual void ProcessReferenceFrame(
 		const std::vector<double> *pfrcerr,
-		const std::vector<double> *plocal,
+		const std::vector<std::vector<double> > *paalocal,
 		const std::vector<double> *psor,
 		const std::vector<double> *pdtc
 	) = 0;
 
 
 	virtual bool DecideReferenceCalculation(
-		const std::vector<double> *plocal,
-		const std::vector<double> *psor,
-		const std::vector<double> *pdtc
-	) = 0;
-
-
-	virtual void SelectEnvironmentsToAdd(
-		std::vector<int> & iaenvs,
-		const std::vector<double> *pfrcerr,
-		const std::vector<double> *plocal,
+		const std::vector<std::vector<double> > *paalocal,
 		const std::vector<double> *psor,
 		const std::vector<double> *pdtc
 	) = 0;
@@ -87,17 +140,208 @@ protected:
 
 
 
-// This is the "old" approach which we used in the PKTool until now
+// Reference calculation when the largest local uncertainty over all atoms and kernels exceeds the threshold ("max_local")
 
-class CPKXFlareSelector_Mode1 : public CPKXFlareSelector {
+class CPKXFlareTrigger_MaxLocal : public CPKXFlareTrigger {
 public:
 
-	CPKXFlareSelector_Mode1( CPKModel_XFlare & model, double thr_pred, double thr_env ) :
-			CPKXFlareSelector( model ), m_fThresh_Predict( thr_pred ), m_fThresh_Env( thr_env ) {
+	CPKXFlareTrigger_MaxLocal( CPKModel_XFlare & model, double thresh ) :
+			CPKXFlareTrigger( model ), m_fThreshold( thresh ) {
 	}
 
 
-	~CPKXFlareSelector_Mode1() {
+	~CPKXFlareTrigger_MaxLocal() {
+	}
+
+
+	void ProcessReferenceFrame(
+			const std::vector<double> *pfrcerr,
+			const std::vector<std::vector<double> > *paalocal,
+			const std::vector<double> *psor,
+			const std::vector<double> *pdtc
+		) override {
+
+		UNUSED(pfrcerr);
+		UNUSED(paalocal);
+		UNUSED(psor);
+		UNUSED(pdtc);
+
+		m_iNRef++;
+	}
+
+
+	bool DecideReferenceCalculation(
+			const std::vector<std::vector<double> > *paalocal,
+			const std::vector<double> *psor,
+			const std::vector<double> *pdtc
+		) override {
+
+		UNUSED(psor);
+		UNUSED(pdtc);
+
+		// First 2 steps are always reference steps...
+		// Note that the first step does not deliver training data, therefore the condition "1"
+		if (m_iNRef < 1)
+			return true;
+
+		if (paalocal == NULL) {
+			m_Model.m_IN.pkiprintf_err( "\nCPKXFlareTrigger_MaxLocal::DecideReferenceCalculation(): Error: paalocal == NULL.\n\n" );
+			PKABORT;
+		}
+
+		for (int z=0;z<(int)paalocal->size();z++)
+			for (int z2=0;z2<(int)(*paalocal)[ z ].size();z2++)
+				if ((*paalocal)[ z ][ z2 ] > m_fThreshold)
+					return true;
+
+		return false;
+	}
+
+
+private:
+
+	double m_fThreshold;
+};
+
+
+
+
+
+// Sums ( rmsl / thresh )^p over the steps since the last reference step, with rmsl = sqrt( mean_a( s_a ) ),
+// and requests a reference calculation when the sum reaches "interval" ("rms_local").
+// s_a is the mean of the kernels' estimates c_k,a * local_k,a of err_a^2, with c_k,a fitted per kernel.
+
+class CPKXFlareTrigger_RMScaledLocal : public CPKXFlareTrigger {
+public:
+
+	CPKXFlareTrigger_RMScaledLocal(
+			CPKModel_XFlare & model,
+			int nhistory,
+			double thresh,
+			double interval,
+			double expo
+		) : CPKXFlareTrigger( model ), m_iNHistory( nhistory ), m_fThreshold( thresh ), m_fInterval( interval ),
+			m_fExponent( expo ), m_fAccRMSL( 0.0 ) {
+	}
+
+
+	~CPKXFlareTrigger_RMScaledLocal() {
+	}
+
+
+	void ProcessReferenceFrame(
+			const std::vector<double> *pfrcerr,
+			const std::vector<std::vector<double> > *paalocal,
+			const std::vector<double> *psor,
+			const std::vector<double> *pdtc
+		) override;
+
+
+	bool DecideReferenceCalculation(
+			const std::vector<std::vector<double> > *paalocal,
+			const std::vector<double> *psor,
+			const std::vector<double> *pdtc
+		) override;
+
+
+private:
+
+	// One per kernel, created at the first reference step (the kernels are not known yet when the trigger is created)
+	std::vector<CPKXFlareLocalCalibration> m_oaCalibrations;
+
+	int m_iNHistory;
+
+	double m_fThreshold;
+	double m_fInterval;
+	double m_fExponent; // The exponent "p" in Omid's derivation
+	double m_fAccRMSL;  // The accumulated ( rmsl / thresh )^p since the last reference step
+};
+
+
+
+
+
+// This is the purely virtual parent class for all environment selectors (one per kernel)
+
+class CPKXFlareSelector {
+public:
+
+	CPKXFlareSelector( CPKModel_XFlare & model, double thresh, int max_nenvs ) :
+			m_Model( model ), m_iNRef( 0 ), m_fThreshold( thresh ), m_iMaxNEnvs( max_nenvs ) {
+	}
+
+
+	virtual ~CPKXFlareSelector() {
+	}
+
+
+	// Called after every reference step with a prediction
+	virtual void ProcessReferenceFrame(
+		const std::vector<double> *pfrcerr,
+		const std::vector<double> *plocal,
+		const std::vector<double> *psor,
+		const std::vector<double> *pdtc
+	) = 0;
+
+
+	// Per-atom score of the current reference frame
+	virtual void ComputeScores(
+		std::vector<double> & score,
+		const std::vector<double> *pfrcerr,
+		const std::vector<double> *plocal,
+		const std::vector<double> *psor,
+		const std::vector<double> *pdtc
+	) = 0;
+
+
+	// ComputeScores(), then SelectByScore() with this kernel's thresh_env and max_nenvs
+	void SelectEnvironmentsToAdd(
+		std::vector<int> & iaenvs,
+		const std::vector<double> *pfrcerr,
+		const std::vector<double> *plocal,
+		const std::vector<double> *psor,
+		const std::vector<double> *pdtc,
+		const std::vector<int> & high_err_atoms
+	);
+
+
+	// The high-error atoms, then the atoms with score > 0 and score >= thresh by decreasing score,
+	// at most max_nenvs of them (0 = no limit). Uncertain atoms already in the high-error list do
+	// not count towards max_nenvs. thresh = 0 and max_nenvs = 0 select only the high-error atoms.
+	static void SelectByScore(
+		std::vector<int> & iaenvs,
+		const std::vector<double> & score,
+		double thresh,
+		int max_nenvs,
+		const std::vector<int> & high_err_atoms
+	);
+
+
+protected:
+
+	CPKModel_XFlare & m_Model;
+
+	int m_iNRef;
+
+	double m_fThreshold;
+	int m_iMaxNEnvs;
+};
+
+
+
+
+
+// The raw local uncertainty ("raw_local")
+
+class CPKXFlareSelector_RawLocal : public CPKXFlareSelector {
+public:
+
+	CPKXFlareSelector_RawLocal( CPKModel_XFlare & model, double thresh, int max_nenvs ) :
+			CPKXFlareSelector( model, thresh, max_nenvs ) {
+	}
+
+
+	~CPKXFlareSelector_RawLocal() {
 	}
 
 
@@ -114,35 +358,11 @@ public:
 		UNUSED(pdtc);
 
 		m_iNRef++;
-
-		// Do nothing, no training
 	}
 
 
-	bool DecideReferenceCalculation(
-			const std::vector<double> *plocal,
-			const std::vector<double> *psor,
-			const std::vector<double> *pdtc
-		) override {
-
-		UNUSED(psor);
-		UNUSED(pdtc);
-		
-		// First 2 steps are always reference steps...
-		// Note that the first step does not deliver training data, therefore the condition "1"
-		if (m_iNRef < 1)
-			return true;
-
-		for (int z=0;z<(int)plocal->size();z++)
-			if ((*plocal)[ z ] > m_fThresh_Predict)
-				return true;
-
-		return false;
-	}
-
-
-	void SelectEnvironmentsToAdd(
-			std::vector<int> & iaenvs,
+	void ComputeScores(
+			std::vector<double> & score,
 			const std::vector<double> *pfrcerr,
 			const std::vector<double> *plocal,
 			const std::vector<double> *psor,
@@ -153,73 +373,31 @@ public:
 		UNUSED(psor);
 		UNUSED(pdtc);
 
-		iaenvs.clear();
-
-		if (m_iNRef == 0) {
-			// No training yet: Add all environments
-			iaenvs.resize( m_Model.AtomCount() );
-			for (int z=0;z<m_Model.AtomCount();z++)
-				iaenvs[ z ] = z;
-			return;
-		}
-
 		if (plocal == NULL) {
-			m_Model.m_IN.pkiprintf_err( "\nCPKXFlareSelector_Mode1::SelectEnvironmentsToAdd(): Error: plocal == NULL.\n\n" );
+			m_Model.m_IN.pkiprintf_err( "\nCPKXFlareSelector_RawLocal::ComputeScores(): Error: plocal == NULL.\n\n" );
 			PKABORT;
 		}
 
-		for (int z=0;z<(int)plocal->size();z++)
-			if ((*plocal)[ z ] > m_fThresh_Env)
-				iaenvs.push_back( z );
+		score = *plocal;
 	}
-
-
-private:
-
-	double m_fThresh_Predict;
-	double m_fThresh_Env;
 };
 
 
 
 
 
-class CPKXFlareSelectorFrame_Mode2 {
+// sqrt( c_a * local_a ) in kJ mol^-1 Angstrom^-1, with c_a fitted over the last reference frames ("scaled_local").
+// Without past reference frames, c is fitted per species on the current frame.
+
+class CPKXFlareSelector_ScaledLocal : public CPKXFlareSelector {
 public:
 
-	CPKXFlareSelectorFrame_Mode2( const std::vector<double> & loc, const std::vector<double> & realerr ) :
-		m_faLocalUncertainty( loc ), m_faRealError( realerr ) {
+	CPKXFlareSelector_ScaledLocal( CPKModel_XFlare & model, int nhistory, double thresh, int max_nenvs ) :
+			CPKXFlareSelector( model, thresh, max_nenvs ), m_Calibration( nhistory ) {
 	}
 
 
-	std::vector<double> m_faLocalUncertainty;
-	std::vector<double> m_faRealError;
-};
-
-
-
-
-
-// This is the "new" approach as suggested by Omid
-
-class CPKXFlareSelector_Mode2 : public CPKXFlareSelector {
-public:
-
-	CPKXFlareSelector_Mode2(
-			CPKModel_XFlare & model,
-			int nhistory,
-			double thresh_refcalc,
-			double n_refcalc,
-			int expo,
-			double thresh_addenv
-		) : CPKXFlareSelector( model ), m_fThreshold_RefCalc( thresh_refcalc ), m_fN_RefCalc( n_refcalc ),
-			m_fAccRMSL( 0.0 ), m_iExponent( expo ), m_fThreshold_AddEnv( thresh_addenv ) {
-
-		m_oaFrameBuffer.SetDepth( nhistory );
-	}
-
-
-	~CPKXFlareSelector_Mode2() {
+	~CPKXFlareSelector_ScaledLocal() {
 	}
 
 
@@ -231,15 +409,8 @@ public:
 		) override;
 
 
-	bool DecideReferenceCalculation(
-			const std::vector<double> *plocal,
-			const std::vector<double> *psor,
-			const std::vector<double> *pdtc
-		) override;
-
-
-	void SelectEnvironmentsToAdd(
-			std::vector<int> & iaenvs,
+	void ComputeScores(
+			std::vector<double> & score,
 			const std::vector<double> *pfrcerr,
 			const std::vector<double> *plocal,
 			const std::vector<double> *psor,
@@ -249,13 +420,7 @@ public:
 
 private:
 
-	double m_fThreshold_RefCalc;
-	double m_fN_RefCalc;
-	double m_fAccRMSL; // The accumulated RMSL over the steps
-	int m_iExponent; // The exponent "p" in Omid's derivation
-	double m_fThreshold_AddEnv;
-
-	CPKRingBuffer<CPKXFlareSelectorFrame_Mode2> m_oaFrameBuffer;
+	CPKXFlareLocalCalibration m_Calibration;
 };
 
 
