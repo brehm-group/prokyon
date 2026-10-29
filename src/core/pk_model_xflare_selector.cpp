@@ -258,12 +258,12 @@ void CPKXFlareSelector::SelectEnvironmentsToAdd(
 
 		// If no error threshold is given, just add all here
 		for (int z=0;z<m_Model.AtomCount();z++)
-			if ((m_faCurrentRealError[ z ] > m_fHighErrorEnvThresh) || (m_fHighErrorEnvThresh <= 0.0))
+			if (((*pfrcerr)[ z ] > m_fHighErrorEnvThresh) || (m_fHighErrorEnvThresh <= 0.0))
 				high_err_atoms.push_back( z );
 
 		// Sort the collected indices based on the error values in descending order
-		std::sort( high_err_atoms.begin(), high_err_atoms.end(), [ this ]( int a, int b ) {
-				return m_faCurrentRealError[ a ] > m_faCurrentRealError[ b ];
+		std::sort( high_err_atoms.begin(), high_err_atoms.end(), [ pfrcerr ]( int a, int b ) {
+				return (*pfrcerr)[ a ] > (*pfrcerr)[ b ];
 			} );
 
 		// Cut the list down if a upper number limit is given
@@ -361,9 +361,6 @@ void CPKXFlareSelector_ScaledLocal::ProcessReferenceFrame(
 			pfrcerr->size(), m_Model.AtomCount() );
 		PKABORT;
 	}
-
-	// The data of the current reference frame, needed e.g. for finding high-error envs
-	m_faCurrentRealError.assign( pfrcerr->begin(), pfrcerr->end() );
 
 	m_Calibration.Push( *plocal, *pfrcerr );
 

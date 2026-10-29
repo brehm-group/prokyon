@@ -328,8 +328,6 @@ protected:
 
 	int m_iHighErrorEnvs; // How many high-error environments to add at max
 	double m_fHighErrorEnvThresh; // Threshold for high-error environments
-
-	std::vector<double> m_faCurrentRealError; // Current frame
 };
 
 
@@ -357,15 +355,10 @@ public:
 			const std::vector<double> *pdtc
 		) override {
 
+		UNUSED(pfrcerr);
 		UNUSED(plocal);
 		UNUSED(psor);
 		UNUSED(pdtc);
-
-		// The data of the current reference frame
-		if (pfrcerr != NULL)
-			m_faCurrentRealError.assign( pfrcerr->begin(), pfrcerr->end() );
-		else
-			m_faCurrentRealError.clear();
 
 		m_iNRef++;
 	}
