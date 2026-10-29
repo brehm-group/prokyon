@@ -57,29 +57,28 @@ const char *GetSourceVersion_pk_model_xflare_selector() {
 
 
 
-void CPKXFlareLocalCalibration::ScaleFactorsPerAtom( std::vector<double> & c ) const {
+void CPKXFlareLocalCalibration::ScaleFactorsPerAtom( std::vector<double> & c, int first ) const {
 
 	int z, z2;
 
 	c.clear();
 
-	// After the recent changes, the Calibration already knows the values of the
-	// current frame to predict here. So there will be one more entry.
-	if (m_oaFrameBuffer.GetEntries() <= /*0*/1)
+	// After the recent changes, the Calibration of a selector already knows the values of the
+	// current frame to predict here. So there will be one more entry, and the selector passes first = 1.
+	// The trigger's Calibration does not know the current frame, so the trigger passes first = 0.
+	if (m_oaFrameBuffer.GetEntries() <= first)
 		return;
 
-	const int natoms = (int)m_oaFrameBuffer.Get( /*0*/1 ).m_faLocalUncertainty.size();
+	const int natoms = (int)m_oaFrameBuffer.Get( first ).m_faLocalUncertainty.size();
 
 	c.assign( natoms, 0.0 );
 
 	for (z=0;z<natoms;z++) {
 		double sum_err_sq = 0.0;
 		double sum_local = 0.0;
-		// This loop starts at 1, which means that we do not consider the current frame,
+		// This loop starts at "first"; with first = 1, we do not consider the current frame,
 		// and start with the previous frame.
-		// After the recent changes, the Calibration already knows the values of the
-		// current frame to predict here.
-		for (z2=/*0*/1;z2<m_oaFrameBuffer.GetEntries();z2++) {
+		for (z2=first;z2<m_oaFrameBuffer.GetEntries();z2++) {
 			const CPKXFlareSelectorFrame & ref_frame = m_oaFrameBuffer.Get( z2 );
 			sum_err_sq += SQR( ref_frame.m_faRealError[ z ] );
 			sum_local += ref_frame.m_faLocalUncertainty[ z ];
@@ -208,8 +207,9 @@ bool CPKXFlareTrigger_RMScaledLocal::DecideReferenceCalculation(
 
 	std::vector<std::vector<double> > c( m_Model.KernelCount() );
 
+	// The current frame is not in the calibrations, so every entry is a past reference frame
 	for (z=0;z<m_Model.KernelCount();z++)
-		m_oaCalibrations[ z ].ScaleFactorsPerAtom( c[ z ] );
+		m_oaCalibrations[ z ].ScaleFactorsPerAtom( c[ z ], 0 );
 
 	double msl = 0.0;
 
@@ -254,22 +254,14 @@ void CPKXFlareSelector::SelectEnvironmentsToAdd(
 	std::vector<int> high_err_atoms;
 
 	// Add some high-error environments to this kernel?
-	if ((m_iHighErrorEnvs > 0) || (m_fHighErrorEnvThresh > 0)) {
+	if (m_iHighErrorEnvs > 0) {
 
-		// If no error threshold is given, just add all here
-		for (int z=0;z<m_Model.AtomCount();z++)
-			if (((*pfrcerr)[ z ] > m_fHighErrorEnvThresh) || (m_fHighErrorEnvThresh <= 0.0))
-				high_err_atoms.push_back( z );
+		if ((pfrcerr == NULL) || ((int)pfrcerr->size() != m_Model.AtomCount())) {
+			m_Model.m_IN.pkiprintf_err( "\nCPKXFlareSelector::SelectEnvironmentsToAdd(): Error: No force error for the current frame.\n\n" );
+			PKABORT;
+		}
 
-		// Sort the collected indices based on the error values in descending order
-		std::sort( high_err_atoms.begin(), high_err_atoms.end(), [ pfrcerr ]( int a, int b ) {
-				return (*pfrcerr)[ a ] > (*pfrcerr)[ b ];
-			} );
-
-		// Cut the list down if a upper number limit is given
-		if (m_iHighErrorEnvs > 0)
-			if ((int)high_err_atoms.size() > m_iHighErrorEnvs)
-				high_err_atoms.resize( m_iHighErrorEnvs );
+		SelectHighErrorAtoms( high_err_atoms, *pfrcerr, m_fHighErrorEnvThresh, m_iHighErrorEnvs );
 	}
 
 	ComputeScores( score, pfrcerr, plocal, psor, pdtc );
@@ -325,6 +317,38 @@ void CPKXFlareSelector::SelectByScore(
 		iaenvs.push_back( candidates[ z ] );
 		n++;
 	}
+}
+
+
+
+
+void CPKXFlareSelector::SelectHighErrorAtoms(
+		std::vector<int> & atoms,
+		const std::vector<double> & err,
+		double thresh,
+		int nmax
+	) {
+
+	int z;
+
+	atoms.clear();
+
+	if (nmax <= 0)
+		return;
+
+	// If no error threshold is given, just add all here
+	for (z=0;z<(int)err.size();z++)
+		if ((err[ z ] > thresh) || (thresh <= 0.0))
+			atoms.push_back( z );
+
+	// Sort the collected indices based on the error values in descending order
+	std::sort( atoms.begin(), atoms.end(), [ &err ]( int a, int b ) {
+			return err[ a ] > err[ b ];
+		} );
+
+	// Cut the list down to the upper number limit
+	if ((int)atoms.size() > nmax)
+		atoms.resize( nmax );
 }
 
 
@@ -399,9 +423,9 @@ void CPKXFlareSelector_ScaledLocal::ComputeScores(
 	// After the recent changes, the Calibration already knows the values of the
 	// current frame to predict here. So there will be one more entry.
 
-	if (m_Calibration.GetEntries() > /*0*/1) {
+	if (m_Calibration.GetEntries() > 1) {
 
-		m_Calibration.ScaleFactorsPerAtom( c );
+		m_Calibration.ScaleFactorsPerAtom( c, 1 );
 
 	} else {
 

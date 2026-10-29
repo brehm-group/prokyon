@@ -82,8 +82,9 @@ public:
 	}
 
 
-	// c_a = 0 where the summed local uncertainty vanishes (e.g. an atom without neighbors)
-	void ScaleFactorsPerAtom( std::vector<double> & c ) const;
+	// Over the entries from "first" on (0 = the newest); c_a = 0 where the summed local uncertainty
+	// vanishes (e.g. an atom without neighbors)
+	void ScaleFactorsPerAtom( std::vector<double> & c, int first ) const;
 
 
 	// One factor per species, fitted on a single frame; used while there are no past reference frames
@@ -268,7 +269,7 @@ public:
 
 	CPKXFlareSelector( CPKModel_XFlare & model, double thresh, int max_nenvs, double high_error_thresh, int high_error_nmax ) :
 			m_Model( model ), m_iNRef( 0 ), m_fThreshold( thresh ), m_iMaxNEnvs( max_nenvs ),
-			m_fHighErrorEnvThresh( high_error_thresh ), m_iHighErrorEnvs( high_error_nmax ) {
+			m_iHighErrorEnvs( high_error_nmax ), m_fHighErrorEnvThresh( high_error_thresh ) {
 	}
 
 
@@ -314,6 +315,16 @@ public:
 		double thresh,
 		int max_nenvs,
 		const std::vector<int> & high_err_atoms
+	);
+
+
+	// The atoms with err > thresh (all atoms if thresh <= 0) by decreasing error, at most nmax of them
+	// (none if nmax = 0)
+	static void SelectHighErrorAtoms(
+		std::vector<int> & atoms,
+		const std::vector<double> & err,
+		double thresh,
+		int nmax
 	);
 
 
@@ -396,7 +407,7 @@ class CPKXFlareSelector_ScaledLocal : public CPKXFlareSelector {
 public:
 
 	CPKXFlareSelector_ScaledLocal( CPKModel_XFlare & model, int nhistory, double thresh, int max_nenvs, double high_error_thresh, int high_error_nmax ) :
-			CPKXFlareSelector( model, thresh, max_nenvs, high_error_thresh, high_error_nmax ), m_Calibration( nhistory ) {
+			CPKXFlareSelector( model, thresh, max_nenvs, high_error_thresh, high_error_nmax ), m_Calibration( nhistory + 1 ) {
 	}
 
 
@@ -423,6 +434,7 @@ public:
 
 private:
 
+	// The current frame plus nhistory past reference frames; the current frame does not enter c_a
 	CPKXFlareLocalCalibration m_Calibration;
 };
 

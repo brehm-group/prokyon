@@ -746,7 +746,8 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		m_pTrigger->ProcessReferenceFrame( &pfs->m_faRealForceError, &pfs->m_faaLoc, psor, pdtc );
 
 
-		// Pick environments based on the Selector classes; they know all reference frames (including the current one) here
+		// Pick environments based on the Selector classes; they know all reference frames (including the current one) here,
+		// but scaled_local fits c_a on the past ones only
 		std::vector<std::vector<int> > iaa_env_ids( KernelCount() );
 
 		for (z=0;z<KernelCount();z++)

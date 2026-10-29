@@ -55,7 +55,7 @@ max_threads = 32
 	rmsl_exponent = 4.0
 	# Number of atom environments with highest force error to be added to the sparse set (default: 0)
 	high_err_nenvs = 0
-	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0)
+	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0, 0 = no threshold)
 	thresh_err = 20.0
 	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 5)
 	optimize_hyps = 5

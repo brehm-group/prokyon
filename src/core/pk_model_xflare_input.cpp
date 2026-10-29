@@ -386,8 +386,8 @@ int CPKModel_XFlare::Parse_Input() {
 	if (!m_pDBModelSection->GetReal( m_fThresholdError, "thresh_err", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
-	if (m_fThresholdError <= 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"thresh_err\" must be positive, but %f was given in input line %d.\n\n",
+	if (m_fThresholdError < 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"thresh_err\" must be at least 0, but %f was given in input line %d.\n\n",
 			m_fThresholdError, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
@@ -743,7 +743,7 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
-			m_IN.pkiprintf( "Cutoff matrix of kernel %d (cutoff mode \"%s\"):\n", KernelCount(), ts.c_str() );
+			m_IN.pkiprintf( "\nCutoff matrix of kernel %d (cutoff mode \"%s\"):\n", KernelCount(), ts.c_str() );
 			PrintCutoffMatrix( desc_cutoffs );
 
 			switch( desc_type ) {
