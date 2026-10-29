@@ -60,7 +60,7 @@ public:
 	Basic structure constructor. Holds the cell, species, and positions of a
 	periodic structure of atoms.
 
-	@param cell 3x3 array whose rows are the Bravais lattice vectors of the
+	@param cell 3x3 array whose columns are the Bravais lattice vectors of the
 	periodic cell.
 	@param species List of integers denoting the chemical species of each
 	atom. Must lie between 0 and s-1 (inclusive), where s is the number of

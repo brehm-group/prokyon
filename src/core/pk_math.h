@@ -603,14 +603,15 @@ public:
 		double ca, sa;
 		ca = cos( a );
 		sa = sin( a );
+		// M*v rotates v by +a around vec (right-handed)
 		GetAt( 0, 0 ) = (double)(vec[ 0 ]*vec[ 0 ]*(1.0-ca) + ca);
-		GetAt( 1, 0 ) = (double)(vec[ 0 ]*vec[ 1 ]*(1.0-ca) - vec[ 2 ]*sa);
-		GetAt( 2, 0 ) = (double)(vec[ 0 ]*vec[ 2 ]*(1.0-ca) + vec[ 1 ]*sa);
-		GetAt( 0, 1 ) = (double)(vec[ 1 ]*vec[ 0 ]*(1.0-ca) + vec[ 2 ]*sa);
+		GetAt( 1, 0 ) = (double)(vec[ 0 ]*vec[ 1 ]*(1.0-ca) + vec[ 2 ]*sa);
+		GetAt( 2, 0 ) = (double)(vec[ 0 ]*vec[ 2 ]*(1.0-ca) - vec[ 1 ]*sa);
+		GetAt( 0, 1 ) = (double)(vec[ 1 ]*vec[ 0 ]*(1.0-ca) - vec[ 2 ]*sa);
 		GetAt( 1, 1 ) = (double)(vec[ 1 ]*vec[ 1 ]*(1.0-ca) + ca);
-		GetAt( 2, 1 ) = (double)(vec[ 1 ]*vec[ 2 ]*(1.0-ca) - vec[ 0 ]*sa);
-		GetAt( 0, 2 ) = (double)(vec[ 2 ]*vec[ 0 ]*(1.0-ca) - vec[ 1 ]*sa);
-		GetAt( 1, 2 ) = (double)(vec[ 2 ]*vec[ 1 ]*(1.0-ca) + vec[ 0 ]*sa);
+		GetAt( 2, 1 ) = (double)(vec[ 1 ]*vec[ 2 ]*(1.0-ca) + vec[ 0 ]*sa);
+		GetAt( 0, 2 ) = (double)(vec[ 2 ]*vec[ 0 ]*(1.0-ca) + vec[ 1 ]*sa);
+		GetAt( 1, 2 ) = (double)(vec[ 2 ]*vec[ 1 ]*(1.0-ca) - vec[ 0 ]*sa);
 		GetAt( 2, 2 ) = (double)(vec[ 2 ]*vec[ 2 ]*(1.0-ca) + ca);
 	}
 

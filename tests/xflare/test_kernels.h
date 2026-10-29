@@ -99,9 +99,10 @@ protected:
 		std::vector<CPKVector3> new_positions = base.m_positions;
 		CPKMatrix3 new_cell = base.m_cell;
 
-		new_cell(0, m) += base.m_cell(0, n) * delta;
-		new_cell(1, m) += base.m_cell(1, n) * delta;
-		new_cell(2, m) += base.m_cell(2, n) * delta;
+		// Cell vectors are the columns, so the strain acts on component m of each one
+		new_cell(m, 0) += base.m_cell(n, 0) * delta;
+		new_cell(m, 1) += base.m_cell(n, 1) * delta;
+		new_cell(m, 2) += base.m_cell(n, 2) * delta;
 
 		for (int k = 0; k < base.m_noa; k++) {
 			new_positions[k][m] += base.m_positions[k][n] * delta;

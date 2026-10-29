@@ -406,9 +406,11 @@ std::vector<CPKVector3> CXF_Structure::wrap_positions() const {
 
 double CXF_Structure::get_single_sweep_cutoff() const {
 
-	const CPKVector3 vec1 = CPKVector3( m_cell( 0, 0 ), m_cell( 0, 1 ), m_cell( 0, 2 ) );
-	const CPKVector3 vec2 = CPKVector3( m_cell( 1, 0 ), m_cell( 1, 1 ), m_cell( 1, 2 ) );
-	const CPKVector3 vec3 = CPKVector3( m_cell( 2, 0 ), m_cell( 2, 1 ), m_cell( 2, 2 ) );
+	// The cell vectors form the *columns* of the cell matrix
+
+	const CPKVector3 vec1 = CPKVector3( m_cell( 0, 0 ), m_cell( 1, 0 ), m_cell( 2, 0 ) );
+	const CPKVector3 vec2 = CPKVector3( m_cell( 0, 1 ), m_cell( 1, 1 ), m_cell( 2, 1 ) );
+	const CPKVector3 vec3 = CPKVector3( m_cell( 0, 2 ), m_cell( 1, 2 ), m_cell( 2, 2 ) );
 
 	double max_candidates[ 6 ];
 

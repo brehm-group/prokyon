@@ -215,7 +215,7 @@ protected:
 		// Rotate the cell vectors
 		CPKMatrix3 rotated_cell;
 		for (int i = 0; i < 3; i++) {
-			double x = cell(i, 0); double y = cell(i, 1); double z = cell(i, 2);
+			double x = cell(0, i); double y = cell(1, i); double z = cell(2, i);
 
 			double x1 = x * std::cos(theta_z) - y * std::sin(theta_z);
 			double y1 = x * std::sin(theta_z) + y * std::cos(theta_z);
@@ -225,9 +225,9 @@ protected:
 			double y2 = y1 * std::cos(theta_x) - z1 * std::sin(theta_x);
 			double z2 = y1 * std::sin(theta_x) + z1 * std::cos(theta_x);
 
-			rotated_cell(i, 0) = x2;
-			rotated_cell(i, 1) = y2;
-			rotated_cell(i, 2) = z2;
+			rotated_cell(0, i) = x2;
+			rotated_cell(1, i) = y2;
+			rotated_cell(2, i) = z2;
 		}
 
 		// Rotated structure
