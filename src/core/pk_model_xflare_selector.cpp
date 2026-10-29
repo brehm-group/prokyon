@@ -91,12 +91,15 @@ void CPKXFlareLocalCalibration::ScaleFactorsPerAtom( std::vector<double> & c, in
 
 
 
-void CPKXFlareLocalCalibration::ScaleFactorsPerSpecies( std::vector<double> & c, const std::vector<double> & loc,
-		const std::vector<double> & realerr, const std::vector<int> & types ) {
+void CPKXFlareLocalCalibration::ScaleFactorsPerSpecies( const CPKModel_XFlare & model, std::vector<double> & c,
+		const std::vector<double> & loc, const std::vector<double> & realerr ) {
 
 	int z;
 
-	const int ntypes = (types.size() != 0) ? *std::max_element( types.begin(), types.end() ) + 1 : 0;
+	//const int ntypes = (types.size() != 0) ? *std::max_element( types.begin(), types.end() ) + 1 : 0;
+	const int ntypes = model.GetSystem()->m_iNSpecies;
+
+	const std::vector<int> & types = model.GetSystem()->m_iaType;
 
 	std::vector<double> sum_err_sq( ntypes, 0.0 );
 	std::vector<double> sum_local( ntypes, 0.0 );
@@ -159,10 +162,11 @@ void CPKXFlareTrigger_RMScaledLocal::ProcessReferenceFrame(
 	}
 
 	if (m_oaCalibrations.size() == 0)
-		m_oaCalibrations.assign( m_Model.KernelCount(), CPKXFlareLocalCalibration( m_iNHistory ) );
+		for (z=0;z<m_Model.KernelCount();z++)
+			m_oaCalibrations.push_back( new CPKXFlareLocalCalibration( m_Model, m_iNHistory ) );
 
 	for (z=0;z<m_Model.KernelCount();z++)
-		m_oaCalibrations[ z ].Push( (*paalocal)[ z ], *pfrcerr );
+		m_oaCalibrations[ z ]->Push( (*paalocal)[ z ], *pfrcerr );
 
 	m_fAccRMSL = 0.0;
 
@@ -209,7 +213,7 @@ bool CPKXFlareTrigger_RMScaledLocal::DecideReferenceCalculation(
 
 	// The current frame is not in the calibrations, so every entry is a past reference frame
 	for (z=0;z<m_Model.KernelCount();z++)
-		m_oaCalibrations[ z ].ScaleFactorsPerAtom( c[ z ], 0 );
+		m_oaCalibrations[ z ]->ScaleFactorsPerAtom( c[ z ], 0 );
 
 	double msl = 0.0;
 
@@ -300,7 +304,9 @@ void CPKXFlareSelector::SelectByScore(
 		if ((score[ z ] > 0.0) && (score[ z ] >= thresh))
 			candidates.push_back( z );
 
-	std::stable_sort( candidates.begin(), candidates.end(), [ &score ]( int a, int b ) { return score[ a ] > score[ b ]; } );
+	std::stable_sort( candidates.begin(), candidates.end(), [ &score ]( int a, int b ) {
+			return score[ a ] > score[ b ];
+		} );
 
 	std::vector<bool> taken( score.size(), false );
 
@@ -425,17 +431,18 @@ void CPKXFlareSelector_ScaledLocal::ComputeScores(
 
 	if (m_Calibration.GetEntries() > 1) {
 
+		// A history is already present
 		m_Calibration.ScaleFactorsPerAtom( c, 1 );
 
 	} else {
 
-		// The per-species fit needs the force error of the current frame
+		// No history yet: the per-species fit needs the force error of the current frame
 		if ((pfrcerr == NULL) || ((int)pfrcerr->size() != m_Model.AtomCount())) {
 			m_Model.m_IN.pkiprintf_err( "\nCPKXFlareSelector_ScaledLocal::ComputeScores(): Error: No force error for the current frame.\n\n" );
 			PKABORT;
 		}
 
-		CPKXFlareLocalCalibration::ScaleFactorsPerSpecies( c, *plocal, *pfrcerr, m_Model.GetSystem()->m_iaType );
+		CPKXFlareLocalCalibration::ScaleFactorsPerSpecies( m_Model, c, *plocal, *pfrcerr );
 	}
 
 	score.resize( m_Model.AtomCount() );

@@ -852,6 +852,12 @@ public:
 	CPKRingBuffer() : m_iPos(-1), m_iDepth(-1) {
 	}
 
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKRingBuffer( const CPKRingBuffer & ) = delete;
+	CPKRingBuffer & operator = ( const CPKRingBuffer & ) = delete;
+
+
 	void Clear() {
 		m_iPos = -1;
 		m_oaEntries.clear();
@@ -915,6 +921,12 @@ public:
 		for (int z=0;z<(int)m_oaEntries.size();z++)
 			delete m_oaEntries[ z ];
 	}
+
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKRingBufferPtr( const CPKRingBufferPtr & ) = delete;
+	CPKRingBufferPtr & operator = ( const CPKRingBufferPtr & ) = delete;
+
 
 	void Clear() {
 		m_iPos = -1;

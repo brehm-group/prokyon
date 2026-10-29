@@ -67,9 +67,14 @@ public:
 class CPKXFlareLocalCalibration {
 public:
 
-	explicit CPKXFlareLocalCalibration( int nhistory ) {
+	CPKXFlareLocalCalibration( CPKModel_XFlare & model, int nhistory ) : m_Model( model ) {
 		m_oaFrameBuffer.SetDepth( nhistory );
 	}
+
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKXFlareLocalCalibration( const CPKXFlareLocalCalibration & ) = delete;
+	CPKXFlareLocalCalibration & operator = ( const CPKXFlareLocalCalibration & ) = delete;
 
 
 	void Push( const std::vector<double> & loc, const std::vector<double> & realerr ) {
@@ -88,11 +93,13 @@ public:
 
 
 	// One factor per species, fitted on a single frame; used while there are no past reference frames
-	static void ScaleFactorsPerSpecies( std::vector<double> & c, const std::vector<double> & loc,
-		const std::vector<double> & realerr, const std::vector<int> & types );
+	static void ScaleFactorsPerSpecies( const CPKModel_XFlare & model, std::vector<double> & c,
+		const std::vector<double> & loc, const std::vector<double> & realerr );
 
 
 private:
+
+	CPKModel_XFlare & m_Model;
 
 	CPKRingBuffer<CPKXFlareSelectorFrame> m_oaFrameBuffer;
 };
@@ -101,7 +108,7 @@ private:
 
 
 
-// This is the purely virtual parent class for all reference calculation triggers (one per model)
+// This is the parent class for all reference calculation triggers (one per model)
 
 class CPKXFlareTrigger {
 public:
@@ -227,6 +234,9 @@ public:
 
 
 	~CPKXFlareTrigger_RMScaledLocal() {
+		for (int z=0;z<(int)m_oaCalibrations.size();z++)
+			delete m_oaCalibrations[ z ];
+		m_oaCalibrations.clear();
 	}
 
 
@@ -248,7 +258,7 @@ public:
 private:
 
 	// One per kernel, created at the first reference step (the kernels are not known yet when the trigger is created)
-	std::vector<CPKXFlareLocalCalibration> m_oaCalibrations;
+	std::vector<CPKXFlareLocalCalibration*> m_oaCalibrations;
 
 	int m_iNHistory;
 
@@ -407,12 +417,17 @@ class CPKXFlareSelector_ScaledLocal : public CPKXFlareSelector {
 public:
 
 	CPKXFlareSelector_ScaledLocal( CPKModel_XFlare & model, int nhistory, double thresh, int max_nenvs, double high_error_thresh, int high_error_nmax ) :
-			CPKXFlareSelector( model, thresh, max_nenvs, high_error_thresh, high_error_nmax ), m_Calibration( nhistory + 1 ) {
+			CPKXFlareSelector( model, thresh, max_nenvs, high_error_thresh, high_error_nmax ), m_Calibration( model, nhistory + 1 ) {
 	}
 
 
 	~CPKXFlareSelector_ScaledLocal() {
 	}
+
+
+	// Avoid copies: Delete copy constructor and assignment operator
+	CPKXFlareSelector_ScaledLocal( const CPKXFlareSelector_ScaledLocal & ) = delete;
+	CPKXFlareSelector_ScaledLocal & operator = ( const CPKXFlareSelector_ScaledLocal & ) = delete;
 
 
 	void ProcessReferenceFrame(
