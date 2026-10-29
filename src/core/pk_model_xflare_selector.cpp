@@ -57,23 +57,29 @@ const char *GetSourceVersion_pk_model_xflare_selector() {
 
 
 
-void CPKXFlareLocalCalibration::ScaleFactorsPerAtom(std::vector<double> & c ) const {
+void CPKXFlareLocalCalibration::ScaleFactorsPerAtom( std::vector<double> & c ) const {
 
 	int z, z2;
 
 	c.clear();
 
-	if (m_oaFrameBuffer.GetEntries() == 0)
+	// After the recent changes, the Calibration already knows the values of the
+	// current frame to predict here. So there will be one more entry.
+	if (m_oaFrameBuffer.GetEntries() < /*0*/1)
 		return;
 
-	const int natoms = (int)m_oaFrameBuffer.Get( 0 ).m_faLocalUncertainty.size();
+	const int natoms = (int)m_oaFrameBuffer.Get( /*0*/1 ).m_faLocalUncertainty.size();
 
 	c.assign( natoms, 0.0 );
 
 	for (z=0;z<natoms;z++) {
 		double sum_err_sq = 0.0;
 		double sum_local = 0.0;
-		for (z2=0;z2<m_oaFrameBuffer.GetEntries();z2++) {
+		// This loop starts at 1, which means that we do not consider the current frame,
+		// and start with the previous frame.
+		// After the recent changes, the Calibration already knows the values of the
+		// current frame to predict here.
+		for (z2=/*0*/1;z2<m_oaFrameBuffer.GetEntries();z2++) {
 			const CPKXFlareSelectorFrame & ref_frame = m_oaFrameBuffer.Get( z2 );
 			sum_err_sq += SQR( ref_frame.m_faRealError[ z ] );
 			sum_local += ref_frame.m_faLocalUncertainty[ z ];
@@ -241,11 +247,30 @@ void CPKXFlareSelector::SelectEnvironmentsToAdd(
 		const std::vector<double> *pfrcerr,
 		const std::vector<double> *plocal,
 		const std::vector<double> *psor,
-		const std::vector<double> *pdtc,
-		const std::vector<int> & high_err_atoms
+		const std::vector<double> *pdtc
 	) {
 
 	std::vector<double> score;
+	std::vector<int> high_err_atoms;
+
+	// Add some high-error environments to this kernel?
+	if ((m_iHighErrorEnvs > 0) || (m_fHighErrorEnvThresh > 0)) {
+
+		// If no error threshold is given, just add all here
+		for (int z=0;z<m_Model.AtomCount();z++)
+			if ((m_faCurrentRealError[ z ] > m_fHighErrorEnvThresh) || (m_fHighErrorEnvThresh <= 0.0))
+				high_err_atoms.push_back( z );
+
+		// Sort the collected indices based on the error values in descending order
+		std::sort( high_err_atoms.begin(), high_err_atoms.end(), [ this ]( int a, int b ) {
+				return m_faCurrentRealError[ a ] > m_faCurrentRealError[ b ];
+			} );
+
+		// Cut the list down if a upper number limit is given
+		if (m_iHighErrorEnvs > 0)
+			if ((int)high_err_atoms.size() > m_iHighErrorEnvs)
+				high_err_atoms.resize( m_iHighErrorEnvs );
+	}
 
 	ComputeScores( score, pfrcerr, plocal, psor, pdtc );
 
@@ -283,7 +308,7 @@ void CPKXFlareSelector::SelectByScore(
 		if ((score[ z ] > 0.0) && (score[ z ] >= thresh))
 			candidates.push_back( z );
 
-	std::stable_sort( candidates.begin(), candidates.end(), [&score]( int a, int b ) { return score[ a ] > score[ b ]; } );
+	std::stable_sort( candidates.begin(), candidates.end(), [ &score ]( int a, int b ) { return score[ a ] > score[ b ]; } );
 
 	std::vector<bool> taken( score.size(), false );
 
@@ -337,6 +362,9 @@ void CPKXFlareSelector_ScaledLocal::ProcessReferenceFrame(
 		PKABORT;
 	}
 
+	// The data of the current reference frame, needed e.g. for finding high-error envs
+	m_faCurrentRealError.assign( pfrcerr->begin(), pfrcerr->end() );
+
 	m_Calibration.Push( *plocal, *pfrcerr );
 
 	m_iNRef++;
@@ -371,9 +399,14 @@ void CPKXFlareSelector_ScaledLocal::ComputeScores(
 
 	std::vector<double> c;
 
-	if (m_Calibration.GetEntries() != 0)
+	// After the recent changes, the Calibration already knows the values of the
+	// current frame to predict here. So there will be one more entry.
+
+	if (m_Calibration.GetEntries() != /*0*/1) {
+
 		m_Calibration.ScaleFactorsPerAtom( c );
-	else {
+
+	} else {
 
 		// The per-species fit needs the force error of the current frame
 		if ((pfrcerr == NULL) || ((int)pfrcerr->size() != m_Model.AtomCount())) {

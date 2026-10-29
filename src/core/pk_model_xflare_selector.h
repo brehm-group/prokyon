@@ -266,8 +266,9 @@ private:
 class CPKXFlareSelector {
 public:
 
-	CPKXFlareSelector( CPKModel_XFlare & model, double thresh, int max_nenvs ) :
-			m_Model( model ), m_iNRef( 0 ), m_fThreshold( thresh ), m_iMaxNEnvs( max_nenvs ) {
+	CPKXFlareSelector( CPKModel_XFlare & model, double thresh, int max_nenvs, double high_error_thresh, int high_error_nmax ) :
+			m_Model( model ), m_iNRef( 0 ), m_fThreshold( thresh ), m_iMaxNEnvs( max_nenvs ),
+			m_fHighErrorEnvThresh( high_error_thresh ), m_iHighErrorEnvs( high_error_nmax ) {
 	}
 
 
@@ -300,8 +301,7 @@ public:
 		const std::vector<double> *pfrcerr,
 		const std::vector<double> *plocal,
 		const std::vector<double> *psor,
-		const std::vector<double> *pdtc,
-		const std::vector<int> & high_err_atoms
+		const std::vector<double> *pdtc
 	);
 
 
@@ -325,6 +325,11 @@ protected:
 
 	double m_fThreshold;
 	int m_iMaxNEnvs;
+
+	int m_iHighErrorEnvs; // How many high-error environments to add at max
+	double m_fHighErrorEnvThresh; // Threshold for high-error environments
+
+	std::vector<double> m_faCurrentRealError; // Current frame
 };
 
 
@@ -336,8 +341,8 @@ protected:
 class CPKXFlareSelector_RawLocal : public CPKXFlareSelector {
 public:
 
-	CPKXFlareSelector_RawLocal( CPKModel_XFlare & model, double thresh, int max_nenvs ) :
-			CPKXFlareSelector( model, thresh, max_nenvs ) {
+	CPKXFlareSelector_RawLocal( CPKModel_XFlare & model, double thresh, int max_nenvs, double high_error_thresh, int high_error_nmax ) :
+			CPKXFlareSelector( model, thresh, max_nenvs, high_error_thresh, high_error_nmax ) {
 	}
 
 
@@ -352,10 +357,15 @@ public:
 			const std::vector<double> *pdtc
 		) override {
 
-		UNUSED(pfrcerr);
 		UNUSED(plocal);
 		UNUSED(psor);
 		UNUSED(pdtc);
+
+		// The data of the current reference frame
+		if (pfrcerr != NULL)
+			m_faCurrentRealError.assign( pfrcerr->begin(), pfrcerr->end() );
+		else
+			m_faCurrentRealError.clear();
 
 		m_iNRef++;
 	}
@@ -392,8 +402,8 @@ public:
 class CPKXFlareSelector_ScaledLocal : public CPKXFlareSelector {
 public:
 
-	CPKXFlareSelector_ScaledLocal( CPKModel_XFlare & model, int nhistory, double thresh, int max_nenvs ) :
-			CPKXFlareSelector( model, thresh, max_nenvs ), m_Calibration( nhistory ) {
+	CPKXFlareSelector_ScaledLocal( CPKModel_XFlare & model, int nhistory, double thresh, int max_nenvs, double high_error_thresh, int high_error_nmax ) :
+			CPKXFlareSelector( model, thresh, max_nenvs, high_error_thresh, high_error_nmax ), m_Calibration( nhistory ) {
 	}
 
 

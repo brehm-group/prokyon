@@ -334,6 +334,9 @@ int CPKSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) const {
  */
 int CPKSnapshot::GetHighErrorAtomIndices( std::vector<int> & indices, double threshold ) const {
 
+	// This function is no longer used in the new Prokyon code structure.
+	// Determining high-error environments has moved into the selector.
+
 	int i;
 	std::vector<double> atomic;
 
@@ -346,7 +349,7 @@ int CPKSnapshot::GetHighErrorAtomIndices( std::vector<int> & indices, double thr
 			indices.push_back( i );
 
 	// Sort the collected indices based on the error values in descending order
-	std::sort( indices.begin(), indices.end(), [&atomic]( int a, int b ) {
+	std::sort( indices.begin(), indices.end(), [ &atomic ]( int a, int b ) {
 		return atomic[ a ] > atomic[ b ];
 	});
 

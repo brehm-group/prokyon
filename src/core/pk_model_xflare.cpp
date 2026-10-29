@@ -722,6 +722,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 	} else {
 
 		// The host may train without calling ReceiveCanPredict() first, but the selectors need this frame's prediction
+		// MB: This is something I would rather disallow in the interface, but we can keep that code for the moment.
 		if (!pfs->m_bSnapshotPredicted) {
 			ret = Predict();
 			if (ret != PK_SUCCESS) {
@@ -737,21 +738,20 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		const std::vector<double> *psor = pfs->m_faSOR.empty() ? NULL : &pfs->m_faSOR;
 		const std::vector<double> *pdtc = pfs->m_faDTC.empty() ? NULL : &pfs->m_faDTC;
 
-		// The high_err_nenvs atoms with the largest force error above thresh_err, the same atoms for every kernel
-		std::vector<int> high_err_atoms;
 
-		if (m_iHighErrorEnvs > 0) {
-			pfs->GetHighErrorAtomIndices( high_err_atoms, m_fThresholdError );
-			if ((int)high_err_atoms.size() > m_iHighErrorEnvs)
-				high_err_atoms.resize( m_iHighErrorEnvs );
-		}
+		// All information present now: this frame enters the history of the selectors and the trigger
+		for (z=0;z<KernelCount();z++)
+			m_oaSelectors[ z ]->ProcessReferenceFrame( &pfs->m_faRealForceError, &pfs->m_faaLoc[ z ], psor, pdtc );
 
-		// Pick environments based on the Selector classes; they only know the past reference frames here
+		m_pTrigger->ProcessReferenceFrame( &pfs->m_faRealForceError, &pfs->m_faaLoc, psor, pdtc );
+
+
+		// Pick environments based on the Selector classes; they know all reference frames (including the current one) here
 		std::vector<std::vector<int> > iaa_env_ids( KernelCount() );
 
 		for (z=0;z<KernelCount();z++)
 			m_oaSelectors[ z ]->SelectEnvironmentsToAdd( iaa_env_ids[ z ], &pfs->m_faRealForceError,
-				&pfs->m_faaLoc[ z ], psor, pdtc, high_err_atoms );
+				&pfs->m_faaLoc[ z ], psor, pdtc );
 
 		ret = AddTrainingStructure( pfs, &iaa_env_ids );
 
@@ -760,12 +760,6 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 				PK_GetErrorIDString( ret ) );
 			return ret;
 		}
-
-		// Now this frame enters the history of the selectors and the trigger
-		for (z=0;z<KernelCount();z++)
-			m_oaSelectors[ z ]->ProcessReferenceFrame( &pfs->m_faRealForceError, &pfs->m_faaLoc[ z ], psor, pdtc );
-
-		m_pTrigger->ProcessReferenceFrame( &pfs->m_faRealForceError, &pfs->m_faaLoc, psor, pdtc );
 	}
 
 

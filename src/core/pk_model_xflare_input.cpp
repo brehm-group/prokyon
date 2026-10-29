@@ -774,7 +774,10 @@ int CPKModel_XFlare::Parse_Input() {
 				m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: thresh_env = %f > thresh_ref = %f for kernel %d. This is most likely not a good idea.\n\n",
 					thresh_env, m_fThresholdRef, KernelCount() );
 
-			psel = new CPKXFlareSelector_RawLocal( *this, thresh_env, max_nenvs );
+			psel = new CPKXFlareSelector_RawLocal(
+					*this, thresh_env, max_nenvs,
+					m_fThresholdError, m_iHighErrorEnvs // These two are for picking high-error environments (could be different per kernel in future)
+				);
 
 		} else if (Match( selector_env, "scaled_local" )) {
 
@@ -784,7 +787,10 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
-			psel = new CPKXFlareSelector_ScaledLocal( *this, m_iHistoryRef, thresh_env, max_nenvs );
+			psel = new CPKXFlareSelector_ScaledLocal(
+					*this, m_iHistoryRef, thresh_env, max_nenvs,
+					m_fThresholdError, m_iHighErrorEnvs  // These two are for picking high-error environments (could be different per kernel in future)
+				);
 
 		} else {
 
