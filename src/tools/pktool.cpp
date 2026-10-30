@@ -824,6 +824,8 @@ _nopredict:
 					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalCurrent() ).c_str() );
 				#endif
 
+				m_IN.pkiprintf( "\n" );
+
 
 				fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  ",
 					stepidx+1, "ML", t_load, t_pred, 0.0, mae, rmse, maxe, delta_e );
@@ -928,6 +930,8 @@ _nopredict:
 					}
 				}
 
+				m_IN.pkiprintf( "\n" );
+
 
 				if (!nopredict)
 					fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  ",
@@ -947,8 +951,16 @@ _nopredict:
 			//////////////////////////////////////////////////////////
 
 
-			m_IN.pkiprintf( "\n" );
-		}
+			// You can softly stop the PKTool via "touch EXIT" (as with CP2k).
+			// This will still write memory and timing analysis.
+
+			if (FileExists( "EXIT" )) {
+				m_IN.pkiprintf( "\nFile \"EXIT\" found, leaving.\n\n" );
+				remove( "EXIT" );
+				break;
+			}
+
+		} // END FOR stepidx
 
 
 
