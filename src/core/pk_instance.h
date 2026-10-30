@@ -119,7 +119,7 @@ public:
 			m_IN( *this ), m_iInstanceID( -1 ), m_bInitialized( false ), m_iHostSoftware( PK_HOST_UNKNOWN ),
 			m_bUseConsoleColor( true ), m_iPrintLevel( PK_PL_HIGH ), m_fLogFile( NULL ), m_fStreamOut( stdout ),
 			m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ), m_bNoConsoleColor( false ), m_fStreamError( stderr ),
-			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_iDoRestart( 0 ),
+			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_iDoRestart( -1 ),
 			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ),
 			m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ), m_bInsideProkyon( false ),
 			m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ), m_bPosLimited( true ), m_bRefFrcLimited( true ),
@@ -224,11 +224,15 @@ public:
 			return PK_ERR_INVALID_CALL;
 		}
 		m_sBaseName = s;
-		if (m_sLogFileName.length() == 0)
-			m_sLogFileName = m_sBaseName + "-prokyon.log";
-		if (m_sRestartFileName.length() == 0)
-			m_sRestartFileName = m_sBaseName + "-prokyon.restart";
 		return PK_SUCCESS;
+	}
+
+
+	// Output file name "<base name>-s", or just s without a base name
+	std::string GetOutputFileName( const char *s ) const {
+		if (m_sBaseName.length() == 0)
+			return std::string( s );
+		return m_sBaseName + "-" + s;
 	}
 
 
@@ -261,6 +265,10 @@ public:
 
 
 	int SetRestartFileName( const char *s ) {
+		if (m_bInitialized) {
+			pkiprintf_err( "\nCPKInstance::SetRestartFileName(): Error: Must be called before the instance is initialized.\n\n" );
+			return PK_ERR_INVALID_CALL;
+		}
 		if (m_sRestartFileName.length() != 0) {
 			pkiprintf_err( "\nCPKInstance::SetRestartFileName(): Error: Restart file name was already set before.\n\n" );
 			return PK_ERR_INVALID_CALL;
@@ -270,13 +278,30 @@ public:
 	}
 
 
+	std::string GetRestartFileName() const {
+		if (m_sRestartFileName.length() != 0)
+			return m_sRestartFileName;
+		return GetOutputFileName( "prokyon.restart" );
+	}
+
+
 	int SetRestart( int i ) {
-		if (m_iDoRestart != 0) {
+		if (m_bInitialized) {
+			pkiprintf_err( "\nCPKInstance::SetRestart(): Error: Must be called before the instance is initialized.\n\n" );
+			return PK_ERR_INVALID_CALL;
+		}
+		if (m_iDoRestart != -1) {
 			pkiprintf_err( "\nCPKInstance::SetRestart(): Error: Restart behavior was already set before.\n\n" );
 			return PK_ERR_INVALID_CALL;
 		}
 		m_iDoRestart = i;
 		return PK_SUCCESS;
+	}
+
+
+	// 1 = restart from the restart file, 0 = fresh run (-1 before initialization, if not set by the host)
+	int GetRestart() const {
+		return m_iDoRestart;
 	}
 
 
@@ -451,7 +476,7 @@ private:
 	std::string m_sInputFileName;
 	std::string m_sRestartFileName;
 
-	int m_iDoRestart;
+	int m_iDoRestart; // -1 = not set by the host
 	int m_iMaxThreadCount;
 	int m_iHostMaxThreadCount;
 

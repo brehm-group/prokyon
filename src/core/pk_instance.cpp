@@ -69,7 +69,7 @@ int gpk_iPKInitialized = 0; // 0 = no, 1 = early, 2 = initialized
 int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 	if (m_sLogFileName.length() == 0)
-		m_sLogFileName = "prokyon.log";
+		m_sLogFileName = GetOutputFileName( "prokyon.log" );
 
 	m_fLogFile = OpenFileWrite( m_sLogFileName.c_str() );
 
@@ -208,6 +208,26 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 _noinp:
 
 	InitParallelization();
+
+	if (m_iDoRestart < 0) { // If >= 0, it was already set from the host
+
+		m_iDoRestart = 0;
+
+		if (m_pDatabase->IsFileLoaded() && m_pDatabase->GetRootSection()->KeyExists( "restart" )) {
+
+			bool b;
+
+			if (!m_pDatabase->GetRootSection()->GetBoolean( b, "restart", "CPKInstance::InitializeInstance()" )) {
+				pkiprintf_err( "\nCPKInstance::InitializeInstance(): Error: Could not get restart flag from input file.\n\n" );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			m_iDoRestart = b ? 1 : 0;
+		}
+	}
+
+	if (m_iDoRestart != 0)
+		pkiprintf( "Will restart from \"%s\".\n\n", GetRestartFileName().c_str() );
 
 	m_pSystem = new CPKSystem( *this );
 
