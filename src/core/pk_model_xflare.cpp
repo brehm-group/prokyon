@@ -831,13 +831,14 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 	}
 
 
-	pfs->CalcForceDeviation( m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
-
-
 	if (m_oaTrainingStructures.size() == 0) {
 
 		// In the first frame, there is no prediction yet, and therefore also no real force error...
 		// The first structure contributes all its environments
+
+		m_fLast_err_mae  = -1.0;
+		m_fLast_err_rmse = -1.0;
+		m_fLast_err_max  = -1.0;
 
 		ret = AddTrainingStructure( pfs, NULL );
 
@@ -859,6 +860,8 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 				return ret;
 			}
 		}
+
+		pfs->CalcForceDeviation( m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
 
 		// Compute real force error (per-component RMS, the unit of thresh_err and of the scaled local uncertainty)
 		pfs->CalcAtomForceDeviation( pfs->m_faRealForceError );
