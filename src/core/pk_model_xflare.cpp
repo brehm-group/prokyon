@@ -103,6 +103,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
 
+	// Setting the noise here is in principle no longer required (now set as defaults for the database)
+
 	// Default noise values; converted to the model units in InitializeModel()
 	SetNoise(
 		0.50,   // Energy noise (in kJ/mol/atom, so about 5 meV/atom)

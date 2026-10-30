@@ -98,6 +98,10 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Real(    "interval_ref",   15.0,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real(    "rmsl_exponent",  4.0,           PK_DATABASE_SOURCE_DEFAULT );
 
+	m_pDBModelSection->CreateMissingEntry_Real(    "noise_e",        0.5,           PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "noise_f",        2.0,           PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "noise_s",        0.06,          PK_DATABASE_SOURCE_DEFAULT );
+
 	// The default threshold depends on the trigger; an invalid trigger is reported in Parse_Input()
 	if (m_pDBModelSection->GetFlag_Silent( ts, "trigger_ref" )) {
 		if (Match( ts, "max_local" ))
@@ -401,6 +405,38 @@ int CPKModel_XFlare::Parse_Input() {
 			m_fUnitFactor, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
+
+
+	double noise_e, noise_f, noise_s;
+
+	if (!m_pDBModelSection->GetReal( noise_e, "noise_e", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (noise_e <= 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"noise_e\" must be positive, but %f was given in input line %d.\n\n",
+			noise_e, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	if (!m_pDBModelSection->GetReal( noise_f, "noise_f", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (noise_f <= 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"noise_f\" must be positive, but %f was given in input line %d.\n\n",
+			noise_f, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	if (!m_pDBModelSection->GetReal( noise_s, "noise_s", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (noise_s <= 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"noise_s\" must be positive, but %f was given in input line %d.\n\n",
+			noise_s, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	SetNoise( noise_e, noise_f, noise_s );
 
 
 	if (!m_pDBModelSection->GetIntegerList( m_iaOptimizeHyps, "optimize_hyps", "CPKModel_XFlare::Parse_Input()", &li ))

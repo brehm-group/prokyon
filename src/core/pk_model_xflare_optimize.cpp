@@ -325,14 +325,14 @@ _retry:
 		m_IN.pkiprintf( "\n\n" );
 
 		m_IN.pkiprintf( "  Step" );
-		m_IN.pkiprintf( " | Likelihood" );
-		m_IN.pkiprintf( " |     Change" );
+		m_IN.pkiprintf( " |  Likelihood" );
+		m_IN.pkiprintf( " |      Change" );
 		for (z=0;z<n;z++)
 			m_IN.pkiprintf( " | %10s", salabels[ hypidx[ z ] ].c_str() );
 		m_IN.pkiprintf( " |  Grad. Norm" );
 		m_IN.pkiprintf( "\n" );
 
-		m_IN.pkiprintf( " ------|------------|------------" );
+		m_IN.pkiprintf( " ------|-------------|-------------" );
 		for (z=0;z<n;z++)
 			m_IN.pkiprintf( "|------------" );
 		m_IN.pkiprintf( "|-------------------" );
@@ -424,18 +424,18 @@ _next:
 		}
 
 		m_IN.pkiprintf( "  %4d", steps );
-		if (fabs( gp->m_log_marginal_likelihood ) < 9900.0)
-			m_IN.pkiprintf( " | %10.4f", gp->m_log_marginal_likelihood );
+		if (fabs( gp->m_log_marginal_likelihood ) < 99900.0)
+			m_IN.pkiprintf( " | %11.4f", gp->m_log_marginal_likelihood );
 		else
-			m_IN.pkiprintf( " | %10.3E", gp->m_log_marginal_likelihood );
+			m_IN.pkiprintf( " | %11.4E", gp->m_log_marginal_likelihood );
 		if (steps != 1) {
 			const double chg = gp->m_log_marginal_likelihood - last_likelihood;
-			if ((chg > 99999.0) || (chg < -9999.0))
-				m_IN.pkiprintf( " | %10.3E", chg );
+			if ((chg > 999999.0) || (chg < -99999.0))
+				m_IN.pkiprintf( " | %11.4E", chg );
 			else
-				m_IN.pkiprintf( " | %10.4f", chg );
+				m_IN.pkiprintf( " | %11.4f", chg );
 		} else
-			m_IN.pkiprintf( " | %10s", "" );
+			m_IN.pkiprintf( " | %11s", "" );
 		for (z=0;z<n;z++)
 			m_IN.pkiprintf( " | %10.5f", local_hyps[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ] );
 		if (fabs( tf ) < 9900.0)
