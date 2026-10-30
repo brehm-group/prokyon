@@ -3029,8 +3029,10 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 				break;
 			}
 		}
+
 		if (!cap_exceeded) {
-			m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
+			// This message is not really informative... Turn it off for now.
+			//m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
 			continue;
 		}
 
@@ -3439,14 +3441,17 @@ std::vector<bool> CXF_SparseGP::CUR_full_buffer() const {
 			full_ids.push_back( i );
 	}
 
-	if (full_ids.empty()) {
-		m_IN.pkiprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
-	} else {
-		m_IN.pkiprintf( "CUR: buffer is full for kernel(s)" );
-		for (int i = 0; i < (int)full_ids.size(); i++)
-			m_IN.pkiprintf( "  %d", full_ids[ i ] );
-		m_IN.pkiprintf( ", running sparsification...\n" );
-	}
+	// These messages are not really helpful... Disable them for now.
+	// The results of successful CUR will still be shown.
+
+	//if (full_ids.empty()) {
+	//	m_IN.pkiprintf( "CUR: buffer limit not reached, skipping sparsification.\n" );
+	//} else {
+	//	m_IN.pkiprintf( "CUR: buffer is full for kernel(s)" );
+	//	for (int i = 0; i < (int)full_ids.size(); i++)
+	//		m_IN.pkiprintf( "  %d", full_ids[ i ] );
+	//	m_IN.pkiprintf( ", running sparsification...\n" );
+	//}
 
 	return full;
 }
@@ -3712,11 +3717,17 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 		m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
 	//m_IN.pkiprintf( "CUR: new cluster counts for kernel %d: ", ikernel );
-	m_IN.pkiprintf( "CUR: number of discarded environments per species for kernel %d: ", ikernel );
-	for (int i = 0; i < (int)m_sparse_descriptors[ ikernel ].m_n_clusters_by_type.size(); i++)
-		//m_IN.pkiprintf( "  %d", sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] );
-		m_IN.pkiprintf( "  %d", n_removed_by_type[ i ] );
-
+	m_IN.pkiprintf( "CUR: Discarded environments for kernel %d: ", ikernel+1 );
+	bool tb = false;
+	for (int i = 0; i < (int)m_sparse_descriptors[ ikernel ].m_n_clusters_by_type.size(); i++) {
+		if (n_removed_by_type[ i ] != 0) {
+			if (tb)
+				m_IN.pkiprintf( ", " );
+			m_IN.pkiprintf( "%s %d", m_IN.GetSystem()->m_saTypes[ i ].c_str(), n_removed_by_type[ i ] );
+			//m_IN.pkiprintf( "  %d", sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] );
+			tb = true;
+		}
+	}
 	//m_IN.pkiprintf( "  ,  Kuu: %d x %d", Kuu_kernels[ ikernel ].GetRows(), Kuu_kernels[ ikernel ].GetCols() );
 	m_IN.pkiprintf( "\n" );
 

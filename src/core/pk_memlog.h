@@ -121,6 +121,11 @@ public:
 	void AddMemLogSlot( const char *name, int id );
 
 
+	PK_INT_TYPE GetTotalCurrent() const {
+		return m_iMemlogTotal;
+	}
+
+
 	PK_INT_TYPE GetTotalMax() const {
 		return m_iMemlogTotalMax;
 	}

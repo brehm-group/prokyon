@@ -349,7 +349,7 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 
 	int z;
 
-	inst.pkiprintf( "   Step  Mode  t_Load  t_Pred  t_Train" );
+	inst.pkiprintf( "   Step  Mode     t_Load  t_Pred  t_Train" );
 	if (model->KernelCount() > 1) {
 		for (z=0;z<model->KernelCount();z++)
 			inst.pkiprintf( "  Local%d", z+1 );
@@ -378,7 +378,7 @@ void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
 
 	int z;
 
-	inst.pkiprintf( " ---------------------------------------------------------------------------------------------------------------------------" );
+	inst.pkiprintf( " ------------------------------------------------------------------------------------------------------------------------------" );
 
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		inst.pkiprintf( "----------------------" ); // SOR columns
@@ -653,10 +653,15 @@ int main( int argc, char *argv[] ) {
 	/**************************************************************************************************************************/
 
 		double t_load, t_train, t_pred;
-		int n_ml = 0;
+		int n_ml = 0, ml_succ = 0;
 
 		double run_t0 = PKGetTime();
 
+
+
+		FILE *stats = OpenFileWrite( "pktool-statistics.csv" );
+		fprintf( stats, "# Step;  Type;  t_load;  t_pred;  t_train;  MAE;  RMSE;  Max;  Delta_E;  Mem\n" );
+		m_IN.pkiprintf( "\n" );
 
 
 		// Test calibration (one calibration curve per species, linear regression)
@@ -672,7 +677,9 @@ int main( int argc, char *argv[] ) {
 
 		for (stepidx=0;stepidx<(int)g_oaSnapshots.size();stepidx++) {
 
-			t_load = 0.0, t_train = 0.0, t_pred = 0.0;
+			t_load  = 0.0;
+			t_train = 0.0;
+			t_pred  = 0.0;
 
 			t_load = PKGetTime();
 
@@ -800,7 +807,9 @@ _nopredict:
 			if (ipredict != 0) { // "ML Step"
 			//////////////////////////////////////////////////////////
 
-				m_IN.pkiprintf( "  %5d  %-4s %7.3f %7.3f %8s", stepidx+1, "ML", t_load, t_pred, "" );
+				ml_succ++;
+
+				m_IN.pkiprintf( "  %5d  %2s%4d  %7.3f %7.3f %8s", stepidx+1, "ML", ml_succ, t_load, t_pred, "" );
 
 				for (z2=0;z2<model->KernelCount();z2++)
 					m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
@@ -812,14 +821,26 @@ _nopredict:
 				#endif
 
 				#ifdef PK_MEMLOG
-					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
+					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalCurrent() ).c_str() );
 				#endif
+
+
+				fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  ",
+					stepidx+1, "ML", t_load, t_pred, 0.0, mae, rmse, maxe, delta_e );
+				#ifdef PK_MEMLOG
+					fprintf( stats, "%12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
+				#endif
+				fprintf( stats, "\n" );
+				fflush( stats );
+
 
 				n_ml++;
 
 			//////////////////////////////////////////////////////////
 			} else { // "Reference Step"
 			//////////////////////////////////////////////////////////
+
+				ml_succ = 0;
 
 				t_train = PKGetTime();
 
@@ -856,12 +877,12 @@ _nopredict:
 					PrintStepTableLine( m_IN, model );
 				}
 
-				m_IN.pkiprintf( "  %5d  %-4s", stepidx+1, "REF" );
+				m_IN.pkiprintf( "  %5d  %-6s", stepidx+1, "--REF" );
 
 				if (!nopredict)
-					m_IN.pkiprintf( " %7.3f %7.3f", t_load, t_pred );
+					m_IN.pkiprintf( "  %7.3f %7.3f", t_load, t_pred );
 				else
-					m_IN.pkiprintf( " %7.3f %7s", t_load, "" );
+					m_IN.pkiprintf( "  %7.3f %7s", t_load, "" );
 
 				m_IN.pkiprintf( " %8.3f", t_train );
 
@@ -886,7 +907,7 @@ _nopredict:
 				#endif
 
 				#ifdef PK_MEMLOG
-					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalMax() ).c_str() );
+					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalCurrent() ).c_str() );
 				#endif
 
 				m_IN.pkiprintf( "    " );
@@ -906,6 +927,20 @@ _nopredict:
 						m_IN.pkiprintf( "%s%5d", m_IN.GetSystem()->m_saTypes[ z2 ].c_str(), iaenvs[ z2 ] );
 					}
 				}
+
+
+				if (!nopredict)
+					fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  ",
+						stepidx+1, "REF", t_load, t_pred, t_train, mae, rmse, maxe, delta_e );
+				else
+					fprintf( stats, "%6d;  %6s;  %12.6f;  %12s;  %12.6f;  %12s;  %12s;  %12s;  %12s;  ",
+						stepidx+1, "REF", t_load, "", t_train, "", "", "", "" );
+				#ifdef PK_MEMLOG
+					fprintf( stats, "%12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
+				#endif
+				fprintf( stats, "\n" );
+				fflush( stats );
+
 
 			//////////////////////////////////////////////////////////
 			} // End IF Reference step
@@ -928,6 +963,8 @@ _nopredict:
 
 		m_IN.pkiprintf( "%d out of " PK_PF_ST " frames were predicted via ML (%.3f%%).\n\n",
 			n_ml, g_oaSnapshots.size(), (double)n_ml/g_oaSnapshots.size() * 100.0 );
+
+		fclose( stats );
 
 
 	/**************************************************************************************************************************/
