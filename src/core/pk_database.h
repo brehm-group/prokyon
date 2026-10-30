@@ -143,6 +143,7 @@ class CPKDatabaseEntry {
 public:
 
 	friend class CPKDatabaseSection;
+	friend class CPKDatabase;
 
 
 	CPKDatabaseEntry( CPKDatabaseSection *parent ) : m_pSection( parent ),m_iSource( PK_DATABASE_SOURCE_UNKNOWN ),
@@ -356,6 +357,8 @@ private:
 
 	bool ReadFile_internal_inner( CPKDatabase *pdb, CPKMemFile & mf, int source );
 
+	void FindSourceTypes( std::vector<int> & sources ) const;
+
 
 	std::string m_sName;
 	std::string m_sAbsPath;
@@ -394,7 +397,7 @@ public:
 
 	bool ReadFile( const char *s, int source = PK_DATABASE_SOURCE_INPUTFILE );
 
-	void PrintTree( FILE *a = NULL ) const;
+	void PrintTree( FILE *a = NULL, bool color = true ) const;
 
 	CPKDatabaseSection* GetRootSection();
 
@@ -412,9 +415,9 @@ private:
 
 	bool ReadFile_internal( CPKMemFile & mf, int source );
 
-	void REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, int depth, unsigned int bitmask, bool w ) const;
+	void REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, int depth, unsigned int bitmask, bool w, bool color ) const;
 
-	void REC_PrintValue( FILE *a, const CPKDatabaseValue *val ) const;
+	void REC_PrintValue( FILE *a, const CPKDatabaseValue *val, PK_CONSOLE_COLOR col = PK_COL_NORMAL ) const;
 
 
 	CPKDatabaseSection *m_pRootNode;

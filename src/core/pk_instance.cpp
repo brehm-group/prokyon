@@ -194,7 +194,7 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 		pkiprintf( "Reading input file \"%s\" ...\n", m_sInputFileName.c_str() );
 
-		if (!m_pDatabase->ReadFile( m_sInputFileName.c_str(), 0 )) {
+		if (!m_pDatabase->ReadFile( m_sInputFileName.c_str(), PK_DATABASE_SOURCE_INPUTFILE )) {
 			pkiprintf_err( "Error: Could not read input file.\n\n" );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}

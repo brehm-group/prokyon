@@ -270,10 +270,11 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 
 	// The point evaluated last is not necessarily the best one (e.g. after a failed line search)
 	std::vector<double> best_hyps, last_hyps;
-	double best_lml = 0;
+	double best_lml = 0.0;
+	double last_likelihood = 0.0;
 
 	// f and g of last_hyps, reused when a restart asks for the same point again
-	double last_f = 0;
+	double last_f = 0.0;
 	std::vector<double> last_g( n );
 	bool edge;
 
@@ -325,12 +326,13 @@ _retry:
 
 		m_IN.pkiprintf( "  Step" );
 		m_IN.pkiprintf( " | Likelihood" );
+		m_IN.pkiprintf( " |     Change" );
 		for (z=0;z<n;z++)
 			m_IN.pkiprintf( " | %10s", salabels[ hypidx[ z ] ].c_str() );
 		m_IN.pkiprintf( " |  Grad. Norm" );
 		m_IN.pkiprintf( "\n" );
 
-		m_IN.pkiprintf( " ------|------------" );
+		m_IN.pkiprintf( " ------|------------|------------" );
 		for (z=0;z<n;z++)
 			m_IN.pkiprintf( "|------------" );
 		m_IN.pkiprintf( "|-------------------" );
@@ -426,6 +428,10 @@ _next:
 			m_IN.pkiprintf( " | %10.4f", gp->m_log_marginal_likelihood );
 		else
 			m_IN.pkiprintf( " | %10.3E", gp->m_log_marginal_likelihood );
+		if (steps != 1)
+			m_IN.pkiprintf( " | %10.4f", gp->m_log_marginal_likelihood - last_likelihood );
+		else
+			m_IN.pkiprintf( " | %10s", "" );
 		for (z=0;z<n;z++)
 			m_IN.pkiprintf( " | %10.5f", local_hyps[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ] );
 		if (fabs( tf ) < 9900.0)
@@ -433,6 +439,8 @@ _next:
 		else
 			m_IN.pkiprintf( " | %11.4E", tf );
 		m_IN.pkiprintf( "\n" );
+
+		last_likelihood = gp->m_log_marginal_likelihood;
 
 		if (tf < thresh) {
 			m_IN.pkiprintf( "\n\nThe minimization has converged.\n\n" );

@@ -486,14 +486,74 @@ CPKDatabaseSection* CPKDatabase::CreateRootSection( int source ) {
 
 
 
-void CPKDatabase::PrintTree( FILE *a ) const {
+void CPKDatabaseSection::FindSourceTypes( std::vector<int> & sources ) const {
+
+	int z;
+
+	if (std::find( sources.begin(), sources.end(), m_iSource ) == sources.end())
+		sources.push_back( m_iSource );
+
+	for (z=0;z<(int)m_oaEntries.size();z++)
+		if (std::find( sources.begin(), sources.end(), m_oaEntries[ z ]->m_iSource ) == sources.end())
+			sources.push_back( m_oaEntries[ z ]->m_iSource );
+
+	for (z=0;z<(int)m_oaChildSections.size();z++)
+		m_oaChildSections[ z ]->FindSourceTypes( sources );
+}
+
+
+
+
+static PK_CONSOLE_COLOR PKDBSourceColFunc( int source ) {
+
+	switch( source ) {
+		case PK_DATABASE_SOURCE_DEFAULT:
+			return PK_COL_NORMAL;
+		case PK_DATABASE_SOURCE_INPUTFILE:
+			return PK_COL_YELLOW;
+		case PK_DATABASE_SOURCE_HOST:
+			return PK_COL_GREEN;
+		case PK_DATABASE_SOURCE_UNKNOWN:
+		default:
+			return PK_COL_RED;
+	}
+}
+
+
+
+
+void CPKDatabase::PrintTree( FILE *a, bool color ) const {
 
 	if (m_pRootNode == NULL)
 		return;
 
+	std::vector<int> ia;
+
+	m_pRootNode->FindSourceTypes( ia );
+
+	if (ia.size() < 2)
+		color = false; // Color not needed if all from same source
+
+	if (a != NULL)
+		color = false; // No color for file output
+
+	if (color) {
+		pkprintf_or_file( PK_COL_WHITE, a, "-------------------------------------------------------------------------------------------\n" );
+		pkprintf_or_file( PK_COL_WHITE, a, "    Entry Source:" );
+		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_DEFAULT ) != ia.end())
+			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_DEFAULT ), a, "  [Default]" );
+		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_INPUTFILE ) != ia.end())
+			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_INPUTFILE ), a, "  [Input File]" );
+		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_HOST ) != ia.end())
+			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_HOST ),  a, "  [Host Override]" );
+		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_UNKNOWN ) != ia.end())
+			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_UNKNOWN ),  a, "  [Unknown]" );
+		pkprintf_or_file( a, "\n" );
+	}
+
 	pkprintf_or_file( PK_COL_WHITE, a, "-------------------------------------------------------------------------------------------\n\n" );
 
-	REC_PrintOrFileTree( a, m_pRootNode, 0, 0xFFFFFFFF, true );
+	REC_PrintOrFileTree( a, m_pRootNode, 0, 0xFFFFFFFF, true, color );
 
 	pkprintf_or_file( PK_COL_WHITE, a, "\n-------------------------------------------------------------------------------------------\n" );
 }
@@ -501,7 +561,7 @@ void CPKDatabase::PrintTree( FILE *a ) const {
 
 
 
-void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, int depth, unsigned int bitmask, bool w ) const {
+void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, int depth, unsigned int bitmask, bool w, bool color ) const {
 
 	int z, z2;
 	bool last;
@@ -512,7 +572,7 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 	if (depth != 0) { if (w) pkprintf_or_file( a, "|--" ); else pkprintf_or_file( a, "`--" );	}
 
 	if (elem->m_pParent != NULL)
-		pkprintf_or_file( PK_COL_WHITE, a, " <%s>", elem->m_sName.c_str() );
+		pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_iSource ) : PK_COL_WHITE, a, " <%s>", elem->m_sName.c_str() );
 	else
 		pkprintf_or_file( PK_COL_WHITE, a, "ROOT" );
 	pkprintf_or_file( a, "\n" );
@@ -532,7 +592,7 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 			last = true;
 			bitmask -= pow2n( depth+1 );
 		}
-		REC_PrintOrFileTree( a, elem->m_oaChildSections[ z ], depth+1, bitmask, !last );
+		REC_PrintOrFileTree( a, elem->m_oaChildSections[ z ], depth+1, bitmask, !last, color );
 		if (z+1 != (int)elem->m_oaChildSections.size()) {
 			pkprintf_or_file( a, "  " );
 			for (z2=1;z2<depth;z2++) if ((bitmask & pow2n( z2 )) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
@@ -563,10 +623,10 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 			pkprintf_or_file( a, "`--" );
 		else
 			pkprintf_or_file( a, "|--" );
-		pkprintf_or_file( a, " %-*s", maxl, elem->m_oaEntries[ z ]->GetKey() );
+		pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL, a, " %-*s", maxl, elem->m_oaEntries[ z ]->GetKey() );
 		if (elem->m_oaEntries[ z ]->GetValue()->GetType() != PK_DATABASE_TYPE_VOID) {
-			pkprintf_or_file( a, " --> " );
-			REC_PrintValue( a, elem->m_oaEntries[ z ]->GetValue() );
+			pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL, a, " --> " );
+			REC_PrintValue( a, elem->m_oaEntries[ z ]->GetValue(), color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL );
 		}
 		pkprintf_or_file( a, "\n" );
 	}
@@ -575,7 +635,7 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 
 
 
-void CPKDatabase::REC_PrintValue( FILE *a, const CPKDatabaseValue *val ) const {
+void CPKDatabase::REC_PrintValue( FILE *a, const CPKDatabaseValue *val, PK_CONSOLE_COLOR col ) const {
 
 	switch( val->GetType() ) {
 
@@ -583,37 +643,37 @@ void CPKDatabase::REC_PrintValue( FILE *a, const CPKDatabaseValue *val ) const {
 			break;
 
 		case PK_DATABASE_TYPE_STRING:
-			pkprintf_or_file( a, "\"%s\"", val->GetString() );
+			pkprintf_or_file( col, a, "\"%s\"", val->GetString() );
 			break;
 
 		case PK_DATABASE_TYPE_FLAG:
-			pkprintf_or_file( a, "%s", val->GetFlag() );
+			pkprintf_or_file( col, a, "%s", val->GetFlag() );
 			break;
 
 		case PK_DATABASE_TYPE_INTEGER:
-			pkprintf_or_file( a, PK_PF_I, val->GetInteger() );
+			pkprintf_or_file( col, a, PK_PF_I, val->GetInteger() );
 			break;
 
 		case PK_DATABASE_TYPE_REAL:
 			//pkprintf_or_file( a, "%f", val->GetReal() );
-			pkprintf_or_file( a, "%s", FormatReal_Crop( val->GetReal(), 6 ).c_str() );
+			pkprintf_or_file( col, a, "%s", FormatReal_Crop( val->GetReal(), 6 ).c_str() );
 			break;
 
 		case PK_DATABASE_TYPE_BOOLEAN:
 			if (val->GetBoolean())
-				pkprintf_or_file( a, "TRUE" );
+				pkprintf_or_file( col, a, "TRUE" );
 			else
-				pkprintf_or_file( a, "FALSE" );
+				pkprintf_or_file( col, a, "FALSE" );
 			break;
 
 		case PK_DATABASE_TYPE_LIST:
-			pkprintf_or_file( a, "{ " );
+			pkprintf_or_file( col, a, "{ " );
 			for (int z=0;z<val->GetListSize();z++) {
-				REC_PrintValue( a, val->GetListEntry( z ) );
+				REC_PrintValue( a, val->GetListEntry( z ), col );
 				if (z+1 < val->GetListSize())
-					pkprintf_or_file( a, ", " );
+					pkprintf_or_file( col, a, ", " );
 			}
-			pkprintf_or_file( a, " }" );
+			pkprintf_or_file( col, a, " }" );
 			break;
 	}
 }
