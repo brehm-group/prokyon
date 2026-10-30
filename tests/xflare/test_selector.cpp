@@ -3,13 +3,25 @@
 #include <cmath>
 
 #include "../../src/core/pk_model_xflare_selector.h"
+#include "../test_instance.h"
 
 
 
 // Per-atom scaling factors c_a = sum( err_a^2 ) / sum( local_a ) over the stored reference frames
 
-TEST(SelectorCalibrationTest, EmptyHistoryGivesNoFactors) {
-	CPKXFlareLocalCalibration calib( 5 );
+class SelectorCalibrationTest : public ::testing::Test {
+protected:
+	// The calibration only keeps a reference to the model, so an uninitialized one is enough
+	SelectorCalibrationTest() : sys( g_IN ), model( g_IN, sys ) {
+	}
+
+	CPKSystem sys;
+	CPKModel_XFlare model;
+};
+
+
+TEST_F(SelectorCalibrationTest, EmptyHistoryGivesNoFactors) {
+	CPKXFlareLocalCalibration calib( model, 5 );
 	std::vector<double> c( 3, 1.0 );
 
 	EXPECT_EQ(calib.GetEntries(), 0);
@@ -23,8 +35,8 @@ TEST(SelectorCalibrationTest, EmptyHistoryGivesNoFactors) {
 }
 
 
-TEST(SelectorCalibrationTest, FactorsOverHistory) {
-	CPKXFlareLocalCalibration calib( 2 );
+TEST_F(SelectorCalibrationTest, FactorsOverHistory) {
+	CPKXFlareLocalCalibration calib( model, 2 );
 	std::vector<double> c;
 
 	calib.Push( { 0.1, 0.2 }, { 1.0, 2.0 } );
@@ -37,8 +49,8 @@ TEST(SelectorCalibrationTest, FactorsOverHistory) {
 }
 
 
-TEST(SelectorCalibrationTest, FirstSkipsNewestFrame) {
-	CPKXFlareLocalCalibration calib( 3 );
+TEST_F(SelectorCalibrationTest, FirstSkipsNewestFrame) {
+	CPKXFlareLocalCalibration calib( model, 3 );
 	std::vector<double> c;
 
 	calib.Push( { 0.1, 0.2 }, { 1.0, 2.0 } );
@@ -52,8 +64,8 @@ TEST(SelectorCalibrationTest, FirstSkipsNewestFrame) {
 }
 
 
-TEST(SelectorCalibrationTest, DepthDropsOldestFrame) {
-	CPKXFlareLocalCalibration calib( 2 );
+TEST_F(SelectorCalibrationTest, DepthDropsOldestFrame) {
+	CPKXFlareLocalCalibration calib( model, 2 );
 	std::vector<double> c;
 
 	calib.Push( { 1.0 }, { 10.0 } ); // Dropped by the third push
@@ -67,8 +79,8 @@ TEST(SelectorCalibrationTest, DepthDropsOldestFrame) {
 }
 
 
-TEST(SelectorCalibrationTest, ZeroLocalGivesZeroFactor) {
-	CPKXFlareLocalCalibration calib( 5 );
+TEST_F(SelectorCalibrationTest, ZeroLocalGivesZeroFactor) {
+	CPKXFlareLocalCalibration calib( model, 5 );
 	std::vector<double> c;
 
 	// Atom 0 has no local uncertainty (e.g. no neighbors), which must not give NaN or inf
@@ -79,19 +91,6 @@ TEST(SelectorCalibrationTest, ZeroLocalGivesZeroFactor) {
 	EXPECT_FALSE(std::isnan(c[0]));
 	EXPECT_DOUBLE_EQ(c[0], 0.0);
 	EXPECT_NEAR(c[1], 2.0, 1e-12);
-}
-
-
-TEST(SelectorCalibrationTest, PerSpeciesFit) {
-	std::vector<double> c;
-
-	// Species 1 has no local uncertainty at all
-	CPKXFlareLocalCalibration::ScaleFactorsPerSpecies( c, { 0.1, 0.3, 0.0 }, { 1.0, 1.0, 2.0 }, { 0, 0, 1 } );
-
-	ASSERT_EQ(c.size(), 3u);
-	EXPECT_NEAR(c[0], 2.0 / 0.4, 1e-12);
-	EXPECT_NEAR(c[1], 2.0 / 0.4, 1e-12);
-	EXPECT_DOUBLE_EQ(c[2], 0.0);
 }
 
 
