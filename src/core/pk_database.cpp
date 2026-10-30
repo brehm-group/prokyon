@@ -627,6 +627,8 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 		if (elem->m_oaEntries[ z ]->GetValue()->GetType() != PK_DATABASE_TYPE_VOID) {
 			pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL, a, " --> " );
 			REC_PrintValue( a, elem->m_oaEntries[ z ]->GetValue(), color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL );
+			if (elem->m_oaEntries[ z ]->m_sUnit.length() != 0)
+				pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL, a, " %s", elem->m_oaEntries[ z ]->m_sUnit.c_str() );
 		}
 		pkprintf_or_file( a, "\n" );
 	}
@@ -2216,6 +2218,39 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateMissingEntry_Real( const char *key, 
 	pent->m_bTouched = false;
 	pent->m_oValue.m_iType = PK_DATABASE_TYPE_REAL;
 	pent->m_oValue.m_fReal = value;
+
+	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateMissingEntry_Real_Unit( const char *key, double value, const char *unit, int source ) {
+
+	CPKDatabaseEntry *pent = NULL;
+	bool found = false;
+
+	// If some entries with this key already exist, still assign the unit...
+	while ((pent = GetNextEntryByKey( key, pent )) != NULL) {
+		pent->m_sUnit = unit;
+		found = true;
+	}
+
+	if (found)
+		return NULL;
+
+	pent = new CPKDatabaseEntry( this );
+
+	pent->m_sKey = key;
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_bDuplicateAllowed = false;
+	pent->m_bTouched = false;
+	pent->m_oValue.m_iType = PK_DATABASE_TYPE_REAL;
+	pent->m_oValue.m_fReal = value;
+	pent->m_sUnit = unit;
 
 	m_oaEntries.push_back( pent );
 

@@ -98,16 +98,16 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Real(    "interval_ref",   15.0,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real(    "rmsl_exponent",  4.0,           PK_DATABASE_SOURCE_DEFAULT );
 
-	m_pDBModelSection->CreateMissingEntry_Real(    "noise_e",        0.5,           PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "noise_f",        2.0,           PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "noise_s",        0.06,          PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_e",   0.5,    "kJ mol^-1",        PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_f",   2.0,    "kJ mol^-1 A^-1",   PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_s",   0.06,   "kJ mol^-1 A^-3",   PK_DATABASE_SOURCE_DEFAULT );
 
 	// The default threshold depends on the trigger; an invalid trigger is reported in Parse_Input()
 	if (m_pDBModelSection->GetFlag_Silent( ts, "trigger_ref" )) {
 		if (Match( ts, "max_local" ))
-			m_pDBModelSection->CreateMissingEntry_Real( "thresh_ref", 0.005, PK_DATABASE_SOURCE_DEFAULT );
+			m_pDBModelSection->CreateMissingEntry_Real(      "thresh_ref", 0.005, PK_DATABASE_SOURCE_DEFAULT );
 		else
-			m_pDBModelSection->CreateMissingEntry_Real( "thresh_ref", 10.0,  PK_DATABASE_SOURCE_DEFAULT );
+			m_pDBModelSection->CreateMissingEntry_Real_Unit( "thresh_ref", 10.0,  "kJ mol^-1 A^-1",  PK_DATABASE_SOURCE_DEFAULT );
 	}
 
 	m_pDBModelSection->CreateMissingEntry_Integer( "high_err_nenvs", 0,             PK_DATABASE_SOURCE_DEFAULT );
@@ -135,18 +135,18 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
 
-		sec_kernel->CreateMissingEntry_Flag(    "type",                  "NDP",   PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "power",                 2.0,     PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(    "sigma",                 200.0,   PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Flag(       "type",               "NDP",               PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real(       "power",              2.0,                 PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real_Unit(  "sigma",              200.0, "kJ mol^-1",  PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateMissingEntry_Flag(    "selector_env",          "scaled_local", PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Flag(       "selector_env",       "scaled_local",      PK_DATABASE_SOURCE_DEFAULT );
 
 		// The default threshold depends on the selector; an invalid selector is reported in Parse_Input()
 		if (sec_kernel->GetFlag_Silent( ts, "selector_env" )) {
 			if (Match( ts, "raw_local" ))
-				sec_kernel->CreateMissingEntry_Real( "thresh_env", 0.001, PK_DATABASE_SOURCE_DEFAULT );
+				sec_kernel->CreateMissingEntry_Real(      "thresh_env",  0.001,                    PK_DATABASE_SOURCE_DEFAULT );
 			else
-				sec_kernel->CreateMissingEntry_Real( "thresh_env", 15.0,  PK_DATABASE_SOURCE_DEFAULT );
+				sec_kernel->CreateMissingEntry_Real_Unit( "thresh_env",  15.0,  "kJ mol^-1 A^-1",  PK_DATABASE_SOURCE_DEFAULT );
 		}
 
 		sec_kernel->CreateMissingEntry_Integer( "max_nenvs",             0,       PK_DATABASE_SOURCE_DEFAULT );
@@ -165,20 +165,20 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		if (Match( ts, "B1" )) {
 
-			sec_desc->CreateMissingEntry_Real(    "cutoff",   7.0,  PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 28,   PK_DATABASE_SOURCE_DEFAULT );
-
-		} else if (Match( ts, "B3" )) {
-
-			sec_desc->CreateMissingEntry_Real(    "cutoff",   2.8,  PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 8,    PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "lmax",     3,    PK_DATABASE_SOURCE_DEFAULT );
-
-		} else { // B2 or other
-
-			sec_desc->CreateMissingEntry_Real(    "cutoff",   3.7,  PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "nbas_rad", 12,   PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer( "lmax",     3,    PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    7.0,  "A",  PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  28,         PK_DATABASE_SOURCE_DEFAULT );
+															    
+		} else if (Match( ts, "B3" )) {						    
+															    
+			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    2.8,  "A",  PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  8,          PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer(   "lmax",      3,          PK_DATABASE_SOURCE_DEFAULT );
+															    
+		} else { // B2 or other								    
+															    
+			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    3.7,  "A",  PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  12,         PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer(   "lmax",      3,          PK_DATABASE_SOURCE_DEFAULT );
 		}
 
 		sec_desc->CreateMissingEntry_Flag( "cutoff_mode", "uniform", PK_DATABASE_SOURCE_DEFAULT );

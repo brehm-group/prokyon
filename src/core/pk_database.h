@@ -195,6 +195,7 @@ private:
 
 	CPKDatabaseSection *m_pSection;
 	std::string m_sKey;
+	std::string m_sUnit;
 	CPKDatabaseValue m_oValue;
 	int m_iSource;
 	int m_iLine;
@@ -344,6 +345,8 @@ public:
 	CPKDatabaseEntry* CreateMissingEntry_Boolean( const char *key, bool value, int source );
 
 	CPKDatabaseEntry* CreateMissingEntry_Real( const char *key, double value, int source );
+
+	CPKDatabaseEntry* CreateMissingEntry_Real_Unit( const char *key, double value, const char *unit, int source );
 
 
 	CPKDatabaseEntry* CreateOrReplaceEntry_Integer( const char *key, PK_INT_TYPE value, int source );
