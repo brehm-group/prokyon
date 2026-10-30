@@ -428,9 +428,13 @@ _next:
 			m_IN.pkiprintf( " | %10.4f", gp->m_log_marginal_likelihood );
 		else
 			m_IN.pkiprintf( " | %10.3E", gp->m_log_marginal_likelihood );
-		if (steps != 1)
-			m_IN.pkiprintf( " | %10.4f", gp->m_log_marginal_likelihood - last_likelihood );
-		else
+		if (steps != 1) {
+			const double chg = gp->m_log_marginal_likelihood - last_likelihood;
+			if ((chg > 99999.0) || (chg < -9999.0))
+				m_IN.pkiprintf( " | %10.3E", chg );
+			else
+				m_IN.pkiprintf( " | %10.4f", chg );
+		} else
 			m_IN.pkiprintf( " | %10s", "" );
 		for (z=0;z<n;z++)
 			m_IN.pkiprintf( " | %10.5f", local_hyps[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ] );
