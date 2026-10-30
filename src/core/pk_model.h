@@ -326,13 +326,19 @@ public:
 	virtual int SetModelInputSection( CPKDatabaseSection *ps ) = 0;
 
 
-	virtual int QueryModelStatus_Int( const char *s, int idx, int *presult ) = 0;
+	virtual int QueryModelStatus_Int( const char *s, int idx, int & result ) = 0;
 
 
-	virtual int QueryModelStatus_Real( const char *s, int idx, double *presult ) = 0;
+	virtual int QueryModelStatus_Real( const char *s, int idx, double & result ) = 0;
 
 
-	virtual int QueryModelStatus_String( const char *s, int idx, std::string *presult ) = 0;
+	virtual int QueryModelStatus_String( const char *s, int idx, std::string & result ) = 0;
+
+
+	virtual int QueryModelStatus_IntArray( const char *s, int idx, std::vector<int> & ia ) = 0;
+
+
+	virtual int QueryModelStatus_StringArray( const char *s, int idx, std::vector<std::string> & sa ) = 0;
 
 
 	virtual CPKSnapshot* CreateSnapshot() = 0;

@@ -998,6 +998,164 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "lmax" )) {
+	/*******************************************************************************************************/
+
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
+
+		if (sec_desc == NULL)
+			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!sec_desc->CreateOrReplaceEntry_Integer( "lmax", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "kernel_pow" )) {
+	/*******************************************************************************************************/
+
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!sec_kernel->CreateOrReplaceEntry_Integer( "power", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "kernel_sigma" )) {
+	/*******************************************************************************************************/
+
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!sec_kernel->CreateOrReplaceEntry_Real( "sigma", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "noise_e" )) {
+	/*******************************************************************************************************/
+
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "noise_e", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "noise_f" )) {
+	/*******************************************************************************************************/
+
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "noise_f", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "noise_s" )) {
+	/*******************************************************************************************************/
+
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "noise_s", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
 	} else {
 	/*******************************************************************************************************/
 

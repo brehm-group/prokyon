@@ -208,13 +208,19 @@ public:
 	int SetModelParameter_Process() override;
 
 
-	int QueryModelStatus_Int( const char *s, int idx, int *presult ) override;
+	int QueryModelStatus_Int( const char *s, int idx, int & result ) override;
 
 
-	int QueryModelStatus_Real( const char *s, int idx, double *presult ) override;
+	int QueryModelStatus_Real( const char *s, int idx, double & result ) override;
 
 
-	int QueryModelStatus_String( const char *s, int idx, std::string *presult ) override;
+	int QueryModelStatus_String( const char *s, int idx, std::string & result ) override;
+
+
+	int QueryModelStatus_IntArray( const char *s, int idx, std::vector<int> & ia ) override;
+
+
+	int QueryModelStatus_StringArray( const char *s, int idx, std::vector<std::string> & sa ) override;
 
 
 	int LoadSnapshot( CPKSnapshot *s ) override;
@@ -252,6 +258,9 @@ public:
 
 
 	int AtomCount() const;
+
+
+	int SpeciesCount() const;
 
 
 private:
@@ -411,6 +420,17 @@ private:
 	std::vector<CPKXFlareSelector*> m_oaSelectors; // One per kernel
 
 	bool m_bHostKernelSet;
+
+	// Timings from last frame
+	double m_fLast_t_load;
+	double m_fLast_t_predict;
+	double m_fLast_t_train;
+
+	// Scalar uncertainties and errors from last frame
+	double m_fLast_unc_maxloc;
+	double m_fLast_err_mae;
+	double m_fLast_err_rmse;
+	double m_fLast_err_max;
 
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;

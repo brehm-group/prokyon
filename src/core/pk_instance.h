@@ -298,6 +298,9 @@ public:
 	int SetFrozenAtoms( const std::vector<int> & idx_frozen );
 
 
+	int SetHostStepNumber( int nstep );
+
+
 	int SetReferenceForces( const std::vector<CPKVector3> & frc );
 
 

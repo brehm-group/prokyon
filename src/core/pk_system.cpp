@@ -144,7 +144,7 @@ bool CPKSystem::CheckLabelsMatch( const std::vector<std::string> & labels ) cons
 
 
 CPKSnapshot::CPKSnapshot( CPKSystem & sys ) : m_IN( sys.m_IN ), m_SYS( sys ), m_iID( -1 ), m_fReferenceEnergy( 0.0 ),
-		/*m_fReferenceEnergy_Original( 0.0 ),*/ m_fPredictedEnergy( 0.0 ), m_bCellOrtho( true ), m_bPositionsSet( false ),
+		m_fPredictedEnergy( 0.0 ), m_bCellOrtho( true ), m_iHostStepNumber( -1 ), m_bPositionsSet( false ),
 		m_bCellSet( false ), m_bRefEnergySet( false ), m_bRefForcesSet( false ), m_bRefStressTensorSet( false ),
 		m_bSnapshotLoaded( false ), m_bSnapshotPredicted( false ), m_bSnapshotKeptForTraining( false ) {
 
@@ -278,9 +278,6 @@ int CPKSnapshot::CalcForceDeviation( double & mae, double & rmse, double & max )
 
 	for (z=0;z<m_SYS.GetAtomCount()*3;z++) {
 		tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaReferenceForces[ z/3 ][ z%3 ];
-		//if (z < 9)
-		//	m_IN.pkiprintf( "@ %d: %12.5f - %12.5f = %12.5f\n",
-		//		z+1, m_vaPredictedForces[ z/3 ][ z%3 ], m_vaReferenceForces[ z/3 ][ z%3 ], tf );
 		mae += fabs( tf );
 		rmse += tf * tf;
 		if (fabs( tf ) > max)
@@ -325,6 +322,9 @@ int CPKSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) const {
 
 
 
+#if 0
+
+
 /**
  * @brief Finds indices of atoms with force errors exceeding a threshold, and sort
  * them in descending order.
@@ -355,6 +355,9 @@ int CPKSnapshot::GetHighErrorAtomIndices( std::vector<int> & indices, double thr
 
 	return PK_SUCCESS;
 }
+
+
+#endif
 
 
 

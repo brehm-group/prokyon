@@ -999,6 +999,38 @@ extern "C" int prokyon_send_positions( const int instance, const int npos, const
 
 
 
+extern "C" int prokyon_set_step_number( const int instance, const int nstep ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_step_number( %d, %d ) >>>\n", instance, nstep );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_step_number()", instance, pi );
+
+	pi->HostToProkyon();
+
+	const int ret = pi->SetHostStepNumber( nstep );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_step_number(): Error: Could not set step number (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_step_number <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
 extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx ) {
 
 	#ifdef PK_DEBUG_INTERFACE
@@ -2264,9 +2296,13 @@ extern "C" int prokyon_model_querystatus_int( const int instance, const char *pa
 
 	pi->HostToProkyon();
 
-	const int ret = pi->Model()->QueryModelStatus_Int( parmname, idx, parmval );
+	int ti;
+
+	const int ret = pi->Model()->QueryModelStatus_Int( parmname, idx, ti );
 
 	pi->ProkyonToHost();
+
+	*parmval = ti;
 
 	if (ret != PK_SUCCESS) {
 		pkprintf_err( "\nprokyon_model_querystatus_int(): Error: Could not query model status (%s).\n\n",
@@ -2307,9 +2343,13 @@ extern "C" int prokyon_model_querystatus_real( const int instance, const char *p
 
 	pi->HostToProkyon();
 
-	const int ret = pi->Model()->QueryModelStatus_Real( parmname, idx, parmval );
+	double tf;
+
+	const int ret = pi->Model()->QueryModelStatus_Real( parmname, idx, tf );
 
 	pi->ProkyonToHost();
+
+	*parmval = tf;
 
 	if (ret != PK_SUCCESS) {
 		pkprintf_err( "\nprokyon_model_querystatus_real(): Error: Could not query model status (%s).\n\n",
@@ -2327,11 +2367,11 @@ extern "C" int prokyon_model_querystatus_real( const int instance, const char *p
 
 
 
-extern "C" int prokyon_model_querystatus_string( const int instance, const char *parmname, const int idx, int nbuflen, char *pbuf ) {
+extern "C" int prokyon_model_querystatus_string( const int instance, const char *parmname, const int idx, int *pnbuflen, char *pbuf ) {
 
 	#ifdef PK_DEBUG_INTERFACE
-		pkprintf( ">>> prokyon_model_querystatus_string( %d, \"%s\", %d, %d, %p ) >>>\n",
-			instance, parmname, idx, nbuflen, (void*)pbuf );
+		pkprintf( ">>> prokyon_model_querystatus_string( %d, \"%s\", %d, %p, %p ) >>>\n",
+			instance, parmname, idx, (void*)pnbuflen, (void*)pbuf );
 	#endif
 
 	if (parmname == NULL) {
@@ -2339,8 +2379,13 @@ extern "C" int prokyon_model_querystatus_string( const int instance, const char 
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
+	if (pnbuflen == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: pnbuflen == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
 	if (pbuf == NULL) {
-		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: parmval == NULL.\n\n" );
+		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: pbuf == NULL.\n\n" );
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
@@ -2352,7 +2397,7 @@ extern "C" int prokyon_model_querystatus_string( const int instance, const char 
 
 	std::string ts;
 
-	const int ret = pi->Model()->QueryModelStatus_String( parmname, idx, &ts );
+	const int ret = pi->Model()->QueryModelStatus_String( parmname, idx, ts );
 
 	pi->ProkyonToHost();
 
@@ -2362,13 +2407,15 @@ extern "C" int prokyon_model_querystatus_string( const int instance, const char 
 		return ret;
 	}
 
-	if ((int)ts.length()+1 >= nbuflen) {
+	if ((int)ts.length()+1 > *pnbuflen) {
 		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: Destination string too short (%d < " PK_PF_ST ").\n\n",
-			nbuflen, ts.length()+2 );
+			*pnbuflen, ts.length()+1 );
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
 	strcpy( pbuf, ts.c_str() );
+
+	*pnbuflen = (int)ts.length();
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_querystatus_string <<<\n" );
@@ -2376,6 +2423,142 @@ extern "C" int prokyon_model_querystatus_string( const int instance, const char 
 
 	return PK_SUCCESS;
 }
+
+
+
+
+extern "C" int prokyon_model_querystatus_intarray( const int instance, const char *parmname, const int idx, int *pnentries, int *pdata ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_querystatus_intarray( %d, \"%s\", %d, %p, %p ) >>>\n",
+			instance, parmname, idx, (void*)pnentries, (void*)pdata );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_intarray(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+	
+	if (pnentries == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_intarray(): Error: pnentries == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (pdata == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_intarray(): Error: pnbuflen == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_intarray()", instance, pi );
+
+	pi->HostToProkyon();
+
+	std::vector<int> tia;
+
+	const int ret = pi->Model()->QueryModelStatus_IntArray( parmname, idx, tia );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_querystatus_intarray(): Error: Could not query model status (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	if ((int)tia.size() > *pnentries) {
+		pkprintf_err( "\nprokyon_model_querystatus_intarray(): Error: Have " PK_PF_ST " integers, but supplied buffer only takes %d.\n\n",
+			tia.size(), *pnentries );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	for (int z=0;z<(int)tia.size();z++)
+		pdata[ z ] = tia[ z ];
+
+	// Return actual number of array entries
+	*pnentries = (int)tia.size();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_querystatus_intarray <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_model_querystatus_stringarray( const int instance, const char *parmname, const int idx, int *pnentries, const int *pnbuflen, char **pbuf ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_model_querystatus_stringarray( %d, \"%s\", %d, %p, %p, %p ) >>>\n",
+			instance, parmname, idx, (void*)pnentries, (void*)pnbuflen, (void*)pbuf );
+	#endif
+
+	if (parmname == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: parmname == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+	
+	if (pnentries == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: pnentries == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (pnbuflen == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: pnbuflen == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (pbuf == NULL) {
+		pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: pbuf == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_stringarray()", instance, pi );
+
+	pi->HostToProkyon();
+
+	std::vector<std::string> tsa;
+
+	const int ret = pi->Model()->QueryModelStatus_StringArray( parmname, idx, tsa );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: Could not query model status (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	if ((int)tsa.size() > *pnentries) {
+		pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: Have " PK_PF_ST " strings, but supplied buffer only takes %d.\n\n",
+			tsa.size(), *pnentries );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	for (int z=0;z<(int)tsa.size();z++) {
+		if ((int)tsa[ z ].length()+1 > *pnbuflen) {
+			pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: String %d has length " PK_PF_ST ", but buffer length is only %d.\n\n",
+				z+1, tsa[ z ].length()+1, *pnbuflen );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+		strcpy( pbuf[ z ], tsa[ z ].c_str() );
+	}
+
+	// Return actual number of array entries
+	*pnentries = (int)tsa.size();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_model_querystatus_stringarray <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
 
 
 

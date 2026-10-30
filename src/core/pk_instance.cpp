@@ -770,6 +770,26 @@ int CPKInstance::SetFrozenAtoms( const std::vector<int> & idx_frozen ) {
 
 
 
+int CPKInstance::SetHostStepNumber( int nstep ) {
+
+	if (m_pCurrentSnapshot == NULL) {
+		pkiprintf_err( "\nCPKInstance::SetHostStepNumber(): Error: m_pCurrentSnapshot == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pCurrentSnapshot->m_bSnapshotLoaded) {
+		pkiprintf_err( "\nCPKInstance::SetHostStepNumber(): Error: Snapshot has already been loaded.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	m_pCurrentSnapshot->m_iHostStepNumber = nstep;
+
+	return PK_SUCCESS;
+}
+
+
+
+
 int CPKInstance::SetReferenceForces( const std::vector<CPKVector3> & frc ) {
 
 	if (m_pCurrentSnapshot->m_bRefForcesSet) {

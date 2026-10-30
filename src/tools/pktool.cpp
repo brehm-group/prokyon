@@ -830,7 +830,7 @@ _nopredict:
 
 				int nopt_before = 0, nopt_after = 0;
 
-				if (model->QueryModelStatus_Int( "HypOptCount", 0, &nopt_before ) != PK_SUCCESS)
+				if (model->QueryModelStatus_Int( "HypOptCount", 0, nopt_before ) != PK_SUCCESS)
 					PKABORT;
 
 				if ((ret = m_IN.TrainOnSnapshot()) != PK_SUCCESS) {
@@ -840,7 +840,7 @@ _nopredict:
 
 				t_train = PKGetTime() - t_train;
 
-				if (model->QueryModelStatus_Int( "HypOptCount", 0, &nopt_after ) != PK_SUCCESS)
+				if (model->QueryModelStatus_Int( "HypOptCount", 0, nopt_after ) != PK_SUCCESS)
 					PKABORT;
 
 				// The optimization printed its own table, so show the column titles again

@@ -96,7 +96,9 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
 		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
 		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
-		m_pTrigger( NULL ), m_bHostKernelSet( false ), m_pImpl( NULL ) {
+		m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ),
+		m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ), m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ),
+		m_fLast_err_max( -1.0 ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -347,30 +349,24 @@ CPKSnapshot_XFlare* CPKModel_XFlare::CreateSnapshot() {
 
 
 
-int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int *presult ) {
+int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int & result ) {
 
 	UNUSED(idx);
 
 	int z;
 
 
-	if (presult == NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_Int(): Error: presult == NULL.\n\n" );
-		return PK_ERR_INVALID_PARAMETER;
-	}
+	if (strcmp_nocase( s, "Kernel_Count" ) == 0) {
 
-
-	if (strcmp_nocase( s, "Bla" ) == 0) {
-
-		*presult = 0;
+		result = KernelCount();
 
 	} else if (strcmp_nocase( s, "HypOptCount" ) == 0) {
 
 		// Hyperparameter optimizations performed so far
-		*presult = 0;
+		result = 0;
 		for (z=0;z<(int)m_iaOptimizeHyps.size();z++)
 			if (m_iaOptimizeHyps[ z ] <= m_iRefSteps)
-				(*presult)++;
+				result++;
 
 	} else {
 
@@ -384,20 +380,46 @@ int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int *presult 
 
 
 
-int CPKModel_XFlare::QueryModelStatus_Real( const char *s, int idx, double *presult ) {
+int CPKModel_XFlare::QueryModelStatus_Real( const char *s, int idx, double & result ) {
 
 	UNUSED(idx);
 
 
-	if (presult == NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_Real(): Error: presult == NULL.\n\n" );
-		return PK_ERR_INVALID_PARAMETER;
-	}
+	if (strcmp_nocase( s, "t_load" ) == 0) {
 
+		result = m_fLast_t_load;
 
-	if (strcmp_nocase( s, "Bla" ) == 0) {
+	} else if (strcmp_nocase( s, "t_predict" ) == 0) {
 
-		*presult = 0.0;
+		result = m_fLast_t_predict;
+
+	} else if (strcmp_nocase( s, "t_train" ) == 0) {
+
+		result = m_fLast_t_train;
+
+	} else if (strcmp_nocase( s, "memory_max" ) == 0) {
+
+		#ifdef PK_MEMLOG
+			result = (double)m_IN.m_MemLog.GetTotalMax();
+		#else
+			result = -1.0;
+		#endif
+
+	} else if (strcmp_nocase( s, "unc_maxloc" ) == 0) {
+
+		result = m_fLast_unc_maxloc;
+
+	} else if (strcmp_nocase( s, "err_mae" ) == 0) {
+
+		result = m_fLast_err_mae;
+
+	} else if (strcmp_nocase( s, "err_rmse" ) == 0) {
+
+		result = m_fLast_err_rmse;
+
+	} else if (strcmp_nocase( s, "err_max" ) == 0) {
+
+		result = m_fLast_err_max;
 
 	} else {
 
@@ -411,24 +433,93 @@ int CPKModel_XFlare::QueryModelStatus_Real( const char *s, int idx, double *pres
 
 
 
-int CPKModel_XFlare::QueryModelStatus_String( const char *s, int idx, std::string *presult ) {
+int CPKModel_XFlare::QueryModelStatus_String( const char *s, int idx, std::string & result ) {
 
 	UNUSED(idx);
 
 
-	if (presult == NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_String(): Error: presult == NULL.\n\n" );
-		return PK_ERR_INVALID_PARAMETER;
-	}
-
-
 	if (strcmp_nocase( s, "Bla" ) == 0) {
 
-		*presult = "";
+		result = "";
 
 	} else {
 
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_String(): Error: Status string \"%s\" is unknown.\n\n", s );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::QueryModelStatus_IntArray( const char *s, int idx, std::vector<int> & ia ) {
+
+	UNUSED(idx);
+
+	int z, z2;
+
+
+	if (strcmp_nocase( s, "Env_Count" ) == 0) {
+
+		if (idx < 0) { // idx < 0: Sum over all kernels
+
+			ia.resize( SpeciesCount() );
+
+			for (z=0;z<SpeciesCount();z++)
+				ia[ z ] = 0;
+
+			for (z=0;z<KernelCount();z++) {
+
+				std::vector<int> tia;
+
+				GetNumEnvironmentsBySpecies( tia, z );
+
+				for (z2=0;z2<SpeciesCount();z2++)
+					ia[ z2 ] += tia[ z2 ];
+			}
+
+		} else { // Only for specific kernel "idx"
+
+			if (idx >= KernelCount()) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_IntArray(): Error: Kernel index %d out of range (0 .. %d).\n\n",
+					idx, KernelCount()-1 );
+				return PK_ERR_INVALID_PARAMETER;
+			}
+
+			GetNumEnvironmentsBySpecies( ia, idx );
+		}
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_IntArray(): Error: Status integer array \"%s\" is unknown.\n\n", s );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::QueryModelStatus_StringArray( const char *s, int idx, std::vector<std::string> & sa ) {
+
+	UNUSED(idx);
+
+	int z;
+
+
+	if (strcmp_nocase( s, "Species_Labels" ) == 0) {
+
+		sa.resize( SpeciesCount() );
+
+		for (z=0;z<SpeciesCount();z++)
+			sa[ z ] = m_IN.GetSystem()->m_saTypes[ z ];
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_StringArray(): Error: Status string array \"%s\" is unknown.\n\n", s );
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
@@ -454,7 +545,21 @@ int CPKModel_XFlare::AtomCount() const {
 
 
 
+int CPKModel_XFlare::SpeciesCount() const {
+
+	return m_IN.GetSystem()->m_iNSpecies;
+}
+
+
+
+
 int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
+
+	const double t0 = PKGetTime();
+
+	m_fLast_t_load = 0;
+	m_fLast_t_predict = 0;
+	m_fLast_t_train = 0;
 
 	m_pCurrentSnapshot = s;
 
@@ -496,6 +601,8 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 	pfs->m_pStructure = (void*)str;
 
+	m_fLast_t_load = PKGetTime() - t0;
+
 	return PK_SUCCESS;
 }
 
@@ -503,6 +610,8 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 
 int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
+
+	const double t0 = PKGetTime();
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
@@ -546,6 +655,9 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	else
 		i = 0;
 
+	// Prediction has two parts (CanPredict and Predict)
+	m_fLast_t_predict += PKGetTime() - t0;
+
 	return PK_SUCCESS;
 }
 
@@ -555,6 +667,8 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 int CPKModel_XFlare::Predict() {
 
 	PK_TIMER_START_1( XFLARE_ML_Predict );
+
+	const double t0 = PKGetTime();
 
 	const bool mean = true;
 	const bool local = true;
@@ -626,10 +740,12 @@ int CPKModel_XFlare::Predict() {
 			pfs->m_faaLoc[ z ].resize( AtomCount() );
 
 		for (z=0;z<AtomCount();z++) {
-			pfs->m_faLoc[ z ] = 0;
+			pfs->m_faLoc[ z ] = 0.0;
 			for (z2=0;z2<n_kernel;z2++)
-				pfs->m_faaLoc[ z2 ][ z ] = 0;
+				pfs->m_faaLoc[ z2 ][ z ] = 0.0;
 		}
+
+		m_fLast_unc_maxloc = 0.0;
 
 		// The local uncertainties are indexed by cluster (grouped by type), not by atom:
 		// cluster cumulative_type_count[ s ] + i belongs to atom atom_indices[ s ][ i ]
@@ -653,6 +769,8 @@ int CPKModel_XFlare::Predict() {
 						pfs->m_faLoc[ a ] = val;
 					if (val > pfs->m_faaLoc[ z2 ][ a ])
 						pfs->m_faaLoc[ z2 ][ a ] = val;
+					if (val > m_fLast_unc_maxloc)
+						m_fLast_unc_maxloc = val;
 				}
 			}
 		}
@@ -683,6 +801,9 @@ int CPKModel_XFlare::Predict() {
 
 	pfs->m_bSnapshotPredicted = true;
 
+	// Prediction has two parts (CanPredict and Predict)
+	m_fLast_t_predict += PKGetTime() - t0;
+
 	PK_TIMER_STOP_1( XFLARE_ML_Predict );
 
 	return PK_SUCCESS;
@@ -695,6 +816,8 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 	int ret, z;
 
+	const double t0 = PKGetTime();
+
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
 	if (!pfs->m_bSnapshotLoaded) {
@@ -706,6 +829,9 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Reference forces were not sent for this snapshot.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
+
+
+	pfs->CalcForceDeviation( m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
 
 
 	if (m_oaTrainingStructures.size() == 0) {
@@ -793,6 +919,8 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 			return ret;
 		}
 	}
+
+	m_fLast_t_train = PKGetTime() - t0;
 
 	return PK_SUCCESS;
 }

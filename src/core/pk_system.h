@@ -99,7 +99,8 @@ public:
 	int CalcAtomForceDeviation( std::vector<double> & atomic ) const;
 
 	
-	int GetHighErrorAtomIndices( std::vector<int> & indices, double threshold ) const;
+	// Unused
+	//int GetHighErrorAtomIndices( std::vector<int> & indices, double threshold ) const;
 
 
 	/***************************************************************/
@@ -111,22 +112,24 @@ public:
 	int m_iID;
 
 	std::vector<CPKVector3> m_vaPositions;         // In Angstrom
-	std::vector<CPKVector3> m_vaReferenceForces;   // In KJ mol^-1 Angstrom^-1
-	std::vector<CPKVector3> m_vaPredictedForces;   // In KJ mol^-1 Angstrom^-1
+	std::vector<CPKVector3> m_vaReferenceForces;   // In kJ mol^-1 Angstrom^-1
+	std::vector<CPKVector3> m_vaPredictedForces;   // In kJ mol^-1 Angstrom^-1
 
-	double m_fReferenceEnergy;            // In KJ mol^-1
-	double m_fPredictedEnergy;            // In KJ mol^-1
+	double m_fReferenceEnergy;            // In kJ mol^-1
+	double m_fPredictedEnergy;            // In kJ mol^-1
 
-	std::vector<double> m_faRealForceError;
+	std::vector<double> m_faRealForceError;  // In kJ mol^-1 Angstrom^-1
 
-	CPKMatrix3 m_mReferenceStressTensor;
-	CPKMatrix3 m_mPredictedStressTensor;
+	CPKMatrix3 m_mReferenceStressTensor;     // In kJ mol^-1 Angstrom^-3
+	CPKMatrix3 m_mPredictedStressTensor;     // In kJ mol^-1 Angstrom^-3
 
 	bool m_bCellOrtho;
-	CPKMatrix3 m_mCell;            // In Angstrom
-	CPKMatrix3 m_mCellInverse;
+	CPKMatrix3 m_mCell;            // In Angstrom, cell vectors {a,b,c} are the *columns* of the matrix
+	CPKMatrix3 m_mCellInverse;     // In Angstrom^-1
 
 	std::string m_sComment;
+
+	int m_iHostStepNumber;
 
 	bool m_bPositionsSet;
 	bool m_bCellSet;

@@ -240,11 +240,6 @@ public:
 	}
 
 
-	// Avoid copies: Delete copy constructor and assignment operator
-	CPKXFlareTrigger_RMScaledLocal( const CPKXFlareTrigger_RMScaledLocal & ) = delete;
-	CPKXFlareTrigger_RMScaledLocal & operator = ( const CPKXFlareTrigger_RMScaledLocal & ) = delete;
-
-
 	void ProcessReferenceFrame(
 			const std::vector<double> *pfrcerr,
 			const std::vector<std::vector<double> > *paalocal,

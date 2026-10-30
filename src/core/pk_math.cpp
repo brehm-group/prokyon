@@ -1989,7 +1989,7 @@ double CPKClosestPairSolver_Nonperiodic::findClosestPair( const std::vector<CPKV
 	for (int i=0;i<n;i++)
 		pts[ i ] = original_points[ indices[ i ] ];
 
-	// Hilfspuffer für das synchrone Mergen und die Grenzstreifen-Pruefung
+	// Hilfspuffer fuer das synchrone Mergen und die Grenzstreifen-Pruefung
 	std::vector<CPKVector3> temp_pts( n );
 	std::vector<int> temp_indices( n );
 
@@ -2018,7 +2018,7 @@ void CPKClosestPairSolver_Nonperiodic::solve( std::vector<CPKVector3> & pts, std
 		
 	const int count = right - left;
 
-	// Base-Case für kleine Teilmengen
+	// Base-Case fuer kleine Teilmengen
 	if (count <= BASE_CASE_CUTOFF) {
 		for (int i=left;i<right;i++) {
 			for (int j=i+1;j<right;j++) {
@@ -2034,7 +2034,7 @@ void CPKClosestPairSolver_Nonperiodic::solve( std::vector<CPKVector3> & pts, std
 			}
 		}
 
-		// Synchroner Insertion-Sort nach Y für Punkte UND Indizes
+		// Synchroner Insertion-Sort nach Y fuer Punkte UND Indizes
 		// (Bei <= 32 Elementen schneller als std::sort)
 		for (int i=left+1;i<right;i++) {
 			const CPKVector3 key_pt = pts[ i ];
@@ -2057,7 +2057,7 @@ void CPKClosestPairSolver_Nonperiodic::solve( std::vector<CPKVector3> & pts, std
 	solve( pts, indices, temp_pts, temp_indices, left, mid,  min_dist_sq, best_id1, best_id2 );
 	solve( pts, indices, temp_pts, temp_indices, mid, right, min_dist_sq, best_id1, best_id2 );
 
-	// Synchrones Merge beider Hälften nach der Y-Koordinate
+	// Synchrones Merge beider Haelften nach der Y-Koordinate
 	int i = left;
 	int j = mid;
 	int k = left;
@@ -2169,7 +2169,7 @@ double CPKClosestPairSolver_Periodic::findClosestPair( const std::vector<CPKVect
 
 		CPKVector3 p = invH * original_points[ i ];
 
-		// In das Intervall [0, 1) falten (funktioniert auch für ungefaltete Punkte)
+		// In das Intervall [0, 1) falten (funktioniert auch fuer ungefaltete Punkte)
 		p[ 0 ] -= std::floor( p[ 0 ] );
 		if ((p[ 0 ] >= 1.0) || (p[ 0 ] < 0.0))
 			p[ 0 ] = 0.0;

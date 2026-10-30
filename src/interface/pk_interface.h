@@ -109,6 +109,9 @@ prokyon_set_cell_ortho( const int instance, double px, double py, double pz );
 // Sends the atom positions for the current snapshot
 prokyon_send_positions( const int instance, int npos, const double *ppos );
 
+// Set host step number (optional)
+prokyon_set_step_number( const int instance, int nstep );
+
 // Tell Prokyon that the snapshot is finished and can be loaded into the model
 prokyon_load_snapshot( const int instance );
 
@@ -180,6 +183,7 @@ extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, con
 extern "C" int prokyon_set_cell_ortho( const int instance, const double px, const double py, const double pz );
 extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx );
 extern "C" int prokyon_send_positions( const int instance, const int npos, const double *ppos );
+extern "C" int prokyon_set_step_number( const int instance, const int nstep );
 
 extern "C" int prokyon_load_snapshot( const int instance );
 
@@ -224,7 +228,10 @@ extern "C" int prokyon_model_setparameter_block_end( const int instance );
 
 extern "C" int prokyon_model_querystatus_int( const int instance, const char *parmname, const int idx, int *parmval );
 extern "C" int prokyon_model_querystatus_real( const int instance, const char *parmname, const int idx, double *parmval );
-extern "C" int prokyon_model_querystatus_string( const int instance, const char *parmname, const int idx, int nbuflen, char *buf );
+extern "C" int prokyon_model_querystatus_string( const int instance, const char *parmname, const int idx, int *pnbuflen, char *pbuf );
+extern "C" int prokyon_model_querystatus_intarray( const int instance, const char *parmname, const int idx, int *pnentries, int *pdata );
+extern "C" int prokyon_model_querystatus_stringarray( const int instance, const char *parmname, const int idx, int *pnentries, const int *pnbuflen, char **pbuf );
+
 
 // These functions need to be implemented on the host side, they are merely declared here...
 extern "C" int prokyon_hostprint( const int instance, const char *s );
