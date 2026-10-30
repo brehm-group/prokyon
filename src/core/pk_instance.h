@@ -215,6 +215,10 @@ public:
 
 
 	int SetBaseName( const char *s ) {
+		if (m_bInitialized) {
+			pkiprintf_err( "\nCPKInstance::SetBaseName(): Error: Must be called before the instance is initialized.\n\n" );
+			return PK_ERR_INVALID_CALL;
+		}
 		if (m_sBaseName.length() != 0) {
 			pkiprintf_err( "\nCPKInstance::SetBaseName(): Error: Base name was already set before.\n\n" );
 			return PK_ERR_INVALID_CALL;
@@ -229,6 +233,10 @@ public:
 
 
 	int SetLogFileName( const char *s ) {
+		if (m_bInitialized) {
+			pkiprintf_err( "\nCPKInstance::SetLogFileName(): Error: Must be called before the instance is initialized.\n\n" );
+			return PK_ERR_INVALID_CALL;
+		}
 		if (m_sLogFileName.length() != 0) {
 			pkiprintf_err( "\nCPKInstance::SetLogFileName(): Error: Log file name was already set before.\n\n" );
 			return PK_ERR_INVALID_CALL;
@@ -239,6 +247,10 @@ public:
 
 
 	int SetInputFileName( const char *s ) {
+		if (m_bInitialized) {
+			pkiprintf_err( "\nCPKInstance::SetInputFileName(): Error: Must be called before the instance is initialized.\n\n" );
+			return PK_ERR_INVALID_CALL;
+		}
 		if (m_sInputFileName.length() != 0) {
 			pkiprintf_err( "\nCPKInstance::SetInputFileName(): Error: Input file name was already set before.\n\n" );
 			return PK_ERR_INVALID_CALL;

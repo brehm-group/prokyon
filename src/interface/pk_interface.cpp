@@ -80,6 +80,8 @@ Here is my proposed protocol for communication between CP2k and Prokyon:
 (*) Directly after this, it should call "prokyon_create_instance()" to create a new instance
     and store the returned instance id - it will be needed in every call from now on. After creating
     the instance, it should call "prokyon_set_host_is_cp2k()" to let Prokyon know that it is CP2k.
+    All settings (host, thread count, print level, colors, base/log/input/restart file names)
+    go between "prokyon_create_instance()" and "prokyon_initialize_instance()".
 
 (*) At the very end, before calling "prokyon_finalize()", each created instance should be released
     via calling "prokyon_destroy_instance()".
@@ -257,7 +259,8 @@ extern "C" int prokyon_finalize() {
 
 extern "C" int prokyon_create_instance( int *pinstance ) {
 
-	PK_INTERFACE_CHECK_INIT( "prokyon_create_instance()" );
+	// Level 2 is only reached inside the first instance's initialization
+	PK_INTERFACE_CHECK_INIT_EARLY( "prokyon_create_instance()" );
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( ">>> prokyon_create_instance() >>>\n" );
@@ -293,7 +296,7 @@ extern "C" int prokyon_create_instance( int *pinstance ) {
 
 extern "C" int prokyon_initialize_instance( const int instance ) {
 
-	PK_INTERFACE_CHECK_INIT( "prokyon_initialize_instance()" );
+	PK_INTERFACE_CHECK_INIT_EARLY( "prokyon_initialize_instance()" );
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( ">>> prokyon_initialize_instance( %d ) <<<\n", instance );
@@ -363,7 +366,7 @@ extern "C" int prokyon_set_max_threads( const int instance, const int i ) {
 
 	CPKInstance *pi;
 
-	PK_INTERFACE_GET_INSTANCE( "prokyon_set_max_threads()", instance, pi );
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_max_threads()", instance, pi );
 
 	pi->HostToProkyon();
 
@@ -391,7 +394,7 @@ extern "C" int prokyon_set_printlevel( const int instance, const int i ) {
 
 	CPKInstance *pi;
 
-	PK_INTERFACE_GET_INSTANCE( "prokyon_set_printlevel()", instance, pi );
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_printlevel()", instance, pi );
 
 	pi->HostToProkyon();
 
@@ -419,7 +422,7 @@ extern "C" int prokyon_set_console_color( const int instance, const int i ) {
 
 	CPKInstance *pi;
 
-	PK_INTERFACE_GET_INSTANCE( "prokyon_set_console_color()", instance, pi );
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_console_color()", instance, pi );
 
 	pi->HostToProkyon();
 
@@ -452,7 +455,7 @@ extern "C" int prokyon_set_basename( const int instance, const char *s ) {
 
 	CPKInstance *pi;
 
-	PK_INTERFACE_GET_INSTANCE( "prokyon_set_basename()", instance, pi );
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_basename()", instance, pi );
 
 	pi->HostToProkyon();
 
@@ -485,7 +488,7 @@ extern "C" int prokyon_set_logfile_name( const int instance, const char *s ) {
 
 	CPKInstance *pi;
 
-	PK_INTERFACE_GET_INSTANCE( "prokyon_set_logfile_name()", instance, pi );
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_logfile_name()", instance, pi );
 
 	pi->HostToProkyon();
 
@@ -518,7 +521,7 @@ extern "C" int prokyon_set_input_file_name( const int instance, const char *s ) 
 
 	CPKInstance *pi;
 
-	PK_INTERFACE_GET_INSTANCE( "prokyon_set_input_file_name()", instance, pi );
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_input_file_name()", instance, pi );
 
 	pi->HostToProkyon();
 
@@ -551,7 +554,7 @@ extern "C" int prokyon_set_restart_file_name( const int instance, const char *s 
 
 	CPKInstance *pi;
 
-	PK_INTERFACE_GET_INSTANCE( "prokyon_set_restart_file_name()", instance, pi );
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_restart_file_name()", instance, pi );
 
 	pi->HostToProkyon();
 
@@ -579,7 +582,7 @@ extern "C" int prokyon_set_restart( const int instance, const int i ) {
 
 	CPKInstance *pi;
 
-	PK_INTERFACE_GET_INSTANCE( "prokyon_set_restart()", instance, pi );
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_restart()", instance, pi );
 
 	pi->HostToProkyon();
 
@@ -607,7 +610,7 @@ extern "C" int prokyon_set_host_is_cp2k( const int instance ) {
 
 	CPKInstance *pi;
 
-	PK_INTERFACE_GET_INSTANCE( "prokyon_set_host_is_cp2k()", instance, pi );
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_host_is_cp2k()", instance, pi );
 
 	pi->HostToProkyon();
 

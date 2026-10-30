@@ -2566,7 +2566,7 @@ void PK_TestClosestPairSolvers() {
 
 	constexpr int NUM_POINTS = 20000;
 
-	int z, z2, i1, i2;
+	int z, z2, i1 = -1, i2 = -1;
 	double best, t0;
 
 	std::vector<CPKVector3> points( NUM_POINTS );

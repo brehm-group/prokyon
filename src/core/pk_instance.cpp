@@ -457,6 +457,7 @@ void CPKInstance::ProkyonToHost() {
 int CPKInstance::SelectModel( const char *s ) {
 
 	int ret;
+	bool section_passed = false;
 
 	if (m_pSystem == NULL) {
 		pkiprintf_err( "\nCPKInstance::SelectModel(): Error: Instance is not yet initialized.\n\n" );
@@ -503,6 +504,8 @@ int CPKInstance::SelectModel( const char *s ) {
 
 			pkiprintf( "\nPassed input file section \"%s\" to model.\n\n", s );
 
+			section_passed = true;
+
 		} else {
 
 			pkiprintf_err( PK_COL_PINK, "\nWarning: Input file loaded, but section \"%s\" was not present.\n\n", s );
@@ -511,6 +514,23 @@ int CPKInstance::SelectModel( const char *s ) {
 	} else {
 
 		pkiprintf( "\nNo input file was loaded.\n\n" );
+	}
+
+
+	// Without an input file section, the model gets an empty one for its defaults and the host parameters
+
+	if (!section_passed) {
+
+		if (m_pDatabase->GetRootSection() == NULL)
+			m_pDatabase->CreateRootSection( PK_DATABASE_SOURCE_DEFAULT );
+
+		ret = m_pModel->SetModelInputSection( m_pDatabase->GetRootSection()->CreateSubsection( s, PK_DATABASE_SOURCE_DEFAULT ) );
+
+		if (ret != PK_SUCCESS) {
+			pkiprintf_err( "\nCPKInstance::SelectModel(): Error: The model failed to accept an empty \"%s\" section.\n\n",
+				s );
+			return ret;
+		}
 	}
 
 
@@ -808,7 +828,6 @@ int CPKInstance::SetReferenceForces( const std::vector<CPKVector3> & frc ) {
 
 	if (!ArrayCheckFinite( frc )) {
 		pkiprintf_err( "\nCPKInstance::SetReferenceForces(): Error: Some reference forces are non-numeric.\n\n" );
-		PK_TIMER_STOP_1( IN_LoadSnapshot );
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
@@ -989,7 +1008,8 @@ int CPKInstance::LoadSnapshot() {
 			);
 	}
 
-	if (closest_dist < PK_WARN_SMALLDIST) {
+	// The solvers return -1 for fewer than two atoms
+	if ((closest_dist >= 0.0) && (closest_dist < PK_WARN_SMALLDIST)) {
 		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::LoadSnapshot(): Warning: Some atoms are very close to each other.\n" );
 		pkiprintf_err( PK_COL_PINK,   "                             Closest pair distance: %.5f Angstrom (Atoms %d <--> %d).\n\n",
 			closest_dist, idx1+1, idx2+1 );
