@@ -156,6 +156,16 @@ public:
 	}
 
 
+	const std::string & ConstFlag() const {
+		if (m_iType != PK_PARAMETER_TYPE_FLAG) {
+			pkprintf_err( "\nCPKModelParameterValue::ConstFlag(): Error: Type is %s instead of Flag.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+		return *(std::string*)m_oValue.m_pValuePointer;
+	}
+
+
 	/*********************************************************/
 
 

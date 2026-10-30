@@ -462,6 +462,16 @@ bool CPKDatabase::ReadFile( const char *s, int source ) {
 
 bool CPKDatabase::ReadFile_internal( CPKMemFile & mf, int source ) {
 
+	CreateRootSection( source );
+
+	return m_pRootNode->ReadFile_internal_inner( this, mf, source );
+}
+
+
+
+
+CPKDatabaseSection* CPKDatabase::CreateRootSection( int source ) {
+
 	if (m_pRootNode != NULL)
 		delete m_pRootNode;
 
@@ -470,7 +480,7 @@ bool CPKDatabase::ReadFile_internal( CPKMemFile & mf, int source ) {
 	m_pRootNode->m_iLine = 0;
 	m_pRootNode->m_sAbsPath = "/";
 
-	return m_pRootNode->ReadFile_internal_inner( this, mf, source );
+	return m_pRootNode;
 }
 
 
@@ -2208,7 +2218,12 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_Real( const char *key
 
 	} else {
 
-		if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_REAL) {
+		if (pent->m_oValue.m_iType == PK_DATABASE_TYPE_INTEGER) {
+
+			// The input file had an integer (e.g. "cutoff = 4"), which GetReal() accepts as well
+			pent->m_oValue.m_iType = PK_DATABASE_TYPE_REAL;
+
+		} else if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_REAL) {
 			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_Real(): Error: Expected entry \"%s\" of section \"%s\" to be a Real, but found %s.\n\n",
 				key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
 			return NULL;

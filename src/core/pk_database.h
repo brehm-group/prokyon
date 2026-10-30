@@ -400,6 +400,9 @@ public:
 
 	const CPKDatabaseSection* GetRootSection() const;
 
+	// Replaces any existing tree with an empty root section
+	CPKDatabaseSection* CreateRootSection( int source );
+
 	bool IsFileLoaded() const;
 
 	void StableSort();

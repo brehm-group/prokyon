@@ -872,14 +872,11 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 	const CPKModelParameterValue *pval;
 
+	// Each branch validates the values before touching the database, so a rejected call changes nothing
 
 	/*******************************************************************************************************/
 	if (Match( m_pTempParameter->m_sParameterName, "Kernel" )) {
 	/*******************************************************************************************************/
-
-		HostKernelSet();
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
 
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
@@ -895,11 +892,29 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 		}
 
-		sec_kernel->CreateEntry_Flag( "type", pval->ConstString().c_str(), PK_DATABASE_SOURCE_HOST );
+		HostKernelSet();
+
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		sec_kernel->CreateEntry_Flag( "type", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST );
 
 	/*******************************************************************************************************/
 	} else if (Match( m_pTempParameter->m_sParameterName, "Descriptor" )) {
 	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
 
 		HostKernelSet();
 
@@ -915,37 +930,14 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 		CPKDatabaseSection *sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
 
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		sec_desc->CreateEntry_Flag( "type", pval->ConstString().c_str(), PK_DATABASE_SOURCE_HOST );
+		sec_desc->CreateEntry_Flag( "type", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST );
 
 	/*******************************************************************************************************/
 	} else if (Match( m_pTempParameter->m_sParameterName, "cutoff" )) {
 	/*******************************************************************************************************/
 
 		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
+		// Only the last kernel's descriptor gets the value, all other kernels keep their input values
 
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
@@ -961,15 +953,6 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 		}
 
-		if (!sec_desc->CreateOrReplaceEntry_Real( "cutoff", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "nbas_rad" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
 		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
 
 		if (sec_kernel == NULL)
@@ -979,6 +962,16 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 		if (sec_desc == NULL)
 			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
+
+		if (!sec_desc->CreateOrReplaceEntry_Real( "cutoff", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "nbas_rad" )) {
+	/*******************************************************************************************************/
+
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+		// Only the last kernel's descriptor gets the value, all other kernels keep their input values
 
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
@@ -993,6 +986,16 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
 			return PK_ERR_INVALID_PARAMETER;
 		}
+
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
+
+		if (sec_desc == NULL)
+			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
 
 		if (!sec_desc->CreateOrReplaceEntry_Integer( "nbas_rad", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
@@ -1003,6 +1006,20 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
 
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
 		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
 
 		if (sec_kernel == NULL)
@@ -1013,20 +1030,6 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 		if (sec_desc == NULL)
 			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
 
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
 		if (!sec_desc->CreateOrReplaceEntry_Integer( "lmax", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
@@ -1036,11 +1039,6 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
 
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
@@ -1049,13 +1047,19 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 		pval = m_pTempParameter->m_oaValues[ 0 ];
 
-		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+		// "power" is a Real in the defaults and in Parse_Input()
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
 			return PK_ERR_INVALID_PARAMETER;
 		}
 
-		if (!sec_kernel->CreateOrReplaceEntry_Integer( "power", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		if (!sec_kernel->CreateOrReplaceEntry_Real( "power", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
@@ -1063,11 +1067,6 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 	/*******************************************************************************************************/
 
 		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
 
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
@@ -1082,6 +1081,11 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
 			return PK_ERR_INVALID_PARAMETER;
 		}
+
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
 
 		if (!sec_kernel->CreateOrReplaceEntry_Real( "sigma", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
