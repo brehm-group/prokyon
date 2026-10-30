@@ -2607,7 +2607,7 @@ std::string ProtectHTMLCharacters( std::string s ) {
 
 
 
-void pk_gets( std::string &buf ) {
+void pk_gets( std::string & buf ) {
 
 	char tbuf[256];
 
@@ -2627,7 +2627,7 @@ void pk_gets( std::string &buf ) {
 
 
 
-int pk_vsprintf_to( std::string &str, const char *s, va_list args ) {
+int pk_vsprintf_to( std::string & str, const char *s, va_list args ) {
 
 	char buf[256], *tbuf=NULL;
 	int i, k;
@@ -2683,7 +2683,7 @@ int pk_vsprintf_to( std::string &str, const char *s, va_list args ) {
 
 
 
-int pk_sprintf_to( std::string &str, const char *s, ... ) {
+int pk_sprintf_to( std::string & str, const char *s, ... ) {
 
 	va_list args;
 	int i;
@@ -3600,7 +3600,7 @@ bool CPKCPUID::feature_avail( int i ) const {
 	if ((i < 0) || (i >= (int)m_oaFeatures.size()))
 		return false;
 
-	const CPKCPUIDFeature &ft = m_oaFeatures[i];
+	const CPKCPUIDFeature & ft = m_oaFeatures[i];
 
 	if (ft.m_iPage >= 0x80000000) {
 
@@ -3685,7 +3685,7 @@ std::string CPKCPUID::FeatureList() const {
 
 
 
-void DumpCPUInfo( std::vector<std::string> &sa, bool verbose ) {
+void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 
 	UNUSED(verbose);
 

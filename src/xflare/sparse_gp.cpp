@@ -193,7 +193,7 @@ std::vector<std::vector<int> > CXF_SparseGP::sort_clusters_by_uncertainty(
 		std::vector<int> indices( variances[ i ].GetDim() );
 		iota( indices.begin(), indices.end(), 0 );
 		CPKLAVectorD v = variances[ i ];
-		stable_sort( indices.begin(), indices.end(), [&v]( int i1, int i2 ) { return v(i1) > v(i2); } );
+		stable_sort( indices.begin(), indices.end(), [ &v ]( int i1, int i2 ) { return v( i1 ) > v( i2 ); } );
 		sorted_indices.push_back( indices );
 	}
 
@@ -217,7 +217,7 @@ std::vector<std::vector<int> > CXF_SparseGP::sort_clusters_by_uncertainty( const
 		std::vector<int> indices( variances[ i ].GetDim() );
 		iota( indices.begin(), indices.end(), 0 );
 		CPKLAVectorD v = variances[ i ];
-		stable_sort( indices.begin(), indices.end(), [&v]( int i1, int i2 ) { return v(i1) > v(i2); } );
+		stable_sort( indices.begin(), indices.end(), [ &v ]( int i1, int i2 ) { return v( i1 ) > v( i2 ); } );
 		sorted_indices.push_back( indices );
 	}
 
@@ -462,7 +462,7 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
  * @param thresholds  Minimum uncertainty variance to accept an environment (per kernel).
  * @param cur         Whether to attempt CUR sparsification.
  */
-void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, const std::vector<int>& n_added,
+void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, const std::vector<int> & n_added,
 	const std::vector<double> & thresholds, bool cur ) {
 
 	// No longer used in new Prokyon since Selector class. Keep anyway for backward compatibility.

@@ -42,15 +42,36 @@ class CPKDatabaseSection;
 
 
 
+
 #define PK_PARAMETER_TYPE_UNKNOWN     0
 #define PK_PARAMETER_TYPE_VOID        1
-#define PK_PARAMETER_TYPE_INT         2
+#define PK_PARAMETER_TYPE_INTEGER     2
 #define PK_PARAMETER_TYPE_REAL        3
 #define PK_PARAMETER_TYPE_STRING      4
-#define PK_PARAMETER_TYPE_BOOL        5
+#define PK_PARAMETER_TYPE_BOOLEAN     5
 #define PK_PARAMETER_TYPE_FLAG        6
 #define PK_PARAMETER_TYPE_INTARRAY    7
 #define PK_PARAMETER_TYPE_REALARRAY   8
+
+
+
+
+
+inline const char* PKModelParameterTypeString( int type ) {
+	switch( type ) {
+		case PK_PARAMETER_TYPE_VOID:       return "Void";
+		case PK_PARAMETER_TYPE_INTEGER:    return "Integer";
+		case PK_PARAMETER_TYPE_REAL:       return "Real";
+		case PK_PARAMETER_TYPE_STRING:     return "String";
+		case PK_PARAMETER_TYPE_BOOLEAN:    return "Boolean";
+		case PK_PARAMETER_TYPE_FLAG:       return "Flag";
+		case PK_PARAMETER_TYPE_INTARRAY:   return "Integer Array";
+		case PK_PARAMETER_TYPE_REALARRAY:  return "Real Array";
+		case PK_PARAMETER_TYPE_UNKNOWN:    return "Unknown";
+		default:                           return "???";
+	}
+}
+
 
 
 
@@ -72,13 +93,80 @@ public:
 	}
 
 
+	PK_INT_TYPE & Integer() {
+		if (m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			pkprintf_err( "\nCPKModelParameterValue::Integer(): Error: Type is %s instead of Integer.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+		return m_oValue.m_iValueInteger;
+	}
+
+
+	PK_INT_TYPE ConstInteger() const {
+		if (m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			pkprintf_err( "\nCPKModelParameterValue::ConstInteger(): Error: Type is %s instead of Integer.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+		return m_oValue.m_iValueInteger;
+	}
+
+
+	double & Real() {
+		if (m_iType != PK_PARAMETER_TYPE_REAL) {
+			pkprintf_err( "\nCPKModelParameterValue::Real(): Error: Type is %s instead of Real.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+		return m_oValue.m_fValueReal;
+	}
+
+
+	double ConstReal() const {
+		if (m_iType == PK_PARAMETER_TYPE_REAL)
+			return m_oValue.m_fValueReal;
+		else if (m_iType == PK_PARAMETER_TYPE_INTEGER)
+			return (double)m_oValue.m_iValueInteger;
+		else {
+			pkprintf_err( "\nCPKModelParameterValue::ConstReal(): Error: Type is %s instead of Real.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+	}
+
+
+	std::string & String() {
+		if (m_iType != PK_PARAMETER_TYPE_STRING) {
+			pkprintf_err( "\nCPKModelParameterValue::String(): Error: Type is %s instead of String.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+		return *(std::string*)m_oValue.m_pValuePointer;
+	}
+
+
+	const std::string & ConstString() const {
+		if (m_iType != PK_PARAMETER_TYPE_STRING) {
+			pkprintf_err( "\nCPKModelParameterValue::ConstString(): Error: Type is %s instead of String.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+		return *(std::string*)m_oValue.m_pValuePointer;
+	}
+
+
+	/*********************************************************/
+
+
 	int m_iType;
     union {
 		void *m_pValuePointer;
-        int m_iValueInteger;
+        PK_INT_TYPE m_iValueInteger;
         double m_fValueReal;
     } m_oValue;
 };
+
 
 
 
@@ -95,6 +183,9 @@ public:
 			delete m_oaValues[ z ];
 		m_oaValues.clear();
 	}
+
+
+	/*********************************************************/
 
 
 	std::string m_sParameterName;
@@ -232,7 +323,7 @@ public:
 	virtual bool IsEnergyOffsetSet() = 0;
 
 
-	virtual int ParseModelInputSection( CPKDatabaseSection *ps ) = 0;
+	virtual int SetModelInputSection( CPKDatabaseSection *ps ) = 0;
 
 
 	virtual int QueryModelStatus_Int( const char *s, int idx, int *presult ) = 0;
@@ -257,6 +348,9 @@ public:
 
 
 	virtual int TrainOnSnapshot() = 0;
+
+
+	/***********************************************************************************************/
 
 
 protected:

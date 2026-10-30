@@ -152,7 +152,7 @@ CPKVector3 PointFromRAD( CPKVector3 r1, CPKVector3 r2, CPKVector3 r3, double r, 
 
 
 
-void PointRootCoefficients( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 point, double &a, double &b ) {
+void PointRootCoefficients( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 point, double & a, double & b ) {
 
 	CPKVector3 vn;
 
@@ -510,7 +510,7 @@ double CPKEllipsoid::GetRoot( double r0, double r1, double z0, double z1, double
 
 
 
-bool Assignment_Solve_Hungarian( const CPKMatrixMN &dist, std::vector<int> &assignment, double &distsum ) {
+bool Assignment_Solve_Hungarian( const CPKMatrixMN & dist, std::vector<int> & assignment, double & distsum ) {
 
 	// Source:
 	// http://e-maxx.ru/algo/assignment_hungary#6
@@ -1231,7 +1231,7 @@ int QR_Test() {
 
 
 
-bool Derivative_Ridder( double (*func)(double), double x, double h, double &result, double *err, int *nevals ) {
+bool Derivative_Ridder( double (*func)(double), double x, double h, double & result, double *err, int *nevals ) {
 
 	const int ntab = 10; // Sets maximum size of tableau.
 	const double con = 1.4; // Stepsize is decreased by CON at each iteration

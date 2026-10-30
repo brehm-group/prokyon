@@ -190,14 +190,14 @@ public:
 	}
 
 
-	void operator += ( const CPKVector3 &v ) {
+	void operator += ( const CPKVector3 & v ) {
 		m_pData[ 0 ] += v.m_pData[ 0 ];
 		m_pData[ 1 ] += v.m_pData[ 1 ];
 		m_pData[ 2 ] += v.m_pData[ 2 ];
 	}
 
 
-	void operator -= ( const CPKVector3 &v ) {
+	void operator -= ( const CPKVector3 & v ) {
 		m_pData[ 0 ] -= v.m_pData[ 0 ];
 		m_pData[ 1 ] -= v.m_pData[ 1 ];
 		m_pData[ 2 ] -= v.m_pData[ 2 ];
@@ -293,7 +293,7 @@ inline void Swap( CPKVector3 & vec1, CPKVector3 & vec2 ) {
 
 
 
-inline CPKVector3 operator * ( double f, const CPKVector3 &v ) {
+inline CPKVector3 operator * ( double f, const CPKVector3 & v ) {
 	return v*f;
 }
 
@@ -369,7 +369,7 @@ CPKVector3 PointFromRAD( CPKVector3 r1, CPKVector3 r2, CPKVector3 r3, double r, 
 
 
 
-void PointRootCoefficients( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 point, double &a, double &b );
+void PointRootCoefficients( CPKVector3 vec1, CPKVector3 vec2, CPKVector3 point, double & a, double & b );
 
 
 
@@ -439,7 +439,7 @@ public:
 	}
 
 
-	CPKMatrix3 & operator = ( const CPKMatrix3 &m ) {
+	CPKMatrix3 & operator = ( const CPKMatrix3 & m ) {
 		for (int z=0;z<9;z++)
 			m_pData[ z ] = m.m_pData[ z ];
 		return *this;
@@ -530,7 +530,7 @@ public:
 	}
 
 
-	CPKMatrix3 operator * ( const CPKMatrix3 &m ) const {
+	CPKMatrix3 operator * ( const CPKMatrix3 & m ) const {
 		return CPKMatrix3(
 			GetAt(0,0)*m.GetAt(0,0) + GetAt(0,1)*m.GetAt(1,0) + GetAt(0,2)*m.GetAt(2,0),
 			GetAt(0,0)*m.GetAt(0,1) + GetAt(0,1)*m.GetAt(1,1) + GetAt(0,2)*m.GetAt(2,1),
@@ -545,7 +545,7 @@ public:
 	}
 
 
-	CPKVector3 operator * ( const CPKVector3 &v ) const {
+	CPKVector3 operator * ( const CPKVector3 & v ) const {
 		return CPKVector3(
 			GetAt(0,0)*v[ 0 ] + GetAt(0,1)*v[ 1 ] + GetAt(0,2)*v[ 2 ],
 			GetAt(1,0)*v[ 0 ] + GetAt(1,1)*v[ 1 ] + GetAt(1,2)*v[ 2 ],
@@ -553,7 +553,7 @@ public:
 	}
 
 
-	CPKMatrix3 operator + ( const CPKMatrix3 &v ) const {
+	CPKMatrix3 operator + ( const CPKMatrix3 & v ) const {
 		return CPKMatrix3(
 			GetAt(0,0)+v(0,0), GetAt(0,1)+v(0,1), GetAt(0,2)+v(0,2),
 			GetAt(1,0)+v(1,0), GetAt(1,1)+v(1,1), GetAt(1,2)+v(1,2),
@@ -561,7 +561,7 @@ public:
 	}
 
 
-	CPKMatrix3 operator - ( const CPKMatrix3 &v ) const {
+	CPKMatrix3 operator - ( const CPKMatrix3 & v ) const {
 		return CPKMatrix3(
 			GetAt(0,0)-v(0,0), GetAt(0,1)-v(0,1), GetAt(0,2)-v(0,2),
 			GetAt(1,0)-v(1,0), GetAt(1,1)-v(1,1), GetAt(1,2)-v(1,2),
@@ -569,14 +569,14 @@ public:
 	}
 
 
-	void operator += ( const CPKMatrix3 &v ) {
+	void operator += ( const CPKMatrix3 & v ) {
 		GetAt(0,0)+=v(0,0); GetAt(1,0)+=v(1,0); GetAt(2,0)+=v(2,0);
 		GetAt(0,1)+=v(0,1); GetAt(1,1)+=v(1,1); GetAt(2,1)+=v(2,1);
 		GetAt(0,2)+=v(0,2); GetAt(1,2)+=v(1,2); GetAt(2,2)+=v(2,2);
 	}
 
 
-	void operator -= ( const CPKMatrix3 &v ) {
+	void operator -= ( const CPKMatrix3 & v ) {
 		GetAt(0,0)-=v(0,0); GetAt(1,0)-=v(1,0); GetAt(2,0)-=v(2,0);
 		GetAt(0,1)-=v(0,1); GetAt(1,1)-=v(1,1); GetAt(2,1)-=v(2,1);
 		GetAt(0,2)-=v(0,2); GetAt(1,2)-=v(1,2); GetAt(2,2)-=v(2,2);
@@ -599,7 +599,7 @@ public:
 	}
 
 
-	void RotMat( const CPKVector3 &vec, double a ) {
+	void RotMat( const CPKVector3 & vec, double a ) {
 		double ca, sa;
 		ca = cos( a );
 		sa = sin( a );
@@ -659,7 +659,7 @@ public:
 	}
 
 
-	void ExtractOperations( double &scalex, double &scaley, double &angle, double &transx, double &transy ) const {
+	void ExtractOperations( double & scalex, double & scaley, double & angle, double & transx, double & transy ) const {
 		transx = GetAt( 0, 2 );
 		transy = GetAt( 1, 2 );
 		scalex = ((GetAt( 0, 0 )>0)?1.0:-1.0) * sqrt(GetAt( 0, 0 )*GetAt( 0, 0 ) + GetAt( 0, 1 )*GetAt( 0, 1 ));
@@ -708,7 +708,7 @@ public:
 
 	bool Invert();
 
-	void AlignmentMatrix( const CPKVector3 &vec1, const CPKVector3 &vec2 );
+	void AlignmentMatrix( const CPKVector3 & vec1, const CPKVector3 & vec2 );
 
 private:
 	double m_pData[ 9 ];
@@ -716,13 +716,13 @@ private:
 
 
 
-inline CPKMatrix3 operator * ( double f, const CPKMatrix3 &m ) {
+inline CPKMatrix3 operator * ( double f, const CPKMatrix3 & m ) {
 	return m*f;
 }
 
 
 
-inline CPKMatrix3 TensorProduct( const CPKVector3 &v1, const CPKVector3 &v2 ) {
+inline CPKMatrix3 TensorProduct( const CPKVector3 & v1, const CPKVector3 & v2 ) {
 
 	CPKMatrix3 m;
 	int zr, zc;
@@ -777,7 +777,7 @@ public:
 	}
 
 
-	double &GetAt( int i ) {
+	double & GetAt( int i ) {
 		#ifdef BOUND_MATVEC
 			if ((i < 0) || (i > 3)) {
 				pkprintf_err( "\n&CPKQuaternion::GetAt(int): Boundary Error (%d/4).\n\n", i );
@@ -788,7 +788,7 @@ public:
 	}
 
 
-	double &operator [  ] ( int i ) {
+	double & operator [  ] ( int i ) {
 		return GetAt( i );
 	}
 
@@ -925,7 +925,7 @@ public:
 	}
 
 
-	void operator *= ( const CPKQuaternion &v ) {
+	void operator *= ( const CPKQuaternion & v ) {
 		double t0, t1, t2, t3;
 		t0 = m_pData[ 0 ]*v.m_pData[ 0 ] - m_pData[ 1 ]*v.m_pData[ 1 ] - m_pData[ 2 ]*v.m_pData[ 2 ] - m_pData[ 3 ]*v.m_pData[ 3 ];
 		t1 = m_pData[ 0 ]*v.m_pData[ 1 ] + m_pData[ 1 ]*v.m_pData[ 0 ] + m_pData[ 2 ]*v.m_pData[ 3 ] - m_pData[ 3 ]*v.m_pData[ 2 ];
@@ -1057,7 +1057,7 @@ public:
 	}
 
 
-	CPKVectorN( const CPKVectorN &v ) {
+	CPKVectorN( const CPKVectorN & v ) {
 		m_iDim = v.m_iDim;
 		//m_pData = new double[m_iDim];
 		PK_NEW_ARRAY( m_pData, double, m_iDim );
@@ -1065,7 +1065,7 @@ public:
 	}
 
 
-	CPKVectorN & operator = ( const CPKVectorN &v ) {
+	CPKVectorN & operator = ( const CPKVectorN & v ) {
 		if (&v != this) {
 			if (m_pData != NULL)
 				delete[  ] m_pData;
@@ -1160,7 +1160,7 @@ public:
 	}
 
 
-	CPKVectorN operator + ( const CPKVectorN &v ) const {
+	CPKVectorN operator + ( const CPKVectorN & v ) const {
 		if (m_iDim != v.m_iDim) {
 			pkprintf_err( "\nCPKVectorN::operator + (CPKVectorN&): Dimension mismatch (" PK_PF_I " vs " PK_PF_I ").\n\n", m_iDim, v.m_iDim );
 			PKABORT;
@@ -1173,7 +1173,7 @@ public:
 	}
 
 
-	CPKVectorN operator - ( const CPKVectorN &v ) const {
+	CPKVectorN operator - ( const CPKVectorN & v ) const {
 		if (m_iDim != v.m_iDim) {
 			pkprintf_err( "\nCPKVectorN::operator - (CPKVectorN&): Dimension mismatch (" PK_PF_I " vs " PK_PF_I ").\n\n", m_iDim, v.m_iDim );
 			PKABORT;
@@ -1214,7 +1214,7 @@ public:
 	}
 
 
-	void operator += ( const CPKVectorN &v ) {
+	void operator += ( const CPKVectorN & v ) {
 		if (m_iDim != v.m_iDim) {
 			pkprintf_err( "\nCPKVectorN::operator += (CPKVectorN&): Dimension mismatch (" PK_PF_I " vs " PK_PF_I ").\n\n", m_iDim, v.m_iDim );
 			PKABORT;
@@ -1225,7 +1225,7 @@ public:
 	}
 
 
-	void operator -= ( const CPKVectorN &v ) {
+	void operator -= ( const CPKVectorN & v ) {
 		if (m_iDim != v.m_iDim) {
 			pkprintf_err( "\nCPKVectorN::operator -= (CPKVectorN&): Dimension mismatch (" PK_PF_I " vs " PK_PF_I ").\n\n", m_iDim, v.m_iDim );
 			PKABORT;
@@ -1284,13 +1284,13 @@ private:
 
 
 
-inline CPKVectorN operator * ( double f, const CPKVectorN &v ) {
+inline CPKVectorN operator * ( double f, const CPKVectorN & v ) {
 	return v*f;
 }
 
 
 
-inline double DotP( const CPKVectorN &vec1, const CPKVectorN &vec2 ) {
+inline double DotP( const CPKVectorN & vec1, const CPKVectorN & vec2 ) {
 	if (vec1.GetDim() != vec2.GetDim()) {
 		pkprintf_err( "\nDotP(const CPKVectorN &, const CPKVectorN &): Dimension mismatch (" PK_PF_I " vs " PK_PF_I ").\n\n",
 			vec1.GetDim(), vec2.GetDim() );
@@ -1305,7 +1305,7 @@ inline double DotP( const CPKVectorN &vec1, const CPKVectorN &vec2 ) {
 
 
 
-inline double Angle( const CPKVectorN &vec1, const CPKVectorN &vec2 ) {
+inline double Angle( const CPKVectorN & vec1, const CPKVectorN & vec2 ) {
 	double t;
 	t = DotP(vec1,vec2) / vec1.GetLength() / vec2.GetLength();
 	if (t > 1.0)
@@ -1317,7 +1317,7 @@ inline double Angle( const CPKVectorN &vec1, const CPKVectorN &vec2 ) {
 
 
 
-inline double Angle_Deg( const CPKVectorN &vec1, const CPKVectorN &vec2 ) {
+inline double Angle_Deg( const CPKVectorN & vec1, const CPKVectorN & vec2 ) {
 	double t;
 	t = DotP(vec1,vec2) / vec1.GetLength() / vec2.GetLength();
 	if (t > 1.0)
@@ -1330,7 +1330,7 @@ inline double Angle_Deg( const CPKVectorN &vec1, const CPKVectorN &vec2 ) {
 
 
 
-inline double VecDist( const CPKVectorN &vec1, const CPKVectorN &vec2 ) {
+inline double VecDist( const CPKVectorN & vec1, const CPKVectorN & vec2 ) {
 	return (vec1-vec2).GetLength();
 }
 
@@ -1371,7 +1371,7 @@ public:
 	}
 
 
-	CPKMatrixMN( const CPKMatrixMN &m ) {
+	CPKMatrixMN( const CPKMatrixMN & m ) {
 		m_iCols = m.m_iCols;
 		m_iRows = m.m_iRows;
 		//m_pData = new double[m_iRows*m_iCols];
@@ -1380,7 +1380,7 @@ public:
 	}
 
 
-	CPKMatrixMN & operator = ( const CPKMatrixMN &m ) {
+	CPKMatrixMN & operator = ( const CPKMatrixMN & m ) {
 		if (&m != this) {
 			if (m_pData != NULL)
 				delete[  ] m_pData;
@@ -1471,7 +1471,7 @@ public:
 	}
 
 
-	double &GetAt( PK_INT_TYPE i, PK_INT_TYPE j ) {
+	double & GetAt( PK_INT_TYPE i, PK_INT_TYPE j ) {
 		#ifdef BOUND_MATVEC
 			if ((i < 0) || (i >= m_iRows) || (j < 0) || (j >= m_iCols)) {
 				pkprintf_err( "\n&CPKMatrixMN::GetAt(int,int): Boundary error (" PK_PF_I "|" PK_PF_I " / " PK_PF_I "|" PK_PF_I ").\n\n", i, j, m_iRows, m_iCols );
@@ -1509,7 +1509,7 @@ public:
 	}
 
 
-	double &operator () ( PK_INT_TYPE i, PK_INT_TYPE j ) {
+	double & operator () ( PK_INT_TYPE i, PK_INT_TYPE j ) {
 		#ifdef BOUND_MATVEC
 			if ((i < 0) || (i >= m_iRows) || (j < 0) || (j >= m_iCols)) {
 				pkprintf_err( "\n&CPKMatrixMN::operator () (int,int): Boundary error (" PK_PF_I "|" PK_PF_I " / " PK_PF_I "|" PK_PF_I ").\n\n", i, j, m_iRows, m_iCols );
@@ -1545,7 +1545,7 @@ public:
 	}
 
 
-	CPKMatrixMN operator + ( const CPKMatrixMN &m ) const {
+	CPKMatrixMN operator + ( const CPKMatrixMN & m ) const {
 		if ((m_iCols != m.m_iCols) || (m_iRows != m.m_iRows)) {
 			pkprintf_err( "\n@CPKMatrixMN::operator + (CPKMatrixMN): Dimension mismatch (" PK_PF_I " x " PK_PF_I " vs " PK_PF_I " x " PK_PF_I ").\n\n", m_iCols, m_iRows, m.m_iCols, m.m_iRows );
 			PKABORT;
@@ -1559,7 +1559,7 @@ public:
 	}
 
 
-	CPKMatrixMN operator - ( const CPKMatrixMN &m ) const {
+	CPKMatrixMN operator - ( const CPKMatrixMN & m ) const {
 		if ((m_iCols != m.m_iCols) || (m_iRows != m.m_iRows)) {
 			pkprintf_err( "\n@CPKMatrixMN::operator - (CPKMatrixMN): Dimension mismatch (" PK_PF_I " x " PK_PF_I " vs " PK_PF_I " x " PK_PF_I ").\n\n", m_iCols, m_iRows, m.m_iCols, m.m_iRows );
 			PKABORT;
@@ -1603,7 +1603,7 @@ public:
 	}
 
 
-	void operator += ( const CPKMatrixMN &m ) {
+	void operator += ( const CPKMatrixMN & m ) {
 		if ((m_iCols != m.m_iCols) || (m_iRows != m.m_iRows)) {
 			pkprintf_err( "\n@CPKMatrixMN::operator += (CPKMatrixMN): Dimension mismatch (" PK_PF_I " x " PK_PF_I " vs " PK_PF_I " x " PK_PF_I ").\n\n", m_iCols, m_iRows, m.m_iCols, m.m_iRows );
 			PKABORT;
@@ -1614,7 +1614,7 @@ public:
 	}
 
 
-	void operator -= ( const CPKMatrixMN &m ) {
+	void operator -= ( const CPKMatrixMN & m ) {
 		if ((m_iCols != m.m_iCols) || (m_iRows != m.m_iRows)) {
 			pkprintf_err( "\n@CPKMatrixMN::operator -= (CPKMatrixMN): Dimension mismatch (" PK_PF_I " x " PK_PF_I " vs " PK_PF_I " x " PK_PF_I ").\n\n", m_iCols, m_iRows, m.m_iCols, m.m_iRows );
 			PKABORT;
@@ -1625,7 +1625,7 @@ public:
 	}
 
 
-	CPKMatrixMN operator * ( const CPKMatrixMN &m ) const {
+	CPKMatrixMN operator * ( const CPKMatrixMN & m ) const {
 		if (m_iCols != m.m_iRows) {
 			pkprintf_err( "\n@CPKMatrixMN::operator * (CPKMatrixMN): Dimension mismatch (" PK_PF_I " vs " PK_PF_I ").\n\n", m_iCols, m.m_iRows );
 			PKABORT;
@@ -1641,7 +1641,7 @@ public:
 	}
 
 
-	CPKVectorN operator * ( const CPKVectorN &v ) const {
+	CPKVectorN operator * ( const CPKVectorN & v ) const {
 		if (m_iCols != v.GetDim()) {
 			pkprintf_err( "\n@CPKMatrixMN::operator * (CPKVectorN): Dimension mismatch (" PK_PF_I " vs " PK_PF_I ").\n\n", m_iCols, v.GetDim() );
 			PKABORT;
@@ -1686,15 +1686,15 @@ private:
 
 
 
-CPKMatrixMN TensorProduct( const CPKVectorN &vec1, const CPKVectorN &vec2 );
+CPKMatrixMN TensorProduct( const CPKVectorN & vec1, const CPKVectorN & vec2 );
 
 
 
-CPKMatrixMN Transpose( const CPKMatrixMN  &m );
+CPKMatrixMN Transpose( const CPKMatrixMN & m );
 
 
 
-inline CPKMatrixMN operator * ( double f, const CPKMatrixMN &m ) {
+inline CPKMatrixMN operator * ( double f, const CPKMatrixMN & m ) {
 	return m*f;
 }
 
@@ -1720,7 +1720,7 @@ public:
 
 	void PointRootDistance(
 		CPKVector3 point,
-		CPKVector3 &root,
+		CPKVector3 & root,
 		double *distance
 	);
 
@@ -1742,7 +1742,7 @@ private:
 
 
 
-bool Assignment_Solve_Hungarian( const CPKMatrixMN &dist, std::vector<int> &assignment, double &distsum );
+bool Assignment_Solve_Hungarian( const CPKMatrixMN & dist, std::vector<int> & assignment, double & distsum );
 
 
 
@@ -1797,7 +1797,7 @@ int QR_Test();
 
 
 
-bool Derivative_Ridder( double (*func)(double), double x, double h, double &result, double *err=NULL, int *nevals=NULL );
+bool Derivative_Ridder( double (*func)(double), double x, double h, double & result, double *err=NULL, int *nevals=NULL );
 
 
 

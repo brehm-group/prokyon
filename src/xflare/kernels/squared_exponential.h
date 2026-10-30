@@ -78,9 +78,9 @@ public:
 
 	void set_hyperparameters( std::vector<double> hyps ) override;
 
-	CPKLAMatrixD compute_mapping_coefficients( const CXF_SparseGP &gp_model, int kernel_index ) override;
+	CPKLAMatrixD compute_mapping_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) override;
 
-	CPKLAMatrixD compute_varmap_coefficients( const CXF_SparseGP &gp_model, int kernel_index ) override;
+	CPKLAMatrixD compute_varmap_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) override;
 
 	void write_info( std::ofstream & coeff_file ) override;
 

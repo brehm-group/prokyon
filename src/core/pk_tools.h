@@ -425,7 +425,7 @@ void TextNormalErr();
 
 	int fprintf_tab( FILE *a, int t, const char *s, ... )                             __attribute__ (( format( printf, 3, 4 ) ));
 
-	int pk_sprintf_to( std::string &str, const char *s, ... )                         __attribute__ (( format( printf, 2, 3 ) ));
+	int pk_sprintf_to( std::string & str, const char *s, ... )                        __attribute__ (( format( printf, 2, 3 ) ));
 
 	std::string pk_sprintf( const char *s, ... )                                      __attribute__ (( format( printf, 1, 2 ) ));
 
@@ -472,7 +472,7 @@ void TextNormalErr();
 
 	int fprintf_tab( FILE *a, int t, const char *s, ... );
 
-	int pk_sprintf_to( std::string &str, const char *s, ... );
+	int pk_sprintf_to( std::string & str, const char *s, ... );
 
 	std::string pk_sprintf( const char *s, ... );
 
@@ -597,10 +597,10 @@ char* strstr_nocase( char *String, const char *Pattern );
 
 void strtoupper( char *s );
 
-bool pk_str_to_int( const char *str, long &i, bool silent=false );
-bool pk_str_to_int( const char *str, int &i, bool silent=false );
-bool pk_str_to_long( const char *str, PK_INT_TYPE &i, bool silent=false );
-bool pk_str_to_double( const char *str, double &f, bool silent=false );
+bool pk_str_to_int( const char *str, long & i, bool silent=false );
+bool pk_str_to_int( const char *str, int & i, bool silent=false );
+bool pk_str_to_long( const char *str, PK_INT_TYPE & i, bool silent=false );
+bool pk_str_to_double( const char *str, double & f, bool silent=false );
 
 void StringExplode( const std::string & sin, const std::vector<std::string> & sdelim, std::vector<std::string> & arrout, bool nocase );
 
@@ -613,9 +613,9 @@ std::string FormatTime_NoMS( double seconds );
 
 char* pk_strrstr( char *haystack, const char *needle );
 
-std::string FormatList( const std::vector<int> &list, bool sort );
+std::string FormatList( const std::vector<int> & list, bool sort );
 
-bool ParseIntList( const char *s, std::vector<int> &ia );
+bool ParseIntList( const char *s, std::vector<int> & ia );
 
 long CheckLargestNumber( const char *s );
 
@@ -627,11 +627,11 @@ std::string PK_Trim( const std::string & s, const char* t = " \t\r\n\f\v" );
 
 PK_INT_TYPE pk_modulo( PK_INT_TYPE k, PK_INT_TYPE n );
 
-void PK_HSV_to_RGB( double h, double s, double v, double &r, double &g, double &b );
+void PK_HSV_to_RGB( double h, double s, double v, double & r, double & g, double & b );
 
 unsigned long PK_HSV_to_RGB_Integer( double h, double s, double v );
 
-void PK_RGB_to_HSV( double r, double g, double b, double &h, double &s, double &v );
+void PK_RGB_to_HSV( double r, double g, double b, double & h, double & s, double & v );
 
 std::string ProtectHTMLCharacters( std::string s );
 
@@ -648,19 +648,19 @@ void DumpStackInfo( char *buf );
 
 
 
-void pk_gets( std::string &buf );
+void pk_gets( std::string & buf );
 
-int pk_vsprintf_to( std::string &str, const char *s, va_list args );
-
-
+int pk_vsprintf_to( std::string & str, const char *s, va_list args );
 
 
-inline void SetFlag( unsigned int &b, int i ) {
+
+
+inline void SetFlag( unsigned int & b, int i ) {
 	b |= 1UL << i;
 }
 
 
-inline void ResetFlag( unsigned int &b, int i ) {
+inline void ResetFlag( unsigned int & b, int i ) {
 	b &= ~(1UL << i);
 }
 
@@ -877,7 +877,7 @@ public:
 		m_oaEntries.reserve( i );
 	}
 
-	void Push(const T &p) {
+	void Push( const T & p ) {
 		m_iPos++;
 		if (m_iPos >= m_iDepth)
 			m_iPos = 0;
@@ -887,7 +887,7 @@ public:
 			m_oaEntries[m_iPos] = p;
 	}
 
-	void Replace(const T &p) {
+	void Replace( const T & p ) {
 		m_oaEntries[m_iPos] = p;
 	}
 
@@ -898,7 +898,7 @@ public:
 			return m_iDepth;
 	}
 
-	const T& Get(int i) const {
+	const T & Get(int i) const {
 		if ((i < 0) || (i >= GetEntries())) {
 			pkprintf_err( "\nCPKRingBuffer::Get(): Error: Index %d out of range (0 .. %d).\n\n",
 				i, GetEntries()-1 );

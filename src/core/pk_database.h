@@ -262,9 +262,15 @@ public:
 
 
 
+	int DeleteAllSubsectionsByName( const char *name );
+
+
+
 	const CPKDatabaseSection* GetNextSubsection( const CPKDatabaseSection *previous=NULL ) const;
 
 	const CPKDatabaseSection* GetNextSubsectionByName( const char *name, const CPKDatabaseSection *previous=NULL ) const;
+
+	CPKDatabaseSection* GetLastSubsectionByName( const char *name );
 
 	const CPKDatabaseEntry* GetNextEntry( const CPKDatabaseEntry *previous=NULL ) const;
 
@@ -338,6 +344,10 @@ public:
 
 	CPKDatabaseEntry* CreateMissingEntry_Real( const char *key, double value, int source );
 
+
+	CPKDatabaseEntry* CreateOrReplaceEntry_Integer( const char *key, PK_INT_TYPE value, int source );
+
+	CPKDatabaseEntry* CreateOrReplaceEntry_Real( const char *key, double value, int source );
 
 
 private:

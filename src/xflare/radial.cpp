@@ -411,8 +411,8 @@ void equispaced_gaussians(
 
 void calculate_radial(
 		CPKInstance & inst,
-		std::vector<double> &comb_vals, std::vector<double> &comb_x,
-		std::vector<double> &comb_y, std::vector<double> &comb_z,
+		std::vector<double> & comb_vals, std::vector<double> & comb_x,
+		std::vector<double> & comb_y, std::vector<double> & comb_z,
 		std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> basis_function,
 		std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
 		double x, double y, double z, double r, double rcut, int N,

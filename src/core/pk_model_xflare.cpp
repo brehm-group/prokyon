@@ -93,9 +93,10 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fUnitFactor( 1.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_fMaxCutoff( 0.0 ),
 		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_fThresholdRef( 10.0 ),
-		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ),
-		m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ), m_iMinEnvPerType( 500 ),
-		m_iRefSteps( 0 ), m_bArchiveStarted( false ), m_bRestartStarted( false ), m_pTrigger( NULL ), m_pImpl( NULL ) {
+		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
+		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
+		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
+		m_pTrigger( NULL ), m_bHostKernelSet( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -312,7 +313,7 @@ void CPKModel_XFlare::FreeModelData() {
 
 
 
-int CPKModel_XFlare::ParseModelInputSection( CPKDatabaseSection *ps ) {
+int CPKModel_XFlare::SetModelInputSection( CPKDatabaseSection *ps ) {
 
 	m_pDBModelSection = ps;
 
@@ -340,21 +341,6 @@ CPKSnapshot_XFlare* CPKModel_XFlare::CreateSnapshot() {
 
 
 /******************************************************************************************************
-****    Set Model Parameters    ***********************************************************************
-******************************************************************************************************/
-
-
-
-
-int CPKModel_XFlare::SetModelParameter_Process() {
-
-	return PK_SUCCESS;
-}
-
-
-
-
-/******************************************************************************************************
 ****    Querying Model Statistics    ******************************************************************
 ******************************************************************************************************/
 
@@ -367,20 +353,24 @@ int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int *presult 
 
 	int z;
 
+
+	if (presult == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_Int(): Error: presult == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+
 	if (strcmp_nocase( s, "Bla" ) == 0) {
 
-		if (presult != NULL)
-			*presult = 0;
+		*presult = 0;
 
 	} else if (strcmp_nocase( s, "HypOptCount" ) == 0) {
 
 		// Hyperparameter optimizations performed so far
-		if (presult != NULL) {
-			*presult = 0;
-			for (z=0;z<(int)m_iaOptimizeHyps.size();z++)
-				if (m_iaOptimizeHyps[ z ] <= m_iRefSteps)
-					(*presult)++;
-		}
+		*presult = 0;
+		for (z=0;z<(int)m_iaOptimizeHyps.size();z++)
+			if (m_iaOptimizeHyps[ z ] <= m_iRefSteps)
+				(*presult)++;
 
 	} else {
 
@@ -398,10 +388,16 @@ int CPKModel_XFlare::QueryModelStatus_Real( const char *s, int idx, double *pres
 
 	UNUSED(idx);
 
+
+	if (presult == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_Real(): Error: presult == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+
 	if (strcmp_nocase( s, "Bla" ) == 0) {
 
-		if (presult != NULL)
-			*presult = 0.0;
+		*presult = 0.0;
 
 	} else {
 
@@ -419,10 +415,16 @@ int CPKModel_XFlare::QueryModelStatus_String( const char *s, int idx, std::strin
 
 	UNUSED(idx);
 
+
+	if (presult == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_String(): Error: presult == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+
 	if (strcmp_nocase( s, "Bla" ) == 0) {
 
-		if (presult != NULL)
-			*presult = "";
+		*presult = "";
 
 	} else {
 

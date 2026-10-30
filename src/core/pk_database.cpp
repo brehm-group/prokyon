@@ -1095,6 +1095,25 @@ int CPKDatabaseSection::GetSubsectionCountByName( const char *name ) const {
 
 
 
+int CPKDatabaseSection::DeleteAllSubsectionsByName( const char *name ) {
+
+	int ti=0;
+
+	for (int z=0;z<(int)m_oaChildSections.size();z++) {
+		if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0) {
+			delete m_oaChildSections[ z ];
+			m_oaChildSections.erase( m_oaChildSections.begin() + z );
+			z--;
+			ti++;
+		}
+	}
+
+	return ti;
+}
+
+
+
+
 int CPKDatabaseSection::GetEntryCount() const {
 
 	return (int)m_oaEntries.size();
@@ -1198,6 +1217,21 @@ _found:
 	for (;idx<(int)m_oaChildSections.size();idx++)
 		if (strcmp_nocase( name, m_oaChildSections[ idx ]->m_sName.c_str() ) == 0)
 			return m_oaChildSections[ idx ];
+
+	return NULL;
+}
+
+
+
+
+CPKDatabaseSection* CPKDatabaseSection::GetLastSubsectionByName( const char *name ) {
+
+	if (m_oaChildSections.size() == 0)
+		return NULL;
+
+	for (int z=(int)m_oaChildSections.size()-1;z>=0;z--)
+		if (strcmp_nocase( name, m_oaChildSections[ z ]->m_sName.c_str() ) == 0)
+			return m_oaChildSections[ z ];
 
 	return NULL;
 }
@@ -2114,6 +2148,76 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateMissingEntry_Real( const char *key, 
 	pent->m_oValue.m_fReal = value;
 
 	m_oaEntries.push_back( pent );
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_Integer( const char *key, PK_INT_TYPE value, int source ) {
+
+	CPKDatabaseEntry *pent;
+
+	pent = GetNextEntryByKey( key );
+
+	if (pent == NULL) {
+
+		pent = new CPKDatabaseEntry( this );
+		pent->m_sKey = key;
+		pent->m_bDuplicateAllowed = false;
+		pent->m_bTouched = false;
+		pent->m_oValue.m_iType = PK_DATABASE_TYPE_INTEGER;
+
+		m_oaEntries.push_back( pent );
+
+	} else {
+
+		if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_INTEGER) {
+			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_Integer(): Error: Expected entry \"%s\" of section \"%s\" to be an Integer, but found %s.\n\n",
+				key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
+			return NULL;
+		}
+	}
+
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_oValue.m_iInteger = value;
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_Real( const char *key, double value, int source ) {
+
+	CPKDatabaseEntry *pent;
+
+	pent = GetNextEntryByKey( key );
+
+	if (pent == NULL) {
+
+		pent = new CPKDatabaseEntry( this );
+		pent->m_sKey = key;
+		pent->m_bDuplicateAllowed = false;
+		pent->m_bTouched = false;
+		pent->m_oValue.m_iType = PK_DATABASE_TYPE_REAL;
+
+		m_oaEntries.push_back( pent );
+
+	} else {
+
+		if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_REAL) {
+			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_Real(): Error: Expected entry \"%s\" of section \"%s\" to be a Real, but found %s.\n\n",
+				key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
+			return NULL;
+		}
+	}
+
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_oValue.m_fReal = value;
 
 	return pent;
 }

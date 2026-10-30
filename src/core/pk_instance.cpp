@@ -493,7 +493,7 @@ int CPKInstance::SelectModel( const char *s ) {
 
 		if (ti == 1) {
 
-			ret = m_pModel->ParseModelInputSection( m_pDatabase->GetRootSection()->GetNextSubsectionByName( s ) );
+			ret = m_pModel->SetModelInputSection( m_pDatabase->GetRootSection()->GetNextSubsectionByName( s ) );
 
 			if (ret != PK_SUCCESS) {
 				pkiprintf_err( "\nCPKInstance::SelectModel(): Error: The model failed to parse the \"%s\" section.\n\n",

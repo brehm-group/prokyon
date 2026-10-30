@@ -432,7 +432,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int n3 = n2; n3 < n_radial; n3++) {
 
 					// Loop over pre-computed (l1, l2, l3) combinations
-					for (const auto& l_triplet : angular_basis) {
+					for (const auto & l_triplet : angular_basis) {
 
 						#ifdef PK_OPT_RS
 							double a = 0;
@@ -444,7 +444,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						#endif
 
 						// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
-						for (const auto& triplet : l_triplet.triplets) {
+						for (const auto & triplet : l_triplet.triplets) {
 
 							const int n1_l = n1 * n_harmonics + triplet.h1;
 							const int n2_l = n2 * n_harmonics + triplet.h2;
@@ -1083,10 +1083,10 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 					for (int n3 = n2; n3 < n_radial; n3++) {
 
 						// Loop over pre-computed (l1, l2, l3) combinations
-						for (const auto& l_triplet : m_angular_basis) {
+						for (const auto & l_triplet : m_angular_basis) {
 
 							// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
-							for (const auto& triplet : l_triplet.triplets) {
+							for (const auto & triplet : l_triplet.triplets) {
 
 								const int n1_l = n1 * n_harmonics + triplet.h1;
 								const int n2_l = n2 * n_harmonics + triplet.h2;

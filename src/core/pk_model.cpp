@@ -151,7 +151,7 @@ int CPKModel::SetModelParameter_Int( const char *s, int val ) {
 	m_pTempParameter->m_sParameterName = s;
 
 	CPKModelParameterValue *mpv = new CPKModelParameterValue();
-	mpv->m_iType = PK_PARAMETER_TYPE_INT;
+	mpv->m_iType = PK_PARAMETER_TYPE_INTEGER;
 	mpv->m_oValue.m_iValueInteger = val;
 
 	m_pTempParameter->m_oaValues.push_back( mpv );
@@ -234,7 +234,7 @@ int CPKModel::SetModelParameter_Bool( const char *s, bool val ) {
 	m_pTempParameter->m_sParameterName = s;
 
 	CPKModelParameterValue *mpv = new CPKModelParameterValue();
-	mpv->m_iType = PK_PARAMETER_TYPE_BOOL;
+	mpv->m_iType = PK_PARAMETER_TYPE_BOOLEAN;
 	mpv->m_oValue.m_iValueInteger = val ? 1 : 0;
 
 	m_pTempParameter->m_oaValues.push_back( mpv );
@@ -333,9 +333,9 @@ int CPKModel::SetModelParameter_Block_Int( int val ) {
 		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Int(): Error: m_pTempParameter == NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
-
+	
 	CPKModelParameterValue *mpv = new CPKModelParameterValue();
-	mpv->m_iType = PK_PARAMETER_TYPE_INT;
+	mpv->m_iType = PK_PARAMETER_TYPE_INTEGER;
 	mpv->m_oValue.m_iValueInteger = val;
 
 	m_pTempParameter->m_oaValues.push_back( mpv );
@@ -409,7 +409,7 @@ int CPKModel::SetModelParameter_Block_Bool( bool val ) {
 	}
 
 	CPKModelParameterValue *mpv = new CPKModelParameterValue();
-	mpv->m_iType = PK_PARAMETER_TYPE_BOOL;
+	mpv->m_iType = PK_PARAMETER_TYPE_BOOLEAN;
 	mpv->m_oValue.m_iValueInteger = val ? 1 : 0;
 
 	m_pTempParameter->m_oaValues.push_back( mpv );

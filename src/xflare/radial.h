@@ -123,7 +123,7 @@ void weighted_positive_chebyshev(
 
 
 void set_radial_basis(
-	const std::string &basis_name,
+	const std::string & basis_name,
 	std::function <void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> & radial_pointer
 );
 

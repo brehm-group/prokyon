@@ -199,7 +199,7 @@ public:
 	bool IsEnergyOffsetSet() override;
 
 
-	int ParseModelInputSection( CPKDatabaseSection *ps ) override;
+	int SetModelInputSection( CPKDatabaseSection *ps ) override;
 
 
 	CPKSnapshot_XFlare* CreateSnapshot() override;
@@ -354,6 +354,9 @@ private:
 	int Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double trust_radius );
 
 
+	void HostKernelSet();
+
+
 	/***************************************************************************/
 
 
@@ -406,6 +409,8 @@ private:
 
 	CPKXFlareTrigger *m_pTrigger;
 	std::vector<CPKXFlareSelector*> m_oaSelectors; // One per kernel
+
+	bool m_bHostKernelSet;
 
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;
