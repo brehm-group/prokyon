@@ -96,9 +96,9 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
 		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
 		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
-		m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ),
-		m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ), m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ),
-		m_fLast_err_max( -1.0 ), m_pImpl( NULL ) {
+		m_bClustersStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ),
+		m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ), m_fLast_err_mae( -1.0 ),
+		m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -227,6 +227,21 @@ int CPKModel_XFlare::InitializeModel() {
 
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
 	m_bRestartStarted = false; // prokyon.restart is started on the first write
+	m_bClustersStarted = false; // clusters.xyz is started on the first write
+
+	m_sRestartFileName = m_IN.GetRestartFileName();
+	m_sArchiveFileName = m_IN.GetOutputFileName( "structures.xyz" );
+	m_sClustersFileName = m_IN.GetOutputFileName( "clusters.xyz" );
+
+
+	if (m_IN.GetRestart() != 0) {
+		if ((ret = ReadRestartFile()) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not read restart file (%s).\n\n",
+				PK_GetErrorIDString( ret ) );
+			FreeModelData();
+			return ret;
+		}
+	}
 
 
 	//////////////////////////////////
@@ -987,22 +1002,23 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 
 	pfs->m_iaEnvsAdded.assign( m_pImpl->m_pSGPModel->m_iaEnvsAdded.begin(), m_pImpl->m_pSGPModel->m_iaEnvsAdded.end() );
 
-	// Mark all atoms which are part of some cluster
-
-	if (str->m_iaaaClusters.size() > 0) {
-		for (z=0; z<(int)str->m_iaaaClusters[ 0 ].size(); z++) {
-			if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2) 
-				continue;
-			for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) // cluster atoms
-				if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
-					pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
-		}
-	}
-
 	#ifdef PK_STORE_CLUSTERS
+
+		// Mark all atoms which are part of some cluster
+
+		if (str->m_iaaaClusters.size() > 0) {
+			for (z=0; z<(int)str->m_iaaaClusters[ 0 ].size(); z++) {
+				if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ 0 ] ] < 2)
+					continue;
+				for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ z ].size();z2++) // cluster atoms
+					if (pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] == 0)
+						pfs->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ z ][ z2 ] ] = 1;
+			}
+		}
+
 		// Export clusters to Pseudo-XYZ file
 		if ((str->m_iaaaClusters.size() > 0) && (m_pImpl->m_pSGPModel->m_new_restart == false)) {
-			ret = ExportClusters( pfs, "clusters.xyz" );
+			ret = ExportClusters( pfs, m_sClustersFileName.c_str() );
 			if (ret != PK_SUCCESS) {
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not export clusters (%s).\n\n",
 					PK_GetErrorIDString( ret ) );
@@ -1013,7 +1029,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 	#endif
 
 
-	ret = UpdateRestartFile( pfs, str );
+	ret = UpdateRestartFile( pfs );
 
 	if (ret != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not update restart file (%s).\n\n",
@@ -1058,9 +1074,9 @@ int CPKModel_XFlare::AddEnvironments( /*Structure*/ void *str, const std::vector
 
 
 
-int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/void *str ) {
+int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs ) {
 
-	// WARNING if not PK_STORE_CLUSTERS then the first bit of m_iaEnvsAdded is potentially left in a dirty state
+	int ret;
 
 	if (m_pImpl->m_pSGPModel->m_new_restart == true) {
 
@@ -1105,43 +1121,56 @@ int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/vo
 			}
 		}
 
-		// recompute first bit in m_iaEnvsAdded
-		for (int istr=0; istr < (int)m_pImpl->m_pSGPModel->m_sparse_indices[ 0 ].size()-1; istr++) {
-			if ((m_pImpl->m_pSGPModel->m_sparse_indices[ 0 ][ istr ].size() > 0) && (((CXF_Structure*)str)->m_iaaaClusters.size() > 0)) {
-				for (int ienv=0; ienv<(int)((CXF_Structure*)str)->m_iaaaClusters[ 0 ].size(); ienv++) {
-					if (m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ((CXF_Structure*)str)->m_iaaaClusters[ 0 ][ ienv ][ 0 ] ] < 2) {
-						//std::cout << "structure " << istr << " skipping " << ienv << std::endl;
+		#ifdef PK_STORE_CLUSTERS
+
+			// recompute first bit in m_iaEnvsAdded, from each frame's own clusters
+			for (int istr=0; istr < (int)m_pImpl->m_pSGPModel->m_sparse_indices[ 0 ].size()-1; istr++) {
+
+				CPKSnapshot_XFlare *snap = m_oaTrainingStructures[ istr ];
+				const CXF_Structure *str = (CXF_Structure*)snap->m_pStructure;
+
+				for (int ienv=0; ienv < GetSystem()->GetAtomCount(); ienv++)
+					snap->m_iaEnvsAdded[ ienv ] = bit_set_to( snap->m_iaEnvsAdded[ ienv ], 0, 0 );
+
+				if (str->m_iaaaClusters.size() == 0)
+					continue;
+
+				for (int ienv=0; ienv<(int)str->m_iaaaClusters[ 0 ].size(); ienv++) {
+					if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ 0 ] ] < 2)
 						continue;
-					}
-					for (int z2=0;z2<(int)((CXF_Structure*)str)->m_iaaaClusters[ 0 ][ ienv ].size();z2++)
-						if (m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ((CXF_Structure*)str)->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] == 0)
-							m_oaTrainingStructures[ istr ]->m_iaEnvsAdded[ ((CXF_Structure*)str)->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] = 1;
+					for (int z2=0;z2<(int)str->m_iaaaClusters[ 0 ][ ienv ].size();z2++)
+						if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] == 0)
+							snap->m_iaEnvsAdded[ str->m_iaaaClusters[ 0 ][ ienv ][ z2 ] ] = 1;
 				}
 			}
 
-			#ifdef PK_STORE_CLUSTERS
-				// Export clusters to Pseudo-XYZ file
-				if (((CXF_Structure*)str)->m_iaaaClusters.size() > 0) {
-					if (istr == 0)
-						ExportClusters( m_oaTrainingStructures[ istr ], "clusters.xyz", true );
-					else
-						ExportClusters( m_oaTrainingStructures[ istr ], "clusters.xyz", false );
-				}
-			#endif
-		}
+			// Rewrite the clusters file into a temporary file, which then replaces it in one step
+			if (((CXF_Structure*)pfs->m_pStructure)->m_iaaaClusters.size() > 0) {
 
-		// write last frame clusters
-		#ifdef PK_STORE_CLUSTERS
-			if (((CXF_Structure*)str)->m_iaaaClusters.size() > 0 )
-				ExportClusters( m_oaTrainingStructures.back(), "clusters.xyz", false );
+				const std::string tmp = m_sClustersFileName + ".tmp";
+
+				// A file from an earlier run is backed up once
+				if (!m_bClustersStarted) {
+					FreeFileName( m_sClustersFileName.c_str() );
+					m_bClustersStarted = true;
+				}
+
+				for (int istr=0; istr < (int)m_oaTrainingStructures.size(); istr++)
+					if ((ret = ExportClusters( m_oaTrainingStructures[ istr ], tmp.c_str(), istr == 0 )) != PK_SUCCESS)
+						return ret;
+
+				if ((ret = RenameFileReplace( tmp.c_str(), m_sClustersFileName.c_str() )) != PK_SUCCESS)
+					return ret;
+			}
+
 		#endif
 
-		WriteNewRestart();
+		ret = WriteNewRestart();
 
 	} else
-		WriteStructureToRestart( pfs );
+		ret = WriteStructureToRestart( pfs, m_pImpl->m_pSGPModel->m_ref_frame_ids.back(), m_sRestartFileName.c_str() );
 
-	return PK_SUCCESS;
+	return ret;
 }
 
 
@@ -1149,13 +1178,24 @@ int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/vo
 
 int CPKModel_XFlare::WriteNewRestart() {
 
-	//std::cout << "Writing new restart!" << std::endl;
-	for (std::size_t istr = 0; istr < m_oaTrainingStructures.size(); istr++) {
-		if (istr == 0)
-			WriteStructureToRestart( m_oaTrainingStructures[ istr ], true );
-		else
-			WriteStructureToRestart( m_oaTrainingStructures[ istr ], false );
+	int ret;
+
+	// Written into a temporary file, which then replaces the restart file in one step
+	const std::string tmp = m_sRestartFileName + ".tmp";
+
+	// A file from an earlier run is backed up once
+	if (!m_bRestartStarted) {
+		FreeFileName( m_sRestartFileName.c_str() );
+		m_bRestartStarted = true;
 	}
+
+	for (std::size_t istr = 0; istr < m_oaTrainingStructures.size(); istr++)
+		if ((ret = WriteStructureToRestart( m_oaTrainingStructures[ istr ], m_pImpl->m_pSGPModel->m_ref_frame_ids[ istr ],
+				tmp.c_str(), istr == 0 )) != PK_SUCCESS)
+			return ret;
+
+	if ((ret = RenameFileReplace( tmp.c_str(), m_sRestartFileName.c_str() )) != PK_SUCCESS)
+		return ret;
 
 	m_pImpl->m_pSGPModel->m_new_restart = false;
 
@@ -1165,13 +1205,16 @@ int CPKModel_XFlare::WriteNewRestart() {
 
 
 
-int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_restart ) {
+int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_file ) {
 
 	PK_TIMER_START_1( XFLARE_ML_ExportClusters );
 
 	FILE *a;
-	int z, z0, ti, ti2;
 	const CXF_Structure *str;
+
+	#ifdef PK_STORE_CLUSTERS
+		int z, z0, ti, ti2;
+	#endif
 
 
 	// Export clusters to Pseudo-XYZ file
@@ -1180,80 +1223,77 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 
 	if (str == NULL) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Structure == NULL.\n\n" );
+		PK_TIMER_STOP_1( XFLARE_ML_ExportClusters );
 		return PK_ERR_INVALID_CALL;
 	}
 
-	if (new_restart) {
+	// On the first write of a _fresh_ run, back up any existing file and start a clean one.
+	// A restart pre-sets the flag, so a continued run keeps appending to the existing file.
+	// A new_file (the temporary file of a rewrite) is started without a backup
+	if (new_file || !m_bClustersStarted) {
 
-		// This function opens a new file (including error checking if not permitted),
-		// and renames existing files to "#1#filename.ext" (number increasing),
+		// Renames an existing file to "#1#filename.ext" (number increasing),
 		// so that never anything gets overwritten or deleted.
-
-		a = OpenFileWrite( s );
-
-/*		if ((a = fopen( s, "rb" )) != NULL) {
-			FILE *backup = fopen( "clusters-bkup-1.restart", "wb" );
-			char ch;
-			while ((ch = fgetc(a)) != EOF)
-				fputc( ch, backup );
-			fclose( a );
-			fclose( backup );
+		if (!new_file) {
+			FreeFileName( s );
+			m_bClustersStarted = true;
 		}
+
 		a = fopen( s, "wb" );
-		if (a == NULL) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Unable to create restart file.\n\n" );
-			PKABORT;
-		}*/
 
-	} else {
-
+	} else
 		a = fopen( s, "a+b" );
-		if (a == NULL) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Unable to write to restart file \"%s\".\n\n",
-				s );
-			PKABORT;
-		}
+
+	if (a == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ExportClusters(): Error: Unable to write to clusters file \"%s\".\n\n",
+			s );
+		PK_TIMER_STOP_1( XFLARE_ML_ExportClusters );
+		return PK_ERR_ACCESS_DENIED;
 	}
 
-	for (z0=0;z0<(int)str->m_iaaaClusters.size();z0++) {
+	#ifdef PK_STORE_CLUSTERS
 
-		ti = 0;
-		for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++)
-			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] > 1)
-				ti++;
+		for (z0=0;z0<(int)str->m_iaaaClusters.size();z0++) {
 
-		ti2 = 0;
-		for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++) {
+			ti = 0;
+			for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++)
+				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] > 1)
+					ti++;
 
-			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] < 2)
-				continue;
+			ti2 = 0;
+			for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++) {
 
-			fprintf( a, "%d\n", (int)str->m_iaaaClusters[ z0 ][ z ].size() );
+				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] < 2)
+					continue;
 
-			fprintf( a, "# Frame %d, Kernel %d / " PK_PF_ST ", Cluster %d / %d, Central atom %s, ID %d, Forces in CP2k units\n",
-				snap->m_iID+1,
-				z0+1, str->m_iaaaClusters.size(),
-				ti2+1, ti,
-				GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ].c_str(),
-				str->m_iaaaClusters[ z0 ][ z ][ 0 ]+1
-			);
+				fprintf( a, "%d\n", (int)str->m_iaaaClusters[ z0 ][ z ].size() );
 
-			for (int z2=0;z2<(int)str->m_iaaaClusters[ z0 ][ z ].size();z2++) {
-				const CPKVector3 tv = snap->WrapVector(
-					snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ] -
-					snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] );
-				fprintf( a, "%2s  %13.9f  %13.9f  %13.9f  %12.9f  %12.9f  %12.9f\n",
-					GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ].c_str(),
-					tv[ 0 ], tv[ 1 ], tv[ 2 ],
-					snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 0 ],
-					snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 1 ],
-					snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 2 ]
+				fprintf( a, "# Frame %d, Kernel %d / " PK_PF_ST ", Cluster %d / %d, Central atom %s, ID %d, Forces in kJ/mol/A\n",
+					snap->m_iID+1,
+					z0+1, str->m_iaaaClusters.size(),
+					ti2+1, ti,
+					GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ].c_str(),
+					str->m_iaaaClusters[ z0 ][ z ][ 0 ]+1
 				);
-			}
 
-			ti2++;
+				for (int z2=0;z2<(int)str->m_iaaaClusters[ z0 ][ z ].size();z2++) {
+					const CPKVector3 tv = snap->WrapVector(
+						snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ] -
+						snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] );
+					fprintf( a, "%2s  %13.9f  %13.9f  %13.9f  %12.9f  %12.9f  %12.9f\n",
+						GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ].c_str(),
+						tv[ 0 ], tv[ 1 ], tv[ 2 ],
+						snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 0 ],
+						snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 1 ],
+						snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 2 ]
+					);
+				}
+
+				ti2++;
+			}
 		}
-	}
+
+	#endif
 
 	fclose( a );
 
@@ -1292,16 +1332,24 @@ int CPKModel_XFlare::StartArchiveAndRestart() {
 	FILE *a;
 
 	if (!m_bArchiveStarted) {
-		a = OpenFileWrite( "structures.xyz" );
+		a = OpenFileWrite( m_sArchiveFileName.c_str() );
 		m_bArchiveStarted = true;
 		fclose( a );
 	}
 
 	if (!m_bRestartStarted) {
-		a = OpenFileWrite( "prokyon.restart" );
+		a = OpenFileWrite( m_sRestartFileName.c_str() );
 		m_bRestartStarted = true;
 		fclose( a );
 	}
+
+	#ifdef PK_STORE_CLUSTERS
+		if (!m_bClustersStarted) {
+			a = OpenFileWrite( m_sClustersFileName.c_str() );
+			m_bClustersStarted = true;
+			fclose( a );
+		}
+	#endif
 
 	return PK_SUCCESS;
 }
@@ -1329,35 +1377,22 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
 	if (!m_bArchiveStarted) {
 
-		// This function opens a new file (including error checking if not permitted),
-		// and renames existing files to "#1#filename.ext" (number increasing),
+		// Renames an existing file to "#1#filename.ext" (number increasing),
 		// so that never anything gets overwritten or deleted.
+		FreeFileName( m_sArchiveFileName.c_str() );
 
-		a = OpenFileWrite( "structures.xyz" );
-
-	/*	if ((a = fopen( "structures.xyz", "rb" )) != NULL) {
-			FILE *backup = fopen( "structures-bkup-1.xyz", "wb" );
-			char ch;
-			while ((ch = fgetc(a)) != EOF)
-				fputc( ch, backup );
-			fclose( a );
-			fclose( backup );
-		}
-		a = fopen( "structures.xyz", "wb" );
-		if (a == NULL) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToArchive(): Error: Unable to create structures archive file.\n\n" );
-			PKABORT;
-		}*/
+		a = fopen( m_sArchiveFileName.c_str(), "wb" );
 
 		m_bArchiveStarted = true;
 
-	} else {
+	} else
+		a = fopen( m_sArchiveFileName.c_str(), "a+b" );
 
-		a = fopen( "structures.xyz", "a+b" );
-		if (a == NULL) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToArchive(): Error: Unable to write to structures archive file.\n\n" );
-			PKABORT;
-		}
+	if (a == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToArchive(): Error: Unable to write to structures archive file \"%s\".\n\n",
+			m_sArchiveFileName.c_str() );
+		PK_TIMER_STOP_1( XFLARE_ML_WriteRestartData );
+		return PK_ERR_ACCESS_DENIED;
 	}
 
 	fprintf( a, "%d\n", GetSystem()->GetAtomCount() );
@@ -1394,7 +1429,7 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 
 
 
-int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, const bool new_restart ) {
+int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, int ref_id, const char *s, const bool new_file ) {
 
 	// #ifdef PK_OPT_RS
 	// 	return;
@@ -1407,39 +1442,28 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, co
 
 	// On the first write of a _fresh_ run, back up any existing prokyon.restart and
 	// start a clean one. So this does not append to a file from a previous run.
-	// A restart pre-sets the flag, so a continued run keeps appending to the existing file
-	if (new_restart || !m_bRestartStarted) {
+	// A restart pre-sets the flag, so a continued run keeps appending to the existing file.
+	// A new_file (the temporary file of a rewrite) is started without a backup
+	if (new_file || !m_bRestartStarted) {
 
-		// This function opens a new file (including error checking if not permitted),
-		// and renames existing files to "#1#filename.ext" (number increasing),
+		// Renames an existing file to "#1#filename.ext" (number increasing),
 		// so that never anything gets overwritten or deleted.
-
-		a = OpenFileWrite( "prokyon.restart" );
-
-	/*	if ((a = fopen( "prokyon.restart", "rb" )) != NULL) {
-			FILE *backup = fopen( "prokyon-bkup-1.restart", "wb" );
-			char ch;
-			while ((ch = fgetc(a)) != EOF)
-				fputc( ch, backup );
-			fclose( a );
-			fclose( backup );
+		if (!new_file) {
+			FreeFileName( s );
+			m_bRestartStarted = true;
 		}
-		a = fopen( "prokyon.restart", "wb" );
-		if (a == NULL) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToRestart(): Error: Unable to create restart file.\n\n" );
-			PKABORT;
-		}*/
 
-	} else {
+		a = fopen( s, "wb" );
 
-		a = fopen( "prokyon.restart", "a+b" );
-		if (a == NULL) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToRestart(): Error: Unable to write to restart file.\n\n" );
-			PKABORT;
-		}
+	} else
+		a = fopen( s, "a+b" );
+
+	if (a == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStructureToRestart(): Error: Unable to write to restart file \"%s\".\n\n",
+			s );
+		PK_TIMER_STOP_1( XFLARE_ML_WriteRestartData );
+		return PK_ERR_ACCESS_DENIED;
 	}
-
-	m_bRestartStarted = true;
 
 
 
@@ -1456,6 +1480,7 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, co
 	fprintf( a, " Properties=species:S:1:pos:R:3:forces:R:3:pk_type:I:1" );
 	if (snap->m_iID != -1)
 		fprintf( a, " frame_index=%d", snap->m_iID+1 );
+	fprintf( a, " ref_index=%d", ref_id );
 	if (snap->m_bRefEnergySet)
 		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy );
 	fprintf( a, "\n" );
@@ -2110,47 +2135,170 @@ void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int k
 
 
 
-int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
+// Value of "key=..." in an extended XYZ comment line, without the quotes of a quoted value
+static bool GetCommentValue( const std::string & comment, const char *key, std::string & value ) {
+
+	const std::string k = std::string( key ) + "=";
+	std::size_t p, q;
+
+	// Only a whole key, not the end of a longer one
+	p = 0;
+	while ((p = comment.find( k, p )) != std::string::npos) {
+		if ((p == 0) || (comment[ p-1 ] == ' ') || (comment[ p-1 ] == '\t'))
+			break;
+		p++;
+	}
+
+	if (p == std::string::npos)
+		return false;
+
+	p += k.length();
+
+	if ((p < comment.length()) && (comment[ p ] == '"')) {
+		p++;
+		q = comment.find( '"', p );
+		if (q == std::string::npos)
+			return false;
+	} else
+		q = comment.find_first_of( " \t\r\n", p );
+
+	value = comment.substr( p, (q == std::string::npos) ? std::string::npos : q-p );
+
+	return true;
+}
+
+
+
+
+int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & ref_id ) {
+
+	std::vector<std::string> labels;
+	std::vector<std::vector<double> > cols;
+	std::string comment, value;
+	double tf[ 9 ];
+	int z, ret;
+
+
+	ref_id = -1;
+
+	ret = m_IN.ReadXYZ( a, snap->m_vaPositions, &labels, &comment, &cols );
+
+	if (ret != PK_SUCCESS)
+		return ret;
+
+	if ((int)snap->m_vaPositions.size() != GetSystem()->GetAtomCount()) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFrame(): Error: Frame has " PK_PF_ST " atoms, but the system has %d.\n\n",
+			snap->m_vaPositions.size(), GetSystem()->GetAtomCount() );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	snap->m_vaReferenceForces.resize( GetSystem()->GetAtomCount() );
+	snap->m_iaEnvsAdded.resize( GetSystem()->GetAtomCount() );
+
+	for (z=0;z<GetSystem()->GetAtomCount();z++) {
+
+		if (labels[ z ] != GetSystem()->m_saLabels[ z ]) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFrame(): Error: Atom %d is \"%s\", but \"%s\" in the system.\n\n",
+				z+1, labels[ z ].c_str(), GetSystem()->m_saLabels[ z ].c_str() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		// Three force columns and the pk_type bitmask
+		if (cols[ z ].size() != 4) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFrame(): Error: Expected 8 columns, but atom %d has " PK_PF_ST ".\n\n",
+				z+1, cols[ z ].size()+4 );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		snap->m_vaReferenceForces[ z ] = CPKVector3( cols[ z ][ 0 ], cols[ z ][ 1 ], cols[ z ][ 2 ] );
+
+		// Bit 0: atom in a cluster, bit k: sparse environment of kernel k
+		if ((cols[ z ][ 3 ] < 0) || (cols[ z ][ 3 ] != floor( cols[ z ][ 3 ] )) ||
+				(cols[ z ][ 3 ] >= (double)(1u << (KernelCount()+1)))) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFrame(): Error: pk_type %g of atom %d does not fit %d kernel(s).\n\n",
+				cols[ z ][ 3 ], z+1, KernelCount() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		snap->m_iaEnvsAdded[ z ] = (unsigned int)cols[ z ][ 3 ];
+	}
+
+	snap->m_bPositionsSet = true;
+	snap->m_bRefForcesSet = true;
+
+	if (GetSystem()->IsPeriodic()) {
+		if (!GetCommentValue( comment, "Lattice", value ) ||
+				(sscanf( value.c_str(), "%lf %lf %lf %lf %lf %lf %lf %lf %lf",
+					&tf[ 0 ], &tf[ 1 ], &tf[ 2 ], &tf[ 3 ], &tf[ 4 ], &tf[ 5 ], &tf[ 6 ], &tf[ 7 ], &tf[ 8 ] ) != 9)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFrame(): Error: No valid \"Lattice\" in the comment line of a periodic system.\n\n" );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+		snap->SetCellVectors( CPKVector3( tf[ 0 ], tf[ 1 ], tf[ 2 ] ), CPKVector3( tf[ 3 ], tf[ 4 ], tf[ 5 ] ),
+			CPKVector3( tf[ 6 ], tf[ 7 ], tf[ 8 ] ) );
+		snap->m_bCellSet = true;
+	}
+
+	if (GetCommentValue( comment, "energy", value )) {
+		if (IsValidFloat( value.c_str() )) {
+			snap->m_fReferenceEnergy = atof( value.c_str() ); // kJ/mol, as written
+			if (!m_bReferenceEnergyOffsetSet) {
+				// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
+				m_fReferenceEnergyOffset = snap->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount();
+				m_bReferenceEnergyOffsetSet = true;
+				m_IN.pkiprintf( "    Set reference energy offset to %f\n", m_fReferenceEnergyOffset );
+			}
+			snap->m_bRefEnergySet = true;
+		} else
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", value.c_str() );
+	} else if (m_bPredictEnergy)
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
+
+	if (GetCommentValue( comment, "frame_index", value )) {
+		if (IsValidInteger( value.c_str() ))
+			snap->m_iID = atoi( value.c_str() ) - 1;
+		else
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", value.c_str() );
+	} else
+		snap->m_iID = -1;
+
+	if (GetCommentValue( comment, "ref_index", value )) {
+		if (IsValidInteger( value.c_str() ))
+			ref_id = atoi( value.c_str() );
+		else
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Reference frame index \"%s\" is not a valid integer.\n\n", value.c_str() );
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::ReadRestartFile() {
 
 	PK_TIMER_START_1( XFLARE_ML_ReadRestartFile );
 
-	// No CUR from restart file
-	const bool CUR_requested = m_bCUR;
-
-	if (CUR_requested)
-		m_bCUR = false;
-
-	// Reloaded frames are already stored in the existing "structures.xyz" / "prokyon.restart" from
-	// a prior run, flag the archive/restart file as started so subsequent writes append to it
-	m_bArchiveStarted = true;
-	m_bRestartStarted = true;
-
 	FILE *a;
-	char buf[ 1024 ], *p, *q;
 	CPKSnapshot_XFlare *snap;
 	std::vector<CPKSnapshot_XFlare*> snaparr;
+	std::vector<int> ref_ids;
 	double t0, t1, t2;
-	int z, z2;
-	bool copy_restart_data;
+	int z, z2, ret, ref_id;
 
 
 	t0 = PKGetTime();
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
 
-	if (strcmp_nocase( fname, "prokyon.restart" ) == 0) {
-		m_IN.pkiprintf( "Input and output restart file name is identical, will append this file...\n\n" );
-		copy_restart_data = false;
-	} else {
-		m_IN.pkiprintf( "Copying restart data to new restart file...\n\n" );
-		copy_restart_data = true;
-	}
+	m_IN.pkiprintf( "Reading \"%s\", new frames will be appended to it...\n\n", m_sRestartFileName.c_str() );
 
-	a = fopen( fname, "rb" );
+	a = fopen( m_sRestartFileName.c_str(), "rb" );
 
 	if (a == NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n", fname );
-		PKABORT;
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n",
+			m_sRestartFileName.c_str() );
+		PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+		return PK_ERR_FILE_NOT_FOUND;
 	}
 
 	/*************************************************************************/
@@ -2163,76 +2311,37 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 
 		snap = CreateSnapshot();
 
-		m_IN.pkiprintf_err( "Currently not implemented.\n\n" );
-		PKABORT;
+		ret = ReadRestartFrame( a, snap, ref_id );
 
-		// Will soon be re-implemented using CPKInstance::ReadXYZ() ...
-
-	/*	if (!snap->ReadXYZ( a, false, true )) {
+		if (ret != PK_SUCCESS) {
 			delete snap; // not stored in snaparr, free before leaving the loop
 			break;
-		}*/
+		}
 
 		snaparr.push_back( snap );
+		ref_ids.push_back( ref_id );
+	}
 
-		strcpy( buf, snap->m_sComment.c_str() );
-		p = strstr( buf, "energy=" );
-		if (p != NULL) {
-			p += 7;
-			while ((*p == ' ') || (*p == '\t'))
-				p++;
-			q = p;
-			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
-				q++;
-			*q = 0;
+	fclose( a );
 
-			if (IsValidFloat( p )) {
-				snap->m_fReferenceEnergy = atof( p ) * ENER_HARTREE2KJMOL;
-				if (!m_bReferenceEnergyOffsetSet) {
-					// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
-					m_fReferenceEnergyOffset = snap->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount();
-					m_bReferenceEnergyOffsetSet = true;
-					m_IN.pkiprintf( "    Set reference energy offset to %f\n", m_fReferenceEnergyOffset );
-				}
-				snap->m_bRefEnergySet = true;
-			} else
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", p );
-		} else
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
-
-		strcpy( buf, snap->m_sComment.c_str() );
-		p = strstr( buf, "frame_index=" );
-		if (p != NULL) {
-			p += 12;
-			while ((*p == ' ') || (*p == '\t'))
-				p++;
-			q = p;
-			while ((*q != ' ') && (*q != '\t') && (*q != '\r') && (*q != '\n') && (*q != 0))
-				q++;
-			*q = 0;
-			if (IsValidInteger( p ))
-				snap->m_iID = atoi( p ) - 1;
-			else
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", p );
-		} else
-			snap->m_iID = -1;
-
-		// How should the first copied frame handle an existing 'prokyon.restart' when restarting from a differently-named file?
-		// For the first copied frame, start a fresh 'prokyon.restart' (backs up any existing one) instead of appending to a
-		// stale file left by a previous run.
-		if (copy_restart_data)
-			WriteStructureToRestart( snap, snaparr.size() == 1 );
+	if (ret != PK_ERR_END_OF_FILE) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Could not read frame " PK_PF_ST " of \"%s\" (%s).\n\n",
+			snaparr.size()+1, m_sRestartFileName.c_str(), PK_GetErrorIDString( ret ) );
+		for (z=0;z<(int)snaparr.size();z++)
+			delete snaparr[ z ];
+		PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+		return ret;
 	}
 
 	m_IN.pkiprintf( "    Read " PK_PF_ST " frames in %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
 
-	fclose( a );
-
 	// No frames parsed: sparse_descriptors was never initialized, so the Kuu/Kuf
-	// rebuild below would index empty vectors. Abort with a clear message instead.
+	// rebuild below would index empty vectors.
 	if (snaparr.empty()) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n", fname );
-		PKABORT;
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n",
+			m_sRestartFileName.c_str() );
+		PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
 	/*************************************************************************/
@@ -2304,6 +2413,7 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 		}
 
 		m_oaTrainingStructures.push_back( snap );
+		snap->m_bSnapshotKeptForTraining = true;
 
 		t2 = PKGetTime(); // add_env: start (gather + store sparse environments)
 
@@ -2393,11 +2503,11 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	// Restore m_iaEnvsAdded from the last frame
 	m_pImpl->m_pSGPModel->m_iaEnvsAdded.assign( snaparr.back()->m_iaEnvsAdded.begin(), snaparr.back()->m_iaEnvsAdded.end() );
 
-	// Restore the stable frame ids from the "frame_index" comment tags, so
+	// Restore the stable frame ids from the "ref_index" comment tags, so
 	// the indices of frames dropped by CUR remain consistent across restarts.
 	bool have_all_ids = true;
 	for (z=0;z<(int)snaparr.size();z++)
-		if (snaparr[ z ]->m_iID < 0) {
+		if (ref_ids[ z ] < 0) {
 			have_all_ids = false;
 			break;
 		}
@@ -2405,13 +2515,13 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 	if (have_all_ids) {
 		int max_id = -1;
 		for (z=0;z<(int)snaparr.size();z++) {
-			m_pImpl->m_pSGPModel->m_ref_frame_ids[ z ] = snaparr[ z ]->m_iID;
-			if (snaparr[ z ]->m_iID > max_id)
-				max_id = snaparr[ z ]->m_iID;
+			m_pImpl->m_pSGPModel->m_ref_frame_ids[ z ] = ref_ids[ z ];
+			if (ref_ids[ z ] > max_id)
+				max_id = ref_ids[ z ];
 		}
 		m_pImpl->m_pSGPModel->m_frame_id_counter = max_id + 1; // Frames added later continue after the restored ones
 	} else
-		m_IN.pkiprintf( PK_COL_PINK, "\n    Warning: Not all frames carry a \"frame_index\" tag, the restored frames are re-numbered from 0.\n" );
+		m_IN.pkiprintf( PK_COL_PINK, "\n    Warning: Not all frames carry a \"ref_index\" tag, the restored frames are re-numbered from 0.\n" );
 
 	// Restart Kuu
 	for (int i = 0; i < m_pImpl->m_pSGPModel->m_n_kernels; i++) {
@@ -2508,12 +2618,35 @@ int CPKModel_XFlare::ReadRestartFile( const char *fname ) {
 
 	/*************************************************************************/
 
+	// New frames are appended to the restart file. The archive and clusters files of the
+	// earlier run are continued as well; a missing one is started with the restored frames
+	m_bRestartStarted = true;
+
+	m_bArchiveStarted = FileExists( m_sArchiveFileName.c_str() );
+
+	if (!m_bArchiveStarted)
+		for (z=0;z<(int)snaparr.size();z++)
+			if ((ret = WriteStructureToArchive( snaparr[ z ] )) != PK_SUCCESS) {
+				PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+				return ret;
+			}
+
+	#ifdef PK_STORE_CLUSTERS
+
+		m_bClustersStarted = FileExists( m_sClustersFileName.c_str() );
+
+		if (!m_bClustersStarted && (((CXF_Structure*)snaparr[ 0 ]->m_pStructure)->m_iaaaClusters.size() > 0))
+			for (z=0;z<(int)snaparr.size();z++)
+				if ((ret = ExportClusters( snaparr[ z ], m_sClustersFileName.c_str() )) != PK_SUCCESS) {
+					PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+					return ret;
+				}
+
+	#endif
+
 	m_IN.pkiprintf( "Total restart time: %.3f seconds.\n", PKGetTime()-t0 );
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
-
-	if (CUR_requested)
-		m_bCUR = true;
 
 	PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
 

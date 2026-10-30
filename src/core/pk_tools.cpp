@@ -277,6 +277,25 @@ FILE* OpenFileWrite( const char *buf, bool text, std::string *out ) {
 
 
 
+// Renames src to dest, replacing an existing dest (atomically on POSIX)
+int RenameFileReplace( const char *src, const char *dest ) {
+
+	#ifdef _MSC_VER
+		// rename() on Windows fails if dest exists
+		remove( dest );
+	#endif
+
+	if (rename( src, dest ) != 0) {
+		pkprintf_err( "\nRenameFileReplace(): Error: Could not rename \"%s\" to \"%s\".\n\n", src, dest );
+		return PK_ERR_ACCESS_DENIED;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
 
 
 

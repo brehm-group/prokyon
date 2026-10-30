@@ -72,9 +72,7 @@ public:
 		int z;
 		double tf;
 
-		mae = 0;
-		rmse = 0;
-		max = 0;
+		mae = 0.0, rmse = 0.0, max = 0.0;
 
 		for (z=0;z<(int)m_vaPositions.size()*3;z++) {
 			tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaReferenceForces[ z/3 ][ z%3 ];
@@ -246,7 +244,7 @@ bool ReadTrajectory(
 			psnap->m_fReferenceEnergy *= ENER_HARTREE2KJMOL;
 		} else {
 			psnap->m_bHaveEnergy = false;
-			psnap->m_fReferenceEnergy = 0;
+			psnap->m_fReferenceEnergy = 0.0;
 		}
 
 		ret = inst.ReadXYZ( ffrc, coord, &labels2, NULL, &additional_columns );
@@ -469,7 +467,7 @@ int main( int argc, char *argv[] ) {
 
 	std::string mode, postrj, frctrj;
 	double cell_ortho;
-	int nsteps, nstride;
+	int nstart, nsteps, nstride;
 
 	if (!pdb_pktool->GetFlag( mode, "Mode", "PKTool", &li ))
 		PKABORT;
@@ -487,6 +485,16 @@ int main( int argc, char *argv[] ) {
 		PKABORT;
 
 	// The optional entries are only checked when present (a present entry of wrong type is an error)
+
+	if (pdb_pktool->KeyExists( "nstart" )) {
+		if (!pdb_pktool->GetInteger( nstart, "nstart", "PKTool", &li ))
+			PKABORT;
+		if (nstart < 0) {
+			m_IN.pkiprintf_err( "\nError: \"nstart\" must not be negative, but %d was given in input line %d.\n\n", nstart, li );
+			PKABORT;
+		}
+	} else
+		nstart = 0;
 
 	if (pdb_pktool->KeyExists( "nsteps" )) {
 		if (!pdb_pktool->GetInteger( nsteps, "nsteps", "PKTool", &li ))
@@ -545,7 +553,7 @@ int main( int argc, char *argv[] ) {
 		m_IN,
 		postrj.c_str(),
 		frctrj.c_str(),
-		0,        // Start
+		nstart,   // Start
 		nsteps,   // Steps
 		nstride   // Stride
 	)) {
@@ -664,10 +672,7 @@ int main( int argc, char *argv[] ) {
 
 		for (stepidx=0;stepidx<(int)g_oaSnapshots.size();stepidx++) {
 
-			t_load = 0.0;
-			t_train = 0.0;
-			t_pred = 0.0;
-
+			t_load = 0.0, t_train = 0.0, t_pred = 0.0;
 
 			t_load = PKGetTime();
 
@@ -701,15 +706,17 @@ int main( int argc, char *argv[] ) {
 
 
 			std::vector<double> amaxloc;
-			double mae=0.0, rmse=0.0, maxe=0.0, delta_e=0.0;
-			int ipredict=0;
+			double mae = 0.0, rmse = 0.0, maxe = 0.0, delta_e = 0.0;
+			int ipredict = 0;
+			const bool nopredict = (stepidx == 0) && (m_IN.GetRestart() == 0);
 
 			#ifdef PK_XFLARE_COMPUTE_SOR
-				double sor_rms=0.0, sor_max=0.0;
+				double sor_rms = 0.0, sor_max = 0.0;
 			#endif
 
 
-			if (stepidx == 0)
+			// Only a fresh run has no model to predict the first step with
+			if (nopredict)
 				goto _nopredict;
 
 
@@ -851,7 +858,7 @@ _nopredict:
 
 				m_IN.pkiprintf( "  %5d  %-4s", stepidx+1, "REF" );
 
-				if (stepidx != 0)
+				if (!nopredict)
 					m_IN.pkiprintf( " %7.3f %7.3f", t_load, t_pred );
 				else
 					m_IN.pkiprintf( " %7.3f %7s", t_load, "" );
@@ -859,20 +866,20 @@ _nopredict:
 				m_IN.pkiprintf( " %8.3f", t_train );
 
 				for (z=0;z<model->KernelCount();z++) {
-					if (stepidx != 0)
+					if (!nopredict)
 						m_IN.pkiprintf( "  %6.4f", amaxloc[ z ] );
 					else
 						m_IN.pkiprintf( "  %6s", "" );
 				}
 
-				if (stepidx != 0)
+				if (!nopredict)
 					m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 				else
 					m_IN.pkiprintf( "  %9s  %9s  %9s  %9s", "", "", "", "" );
 
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					// SOR columns
-					if (stepidx != 0)
+					if (!nopredict)
 						m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max );
 					else
 						m_IN.pkiprintf( "  %9s  %9s", "", "" );

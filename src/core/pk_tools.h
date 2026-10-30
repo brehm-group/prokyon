@@ -291,6 +291,8 @@ void FreeFileName( const char *s );
 
 FILE* OpenFileWrite( const char *buf, bool text = false, std::string *out = NULL );
 
+int RenameFileReplace( const char *src, const char *dest );
+
 int StringReplaceAll( std::string & str, const std::string & from, const std::string & to );
 
 void PK_InstallSignalHandler();

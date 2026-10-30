@@ -330,16 +330,17 @@ private:
 	int AddEnvironments( /*Structure*/ void *str, const std::vector<std::vector<int> > *env_ids );
 
 
-	int UpdateRestartFile( CPKSnapshot_XFlare *pfs, /*Structure*/ void *str );
+	int UpdateRestartFile( CPKSnapshot_XFlare *pfs );
 
 
 	int WriteStructureToArchive( const CPKSnapshot_XFlare *snap );
 
 
-	int WriteStructureToRestart( const CPKSnapshot_XFlare *snap, const bool new_restart = false );
+	// ref_id: stable training frame ID, written as "ref_index". new_file: start s without a backup
+	int WriteStructureToRestart( const CPKSnapshot_XFlare *snap, int ref_id, const char *s, const bool new_file = false );
 
 
-	int ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_restart = false );
+	int ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_file = false );
 
 
 	int WriteNewRestart();
@@ -351,7 +352,11 @@ private:
 	void PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const;
 
 
-	int ReadRestartFile( const char *fname );
+	int ReadRestartFile();
+
+
+	// Returns PK_ERR_END_OF_FILE after the last frame. ref_id is -1 without a "ref_index" tag
+	int ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & ref_id );
 
 
 	int SetHyperparameters( const std::vector<double> & hyps );
@@ -413,8 +418,12 @@ private:
 
 	// Training structures and output files
 	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;
+	std::string m_sRestartFileName;
+	std::string m_sArchiveFileName;
+	std::string m_sClustersFileName;
 	bool m_bArchiveStarted;
 	bool m_bRestartStarted;
+	bool m_bClustersStarted;
 
 	CPKXFlareTrigger *m_pTrigger;
 	std::vector<CPKXFlareSelector*> m_oaSelectors; // One per kernel

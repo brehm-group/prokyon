@@ -4,6 +4,11 @@
 # Default: the global OpenMP setting. A value set by the host through prokyon_set_max_threads() takes precedence
 max_threads = 32
 
+# Restart from the restart file of an earlier run and append to it: {true, false} (default: false)
+# The restart file is "<base name>-prokyon.restart", or "prokyon.restart" without a base name
+# A value set by the host through prokyon_set_restart() takes precedence
+restart = false
+
 
 # Settings of the stand-alone program pktool
 <PKTool>
@@ -15,6 +20,8 @@ max_threads = 32
 	postrj = "pos.xyz"
 	# Force trajectory (XYZ, Hartree/Bohr, CP2K format), same atom order as postrj
 	frctrj = "frc.xyz"
+	# Optional: number of frames to skip at the start of the trajectory (default: 0)
+	nstart = 0
 	# Optional: number of frames to read from the trajectory (default: all)
 	nsteps = 100
 	# Optional: use every n-th frame (default: 1)
