@@ -116,8 +116,10 @@ class CPKInstance;
 #define PK_TIMER_XFLARE_add_random_envs              75
 #define PK_TIMER_XFLARE_add_mix_envs                 76
 #define PK_TIMER_XFLARE_update_matrices_QR           77
-#define PK_TIMER_XFLARE_STRUCT_constructor           78
-#define PK_TIMER_XFLARE_CUR_K                        79
+#define PK_TIMER_XFLARE_update_matrices_Cholesky     78
+#define PK_TIMER_XFLARE_STRUCT_constructor           79
+#define PK_TIMER_XFLARE_run_CUR                      80
+#define PK_TIMER_XFLARE_CUR_K                        81
 
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_envs         85
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc        86
@@ -139,11 +141,14 @@ class CPKInstance;
 #define PK_TIMER_LINALG_DotP                        102
 #define PK_TIMER_LINALG_AssignBlock                 103
 #define PK_TIMER_LINALG_AddBlock                    104
-#define PK_TIMER_LINALG_QR                          105
-#define PK_TIMER_LINALG_Cholesky                    106
-#define PK_TIMER_LINALG_SelfAdjointEigenSolver      107
-#define PK_TIMER_LINALG_DiagInverse                 108
-#define PK_TIMER_LINALG_SeqDiscard                  109
+#define PK_TIMER_LINALG_QR_Stuff                    105
+#define PK_TIMER_LINALG_QR_Actual                   106
+#define PK_TIMER_LINALG_Cholesky_Stuff              107
+#define PK_TIMER_LINALG_Cholesky_Solve              108
+#define PK_TIMER_LINALG_Cholesky_Actual             109
+#define PK_TIMER_LINALG_SelfAdjointEigenSolver      110
+#define PK_TIMER_LINALG_DiagInverse                 111
+#define PK_TIMER_LINALG_SeqDiscard                  112
 
 // End for the individual timers
 

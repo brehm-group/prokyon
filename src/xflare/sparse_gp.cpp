@@ -1670,7 +1670,7 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
  */
 void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 
-	PK_TIMER_START_2( XFLARE_update_matrices_QR );
+	PK_TIMER_START_2( XFLARE_update_matrices_Cholesky );
 
 	// Get the inverse of Kuu from Cholesky decomposition.
 	const CPKLAMatrixD Kuu_eye = CPKLAMatrixD::Identity( m_IN, m_Kuu.GetRows(), m_Kuu.GetCols() );
@@ -1694,7 +1694,7 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 
 	if (!LA_Cholesky_Stuff( M, b, Q_b, Kuu_eye, m_R_inv, silent )) {
 		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky(): Warning: Cholesky of Sigma^-1 failed, falling back to the Householder QR path.\n" );
-		PK_TIMER_STOP_2( XFLARE_update_matrices_QR );
+		PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky );
 		update_matrices_QR( silent );
 		return;
 	}
@@ -1734,7 +1734,7 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	const double cond_M = (dmin > 0.0) ? (dmax/dmin)*(dmax/dmin) : -1.0;
 
 	if (!silent)
-		m_IN.pkiprintf( "Cholesky: cond2( Sigma^-1 ) >= %.3E, relative error ~%.1E\n", cond_M, cond_M * DBL_EPSILON );
+		m_IN.pkiprintf( PK_COL_GREY, "Cholesky: cond2( Sigma^-1 ) >= %.3E, relative error ~%.1E\n", cond_M, cond_M * DBL_EPSILON );
 
 	if (cond_M < 0.0) {
 
@@ -1752,7 +1752,7 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	Sigma.Print( 20, 20, "debug_cholesky.txt", "Sigma", 1.0 );
 	*/
 
-	PK_TIMER_STOP_2( XFLARE_update_matrices_QR );
+	PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky );
 }
 
 
@@ -3395,6 +3395,8 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
  */
 void CXF_SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
 
+	PK_TIMER_START_2( XFLARE_run_CUR );
+
 	if (!prune_kernel.empty() && ((int)prune_kernel.size() != m_n_kernels)) {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::run_CUR(): Error: The prune mask holds %d entries, but the model has %d kernel(s).\n\n",
 			(int)prune_kernel.size(), m_n_kernels );
@@ -3413,6 +3415,8 @@ void CXF_SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::run_CUR(): Error: Unknown CUR method %d.\n\n", m_CUR_method );
 		PKABORT;
 	}
+
+	PK_TIMER_STOP_2( XFLARE_run_CUR );
 }
 
 

@@ -1816,7 +1816,7 @@ void CPKLinAlg_Eigen::Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_
 
 void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b,
 		const CPKLAMatrixD_Eigen & Kuu_eye, CPKLAMatrixD_Eigen & R_inv, bool silent ) {
-	PK_TIMER_START_4( LINALG_QR );
+	PK_TIMER_START_4( LINALG_QR_Stuff );
 	#if 0
 		// Print parts of matrix A
 		// 1537 x 384
@@ -1859,7 +1859,13 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD
 		fclose( a );
 	#endif 
 	//m_IN.pkiprintf( "@ A QR %d x %d\n", A.GetRows(), A.GetCols() );
+
+	PK_TIMER_START_4( LINALG_QR_Actual );
+
+	// Here, the actual QR decomposition is computed.
 	const Eigen::HouseholderQR<Eigen::MatrixXd> qr( *(Eigen::MatrixXd*)A.m_pMatrix );
+
+	PK_TIMER_STOP_4( LINALG_QR_Actual );
 
 	if (!silent) {
 		// Determine absolute value of determinant to check for singularity...
@@ -1873,7 +1879,8 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD
 		const double logdet_mean = (tv.rows() > 0) ? (logdet / tv.rows()) : 0.0;
 		//m_IN.pkiprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
-			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::QR_Stuff(): Warning: Diagonal of the QR input matrix is very small (mean log10( |R_ii| ) = %f, log10( |det R| ) = %f), maybe the matrix is singular.\n", logdet_mean, logdet );
+			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::QR_Stuff(): Warning: Diagonal of the QR input matrix is very small (mean log10( |R_ii| ) = %f, log10( |det R| ) = %f), maybe the matrix is singular.\n",
+				logdet_mean, logdet );
 	}
 
 	*(Eigen::VectorXd*)Q_b.m_pVector = qr.householderQ().transpose() * *(Eigen::VectorXd*)b.m_pVector;
@@ -1881,7 +1888,7 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD
 	*(Eigen::MatrixXd*)R_inv.m_pMatrix = qr.matrixQR().block( 0, 0, Kuu_eye.GetCols(), Kuu_eye.GetCols() ).triangularView<Eigen::Upper>().solve( *(Eigen::MatrixXd*)Kuu_eye.m_pMatrix );
 	PK_MEMLOG_ALLOCATE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
 	//R_inv.Print( 12, 12 );
-	PK_TIMER_STOP_4( LINALG_QR );
+	PK_TIMER_STOP_4( LINALG_QR_Stuff );
 }
 
 
@@ -1919,12 +1926,14 @@ void CPKLinAlg_Eigen::Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_
 bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b,
 		const CPKLAMatrixD_Eigen & Kuu_eye, CPKLAMatrixD_Eigen & R_inv, bool silent ) {
 
-	PK_TIMER_START_4( LINALG_QR );
+	PK_TIMER_START_4( LINALG_Cholesky_Stuff );
 
+	PK_TIMER_START_4( LINALG_Cholesky_Actual );
 	const Eigen::LLT<Eigen::MatrixXd, Eigen::Lower> llt( *(Eigen::MatrixXd*)M.m_pMatrix );
+	PK_TIMER_STOP_4( LINALG_Cholesky_Actual );
 
 	if (llt.info() != Eigen::Success) {
-		PK_TIMER_STOP_4( LINALG_QR );
+		PK_TIMER_STOP_4( LINALG_Cholesky_Stuff );
 		return false;
 	}
 
@@ -1950,7 +1959,7 @@ bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAV
 	*(Eigen::MatrixXd*)R_inv.m_pMatrix = L.transpose().triangularView<Eigen::Upper>().solve( *(Eigen::MatrixXd*)Kuu_eye.m_pMatrix );
 	PK_MEMLOG_ALLOCATE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
 
-	PK_TIMER_STOP_4( LINALG_QR );
+	PK_TIMER_STOP_4( LINALG_Cholesky_Stuff );
 
 	return true;
 }
@@ -1960,8 +1969,10 @@ bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAV
 
 void CPKLinAlg_Eigen::Cholesky_Solve( const CPKLAMatrixD_Eigen & A, CPKLAMatrixD_Eigen & L, const CPKLAMatrixD_Eigen & in,
 		CPKLAMatrixD_Eigen & out ) {
-	PK_TIMER_START_4( LINALG_Cholesky );
+	PK_TIMER_START_4( LINALG_Cholesky_Solve );
+	PK_TIMER_START_4( LINALG_Cholesky_Actual );
 	Eigen::LLT<Eigen::MatrixXd> chol( *(Eigen::MatrixXd*)A.m_pMatrix );
+	PK_TIMER_STOP_4( LINALG_Cholesky_Actual );
 	auto tL = chol.matrixL();
 	PK_MEMLOG_FREE_VAR( L.m_iMemLogID, ((Eigen::MatrixXd*)L.m_pMatrix)->rows() * ((Eigen::MatrixXd*)L.m_pMatrix)->cols()*sizeof(double) );
 	*(Eigen::MatrixXd*)L.m_pMatrix = tL;
@@ -1969,7 +1980,7 @@ void CPKLinAlg_Eigen::Cholesky_Solve( const CPKLAMatrixD_Eigen & A, CPKLAMatrixD
 	PK_MEMLOG_FREE_VAR( out.m_iMemLogID, ((Eigen::MatrixXd*)out.m_pMatrix)->rows() * ((Eigen::MatrixXd*)out.m_pMatrix)->cols()*sizeof(double) );
 	*(Eigen::MatrixXd*)out.m_pMatrix = tL.solve( *(Eigen::MatrixXd*)in.m_pMatrix );
 	PK_MEMLOG_ALLOCATE_VAR( out.m_iMemLogID, ((Eigen::MatrixXd*)out.m_pMatrix)->rows() * ((Eigen::MatrixXd*)out.m_pMatrix)->cols()*sizeof(double) );
-	PK_TIMER_STOP_4( LINALG_Cholesky );
+	PK_TIMER_STOP_4( LINALG_Cholesky_Solve );
 }
 
 
@@ -2031,7 +2042,9 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::DiagRegInverse( const CPKLAMatrixD_Eigen & M
 	// so retry with a larger shift instead of failing when that pushes A below the
 	// Cholesky's positivity test.
 	const int max_attempts = 5;
+	PK_TIMER_START_4( LINALG_Cholesky_Actual );
 	Eigen::LLT<Eigen::MatrixXd> llt; // Eigen's Cholesky object for A = LLᵀ with L lower-triangular
+	PK_TIMER_STOP_4( LINALG_Cholesky_Actual );
 	for (int attempt = 0; ; attempt++) {
 
 		Eigen::MatrixXd A = mat;
@@ -2146,7 +2159,9 @@ std::vector<int> CPKLinAlg_Eigen::DiagRegInvSeqDiscard( const CPKLAMatrixD_Eigen
 		for (int attempt = 0; ; attempt++) {
 			Eigen::MatrixXd A_shifted = A;
 			A_shifted.diagonal().array() += shift;
+			PK_TIMER_START_4( LINALG_Cholesky_Actual );
 			llt.compute( A_shifted );
+			PK_TIMER_STOP_4( LINALG_Cholesky_Actual );
 			if (llt.info() == Eigen::Success)
 				break;
 			if (attempt == max_attempts) {

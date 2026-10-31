@@ -2501,6 +2501,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_IN.pkiprintf( ") / %4d\n", GetSystem()->GetAtomCount() );
 	}
 
+	m_IN.pkiprintf( "\nAdded all environments.\n\n" );
+
 	// Restore m_iaEnvsAdded from the last frame
 	m_pImpl->m_pSGPModel->m_iaEnvsAdded.assign( snaparr.back()->m_iaEnvsAdded.begin(), snaparr.back()->m_iaEnvsAdded.end() );
 
@@ -2524,6 +2526,11 @@ int CPKModel_XFlare::ReadRestartFile() {
 	} else
 		m_IN.pkiprintf( PK_COL_PINK, "\n    Warning: Not all frames carry a \"ref_index\" tag, the restored frames are re-numbered from 0.\n" );
 
+
+	m_IN.pkiprintf( "Forming Kuu kernels...\n" );
+
+	double t_kuu = PKGetTime();
+	
 	// Restart Kuu
 	for (int i = 0; i < m_pImpl->m_pSGPModel->m_n_kernels; i++) {
 		m_pImpl->m_pSGPModel->m_Kuu_kernels[ i ] =
@@ -2535,8 +2542,20 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_pImpl->m_pSGPModel->m_n_sparse += m_pImpl->m_pSGPModel->m_sparse_descriptors[ i ].m_n_clusters;
 	}
 
+	m_IN.pkiprintf( "Done (%.5f seconds).\n", PKGetTime() - t_kuu );
+
+	m_IN.pkiprintf( "Stacking Kuu...\n" );
+
+	t_kuu = PKGetTime();
+
 	m_pImpl->m_pSGPModel->stack_Kuu();
 
+	m_IN.pkiprintf( "Done (%.5f seconds).\n\n", PKGetTime() - t_kuu );
+
+
+	m_IN.pkiprintf( "Forming Kuf kernels...\n" );
+
+	double t_kuf = PKGetTime();
 
 	// Restart Kuf
 	for (int i_str=0; i_str < (int)m_pImpl->m_pSGPModel->m_training_structures.size(); i_str++) {
@@ -2576,11 +2595,20 @@ int CPKModel_XFlare::ReadRestartFile() {
 		}
 		//m_pSGPModel->stack_Kuf();
 	}
+
+	m_IN.pkiprintf( "Done (%.5f seconds).\n", PKGetTime() - t_kuf );
+
+	m_IN.pkiprintf( "Stacking Kuf...\n" );
+
+	t_kuf = PKGetTime();
+
 	m_pImpl->m_pSGPModel->stack_Kuf();
 	//m_IN.pkiprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
 	//m_IN.pkiprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
-	m_IN.pkiprintf( "\n" );
+	m_IN.pkiprintf( "Done (%.5f seconds).\n\n", PKGetTime() - t_kuf );
+
+
 	m_IN.pkiprintf( "    Total number of restarted environments:\n" );
 
 	for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++) {
