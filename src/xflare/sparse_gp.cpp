@@ -3032,13 +3032,13 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 
 		if (!cap_exceeded) {
 			// This message is not really informative... Turn it off for now.
-			//m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
+			//m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel+1 );
 			continue;
 		}
 
 		// TODO: Fall back to use dense Kuu when the kernel couples species (e.g. NDP ICM)
 		if (m_kernels[ ikernel ]->couples_types())
-			m_IN.pkiprintf( PK_COL_YELLOW, "CUR: kernel %d has non-zero cross-species Kuu blocks; they are not considered for the CUR scores.\n", ikernel );
+			m_IN.pkiprintf( PK_COL_YELLOW, "CUR: kernel %d has non-zero cross-species Kuu blocks; they are not considered for the CUR scores.\n", ikernel+1 );
 
 		// Env IDs to discard (for sequential scoring)
 		std::vector<int> id_discard;
@@ -3176,8 +3176,10 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 				break;
 			}
 		}
+
 		if (!cap_exceeded) {
-			m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
+			// This message is not really informative... Turn it off for now.
+			//m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel+1 );
 			continue;
 		}
 
@@ -3297,8 +3299,10 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 				break;
 			}
 		}
+
 		if (!cap_exceeded) {
-			m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel );
+			// This message is not really informative... Turn it off for now.
+			//m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel+1 );
 			continue;
 		}
 
@@ -3449,7 +3453,7 @@ std::vector<bool> CXF_SparseGP::CUR_full_buffer() const {
 	//} else {
 	//	m_IN.pkiprintf( "CUR: buffer is full for kernel(s)" );
 	//	for (int i = 0; i < (int)full_ids.size(); i++)
-	//		m_IN.pkiprintf( "  %d", full_ids[ i ] );
+	//		m_IN.pkiprintf( "  %d", full_ids[ i ]+1 );
 	//	m_IN.pkiprintf( ", running sparsification...\n" );
 	//}
 
@@ -3644,12 +3648,12 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 	for (int i = 0; i < (int)id_discard.size(); i++) {
 		if ((id_discard[ i ] < 0) || (id_discard[ i ] >= n_cols)) {
 			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_sparse_envs(): Error: Discard ID %d of kernel %d is out of range (0 .. %d).\n\n",
-				id_discard[ i ], ikernel, n_cols - 1 );
+				id_discard[ i ], ikernel+1, n_cols - 1 );
 			PKABORT;
 		}
 		if ((i > 0) && (id_discard[ i ] <= id_discard[ i - 1 ])) {
 			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_sparse_envs(): Error: Discard IDs of kernel %d are not strictly ascending (%d after %d).\n\n",
-				ikernel, id_discard[ i ], id_discard[ i - 1 ] );
+				ikernel+1, id_discard[ i ], id_discard[ i - 1 ] );
 			PKABORT;
 		}
 	}
@@ -3716,14 +3720,19 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 	for (int i = 0; i < (int)m_sparse_descriptors[ ikernel ].m_n_clusters_by_type.size(); i++)
 		m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
-	//m_IN.pkiprintf( "CUR: new cluster counts for kernel %d: ", ikernel );
+	//m_IN.pkiprintf( "CUR: new cluster counts for kernel %d: ", ikernel+1 );
 	m_IN.pkiprintf( "CUR: Discarded environments for kernel %d: ", ikernel+1 );
+
+	const bool named = ((int)m_type_names.size() == m_sparse_descriptors[ ikernel ].m_n_types);
 	bool tb = false;
 	for (int i = 0; i < (int)m_sparse_descriptors[ ikernel ].m_n_clusters_by_type.size(); i++) {
 		if (n_removed_by_type[ i ] != 0) {
 			if (tb)
 				m_IN.pkiprintf( ", " );
-			m_IN.pkiprintf( "%s %d", m_IN.GetSystem()->m_saTypes[ i ].c_str(), n_removed_by_type[ i ] );
+			if (named)
+				m_IN.pkiprintf( "%s %d", m_type_names[ i ].c_str(), n_removed_by_type[ i ] );
+			else
+				m_IN.pkiprintf( "type %d: %d", i+1, n_removed_by_type[ i ] );
 			//m_IN.pkiprintf( "  %d", sparse_descriptors[ ikernel ].n_clusters_by_type[ i ] );
 			tb = true;
 		}
@@ -3791,7 +3800,7 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 		const int n_expected = m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ itp ] + n_removed_by_type[ itp ];
 		if ((int)type_map[ itp ].size() != n_expected) {
 			m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_sparse_envs(): Error: Kernel %d holds %d env(s) of type %d in sparse_indices, but %d in sparse_descriptors, they are out of sync!\n\n",
-				ikernel, (int)type_map[ itp ].size(), itp, n_expected );
+				ikernel+1, (int)type_map[ itp ].size(), itp+1, n_expected );
 			PKABORT;
 		}
 	}
@@ -3979,7 +3988,7 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 		for (z2 = 0; z2 < m_n_kernels; z2++) {
 			if (!m_sparse_indices[ z2 ][ id_discard[ z ] ].empty()) {
 				m_IN.pkiprintf_err( "\nCXF_SparseGP::remove_reference_strucs(): Error: Frame %d still contributes %d sparse env(s) to kernel %d.\n\n",
-					id_discard[ z ], (int)m_sparse_indices[ z2 ][ id_discard[ z ] ].size(), z2 );
+					id_discard[ z ], (int)m_sparse_indices[ z2 ][ id_discard[ z ] ].size(), z2+1 );
 				PKABORT;
 			}
 		}

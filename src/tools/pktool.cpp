@@ -653,14 +653,18 @@ int main( int argc, char *argv[] ) {
 	/**************************************************************************************************************************/
 
 		double t_load, t_train, t_pred;
-		int n_ml = 0, ml_succ = 0;
+		int n_ml = 0, ml_succ = 0, n_proc_frames = 0;
 
 		double run_t0 = PKGetTime();
 
 
 
 		FILE *stats = OpenFileWrite( "pktool-statistics.csv" );
-		fprintf( stats, "# Step;  Type;  t_load;  t_pred;  t_train;  MAE;  RMSE;  Max;  Delta_E;  Mem\n" );
+		fprintf( stats, "# Step;  Type;  t_load;  t_pred;  t_train;  MAE;  RMSE;  Max;  Delta_E" );
+		#ifdef PK_MEMLOG
+			fprintf( stats, ";  Mem" );
+		#endif
+		fprintf( stats, "\n" );
 		m_IN.pkiprintf( "\n" );
 
 
@@ -827,10 +831,10 @@ _nopredict:
 				m_IN.pkiprintf( "\n" );
 
 
-				fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  ",
+				fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f",
 					stepidx+1, "ML", t_load, t_pred, 0.0, mae, rmse, maxe, delta_e );
 				#ifdef PK_MEMLOG
-					fprintf( stats, "%12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
+					fprintf( stats, ";  %12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
 				#endif
 				fprintf( stats, "\n" );
 				fflush( stats );
@@ -934,13 +938,13 @@ _nopredict:
 
 
 				if (!nopredict)
-					fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  ",
+					fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f",
 						stepidx+1, "REF", t_load, t_pred, t_train, mae, rmse, maxe, delta_e );
 				else
-					fprintf( stats, "%6d;  %6s;  %12.6f;  %12s;  %12.6f;  %12s;  %12s;  %12s;  %12s;  ",
+					fprintf( stats, "%6d;  %6s;  %12.6f;  %12s;  %12.6f;  %12s;  %12s;  %12s;  %12s",
 						stepidx+1, "REF", t_load, "", t_train, "", "", "", "" );
 				#ifdef PK_MEMLOG
-					fprintf( stats, "%12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
+					fprintf( stats, ";  %12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
 				#endif
 				fprintf( stats, "\n" );
 				fflush( stats );
@@ -950,6 +954,7 @@ _nopredict:
 			} // End IF Reference step
 			//////////////////////////////////////////////////////////
 
+			n_proc_frames++;
 
 			// You can softly stop the PKTool via "touch EXIT" (as with CP2k).
 			// This will still write memory and timing analysis.
@@ -971,10 +976,10 @@ _nopredict:
 
 
 		m_IN.pkiprintf( "Average time per processed frame: %f seconds\n\n",
-			(PKGetTime() - run_t0) / g_oaSnapshots.size() );
+			(PKGetTime() - run_t0) / n_proc_frames );
 
-		m_IN.pkiprintf( "%d out of " PK_PF_ST " frames were predicted via ML (%.3f%%).\n\n",
-			n_ml, g_oaSnapshots.size(), (double)n_ml/g_oaSnapshots.size() * 100.0 );
+		m_IN.pkiprintf( "%d out of %d frames were predicted via ML (%.3f%%).\n\n",
+			n_ml, n_proc_frames, (double)n_ml / n_proc_frames * 100.0 );
 
 		fclose( stats );
 

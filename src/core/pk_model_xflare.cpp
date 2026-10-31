@@ -224,6 +224,7 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel->m_avg_env_per_type = m_iAvgEnvPerType;
 	m_pImpl->m_pSGPModel->m_min_env_per_type = m_iMinEnvPerType;
 	m_pImpl->m_pSGPModel->m_counts_per_type = GetSystem()->m_iaTypeCount;
+	m_pImpl->m_pSGPModel->m_type_names = GetSystem()->m_saTypes;
 
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
 	m_bRestartStarted = false; // prokyon.restart is started on the first write
@@ -2586,7 +2587,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 		std::vector<int> iaenvs_kernel;// = iaenvs[ ikernel ];
 
 		GetNumEnvironmentsBySpecies( iaenvs_kernel, ikernel );
-		m_IN.pkiprintf( "      Kernel %d:  ", ikernel );
+		m_IN.pkiprintf( "      Kernel %d:  ", ikernel+1 );
 		for (z2=0;z2<GetSystem()->m_iNSpecies;z2++) {
 			if (z2 != 0)
 				m_IN.pkiprintf ( " , " );

@@ -218,6 +218,7 @@ public:
 	double m_eps_floor; // floor for the CUR score regularizer
 	double m_tie_rel_tol; // CUR scores within this relative tolerance are ties, resolved oldest-first
 	std::vector<int> m_counts_per_type; // number of atoms per type in the system, to weight the per-type cap
+	std::vector<std::string> m_type_names; // species names, to label the per-type CUR output
 	double m_Kuu_jitter; // relative to sigma^2 of each kernel
 	bool m_new_restart;
 
