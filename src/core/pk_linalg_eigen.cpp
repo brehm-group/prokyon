@@ -1949,7 +1949,8 @@ bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAV
 		const double logdet_mean = (L.rows() > 0) ? (logdet / L.rows()) : 0.0;
 		//m_IN.pkiprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
-			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::Cholesky_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n", logdet_mean );
+			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::Cholesky_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n",
+				logdet_mean );
 	}
 
 	// The leading entries of Q^T b are R^-T * (A^T b), and "b" already is A^T b here.

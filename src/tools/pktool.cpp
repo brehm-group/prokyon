@@ -365,10 +365,12 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 	#ifdef PK_MEMLOG
 		inst.pkiprintf( "        Memory" );
 	#endif
+	inst.pkiprintf( "  Structs" );
 	if (model->KernelCount() > 1)
-		inst.pkiprintf( "    Environments per kernel\n" );
+		inst.pkiprintf( "    Environments per kernel" );
 	else
-		inst.pkiprintf( "    Environments\n" );
+		inst.pkiprintf( "    Environments" );
+	inst.pkiprintf( "\n" );
 }
 
 
@@ -383,6 +385,9 @@ void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		inst.pkiprintf( "----------------------" ); // SOR columns
 	#endif
+
+	// Structs
+	inst.pkiprintf( "----------" );
 
 	for (z=1;z<model->KernelCount();z++)
 		inst.pkiprintf( "--------" );
@@ -664,6 +669,10 @@ int main( int argc, char *argv[] ) {
 		#ifdef PK_MEMLOG
 			fprintf( stats, ";  Mem" );
 		#endif
+		fprintf( stats, ";  Structs" );
+		for (z=0;z<model->KernelCount();z++)
+			for (z2=0;z2<m_IN.GetSystem()->m_iNSpecies;z2++)
+				fprintf( stats, ";  Kernel %d Envs %s", z+1, m_IN.GetSystem()->m_saTypes[ z2 ].c_str() );
 		fprintf( stats, "\n" );
 		m_IN.pkiprintf( "\n" );
 
@@ -836,6 +845,13 @@ _nopredict:
 				#ifdef PK_MEMLOG
 					fprintf( stats, ";  %12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
 				#endif
+				fprintf( stats, ";  %7d", model->GetNumRefStructs() );
+				for (z=0;z<model->KernelCount();z++) {
+					std::vector<int> iaenvs;
+					model->GetNumEnvironmentsBySpecies( iaenvs, z );
+					for (z2=0;z2<m_IN.GetSystem()->m_iNSpecies;z2++)
+						fprintf( stats, ";  %6d", iaenvs[ z2 ] );
+				}
 				fprintf( stats, "\n" );
 				fflush( stats );
 
@@ -916,6 +932,8 @@ _nopredict:
 					m_IN.pkiprintf( "  %12s", FormatBytes( (double)m_IN.m_MemLog.GetTotalCurrent() ).c_str() );
 				#endif
 
+				m_IN.pkiprintf( "  %7d", model->GetNumRefStructs() );
+
 				m_IN.pkiprintf( "    " );
 
 				for (z=0;z<model->KernelCount();z++) {
@@ -946,6 +964,13 @@ _nopredict:
 				#ifdef PK_MEMLOG
 					fprintf( stats, ";  %12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
 				#endif
+				fprintf( stats, ";  %7d", model->GetNumRefStructs() );
+				for (z=0;z<model->KernelCount();z++) {
+					std::vector<int> iaenvs;
+					model->GetNumEnvironmentsBySpecies( iaenvs, z );
+					for (z2=0;z2<m_IN.GetSystem()->m_iNSpecies;z2++)
+						fprintf( stats, ";  %6d", iaenvs[ z2 ] );
+				}
 				fprintf( stats, "\n" );
 				fflush( stats );
 

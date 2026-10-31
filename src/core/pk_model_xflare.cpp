@@ -2136,6 +2136,14 @@ void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int k
 
 
 
+int CPKModel_XFlare::GetNumRefStructs() const {
+
+	return m_pImpl->m_pSGPModel->m_n_strucs;
+}
+
+
+
+
 // Value of "key=..." in an extended XYZ comment line, without the quotes of a quoted value
 static bool GetCommentValue( const std::string & comment, const char *key, std::string & value ) {
 
@@ -2553,7 +2561,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_IN.pkiprintf( "Done (%.5f seconds).\n\n", PKGetTime() - t_kuu );
 
 
-	m_IN.pkiprintf( "Forming Kuf kernels...\n" );
+	m_IN.pkiprintf( "Forming Kuf kernels for " PK_PF_ST "structures...",
+		m_pImpl->m_pSGPModel->m_training_structures.size() );
 
 	double t_kuf = PKGetTime();
 
@@ -2594,8 +2603,11 @@ int CPKModel_XFlare::ReadRestartFile() {
 				m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atom_indices[ ta ] * 3, 0, n_prev_labels + n_energy + ta * 3 );
 		}
 		//m_pSGPModel->stack_Kuf();
+
+		m_IN.pkiprintf( "." );
 	}
 
+	m_IN.pkiprintf( "\n" );
 	m_IN.pkiprintf( "Done (%.5f seconds).\n", PKGetTime() - t_kuf );
 
 	m_IN.pkiprintf( "Stacking Kuf...\n" );

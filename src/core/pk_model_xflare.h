@@ -251,6 +251,9 @@ public:
 	void GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel ) const;
 
 
+	int GetNumRefStructs() const;
+
+
 	int StartArchiveAndRestart();
 
 
