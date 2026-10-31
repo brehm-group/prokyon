@@ -128,7 +128,9 @@ target_link_libraries(prokyon_core PUBLIC
 	OpenMP::OpenMP_CXX
 	${PROKYON_BLAS_TARGET}
 	Threads::Threads)
-target_compile_definitions(prokyon_core PUBLIC EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
+# target_compile_definitions(prokyon_core PUBLIC EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
+# These two are now defined inside of Prokyon when PK_USE_OPENBLAS is defined.
+target_compile_definitions(prokyon_core PUBLIC PK_USE_OPENBLAS)
 
 if(USE_MARCH_NATIVE AND PROKYON_HAS_MARCH_NATIVE)
 	target_compile_options(prokyon_core PUBLIC -march=native)
