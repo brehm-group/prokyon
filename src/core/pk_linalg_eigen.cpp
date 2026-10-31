@@ -56,8 +56,22 @@ const char *GetSourceVersion_pk_linalg_eigen() {
 #endif
 
 
+
+
+#ifdef PK_USE_OPENBLAS
+
+	// We have OpenBLAS as backend for Eigen --> Let Eigen know
+	#define EIGEN_USE_BLAS
+	#define EIGEN_USE_LAPACKE
+
+#endif
+
+
+
+
 // Important: Only include parts of eigen under the MPL2 license, which is compatible with the MIT license
 #define EIGEN_MPL2_ONLY
+
 #include "../../contrib/Eigen/Dense"
 
 

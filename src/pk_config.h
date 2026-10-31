@@ -76,6 +76,9 @@
 // Include the code tagged as unused
 #define UNUSED_CODE
 
+// Use OpenBLAS as backend for Eigen?
+//#define PK_USE_OPENBLAS
+
 
 
 // Timing related
@@ -146,7 +149,14 @@
 
 
 #if defined(PK_BUILD_PKTOOL) && defined(PK_BUILD_OLD_PKTOOL)
-	#error Cannot build both old and new PKTool at the same time
+	#error Cannot build both old and new PKTool at the same time.
+#endif
+
+
+
+#if defined(EIGEN_USE_BLAS) || defined(EIGEN_USE_LAPACKE)
+	#error Don not define EIGEN_USE_BLAS or EIGEN_USE_LAPACKE from outside.\
+           Instead, switch on PK_USE_OPENBLAS in pk_config.h
 #endif
 
 

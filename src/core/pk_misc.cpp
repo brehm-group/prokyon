@@ -170,6 +170,14 @@ int DestroyProkyonInstance( int instance ) {
 
 
 
+#ifdef PK_USE_OPENBLAS
+	// OpenBLAS functions to access info string
+	extern "C" char* openblas_get_config();
+	extern "C" int openblas_get_parallel();
+#endif
+
+
+
 
 void WriteHeader( CPKInstance & inst ) {
 
@@ -846,6 +854,21 @@ void WriteHeader( CPKInstance & inst ) {
 		} else
 			inst.pkiprintf( "  To show a list of included libraries with their credits, add \"-credits\" to the command line.\n\n" );
 	}
+
+
+	#ifdef PK_USE_OPENBLAS
+		inst.pkiprintf( "\n" );
+		inst.pkiprintf( PK_COL_WHITE, "  Prokyon was compiled with OpenBLAS as Eigen backend.\n" );
+		inst.pkiprintf( "  * Configuration:    %s\n", openblas_get_config() );
+		inst.pkiprintf( "  * Parallelization:  %d", openblas_get_parallel() );
+		switch( openblas_get_parallel() ) {
+			case 0:  inst.pkiprintf( " (no parallelization)" ); break;
+			case 1:  inst.pkiprintf( " (platform-based parallelization)" ); break;
+			case 2:  inst.pkiprintf( " (OpenMP parallelization)" ); break;
+			default: inst.pkiprintf( " (unknown)" );
+		}
+		inst.pkiprintf( "\n\n\n" );
+	#endif
 }
 
 
