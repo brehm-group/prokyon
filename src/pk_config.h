@@ -59,7 +59,7 @@
 #define LOWMEM_MATRIX
 
 // MB 01.11.2026: Remove duplicate storage of Kuf and Kuf_kernels
-#define PK_KUF_NO_DUPLICATE
+//#define PK_KUF_NO_DUPLICATE
 
 // Robert's performance optimizations from Jan 2026
 #define PK_OPT_RS
