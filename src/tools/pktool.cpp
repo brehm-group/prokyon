@@ -59,6 +59,8 @@ const char *GetSourceVersion_pktool() {
 #include "../core/pk_calibrate.h"
 
 #include <vector>
+#include <algorithm>
+#include <numeric>
 
 
 
@@ -67,12 +69,14 @@ class CPK_PKTool_Snapshot {
 public:
 
 
-	void CalcForceDeviation( double & mae, double & rmse, double & max ) const {
+	void CalcForceDeviation( double & mae, double & rmse, double & max ) {
 
 		int z;
 		double tf;
 
-		mae = 0.0, rmse = 0.0, max = 0.0;
+		mae = 0.0;
+		rmse = 0.0;
+		max = 0.0;
 
 		for (z=0;z<(int)m_vaPositions.size()*3;z++) {
 			tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaReferenceForces[ z/3 ][ z%3 ];
@@ -84,12 +88,18 @@ public:
 
 		mae /= (double)(m_vaPositions.size()*3);
 		rmse = sqrt( rmse / (double)(m_vaPositions.size()*3) );
+
+		m_faAtomForceErrors.resize( m_vaPositions.size() );
+
+		for (z=0;z<(int)m_vaPositions.size();z++)
+			m_faAtomForceErrors[ z ] = (m_vaPredictedForces[ z ] - m_vaReferenceForces[ z ]).GetLength();
 	}
 
 
 	std::vector<CPKVector3> m_vaPositions;        // In Angstrom
 	std::vector<CPKVector3> m_vaReferenceForces;  // In KJ mol^-1 Angstrom^-1
 	std::vector<CPKVector3> m_vaPredictedForces;  // In KJ mol^-1 Angstrom^-1
+	std::vector<double> m_faAtomForceErrors;
 	std::vector<std::string> m_saLabels;
 	std::string m_sComment;
 	double m_fReferenceEnergy;                    // In KJ mol^-1
@@ -659,6 +669,8 @@ int main( int argc, char *argv[] ) {
 
 		double t_load, t_train, t_pred;
 		int n_ml = 0, ml_succ = 0, n_proc_frames = 0;
+		std::vector<int> temp_atom_idx;
+
 
 		double run_t0 = PKGetTime();
 
@@ -674,6 +686,19 @@ int main( int argc, char *argv[] ) {
 			for (z2=0;z2<m_IN.GetSystem()->m_iNSpecies;z2++)
 				fprintf( stats, ";  Kernel %d Envs %s", z+1, m_IN.GetSystem()->m_saTypes[ z2 ].c_str() );
 		fprintf( stats, "\n" );
+
+
+		// Print the 100 highest atom force errors
+		FILE *percentile = OpenFileWrite( "pktool-error-percentile.csv" );
+		fprintf( percentile, "# Step;  MAE;  RMSE;  ErrMax;  Label" );
+		for (z=1;z<MIN( 100, m_IN.GetSystem()->GetAtomCount() );z++) {
+			fprintf( percentile, ";  ErrMax-%d", z );
+			if (z < 10)
+				fprintf( percentile, ";  Label" ); // For the 10 highest errors, also print the atom label
+		}
+		fprintf( stats, "\n" );
+
+
 		m_IN.pkiprintf( "\n" );
 
 
@@ -790,6 +815,23 @@ int main( int argc, char *argv[] ) {
 
 
 			t_pred = PKGetTime() - t_pred;
+
+
+
+			fprintf( percentile, "%6d;  %12.6f;  %12.6f", stepidx+1, mae, rmse );
+			temp_atom_idx.resize( m_IN.GetSystem()->GetAtomCount() );
+			std::iota( temp_atom_idx.begin(), temp_atom_idx.end(), 0 );
+			std::sort( temp_atom_idx.begin(), temp_atom_idx.end(), [ psnap ]( int a, int b ){
+					return psnap->m_faAtomForceErrors[ a ] > psnap->m_faAtomForceErrors[ b ]; // Descending order
+				} );
+			for (z=0;z<MIN( 100, m_IN.GetSystem()->GetAtomCount() );z++) {
+				fprintf( percentile, ";  %12.6f", psnap->m_faAtomForceErrors[ temp_atom_idx[ z ] ] );
+				if (z < 10)
+					fprintf( percentile, ";  %s%d", m_IN.GetSystem()->m_saLabels[ temp_atom_idx[ z ] ].c_str(), temp_atom_idx[ z ] + 1 );
+			}
+			fprintf( percentile, "\n" );
+			fflush( percentile );
+
 
 
 
@@ -1005,6 +1047,8 @@ _nopredict:
 
 		m_IN.pkiprintf( "%d out of %d frames were predicted via ML (%.3f%%).\n\n",
 			n_ml, n_proc_frames, (double)n_ml / n_proc_frames * 100.0 );
+
+		fclose( percentile );
 
 		fclose( stats );
 

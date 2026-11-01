@@ -231,8 +231,8 @@ public:
 
 	void Stop() {
 		const double t = m_Engine.HRTimer_Get() - m_fTempStartTime;
-		m_fTime += t;
 		const double tc = (double)clock()/CLOCKS_PER_SEC-m_fTempStartCPUTime;
+		m_fTime += t;
 		m_fCPUTime += tc;
 		m_iCounter++;
 
@@ -274,7 +274,7 @@ public:
 	CPKTimerEngine & m_Engine;
 	std::string m_sName;
 	int m_iID;
-	int m_iCounter;
+	PK_UINT_TYPE m_iCounter;
 	double m_fTime;
 	double m_fCPUTime;
 	double m_fTempStartTime;
