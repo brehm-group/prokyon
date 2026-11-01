@@ -286,6 +286,9 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		tsa.push_back( "COMPUTE_SOR" );
 	#endif
+	#ifdef PK_KUF_NO_DUPLICATE
+		tsa.push_back( "KUF_NO_DUPLICATE" );
+	#endif
 
 	if (tsa.size() != 0) {
 		inst.pkiprintf( PK_COL_WHITE, "  * " );

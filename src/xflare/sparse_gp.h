@@ -183,8 +183,12 @@ public:
 	/////////////////////////////
 
 
-	CPKLAMatrixD m_Kuu, m_Kuf;
+	CPKLAMatrixD m_Kuu;
 	CPKLAMatrixD m_KnK_e, m_KnK_f, m_KnK_s;
+
+	#ifndef PK_KUF_NO_DUPLICATE
+		CPKLAMatrixD m_Kuf;
+	#endif
 
 	// Solution attributes.
 	CPKLAMatrixD m_Sigma, m_Kuu_inverse, m_R_inv, m_L_inv;

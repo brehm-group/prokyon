@@ -428,7 +428,11 @@ public:
 
 	void Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L );
 
+	void Form_A_Matrix_SplitKuf( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels, const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L );
+
 	void Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L );
+
+	void Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels, const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L );
 
 	void Cholesky_Solve( const CPKLAMatrixD_Eigen & A, CPKLAMatrixD_Eigen & L, const CPKLAMatrixD_Eigen & in, CPKLAMatrixD_Eigen & out );
 
@@ -480,7 +484,9 @@ private:
 #define LA_QR_Stuff                  m_LA.QR_Stuff
 #define LA_Cholesky_Stuff            m_LA.Cholesky_Stuff
 #define LA_Form_A_Matrix             m_LA.Form_A_Matrix
+#define LA_Form_A_Matrix_SplitKuf    m_LA.Form_A_Matrix_SplitKuf
 #define LA_Form_M_Matrix             m_LA.Form_M_Matrix
+#define LA_Form_M_Matrix_SplitKuf    m_LA.Form_M_Matrix_SplitKuf
 #define LA_Cholesky_Solve            m_LA.Cholesky_Solve
 #define LA_StableSortVector          m_LA.StableSortVector
 #define LA_SelfAdjointEigenSolver    m_LA.SelfAdjointEigenSolver

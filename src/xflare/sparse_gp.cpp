@@ -59,7 +59,9 @@
 CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels, double energy_noise,
 		double force_noise, double stress_noise ) : m_IN( inst ), m_LA( inst.m_LA ),
 		m_Kuu(                 inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu ),
+	#ifndef PK_KUF_NO_DUPLICATE
 		m_Kuf(                 inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuf ),
+	#endif
 		m_KnK_e(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
 		m_KnK_f(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
 		m_KnK_s(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
@@ -1569,23 +1571,27 @@ CPKLAMatrixD CXF_SparseGP::Kuu_jittered() const {
 
 void CXF_SparseGP::stack_Kuf() {
 
-	PK_TIMER_START_2( XFLARE_stack_Kuf );
+	#ifndef PK_KUF_NO_DUPLICATE
 
-	// Update Kuf kernels.
-	// When we overwrite every element below, we don't need zero initialization, right?
-	//m_Kuf = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_labels );
-	m_Kuf = CPKLAMatrixD::Unset( m_IN, m_n_sparse, m_n_labels );
-	int count = 0;
+		PK_TIMER_START_2( XFLARE_stack_Kuf );
 
-	for (int i = 0; i < (int)m_Kuf_kernels.size(); i++) {
+		// Update Kuf kernels.
+		// When we overwrite every element below, we don't need zero initialization, right?
+		//m_Kuf = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_labels );
+		m_Kuf = CPKLAMatrixD::Unset( m_IN, m_n_sparse, m_n_labels );
+		int count = 0;
 
-		const int size = m_Kuf_kernels[ i ].GetRows();
+		for (int i = 0; i < (int)m_Kuf_kernels.size(); i++) {
 
-		m_Kuf.AssignBlock( m_Kuf_kernels[ i ], size, m_n_labels, 0, 0, count, 0 );
-		count += size;
-	}
+			const int size = m_Kuf_kernels[ i ].GetRows();
 
-	PK_TIMER_STOP_2( XFLARE_stack_Kuf );
+			m_Kuf.AssignBlock( m_Kuf_kernels[ i ], size, m_n_labels, 0, 0, count, 0 );
+			count += size;
+		}
+
+		PK_TIMER_STOP_2( XFLARE_stack_Kuf );
+
+	#endif
 }
 
 
@@ -1623,12 +1629,27 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
 	//A.block(Kuf.GetCols(), 0, Kuu.GetCols(), Kuu.GetCols()) = chol.matrixL().transpose();
 
 	CPKLAMatrixD A( m_IN );
-	LA_Form_A_Matrix( A, m_Kuu, m_Kuf, noise_vector_sqrt, L );
+
+	#ifdef PK_KUF_NO_DUPLICATE
+
+		// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
+
+		LA_Form_A_Matrix_SplitKuf( A, m_Kuu, m_Kuf_kernels, noise_vector_sqrt, L );
+
+		const int kuf_cols = m_Kuf_kernels[ 0 ].GetCols();
+
+	#else
+
+		LA_Form_A_Matrix( A, m_Kuu, m_Kuf, noise_vector_sqrt, L );
+
+		const int kuf_cols = m_Kuf.GetCols();
+
+	#endif
 
 	// Form b vector.
-	CPKLAVectorD b = CPKLAVectorD::Zero( m_IN, m_Kuf.GetCols() + m_Kuu.GetCols() );
+	CPKLAVectorD b = CPKLAVectorD::Zero( m_IN, kuf_cols + m_Kuu.GetCols() );
 	//b.AssignSegment( LA_MatVecMul( noise_vector_sqrt.ToDiagonalMatrix(), y ), Kuf.GetCols(), 0, 0 );
-	b.AssignSegment( LA_VecVecCWMul( noise_vector_sqrt, m_y ), m_Kuf.GetCols(), 0, 0 );
+	b.AssignSegment( LA_VecVecCWMul( noise_vector_sqrt, m_y ), kuf_cols, 0, 0 );
 
 	// QR decompose A.
 	//Eigen::HouseholderQR<CPKLAMatrixD> qr(A);
@@ -1691,10 +1712,37 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 
 	// Form M matrix. This is A^T A of the update_matrices_QR()
 	CPKLAMatrixD M( m_IN );
-	LA_Form_M_Matrix( M, m_Kuu, m_Kuf, m_noise_vector, L );
 
-	// Form b vector. This is A^T b of the QR path, i.e. Kuf * D * y.
-	const CPKLAVectorD b = LA_MatVecMul( m_Kuf, LA_VecVecCWMul( m_noise_vector, m_y ) );
+
+	#ifdef PK_KUF_NO_DUPLICATE
+
+		// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
+
+		LA_Form_M_Matrix_SplitKuf( M, m_Kuu, m_Kuf_kernels, m_noise_vector, L );
+
+		int kuf_rows = 0;
+		for (int z=0;z<(int)m_Kuf_kernels.size();z++)
+			kuf_rows += m_Kuf_kernels[ z ].GetRows();
+
+		CPKLAVectorD b( m_IN, kuf_rows );
+
+		int row_counter = 0;
+		for (int z=0;z<(int)m_Kuf_kernels.size();z++) {
+			b.AssignSegment( LA_MatVecMul( m_Kuf_kernels[ z ], LA_VecVecCWMul( m_noise_vector, m_y ) ),
+				m_Kuf_kernels[ z ].GetRows(), 0, row_counter );
+			row_counter += m_Kuf_kernels[ z ].GetRows();
+		}
+
+	#else
+
+		LA_Form_M_Matrix( M, m_Kuu, m_Kuf, m_noise_vector, L );
+
+		// Form b vector. This is A^T b of the QR path, i.e. Kuf * D * y.
+		const CPKLAVectorD b = LA_MatVecMul( m_Kuf, LA_VecVecCWMul( m_noise_vector, m_y ) );
+
+	#endif
+
+
 
 	// Cholesky decompose M.
 	CPKLAVectorD Q_b( m_IN );
@@ -2025,8 +2073,27 @@ void CXF_SparseGP::compute_likelihood_stable() {
 		m_IN.pkiprintf( " + %12.3f  ( = %12.3f * %12.3f )\n", y(z)*tv2(z), y(z), tv2(z) );
 	*/
 
-	//data_fit = -(1.0 / 2.0) * LA_DotP( y, LA_MatVecMul( noise_diag, LA_VecDiff( y, LA_MatVecMul_T( Kuf, alpha ) ) ) );
-	m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, LA_MatVecMul_T( m_Kuf, m_alpha ) ) ) );
+	#ifdef PK_KUF_NO_DUPLICATE
+
+		// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
+
+		CPKLAVectorD v_kuf_alpha( m_IN, m_y.GetDim() );
+
+		int count = 0;
+
+		for (int z=0;z<(int)m_Kuf_kernels.size();z++) {
+			v_kuf_alpha.AssignSegment( LA_MatVecMul_T( m_Kuf_kernels[ z ], m_alpha ), m_Kuf_kernels[ z ].GetRows(), 0, count );
+			count += m_Kuf_kernels[ z ].GetRows();
+		}
+
+		m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, v_kuf_alpha ) ) );
+
+	#else
+
+		//data_fit = -(1.0 / 2.0) * LA_DotP( y, LA_MatVecMul( noise_diag, LA_VecDiff( y, LA_MatVecMul_T( Kuf, alpha ) ) ) );
+		m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, LA_MatVecMul_T( m_Kuf, m_alpha ) ) ) );
+
+	#endif
 
 	m_constant_term = -(1.0 / 2.0) * m_n_labels * log( 2.0 * Pi );
 
@@ -2065,9 +2132,27 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 
 	// Only when precompute_KnK() actually filled the cache
 	precomputed_KnK = precomputed_KnK && KnK_cache_usable();
-
+	
 	// Compute training data fitting loss
-	const CPKLAVectorD K_alpha = LA_MatVecMul_T( m_Kuf, m_alpha );
+	#ifdef PK_KUF_NO_DUPLICATE
+	
+		// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
+	
+		CPKLAVectorD K_alpha = CPKLAVectorD::Zero( m_IN, m_y.GetDim() );
+	
+		int count2 = 0;
+	
+		for (int z=0;z<(int)m_Kuf_kernels.size();z++) {
+			K_alpha = LA_VecAdd( K_alpha, LA_MatVecMul_T( m_Kuf_kernels[ z ], m_alpha.GetSegment( count2, m_Kuf_kernels[ z ].GetRows() ) ) );
+			count2 += m_Kuf_kernels[ z ].GetRows();
+		}
+	
+	#else
+
+		const CPKLAVectorD K_alpha = LA_MatVecMul_T( m_Kuf, m_alpha );
+
+	#endif
+
 	const CPKLAVectorD y_K_alpha = LA_VecDiff( m_y, K_alpha );
 
 	m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, y_K_alpha ) );
@@ -2121,6 +2206,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 		const int size = m_Kuu_kernels[ i ].GetRows();
 
 		Kuu_grad = m_kernels[ i ]->Kuu_grad( m_sparse_descriptors[ i ], m_Kuu_kernels[ i ], hyps_curr );
+
 		if (!precomputed_KnK)
 			Kuf_grad = m_kernels[ i ]->Kuf_grad( m_sparse_descriptors[ i ], m_training_structures, i, m_Kuf_kernels[ i ], hyps_curr );
 
@@ -2144,7 +2230,20 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 			} else {
 				//const CPKLAMatrixD noise_diag = noise_vector.ToDiagonalMatrix();
 				//dK_noise_K = LA_MatMatMatMul_NNT( Kuf_grads[ hyp_index + j ], noise_diag, Kuf );
-				dK_noise_K = LA_MatDiagMatMul_NNT( Kuf_grads[ hyp_index + j ], m_noise_vector, m_Kuf );
+				#ifdef PK_KUF_NO_DUPLICATE
+					int kuf_rows = 0;
+					for (int z=0;z<(int)m_Kuf_kernels.size();z++)
+						kuf_rows += m_Kuf_kernels[ z ].GetRows();
+					dK_noise_K = CPKLAMatrixD::Unset( m_IN, kuf_rows, kuf_rows );
+					int count3 = 0;
+					for (int z=0;z<(int)m_Kuf_kernels.size();z++) {
+						dK_noise_K.AssignBlock( LA_MatDiagMatMul_NNT( Kuf_grads[ hyp_index + j ], m_noise_vector, m_Kuf_kernels[ z ] ),
+							kuf_rows, m_Kuf_kernels[ z ].GetRows(), 0, 0, 0, count3 );
+						count3 += m_Kuf_kernels[ z ].GetRows();
+					}
+				#else
+					dK_noise_K = LA_MatDiagMatMul_NNT( Kuf_grads[ hyp_index + j ], m_noise_vector, m_Kuf );
+				#endif
 			}
 
 			const CPKLAMatrixD Pi_mat = LA_MatAdd( dK_noise_K, LA_MatAdd( dK_noise_K.Transpose(), Kuu_grads[ hyp_index + j ] ) );
@@ -2158,7 +2257,11 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 			CPKLAVectorD dK_alpha( m_IN );
 			if (precomputed_KnK) {
 				CPKLAMatrixD dKuf = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_labels );
-				dKuf.AssignBlock( m_Kuf, size, m_n_labels, count, 0, count, 0 );
+				#ifdef PK_KUF_NO_DUPLICATE
+					dKuf.AssignBlock( m_Kuf_kernels[ i ], size, m_n_labels, 0, 0, count, 0 );
+				#else
+					dKuf.AssignBlock( m_Kuf, size, m_n_labels, count, 0, count, 0 );
+				#endif
 				dK_alpha = LA_VecScale( (2.0 / hyps_curr[ j ]), LA_MatVecMul_T( dKuf, m_alpha ) );
 			} else
 				dK_alpha = LA_MatVecMul_T( Kuf_grads[ hyp_index + j ], m_alpha );
@@ -2182,6 +2285,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 	const double sn3 = m_stress_noise * m_stress_noise * m_stress_noise;
 
 	compute_KnK( precomputed_KnK );
+
 	complexity_grad( hyp_index     ) = - m_n_energy_labels / m_energy_noise + LA_MatMatMul( m_KnK_e, m_Sigma ).Trace() / en3;
 	complexity_grad( hyp_index + 1 ) = - m_n_force_labels  / m_force_noise  + LA_MatMatMul( m_KnK_f, m_Sigma ).Trace() / fn3;
 	complexity_grad( hyp_index + 2 ) = - m_n_stress_labels / m_stress_noise + LA_MatMatMul( m_KnK_s, m_Sigma ).Trace() / sn3;
@@ -2309,9 +2413,35 @@ void CXF_SparseGP::compute_KnK( bool precomputed ) {
 		//KnK_e = LA_MatMatMatMul_NNT( Kuf, e_noise_one.ToDiagonalMatrix(), Kuf );
 		//KnK_f = LA_MatMatMatMul_NNT( Kuf, f_noise_one.ToDiagonalMatrix(), Kuf );
 		//KnK_s = LA_MatMatMatMul_NNT( Kuf, s_noise_one.ToDiagonalMatrix(), Kuf );
-		m_KnK_e = LA_MatDiagMatMul_NNT( m_Kuf, m_e_noise_one );
-		m_KnK_f = LA_MatDiagMatMul_NNT( m_Kuf, m_f_noise_one );
-		m_KnK_s = LA_MatDiagMatMul_NNT( m_Kuf, m_s_noise_one );
+
+		#ifdef PK_KUF_NO_DUPLICATE
+		
+			m_KnK_e = CPKLAMatrixD::Unset( m_IN, m_n_sparse, m_n_sparse );
+			m_KnK_f = CPKLAMatrixD::Unset( m_IN, m_n_sparse, m_n_sparse );
+			m_KnK_s = CPKLAMatrixD::Unset( m_IN, m_n_sparse, m_n_sparse );
+		
+			int zrowcounter = 0;
+			for (int zrow=0;zrow<(int)m_Kuf_kernels.size();zrow++) {
+				int zcolcounter = 0;
+				for (int zcol=0;zcol<(int)m_Kuf_kernels.size();zcol++) {
+					m_KnK_e.AssignBlock( LA_MatDiagMatMul_NNT( m_Kuf_kernels[ zrow ], m_e_noise_one, m_Kuf_kernels[ zcol ] ),
+						m_Kuf_kernels[ zrow ].GetRows(), m_Kuf_kernels[ zcol ].GetRows(), 0, 0, zrowcounter, zcolcounter );
+					m_KnK_f.AssignBlock( LA_MatDiagMatMul_NNT( m_Kuf_kernels[ zrow ], m_f_noise_one, m_Kuf_kernels[ zcol ] ),
+						m_Kuf_kernels[ zrow ].GetRows(), m_Kuf_kernels[ zcol ].GetRows(), 0, 0, zrowcounter, zcolcounter );
+					m_KnK_s.AssignBlock( LA_MatDiagMatMul_NNT( m_Kuf_kernels[ zrow ], m_s_noise_one, m_Kuf_kernels[ zcol ] ),
+						m_Kuf_kernels[ zrow ].GetRows(), m_Kuf_kernels[ zcol ].GetRows(), 0, 0, zrowcounter, zcolcounter );
+					zcolcounter += m_Kuf_kernels[ zcol ].GetRows();
+				}
+				zrowcounter += m_Kuf_kernels[ zrow ].GetRows();
+			}
+		
+		#else
+
+			m_KnK_e = LA_MatDiagMatMul_NNT( m_Kuf, m_e_noise_one );
+			m_KnK_f = LA_MatDiagMatMul_NNT( m_Kuf, m_f_noise_one );
+			m_KnK_s = LA_MatDiagMatMul_NNT( m_Kuf, m_s_noise_one );
+
+		#endif
 	}
 }
 

@@ -1855,6 +1855,34 @@ void CPKLinAlg_Eigen::Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_
 
 
 
+// Forms A = [ D^1/2 Kuf^T ; L^T ]  →  A^T A = L * L^T + Kuf * D * Kuf^T  →  A^T A = Kuu + Kuf * D * Kuf^T  →  A^T A = Σ^-1 (i.e. the inverse posterior covariance).
+void CPKLinAlg_Eigen::Form_A_Matrix_SplitKuf( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu,
+		const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels, const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L ) {
+
+	PK_MEMLOG_FREE_VAR( A.m_iMemLogID, ((Eigen::MatrixXd*)A.m_pMatrix)->rows() * ((Eigen::MatrixXd*)A.m_pMatrix)->cols()*sizeof(double) );
+
+	const int kuf_cols = Kuf_kernels[ 0 ].GetCols();
+
+	*(Eigen::MatrixXd*)A.m_pMatrix = Eigen::MatrixXd::Zero( kuf_cols + Kuu.GetCols(), Kuu.GetCols() );
+
+	int count = 0;
+
+	for (int z=0;z<(int)Kuf_kernels.size();z++) {
+
+		((Eigen::MatrixXd*)A.m_pMatrix)->block( 0, count, kuf_cols, Kuf_kernels[ z ].GetRows() ) =
+			((Eigen::VectorXd*)noise_vector_sqrt.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)Kuf_kernels[ z ].m_pMatrix)->transpose();
+
+		count += Kuf_kernels[ z ].GetRows();
+	}
+
+	((Eigen::MatrixXd*)A.m_pMatrix)->block( kuf_cols, 0, Kuu.GetCols(), Kuu.GetCols() ) = ((Eigen::MatrixXd*)L.m_pMatrix)->transpose();
+
+	PK_MEMLOG_ALLOCATE_VAR( A.m_iMemLogID, ((Eigen::MatrixXd*)A.m_pMatrix)->rows() * ((Eigen::MatrixXd*)A.m_pMatrix)->cols()*sizeof(double) );
+}
+
+
+
+
 void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b,
 		const CPKLAMatrixD_Eigen & Kuu_eye, CPKLAMatrixD_Eigen & R_inv, bool silent ) {
 	PK_TIMER_START_4( LINALG_QR_Stuff );
@@ -1934,6 +1962,7 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD
 
 
 
+
 // Forms M = (Kuu + jitter * I) + (Kuf * D * Kuf^T), with D = diag( noise_vector ) and Kuu + jitter * I = L * L^T.
 // M is A^T A for the tall matrix A = [ D^1/2 Kuf^T ; L^T ] that Form_A_Matrix() builds, i.e. the inverse posterior covariance Sigma^-1.
 // Only the lower triangle of M is filled, Cholesky_Stuff() reads only that one.
@@ -1950,6 +1979,41 @@ void CPKLinAlg_Eigen::Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_
 
 	PK_MEMLOG_ALLOCATE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
 }
+
+
+
+
+// Forms M = (Kuu + jitter * I) + (Kuf * D * Kuf^T), with D = diag( noise_vector ) and Kuu + jitter * I = L * L^T.
+// M is A^T A for the tall matrix A = [ D^1/2 Kuf^T ; L^T ] that Form_A_Matrix() builds, i.e. the inverse posterior covariance Sigma^-1.
+// Only the lower triangle of M is filled, Cholesky_Stuff() reads only that one.
+void CPKLinAlg_Eigen::Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu,
+		const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels, const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L ) {
+
+	PK_MEMLOG_FREE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
+
+	*(Eigen::MatrixXd*)M.m_pMatrix = Eigen::MatrixXd::Zero( Kuu.GetCols(), Kuu.GetCols() );
+	// Lower block of A: L^T, contributing L * L^T.
+	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)L.m_pMatrix );
+	// Upper block of A: D^1/2 Kuf^T, contributing Kuf * D * Kuf^T.
+
+	int kuf_rows = 0;
+	for (int z=0;z<(int)Kuf_kernels.size();z++)
+		kuf_rows += Kuf_kernels[ z ].GetRows();
+	Eigen::MatrixXd tmat( kuf_rows, Kuf_kernels[ 0 ].GetCols() );
+	int row_counter = 0;
+	for (int z=0;z<(int)Kuf_kernels.size();z++) {
+		tmat.block( row_counter, 0, Kuf_kernels[ z ].GetRows(), Kuf_kernels[ 0 ].GetCols() ) =
+			*(Eigen::MatrixXd*)Kuf_kernels[ z ].m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt().asDiagonal();
+		row_counter += Kuf_kernels[ z ].GetRows();
+	}
+	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( tmat );
+
+	// The original code based on Kuf:
+	//((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt().asDiagonal() );
+
+	PK_MEMLOG_ALLOCATE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
+}
+
 
 
 
