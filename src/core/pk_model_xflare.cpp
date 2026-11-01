@@ -2610,15 +2610,21 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_IN.pkiprintf( "\n" );
 	m_IN.pkiprintf( "Done (%.5f seconds).\n", PKGetTime() - t_kuf );
 
-	m_IN.pkiprintf( "Stacking Kuf...\n" );
 
-	t_kuf = PKGetTime();
+	#ifndef PK_KUF_NO_DUPLICATE
 
-	m_pImpl->m_pSGPModel->stack_Kuf();
-	//m_IN.pkiprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
-	//m_IN.pkiprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
+		m_IN.pkiprintf( "Stacking Kuf...\n" );
 
-	m_IN.pkiprintf( "Done (%.5f seconds).\n\n", PKGetTime() - t_kuf );
+		t_kuf = PKGetTime();
+
+		m_pImpl->m_pSGPModel->stack_Kuf();
+
+		//m_IN.pkiprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
+		//m_IN.pkiprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
+
+		m_IN.pkiprintf( "Done (%.5f seconds).\n\n", PKGetTime() - t_kuf );
+
+	#endif
 
 
 	m_IN.pkiprintf( "    Total number of restarted environments:\n" );

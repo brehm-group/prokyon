@@ -395,7 +395,9 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 		run_CUR( prune_kernel );
 	} else {
 		stack_Kuu();
-		stack_Kuf();
+		#ifndef PK_KUF_NO_DUPLICATE
+			stack_Kuf();
+		#endif
 	}
 
 	PK_TIMER_STOP_2( XFLARE_add_specific_envs );
@@ -599,7 +601,9 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, 
 		run_CUR( prune_kernel );
 	} else {
 		stack_Kuu();
-		stack_Kuf();
+		#ifndef PK_KUF_NO_DUPLICATE
+			stack_Kuf();
+		#endif
 	}
 
 	PK_TIMER_STOP_2( XFLARE_add_uncertain_envs );
@@ -721,7 +725,9 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure,
 		run_CUR( prune_kernel );
 	} else {
 		stack_Kuu();
-		stack_Kuf();
+		#ifndef PK_KUF_NO_DUPLICATE
+			stack_Kuf();
+		#endif
 	}
 
 	PK_TIMER_STOP_2( XFLARE_add_uncertain_envs );
@@ -957,7 +963,9 @@ void CXF_SparseGP::add_mix_environments(
 		run_CUR( prune_kernel );
 	} else {
 		stack_Kuu();
-		stack_Kuf();
+		#ifndef PK_KUF_NO_DUPLICATE
+			stack_Kuf();
+		#endif
 	}
 
 	PK_TIMER_STOP_2( XFLARE_add_mix_envs );
@@ -1080,7 +1088,9 @@ void CXF_SparseGP::add_random_environments( const CXF_Structure & structure,
 		run_CUR( prune_kernel );
 	} else {
 		stack_Kuu();
-		stack_Kuf();
+		#ifndef PK_KUF_NO_DUPLICATE
+			stack_Kuf();
+		#endif
 	}
 
 	PK_TIMER_STOP_2( XFLARE_add_random_envs );
@@ -1161,7 +1171,9 @@ void CXF_SparseGP::add_all_environments( const CXF_Structure & structure, bool c
 		run_CUR( prune_kernel );
 	} else {
 		stack_Kuu();
-		stack_Kuf();
+		#ifndef PK_KUF_NO_DUPLICATE
+			stack_Kuf();
+		#endif
 	}
 
 	PK_TIMER_STOP_2( XFLARE_add_all_envs );
@@ -1420,8 +1432,12 @@ void CXF_SparseGP::add_training_structure(
 		m_n_labels += n_struc_labels;
 
 
-		// Update Kuf
-		stack_Kuf();
+		#ifndef PK_KUF_NO_DUPLICATE
+
+			// Update Kuf
+			stack_Kuf();
+
+		#endif
 
 	} else {
 
@@ -1569,9 +1585,10 @@ CPKLAMatrixD CXF_SparseGP::Kuu_jittered() const {
 
 
 
-void CXF_SparseGP::stack_Kuf() {
+#ifndef PK_KUF_NO_DUPLICATE
 
-	#ifndef PK_KUF_NO_DUPLICATE
+
+	void CXF_SparseGP::stack_Kuf() {
 
 		PK_TIMER_START_2( XFLARE_stack_Kuf );
 
@@ -1590,9 +1607,10 @@ void CXF_SparseGP::stack_Kuf() {
 		}
 
 		PK_TIMER_STOP_2( XFLARE_stack_Kuf );
+	}
 
-	#endif
-}
+
+#endif
 
 
 
@@ -2076,6 +2094,8 @@ void CXF_SparseGP::compute_likelihood_stable() {
 	#ifdef PK_KUF_NO_DUPLICATE
 
 		// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
+
+		// This code branch is *UNTESTED*! It is never called by the modern Prokyon...
 
 		CPKLAVectorD v_kuf_alpha( m_IN, m_y.GetDim() );
 
@@ -2706,7 +2726,9 @@ void CXF_SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 	}
 
 	stack_Kuu();
-	stack_Kuf();
+	#ifndef PK_KUF_NO_DUPLICATE
+		stack_Kuf();
+	#endif
 
 	m_hyperparameters = hyps;
 	m_energy_noise    = hyps[ hyp_index     ];
@@ -3124,7 +3146,9 @@ void CXF_SparseGP::CUR_Kuu_legacy( const int max_n, const double cutoff ) {
 	}
 
 	stack_Kuu();
-	stack_Kuf();
+	#ifndef PK_KUF_NO_DUPLICATE
+		stack_Kuf();
+	#endif
 
 	PK_TIMER_STOP_2( XFLARE_CUR_K );
 }
@@ -3261,7 +3285,9 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 	}
 
 	stack_Kuu();
-	stack_Kuf();
+	#ifndef PK_KUF_NO_DUPLICATE
+		stack_Kuf();
+	#endif
 
 	PK_TIMER_STOP_2( XFLARE_CUR_K );
 }
@@ -3384,7 +3410,9 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 	}
 
 	stack_Kuu();
-	stack_Kuf();
+	#ifndef PK_KUF_NO_DUPLICATE
+		stack_Kuf();
+	#endif
 
 	PK_TIMER_STOP_2( XFLARE_CUR_K );
 }
@@ -3514,7 +3542,9 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 	}
 
 	stack_Kuu();
-	stack_Kuf();
+	#ifndef PK_KUF_NO_DUPLICATE
+		stack_Kuf();
+	#endif
 
 	PK_TIMER_STOP_2( XFLARE_CUR_K );
 }
