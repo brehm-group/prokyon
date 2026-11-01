@@ -1253,6 +1253,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 			inds[ j + 1 ] = counter;
 		}
 
+		// MB: Unclear if we really need zero initialization, or if we overwrite every entry below...
 		CPKLAMatrixD kern_mat = CPKLAMatrixD::Zero( m_IN, n_sparse + n_envs, m_n_labels );
 
 //PK_PRAGMA_OMP( "omp parallel for" )
@@ -1571,7 +1572,9 @@ void CXF_SparseGP::stack_Kuf() {
 	PK_TIMER_START_2( XFLARE_stack_Kuf );
 
 	// Update Kuf kernels.
-	m_Kuf = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_labels );
+	// When we overwrite every element below, we don't need zero initialization, right?
+	//m_Kuf = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_labels );
+	m_Kuf = CPKLAMatrixD::Unset( m_IN, m_n_sparse, m_n_labels );
 	int count = 0;
 
 	for (int i = 0; i < (int)m_Kuf_kernels.size(); i++) {

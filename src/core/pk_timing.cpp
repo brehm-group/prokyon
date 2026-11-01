@@ -189,6 +189,10 @@ void CPKTimerEngine::Initialize() {
 	ADD_TIMER( LINALG_SelfAdjointEigenSolver     );
 	ADD_TIMER( LINALG_DiagInverse                );
 	ADD_TIMER( LINALG_SeqDiscard                 );
+	ADD_TIMER( LINALG_Identity                   );
+	ADD_TIMER( LINALG_Constant                   );
+	ADD_TIMER( LINALG_Zero                       );
+	ADD_TIMER( LINALG_Unset                      );
 }
 
 

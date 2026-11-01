@@ -981,9 +981,11 @@ void CPKLAMatrixD_Eigen::Print( int maxrows, int maxcols, const char *fname, con
 
 
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Identity( CPKInstance & inst, int r, int c ) {
+	PK_TIMER_START_4B( inst, LINALG_Identity );
 	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Identity( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
+	PK_TIMER_STOP_4B( inst, LINALG_Identity );
 	return tmp;
 }
 
@@ -994,9 +996,11 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Identity( CPKInstance & inst, int r, int 
 	#ifndef PK_MEMLOG
 		UNUSED(id);
 	#endif
+	PK_TIMER_START_4B( inst, LINALG_Identity );
 	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Identity( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
+	PK_TIMER_STOP_4B( inst, LINALG_Identity );
 	return tmp;
 }
 
@@ -1004,9 +1008,11 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Identity( CPKInstance & inst, int r, int 
 
 
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Constant( CPKInstance & inst, int r, int c, double f ) {
+	PK_TIMER_START_4B( inst, LINALG_Constant );
 	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Constant( r, c, f );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
+	PK_TIMER_STOP_4B( inst, LINALG_Constant );
 	return tmp;
 }
 
@@ -1017,9 +1023,11 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Constant( CPKInstance & inst, int r, int 
 	#ifndef PK_MEMLOG
 		UNUSED(id);
 	#endif
+	PK_TIMER_START_4B( inst, LINALG_Constant );
 	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Constant( r, c, f );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
+	PK_TIMER_STOP_4B( inst, LINALG_Constant );
 	return tmp;
 }
 
@@ -1027,19 +1035,11 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Constant( CPKInstance & inst, int r, int 
 
 
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c ) {
+	PK_TIMER_START_4B( inst, LINALG_Zero );
 	CPKLAMatrixD_Eigen tmp( inst );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Zero( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
-	return tmp;
-}
-
-
-
-
-CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c ) {
-	CPKLAMatrixD_Eigen tmp( inst );
-	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd( r, c );
-	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
+	PK_TIMER_STOP_4B( inst, LINALG_Zero );
 	return tmp;
 }
 
@@ -1047,9 +1047,23 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c )
 
 
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	PK_TIMER_START_4B( inst, LINALG_Zero );
 	CPKLAMatrixD_Eigen tmp( inst, id );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Zero( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
+	PK_TIMER_STOP_4B( inst, LINALG_Zero );
+	return tmp;
+}
+
+
+
+
+CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c ) {
+	PK_TIMER_START_4B( inst, LINALG_Unset );
+	CPKLAMatrixD_Eigen tmp( inst );
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd( r, c );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
+	PK_TIMER_STOP_4B( inst, LINALG_Unset );
 	return tmp;
 }
 
@@ -1057,9 +1071,11 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c, C
 
 
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Unset( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	PK_TIMER_START_4B( inst, LINALG_Unset );
 	CPKLAMatrixD_Eigen tmp( inst, id );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
+	PK_TIMER_STOP_4B( inst, LINALG_Unset );
 	return tmp;
 }
 
