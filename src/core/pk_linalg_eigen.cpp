@@ -1648,6 +1648,17 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatAdd( const CPKLAMatrixD_Eigen & m1, const
 
 
 
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatAddDiagonalMat( const CPKLAMatrixD_Eigen & m1, const CPKLAVectorD_Eigen & v2 ) {
+	CPKLAMatrixD_Eigen tmp( m_IN );
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix;
+	((Eigen::MatrixXd*)tmp.m_pMatrix)->diagonal() += *(Eigen::VectorXd*)v2.m_pVector;
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	return tmp;
+}
+
+
+
+
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	CPKLAMatrixD_Eigen tmp( m_IN );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m1.m_pMatrix - *(Eigen::MatrixXd*)m2.m_pMatrix;

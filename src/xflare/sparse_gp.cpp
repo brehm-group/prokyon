@@ -1549,14 +1549,18 @@ CPKLAMatrixD CXF_SparseGP::Kuu_jittered() const {
 	for (int i = 0; i < (int)m_Kuu_kernels.size(); i++) {
 
 		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+		const double val = m_Kuu_jitter * sig * sig;
 		const int size = m_Kuu_kernels[ i ].GetRows();
 
 		for (int j = 0; j < size; j++)
-			jitter( count + j ) = m_Kuu_jitter * sig * sig;
+			jitter( count + j ) = val;
+
 		count += size;
 	}
 
-	return LA_MatAdd( m_Kuu, jitter.ToDiagonalMatrix() );
+	// Avoids to construct large temporary diagonal matrix
+	//return LA_MatAdd( m_Kuu, jitter.ToDiagonalMatrix() );
+	return LA_MatAddDiagonalMat( m_Kuu, jitter );
 }
 
 

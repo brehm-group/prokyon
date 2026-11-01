@@ -388,6 +388,8 @@ public:
 
 	CPKLAMatrixD_Eigen MatAdd( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
+	CPKLAMatrixD_Eigen MatAddDiagonalMat( const CPKLAMatrixD_Eigen & m1, const CPKLAVectorD_Eigen & v2 );
+
 	CPKLAMatrixD_Eigen MatDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
 	CPKLAVectorD_Eigen MatVecMul( const CPKLAMatrixD_Eigen & m, const CPKLAVectorD_Eigen & v );
@@ -461,6 +463,7 @@ private:
 #define LA_MatMatMatMatMatMul_TNNNN  m_LA.MatMatMatMatMatMul_TNNNN
 #define LA_MatDiagMatMul_NNT         m_LA.MatDiagMatMul_NNT
 #define LA_MatAdd                    m_LA.MatAdd
+#define LA_MatAddDiagonalMat         m_LA.MatAddDiagonalMat
 #define LA_MatDiff                   m_LA.MatDiff
 #define LA_MatVecMul                 m_LA.MatVecMul
 #define LA_MatVecMul_T               m_LA.MatVecMul_T
