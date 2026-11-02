@@ -170,7 +170,7 @@ int DestroyProkyonInstance( int instance ) {
 
 
 
-#ifdef PK_USE_OPENBLAS
+#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS) 
 	// OpenBLAS functions to access info string
 	extern "C" char* openblas_get_config();
 	extern "C" int openblas_get_parallel();
@@ -859,17 +859,22 @@ void WriteHeader( CPKInstance & inst ) {
 	}
 
 
-	#ifdef PK_USE_OPENBLAS
+	#ifdef PK_USE_BLAS
 		inst.pkiprintf( "\n" );
-		inst.pkiprintf( PK_COL_WHITE, "  Prokyon was compiled with OpenBLAS as Eigen backend.\n" );
-		inst.pkiprintf( "  * Configuration:    %s\n", openblas_get_config() );
-		inst.pkiprintf( "  * Parallelization:  %d", openblas_get_parallel() );
-		switch( openblas_get_parallel() ) {
-			case 0:  inst.pkiprintf( " (no parallelization)" ); break;
-			case 1:  inst.pkiprintf( " (platform-based parallelization)" ); break;
-			case 2:  inst.pkiprintf( " (OpenMP parallelization)" ); break;
-			default: inst.pkiprintf( " (unknown)" );
-		}
+		inst.pkiprintf( PK_COL_WHITE, "  Prokyon was compiled with a BLAS/Lapack backend for Eigen.\n" );
+		#ifdef PK_USE_BLAS_OPENBLAS
+			inst.pkiprintf( "  * Detected OpenBLAS.\n" );
+			inst.pkiprintf( "  * Configuration:    %s\n", openblas_get_config() );
+			inst.pkiprintf( "  * Parallelization:  %d", openblas_get_parallel() );
+			switch( openblas_get_parallel() ) {
+				case 0:  inst.pkiprintf( " (no parallelization)" ); break;
+				case 1:  inst.pkiprintf( " (platform-based parallelization)" ); break;
+				case 2:  inst.pkiprintf( " (OpenMP parallelization)" ); break;
+				default: inst.pkiprintf( " (unknown)" );
+			}
+		#else
+			inst.pkiprintf( "  * However, it is not OpenBLAS.\n" );
+		#endif
 		inst.pkiprintf( "\n\n\n" );
 	#endif
 }

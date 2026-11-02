@@ -58,9 +58,9 @@ const char *GetSourceVersion_pk_linalg_eigen() {
 
 
 
-#ifdef PK_USE_OPENBLAS
+#ifdef PK_USE_BLAS
 
-	// We have OpenBLAS as backend for Eigen --> Let Eigen know
+	// We have BLAS/LAPACK as backend for Eigen --> Let Eigen know
 	#define EIGEN_USE_BLAS
 	#define EIGEN_USE_LAPACKE
 

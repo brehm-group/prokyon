@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Nov 01 2026"
+#define PK_SOURCE_VERSION "Nov 02 2026"
 
 
 
@@ -79,8 +79,16 @@
 // Include the code tagged as unused
 #define UNUSED_CODE
 
-// Use OpenBLAS as backend for Eigen?
-//#define PK_USE_OPENBLAS
+
+// Use BLAS as backend for Eigen?
+//#define PK_USE_BLAS
+
+#ifdef PK_USE_BLAS
+
+	// Is OpenBLAS or anything other?
+	#define PK_USE_BLAS_OPENBLAS
+
+#endif
 
 
 
@@ -159,7 +167,7 @@
 
 #if defined(EIGEN_USE_BLAS) || defined(EIGEN_USE_LAPACKE)
 	#error Don not define EIGEN_USE_BLAS or EIGEN_USE_LAPACKE from outside.\
-           Instead, switch on PK_USE_OPENBLAS in pk_config.h
+           Instead, switch on PK_USE_BLAS in pk_config.h
 #endif
 
 
