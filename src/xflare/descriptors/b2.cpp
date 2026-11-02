@@ -887,6 +887,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef PK_XFLARE_LOWMEM
 
 
+#ifdef PK_OPT_RS
+	#define MB_OPT_261102 // A further optimization on top of Robert's,
+                          // it saves a few percent runtime in compute_force_dot()
+#endif
+
+
 CPKLAMatrixD CXF_B2::compute_force_dot(
 		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 	) {
@@ -931,6 +937,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			const int col_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
 			const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
 
+			#if defined(PK_OPT_RS) && defined(MB_OPT_261102) // MB 02.11.2026: A further optimization try
+				const int atom_sbv_y = atom * (int)sbv_y;
+			#endif
+
 			int force_start = 0;
 			for (int ts=0;ts<nos;ts++)
 				for (int ti=0;ti<(int)desc.m_atom_indices[ ts ].size();ti++)
@@ -949,27 +959,50 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					const int ind = force_start + n * 3 + comp;  // row of force_dervs
 					//m_IN.pkiprintf( "XFLARE_B2_compute_force_dot %d %d %d %d\n",species,cluster,atom,ind);
 					const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
-					int counter = 0;  // descriptor, column of force_dervs
+
+					#if defined(PK_OPT_RS) && defined(MB_OPT_261102) // MB 02.11.2026: A further optimization try
+						int counter = tcol*(int)dfd_y;  // descriptor, column of force_dervs
+					#else 
+						int counter = 0;  // descriptor, column of force_dervs
+					#endif
 
 					// References to equations from Drautz PRB 99 014104 2019
 					for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42, giving n_d ~ n_radial**2 * lmax+1
 						for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
 							for (int l = 0; l < (lmax + 1); l++) {
-								int n1_l = n1 * n_harmonics + l * l;
-								int n2_l = n2 * n_harmonics + l * l;
 								#ifdef PK_OPT_RS
-									double a = 0;  //descriptor_force_dervs( counter, tcol );
-									for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
-										//a += desc.single_bond_vals( atom, n1_l+m ) * desc.single_bond_force_dervs( ind, n2_l+m ) +
-										//     desc.single_bond_vals( atom, n2_l+m ) * desc.single_bond_force_dervs( ind, n1_l+m );
-										//a += sbv[ atom+(n1_l+m)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-										//     sbv[ atom+(n2_l+m)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
-										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
-									}
-									//descriptor_force_dervs( counter, tcol ) = a;
-									dfd[ counter+tcol*dfd_y ] = a;
+									const int n1_l = n1 * n_harmonics + l * l;
+									const int n2_l = n2 * n_harmonics + l * l;
+									#ifdef MB_OPT_261102 // MB 02.11.2026: A further optimization try
+										dfd[ counter ] = 0;
+										const int mmax = 2 * l + 1;
+										int tidx1 = n1_l+atom_sbv_y;
+										int tidx2 = n2_l+atom_sbv_y;
+										int tidx3 = ind+n2_l*(int)sbfd_y;
+										int tidx4 = ind+n1_l*(int)sbfd_y;
+										for (int m = 0; m < mmax; m++) {  // Eq. 41
+											dfd[ counter ] += sbv[ tidx1 ] * sbfd[ tidx3 ] + sbv[ tidx2 ] * sbfd[ tidx4 ];
+											tidx1++;
+											tidx2++;
+											tidx3 += (int)sbfd_y;
+											tidx4 += (int)sbfd_y;
+										}
+									#else // Robert's original optimized code
+										double a = 0;  //descriptor_force_dervs( counter, tcol );
+										for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
+											//a += desc.single_bond_vals( atom, n1_l+m ) * desc.single_bond_force_dervs( ind, n2_l+m ) +
+											//     desc.single_bond_vals( atom, n2_l+m ) * desc.single_bond_force_dervs( ind, n1_l+m );
+											//a += sbv[ atom+(n1_l+m)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+											//     sbv[ atom+(n2_l+m)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
+											a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+												 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
+										}
+										//descriptor_force_dervs( counter, tcol ) = a;
+										dfd[ counter+tcol*dfd_y ] = a;
+									#endif
 								#else // Not PK_OPT_RS
+									int n1_l = n1 * n_harmonics + l * l;
+									int n2_l = n2 * n_harmonics + l * l;
 									for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
 										descriptor_force_dervs( counter, tcol ) +=
 											desc.m_single_bond_vals( atom, n1_l ) * desc.m_single_bond_force_dervs( ind, n2_l ) +
