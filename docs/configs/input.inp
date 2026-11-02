@@ -64,6 +64,12 @@ restart = false
 	high_err_nenvs = 0
 	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0, 0 = no threshold)
 	thresh_err = 20.0
+	# Energy noise per atom (kJ/mol) (default: 0.5)
+	noise_e = 0.5
+	# Force noise (kJ/mol/Angstrom) (default: 2.0)
+	noise_f = 2.0
+	# Stress noise (kJ/mol/Angstrom^3) (default: 0.06)
+	noise_s = 0.06
 	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 5)
 	optimize_hyps = 5
 	# Energy offset in kJ/mol: subtracted from the reference energies before training, added back to the predicted energies.

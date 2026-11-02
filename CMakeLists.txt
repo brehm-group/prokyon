@@ -37,22 +37,34 @@ elseif(OpenBLAS_FOUND AND OpenBLAS_LIBRARIES)
 	endif()
 endif()
 
-# Fall back to BLAS/LAPACK/LAPACKE.
+# Fall back to BLAS/LAPACK/LAPACKE. Without them, Eigen uses its own code.
 if(NOT PROKYON_BLAS_TARGET)
-	find_package(BLAS REQUIRED)
-	find_package(LAPACK REQUIRED)
-	set(CMAKE_REQUIRED_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
-	check_function_exists(LAPACKE_dgeqrf LAPACK_HAS_LAPACKE)
-	unset(CMAKE_REQUIRED_LIBRARIES)
-	if(LAPACK_HAS_LAPACKE)
-		set(PROKYON_BLAS_TARGET ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
-	else()
-		find_library(LAPACKE_LIBRARY NAMES lapacke REQUIRED)
-		set(PROKYON_BLAS_TARGET ${LAPACKE_LIBRARY} ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+	find_package(BLAS)
+	find_package(LAPACK)
+	if(BLAS_FOUND AND LAPACK_FOUND)
+		set(CMAKE_REQUIRED_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+		check_function_exists(LAPACKE_dgeqrf LAPACK_HAS_LAPACKE)
+		unset(CMAKE_REQUIRED_LIBRARIES)
+		if(LAPACK_HAS_LAPACKE)
+			set(PROKYON_BLAS_TARGET ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+		else()
+			find_library(LAPACKE_LIBRARY NAMES lapacke)
+			if(LAPACKE_LIBRARY)
+				set(PROKYON_BLAS_TARGET ${LAPACKE_LIBRARY} ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+			endif()
+		endif()
 	endif()
 endif()
 
-message(STATUS "Prokyon BLAS backend: ${PROKYON_BLAS_TARGET}")
+if(PROKYON_BLAS_TARGET)
+	# OpenBLAS can also come in through the generic search (system libblas pointing to OpenBLAS).
+	set(CMAKE_REQUIRED_LIBRARIES ${PROKYON_BLAS_TARGET})
+	check_function_exists(openblas_get_config PROKYON_BLAS_IS_OPENBLAS)
+	unset(CMAKE_REQUIRED_LIBRARIES)
+	message(STATUS "Prokyon BLAS backend: ${PROKYON_BLAS_TARGET}")
+else()
+	message(STATUS "Prokyon BLAS backend: none found, Eigen uses its own code")
+endif()
 
 # ---------------------------------------------------------------------------
 # Common settings shared by every target
@@ -119,6 +131,8 @@ set_source_files_properties(
 # The serial build has its own flags (no OpenMP, no BLAS, no -march=native).
 add_executable(prokyon ${prokyon_sources})
 target_link_libraries(prokyon PRIVATE prokyon_common)
+# Keeps BLAS off even if PK_USE_BLAS is switched on in pk_config.h
+target_compile_definitions(prokyon PRIVATE PK_NO_BLAS)
 
 # Objects shared by prokyon.omp and pktests, which keeps the tests byte-identical
 # to the binary they test.
@@ -129,8 +143,13 @@ target_link_libraries(prokyon_core PUBLIC
 	${PROKYON_BLAS_TARGET}
 	Threads::Threads)
 # target_compile_definitions(prokyon_core PUBLIC EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
-# These two are now defined inside of Prokyon when PK_USE_OPENBLAS is defined.
-target_compile_definitions(prokyon_core PUBLIC PK_USE_OPENBLAS)
+# These two are now defined inside of Prokyon when PK_USE_BLAS is defined.
+if(PROKYON_BLAS_TARGET)
+	target_compile_definitions(prokyon_core PUBLIC PK_USE_BLAS)
+	if(PROKYON_BLAS_IS_OPENBLAS)
+		target_compile_definitions(prokyon_core PUBLIC PK_USE_BLAS_OPENBLAS)
+	endif()
+endif()
 
 if(USE_MARCH_NATIVE AND PROKYON_HAS_MARCH_NATIVE)
 	target_compile_options(prokyon_core PUBLIC -march=native)

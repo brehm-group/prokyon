@@ -80,14 +80,21 @@
 #define UNUSED_CODE
 
 
-// Use BLAS as backend for Eigen?
-//#define PK_USE_BLAS
+// Use BLAS as backend for Eigen? For manual builds only:
+// CMake injects these depending on the BLAS it finds; make/Makefile links no BLAS
+#ifndef PK_USE_BLAS
+	//#define PK_USE_BLAS
+#endif
 
-#ifdef PK_USE_BLAS
+// Is the BLAS OpenBLAS? Enables the OpenBLAS-specific code
+#ifndef PK_USE_BLAS_OPENBLAS
+	//#define PK_USE_BLAS_OPENBLAS
+#endif
 
-	// Is OpenBLAS or anything other?
-	#define PK_USE_BLAS_OPENBLAS
-
+// Set by builds that link no BLAS (CMake serial target)
+#ifdef PK_NO_BLAS
+	#undef PK_USE_BLAS
+	#undef PK_USE_BLAS_OPENBLAS
 #endif
 
 

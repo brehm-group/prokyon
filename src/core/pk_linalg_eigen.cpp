@@ -997,7 +997,7 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Identity( CPKInstance & inst, int r, int 
 		UNUSED(id);
 	#endif
 	PK_TIMER_START_4B( inst, LINALG_Identity );
-	CPKLAMatrixD_Eigen tmp( inst );
+	CPKLAMatrixD_Eigen tmp( inst, id );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Identity( r, c );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
 	PK_TIMER_STOP_4B( inst, LINALG_Identity );
@@ -1024,7 +1024,7 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Constant( CPKInstance & inst, int r, int 
 		UNUSED(id);
 	#endif
 	PK_TIMER_START_4B( inst, LINALG_Constant );
-	CPKLAMatrixD_Eigen tmp( inst );
+	CPKLAMatrixD_Eigen tmp( inst, id );
 	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Constant( r, c, f );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
 	PK_TIMER_STOP_4B( inst, LINALG_Constant );
@@ -2073,18 +2073,17 @@ bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAV
 
 
 
-void CPKLinAlg_Eigen::Cholesky_Solve( const CPKLAMatrixD_Eigen & A, CPKLAMatrixD_Eigen & L, const CPKLAMatrixD_Eigen & in,
-		CPKLAMatrixD_Eigen & out ) {
+void CPKLinAlg_Eigen::Cholesky_Solve( CPKLAMatrixD_Eigen & L, const CPKLAMatrixD_Eigen & in, CPKLAMatrixD_Eigen & out ) {
 	PK_TIMER_START_4( LINALG_Cholesky_Solve );
+	Eigen::MatrixXd & mL = *(Eigen::MatrixXd*)L.m_pMatrix;
+	// In-place factorization, so LLT keeps no n^2 copy of its own
 	PK_TIMER_START_4( LINALG_Cholesky_Actual );
-	Eigen::LLT<Eigen::MatrixXd> chol( *(Eigen::MatrixXd*)A.m_pMatrix );
+	Eigen::LLT<Eigen::Ref<Eigen::MatrixXd> > chol( mL );
 	PK_TIMER_STOP_4( LINALG_Cholesky_Actual );
-	auto tL = chol.matrixL();
-	PK_MEMLOG_FREE_VAR( L.m_iMemLogID, ((Eigen::MatrixXd*)L.m_pMatrix)->rows() * ((Eigen::MatrixXd*)L.m_pMatrix)->cols()*sizeof(double) );
-	*(Eigen::MatrixXd*)L.m_pMatrix = tL;
-	PK_MEMLOG_ALLOCATE_VAR( L.m_iMemLogID, ((Eigen::MatrixXd*)L.m_pMatrix)->rows() * ((Eigen::MatrixXd*)L.m_pMatrix)->cols()*sizeof(double) );
+	// The factor is in the lower triangle only, callers expect zeros above the diagonal
+	mL.triangularView<Eigen::StrictlyUpper>().setZero();
 	PK_MEMLOG_FREE_VAR( out.m_iMemLogID, ((Eigen::MatrixXd*)out.m_pMatrix)->rows() * ((Eigen::MatrixXd*)out.m_pMatrix)->cols()*sizeof(double) );
-	*(Eigen::MatrixXd*)out.m_pMatrix = tL.solve( *(Eigen::MatrixXd*)in.m_pMatrix );
+	*(Eigen::MatrixXd*)out.m_pMatrix = mL.triangularView<Eigen::Lower>().solve( *(Eigen::MatrixXd*)in.m_pMatrix );
 	PK_MEMLOG_ALLOCATE_VAR( out.m_iMemLogID, ((Eigen::MatrixXd*)out.m_pMatrix)->rows() * ((Eigen::MatrixXd*)out.m_pMatrix)->cols()*sizeof(double) );
 	PK_TIMER_STOP_4( LINALG_Cholesky_Solve );
 }
@@ -2148,15 +2147,15 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::DiagRegInverse( const CPKLAMatrixD_Eigen & M
 	// so retry with a larger shift instead of failing when that pushes A below the
 	// Cholesky's positivity test.
 	const int max_attempts = 5;
-	PK_TIMER_START_4( LINALG_Cholesky_Actual );
 	Eigen::LLT<Eigen::MatrixXd> llt; // Eigen's Cholesky object for A = LLᵀ with L lower-triangular
-	PK_TIMER_STOP_4( LINALG_Cholesky_Actual );
 	for (int attempt = 0; ; attempt++) {
 
 		Eigen::MatrixXd A = mat;
 		A.diagonal().array() += shift;
 
+		PK_TIMER_START_4( LINALG_Cholesky_Actual );
 		llt.compute( A ); // compute the Cholesky decomposition of A
+		PK_TIMER_STOP_4( LINALG_Cholesky_Actual );
 		if (llt.info() == Eigen::Success)
 			break;
 

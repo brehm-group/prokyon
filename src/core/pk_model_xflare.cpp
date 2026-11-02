@@ -2561,7 +2561,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_IN.pkiprintf( "Done (%.5f seconds).\n\n", PKGetTime() - t_kuu );
 
 
-	m_IN.pkiprintf( "Forming Kuf kernels for " PK_PF_ST "structures...",
+	m_IN.pkiprintf( "Forming Kuf kernels for " PK_PF_ST " structures...",
 		m_pImpl->m_pSGPModel->m_training_structures.size() );
 
 	double t_kuf = PKGetTime();
@@ -2605,6 +2605,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 		//m_pSGPModel->stack_Kuf();
 
 		m_IN.pkiprintf( "." );
+		if (((i_str + 1) % 90) == 0)
+			m_IN.pkiprintf( "\n" );
 	}
 
 	m_IN.pkiprintf( "\n" );

@@ -74,9 +74,9 @@ public:
 		int z;
 		double tf;
 
-		mae = 0.0;
+		mae  = 0.0;
 		rmse = 0.0;
-		max = 0.0;
+		max  = 0.0;
 
 		for (z=0;z<(int)m_vaPositions.size()*3;z++) {
 			tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaReferenceForces[ z/3 ][ z%3 ];
@@ -696,7 +696,7 @@ int main( int argc, char *argv[] ) {
 			if (z < 10)
 				fprintf( percentile, ";  Label" ); // For the 10 highest errors, also print the atom label
 		}
-		fprintf( stats, "\n" );
+		fprintf( percentile, "\n" );
 
 
 		m_IN.pkiprintf( "\n" );

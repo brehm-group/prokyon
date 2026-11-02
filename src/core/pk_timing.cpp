@@ -210,12 +210,14 @@ void CPKTimerEngine::Report() {
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>>>>>>>>>>> Timing Report >>>>>>>>>>>>\n\n" );
 
-	if (m_oaTimerSlotStack.size() != 0) {
-		m_IN.pkiprintf_err( PK_COL_PINK, "Warning: Timer stack is not empty.\n" );
-		for (z=0;z<(int)m_oaTimerSlotStack.size();z++)
-			m_IN.pkiprintf( "    %d.) %s\n", z+1, m_oaTimerSlotStack[ z ]->m_sName.c_str() );
-		m_IN.pkiprintf( "\n\n" );
-	}
+	#ifdef PK_TIMING_SELF_TIME
+		if (m_oaTimerSlotStack.size() != 0) {
+			m_IN.pkiprintf_err( PK_COL_PINK, "Warning: Timer stack is not empty.\n" );
+			for (z=0;z<(int)m_oaTimerSlotStack.size();z++)
+				m_IN.pkiprintf( "    %d.) %s\n", z+1, m_oaTimerSlotStack[ z ]->m_sName.c_str() );
+			m_IN.pkiprintf( "\n\n" );
+		}
+	#endif
 
 	#ifdef PK_TIMING_SELF_TIME
 		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
@@ -249,9 +251,16 @@ void CPKTimerEngine::Report() {
 			m_IN.pkiprintf( "\n" );
 		}
 
-		if (m_oaTimerSlots[ z ]->m_fSelfTime/ttot*100.0 >= 10.0)
+		// Without self time, color by total time (parents include their children)
+		#ifdef PK_TIMING_SELF_TIME
+			const double tcol = m_oaTimerSlots[ z ]->m_fSelfTime;
+		#else
+			const double tcol = m_oaTimerSlots[ z ]->m_fTime;
+		#endif
+
+		if (tcol/ttot*100.0 >= 10.0)
 			col = PK_COL_RED;
-		else if (m_oaTimerSlots[ z ]->m_fSelfTime/ttot*100.0 >= 1.0)
+		else if (tcol/ttot*100.0 >= 1.0)
 			col = PK_COL_YELLOW;
 		else
 			col = PK_COL_NORMAL;

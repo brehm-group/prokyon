@@ -1632,8 +1632,8 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
 	//Eigen::LLT<CPKLAMatrixD> chol( Kuu + Kuu_jitter * CPKLAMatrixD::Identity(Kuu.GetRows(), Kuu.GetCols()));
 	//L_inv = chol.matrixL().solve(Kuu_eye);
 
-	CPKLAMatrixD L( m_IN );
-	LA_Cholesky_Solve( Kuu_jittered(), L, Kuu_eye, m_L_inv );
+	CPKLAMatrixD L = Kuu_jittered(); // Overwritten by its Cholesky factor
+	LA_Cholesky_Solve( L, Kuu_eye, m_L_inv );
 
 	m_L_diag = m_L_inv.GetDiagonalVector();
 	// Kuu_inverse is not built here anymore. It costs ~n^3 and stores an n^2 matrix, while
@@ -1722,8 +1722,8 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	const CPKLAMatrixD Kuu_eye = CPKLAMatrixD::Identity( m_IN, m_Kuu.GetRows(), m_Kuu.GetCols() );
 
 	// Cholesky decompose Kuu + jitter * sigma^2 * I.
-	CPKLAMatrixD L( m_IN );
-	LA_Cholesky_Solve( Kuu_jittered(), L, Kuu_eye, m_L_inv );
+	CPKLAMatrixD L = Kuu_jittered(); // Overwritten by its Cholesky factor
+	LA_Cholesky_Solve( L, Kuu_eye, m_L_inv );
 
 	m_L_diag = m_L_inv.GetDiagonalVector();
 	//Kuu_inverse = LA_MatMatMul_TN( L_inv, L_inv ); // no need to built here anymore!
