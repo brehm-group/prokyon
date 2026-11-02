@@ -1996,13 +1996,12 @@ void CPKLinAlg_Eigen::Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKL
 	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)L.m_pMatrix );
 	// Upper block of A: D^1/2 Kuf^T, contributing Kuf * D * Kuf^T.
 
-	int kuf_rows = 0;
-	for (int z=0;z<(int)Kuf_kernels.size();z++)
-		kuf_rows += Kuf_kernels[ z ].GetRows();
-	Eigen::MatrixXd tmat( kuf_rows, Kuf_kernels[ 0 ].GetCols() );
+	const int kuf_cols = Kuf_kernels[ 0 ].GetCols();
+
+	Eigen::MatrixXd tmat( Kuu.GetCols(), kuf_cols ); // Kuu.GetCols() = sum of the Kuf_kernels rows
 	int row_counter = 0;
 	for (int z=0;z<(int)Kuf_kernels.size();z++) {
-		tmat.block( row_counter, 0, Kuf_kernels[ z ].GetRows(), Kuf_kernels[ 0 ].GetCols() ) =
+		tmat.block( row_counter, 0, Kuf_kernels[ z ].GetRows(), kuf_cols ) =
 			*(Eigen::MatrixXd*)Kuf_kernels[ z ].m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt().asDiagonal();
 		row_counter += Kuf_kernels[ z ].GetRows();
 	}

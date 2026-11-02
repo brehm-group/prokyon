@@ -107,7 +107,7 @@ public:
 
 	void stack_Kuu();
 
-	#ifndef PK_KUF_NO_DUPLICATE
+	#ifndef PK_XFLARE_NO_KUF
 		void stack_Kuf();
 	#endif
 
@@ -187,7 +187,7 @@ public:
 
 	CPKLAMatrixD m_Kuu;
 
-	#ifndef PK_KUF_NO_DUPLICATE
+	#ifndef PK_XFLARE_NO_KUF
 		CPKLAMatrixD m_Kuf;
 	#endif
 

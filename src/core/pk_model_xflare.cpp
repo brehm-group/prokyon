@@ -2613,7 +2613,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_IN.pkiprintf( "Done (%.5f seconds).\n", PKGetTime() - t_kuf );
 
 
-	#ifndef PK_KUF_NO_DUPLICATE
+	#ifndef PK_XFLARE_NO_KUF
 
 		m_IN.pkiprintf( "Stacking Kuf...\n" );
 

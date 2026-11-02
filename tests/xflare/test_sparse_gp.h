@@ -176,6 +176,21 @@ protected:
 
 	// Helper Functions -------------------------------------------
 
+	// Kuf as one matrix: m_Kuf itself, or the kernel blocks stacked when PK_XFLARE_NO_KUF drops it
+	static CPKLAMatrixD stacked_Kuf(const CXF_SparseGP& gp) {
+	#ifdef PK_XFLARE_NO_KUF
+		CPKLAMatrixD Kuf = CPKLAMatrixD::Zero(gp.m_IN, gp.m_n_sparse, gp.m_n_labels);
+		int count = 0;
+		for (const CPKLAMatrixD& K : gp.m_Kuf_kernels) {
+			Kuf.AssignBlock(K, K.GetRows(), gp.m_n_labels, 0, 0, count, 0);
+			count += K.GetRows();
+		}
+		return Kuf;
+	#else
+		return gp.m_Kuf;
+	#endif
+	}
+
 	// Sparse envs per-atom-type for one kernel
 	std::vector<int> counts(int k) const {
 		return sparse_gp->m_sparse_descriptors[k].m_n_clusters_by_type;
@@ -289,10 +304,11 @@ protected:
 			for (int i = 0; i < sparse_gp->m_Kuu_kernels[k].GetRows(); i++)
 				jitter( row++ ) = sparse_gp->m_Kuu_jitter * sig * sig;
 		}
+		const CPKLAMatrixD Kuf = stacked_Kuf(*sparse_gp);
 		return LA_MatAdd(
 			LA_MatAdd( sparse_gp->m_Kuu, jitter.ToDiagonalMatrix() ),
-			LA_MatMatMatMul( sparse_gp->m_Kuf, sparse_gp->m_noise_vector.ToDiagonalMatrix(),
-				sparse_gp->m_Kuf.Transpose() ) );
+			LA_MatMatMatMul( Kuf, sparse_gp->m_noise_vector.ToDiagonalMatrix(),
+				Kuf.Transpose() ) );
 	}
 
 	// A lower bound on cond2( Sigma^-1 ), read off the diagonal of R_inv as update_matrices_Cholesky() does.
@@ -660,7 +676,7 @@ protected:
 		method.update(*sparse_gp);
 
 		const CPKLAMatrixD M   = reference_M();
-		const CPKLAVectorD rhs = LA_MatVecMul(sparse_gp->m_Kuf, LA_VecVecCWMul(sparse_gp->m_noise_vector, sparse_gp->m_y));
+		const CPKLAVectorD rhs = LA_MatVecMul(stacked_Kuf(*sparse_gp), LA_VecVecCWMul(sparse_gp->m_noise_vector, sparse_gp->m_y));
 		const CPKLAVectorD lhs = LA_MatVecMul(M, sparse_gp->m_alpha);
 
 		ASSERT_EQ(lhs.GetDim(), rhs.GetDim()) << "alpha has the wrong dimensionality!";

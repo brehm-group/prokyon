@@ -43,11 +43,13 @@ TEST_F(SparseGPTest, AddOrderCommutativity) {
 	// out_file << "Kuf_GP1, Kuf_GP2\n";
 
 	// Check that Kuf matrices match
-	ASSERT_EQ(sparse_gp->m_Kuf.GetRows(), sparse_gp_2.m_Kuf.GetRows());
-	ASSERT_EQ(sparse_gp->m_Kuf.GetCols(), sparse_gp_2.m_Kuf.GetCols());
-	for (int i = 0; i < sparse_gp->m_Kuf.GetRows(); i++) {
-		for (int j = 0; j < sparse_gp->m_Kuf.GetCols(); j++) {
-			EXPECT_DOUBLE_EQ(sparse_gp->m_Kuf(i, j), sparse_gp_2.m_Kuf(i, j))
+	const CPKLAMatrixD Kuf_1 = stacked_Kuf(*sparse_gp);
+	const CPKLAMatrixD Kuf_2 = stacked_Kuf(sparse_gp_2);
+	ASSERT_EQ(Kuf_1.GetRows(), Kuf_2.GetRows());
+	ASSERT_EQ(Kuf_1.GetCols(), Kuf_2.GetCols());
+	for (int i = 0; i < Kuf_1.GetRows(); i++) {
+		for (int j = 0; j < Kuf_1.GetCols(); j++) {
+			EXPECT_DOUBLE_EQ(Kuf_1(i, j), Kuf_2(i, j))
 				<< "Kuf matrices do not match at (" << i << "," << j << ")";
 			// out_file << sparse_gp->m_Kuf(i, j) << ", " << sparse_gp_2.m_Kuf(i, j) << "\n";
 		}
@@ -123,8 +125,9 @@ TEST_F(SparseGPTest, AddSpecificEnvs) {
 	EXPECT_EQ(sparse_gp->m_Kuu.GetRows(), sparse_count);
 	EXPECT_EQ(sparse_gp->m_Kuu.GetCols(), sparse_count);
 
-	EXPECT_EQ(sparse_gp->m_Kuf.GetRows(), sparse_count);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), labels_count * 2);
+	const CPKLAMatrixD Kuf = stacked_Kuf(*sparse_gp);
+	EXPECT_EQ(Kuf.GetRows(), sparse_count);
+	EXPECT_EQ(Kuf.GetCols(), labels_count * 2);
 
 	// std::string filename = "test_sgp_add_specific_envs.csv";
 	// std::ofstream out_file(filename, std::ios::app);
@@ -138,7 +141,7 @@ TEST_F(SparseGPTest, AddSpecificEnvs) {
 	int col_offset = labels_count;
 	for (int row = 0; row < num_clusters; row++) {
 		for (int col = 0; col < labels_count; col++) {
-			EXPECT_NEAR(sparse_gp->m_Kuf(row, col + col_offset), kuf_block_0(row, col), tolerance);
+			EXPECT_NEAR(Kuf(row, col + col_offset), kuf_block_0(row, col), tolerance);
 			// out_file << sparse_gp->m_Kuf(row, col + col_offset) << ", "
 			// 		 << kuf_block_0(row, col) <<  ", "
 			// 		 << std::abs(sparse_gp->m_Kuf(row, col + col_offset) - kuf_block_0(row, col))
@@ -153,7 +156,7 @@ TEST_F(SparseGPTest, AddSpecificEnvs) {
 	int row_offset = num_clusters;
 	for (int row = 0; row < num_clusters; row++) {
 		for (int col = 0; col < labels_count; col++) {
-			EXPECT_NEAR(sparse_gp->m_Kuf(row + row_offset, col + col_offset), kuf_block_1(row, col), tolerance);
+			EXPECT_NEAR(Kuf(row + row_offset, col + col_offset), kuf_block_1(row, col), tolerance);
 			// out_file << sparse_gp->m_Kuf(row + row_offset, col + col_offset) << ", "
 			// 		 << kuf_block_1(row, col) <<  ", "
 			// 		 << std::abs(sparse_gp->m_Kuf(row + row_offset, col + col_offset) - kuf_block_1(row, col))
@@ -198,8 +201,8 @@ TEST_F(SparseGPTest, AddUncertainEnvsCap) {
 	EXPECT_EQ(sparse_gp->m_Kuu.GetRows(), sparse_count);
 	EXPECT_EQ(sparse_gp->m_Kuu.GetCols(), sparse_count);
 
-	EXPECT_EQ(sparse_gp->m_Kuf.GetRows(), sparse_count);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), labels_count);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetRows(), sparse_count);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetCols(), labels_count);
 }
 
 
@@ -257,8 +260,9 @@ TEST_F(SparseGPTest, AddUncertainEnvsThreshold) {
 	EXPECT_EQ(sparse_gp->m_Kuu.GetRows(), sparse_count);
 	EXPECT_EQ(sparse_gp->m_Kuu.GetCols(), sparse_count);
 
-	EXPECT_EQ(sparse_gp->m_Kuf.GetRows(), sparse_count);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), labels_count * 2);
+	const CPKLAMatrixD Kuf = stacked_Kuf(*sparse_gp);
+	EXPECT_EQ(Kuf.GetRows(), sparse_count);
+	EXPECT_EQ(Kuf.GetCols(), labels_count * 2);
 
 	// std::string filename = "test_sgp_add_uncertain_envs.csv";
 	// std::ofstream out_file(filename, std::ios::app);
@@ -273,7 +277,7 @@ TEST_F(SparseGPTest, AddUncertainEnvsThreshold) {
 	int col_offset = labels_count;
 	for (int row = 0; row < num_clusters_0; row++) {
 		for (int col = 0; col < labels_count; col++) {
-			EXPECT_NEAR(sparse_gp->m_Kuf(row, col + col_offset), kuf_block_0(row, col), tolerance);
+			EXPECT_NEAR(Kuf(row, col + col_offset), kuf_block_0(row, col), tolerance);
 			// out_file << sparse_gp->m_Kuf(row, col + col_offset) << ", "
 			// 		 << kuf_block_0(row, col) <<  ", "
 			// 		 << std::abs(sparse_gp->m_Kuf(row, col + col_offset) - kuf_block_0(row, col))
@@ -289,7 +293,7 @@ TEST_F(SparseGPTest, AddUncertainEnvsThreshold) {
 	int row_offset = num_clusters_0;
 	for (int row = 0; row < num_clusters_1; row++) {
 		for (int col = 0; col < labels_count; col++) {
-			EXPECT_NEAR(sparse_gp->m_Kuf(row + row_offset, col + col_offset), kuf_block_1(row, col), tolerance);
+			EXPECT_NEAR(Kuf(row + row_offset, col + col_offset), kuf_block_1(row, col), tolerance);
 			// out_file << sparse_gp->m_Kuf(row + row_offset, col + col_offset) << ", "
 			// 		 << kuf_block_1(row, col) <<  ", "
 			// 		 << std::abs(sparse_gp->m_Kuf(row + row_offset, col + col_offset) - kuf_block_1(row, col))
@@ -389,8 +393,9 @@ TEST_F(SparseGPTest, AddMixEnvsOverlap) {
 	EXPECT_GE(sparse_gp->m_Kuu.GetRows(), sparse_count);
 	EXPECT_GE(sparse_gp->m_Kuu.GetCols(), sparse_count);
 
-	EXPECT_GE(sparse_gp->m_Kuf.GetRows(), sparse_count);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), labels_count * 2);
+	const CPKLAMatrixD Kuf = stacked_Kuf(*sparse_gp);
+	EXPECT_GE(Kuf.GetRows(), sparse_count);
+	EXPECT_EQ(Kuf.GetCols(), labels_count * 2);
 
 	// std::string filename = "test_sgp_add_mix_envs.csv";
 	// std::ofstream out_file(filename, std::ios::app);
@@ -405,7 +410,7 @@ TEST_F(SparseGPTest, AddMixEnvsOverlap) {
 	int col_offset = labels_count;
 	for (int row = 0; row < 2; row++) {
 		for (int col = 0; col < labels_count; col++) {
-			EXPECT_NEAR(sparse_gp->m_Kuf(row + row_offset, col + col_offset), kuf_block_0(row + row_offset, col), tolerance);
+			EXPECT_NEAR(Kuf(row + row_offset, col + col_offset), kuf_block_0(row + row_offset, col), tolerance);
 			// out_file << sparse_gp->m_Kuf(row + row_offset, col + col_offset) << ", "
 			// 		 << kuf_block_0(row + row_offset, col) <<  ", "
 			// 		 << std::abs(sparse_gp->m_Kuf(row + row_offset, col + col_offset) - kuf_block_0(row + row_offset, col))
@@ -721,7 +726,7 @@ TEST_F(SparseGPTest, CURKuuCapsAllTypes) {
 		GTEST_SKIP() << "Needs a type with at least 2 atoms (environments)";
 
 	const int n_present = count_present_types(before);
-	const int initial_kuf_cols = sparse_gp->m_Kuf.GetCols();
+	const int initial_kuf_cols = stacked_Kuf(*sparse_gp).GetCols();
 
 	sparse_gp->m_avg_env_per_type = 0;
 	sparse_gp->m_min_env_per_type = 1; // flat cap of one env per type
@@ -738,9 +743,9 @@ TEST_F(SparseGPTest, CURKuuCapsAllTypes) {
 	const int rows = n_present * (int)kernels.size();
 	EXPECT_EQ(sparse_gp->m_Kuu.GetRows(), rows);
 	EXPECT_EQ(sparse_gp->m_Kuu.GetCols(), rows);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetRows(), rows);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetRows(), rows);
 	// The only frame is the last one, so it is never dropped
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), initial_kuf_cols);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetCols(), initial_kuf_cols);
 }
 
 
@@ -773,8 +778,8 @@ TEST_F(SparseGPTest, CURKuuAfterPrune) {
 	EXPECT_LT(sum_clusters, (int)kernels.size() * struc_1->m_noa) << "CUR pruned nothing!";
 	EXPECT_EQ(sparse_gp->m_n_sparse, sum_clusters) << "n_sparse out of sync with cluster counts!";
 	EXPECT_EQ(sparse_gp->m_Kuu.GetRows(), sum_clusters);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetRows(), sum_clusters);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), sparse_gp->m_n_labels);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetRows(), sum_clusters);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetCols(), sparse_gp->m_n_labels);
 
 	// The pruned model must still yield valid uncertainties
 	sparse_gp->update_matrices_QR();
@@ -1057,8 +1062,8 @@ TEST_F(SparseGPTest, RunCURRespectsCapsAllMethods) {
 
 			EXPECT_EQ(gp.m_n_sparse, sum_clusters)      << "Number of clusters do not match for method " << method << " (seq " << seq << ")";
 			EXPECT_EQ(gp.m_Kuu.GetRows(), sum_clusters) << "Number of Kuu rows do not match for method " << method << " (seq " << seq << ")";
-			EXPECT_EQ(gp.m_Kuf.GetRows(), sum_clusters) << "Number of Kuf rows do not match for method " << method << " (seq " << seq << ")";
-			EXPECT_EQ(gp.m_Kuf.GetCols(), gp.m_n_labels)  << "Number of Kuf cols do not match for method " << method << " (seq " << seq << ")";
+			EXPECT_EQ(stacked_Kuf(gp).GetRows(), sum_clusters) << "Number of Kuf rows do not match for method " << method << " (seq " << seq << ")";
+			EXPECT_EQ(stacked_Kuf(gp).GetCols(), gp.m_n_labels)  << "Number of Kuf cols do not match for method " << method << " (seq " << seq << ")";
 		}
 	}
 }
@@ -1161,8 +1166,8 @@ TEST_F(SparseGPTest, CURPrunesKernelsWithFullBuffer) {
 
 	EXPECT_EQ(sparse_gp->m_n_sparse, sum_clusters)      << "Number of clusters do not match";
 	EXPECT_EQ(sparse_gp->m_Kuu.GetRows(), sum_clusters) << "Number of Kuu rows do not match";
-	EXPECT_EQ(sparse_gp->m_Kuf.GetRows(), sum_clusters) << "Number of Kuf rows do not match";
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), sparse_gp->m_n_labels) << "Number of Kuf cols do not match";
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetRows(), sum_clusters) << "Number of Kuf rows do not match";
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetCols(), sparse_gp->m_n_labels) << "Number of Kuf cols do not match";
 }
 
 
@@ -1779,7 +1784,9 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsDropsFrame) {
 
 	// Drop frame 0, then stack Kuf (as `CUR_Kuu` does after the call)
 	sparse_gp->remove_reference_strucs({0});
-	sparse_gp->stack_Kuf();
+	#ifndef PK_XFLARE_NO_KUF
+		sparse_gp->stack_Kuf();
+	#endif
 
 	// Structural bookkeeping
 	EXPECT_EQ(sparse_gp->m_n_strucs, 1);
@@ -1797,7 +1804,7 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsDropsFrame) {
 	EXPECT_EQ(sparse_gp->m_n_labels, frame1_width);
 	EXPECT_EQ(sparse_gp->m_y.GetDim(), frame1_width);
 	EXPECT_EQ(sparse_gp->m_noise_vector.GetDim(), frame1_width);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), sparse_gp->m_n_labels);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetCols(), sparse_gp->m_n_labels);
 
 	// label_count is a valid prefix-sum of size n_strucs+1 ending at n_labels
 	ASSERT_EQ((int)sparse_gp->m_label_count.size(), sparse_gp->m_n_strucs + 1);
@@ -1806,7 +1813,7 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsDropsFrame) {
 
 	// Sparse rows are untouched by a frame removal
 	EXPECT_EQ(sparse_gp->m_n_sparse, old_n_sparse);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetRows(), old_n_sparse);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetRows(), old_n_sparse);
 	for (size_t k = 0; k < kernels.size(); k++)
 		EXPECT_EQ(sparse_gp->m_sparse_descriptors[k].m_n_clusters, old_clusters[k]);
 
@@ -1854,7 +1861,9 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsMiddleFrame) {
 
 	// Drop the middle frame
 	sparse_gp->remove_reference_strucs({1});
-	sparse_gp->stack_Kuf();
+	#ifndef PK_XFLARE_NO_KUF
+		sparse_gp->stack_Kuf();
+	#endif
 
 	EXPECT_EQ(sparse_gp->m_n_strucs, 2);
 	EXPECT_EQ((int)sparse_gp->m_training_structures.size(), 2);
@@ -1908,7 +1917,9 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsMultiple) {
 
 	// Drop frames 0 and 2, keep the middle one
 	sparse_gp->remove_reference_strucs({0, 2});
-	sparse_gp->stack_Kuf();
+	#ifndef PK_XFLARE_NO_KUF
+		sparse_gp->stack_Kuf();
+	#endif
 
 	EXPECT_EQ(sparse_gp->m_n_strucs, 1);
 	EXPECT_EQ((int)sparse_gp->m_training_structures.size(), 1);
@@ -1962,7 +1973,7 @@ TEST_F(SparseGPTest, CURKuuPrunesEmptyFrame) {
 	EXPECT_EQ(sparse_gp->m_n_strucs, 1);
 	EXPECT_EQ((int)sparse_gp->m_training_structures.size(), 1);
 	EXPECT_EQ(sparse_gp->m_n_labels, frame1_width);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), sparse_gp->m_n_labels);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetCols(), sparse_gp->m_n_labels);
 	ASSERT_EQ((int)sparse_gp->m_label_count.size(), 2);
 	EXPECT_EQ(sparse_gp->m_label_count[1], frame1_width);
 }
@@ -2014,7 +2025,7 @@ TEST_F(SparseGPTest, CURKuuKeepsPopulatedFrames) {
 	EXPECT_TRUE(sparse_gp->m_removed_frames.empty());
 	EXPECT_EQ(sparse_gp->m_n_strucs, 2);
 	EXPECT_EQ((int)sparse_gp->m_training_structures.size(), 2);
-	EXPECT_EQ(sparse_gp->m_Kuf.GetCols(), sparse_gp->m_n_labels);
+	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetCols(), sparse_gp->m_n_labels);
 }
 
 
@@ -2033,12 +2044,14 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsAfterPrune) {
 	sparse_gp->add_all_environments(*struc_2, false);                // frame 1
 
 	sparse_gp->remove_reference_strucs({0});
-	sparse_gp->stack_Kuf();
+	#ifndef PK_XFLARE_NO_KUF
+		sparse_gp->stack_Kuf();
+	#endif
 
 	// Sizes consistent for the solver
-	ASSERT_EQ(sparse_gp->m_Kuf.GetCols(), sparse_gp->m_n_labels);
+	ASSERT_EQ(stacked_Kuf(*sparse_gp).GetCols(), sparse_gp->m_n_labels);
 	ASSERT_EQ(sparse_gp->m_y.GetDim(), sparse_gp->m_n_labels);
-	ASSERT_EQ(sparse_gp->m_Kuf.GetRows(), sparse_gp->m_n_sparse);
+	ASSERT_EQ(stacked_Kuf(*sparse_gp).GetRows(), sparse_gp->m_n_sparse);
 
 	// The pruned model still trains and predicts with valid variances
 	sparse_gp->update_matrices_QR();
