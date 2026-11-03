@@ -413,6 +413,11 @@ public:
 
 	void StableSort();
 
+	// Write "key = { ... }" in input file syntax; reals keep all digits
+	static void WriteRealList( FILE *a, const char *key, const std::vector<double> & v );
+
+	static void WriteIntegerList( FILE *a, const char *key, const std::vector<int> & v );
+
 
 private:
 

@@ -414,9 +414,9 @@ void WriteHeader( CPKInstance & inst ) {
 		inst.pkiprintf( "Running in %s\n", cwd );
 	}
 
-	inst.pkiprintf( "\n    -----------------------------------------------\n\n" );
+	inst.pkiprintf( "\n  -----------------------------------------------\n\n" );
 
-	inst.pkiprintf( "    Technical information:\n\n" );
+	inst.pkiprintf( "  Technical information:\n\n" );
 
 
 	{ /*********   Compiler   **********************************************************************************/
@@ -808,7 +808,7 @@ void WriteHeader( CPKInstance & inst ) {
 	} /****************************************************************************************************************/
 
 
-	inst.pkiprintf( "\n    -----------------------------------------------\n\n" );
+	inst.pkiprintf( "\n  -----------------------------------------------\n\n" );
 
 
 	inst.pkiprintf( "\n" );

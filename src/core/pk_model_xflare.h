@@ -113,6 +113,23 @@ class CPKXFlareSelector_ScaledLocal;
 
 
 
+// What the trigger and the selectors receive at a reference step, kept for the restart state
+class CPKXFlareHistoryFrame {
+public:
+
+	CPKXFlareHistoryFrame( const std::vector<std::vector<double> > & loc, const std::vector<double> & realerr ) :
+		m_faaLocalUncertainty( loc ), m_faRealError( realerr ) {
+	}
+
+
+	std::vector<std::vector<double> > m_faaLocalUncertainty; // One per kernel
+	std::vector<double> m_faRealError;
+};
+
+
+
+
+
 class CPKSnapshot_XFlare : public CPKSnapshot {
 
 	friend class CPKModel_XFlare;
@@ -355,11 +372,27 @@ private:
 	void PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const;
 
 
+	void PrintCURTypeCaps() const;
+
+
 	int ReadRestartFile();
 
 
 	// Returns PK_ERR_END_OF_FILE after the last frame. ref_id is -1 without a "ref_index" tag
 	int ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & ref_id );
+
+
+	// Hyperparameters, energy offset, counters and the history frames, everything the restart frames do not hold
+	int WriteStateFile();
+
+
+	// The <State> section if the state file fits the restored frames, else NULL (with a warning).
+	// `pdb` receives the database that owns the section
+	CPKDatabaseSection* ReadStateFile( CPKDatabase *& pdb, const std::vector<CPKSnapshot_XFlare*> & snaparr, int ref_id_last );
+
+
+	// Applies a state section from ReadStateFile() to the restored model, part by part
+	void RestoreState( CPKDatabaseSection *ps );
 
 
 	int SetHyperparameters( const std::vector<double> & hyps );
@@ -424,12 +457,17 @@ private:
 	std::string m_sRestartFileName;
 	std::string m_sArchiveFileName;
 	std::string m_sClustersFileName;
+	std::string m_sStateFileName;
 	bool m_bArchiveStarted;
 	bool m_bRestartStarted;
 	bool m_bClustersStarted;
+	bool m_bStateStarted;
 
 	CPKXFlareTrigger *m_pTrigger;
 	std::vector<CPKXFlareSelector*> m_oaSelectors; // One per kernel
+
+	// The last history_ref + 1 reference frames, from which the restart rebuilds the trigger and selector histories
+	CPKRingBuffer<CPKXFlareHistoryFrame> m_oaHistoryFrames;
 
 	bool m_bHostKernelSet;
 

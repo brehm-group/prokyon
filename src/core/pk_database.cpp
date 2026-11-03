@@ -522,6 +522,29 @@ static PK_CONSOLE_COLOR PKDBSourceColFunc( int source ) {
 
 
 
+void CPKDatabase::WriteRealList( FILE *a, const char *key, const std::vector<double> & v ) {
+
+	// "%.16e" round-trips a double and is always read back as Real, never as Integer
+	fprintf( a, "%s = {", key );
+	for (int z=0;z<(int)v.size();z++)
+		fprintf( a, "%s %.16e", (z == 0) ? "" : ",", v[ z ] );
+	fprintf( a, " }\n" );
+}
+
+
+
+
+void CPKDatabase::WriteIntegerList( FILE *a, const char *key, const std::vector<int> & v ) {
+
+	fprintf( a, "%s = {", key );
+	for (int z=0;z<(int)v.size();z++)
+		fprintf( a, "%s %d", (z == 0) ? "" : ",", v[ z ] );
+	fprintf( a, " }\n" );
+}
+
+
+
+
 void CPKDatabase::PrintTree( FILE *a, bool color ) const {
 
 	if (m_pRootNode == NULL)
@@ -538,8 +561,8 @@ void CPKDatabase::PrintTree( FILE *a, bool color ) const {
 		color = false; // No color for file output
 
 	if (color) {
-		pkprintf_or_file( PK_COL_WHITE, a, "-------------------------------------------------------------------------------------------\n" );
-		pkprintf_or_file( PK_COL_WHITE, a, "    Entry Source:" );
+		pkprintf_or_file( PK_COL_WHITE, a, "-------------------------------------------------\n" );
+		pkprintf_or_file( PK_COL_WHITE, a, "  Entry Source:" );
 		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_DEFAULT ) != ia.end())
 			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_DEFAULT ), a, "  [Default]" );
 		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_INPUTFILE ) != ia.end())
@@ -551,11 +574,11 @@ void CPKDatabase::PrintTree( FILE *a, bool color ) const {
 		pkprintf_or_file( a, "\n" );
 	}
 
-	pkprintf_or_file( PK_COL_WHITE, a, "-------------------------------------------------------------------------------------------\n\n" );
+	pkprintf_or_file( PK_COL_WHITE, a, "-------------------------------------------------\n\n" );
 
 	REC_PrintOrFileTree( a, m_pRootNode, 0, 0xFFFFFFFF, true, color );
 
-	pkprintf_or_file( PK_COL_WHITE, a, "\n-------------------------------------------------------------------------------------------\n" );
+	pkprintf_or_file( PK_COL_WHITE, a, "\n-------------------------------------------------\n\n" );
 }
 
 
@@ -1234,7 +1257,7 @@ bool CPKDatabaseSection::SubsectionExists( const char *name ) const {
 
 const CPKDatabaseSection* CPKDatabaseSection::GetNextSubsection( const CPKDatabaseSection *previous ) const {
 
-	if (m_oaEntries.size() == 0)
+	if (m_oaChildSections.size() == 0)
 		return NULL;
 
 	if (previous == NULL)
@@ -1377,7 +1400,7 @@ _found:
 
 CPKDatabaseSection* CPKDatabaseSection::GetNextSubsection( const CPKDatabaseSection *previous ) {
 
-	if (m_oaEntries.size() == 0)
+	if (m_oaChildSections.size() == 0)
 		return NULL;
 
 	if (previous == NULL)

@@ -192,14 +192,14 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 			goto _noinp;
 		}
 
-		pkiprintf( "Reading input file \"%s\" ...\n", m_sInputFileName.c_str() );
+		pkiprintf( "  Reading input file \"%s\"...\n", m_sInputFileName.c_str() );
 
 		if (!m_pDatabase->ReadFile( m_sInputFileName.c_str(), PK_DATABASE_SOURCE_INPUTFILE )) {
 			pkiprintf_err( "Error: Could not read input file.\n\n" );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
-		pkiprintf( "Success.\n\n" );
+		pkiprintf( "  Success.\n\n" );
 
 		m_pDatabase->PrintTree();
 	}
@@ -227,7 +227,7 @@ _noinp:
 	}
 
 	if (m_iDoRestart != 0)
-		pkiprintf( "Will restart from \"%s\".\n\n", GetRestartFileName().c_str() );
+		pkiprintf( "  Will restart from \"%s\".\n\n", GetRestartFileName().c_str() );
 
 	m_pSystem = new CPKSystem( *this );
 
@@ -241,9 +241,9 @@ _noinp:
 
 void CPKInstance::InitParallelization() {
 
-	pkiprintf( "\n\n    -----------------------------------------------\n\n" );
+	pkiprintf( "\n  -----------------------------------------------\n\n" );
 
-	pkiprintf( PK_COL_WHITE, "    Parallelization:\n\n" );
+	pkiprintf( PK_COL_WHITE, "  Parallelization:\n\n" );
 
 
 	if (m_iMaxThreadCount < 1) { // If >= 1, it was already set from the host
@@ -265,31 +265,31 @@ void CPKInstance::InitParallelization() {
 			m_iMaxThreadCount = ti;
 
 			#if !defined(PK_USE_OMP) || !defined(_OPENMP)
-				pkiprintf_err( PK_COL_PINK, "    Warning: Input file contains max thread count, but OpenMP is not active.\n\n" );
+				pkiprintf_err( PK_COL_PINK, "  Warning: Input file contains max thread count, but OpenMP is not active.\n\n" );
 			#endif
 		}
 	}
 
 
 	#ifdef PK_USE_OMP
-		pkiprintf( PK_COL_WHITE, "    " );
+		pkiprintf( PK_COL_WHITE, "  " );
 		pkiprintf( "OpenMP is " );
 		pkiprintf( PK_COL_GREEN, "enabled" );
 		pkiprintf( " in the source code.   (\"#define PK_USE_OMP\")\n" );
 	#else
-		pkiprintf( PK_COL_WHITE, "    " );
+		pkiprintf( PK_COL_WHITE, "  " );
 		pkiprintf( "OpenMP is " );
 		pkiprintf( PK_COL_RED, "disabled" );
 		pkiprintf( " in the source code.  (\"#define PK_USE_OMP\")\n" );
 	#endif
 
     #ifdef _OPENMP
-		pkiprintf( PK_COL_WHITE, "    " );
+		pkiprintf( PK_COL_WHITE, "  " );
 		pkiprintf( "OpenMP is " );
 		pkiprintf( PK_COL_GREEN, "enabled" );
 		pkiprintf( " in the compiler.      (\"-fopenmp\")\n" );
 	#else
-		pkiprintf( PK_COL_WHITE, "    " );
+		pkiprintf( PK_COL_WHITE, "  " );
 		pkiprintf( "OpenMP is " );
 		pkiprintf( PK_COL_RED, "disabled" );
 		pkiprintf( " in the compiler.     (\"-fopenmp\")\n" );
@@ -298,28 +298,28 @@ void CPKInstance::InitParallelization() {
 	pkiprintf( "\n" );
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
-		pkiprintf( PK_COL_WHITE, "    --> " );
+		pkiprintf( PK_COL_WHITE, "  --> " );
 		pkiprintf( PK_COL_GREEN, "Will use OpenMP parallelization.\n\n" ); 
-		pkiprintf( "    Hardware threads avail.: %4d\n", omp_get_num_procs() );
-		pkiprintf( "    Host/Global max threads: %4d\n", omp_get_max_threads() );
+		pkiprintf( "  Hardware threads avail.: %4d\n", omp_get_num_procs() );
+		pkiprintf( "  Host/Global max threads: %4d\n", omp_get_max_threads() );
 		if (m_iMaxThreadCount < 1) {
 			m_iMaxThreadCount = omp_get_max_threads();
-			pkiprintf( "    Prokyon max threads:        unspecified --> using %d\n", m_iMaxThreadCount );
+			pkiprintf( "  Prokyon max threads:        unspecified --> using %d\n", m_iMaxThreadCount );
 		} else {
 			if (m_iMaxThreadCount != omp_get_max_threads()) {
-				pkiprintf( "    Prokyon max threads:     %4d", m_iMaxThreadCount );
+				pkiprintf( "  Prokyon max threads:     %4d", m_iMaxThreadCount );
 				pkiprintf( PK_COL_RED, " --> overriding host value" );
 				pkiprintf( "\n" );
 			} else
-				pkiprintf( "    Prokyon max threads:     %4d\n", m_iMaxThreadCount );
+				pkiprintf( "  Prokyon max threads:     %4d\n", m_iMaxThreadCount );
 			omp_set_num_threads( m_iMaxThreadCount );
 		}
 	#else
-		pkiprintf( PK_COL_WHITE, "    --> " );
+		pkiprintf( PK_COL_WHITE, "  --> " );
 		pkiprintf( PK_COL_RED, "Will not use OpenMP (serial run).\n" );
 	#endif
 
-	pkiprintf( "\n    -----------------------------------------------\n\n" );
+	pkiprintf( "\n  -----------------------------------------------\n\n" );
 }
 
 

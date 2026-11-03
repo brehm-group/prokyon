@@ -412,7 +412,7 @@ int main( int argc, char *argv[] ) {
 
 	UNUSED(argc);
 
-	int ret, z, z2, stepidx;
+	int ret, z, z2, stepidx, stepoffset;
 	bool predict_energy;
 
 
@@ -629,8 +629,9 @@ int main( int argc, char *argv[] ) {
 		// The model reads the input file only in InitializeModel(), so look for the entry here
 		const CPKDatabaseSection *pdb_model = m_IN.DBRoot()->GetNextSubsectionByName( "xFlare" );
 
-		// Neither set before nor in the input file...
-		if (!m_IN.IsEnergyOffsetSet() && ((pdb_model == NULL) || !pdb_model->KeyExists( "energy_offset" ))) {
+		// Neither set before nor in the input file, and no restart (its state holds the offset)...
+		if (!m_IN.IsEnergyOffsetSet() && ((pdb_model == NULL) || !pdb_model->KeyExists( "energy_offset" )) &&
+				(m_IN.GetRestart() == 0)) {
 
 			// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
 			const double e0 = psnap->m_fReferenceEnergy + 70.0*m_IN.GetSystem()->GetAtomCount();
@@ -712,6 +713,12 @@ int main( int argc, char *argv[] ) {
 		PrintStepTableHeader( m_IN, model );
 		PrintStepTableLine( m_IN, model );
 
+
+		// A restart continues the step numbers of the run before, which stopped after nstart frames
+		if (m_IN.GetRestart() != 0)
+			stepoffset = nstart / nstride;
+		else
+			stepoffset = 0;
 
 		for (stepidx=0;stepidx<(int)g_oaSnapshots.size();stepidx++) {
 
@@ -864,7 +871,7 @@ _nopredict:
 
 				ml_succ++;
 
-				m_IN.pkiprintf( "  %5d  %2s%4d  %7.3f %7.3f %8s", stepidx+1, "ML", ml_succ, t_load, t_pred, "" );
+				m_IN.pkiprintf( "  %5d  %2s%4d  %7.3f %7.3f %8s", stepoffset+stepidx+1, "ML", ml_succ, t_load, t_pred, "" );
 
 				for (z2=0;z2<model->KernelCount();z2++)
 					m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
@@ -941,7 +948,7 @@ _nopredict:
 					PrintStepTableLine( m_IN, model );
 				}
 
-				m_IN.pkiprintf( "  %5d  %-6s", stepidx+1, "--REF" );
+				m_IN.pkiprintf( "  %5d  %-6s", stepoffset+stepidx+1, "--REF" );
 
 				if (!nopredict)
 					m_IN.pkiprintf( "  %7.3f %7.3f", t_load, t_pred );
