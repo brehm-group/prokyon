@@ -323,6 +323,17 @@ public:
 	int NextSnapshot();
 
 
+	// Continues the snapshot numbering of a restarted run; only before the first snapshot
+	int SetSnapshotCounter( int i ) {
+		if (m_pCurrentSnapshot != NULL) {
+			pkiprintf_err( "\nCPKInstance::SetSnapshotCounter(): Error: Must be called before the first snapshot.\n\n" );
+			return PK_ERR_INVALID_CALL;
+		}
+		m_iSnapshotCounter = i;
+		return PK_SUCCESS;
+	}
+
+
 	int SetCellVectors( const CPKVector3 & va, const CPKVector3 & vb, const CPKVector3 & vc );
 
 

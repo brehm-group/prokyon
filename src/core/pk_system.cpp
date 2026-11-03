@@ -94,7 +94,7 @@ void CPKSystem::PrintTypeInfo() const {
 
 	int z;
 
-	m_IN.pkiprintf( "System contains %d types:\n", (int)m_saTypes.size() );
+	m_IN.pkiprintf( "System contains %d types:\n\n", (int)m_saTypes.size() );
 	for (z=0;z<(int)m_saTypes.size();z++)
 		m_IN.pkiprintf( "    Type %2d:  %-8s  (%5d atoms)\n",
 			z+1, m_saTypes[ z ].c_str(), m_iaTypeCount[ z ] );

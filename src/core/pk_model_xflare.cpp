@@ -96,9 +96,9 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
 		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
 		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
-		m_bClustersStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ),
-		m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ), m_fLast_err_mae( -1.0 ),
-		m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_pImpl( NULL ) {
+		m_bClustersStarted( false ), m_bStateStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ),
+		m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
+		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -226,13 +226,22 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel->m_counts_per_type = GetSystem()->m_iaTypeCount;
 	m_pImpl->m_pSGPModel->m_type_names = GetSystem()->m_saTypes;
 
+	if (m_bCUR)
+		PrintCURTypeCaps();
+
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
 	m_bRestartStarted = false; // prokyon.restart is started on the first write
 	m_bClustersStarted = false; // clusters.xyz is started on the first write
+	m_bStateStarted = false; // prokyon.state is started on the first write
 
 	m_sRestartFileName = m_IN.GetRestartFileName();
 	m_sArchiveFileName = m_IN.GetOutputFileName( "structures.xyz" );
 	m_sClustersFileName = m_IN.GetOutputFileName( "clusters.xyz" );
+	m_sStateFileName = m_IN.GetOutputFileName( "prokyon.state" );
+
+	// The scaled_local selectors keep the current frame plus history_ref past ones
+	m_oaHistoryFrames.SetDepth( m_iHistoryRef + 1 );
+	m_oaHistoryFrames.Clear();
 
 
 	if (m_IN.GetRestart() != 0) {
@@ -894,6 +903,9 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 		m_pTrigger->ProcessReferenceFrame( &pfs->m_faRealForceError, &pfs->m_faaLoc, psor, pdtc );
 
+		// A restart feeds these frames to the selectors and the trigger again
+		m_oaHistoryFrames.Push( CPKXFlareHistoryFrame( pfs->m_faaLoc, pfs->m_faRealForceError ) );
+
 
 		// Pick environments based on the Selector classes; they know all reference frames (including the current one) here,
 		// but scaled_local fits c_a on the past ones only
@@ -939,6 +951,15 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 				PK_GetErrorIDString( ret ) );
 			return ret;
 		}
+	}
+
+	// Last, so that it holds this step's counters and any new hyperparameters
+	ret = WriteStateFile();
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Could not write state file (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
 	}
 
 	m_fLast_t_train = PKGetTime() - t0;
@@ -2061,21 +2082,43 @@ void CPKModel_XFlare::PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const {
 
 	const int n_types = GetSystem()->m_iNSpecies;
 
-	m_IN.pkiprintf( "Cutoff matrix (rows: central atom type, columns: neighbor atom type), in Angstrom:\n" );
+	m_IN.pkiprintf( "(rows: central atom type, columns: neighbor atom type):\n\n" );
 
-	m_IN.pkiprintf( "        %-4s", "" );
+	m_IN.pkiprintf( "    %-4s", "" );
 	for (int b = 0; b < n_types; b++)
 		m_IN.pkiprintf( "%8s", GetSystem()->m_saTypes[ b ].c_str() );
 	m_IN.pkiprintf( "\n" );
 
 	for (int a = 0; a < n_types; a++) {
-		m_IN.pkiprintf( "        %-4s", GetSystem()->m_saTypes[ a ].c_str() );
+		m_IN.pkiprintf( "    %-4s", GetSystem()->m_saTypes[ a ].c_str() );
 		for (int b = 0; b < n_types; b++)
 			m_IN.pkiprintf( "%8.3f", cutoffs( a, b ) );
 		m_IN.pkiprintf( "\n" );
 	}
 
-	m_IN.pkiprintf( "\n\n" );
+	m_IN.pkiprintf( "\n" );
+}
+
+
+
+
+void CPKModel_XFlare::PrintCURTypeCaps() const {
+
+	// The caps follow from avg_nenvs, min_nenvs and the composition; all kernels share them
+	const std::vector<int> caps = m_pImpl->m_pSGPModel->CUR_type_caps( 0 );
+	int z, cap_total;
+
+	cap_total = 0;
+	for (z=0;z<(int)caps.size();z++)
+		cap_total += caps[ z ];
+
+	m_IN.pkiprintf( "\nMaximum number of retained sparse environments per type%s:\n\n",
+		(KernelCount() > 1) ? " for each kernel" : "" );
+	for (z=0;z<(int)caps.size();z++)
+		m_IN.pkiprintf( "    Type %2d:  %-8s  (%6d envs)\n", z+1, GetSystem()->m_saTypes[ z ].c_str(), caps[ z ] );
+	m_IN.pkiprintf( "    ---------------------------------\n" );
+	m_IN.pkiprintf( "    Total:    %-8s  (%6d envs)\n", "", cap_total );
+	m_IN.pkiprintf( "\n" );
 }
 
 
@@ -2250,12 +2293,6 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 	if (GetCommentValue( comment, "energy", value )) {
 		if (IsValidFloat( value.c_str() )) {
 			snap->m_fReferenceEnergy = atof( value.c_str() ); // kJ/mol, as written
-			if (!m_bReferenceEnergyOffsetSet) {
-				// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
-				m_fReferenceEnergyOffset = snap->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount();
-				m_bReferenceEnergyOffsetSet = true;
-				m_IN.pkiprintf( "    Set reference energy offset to %f\n", m_fReferenceEnergyOffset );
-			}
 			snap->m_bRefEnergySet = true;
 		} else
 			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", value.c_str() );
@@ -2297,7 +2334,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 	t0 = PKGetTime();
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>>>> Restart >>>>>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>>>>> Restart >>>>>>\n\n" );
 
 	m_IN.pkiprintf( "Reading \"%s\", new frames will be appended to it...\n\n", m_sRestartFileName.c_str() );
 
@@ -2353,9 +2390,34 @@ int CPKModel_XFlare::ReadRestartFile() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
+	// The run state, NULL if the state file is missing or does not fit these frames
+	CPKDatabase *pstate;
+	CPKDatabaseSection *ps = ReadStateFile( pstate, snaparr, ref_ids.back() );
+
+	// The energy labels below need the offset the run trained with
+	double offset;
+	if ((ps != NULL) && ps->KeyExists( "energy_offset" ) &&
+			ps->GetReal( offset, "energy_offset", "CPKModel_XFlare::ReadRestartFile()" )) {
+		if (m_bReferenceEnergyOffsetSet && (offset != m_fReferenceEnergyOffset))
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Using the stored energy offset %f instead of %f.\n\n",
+				offset, m_fReferenceEnergyOffset );
+		m_fReferenceEnergyOffset = offset;
+		m_bReferenceEnergyOffsetSet = true;
+	} else if (!m_bReferenceEnergyOffsetSet) {
+		for (z=0;z<(int)snaparr.size();z++) {
+			if (snaparr[ z ]->m_bRefEnergySet) {
+				// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
+				m_fReferenceEnergyOffset = snaparr[ z ]->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount();
+				m_bReferenceEnergyOffsetSet = true;
+				m_IN.pkiprintf( "    Set reference energy offset to %f\n\n", m_fReferenceEnergyOffset );
+				break;
+			}
+		}
+	}
+
 	/*************************************************************************/
 
-	m_IN.pkiprintf( "(b) Adding environments...\n\n" );
+	m_IN.pkiprintf( "(b) Restoring the model data...\n\n" );
 
 	t1 = PKGetTime();
 
@@ -2509,7 +2571,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_IN.pkiprintf( ") / %4d\n", GetSystem()->GetAtomCount() );
 	}
 
-	m_IN.pkiprintf( "\nAdded all environments.\n\n" );
+	m_IN.pkiprintf( "\n    Added all environments in %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	// Restore m_iaEnvsAdded from the last frame
 	m_pImpl->m_pSGPModel->m_iaEnvsAdded.assign( snaparr.back()->m_iaEnvsAdded.begin(), snaparr.back()->m_iaEnvsAdded.end() );
@@ -2532,10 +2594,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 		}
 		m_pImpl->m_pSGPModel->m_frame_id_counter = max_id + 1; // Frames added later continue after the restored ones
 	} else
-		m_IN.pkiprintf( PK_COL_PINK, "\n    Warning: Not all frames carry a \"ref_index\" tag, the restored frames are re-numbered from 0.\n" );
+		m_IN.pkiprintf( PK_COL_PINK, "\nWarning: Not all frames carry a \"ref_index\" tag, the restored frames are re-numbered from 0.\n\n" );
 
 
-	m_IN.pkiprintf( "Forming Kuu kernels...\n" );
+	m_IN.pkiprintf( "    Forming Kuu kernels...\n" );
 
 	double t_kuu = PKGetTime();
 	
@@ -2550,18 +2612,18 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_pImpl->m_pSGPModel->m_n_sparse += m_pImpl->m_pSGPModel->m_sparse_descriptors[ i ].m_n_clusters;
 	}
 
-	m_IN.pkiprintf( "Done (%.5f seconds).\n", PKGetTime() - t_kuu );
+	m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t_kuu );
 
-	m_IN.pkiprintf( "Stacking Kuu...\n" );
+	m_IN.pkiprintf( "    Stacking Kuu...\n" );
 
 	t_kuu = PKGetTime();
 
 	m_pImpl->m_pSGPModel->stack_Kuu();
 
-	m_IN.pkiprintf( "Done (%.5f seconds).\n\n", PKGetTime() - t_kuu );
+	m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t_kuu );
 
 
-	m_IN.pkiprintf( "Forming Kuf kernels for " PK_PF_ST " structures...",
+	m_IN.pkiprintf( "    Forming Kuf kernels for " PK_PF_ST " reference structures...",
 		m_pImpl->m_pSGPModel->m_training_structures.size() );
 
 	double t_kuf = PKGetTime();
@@ -2606,16 +2668,16 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 		m_IN.pkiprintf( "." );
 		if (((i_str + 1) % 90) == 0)
-			m_IN.pkiprintf( "\n" );
+			m_IN.pkiprintf( "\n    " );
 	}
 
 	m_IN.pkiprintf( "\n" );
-	m_IN.pkiprintf( "Done (%.5f seconds).\n", PKGetTime() - t_kuf );
+	m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t_kuf );
 
 
 	#ifndef PK_XFLARE_NO_KUF
 
-		m_IN.pkiprintf( "Stacking Kuf...\n" );
+		m_IN.pkiprintf( "    Stacking Kuf...\n" );
 
 		t_kuf = PKGetTime();
 
@@ -2624,18 +2686,30 @@ int CPKModel_XFlare::ReadRestartFile() {
 		//m_IN.pkiprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
 		//m_IN.pkiprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
-		m_IN.pkiprintf( "Done (%.5f seconds).\n\n", PKGetTime() - t_kuf );
+		m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t_kuf );
 
 	#endif
 
 
-	m_IN.pkiprintf( "    Total number of restarted environments:\n" );
+	// Before the solve below, which needs the restored hyperparameters
+	if (ps != NULL)
+		RestoreState( ps );
+
+	if (pstate != NULL)
+		delete pstate;
+
+	// Frames of the continued run are numbered after the last restored one
+	if (snaparr.back()->m_iID >= 0)
+		m_IN.SetSnapshotCounter( snaparr.back()->m_iID + 1 );
+
+
+	m_IN.pkiprintf( "    Total number of restored environments per type:\n" );
 
 	for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++) {
 		std::vector<int> iaenvs_kernel;// = iaenvs[ ikernel ];
 
 		GetNumEnvironmentsBySpecies( iaenvs_kernel, ikernel );
-		m_IN.pkiprintf( "      Kernel %d:  ", ikernel+1 );
+		m_IN.pkiprintf( "        Kernel %d:  ", ikernel+1 );
 		for (z2=0;z2<GetSystem()->m_iNSpecies;z2++) {
 			if (z2 != 0)
 				m_IN.pkiprintf ( " , " );
@@ -2668,8 +2742,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 	/*************************************************************************/
 
 	// New frames are appended to the restart file. The archive and clusters files of the
-	// earlier run are continued as well; a missing one is started with the restored frames
+	// earlier run are continued as well; a missing one is started with the restored frames.
+	// The state file is replaced at the next reference step
 	m_bRestartStarted = true;
+	m_bStateStarted = true;
 
 	m_bArchiveStarted = FileExists( m_sArchiveFileName.c_str() );
 
@@ -2695,11 +2771,248 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 	m_IN.pkiprintf( "Total restart time: %.3f seconds.\n", PKGetTime()-t0 );
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n" );
 
 	PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
 
 	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::WriteStateFile() {
+
+	FILE *a;
+	int z, z2;
+	const std::string tmp = m_sStateFileName + ".tmp";
+
+
+	// Written into a temporary file, which then replaces the state file in one step
+	a = fopen( tmp.c_str(), "wb" );
+
+	if (a == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStateFile(): Error: Unable to write to state file \"%s\".\n\n",
+			tmp.c_str() );
+		return PK_ERR_ACCESS_DENIED;
+	}
+
+	fprintf( a, "# Prokyon run state, belongs to the restart file \"%s\"\n", m_sRestartFileName.c_str() );
+
+	fprintf( a, "<State>\n" );
+
+	// Stamp, checked against the restart file on reading
+	fprintf( a, "frames = %d\n", (int)m_oaTrainingStructures.size() );
+	fprintf( a, "last_ref_index = %d\n", m_pImpl->m_pSGPModel->m_ref_frame_ids.back() );
+
+	fprintf( a, "atoms = %d\n", GetSystem()->GetAtomCount() );
+	fprintf( a, "species = {" );
+	for (z=0;z<GetSystem()->m_iNSpecies;z++)
+		fprintf( a, "%s \"%s\"", (z == 0) ? "" : ",", GetSystem()->m_saTypes[ z ].c_str() );
+	fprintf( a, " }\n" );
+
+	fprintf( a, "ref_steps = %d\n", m_iRefSteps );
+
+	if (m_bReferenceEnergyOffsetSet)
+		fprintf( a, "energy_offset = %.16e\n", m_fReferenceEnergyOffset );
+
+	// Kernel hyperparameters, then the noises E, F, S
+	CPKDatabase::WriteRealList( a, "hyps", m_pImpl->m_pSGPModel->m_hyperparameters );
+
+	for (z=0;z<KernelCount();z++) {
+		fprintf( a, "<Kernel>\n" );
+		fprintf( a, "n_hyps = %d\n", (int)m_pImpl->m_pSGPModel->m_kernels[ z ]->m_kernel_hyperparameters.size() );
+		if (z < (int)m_pImpl->m_pSGPModel->m_CUR_buffer.size())
+			CPKDatabase::WriteIntegerList( a, "cur_buffer", m_pImpl->m_pSGPModel->m_CUR_buffer[ z ] );
+		fprintf( a, "</Kernel>\n" );
+	}
+
+	// Oldest first, as they are fed to the selectors and the trigger on reading
+	fprintf( a, "<History>\n" );
+	for (z=m_oaHistoryFrames.GetEntries()-1;z>=0;z--) {
+		const CPKXFlareHistoryFrame & frame = m_oaHistoryFrames.Get( z );
+		fprintf( a, "<Frame>\n" );
+		CPKDatabase::WriteRealList( a, "error", frame.m_faRealError );
+		for (z2=0;z2<(int)frame.m_faaLocalUncertainty.size();z2++) {
+			fprintf( a, "<Kernel>\n" );
+			CPKDatabase::WriteRealList( a, "local", frame.m_faaLocalUncertainty[ z2 ] );
+			fprintf( a, "</Kernel>\n" );
+		}
+		fprintf( a, "</Frame>\n" );
+	}
+	fprintf( a, "</History>\n" );
+
+	fprintf( a, "</State>\n" );
+
+	fclose( a );
+
+	// A file from an earlier run is backed up once
+	if (!m_bStateStarted) {
+		FreeFileName( m_sStateFileName.c_str() );
+		m_bStateStarted = true;
+	}
+
+	return RenameFileReplace( tmp.c_str(), m_sStateFileName.c_str() );
+}
+
+
+
+
+CPKDatabaseSection* CPKModel_XFlare::ReadStateFile( CPKDatabase *& pdb, const std::vector<CPKSnapshot_XFlare*> & snaparr,
+		int ref_id_last ) {
+
+	const char *fname = "CPKModel_XFlare::ReadStateFile()";
+	const char *reason;
+	CPKDatabaseSection *ps;
+	const CPKDatabaseEntry *pe;
+	int z, frames, last_ref_index, atoms;
+
+
+	pdb = NULL;
+
+	if (!FileExists( m_sStateFileName.c_str() )) {
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: State file \"%s\" not found, restarting from the frames only.\n\n",
+			m_sStateFileName.c_str() );
+		return NULL;
+	}
+
+	pdb = new CPKDatabase();
+
+	ps = NULL;
+	if (pdb->ReadFile( m_sStateFileName.c_str() ) && (pdb->GetRootSection() != NULL))
+		ps = pdb->GetRootSection()->GetNextSubsectionByName( "State" );
+
+	reason = NULL;
+
+	if (ps == NULL)
+		reason = "it could not be read";
+	else if (!ps->GetInteger( frames, "frames", fname ) || !ps->GetInteger( last_ref_index, "last_ref_index", fname ) ||
+			!ps->GetInteger( atoms, "atoms", fname ) || !ps->KeyExists( "species" ))
+		reason = "entries are missing";
+	else if ((frames != (int)snaparr.size()) || (last_ref_index != ref_id_last))
+		reason = "it was written for other frames";
+	else if (atoms != GetSystem()->GetAtomCount())
+		reason = "the atom count differs";
+	else {
+		// The species, in the order of the system
+		pe = ps->GetNextEntryByKey( "species" );
+		if ((pe->GetType() != PK_DATABASE_TYPE_LIST) || ((int)pe->GetListSize() != GetSystem()->m_iNSpecies))
+			reason = "the species differ";
+		else
+			for (z=0;z<GetSystem()->m_iNSpecies;z++)
+				if ((pe->GetListEntry( z )->GetType() != PK_DATABASE_TYPE_STRING) ||
+						(GetSystem()->m_saTypes[ z ] != pe->GetListEntry( z )->GetString())) {
+					reason = "the species differ";
+					break;
+				}
+	}
+
+	if (reason != NULL) {
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: State file \"%s\" does not fit the restart file (%s), restarting from the frames only.\n\n",
+			m_sStateFileName.c_str(), reason );
+		delete pdb;
+		pdb = NULL;
+		return NULL;
+	}
+
+	return ps;
+}
+
+
+
+
+void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
+
+	const char *fname = "CPKModel_XFlare::RestoreState()";
+	CPKDatabaseSection *pk, *ph, *pf;
+	std::vector<std::vector<double> > aaloc;
+	std::vector<double> hyps, realerr;
+	std::vector<int> ia;
+	double t0;
+	int z, n;
+	bool kernels_fit, frame_fits;
+
+
+	t0 = PKGetTime();
+
+	m_IN.pkiprintf( "    Restoring the run state from \"%s\"...\n", m_sStateFileName.c_str() );
+
+	if (!ps->GetInteger( m_iRefSteps, "ref_steps", fname ))
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Reference step count not restored.\n\n" );
+
+	// The hyperparameters and the per-kernel parts need the same kernels
+	kernels_fit = (ps->GetSubsectionCountByName( "Kernel" ) == KernelCount());
+
+	pk = NULL;
+	for (z=0;kernels_fit && (z<KernelCount());z++) {
+		pk = ps->GetNextSubsectionByName( "Kernel", pk );
+		if (!pk->GetInteger( n, "n_hyps", fname ) || (n != (int)m_pImpl->m_pSGPModel->m_kernels[ z ]->m_kernel_hyperparameters.size()))
+			kernels_fit = false;
+	}
+
+	if (!kernels_fit) {
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: The stored state does not fit the kernels, keeping the input hyperparameters.\n\n" );
+	} else {
+
+		if (ps->GetRealList( hyps, "hyps", fname ) && (hyps.size() == m_pImpl->m_pSGPModel->m_hyperparameters.size())) {
+			// Same path as the hyperparameter optimization: rescales Kuu and Kuf, rebuilds the noise vector
+			m_pImpl->m_pSGPModel->set_hyperparameters( hyps );
+			m_IN.pkiprintf( "        Hyperparameters:" );
+			for (z=0;z<(int)hyps.size();z++)
+				m_IN.pkiprintf( " %g", hyps[ z ] );
+			m_IN.pkiprintf( "\n" );
+		} else
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Hyperparameters not restored, keeping the input values.\n\n" );
+
+		pk = NULL;
+		for (z=0;z<KernelCount();z++) {
+
+			pk = ps->GetNextSubsectionByName( "Kernel", pk );
+
+			if (pk->GetIntegerList( ia, "cur_buffer", fname ) && (z < (int)m_pImpl->m_pSGPModel->m_CUR_buffer.size()) &&
+					(ia.size() == m_pImpl->m_pSGPModel->m_CUR_buffer[ z ].size()))
+				m_pImpl->m_pSGPModel->m_CUR_buffer[ z ] = ia;
+			else
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: CUR buffer of kernel %d not restored.\n\n", z+1 );
+		}
+
+		// The selectors and the trigger rebuild their histories from the stored frames, fed oldest first
+		aaloc.resize( KernelCount() );
+
+		n = 0;
+		ph = ps->GetNextSubsectionByName( "History" );
+		pf = NULL;
+		while ((ph != NULL) && ((pf = ph->GetNextSubsectionByName( "Frame", pf )) != NULL)) {
+
+			frame_fits = pf->GetRealList( realerr, "error", fname ) && ((int)realerr.size() == AtomCount()) &&
+				(pf->GetSubsectionCountByName( "Kernel" ) == KernelCount());
+
+			pk = NULL;
+			for (z=0;frame_fits && (z<KernelCount());z++) {
+				pk = pf->GetNextSubsectionByName( "Kernel", pk );
+				frame_fits = pk->GetRealList( aaloc[ z ], "local", fname ) && ((int)aaloc[ z ].size() == AtomCount());
+			}
+
+			if (!frame_fits) {
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: History frame %d does not fit, only the %d frames before it were restored.\n\n",
+					n+1, n );
+				break;
+			}
+
+			for (z=0;z<KernelCount();z++)
+				m_oaSelectors[ z ]->ProcessReferenceFrame( &realerr, &aaloc[ z ], NULL, NULL );
+
+			m_pTrigger->ProcessReferenceFrame( &realerr, &aaloc, NULL, NULL );
+
+			m_oaHistoryFrames.Push( CPKXFlareHistoryFrame( aaloc, realerr ) );
+
+			n++;
+		}
+
+		m_IN.pkiprintf( "        Number of history frames: %d\n", n );
+	}
+
+	m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t0 );
 }
 
 
