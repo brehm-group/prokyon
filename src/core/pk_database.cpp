@@ -545,7 +545,7 @@ void CPKDatabase::WriteIntegerList( FILE *a, const char *key, const std::vector<
 
 
 
-void CPKDatabase::PrintTree( FILE *a, bool color ) const {
+void CPKDatabase::PrintTree( FILE *a, bool color, bool line ) const {
 
 	if (m_pRootNode == NULL)
 		return;
@@ -561,7 +561,7 @@ void CPKDatabase::PrintTree( FILE *a, bool color ) const {
 		color = false; // No color for file output
 
 	if (color) {
-		pkprintf_or_file( PK_COL_WHITE, a, "-------------------------------------------------\n" );
+		pkprintf_or_file( PK_COL_WHITE, a, "--------------------------------------------------------------------\n" );
 		pkprintf_or_file( PK_COL_WHITE, a, "  Entry Source:" );
 		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_DEFAULT ) != ia.end())
 			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_DEFAULT ), a, "  [Default]" );
@@ -574,11 +574,17 @@ void CPKDatabase::PrintTree( FILE *a, bool color ) const {
 		pkprintf_or_file( a, "\n" );
 	}
 
-	pkprintf_or_file( PK_COL_WHITE, a, "-------------------------------------------------\n\n" );
+	if (line)
+		pkprintf_or_file( PK_COL_WHITE, a, "--------------------------------------------------------------------\n\n" );
+	else
+		pkprintf_or_file( PK_COL_WHITE, a, "  -----------------------------------------------\n\n" );
 
 	REC_PrintOrFileTree( a, m_pRootNode, 0, 0xFFFFFFFF, true, color );
 
-	pkprintf_or_file( PK_COL_WHITE, a, "\n-------------------------------------------------\n\n" );
+	if (line)
+		pkprintf_or_file( PK_COL_WHITE, a, "\n--------------------------------------------------------------------\n\n" );
+	else
+		pkprintf_or_file( PK_COL_WHITE, a, "\n  -----------------------------------------------\n\n" );
 }
 
 

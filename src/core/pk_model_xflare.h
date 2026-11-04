@@ -128,6 +128,18 @@ public:
 
 
 
+// The descriptor and kernel settings of one kernel as parsed, stored in the state file to detect changed input
+class CPKXFlareKernelFingerprint {
+public:
+
+	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode;
+	double m_fKernelPower;
+	int m_iNBasRad, m_iLMax;
+	std::vector<double> m_faCutoff; // As given, before the expansion by cutoff_mode
+};
+
+
+
 
 
 class CPKSnapshot_XFlare : public CPKSnapshot {
@@ -395,6 +407,10 @@ private:
 	void RestoreState( CPKDatabaseSection *ps );
 
 
+	// Warns if the stored settings of a kernel differ from the input; changes nothing
+	void CheckKernelFingerprint( CPKDatabaseSection *pk, int ikernel );
+
+
 	int SetHyperparameters( const std::vector<double> & hyps );
 
 
@@ -437,6 +453,7 @@ private:
 	std::vector<int> m_iaMaxNEnvs;
 	std::vector<int> m_iaCURBuffer;
 	std::vector<double> m_faThresholdEnv;
+	std::vector<CPKXFlareKernelFingerprint> m_oaKernelFingerprints;
 
 	// Solver
 	int m_iSolverMethod;

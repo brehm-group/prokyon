@@ -211,7 +211,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 	m_IN.pkiprintf( "\nOutput of database tree after defaults have been set:\n" );
 
-	m_IN.Database()->PrintTree();
+	m_IN.Database()->PrintTree( NULL, true, true );
 
 
 
@@ -570,8 +570,13 @@ int CPKModel_XFlare::Parse_Input() {
 
 		sec_kernel->Touch();
 
+		// Stored in the state file, to warn about changed settings on a restart
+		CPKXFlareKernelFingerprint fp;
+
 		if (!sec_kernel->GetFlag( ts, "type", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
+
+		fp.m_sKernelType = ts;
 
 		if (Match( ts, "NDP" )) {
 
@@ -597,6 +602,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 			// sigma is given in kJ mol^-1
 			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma * m_fUnitFactor, power ) );
+
+			fp.m_fKernelPower = power;
 
 		} else {
 
@@ -664,6 +671,8 @@ int CPKModel_XFlare::Parse_Input() {
 		if (!sec_desc->GetFlag( ts, "type", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
+		fp.m_sDescriptorType = ts;
+
 		int desc_type;
 
 		if (Match( ts, "B1" ))
@@ -730,6 +739,8 @@ int CPKModel_XFlare::Parse_Input() {
 		if (!sec_desc->GetFlag( ts, "cutoff_mode", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
+		fp.m_sCutoffMode = ts;
+
 		if (Match( ts, "uniform" ))
 			cutoff_mode = XFLARE_CUTOFF_MODE_UNIFORM;
 		else if (Match( ts, "central" ))
@@ -790,6 +801,12 @@ int CPKModel_XFlare::Parse_Input() {
 				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, nbas_rad, lmax ); break;
 			}
 		}
+
+		fp.m_iNBasRad = nbas_rad;
+		fp.m_iLMax = lmax;
+		fp.m_faCutoff = cutoff;
+
+		m_oaKernelFingerprints.push_back( fp );
 
 		
 		// Here, the kind of environment selector is chosen for each kernel.

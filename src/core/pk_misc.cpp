@@ -863,9 +863,12 @@ void WriteHeader( CPKInstance & inst ) {
 		inst.pkiprintf( "\n" );
 		inst.pkiprintf( PK_COL_WHITE, "  Prokyon was compiled with a BLAS/Lapack backend for Eigen.\n" );
 		#ifdef PK_USE_BLAS_OPENBLAS
-			inst.pkiprintf( "  * Detected OpenBLAS.\n" );
-			inst.pkiprintf( "  * Configuration:    %s\n", openblas_get_config() );
-			inst.pkiprintf( "  * Parallelization:  %d", openblas_get_parallel() );
+			inst.pkiprintf( PK_COL_WHITE, "  * " );
+			inst.pkiprintf( "Detected OpenBLAS.\n" );
+			inst.pkiprintf( PK_COL_WHITE, "  * " );
+			inst.pkiprintf( "Configuration:    %s\n", openblas_get_config() );
+			inst.pkiprintf( PK_COL_WHITE, "  * " );
+			inst.pkiprintf( "Parallelization:  %d", openblas_get_parallel() );
 			switch( openblas_get_parallel() ) {
 				case 0:  inst.pkiprintf( " (no parallelization)" ); break;
 				case 1:  inst.pkiprintf( " (platform-based parallelization)" ); break;
@@ -873,7 +876,8 @@ void WriteHeader( CPKInstance & inst ) {
 				default: inst.pkiprintf( " (unknown)" );
 			}
 		#else
-			inst.pkiprintf( "  * However, it is not OpenBLAS.\n" );
+			inst.pkiprintf( PK_COL_WHITE, "  * " );
+			inst.pkiprintf( "However, it is not OpenBLAS.\n" );
 		#endif
 		inst.pkiprintf( "\n\n\n" );
 	#endif

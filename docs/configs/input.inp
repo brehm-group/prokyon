@@ -84,7 +84,7 @@ restart = false
 
 		# Kernel type: {NDP} (default: NDP)
 		type = NDP
-		# Kernel exponent (default: 2.0)
+		# Kernel exponent {2.0} (default: 2.0)
 		power = 2.0
 		# Kernel signal amplitude (kJ/mol) (default: 200.0)
 		sigma = 200.0

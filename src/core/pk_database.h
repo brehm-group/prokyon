@@ -400,7 +400,7 @@ public:
 
 	bool ReadFile( const char *s, int source = PK_DATABASE_SOURCE_INPUTFILE );
 
-	void PrintTree( FILE *a = NULL, bool color = true ) const;
+	void PrintTree( FILE *a = NULL, bool color = true, bool line = false ) const;
 
 	CPKDatabaseSection* GetRootSection();
 

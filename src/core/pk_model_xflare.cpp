@@ -332,6 +332,7 @@ void CPKModel_XFlare::FreeModelData() {
 	m_faThresholdEnv.clear();
 	m_iaMaxNEnvs.clear();
 	m_iaCURBuffer.clear();
+	m_oaKernelFingerprints.clear();
 
 	if (m_pImpl->m_pSGPModel != NULL) {
 		delete m_pImpl->m_pSGPModel;
@@ -2824,6 +2825,17 @@ int CPKModel_XFlare::WriteStateFile() {
 		fprintf( a, "n_hyps = %d\n", (int)m_pImpl->m_pSGPModel->m_kernels[ z ]->m_kernel_hyperparameters.size() );
 		if (z < (int)m_pImpl->m_pSGPModel->m_CUR_buffer.size())
 			CPKDatabase::WriteIntegerList( a, "cur_buffer", m_pImpl->m_pSGPModel->m_CUR_buffer[ z ] );
+		// The settings this kernel was trained with, in the layout of the input file
+		const CPKXFlareKernelFingerprint & fp = m_oaKernelFingerprints[ z ];
+		fprintf( a, "type = %s\n", fp.m_sKernelType.c_str() );
+		fprintf( a, "power = %.16e\n", fp.m_fKernelPower );
+		fprintf( a, "<Descriptor>\n" );
+		fprintf( a, "type = %s\n", fp.m_sDescriptorType.c_str() );
+		fprintf( a, "nbas_rad = %d\n", fp.m_iNBasRad );
+		fprintf( a, "lmax = %d\n", fp.m_iLMax );
+		fprintf( a, "cutoff_mode = %s\n", fp.m_sCutoffMode.c_str() );
+		CPKDatabase::WriteRealList( a, "cutoff", fp.m_faCutoff );
+		fprintf( a, "</Descriptor>\n" );
 		fprintf( a, "</Kernel>\n" );
 	}
 
@@ -2974,6 +2986,8 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 				m_pImpl->m_pSGPModel->m_CUR_buffer[ z ] = ia;
 			else
 				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: CUR buffer of kernel %d not restored.\n\n", z+1 );
+
+			CheckKernelFingerprint( pk, z );
 		}
 
 		// The selectors and the trigger rebuild their histories from the stored frames, fed oldest first
@@ -3013,6 +3027,98 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 	}
 
 	m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t0 );
+}
+
+
+
+
+void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikernel ) {
+
+	const CPKXFlareKernelFingerprint & fp = m_oaKernelFingerprints[ ikernel ];
+	CPKDatabaseSection *pd;
+	std::vector<std::string> sadiff;
+	std::vector<double> fa;
+	std::string ts;
+	char buf[ 1024 ];
+	double tf;
+	int z, ti;
+
+
+	// One line per setting that differs; a missing entry counts as differing
+	if (!pk->GetFlag_Silent( ts, "type" ))
+		sadiff.push_back( "kernel type: not stored" );
+	else if (!Match( ts, fp.m_sKernelType.c_str() )) {
+		snprintf( buf, sizeof(buf), "kernel type: %s in the state file, %s in the input", ts.c_str(), fp.m_sKernelType.c_str() );
+		sadiff.push_back( buf );
+	}
+
+	if (!pk->GetReal_Silent( tf, "power" ))
+		sadiff.push_back( "power: not stored" );
+	else if (tf != fp.m_fKernelPower) {
+		snprintf( buf, sizeof(buf), "power: %g in the state file, %g in the input", tf, fp.m_fKernelPower );
+		sadiff.push_back( buf );
+	}
+
+	pd = pk->GetNextSubsectionByName( "Descriptor" );
+
+	if (pd == NULL)
+		sadiff.push_back( "descriptor: not stored" );
+	else {
+
+		if (!pd->GetFlag_Silent( ts, "type" ))
+			sadiff.push_back( "descriptor type: not stored" );
+		else if (!Match( ts, fp.m_sDescriptorType.c_str() )) {
+			snprintf( buf, sizeof(buf), "descriptor type: %s in the state file, %s in the input", ts.c_str(), fp.m_sDescriptorType.c_str() );
+			sadiff.push_back( buf );
+		}
+
+		if (!pd->GetInteger_Silent( ti, "nbas_rad" ))
+			sadiff.push_back( "nbas_rad: not stored" );
+		else if (ti != fp.m_iNBasRad) {
+			snprintf( buf, sizeof(buf), "nbas_rad: %d in the state file, %d in the input", ti, fp.m_iNBasRad );
+			sadiff.push_back( buf );
+		}
+
+		if (!pd->GetInteger_Silent( ti, "lmax" ))
+			sadiff.push_back( "lmax: not stored" );
+		else if (ti != fp.m_iLMax) {
+			snprintf( buf, sizeof(buf), "lmax: %d in the state file, %d in the input", ti, fp.m_iLMax );
+			sadiff.push_back( buf );
+		}
+
+		if (!pd->GetFlag_Silent( ts, "cutoff_mode" ))
+			sadiff.push_back( "cutoff_mode: not stored" );
+		else if (!Match( ts, fp.m_sCutoffMode.c_str() )) {
+			snprintf( buf, sizeof(buf), "cutoff_mode: %s in the state file, %s in the input", ts.c_str(), fp.m_sCutoffMode.c_str() );
+			sadiff.push_back( buf );
+		}
+
+		if (!pd->GetRealList_Silent( fa, "cutoff" ))
+			sadiff.push_back( "cutoff: not stored" );
+		else if (fa != fp.m_faCutoff) {
+			ts = "cutoff: {";
+			for (z=0;z<(int)fa.size();z++) {
+				snprintf( buf, sizeof(buf), "%s %g", (z == 0) ? "" : ",", fa[ z ] );
+				ts += buf;
+			}
+			ts += " } in the state file, {";
+			for (z=0;z<(int)fp.m_faCutoff.size();z++) {
+				snprintf( buf, sizeof(buf), "%s %g", (z == 0) ? "" : ",", fp.m_faCutoff[ z ] );
+				ts += buf;
+			}
+			ts += " } in the input";
+			sadiff.push_back( ts );
+		}
+	}
+
+	if (sadiff.size() == 0)
+		return;
+
+	m_IN.pkiprintf_err( PK_COL_PINK, "\n    Warning: The settings of kernel %d differ from the state file, using the input settings:\n",
+		ikernel+1 );
+	for (z=0;z<(int)sadiff.size();z++)
+		m_IN.pkiprintf_err( PK_COL_PINK, "        %s\n", sadiff[ z ].c_str() );
+	m_IN.pkiprintf_err( "\n" );
 }
 
 
