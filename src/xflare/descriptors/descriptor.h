@@ -138,7 +138,11 @@ public:
 	#ifdef PK_XFLARE_LOWMEM
 
 		CPKLAMatrixD m_single_bond_vals;
-		CPKLAMatrixD m_single_bond_force_dervs;
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			CPKLAMatrixF m_single_bond_force_dervs;
+		#else
+			CPKLAMatrixD m_single_bond_force_dervs;
+		#endif
 		CPKLAMatrixC m_complex_single_bond_vals;
 		CPKLAMatrixC m_complex_single_bond_force_dervs;
 		std::vector<int> m_descriptor_settings;

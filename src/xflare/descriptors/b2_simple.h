@@ -115,9 +115,14 @@ void compute_b2_simple(
 	CPKInstance & inst,
 	CPKLAMatrixD & B2_vals,
 	CPKLAMatrixD & B2_force_dervs,
-	CPKLAVectorD & B2_norms, CPKLAVectorD & B2_force_dots,
+	CPKLAVectorD & B2_norms,
+	CPKLAVectorD & B2_force_dots,
 	const CPKLAMatrixD & single_bond_vals,
-	const CPKLAMatrixD & single_bond_force_dervs,
+	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		const CPKLAMatrixF & single_bond_force_dervs,
+	#else
+		const CPKLAMatrixD & single_bond_force_dervs,
+	#endif
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,

@@ -173,7 +173,13 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 	const int N    = m_descriptor_settings[ 1 ];
 	const int lmax = m_descriptor_settings[ 2 ];
 
-	CPKLAMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
+	CPKLAMatrixD single_bond_vals( m_IN );
+	
+	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		CPKLAMatrixF force_dervs( m_IN );
+	#else
+		CPKLAMatrixD force_dervs( m_IN );
+	#endif
 
 	single_bond_multiple_cutoffs(
 		m_IN,
@@ -301,9 +307,14 @@ void compute_b2_simple(
 		CPKInstance & inst,
 		CPKLAMatrixD & B2_vals,
 		CPKLAMatrixD & B2_force_dervs,
-		CPKLAVectorD & B2_norms, CPKLAVectorD & B2_force_dots,
+		CPKLAVectorD & B2_norms,
+		CPKLAVectorD & B2_force_dots,
 		const CPKLAMatrixD & single_bond_vals,
-		const CPKLAMatrixD & single_bond_force_dervs,
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			const CPKLAMatrixF & single_bond_force_dervs,
+		#else
+			const CPKLAMatrixD & single_bond_force_dervs,
+		#endif
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
@@ -337,7 +348,11 @@ void compute_b2_simple(
 
 	#ifdef PK_OPT_RS
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
-		const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#else
+			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#endif
 		const size_t sbv_y = (size_t)single_bond_vals.GetRows();
 		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
 	#endif

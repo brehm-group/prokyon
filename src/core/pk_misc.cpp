@@ -289,6 +289,9 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_XFLARE_NO_KUF
 		tsa.push_back( "XFLARE_NO_KUF" );
 	#endif
+	#ifdef PK_XFLARE_FORCE_DERVS_SP
+		tsa.push_back( "XFLARE_FORCE_DERVS_SP" );
+	#endif
 
 	if (tsa.size() != 0) {
 		inst.pkiprintf( PK_COL_WHITE, "  * " );

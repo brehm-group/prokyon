@@ -201,7 +201,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 	#ifdef PK_XFLARE_LOWMEM
 
 		compute_b2(
-			m_IN, B2_vals, B2_force_dervs, B2_norms, B2_force_dots, desc.m_single_bond_vals,
+			m_IN, B2_vals, /*B2_force_dervs,*/ B2_norms, B2_force_dots, desc.m_single_bond_vals,
 			desc.m_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
 			descriptor_indices, nos, N, lmax
 		);
@@ -331,10 +331,18 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 void compute_b2(
 		CPKInstance & inst,
-		CPKLAMatrixD & B2_vals, CPKLAMatrixD & B2_force_dervs,
-		CPKLAVectorD & B2_norms, CPKLAVectorD & B2_force_dots,
+		CPKLAMatrixD & B2_vals,
+		#ifndef PK_XFLARE_LOWMEM
+			CPKLAMatrixD & B2_force_dervs,
+		#endif
+		CPKLAVectorD & B2_norms,
+		CPKLAVectorD & B2_force_dots,
 		const CPKLAMatrixD & single_bond_vals,
-		const CPKLAMatrixD & single_bond_force_dervs,
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			const CPKLAMatrixF & single_bond_force_dervs,
+		#else
+			const CPKLAMatrixD & single_bond_force_dervs,
+		#endif
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
@@ -344,9 +352,9 @@ void compute_b2(
 
 	UNUSED(descriptor_indices);
 
-	#ifdef PK_XFLARE_LOWMEM
-		UNUSED(B2_force_dervs);
-	#endif
+	//#ifdef PK_XFLARE_LOWMEM
+	//	UNUSED(B2_force_dervs);
+	//#endif
 
 	PK_TIMER_START_3B( inst, XFLARE_B2_compute_b2 );
 
@@ -381,7 +389,11 @@ void compute_b2(
 		//double *sbv = ((Eigen::MatrixXd*)single_bond_vals.m_pMatrix)->data();
 		//double *sbfd = ((Eigen::MatrixXd*)single_bond_force_dervs.m_pMatrix)->data();
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
-		const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#else
+			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#endif
 		const size_t sbv_y = (size_t)single_bond_vals.GetRows();
 		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
 	#endif
@@ -518,7 +530,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 void single_bond_multiple_cutoffs(
 		CPKInstance & inst,
-		CPKLAMatrixD & single_bond_vals, CPKLAMatrixD & force_dervs,
+		CPKLAMatrixD & single_bond_vals,
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			CPKLAMatrixF & force_dervs,
+		#else
+			CPKLAMatrixD & force_dervs,
+		#endif
 		CPKLAMatrixD & neighbor_coordinates,
 		std::vector<int> & neighbor_count,
 		std::vector<int> & cumulative_neighbor_count,
@@ -589,7 +606,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	#else
 		single_bond_vals = CPKLAMatrixD::Zero( inst, n_atoms, single_bond_size );
 	#endif
-	force_dervs = CPKLAMatrixD::Zero( inst, bond_neighbors * 3, single_bond_size );
+
+	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		force_dervs = CPKLAMatrixF::Zero( inst, bond_neighbors * 3, single_bond_size );
+	#else
+		force_dervs = CPKLAMatrixD::Zero( inst, bond_neighbors * 3, single_bond_size );
+	#endif
+
 	neighbor_coordinates = CPKLAMatrixD::Zero( inst, bond_neighbors, 3 );
 
 PK_PRAGMA_OMP( "omp parallel for" )
@@ -674,9 +697,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						single_bond_vals( i, descriptor_counter ) += bond;
 					#endif
 
-					force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
-					force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
-					force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
+					#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+						force_dervs( neighbor_index * 3,     descriptor_counter ) += (float)bond_x;
+						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += (float)bond_y;
+						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += (float)bond_z;
+					#else
+						force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
+						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
+						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
+					#endif
 
 					descriptor_counter++;
 				}
@@ -917,7 +946,11 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 			//double *sbv = ((Eigen::MatrixXd*)desc.single_bond_vals.m_pMatrix)->data();
 			//double *sbfd = ((Eigen::MatrixXd*)desc.single_bond_force_dervs.m_pMatrix)->data();
 			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+				const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#else
+				const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#endif
 			const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
 			const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
 			//double *dfd = ((Eigen::MatrixXd*)descriptor_force_dervs.m_pMatrix)->data();
@@ -1191,7 +1224,11 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 		#ifdef PK_OPT_RS
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
 			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+				const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#else
+				const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#endif
 			const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
 			const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();

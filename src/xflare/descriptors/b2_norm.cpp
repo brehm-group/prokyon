@@ -285,11 +285,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 void compute_b2_norm(
 	CPKInstance & inst,
-	CPKLAMatrixD & B2_vals, CPKLAMatrixD & B2_force_dervs,
-	CPKLAVectorD & B2_norms, CPKLAVectorD & B2_force_dots,
+	CPKLAMatrixD & B2_vals,
+	CPKLAMatrixD & B2_force_dervs,
+	CPKLAVectorD & B2_norms,
+	CPKLAVectorD & B2_force_dots,
 	CPKLAVectorD & B2_unnorm_norms,
 	const CPKLAMatrixD & single_bond_vals,
-	const CPKLAMatrixD & single_bond_force_dervs,
+	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		const CPKLAMatrixF & single_bond_force_dervs,
+	#else
+		const CPKLAMatrixD & single_bond_force_dervs,
+	#endif
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices, int nos, int N, int lmax ) {
@@ -330,13 +336,24 @@ void compute_b2_norm(
 	// compute_b2 allocates whatever it is handed, so let the unnormalized derivatives land
 	// directly in the output matrix: the quotient rule below then rewrites them in place,
 	// which saves a second full (n_neighbors*3 x n_d) allocation and its zero-fill.
-	compute_b2(
-		inst,
-		B2_vals_1, B2_force_dervs, B2_norms_1, B2_force_dots_1,
-		single_bond_vals, single_bond_force_dervs, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, nos, N, lmax,
-		with_force_dervs
-	);
+
+	#ifdef PK_XFLARE_LOWMEM
+		compute_b2(
+			inst,
+			B2_vals_1, /*B2_force_dervs,*/ B2_norms_1, B2_force_dots_1,
+			single_bond_vals, single_bond_force_dervs, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, nos, N, lmax,
+			with_force_dervs
+		);
+	#else
+		compute_b2(
+			inst,
+			B2_vals_1, B2_force_dervs, B2_norms_1, B2_force_dots_1,
+			single_bond_vals, single_bond_force_dervs, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, nos, N, lmax,
+			with_force_dervs
+		);
+	#endif
 
 	// Normalize the descriptor values.
 	B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
@@ -418,7 +435,11 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
 		#ifdef PK_OPT_RS
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
 			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+				const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#else
+				const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#endif
 			const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
 			const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
@@ -589,7 +610,11 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dervs(
 	#ifdef PK_OPT_RS
 		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
 		const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-		const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+		#else
+			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+		#endif
 		const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
 		const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
 		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();

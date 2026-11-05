@@ -280,6 +280,104 @@ private:
 
 
 
+class CPKLAMatrixF_Eigen {
+public:
+
+
+	explicit CPKLAMatrixF_Eigen( CPKInstance & inst );
+
+	CPKLAMatrixF_Eigen( CPKInstance & inst, CPKMemLogID id );
+
+	CPKLAMatrixF_Eigen( const CPKLAMatrixF_Eigen & mat );
+
+	CPKLAMatrixF_Eigen( const CPKLAMatrixF_Eigen & mat, CPKMemLogID id );
+
+	CPKLAMatrixF_Eigen( CPKInstance & inst, int r, int c );
+
+	CPKLAMatrixF_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+	~CPKLAMatrixF_Eigen();
+
+	CPKLAMatrixF_Eigen & operator = ( const CPKLAMatrixF_Eigen & mat );
+
+	CPKLAMatrixF_Eigen( CPKLAMatrixF_Eigen && ) noexcept;
+
+	CPKLAMatrixF_Eigen & operator = ( CPKLAMatrixF_Eigen && vec ) noexcept;
+
+	void SetID( int id );
+
+	void Resize( int r, int c );
+
+	float & operator () ( int r, int c );
+
+	float operator () ( int r, int c ) const;
+
+	CPKLAMatrixF_Eigen GetBlock( int r, int c, int nr, int nc ) const;
+
+	void AssignBlock( const CPKLAMatrixF_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+
+	void AssignBlock_T( const CPKLAMatrixF_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+
+	void AssignBlock_Scale( const CPKLAMatrixF_Eigen & src, float scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+
+	void AddBlock( const CPKLAMatrixF_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+
+	CPKLAMatrixF_Eigen Transpose() const;
+
+	CPKLAMatrixF_Eigen Inverse() const;
+
+	void ConservativeResize( int r, int c );
+
+	void ScaleRow( int i, float f );
+
+	void Scale( float f );
+
+	float Determinant() const;
+
+	float Trace() const;
+
+	int GetRows() const;
+
+	int GetCols() const;
+
+	void Print( int maxrows=-1, int maxcols=-1, const char *fname=NULL, const char *title=NULL, float factor=1.0 ) const;
+
+	// Get raw data pointer (read/write access) for column-major memory layout
+	float* GetRawPointer_CM_RW();
+
+	// Get raw data pointer (constant read access) for column-major memory layout
+	const float* GetRawPointer_CM_Const() const;
+
+	// The static members
+
+	static CPKLAMatrixF_Eigen Identity( CPKInstance & inst, int r, int c );
+
+	static CPKLAMatrixF_Eigen Identity( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+	static CPKLAMatrixF_Eigen Constant( CPKInstance & inst, int r, int c, float f );
+
+	static CPKLAMatrixF_Eigen Constant( CPKInstance & inst, int r, int c, float f, CPKMemLogID id );
+
+	static CPKLAMatrixF_Eigen Zero( CPKInstance & inst, int r, int c );
+
+	static CPKLAMatrixF_Eigen Unset( CPKInstance & inst, int r, int c );
+
+	static CPKLAMatrixF_Eigen Zero( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+	static CPKLAMatrixF_Eigen Unset( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+
+private:
+	CPKInstance & m_IN;
+	/* Eigen::MatrixXf* */ void *m_pMatrix;
+	#ifdef PK_MEMLOG
+		int m_iMemLogID;
+	#endif
+};
+
+
+
+
 
 
 class CPKLAMatrixC_Eigen {

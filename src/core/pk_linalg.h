@@ -41,6 +41,7 @@ typedef CPKLAVectorD_Eigen CPKLAVectorD;
 typedef CPKLAVectorC_Eigen CPKLAVectorC;
 
 typedef CPKLAMatrixD_Eigen CPKLAMatrixD;
+typedef CPKLAMatrixF_Eigen CPKLAMatrixF;
 typedef CPKLAMatrixC_Eigen CPKLAMatrixC;
 
 

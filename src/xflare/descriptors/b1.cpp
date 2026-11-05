@@ -188,9 +188,16 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 
 // #else
 
-	CPKLAMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
+	CPKLAMatrixD single_bond_vals( m_IN );
+
+	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		CPKLAMatrixF force_dervs( m_IN );
+	#else
+		CPKLAMatrixD force_dervs( m_IN );
+	#endif
 
 	// This function call is "imported" from b2.cpp
+
 	single_bond_multiple_cutoffs(
 		m_IN,
 		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
@@ -333,10 +340,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 void compute_b1(
 		CPKInstance & inst,
-		CPKLAMatrixD & B1_vals, CPKLAMatrixD & B1_force_dervs,
-		CPKLAVectorD & B1_norms, CPKLAVectorD & B1_force_dots,
+		CPKLAMatrixD & B1_vals,
+		CPKLAMatrixD & B1_force_dervs,
+		CPKLAVectorD & B1_norms,
+		CPKLAVectorD & B1_force_dots,
 		const CPKLAMatrixD & single_bond_vals,
-		const CPKLAMatrixD & single_bond_force_dervs,
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			const CPKLAMatrixF & single_bond_force_dervs,
+		#else
+			const CPKLAMatrixD & single_bond_force_dervs,
+		#endif
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
@@ -383,7 +396,11 @@ void compute_b1(
 
 	#ifdef PK_OPT_RS
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
-		const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#else
+			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#endif
 		const int sbv_y = single_bond_vals.GetRows();
 		const int sbfd_y = single_bond_force_dervs.GetRows();
 	#endif

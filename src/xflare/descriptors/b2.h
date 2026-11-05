@@ -118,10 +118,18 @@ public:
 
 void compute_b2(
 	CPKInstance & inst,
-	CPKLAMatrixD & B2_vals, CPKLAMatrixD & B2_force_dervs,
-	CPKLAVectorD & B2_norms, CPKLAVectorD & B2_force_dots,
+	CPKLAMatrixD & B2_vals,
+	#ifndef PK_XFLARE_LOWMEM
+		CPKLAMatrixD & B2_force_dervs,
+	#endif
+	CPKLAVectorD & B2_norms,
+	CPKLAVectorD & B2_force_dots,
 	const CPKLAMatrixD & single_bond_vals,
-	const CPKLAMatrixD & single_bond_force_dervs,
+	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		const CPKLAMatrixF & single_bond_force_dervs,
+	#else
+		const CPKLAMatrixD & single_bond_force_dervs,
+	#endif
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
@@ -137,7 +145,12 @@ void compute_b2(
 */
 void single_bond_multiple_cutoffs(
 	CPKInstance & inst,
-	CPKLAMatrixD & single_bond_vals, CPKLAMatrixD & force_dervs,
+	CPKLAMatrixD & single_bond_vals,
+	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		CPKLAMatrixF & force_dervs,
+	#else
+		CPKLAMatrixD & force_dervs,
+	#endif
 	CPKLAMatrixD & neighbor_coordinates,
 	std::vector<int> & neighbor_count,
 	std::vector<int> & cumulative_neighbor_count,
