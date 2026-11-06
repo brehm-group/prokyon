@@ -1319,7 +1319,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		UNUSED( desc ); UNUSED( species );
 
-		m_IN.pkiprintf_err( "\nCXF_B2::compute_force_dervs: Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		m_IN.pkiprintf_err( "\nCXF_B2::compute_force_dervs: Error: The non-LOWMEM_MATRIX path is not implemented.\n\n" );
 		PKABORT;
 
 	#endif

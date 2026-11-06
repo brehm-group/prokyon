@@ -482,7 +482,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 								// Since w1 = w3j * v2 * v3, then v1 * v2 * v3 * w3j = v1 * w1
 								// and real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
-								//a += real( v1 * v2 * v3 * w3j );
+								//a += std::real( v1 * v2 * v3 * w3j );
 								a += ( v1.real() * w1.real() - v1.imag() * w1.imag() );
 
 								for (int n = 0; n < n_atom_neighbors; n++) {
@@ -718,7 +718,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 												std::complex<double> v2 = sbv[n2_l + atom * sbv_y];
 												std::complex<double> v3 = sbv[n3_l + atom * sbv_y];
 
-												a += real( v1 * v2 * v3 * w3j );
+												a += std::real( v1 * v2 * v3 * w3j );
 
 												for (int n = 0; n < n_atom_neighbors; n++) {
 													for (int comp = 0; comp < 3; comp++) {
@@ -737,13 +737,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 													} // comp
 												} // neighbors
 											#else // Not PK_OPT_RS
-												B3_vals( atom, counter ) += real( single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) * w3j );
+												B3_vals( atom, counter ) += std::real( single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) * w3j );
 
 												// Store force derivatives.
 												for (int n = 0; n < n_atom_neighbors; n++) {
 													for (int comp = 0; comp < 3; comp++) {
 														const int ind = force_start + n * 3 + comp;
-														double b = real( w3j * (
+														double b = std::real( w3j * (
 															single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
 															single_bond_force_dervs( ind, n2_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n3_l ) +
 															single_bond_force_dervs( ind, n3_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l )
@@ -1211,7 +1211,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 		UNUSED( env_descriptors ); UNUSED( desc ); UNUSED( species );
 
-		m_IN.pkiprintf_err( "\nCXF_B3::compute_force_dot(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		m_IN.pkiprintf_err( "\nCXF_B3::compute_force_dot(): Error: The non-LOWMEM_MATRIX path is not implemented.\n\n" );
 		PKABORT;
 
 	#endif

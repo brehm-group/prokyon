@@ -580,7 +580,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		UNUSED( env_descriptors ); UNUSED( desc ); UNUSED( species );
 
-		m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dot(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dot(): Error: The non-LOWMEM_MATRIX path is not implemented.\n\n" );
 		PKABORT;
 
 	#endif
@@ -737,7 +737,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		UNUSED( desc ); UNUSED( species );
 
-		m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
+		m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path is not implemented.\n\n" );
 		PKABORT;
 
 	#endif
