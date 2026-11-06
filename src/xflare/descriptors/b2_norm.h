@@ -98,7 +98,9 @@ public:
 void compute_b2_norm(
 	CPKInstance & inst,
 	CPKLAMatrixD & B2_vals,
-	CPKLAMatrixD & B2_force_dervs,
+	#ifndef PK_XFLARE_LOWMEM
+		CPKLAMatrixD & B2_force_dervs,
+	#endif
 	CPKLAVectorD & B2_norms,
 	CPKLAVectorD & B2_force_dots,
 	CPKLAVectorD & B2_unnorm_norms,

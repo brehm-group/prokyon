@@ -140,19 +140,21 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 	#endif
 
 	// Compute descriptor values.
-	CPKLAMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
+	CPKLAMatrixD B2_vals( m_IN );
 	CPKLAVectorD B2_norms( m_IN ), B2_force_dots( m_IN ), B2_unnorm_norms( m_IN );
 
 	#ifdef PK_XFLARE_LOWMEM
 
 		compute_b2_norm(
 			m_IN,
-			B2_vals, B2_force_dervs, B2_norms, B2_force_dots, B2_unnorm_norms,
+			B2_vals, /*B2_force_dervs,*/ B2_norms, B2_force_dots, B2_unnorm_norms,
 			desc.m_single_bond_vals, desc.m_single_bond_force_dervs, unique_neighbor_count,
 			cumulative_neighbor_count, descriptor_indices, nos, N, lmax
 		);
 
 	#else
+
+		CPKLAMatrixD B2_force_dervs( m_IN );
 
 		compute_b2_norm(
 			m_IN,
@@ -293,7 +295,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 void compute_b2_norm(
 	CPKInstance & inst,
 	CPKLAMatrixD & B2_vals,
-	CPKLAMatrixD & B2_force_dervs,
+	#ifndef PK_XFLARE_LOWMEM
+		CPKLAMatrixD & B2_force_dervs,
+	#endif
 	CPKLAVectorD & B2_norms,
 	CPKLAVectorD & B2_force_dots,
 	CPKLAVectorD & B2_unnorm_norms,
@@ -306,10 +310,6 @@ void compute_b2_norm(
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices, int nos, int N, int lmax ) {
-
-	#ifdef PK_XFLARE_LOWMEM
-		UNUSED(B2_force_dervs);
-	#endif
 
 	PK_TIMER_START_3B( inst, XFLARE_B2_Norm_comp_b2_norm );
 

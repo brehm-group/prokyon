@@ -201,7 +201,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 	#endif
 
 	// Compute descriptor values.
-	CPKLAMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
+	CPKLAMatrixD B2_vals( m_IN );
 	CPKLAVectorD B2_norms( m_IN ), B2_force_dots( m_IN );
 
 	#ifdef PK_XFLARE_LOWMEM
@@ -213,6 +213,8 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 		);
 
 	#else
+
+		CPKLAMatrixD B2_force_dervs( m_IN );
 
 		compute_b2(
 			m_IN, B2_vals, B2_force_dervs, B2_norms, B2_force_dots, single_bond_vals,
@@ -357,10 +359,6 @@ void compute_b2(
 	) {
 
 	UNUSED(descriptor_indices);
-
-	//#ifdef PK_XFLARE_LOWMEM
-	//	UNUSED(B2_force_dervs);
-	//#endif
 
 	PK_TIMER_START_3B( inst, XFLARE_B2_compute_b2 );
 
@@ -522,7 +520,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
 						B2_vals.GetRowVector( atom )
 					),
-					n_atom_neighbors * 3, 0, force_start );
+					n_atom_neighbors * 3, 0, force_start
+				);
 			#endif
 		}
 

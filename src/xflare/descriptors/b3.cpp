@@ -219,19 +219,21 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 	#endif
 
 	// Compute descriptor values.
-	CPKLAMatrixD B3_vals( m_IN ), B3_force_dervs( m_IN );
+	CPKLAMatrixD B3_vals( m_IN );
 	CPKLAVectorD B3_norms( m_IN ), B3_force_dots( m_IN );
 
 	#ifdef PK_XFLARE_LOWMEM
 
 		compute_B3(
 			m_IN, m_IN.m_LA,
-			B3_vals, B3_force_dervs, B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
+			B3_vals, /*B3_force_dervs,*/ B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
 			desc.m_complex_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
 			descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
 		);
 
 	#else
+
+		CPKLAMatrixD B3_force_dervs( m_IN );
 
 		compute_B3(
 			m_IN, m_IN.m_LA,
@@ -362,7 +364,9 @@ void compute_B3(
 		CPKInstance & inst,
 		CPKLinAlg & la,
 		CPKLAMatrixD & B3_vals,
-		CPKLAMatrixD & B3_force_dervs,
+		#ifndef PK_XFLARE_LOWMEM
+			CPKLAMatrixD & B3_force_dervs,
+		#endif
 		CPKLAVectorD & B3_norms,
 		CPKLAVectorD & B3_force_dots,
 		const CPKLAMatrixC & single_bond_vals,
@@ -381,10 +385,6 @@ void compute_B3(
 	UNUSED(descriptor_indices);
 	UNUSED(wigner3j_coeffs);
 
-	#ifdef PK_XFLARE_LOWMEM
-		UNUSED(B3_force_dervs);
-	#endif
-
 	PK_TIMER_START_3B( inst, XFLARE_B3_compute_b3 );
 
 	#ifdef PK_OPT_RS
@@ -392,6 +392,7 @@ void compute_B3(
 	#else
 		const int n_atoms = (int)single_bond_vals.GetRows();
 	#endif
+
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
 	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
@@ -409,6 +410,7 @@ void compute_B3(
 	#else
 		B3_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
 	#endif
+
 	B3_norms = CPKLAVectorD::Zero( inst, n_atoms );
 	B3_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
 

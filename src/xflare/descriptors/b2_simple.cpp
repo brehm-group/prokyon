@@ -330,6 +330,7 @@ void compute_b2_simple(
 	#else
 		const int n_atoms = single_bond_vals.GetRows();
 	#endif
+
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
 	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
@@ -341,6 +342,7 @@ void compute_b2_simple(
 	#else
 		B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
 	#endif
+
 	B2_norms = CPKLAVectorD::Zero( inst, n_atoms );
 	B2_force_dots  = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
 	B2_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );

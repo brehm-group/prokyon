@@ -128,7 +128,9 @@ void compute_B3(
 	CPKInstance & inst,
 	CPKLinAlg & la,
 	CPKLAMatrixD & B3_vals,
-	CPKLAMatrixD & B3_force_dervs,
+	#ifndef PK_XFLARE_LOWMEM
+		CPKLAMatrixD & B3_force_dervs,
+	#endif
 	CPKLAVectorD & B3_norms,
 	CPKLAVectorD & B3_force_dots,
 	const CPKLAMatrixC & single_bond_vals,
