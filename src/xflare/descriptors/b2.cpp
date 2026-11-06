@@ -183,7 +183,13 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 
 	#else
 
-		CPKLAMatrixD single_bond_vals( m_IN ), force_dervs( m_IN );
+		CPKLAMatrixD single_bond_vals( m_IN );
+
+		#ifdef PK_XFLARE_FORCE_DERVS_SP
+			CPKLAMatrixF force_dervs( m_IN );
+		#else
+			CPKLAMatrixD force_dervs( m_IN );
+		#endif
 
 		single_bond_multiple_cutoffs(
 			m_IN, single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
@@ -1209,17 +1215,17 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 		const CXF_DescriptorValues & desc, const int species
 	) {
 
-	PK_TIMER_START_2( XFLARE_B2_compute_force_dervs );
-
-	const int nos  = desc.m_descriptor_settings[ 0 ];
-	const int N    = desc.m_descriptor_settings[ 1 ];
-	const int lmax = desc.m_descriptor_settings[ 2 ];
-	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
-	const int n_radial = nos * N;
-	const int n_harmonics = (lmax + 1) * (lmax + 1);
-	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
-
 	#ifdef LOWMEM_MATRIX
+
+		PK_TIMER_START_2( XFLARE_B2_compute_force_dervs );
+
+		const int nos  = desc.m_descriptor_settings[ 0 ];
+		const int N    = desc.m_descriptor_settings[ 1 ];
+		const int lmax = desc.m_descriptor_settings[ 2 ];
+		const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
+		const int n_radial = nos * N;
+		const int n_harmonics = (lmax + 1) * (lmax + 1);
+		const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
 		#ifdef PK_OPT_RS
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
@@ -1311,6 +1317,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		return descriptor_force_dervs;
 
 	#else // not LOWMEM_MATRIX
+
+		UNUSED( desc ); UNUSED( species );
 
 		m_IN.pkiprintf_err( "\nCXF_B2::compute_force_dervs: Error: The non-LOWMEM_MATRIX path not implemented.\n\n" );
 		PKABORT;

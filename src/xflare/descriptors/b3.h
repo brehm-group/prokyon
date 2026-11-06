@@ -127,10 +127,16 @@ public:
 void compute_B3(
 	CPKInstance & inst,
 	CPKLinAlg & la,
-	CPKLAMatrixD & B3_vals, CPKLAMatrixD & B3_force_dervs,
-	CPKLAVectorD & B3_norms, CPKLAVectorD & B3_force_dots,
+	CPKLAMatrixD & B3_vals,
+	CPKLAMatrixD & B3_force_dervs,
+	CPKLAVectorD & B3_norms,
+	CPKLAVectorD & B3_force_dots,
 	const CPKLAMatrixC & single_bond_vals,
-	const CPKLAMatrixC & single_bond_force_dervs,
+	#ifdef PK_XFLARE_FORCE_DERVS_SP
+		const CPKLAMatrixCF & single_bond_force_dervs,
+	#else
+		const CPKLAMatrixC & single_bond_force_dervs,
+	#endif
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
@@ -143,7 +149,12 @@ void compute_B3(
 
 void complex_single_bond_multiple_cutoffs(
 	CPKInstance & inst,
-	CPKLAMatrixC & single_bond_vals, CPKLAMatrixC & force_dervs,
+	CPKLAMatrixC & single_bond_vals,
+	#ifdef PK_XFLARE_FORCE_DERVS_SP
+		CPKLAMatrixCF & force_dervs,
+	#else
+		CPKLAMatrixC & force_dervs,
+	#endif
 	CPKLAMatrixD & neighbor_coordinates,
 	std::vector<int> & neighbor_count,
 	std::vector<int> & cumulative_neighbor_count,

@@ -112,10 +112,15 @@ void CXF_Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size )
 CXF_DescriptorValues::CXF_DescriptorValues( CPKInstance & inst, CXF_Descriptor *desc ) : m_IN( inst ), m_pDescriptor( desc ),
 	#ifdef PK_XFLARE_LOWMEM
 		m_single_bond_vals( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
-		m_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
+		#ifdef PK_XFLARE_FORCE_DERVS_SP
+			m_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_SP_DESCVALS_single_bond_frc_dervs ),
+			m_complex_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_SP_DESCVALS_single_bond_frc_dervs ),
+		#else
+			m_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
+			m_complex_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
+		#endif
 		// B3 stores complex single bond arrays
 		m_complex_single_bond_vals( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
-		m_complex_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs ),
 	#endif
 		m_n_clusters( 0 )
 	{

@@ -38,32 +38,34 @@
 
 
 
-#define PK_MEMLOG_OTHER                                  0
-
-#define PK_MEMLOG_MAT_OTHER                              1
-
-#define PK_MEMLOG_VEC_OTHER                              3
-
-#define PK_MEMLOG_MAT_SGP_Kuu_kernels                   10
-#define PK_MEMLOG_MAT_SGP_Kuf_kernels                   11
-#define PK_MEMLOG_MAT_SGP_Kuu                           12
-#define PK_MEMLOG_MAT_SGP_Kuf                           13
-#define PK_MEMLOG_MAT_SGP_Kuu_inverse                   14
-#define PK_MEMLOG_MAT_SGP_R_inv                         15
-#define PK_MEMLOG_MAT_SGP_L_inv                         16
-#define PK_MEMLOG_MAT_SGP_Sigma                         17
-#define PK_MEMLOG_MAT_SGP_Other                         18
-#define PK_MEMLOG_VEC_SGP_Other                         19
-
-#define PK_MEMLOG_MAT_DESCVALS_single_bond_vals         25
-#define PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs    26
-#define PK_MEMLOG_MAT_DESCVALS_descriptors              27
-#define PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates     28
-#define PK_MEMLOG_MAT_DESCVALS_desc_force_dervs         29
-
-#define PK_MEMLOG_MAT_CLDESC_descriptors                35
-
-#define PK_MEMLOG_MAT_STRUCTURE_relative_positions      40
+#define PK_MEMLOG_OTHER                                   0
+														 
+#define PK_MEMLOG_MAT_OTHER                               1
+#define PK_MEMLOG_MAT_SP_OTHER                            2
+														 
+#define PK_MEMLOG_VEC_OTHER                               4
+														 
+#define PK_MEMLOG_MAT_SGP_Kuu_kernels                    10
+#define PK_MEMLOG_MAT_SGP_Kuf_kernels                    11
+#define PK_MEMLOG_MAT_SGP_Kuu                            12
+#define PK_MEMLOG_MAT_SGP_Kuf                            13
+#define PK_MEMLOG_MAT_SGP_Kuu_inverse                    14
+#define PK_MEMLOG_MAT_SGP_R_inv                          15
+#define PK_MEMLOG_MAT_SGP_L_inv                          16
+#define PK_MEMLOG_MAT_SGP_Sigma                          17
+#define PK_MEMLOG_MAT_SGP_Other                          18
+#define PK_MEMLOG_VEC_SGP_Other                          19
+														 
+#define PK_MEMLOG_MAT_DESCVALS_single_bond_vals          25
+#define PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs     26
+#define PK_MEMLOG_MAT_SP_DESCVALS_single_bond_frc_dervs  27
+#define PK_MEMLOG_MAT_DESCVALS_descriptors               28
+#define PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates      29
+#define PK_MEMLOG_MAT_DESCVALS_desc_force_dervs          30
+														 
+#define PK_MEMLOG_MAT_CLDESC_descriptors                 35
+														 
+#define PK_MEMLOG_MAT_STRUCTURE_relative_positions       40
 
 
 

@@ -1109,7 +1109,7 @@ const double* CPKLAMatrixD_Eigen::GetRawPointer_CM_Const() const {
 
 CPKLAMatrixF_Eigen::CPKLAMatrixF_Eigen( CPKInstance & inst ) : m_IN( inst )
 	#ifdef PK_MEMLOG
-		, m_iMemLogID( PK_MEMLOG_MAT_OTHER )
+		, m_iMemLogID( PK_MEMLOG_MAT_SP_OTHER )
 	#endif
 {
 	m_pMatrix = new Eigen::MatrixXf();
@@ -1161,7 +1161,7 @@ CPKLAMatrixF_Eigen::CPKLAMatrixF_Eigen( const CPKLAMatrixF_Eigen & mat, CPKMemLo
 
 CPKLAMatrixF_Eigen::CPKLAMatrixF_Eigen( CPKInstance & inst, int r, int c ) : m_IN( inst )
 	#ifdef PK_MEMLOG
-		, m_iMemLogID( PK_MEMLOG_MAT_OTHER )
+		, m_iMemLogID( PK_MEMLOG_MAT_SP_OTHER )
 	#endif
 {
 	m_pMatrix = new Eigen::MatrixXf( r, c );
@@ -1191,7 +1191,7 @@ CPKLAMatrixF_Eigen::CPKLAMatrixF_Eigen( CPKLAMatrixF_Eigen && mat ) noexcept : m
 	mat.m_pMatrix = nullptr;
 	#ifdef PK_MEMLOG
 		m_iMemLogID = mat.m_iMemLogID;
-		mat.m_iMemLogID = PK_MEMLOG_MAT_OTHER;
+		mat.m_iMemLogID = PK_MEMLOG_MAT_SP_OTHER;
 	#endif
 }
 
@@ -1328,7 +1328,7 @@ void CPKLAMatrixF_Eigen::AssignBlock_Scale( const CPKLAMatrixF_Eigen & src, floa
 CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Transpose() const {
 	CPKLAMatrixF_Eigen tmp( m_IN );
 	*(Eigen::MatrixXf*)tmp.m_pMatrix = ((Eigen::MatrixXf*)m_pMatrix)->transpose();
-	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, tmp.GetRows()*tmp.GetCols()*sizeof(float) );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_SP_OTHER, tmp.GetRows()*tmp.GetCols()*sizeof(float) );
 	return tmp;
 }
 
@@ -1338,7 +1338,7 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Transpose() const {
 CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Inverse() const {
 	CPKLAMatrixF_Eigen tmp( m_IN );
 	*(Eigen::MatrixXf*)tmp.m_pMatrix = ((Eigen::MatrixXf*)m_pMatrix)->inverse();
-	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, tmp.GetRows()*tmp.GetCols()*sizeof(float) );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_SP_OTHER, tmp.GetRows()*tmp.GetCols()*sizeof(float) );
 	return tmp;
 }
 
@@ -1472,7 +1472,7 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Identity( CPKInstance & inst, int r, int 
 	PK_TIMER_START_4B( inst, LINALG_Identity );
 	CPKLAMatrixF_Eigen tmp( inst );
 	*(Eigen::MatrixXf*)tmp.m_pMatrix = Eigen::MatrixXf::Identity( r, c );
-	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(float) );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*sizeof(float) );
 	PK_TIMER_STOP_4B( inst, LINALG_Identity );
 	return tmp;
 }
@@ -1499,7 +1499,7 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Constant( CPKInstance & inst, int r, int 
 	PK_TIMER_START_4B( inst, LINALG_Constant );
 	CPKLAMatrixF_Eigen tmp( inst );
 	*(Eigen::MatrixXf*)tmp.m_pMatrix = Eigen::MatrixXf::Constant( r, c, f );
-	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(float) );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*sizeof(float) );
 	PK_TIMER_STOP_4B( inst, LINALG_Constant );
 	return tmp;
 }
@@ -1526,7 +1526,7 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Zero( CPKInstance & inst, int r, int c ) 
 	PK_TIMER_START_4B( inst, LINALG_Zero );
 	CPKLAMatrixF_Eigen tmp( inst );
 	*(Eigen::MatrixXf*)tmp.m_pMatrix = Eigen::MatrixXf::Zero( r, c );
-	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(float) );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*sizeof(float) );
 	PK_TIMER_STOP_4B( inst, LINALG_Zero );
 	return tmp;
 }
@@ -1550,7 +1550,7 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Unset( CPKInstance & inst, int r, int c )
 	PK_TIMER_START_4B( inst, LINALG_Unset );
 	CPKLAMatrixF_Eigen tmp( inst );
 	*(Eigen::MatrixXf*)tmp.m_pMatrix = Eigen::MatrixXf( r, c );
-	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(float) );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*sizeof(float) );
 	PK_TIMER_STOP_4B( inst, LINALG_Unset );
 	return tmp;
 }
@@ -1817,6 +1817,242 @@ std::complex<double>* CPKLAMatrixC_Eigen::GetRawPointer_CM_RW() {
 // Get raw data pointer (constant read access) for column-major memory layout
 const std::complex<double>* CPKLAMatrixC_Eigen::GetRawPointer_CM_Const() const {
 	return ((Eigen::MatrixXcd*)m_pMatrix)->data();
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+CPKLAMatrixCF_Eigen::CPKLAMatrixCF_Eigen( CPKInstance & inst ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( PK_MEMLOG_MAT_SP_OTHER )
+	#endif
+{
+	m_pMatrix = new Eigen::MatrixXcf();
+}
+
+
+
+
+CPKLAMatrixCF_Eigen::CPKLAMatrixCF_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pMatrix = new Eigen::MatrixXcf();
+}
+
+
+
+
+CPKLAMatrixCF_Eigen::CPKLAMatrixCF_Eigen( const CPKLAMatrixCF_Eigen & mat ) : m_IN( mat.m_IN )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( mat.m_iMemLogID )
+	#endif
+{
+	m_pMatrix = new Eigen::MatrixXcf( *(Eigen::MatrixXcf*)mat.m_pMatrix );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float) );
+}
+
+
+
+
+CPKLAMatrixCF_Eigen::CPKLAMatrixCF_Eigen( const CPKLAMatrixCF_Eigen & mat, CPKMemLogID id ) : m_IN( mat.m_IN )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pMatrix = new Eigen::MatrixXcf( *(Eigen::MatrixXcf*)mat.m_pMatrix );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float) );
+}
+
+
+
+
+CPKLAMatrixCF_Eigen::CPKLAMatrixCF_Eigen( CPKInstance & inst, int r, int c ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( PK_MEMLOG_MAT_SP_OTHER )
+	#endif
+{
+	m_pMatrix = new Eigen::MatrixXcf( r, c );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*2*sizeof(float) );
+}
+
+
+
+
+CPKLAMatrixCF_Eigen::CPKLAMatrixCF_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pMatrix = new Eigen::MatrixXcf( r, c );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*2*sizeof(float) );
+}
+
+
+
+
+CPKLAMatrixCF_Eigen::CPKLAMatrixCF_Eigen( CPKLAMatrixCF_Eigen && mat ) noexcept : m_IN( mat.m_IN ) {
+	m_pMatrix = mat.m_pMatrix;
+	mat.m_pMatrix = nullptr;
+	#ifdef PK_MEMLOG
+		m_iMemLogID = mat.m_iMemLogID;
+		mat.m_iMemLogID = PK_MEMLOG_MAT_OTHER;
+	#endif
+}
+
+
+
+
+CPKLAMatrixCF_Eigen::~CPKLAMatrixCF_Eigen() {
+	if (m_pMatrix != NULL) {
+		PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float) );
+		delete (Eigen::MatrixXcf*)m_pMatrix;
+		m_pMatrix = NULL;
+	}
+}
+
+
+
+
+CPKLAMatrixCF_Eigen & CPKLAMatrixCF_Eigen::operator = ( const CPKLAMatrixCF_Eigen & mat ) {
+	if (m_pMatrix == NULL) {
+		m_IN.pkiprintf_err( "\nCPKLAMatrixCF_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
+		PKABORT;
+	}
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float) );
+	*(Eigen::MatrixXcf*)m_pMatrix = *(Eigen::MatrixXcf*)mat.m_pMatrix;
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float) );
+	return *this;
+}
+
+
+
+
+CPKLAMatrixCF_Eigen & CPKLAMatrixCF_Eigen::operator = ( CPKLAMatrixCF_Eigen && mat ) noexcept {
+	if (this != &mat) {
+		if (m_pMatrix != NULL) {
+			PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float) );
+			delete (Eigen::MatrixXcf*)m_pMatrix;
+		}
+		PK_MEMLOG_FREE_VAR( mat.m_iMemLogID, ((Eigen::MatrixXcf*)mat.m_pMatrix)->rows() * ((Eigen::MatrixXcf*)mat.m_pMatrix)->cols()*2*sizeof(float) );
+		m_pMatrix = mat.m_pMatrix;
+		mat.m_pMatrix = nullptr;
+		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float) );
+	}
+	return *this;
+}
+
+
+
+
+void CPKLAMatrixCF_Eigen::SetID( int id ) {
+	#ifdef PK_MEMLOG
+		m_iMemLogID = id;
+	#else
+		UNUSED(id);
+	#endif
+}
+
+
+
+
+void CPKLAMatrixCF_Eigen::Resize( int r, int c ) {
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float) );
+	*(Eigen::MatrixXcf*)m_pMatrix = Eigen::MatrixXcf( r, c );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float) );
+}
+
+
+
+
+std::complex<float> & CPKLAMatrixCF_Eigen::operator () ( int r, int c ) {
+	return (*(Eigen::MatrixXcf*)m_pMatrix)( r, c );
+}
+
+
+
+
+std::complex<float> CPKLAMatrixCF_Eigen::operator () ( int r, int c ) const {
+	return (*(Eigen::MatrixXcf*)m_pMatrix)( r, c );
+}
+
+
+
+
+int CPKLAMatrixCF_Eigen::GetRows() const {
+	return (int)((Eigen::MatrixXcf*)m_pMatrix)->rows();
+}
+
+
+
+
+int CPKLAMatrixCF_Eigen::GetCols() const {
+	return (int)((Eigen::MatrixXcf*)m_pMatrix)->cols();
+}
+
+
+
+
+CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Zero( CPKInstance & inst, int r, int c ) {
+	CPKLAMatrixCF_Eigen tmp( inst );
+	*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf::Zero( r, c );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*2*sizeof(float) );
+	return tmp;
+}
+
+
+
+
+CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Unset( CPKInstance & inst, int r, int c ) {
+	CPKLAMatrixCF_Eigen tmp( inst );
+	*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf( r, c );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*2*sizeof(float) );
+	return tmp;
+}
+
+
+
+
+CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	CPKLAMatrixCF_Eigen tmp( inst, id );
+	*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf::Zero( r, c );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*2*sizeof(float) );
+	return tmp;
+}
+
+
+
+
+// Get raw data pointer (read/write access) for column-major memory layout
+std::complex<float>* CPKLAMatrixCF_Eigen::GetRawPointer_CM_RW() {
+	return ((Eigen::MatrixXcf*)m_pMatrix)->data();
+}
+
+
+
+
+// Get raw data pointer (constant read access) for column-major memory layout
+const std::complex<float>* CPKLAMatrixCF_Eigen::GetRawPointer_CM_Const() const {
+	return ((Eigen::MatrixXcf*)m_pMatrix)->data();
 }
 
 

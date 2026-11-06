@@ -37,12 +37,13 @@
 
 typedef CPKLinAlg_Eigen CPKLinAlg;
 
-typedef CPKLAVectorD_Eigen CPKLAVectorD;
-typedef CPKLAVectorC_Eigen CPKLAVectorC;
+typedef CPKLAVectorD_Eigen  CPKLAVectorD;
+typedef CPKLAVectorC_Eigen  CPKLAVectorC;
 
-typedef CPKLAMatrixD_Eigen CPKLAMatrixD;
-typedef CPKLAMatrixF_Eigen CPKLAMatrixF;
-typedef CPKLAMatrixC_Eigen CPKLAMatrixC;
+typedef CPKLAMatrixD_Eigen  CPKLAMatrixD;
+typedef CPKLAMatrixF_Eigen  CPKLAMatrixF;
+typedef CPKLAMatrixC_Eigen  CPKLAMatrixC;
+typedef CPKLAMatrixCF_Eigen CPKLAMatrixCF;
 
 
 

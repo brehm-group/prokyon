@@ -445,6 +445,72 @@ private:
 
 
 
+
+class CPKLAMatrixCF_Eigen {
+public:
+
+	friend class CPKLinAlg_Eigen;
+
+
+	explicit CPKLAMatrixCF_Eigen( CPKInstance & inst );
+
+	CPKLAMatrixCF_Eigen( CPKInstance & inst, CPKMemLogID id );
+
+	CPKLAMatrixCF_Eigen( const CPKLAMatrixCF_Eigen & mat );
+
+	CPKLAMatrixCF_Eigen( const CPKLAMatrixCF_Eigen & mat, CPKMemLogID id );
+
+	CPKLAMatrixCF_Eigen( CPKInstance & inst, int r, int c );
+
+	CPKLAMatrixCF_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+	~CPKLAMatrixCF_Eigen();
+
+	CPKLAMatrixCF_Eigen & operator = ( const CPKLAMatrixCF_Eigen & mat );
+
+	CPKLAMatrixCF_Eigen( CPKLAMatrixCF_Eigen && ) noexcept;
+
+	CPKLAMatrixCF_Eigen & operator = ( CPKLAMatrixCF_Eigen && vec ) noexcept;
+
+	void SetID( int id );
+
+	void Resize( int r, int c );
+
+	std::complex<float> & operator () ( int r, int c );
+
+	std::complex<float> operator () ( int r, int c ) const;
+
+	int GetRows() const;
+
+	int GetCols() const;
+
+	// Get raw data pointer (read/write access) for column-major memory layout
+	std::complex<float>* GetRawPointer_CM_RW();
+
+	// Get raw data pointer (constant read access) for column-major memory layout
+	const std::complex<float>* GetRawPointer_CM_Const() const;
+
+	// The static members
+
+	static CPKLAMatrixCF_Eigen Zero( CPKInstance & inst, int r, int c );
+
+	static CPKLAMatrixCF_Eigen Unset( CPKInstance & inst, int r, int c );
+
+	static CPKLAMatrixCF_Eigen Zero( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+
+private:
+	CPKInstance & m_IN;
+	/* Eigen::MatrixXcf* */ void *m_pMatrix;
+	#ifdef PK_MEMLOG
+		int m_iMemLogID;
+	#endif
+};
+
+
+
+
+
 class CPKLinAlg_Eigen {
 
 public:

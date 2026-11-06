@@ -90,6 +90,7 @@ void CPKMemLogEngine::Initialize() {
 	ADD_MEMLOG( OTHER );
 
 	ADD_MEMLOG( MAT_OTHER );
+	ADD_MEMLOG( MAT_SP_OTHER );
 
 	ADD_MEMLOG( VEC_OTHER );
 
@@ -106,6 +107,7 @@ void CPKMemLogEngine::Initialize() {
 
 	ADD_MEMLOG( MAT_DESCVALS_single_bond_vals      );
 	ADD_MEMLOG( MAT_DESCVALS_single_bond_frc_dervs );
+	ADD_MEMLOG( MAT_SP_DESCVALS_single_bond_frc_dervs );
 	ADD_MEMLOG( MAT_DESCVALS_descriptors );
 	ADD_MEMLOG( MAT_DESCVALS_neighbor_coordinates );
 	ADD_MEMLOG( MAT_DESCVALS_desc_force_dervs );
