@@ -281,6 +281,13 @@ void CPKLAVectorD_Eigen::AssignSegment( const CPKLAVectorD_Eigen & v, int n, int
 
 
 
+void CPKLAVectorD_Eigen::AddScaled( const CPKLAVectorD_Eigen & v, double scale ) {
+	*(Eigen::VectorXd*)m_pVector += scale * *(Eigen::VectorXd*)v.m_pVector;
+}
+
+
+
+
 void CPKLAVectorD_Eigen::Print( int maxentries, const char *fname, const char *title, double factor ) const {
 	FILE *f;
 	int n1, n2, i;
@@ -328,7 +335,7 @@ CPKLAVectorD_Eigen CPKLAVectorD_Eigen::Zero( CPKInstance & inst, int n ) {
 	return tmp;
 }
 
-
+ 
 
 
 CPKLAVectorD_Eigen CPKLAVectorD_Eigen::Unset( CPKInstance & inst, int n ) {
@@ -776,6 +783,13 @@ void CPKLAMatrixD_Eigen::AssignBlock_Scale( const CPKLAMatrixD_Eigen & src, doub
 
 void CPKLAMatrixD_Eigen::AssignRow( const CPKLAMatrixD_Eigen & src, int src_r, int dst_r ) {
 	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ) = ((Eigen::MatrixXd*)src.m_pMatrix)->row( src_r );
+}
+
+
+
+
+void CPKLAMatrixD_Eigen::AssignRow( const CPKLAVectorD_Eigen & src, int dst_r ) {
+	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ) = ((Eigen::VectorXd*)src.m_pVector)->transpose();
 }
 
 

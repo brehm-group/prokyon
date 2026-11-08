@@ -89,6 +89,8 @@ public:
 
 	void AssignSegment( const CPKLAVectorD_Eigen & v, int n, int isrc, int idst );
 
+	void AddScaled( const CPKLAVectorD_Eigen & v, double scale );
+
 	CPKLAMatrixD_Eigen ToDiagonalMatrix() const;
 
 	void Print( int maxentries, const char *fname=NULL, const char *title=NULL, double factor=1.0 ) const;
@@ -209,6 +211,8 @@ public:
 	void AssignBlock_Scale( const CPKLAMatrixD_Eigen & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
 
 	void AssignRow( const CPKLAMatrixD_Eigen & src, int src_r, int dst_r );
+
+	void AssignRow( const CPKLAVectorD_Eigen & src, int dst_r );
 
 	void AssignRow_Scale( const CPKLAMatrixD_Eigen & src, double scale, int src_r, int dst_r );
 
