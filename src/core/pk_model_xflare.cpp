@@ -98,7 +98,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
 		m_bClustersStarted( false ), m_bStateStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ),
 		m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
-		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_pImpl( NULL ) {
+		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_bForceML( false ),
+		m_bTimingNoRestart( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -664,24 +665,24 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	}
 
 
-	bool canpredict = true;
+	if (m_bForceML) { // We enforce ML steps even if uncertain
 
-
-	// Decision based on the trigger of the model, from the local uncertainty of every kernel
-
-	if (m_pTrigger->DecideReferenceCalculation(
-			&pfs->m_faaLoc,
-			pfs->m_faSOR.empty() ? NULL : &pfs->m_faSOR,
-			pfs->m_faDTC.empty() ? NULL : &pfs->m_faDTC
-		))
-		canpredict = false;
-
-
-	// Return result
-	if (canpredict)
 		i = 1;
-	else
-		i = 0;
+
+	} else { // Decide via using the trigger class
+
+		// Decision based on the trigger of the model, from the local uncertainty of every kernel
+
+		if (m_pTrigger->DecideReferenceCalculation(
+					&pfs->m_faaLoc,
+					pfs->m_faSOR.empty() ? NULL : &pfs->m_faSOR,
+					pfs->m_faDTC.empty() ? NULL : &pfs->m_faDTC
+				))
+			i = 0;
+		else
+			i = 1;
+	}
+
 
 	// Prediction has two parts (CanPredict and Predict)
 	m_fLast_t_predict += PKGetTime() - t0;
@@ -2322,6 +2323,9 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 
 
 int CPKModel_XFlare::ReadRestartFile() {
+	
+	if (m_bTimingNoRestart) // Don't include restart in timing measurements?
+		m_IN.m_Timer.DeactivateAllTimers();
 
 	PK_TIMER_START_1( XFLARE_ML_ReadRestartFile );
 
@@ -2345,6 +2349,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n",
 			m_sRestartFileName.c_str() );
 		PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+		if (m_bTimingNoRestart) // Switch all timers on again
+			m_IN.m_Timer.ActivateAllTimers();
 		return PK_ERR_FILE_NOT_FOUND;
 	}
 
@@ -2377,6 +2383,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 		for (z=0;z<(int)snaparr.size();z++)
 			delete snaparr[ z ];
 		PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+		if (m_bTimingNoRestart) // Switch all timers on again
+			m_IN.m_Timer.ActivateAllTimers();
 		return ret;
 	}
 
@@ -2388,6 +2396,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n",
 			m_sRestartFileName.c_str() );
 		PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+		if (m_bTimingNoRestart) // Switch all timers on again
+			m_IN.m_Timer.ActivateAllTimers();
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -2750,23 +2760,27 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 	m_bArchiveStarted = FileExists( m_sArchiveFileName.c_str() );
 
-	if (!m_bArchiveStarted)
-		for (z=0;z<(int)snaparr.size();z++)
+	if (!m_bArchiveStarted) {
+		for (z=0;z<(int)snaparr.size();z++) {
 			if ((ret = WriteStructureToArchive( snaparr[ z ] )) != PK_SUCCESS) {
 				PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
 				return ret;
 			}
+		}
+	}
 
 	#ifdef PK_STORE_CLUSTERS
 
 		m_bClustersStarted = FileExists( m_sClustersFileName.c_str() );
 
-		if (!m_bClustersStarted && (((CXF_Structure*)snaparr[ 0 ]->m_pStructure)->m_iaaaClusters.size() > 0))
-			for (z=0;z<(int)snaparr.size();z++)
+		if (!m_bClustersStarted && (((CXF_Structure*)snaparr[ 0 ]->m_pStructure)->m_iaaaClusters.size() > 0)) {
+			for (z=0;z<(int)snaparr.size();z++) {
 				if ((ret = ExportClusters( snaparr[ z ], m_sClustersFileName.c_str() )) != PK_SUCCESS) {
 					PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
 					return ret;
 				}
+			}
+		}
 
 	#endif
 
@@ -2775,6 +2789,9 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Restart <<<<<<\n\n" );
 
 	PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+
+	if (m_bTimingNoRestart) // Switch all timers on again
+		m_IN.m_Timer.ActivateAllTimers();
 
 	return PK_SUCCESS;
 }

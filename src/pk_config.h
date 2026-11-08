@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Nov 06 2026"
+#define PK_SOURCE_VERSION "Nov 08 2026"
 
 
 
@@ -63,6 +63,9 @@
 
 // MB 05.11.2026: Try to store force_dervs in single precision
 //#define PK_XFLARE_FORCE_DERVS_SP
+
+// MB 07.11.2026: Faster prediction (WIP)
+//#define PK_XFLARE_FAST_PREDICT
 
 // Robert's performance optimizations from Jan 2026
 #define PK_OPT_RS

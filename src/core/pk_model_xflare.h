@@ -499,6 +499,12 @@ private:
 	double m_fLast_err_rmse;
 	double m_fLast_err_max;
 
+	// Always do ML steps, even if uncertain
+	bool m_bForceML;
+
+	// Exclude restart from timing measurement
+	bool m_bTimingNoRestart;
+
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;
 };

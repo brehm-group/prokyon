@@ -788,6 +788,9 @@ double CPKDatabaseValue::GetReal() const {
 
 bool CPKDatabaseValue::GetBoolean() const {
 
+	if (m_iType == PK_DATABASE_TYPE_VOID)
+		return true; // Lone keyword behaves as a switch to "true"...
+
 	if (m_iType != PK_DATABASE_TYPE_BOOLEAN) {
 		pkprintf_err( "\nCPKDatabaseValue::GetBoolean(): Error: Entry is of type \"%s\" instead of Boolean.\n\n",
 			PKDatabaseTypeString( m_iType ) );
@@ -1662,7 +1665,7 @@ bool CPKDatabaseSection::GetBoolean( bool & dest, const char *key, const char *f
 		return false;
 	}
 	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
-	if (temp_entry->GetType() != PK_DATABASE_TYPE_BOOLEAN) {
+	if ((temp_entry->GetType() != PK_DATABASE_TYPE_BOOLEAN) && (temp_entry->GetType() != PK_DATABASE_TYPE_VOID)) {
 		pkprintf_err( "\n" );
 		if (fname != NULL)
 			pkprintf_err( "%s: ", fname );
@@ -1919,7 +1922,7 @@ bool CPKDatabaseSection::GetBoolean_Silent( bool & dest, const char *key, const 
 	if (!KeyExists( key ))
 		return false;
 	CPKDatabaseEntry *temp_entry = GetNextEntryByKey( key );
-	if (temp_entry->GetType() != PK_DATABASE_TYPE_BOOLEAN) {
+	if ((temp_entry->GetType() != PK_DATABASE_TYPE_BOOLEAN) && (temp_entry->GetType() != PK_DATABASE_TYPE_VOID)) {
 		pkprintf_err( "\n" );
 		if (fname != NULL)
 			pkprintf_err( "%s: ", fname );

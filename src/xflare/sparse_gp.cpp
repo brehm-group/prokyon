@@ -233,6 +233,8 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
 
 	// TODO: This only computes the energy-energy variance, and the Sigma matrix is not considered?
 
+	PK_TIMER_START_2( XFLARE_compute_cluster_uncert );
+
 	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::compute_cluster_uncertainties(): Error: L_inv must be up to date to evaluate uncertainties. Please call update_matrices_QR and try again.\n\n" );
 		PKABORT;
@@ -272,6 +274,8 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
 
 		variances.push_back( rho ); // Ordered by cluster, not by the original atomic order
 	}
+
+	PK_TIMER_STOP_2( XFLARE_compute_cluster_uncert );
 
 	return variances;
 }
@@ -1951,37 +1955,68 @@ void CXF_SparseGP::predict_multiple( CXF_Structure & test_structure, bool mean, 
 		PKABORT;
 	}
 
-	const int n_atoms = test_structure.m_noa;
-	const int n_out = 1 + 3 * n_atoms + 6;
 
-	CPKLAMatrixD kernel_mat = CPKLAMatrixD::Zero( m_IN, m_n_sparse, n_out );
-	int count = 0;
+	#ifdef PK_XFLARE_FAST_PREDICT // MB 07.11.2026: Attempt faster prediction (WIP)
 
-	for (int i = 0; i < (int)m_Kuu_kernels.size(); i++) {
+		if (m_Kuu_kernels.size() != 1) {
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_multiple(): Error: Fast prediction code branch currently only implemented for 1 kernel.\n\n" );
+			PKABORT;
+		}
 
-		const int size = m_Kuu_kernels[ i ].GetRows();
+		if (mean) {
 
-		kernel_mat.AssignBlock( m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], test_structure.m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters),
-			size, n_out, 0, 0, count, 0 );
+			test_structure.m_mean_efs = m_kernels[ 0 ]->envs_struc_alpha(
+				m_sparse_descriptors[ 0 ],
+				test_structure.m_descriptors[ 0 ],
+				m_alpha,
+				m_kernels[ 0 ]->m_kernel_hyperparameters
+			);
+		}
 
-		count += size;
-	}
+		if (local) {
+			test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
+		}
 
-	if (mean)
-		test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
+		if (sor) {
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_multiple(): Error: Fast prediction code branch currently not implemented for SOR.\n\n" );
+			PKABORT;
+		}
 
-	if (local) {
-		// MB 24.10.2026: Unclear why this intermediate step shall be required...
-		//const std::vector<CPKLAVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
-		//test_structure.m_local_uncertainties = local_uncertainties;
-		test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
-	}
+	#else // Original code branch
 
-	if (sor) {
-		const CPKLAMatrixD variance_sqrt = LA_MatMatMul_TN( kernel_mat, m_R_inv );
-		// test_structure.variance_efs = LA_MatMatMul_NT( variance_sqrt, variance_sqrt ).GetDiagonalVector();
-		test_structure.m_variance_efs = LA_MatMatMul_NT_Diag( variance_sqrt, variance_sqrt );
-	}
+		const int n_atoms = test_structure.m_noa;
+		const int n_out = 1 + 3 * n_atoms + 6;
+
+		CPKLAMatrixD kernel_mat = CPKLAMatrixD::Zero( m_IN, m_n_sparse, n_out );
+		int count = 0;
+
+		for (int i = 0; i < (int)m_Kuu_kernels.size(); i++) {
+
+			const int size = m_Kuu_kernels[ i ].GetRows();
+
+			kernel_mat.AssignBlock( m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], test_structure.m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters),
+				size, n_out, 0, 0, count, 0 );
+
+			count += size;
+		}
+
+		if (mean)
+			test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
+
+		if (local) {
+			// MB 24.10.2026: Unclear why this intermediate step shall be required...
+			//const std::vector<CPKLAVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
+			//test_structure.m_local_uncertainties = local_uncertainties;
+			test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
+		}
+
+		if (sor) {
+			const CPKLAMatrixD variance_sqrt = LA_MatMatMul_TN( kernel_mat, m_R_inv );
+			// test_structure.variance_efs = LA_MatMatMul_NT( variance_sqrt, variance_sqrt ).GetDiagonalVector();
+			test_structure.m_variance_efs = LA_MatMatMul_NT_Diag( variance_sqrt, variance_sqrt );
+		}
+
+	#endif
 
 	PK_TIMER_STOP_2( XFLARE_predict_multiple );
 }

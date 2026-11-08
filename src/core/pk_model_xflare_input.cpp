@@ -117,6 +117,9 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	m_pDBModelSection->CreateMissingEntry_Integer( "optimize_hyps",  5,             PK_DATABASE_SOURCE_DEFAULT );
 
+	m_pDBModelSection->CreateMissingEntry_Boolean( "force_ml",       false,         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "timing_no_restart",  false,     PK_DATABASE_SOURCE_DEFAULT );
+
 
 	// No kernels set yet --> Add default kernel
 
@@ -458,6 +461,14 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 	}
+
+
+	if (!m_pDBModelSection->GetBoolean( m_bForceML, "force_ml", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+
+	if (!m_pDBModelSection->GetBoolean( m_bTimingNoRestart, "timing_no_restart", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
 
 
 	// Always read (so the entry counts as known), but a value set by the host takes precedence

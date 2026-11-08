@@ -150,6 +150,27 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+#ifdef PK_XFLARE_FAST_PREDICT
+
+
+	// Dummy abort routine, will be overloaded by each kernel
+
+	CPKLAVectorD CXF_Kernel::envs_struc_alpha( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
+			const CPKLAVectorD & alpha, const std::vector<double> & hyps ) {
+
+		UNUSED( envs ); UNUSED( struc ); UNUSED( alpha ); UNUSED( hyps );
+
+		m_IN.pkiprintf_err( "\nCPKLAVectorD CXF_Kernel::envs_struc_alpha(): Error: Not yet implemented for this kernel.\n\n" );
+
+		PKABORT;
+	}
+
+
+#endif
+
+
+
+
 // END  #ifdef PK_BUILD_xxx
 #endif
 

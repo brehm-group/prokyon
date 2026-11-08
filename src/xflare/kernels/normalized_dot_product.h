@@ -68,6 +68,13 @@ public:
 	CPKLAMatrixD envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) override;
 
+	#ifdef PK_XFLARE_FAST_PREDICT
+
+		CPKLAVectorD envs_struc_alpha( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
+			const CPKLAVectorD & alpha, const std::vector<double> & hyps );
+
+	#endif
+
 	std::vector<CPKLAMatrixD> envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) override;
 

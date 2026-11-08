@@ -120,39 +120,41 @@ class CPKInstance;
 #define PK_TIMER_XFLARE_STRUCT_constructor           79
 #define PK_TIMER_XFLARE_run_CUR                      80
 #define PK_TIMER_XFLARE_CUR_K                        81
+#define PK_TIMER_XFLARE_compute_cluster_uncert       82
 
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_envs         85
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc        86
-#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc       87
-#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc      88
+#define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc_alpha  87
+#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc       88
+#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc      89
 
-#define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs         90
-#define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc        91
-#define PK_TIMER_XFLARE_KERNEL_ICM_struc_struc       92
-#define PK_TIMER_XFLARE_KERNEL_ICM_self_k_struc      93
+#define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs         91
+#define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc        92
+#define PK_TIMER_XFLARE_KERNEL_ICM_struc_struc       93
+#define PK_TIMER_XFLARE_KERNEL_ICM_self_k_struc      94
 
-#define PK_TIMER_XFLARE_KERNEL_SE_envs_envs          95
-#define PK_TIMER_XFLARE_KERNEL_SE_envs_struc         96
-#define PK_TIMER_XFLARE_KERNEL_SE_struc_struc        97
-#define PK_TIMER_XFLARE_KERNEL_SE_self_k_struc       98
+#define PK_TIMER_XFLARE_KERNEL_SE_envs_envs          97
+#define PK_TIMER_XFLARE_KERNEL_SE_envs_struc         98
+#define PK_TIMER_XFLARE_KERNEL_SE_struc_struc        99
+#define PK_TIMER_XFLARE_KERNEL_SE_self_k_struc      100
 
-#define PK_TIMER_LINALG_Mat_Mat_Mul                 100
-#define PK_TIMER_LINALG_Mat_Vec_Mul                 101
-#define PK_TIMER_LINALG_DotP                        102
-#define PK_TIMER_LINALG_AssignBlock                 103
-#define PK_TIMER_LINALG_AddBlock                    104
-#define PK_TIMER_LINALG_QR_Stuff                    105
-#define PK_TIMER_LINALG_QR_Actual                   106
-#define PK_TIMER_LINALG_Cholesky_Stuff              107
-#define PK_TIMER_LINALG_Cholesky_Solve              108
-#define PK_TIMER_LINALG_Cholesky_Actual             109
-#define PK_TIMER_LINALG_SelfAdjointEigenSolver      110
-#define PK_TIMER_LINALG_DiagInverse                 111
-#define PK_TIMER_LINALG_SeqDiscard                  112
-#define PK_TIMER_LINALG_Identity                    113
-#define PK_TIMER_LINALG_Constant                    114
-#define PK_TIMER_LINALG_Zero                        115
-#define PK_TIMER_LINALG_Unset                       116
+#define PK_TIMER_LINALG_Mat_Mat_Mul                 102
+#define PK_TIMER_LINALG_Mat_Vec_Mul                 103
+#define PK_TIMER_LINALG_DotP                        104
+#define PK_TIMER_LINALG_AssignBlock                 105
+#define PK_TIMER_LINALG_AddBlock                    106
+#define PK_TIMER_LINALG_QR_Stuff                    107
+#define PK_TIMER_LINALG_QR_Actual                   108
+#define PK_TIMER_LINALG_Cholesky_Stuff              109
+#define PK_TIMER_LINALG_Cholesky_Solve              110
+#define PK_TIMER_LINALG_Cholesky_Actual             111
+#define PK_TIMER_LINALG_SelfAdjointEigenSolver      112
+#define PK_TIMER_LINALG_DiagInverse                 113
+#define PK_TIMER_LINALG_SeqDiscard                  114
+#define PK_TIMER_LINALG_Identity                    115
+#define PK_TIMER_LINALG_Constant                    116
+#define PK_TIMER_LINALG_Zero                        117
+#define PK_TIMER_LINALG_Unset                       118
 
 // End for the individual timers
 
@@ -169,6 +171,8 @@ class CPKTimerSlot;
 
 class CPKTimerEngine {
 public:
+
+	friend class CPKTimerSlot;
 
 	explicit CPKTimerEngine( CPKInstance & inst );
 
@@ -196,6 +200,16 @@ public:
 	void AddTimerSlot( const char *name, int id );
 
 
+	void ActivateAllTimers() {
+		m_bTimersActive = true;
+	}
+
+
+	void DeactivateAllTimers() {
+		m_bTimersActive = false;
+	}
+
+
 	CPKInstance & m_IN;
 
 	std::vector<CPKTimerSlot*> m_oaTimerSlots;
@@ -203,6 +217,10 @@ public:
 	#ifdef PK_TIMING_SELF_TIME
 		std::vector<CPKTimerSlot*> m_oaTimerSlotStack;
 	#endif
+
+
+private:
+	bool m_bTimersActive;
 
 };
 
@@ -223,6 +241,8 @@ public:
 
 
 	void Start() {
+		if (!m_Engine.m_bTimersActive)
+			return;
 		m_fTempStartTime = m_Engine.HRTimer_Get();
 		m_fTempStartCPUTime = (double)clock()/CLOCKS_PER_SEC;
 		#ifdef PK_TIMING_SELF_TIME
@@ -234,6 +254,8 @@ public:
 
 
 	void Stop() {
+		if (!m_Engine.m_bTimersActive)
+			return;
 		const double t = m_Engine.HRTimer_Get() - m_fTempStartTime;
 		const double tc = (double)clock()/CLOCKS_PER_SEC-m_fTempStartCPUTime;
 		m_fTime += t;
