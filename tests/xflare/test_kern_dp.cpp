@@ -47,6 +47,11 @@ TEST_F(DotProductTest, KufMatchKff) {
 }
 
 
+TEST_F(DotProductTest, EmptySparseEnvs) {
+	check_empty_sparse_envs(*kernel);
+}
+
+
 TEST_F(DotProductTest, SelfKernelMatchKff) {
 	check_self_kernel_diagonal(*kernel);
 }

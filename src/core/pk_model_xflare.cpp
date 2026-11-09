@@ -2764,6 +2764,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 		for (z=0;z<(int)snaparr.size();z++) {
 			if ((ret = WriteStructureToArchive( snaparr[ z ] )) != PK_SUCCESS) {
 				PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+				if (m_bTimingNoRestart) // Switch all timers on again
+					m_IN.m_Timer.ActivateAllTimers();
 				return ret;
 			}
 		}
@@ -2777,6 +2779,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 			for (z=0;z<(int)snaparr.size();z++) {
 				if ((ret = ExportClusters( snaparr[ z ], m_sClustersFileName.c_str() )) != PK_SUCCESS) {
 					PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+					if (m_bTimingNoRestart) // Switch all timers on again
+						m_IN.m_Timer.ActivateAllTimers();
 					return ret;
 				}
 			}

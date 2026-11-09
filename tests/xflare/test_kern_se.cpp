@@ -47,6 +47,11 @@ TEST_F(SquaredExponentialTest, KufMatchKff) {
 }
 
 
+TEST_F(SquaredExponentialTest, EmptySparseEnvs) {
+	check_empty_sparse_envs(*kernel);
+}
+
+
 TEST_F(SquaredExponentialTest, SelfKernelMatchKff) {
 	check_self_kernel_diagonal(*kernel);
 }

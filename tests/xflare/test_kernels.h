@@ -214,6 +214,46 @@ protected:
 
 
 	// ------------------------------------------------------------
+	// Empty Sparse Environments
+	// ------------------------------------------------------------
+	template <typename KernelType>
+	void check_empty_sparse_envs(KernelType& kernel) {
+		// Pull the atoms apart so that no sparse environment has neighbors
+		const double scale = 6.0;
+
+		std::vector<CPKVector3> spread_positions;
+		for (const auto& pos : positions)
+			spread_positions.push_back(CPKVector3(pos[0] * scale, pos[1] * scale, pos[2] * scale));
+
+		CPKMatrix3 spread_cell;
+		for (int i = 0; i < 3; i++)
+			for (int j = 0; j < 3; j++)
+				spread_cell(i, j) = cell(i, j) * scale;
+
+		std::vector<CXF_Descriptor*> calcs = {descriptor};
+		CXF_Structure iso_struc(m_IN, spread_cell, species, spread_positions, cutoff, calcs);
+		CXF_DescriptorValues iso_desc = descriptor->compute_struc(iso_struc);
+		ASSERT_EQ(iso_desc.m_n_neighbor_total, 0) << "Neighbors found despite isolating atoms!";
+
+		CXF_ClusterDescriptor iso_envs{m_IN};
+		iso_envs.add_all_clusters(iso_desc);
+
+		// Free a non-zero block of the result's size, so that an uninitialized result reuses it
+		{
+			CPKLAMatrixD junk = CPKLAMatrixD::Constant(m_IN, iso_envs.m_n_clusters, 1 + 3 * desc_1->m_n_atoms + 6, 1.0);
+		}
+
+		CPKLAMatrixD K_uf = kernel.envs_struc(iso_envs, *desc_1, kernel.m_kernel_hyperparameters);
+
+		// Rows of sparse environments without neighbors must be exactly zero
+		for (int i = 0; i < K_uf.GetRows(); i++)
+			for (int j = 0; j < K_uf.GetCols(); j++)
+				EXPECT_EQ(K_uf(i, j), 0.0)
+					<< "Non-zero entry for empty sparse environment " << i << " at column " << j;
+	}
+
+
+	// ------------------------------------------------------------
 	// Self-Kernel vs Diagonal of Kff
 	// ------------------------------------------------------------
 	template <typename KernelType>

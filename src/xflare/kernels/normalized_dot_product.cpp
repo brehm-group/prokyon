@@ -226,7 +226,7 @@ CPKLAMatrixD CXF_NormalizedDotProduct::envs_struc(
 		PKABORT;
 	}
 
-	// No zero initialization needed - every row is overwritten below
+	// No zero initialization needed - every row is overwritten below now
 	//CPKLAMatrixD kern_mat = CPKLAMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 	CPKLAMatrixD kern_mat = CPKLAMatrixD::Unset( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
 
@@ -261,12 +261,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		for (int i = 0; i < n_sparse; i++) {
 
 			const double norm_i = envs.m_descriptor_norms[ s ]( i );
-
-			// Continue if sparse environment i has no neighbors.
-			if (norm_i < empty_thresh)
-				continue;
-
 			const int sparse_index = c_sparse + i;
+
+			// Zero the row and continue if sparse environment i has no neighbors.
+			if (norm_i < empty_thresh) {
+				kern_mat.AssignRow( CPKLAVectorD::Zero( m_IN, 1 + struc.m_n_atoms * 3 + 6 ), sparse_index );
+				continue;
+			}
 
 			//std::vector<double> row( 1 + struc.m_n_atoms * 3 + 6, 0.0 );
 			CPKLAVectorD row = CPKLAVectorD::Zero( m_IN, 1 + struc.m_n_atoms * 3 + 6 );

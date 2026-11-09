@@ -124,9 +124,8 @@ class CPKInstance;
 
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_envs         85
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc        86
-#define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc_alpha  87
-#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc       88
-#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc      89
+#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc       87
+#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc      88
 
 #define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs         91
 #define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc        92

@@ -964,9 +964,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						single_bond_vals( i, descriptor_counter ) += bond;
 					#endif
 
-					force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
-					force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
-					force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
+					#ifdef PK_XFLARE_FORCE_DERVS_SP
+						force_dervs( neighbor_index * 3,     descriptor_counter ) += std::complex<float>( bond_x );
+						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += std::complex<float>( bond_y );
+						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += std::complex<float>( bond_z );
+					#else
+						force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
+						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
+						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
+					#endif
 
 					descriptor_counter++;
 				}

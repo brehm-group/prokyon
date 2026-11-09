@@ -299,7 +299,11 @@ protected:
 		int n_d = desc_original.m_n_descriptors;
 
 		double delta     = 1e-6;
+#ifdef PK_XFLARE_FORCE_DERVS_SP
+		double tolerance = 1e-6; // Single-precision force_dervs: errors up to ~4e-8
+#else
 		double tolerance = 1e-8;
+#endif
 
 		// std::string filename = "test_desc_grad.csv";
 		// std::ofstream out_file(filename, std::ios::app);

@@ -335,7 +335,7 @@ CPKLAVectorD_Eigen CPKLAVectorD_Eigen::Zero( CPKInstance & inst, int n ) {
 	return tmp;
 }
 
- 
+
 
 
 CPKLAVectorD_Eigen CPKLAVectorD_Eigen::Unset( CPKInstance & inst, int n ) {
@@ -1929,7 +1929,7 @@ CPKLAMatrixCF_Eigen::CPKLAMatrixCF_Eigen( CPKLAMatrixCF_Eigen && mat ) noexcept 
 	mat.m_pMatrix = nullptr;
 	#ifdef PK_MEMLOG
 		m_iMemLogID = mat.m_iMemLogID;
-		mat.m_iMemLogID = PK_MEMLOG_MAT_OTHER;
+		mat.m_iMemLogID = PK_MEMLOG_MAT_SP_OTHER;
 	#endif
 }
 
