@@ -335,6 +335,38 @@ void CPKTimerEngine::Report() {
 
 
 
+void CPKTimerEngine::ActivateAllTimers() {
+
+	const bool tb = m_bTimersActive;
+
+	m_bTimersActive = true;
+
+	if (!tb) { // Keep these braces, the macro expands to multiple commands
+		PK_TIMER_START_1( ALL );
+	}
+}
+
+
+
+
+void CPKTimerEngine::DeactivateAllTimers() {
+
+	if (m_bTimersActive) {
+		PK_TIMER_STOP_1( ALL );
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			if (omp_get_thread_num() == 0)
+				m_IN.m_Timer.m_oaTimerSlots[ PK_TIMER_ALL ]->m_iCounter = 0;
+		#else
+			m_IN.m_Timer.m_oaTimerSlots[ PK_TIMER_ALL ]->m_iCounter = 0;
+		#endif
+	}
+
+	m_bTimersActive = false;
+}
+
+
+
+
 
 
 

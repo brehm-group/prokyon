@@ -200,14 +200,10 @@ public:
 	void AddTimerSlot( const char *name, int id );
 
 
-	void ActivateAllTimers() {
-		m_bTimersActive = true;
-	}
+	void ActivateAllTimers();
 
 
-	void DeactivateAllTimers() {
-		m_bTimersActive = false;
-	}
+	void DeactivateAllTimers();
 
 
 	CPKInstance & m_IN;
