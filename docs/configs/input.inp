@@ -77,6 +77,9 @@ restart = false
 	# Needed for raw reference total energies. If omitted, pktool uses its own estimate; other hosts use no offset.
 	# A value set by the host takes precedence
 	#energy_offset = 0.0
+	# Unit of energies, forces and stress in structures.xyz: {kJ, kcal, eV} (default: eV)
+	# kJ = kJ/mol, kcal = kcal/mol; a restart with another unit backs up the old archive
+	archive_unit = eV
 
 	# One <Kernel> section per kernel; several kernels are allowed
 	# Without any <Kernel> section, the default option shown here is used

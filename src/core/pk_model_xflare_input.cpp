@@ -120,6 +120,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Boolean( "force_ml",       false,         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Boolean( "timing_no_restart",  false,     PK_DATABASE_SOURCE_DEFAULT );
 
+	m_pDBModelSection->CreateMissingEntry_Flag(    "archive_unit",   "eV",          PK_DATABASE_SOURCE_DEFAULT );
+
 
 	// No kernels set yet --> Add default kernel
 
@@ -469,6 +471,33 @@ int CPKModel_XFlare::Parse_Input() {
 
 	if (!m_pDBModelSection->GetBoolean( m_bTimingNoRestart, "timing_no_restart", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
+
+
+	// Only for structures.xyz; the model and prokyon.restart stay in kJ mol^-1
+	if (!m_pDBModelSection->GetFlag( ts, "archive_unit", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (Match( ts, "kJ" )) {
+
+		m_sArchiveUnit = "kJ";
+		m_fArchiveEnergyFactor = 1.0;
+
+	} else if (Match( ts, "kcal" )) {
+
+		m_sArchiveUnit = "kcal";
+		m_fArchiveEnergyFactor = 1.0 / ENER_KCAL2KJ;
+
+	} else if (Match( ts, "eV" )) {
+
+		m_sArchiveUnit = "eV";
+		m_fArchiveEnergyFactor = 1.0 / ENER_EV2KJMOL;
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown archive unit \"%s\" in input line %d (allowed: kJ, kcal, eV).\n\n",
+			ts.c_str(), li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
 
 
 	// Always read (so the entry counts as known), but a value set by the host takes precedence

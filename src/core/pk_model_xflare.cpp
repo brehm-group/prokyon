@@ -95,7 +95,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_fThresholdRef( 10.0 ),
 		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
 		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
-		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
+		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ),
+		m_sArchiveUnit( "eV" ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
 		m_bClustersStarted( false ), m_bStateStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ),
 		m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
 		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_bForceML( false ),
@@ -1387,6 +1388,7 @@ int CPKModel_XFlare::StartArchiveAndRestart() {
  * Unlike `prokyon.restart` (which is kept consistent with the active model and
  * loses frames pruned by CUR), this archive keeps every training structure ever
  * added, for future use. It is plain XYZ with no `m_iaEnvsAdded` bitmask column.
+ * Energy, forces and stress are written in `archive_unit`.
  * Called at add-time, before any later pruning can drop the frame.
  */
 int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
@@ -1433,14 +1435,25 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 	if (snap->m_iID != -1)
 		fprintf( a, " frame_index=%d", snap->m_iID+1 );
 	if (snap->m_bRefEnergySet)
-		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy );
+		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy * m_fArchiveEnergyFactor );
+	// Row-major, with the sign the host sent
+	if (snap->m_bRefStressTensorSet) {
+		const CPKMatrix3 & st = snap->m_mReferenceStressTensor;
+		fprintf( a, " stress=\"%.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f\"",
+				 st( 0, 0 ) * m_fArchiveEnergyFactor, st( 0, 1 ) * m_fArchiveEnergyFactor, st( 0, 2 ) * m_fArchiveEnergyFactor,
+				 st( 1, 0 ) * m_fArchiveEnergyFactor, st( 1, 1 ) * m_fArchiveEnergyFactor, st( 1, 2 ) * m_fArchiveEnergyFactor,
+				 st( 2, 0 ) * m_fArchiveEnergyFactor, st( 2, 1 ) * m_fArchiveEnergyFactor, st( 2, 2 ) * m_fArchiveEnergyFactor
+		);
+	}
 	fprintf( a, "\n" );
 
 	for (z=0;z<GetSystem()->GetAtomCount();z++)
 		fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f\n",
 				 GetSystem()->m_saLabels[ z ].c_str(),
 				 snap->m_vaPositions[ z ][ 0 ], snap->m_vaPositions[ z ][ 1 ], snap->m_vaPositions[ z ][ 2 ],
-				 snap->m_vaReferenceForces[ z ][ 0 ], snap->m_vaReferenceForces[ z ][ 1 ], snap->m_vaReferenceForces[ z ][ 2 ]
+				 snap->m_vaReferenceForces[ z ][ 0 ] * m_fArchiveEnergyFactor,
+				 snap->m_vaReferenceForces[ z ][ 1 ] * m_fArchiveEnergyFactor,
+				 snap->m_vaReferenceForces[ z ][ 2 ] * m_fArchiveEnergyFactor
 		);
 
 	fclose( a );
@@ -1507,6 +1520,15 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, in
 	fprintf( a, " ref_index=%d", ref_id );
 	if (snap->m_bRefEnergySet)
 		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy );
+	// In kJ mol^-1 Angstrom^-3, row-major
+	if (snap->m_bRefStressTensorSet) {
+		const CPKMatrix3 & st = snap->m_mReferenceStressTensor;
+		fprintf( a, " stress=\"%.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f\"",
+				 st( 0, 0 ), st( 0, 1 ), st( 0, 2 ),
+				 st( 1, 0 ), st( 1, 1 ), st( 1, 2 ),
+				 st( 2, 0 ), st( 2, 1 ), st( 2, 2 )
+		);
+	}
 	fprintf( a, "\n" );
 
 	for (z=0;z<GetSystem()->GetAtomCount();z++)
@@ -2301,6 +2323,17 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 	} else if (m_bPredictEnergy)
 		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
 
+	if (GetCommentValue( comment, "stress", value )) {
+		if (sscanf( value.c_str(), "%lf %lf %lf %lf %lf %lf %lf %lf %lf",
+				&tf[ 0 ], &tf[ 1 ], &tf[ 2 ], &tf[ 3 ], &tf[ 4 ], &tf[ 5 ], &tf[ 6 ], &tf[ 7 ], &tf[ 8 ] ) == 9) {
+			for (z=0;z<9;z++)
+				snap->m_mReferenceStressTensor( z/3, z%3 ) = tf[ z ]; // kJ/mol/A^3, as written
+			snap->m_bRefStressTensorSet = true;
+		} else
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Stress tensor \"%s\" does not have 9 valid floats.\n\n", value.c_str() );
+	} else if (m_bPredictStress)
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Stress tensor not found in comment line.\n\n" );
+
 	if (GetCommentValue( comment, "frame_index", value )) {
 		if (IsValidInteger( value.c_str() ))
 			snap->m_iID = atoi( value.c_str() ) - 1;
@@ -2425,6 +2458,11 @@ int CPKModel_XFlare::ReadRestartFile() {
 			}
 		}
 	}
+
+	// The unit of the earlier structures.xyz, empty if unknown
+	std::string archive_unit_last;
+	if (ps != NULL)
+		ps->GetFlag_Silent( archive_unit_last, "archive_unit" );
 
 	/*************************************************************************/
 
@@ -2759,6 +2797,18 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_bRestartStarted = true;
 	m_bStateStarted = true;
 
+	// Units are never mixed in one archive: with another unit, it is backed up and restarted below
+	if (FileExists( m_sArchiveFileName.c_str() )) {
+		if (archive_unit_last.empty())
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: The unit of \"%s\" from the earlier run is unknown, appending in %s.\n\n",
+				m_sArchiveFileName.c_str(), m_sArchiveUnit.c_str() );
+		else if (!Match( archive_unit_last, m_sArchiveUnit )) {
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: \"%s\" from the earlier run is in %s, but archive_unit is %s. Backing it up and starting a new archive using only the frames in the restart file.\n\n",
+				m_sArchiveFileName.c_str(), archive_unit_last.c_str(), m_sArchiveUnit.c_str() );
+			FreeFileName( m_sArchiveFileName.c_str() );
+		}
+	}
+
 	m_bArchiveStarted = FileExists( m_sArchiveFileName.c_str() );
 
 	if (!m_bArchiveStarted) {
@@ -2838,6 +2888,9 @@ int CPKModel_XFlare::WriteStateFile() {
 
 	if (m_bReferenceEnergyOffsetSet)
 		fprintf( a, "energy_offset = %.16e\n", m_fReferenceEnergyOffset );
+
+	// A restart with another unit starts a new structures.xyz
+	fprintf( a, "archive_unit = %s\n", m_sArchiveUnit.c_str() );
 
 	// Kernel hyperparameters, then the noises E, F, S
 	CPKDatabase::WriteRealList( a, "hyps", m_pImpl->m_pSGPModel->m_hyperparameters );

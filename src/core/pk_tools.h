@@ -68,6 +68,9 @@ class CPKMemFile;
 #define ENER_HARTREE2KCALMOL     (627.509)
 #define ENER_HARTREE2EV          (27.2107)
 
+#define ENER_EV2KJMOL            (96.48533212)       // In kJ mol^-1 eV^-1 (e * N_A)
+#define ENER_KCAL2KJ             (4.184)             // In kJ kcal^-1
+
 
 #define PK_PL_SILENT          0
 #define PK_PL_LOW             1

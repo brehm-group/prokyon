@@ -472,6 +472,8 @@ private:
 	// Training structures and output files
 	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;
 	std::string m_sRestartFileName;
+	double m_fArchiveEnergyFactor;   // kJ mol^-1 --> archive_unit
+	std::string m_sArchiveUnit;      // "kJ", "kcal" or "eV", as stored in the state file
 	std::string m_sArchiveFileName;
 	std::string m_sClustersFileName;
 	std::string m_sStateFileName;
