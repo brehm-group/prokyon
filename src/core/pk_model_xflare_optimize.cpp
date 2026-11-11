@@ -252,7 +252,9 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 	}
 
 
-	gp->precompute_KnK();
+	// The Cholesky solver keeps the cache up to date between the optimizations
+	if (!gp->KnK_cache_usable())
+		gp->precompute_KnK();
 
 
 	tf = (double)(sizeof(double) * (4*n + (2*m + 5)*n + 12*m*m + 12*m) + sizeof(long int) * (4*n));
@@ -555,9 +557,9 @@ _done:
 			gp->m_hyperparameters[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ], saunitstrings[ hypidx[ z ] ].c_str() );
 
 	// Free the KnK cache, it is only valid for the current training set
-	gp->m_Kuf_e_noise_Kfu.clear();
-	gp->m_Kuf_f_noise_Kfu.clear();
-	gp->m_Kuf_s_noise_Kfu.clear();
+	// The Cholesky solver keeps it up to date and uses it
+	if (m_iSolverMethod != XFLARE_SOLVER_CHOLESKY)
+		gp->KnK_cache_clear();
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Optimization <<<<<<\n\n" );
 

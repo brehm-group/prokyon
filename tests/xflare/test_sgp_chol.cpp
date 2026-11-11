@@ -57,3 +57,15 @@ TEST_F(SparseGPCholeskyTest, LikelihoodGradientStable) {
 TEST_F(SparseGPCholeskyTest, PrecomputedKnK) {
 	check_precomputed_KnK(method);
 }
+
+
+// KnK cache checks -------------------------------------------
+
+TEST_F(SparseGPCholeskyTest, IncrementalKnK) {
+	check_incremental_KnK(method);
+}
+
+
+TEST_F(SparseGPCholeskyTest, CURKnKFromCache) {
+	check_CUR_KnK_from_cache(method);
+}

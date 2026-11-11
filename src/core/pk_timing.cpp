@@ -161,6 +161,8 @@ void CPKTimerEngine::Initialize() {
 	ADD_TIMER( XFLARE_run_CUR                      );
 	ADD_TIMER( XFLARE_CUR_K                        );
 	ADD_TIMER( XFLARE_compute_cluster_uncert       );
+	ADD_TIMER( XFLARE_precompute_KnK               );
+	ADD_TIMER( XFLARE_update_KnK                   );
 												   
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_envs         );
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_struc        );

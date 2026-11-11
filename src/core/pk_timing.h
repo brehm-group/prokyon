@@ -121,11 +121,13 @@ class CPKInstance;
 #define PK_TIMER_XFLARE_run_CUR                      80
 #define PK_TIMER_XFLARE_CUR_K                        81
 #define PK_TIMER_XFLARE_compute_cluster_uncert       82
+#define PK_TIMER_XFLARE_precompute_KnK               83
+#define PK_TIMER_XFLARE_update_KnK                   84
 
-#define PK_TIMER_XFLARE_KERNEL_NDP_envs_envs         85
-#define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc        86
-#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc       87
-#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc      88
+#define PK_TIMER_XFLARE_KERNEL_NDP_envs_envs         86
+#define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc        87
+#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc       88
+#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc      89
 
 #define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs         91
 #define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc        92

@@ -2090,7 +2090,7 @@ const std::complex<float>* CPKLAMatrixCF_Eigen::GetRawPointer_CM_Const() const {
 
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAMatrixD_Eigen tmp( m_IN );
@@ -2098,7 +2098,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul( const CPKLAMatrixD_Eigen & m1, co
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	#ifdef PK_DEBUG_MATMUL
-		const double t1 = HRTimer_Get() - t0;
+		const double t1 = m_IN.m_Timer.HRTimer_Get() - t0;
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
 		fprintf( a, "%12.7f  (%d|%d) x (%d|%d) --> (%d|%d), %.3f GFlops\n",
 			t1,
@@ -2117,7 +2117,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul( const CPKLAMatrixD_Eigen & m1, co
 
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAMatrixD_Eigen tmp( m_IN );
@@ -2125,7 +2125,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT( const CPKLAMatrixD_Eigen & m1,
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	#ifdef PK_DEBUG_MATMUL
-		const double t1 = HRTimer_Get() - t0;
+		const double t1 = m_IN.m_Timer.HRTimer_Get() - t0;
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
 		fprintf( a, "%12.7f  (%d|%d) x (%d|%d)^T --> (%d|%d), %.3f GFlops\n",
 			t1,
@@ -2144,7 +2144,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT( const CPKLAMatrixD_Eigen & m1,
 
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_TN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAMatrixD_Eigen tmp( m_IN );
@@ -2152,7 +2152,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_TN( const CPKLAMatrixD_Eigen & m1,
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	#ifdef PK_DEBUG_MATMUL
-		const double t1 = HRTimer_Get() - t0;
+		const double t1 = m_IN.m_Timer.HRTimer_Get() - t0;
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
 		fprintf( a, "%12.7f  (%d|%d)^T x (%d|%d) --> (%d|%d), %.3f GFlops\n",
 			t1,
@@ -2171,7 +2171,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_TN( const CPKLAMatrixD_Eigen & m1,
 
 CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Diag( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAVectorD_Eigen tmp( m_IN );
@@ -2180,7 +2180,7 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Diag( const CPKLAMatrixD_Eigen 
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim() * sizeof(double) );
 	#ifdef PK_DEBUG_MATMUL
-		const double t1 = HRTimer_Get() - t0;
+		const double t1 = m_IN.m_Timer.HRTimer_Get() - t0;
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
 		// R*C multiplications + R*(C-1) additions ≈ 2 * R * C operations
 		fprintf( a, "%12.7f  Diag((%d|%d) x (%d|%d)^T) --> (%d), %.3f GFlops\n",
@@ -2200,7 +2200,7 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Diag( const CPKLAMatrixD_Eigen 
 
 CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_TN_Diag( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAVectorD_Eigen tmp( m_IN );
@@ -2210,7 +2210,7 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_TN_Diag( const CPKLAMatrixD_Eigen 
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim() * sizeof(double) );
 	#ifdef PK_DEBUG_MATMUL
-		const double t1 = HRTimer_Get() - t0;
+		const double t1 = m_IN.m_Timer.HRTimer_Get() - t0;
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
 		// R*C multiplications + (R-1)*C additions ≈ 2 * R * C operations
 		fprintf( a, "%12.7f  Diag((%d|%d)^T x (%d|%d)) --> (%d), %.3f GFlops\n",
@@ -2231,7 +2231,7 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_TN_Diag( const CPKLAMatrixD_Eigen 
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2,
 		const CPKLAMatrixD_Eigen & m3 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAMatrixD_Eigen tmp( m_IN );
@@ -2241,7 +2241,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul( const CPKLAMatrixD_Eigen & m1,
 	#ifdef PK_DEBUG_MATMUL
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
 		fprintf( a, "%12.7f  (%d|%d) x (%d|%d) x (%d|%d) --> (%d|%d)\n",
-			HRTimer_Get() - t0,
+			m_IN.m_Timer.HRTimer_Get() - t0,
 			m1.GetRows(), m1.GetCols(),
 			m2.GetRows(), m2.GetCols(),
 			m3.GetRows(), m3.GetCols(),
@@ -2258,7 +2258,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul( const CPKLAMatrixD_Eigen & m1,
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_TNN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2,
 		const CPKLAMatrixD_Eigen & m3 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAMatrixD_Eigen tmp( m_IN );
@@ -2268,7 +2268,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_TNN( const CPKLAMatrixD_Eigen &
 	#ifdef PK_DEBUG_MATMUL
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
 		fprintf( a, "%12.7f  (%d|%d)^T x (%d|%d) x (%d|%d) --> (%d|%d)\n",
-			HRTimer_Get() - t0,
+			m_IN.m_Timer.HRTimer_Get() - t0,
 			m1.GetRows(), m1.GetCols(),
 			m2.GetRows(), m2.GetCols(),
 			m3.GetRows(), m3.GetCols(),
@@ -2285,7 +2285,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_TNN( const CPKLAMatrixD_Eigen &
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_NNT( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2,
 		const CPKLAMatrixD_Eigen & m3 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAMatrixD_Eigen tmp( m_IN );
@@ -2295,7 +2295,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_NNT( const CPKLAMatrixD_Eigen &
 	#ifdef PK_DEBUG_MATMUL
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
 		fprintf( a, "%12.7f  (%d|%d) x (%d|%d) x (%d|%d)^T --> (%d|%d)\n",
-			HRTimer_Get() - t0,
+			m_IN.m_Timer.HRTimer_Get() - t0,
 			m1.GetRows(), m1.GetCols(),
 			m2.GetRows(), m2.GetCols(),
 			m3.GetRows(), m3.GetCols(),
@@ -2312,7 +2312,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMul_NNT( const CPKLAMatrixD_Eigen &
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen & m1, const CPKLAVectorD_Eigen & v2,
 		const CPKLAMatrixD_Eigen & m3 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAMatrixD_Eigen tmp( m_IN );
@@ -2321,10 +2321,10 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen 
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	#ifdef PK_DEBUG_MATMUL
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
-		fprintf( a, "%12.7f  (%d|%d) x (%d|%d) x (%d|%d)^T --> (%d|%d)\n",
-			HRTimer_Get() - t0,
+		fprintf( a, "%12.7f  (%d|%d) x diag(%d) x (%d|%d)^T --> (%d|%d)\n",
+			m_IN.m_Timer.HRTimer_Get() - t0,
 			m1.GetRows(), m1.GetCols(),
-			m2.GetRows(), m2.GetCols(),
+			v2.GetDim(),
 			m3.GetRows(), m3.GetCols(),
 			tmp.GetRows(), tmp.GetCols()
 		);
@@ -2338,20 +2338,40 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen 
 
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen & m13, const CPKLAVectorD_Eigen & v2 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAMatrixD_Eigen tmp( m_IN );
-	*(Eigen::MatrixXd*)tmp.m_pMatrix = *(Eigen::MatrixXd*)m13.m_pMatrix * ((Eigen::VectorXd*)v2.m_pVector)->asDiagonal() * ((Eigen::MatrixXd*)m13.m_pMatrix)->transpose();
+	const Eigen::VectorXd & d = *(Eigen::VectorXd*)v2.m_pVector;
+	Eigen::MatrixXd & res = *(Eigen::MatrixXd*)tmp.m_pMatrix;
+	if ((m13.GetRows() == 0) || (d.size() == 0))
+		// Eigen's rank update divides by the factor's dimensions, so keep empty factors away from it
+		res = Eigen::MatrixXd::Zero( m13.GetRows(), m13.GetRows() );
+	else {
+		#ifdef PK_USE_BLAS
+			// dsyrk fills only the lower triangle (half the flops) and is multithreaded
+			const bool rank_update = (d.minCoeff() >= 0.0);
+		#else
+			// Eigen parallelizes only the general product, not the rank update
+			const bool rank_update = false;
+		#endif
+		if (rank_update) {
+			res = Eigen::MatrixXd::Zero( m13.GetRows(), m13.GetRows() );
+			res.selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)m13.m_pMatrix * d.cwiseSqrt().asDiagonal() );
+		} else
+			res = *(Eigen::MatrixXd*)m13.m_pMatrix * d.asDiagonal() * ((Eigen::MatrixXd*)m13.m_pMatrix)->transpose();
+		// The result is symmetric: copy the lower triangle into the upper one
+		res = res.selfadjointView<Eigen::Lower>();
+	}
 	PK_TIMER_STOP_4( LINALG_Mat_Mat_Mul );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	#ifdef PK_DEBUG_MATMUL
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
-		fprintf( a, "%12.7f  (%d|%d) x (%d|%d) x (%d|%d)^T --> (%d|%d)\n",
-			HRTimer_Get() - t0,
-			m1.GetRows(), m1.GetCols(),
-			m2.GetRows(), m2.GetCols(),
-			m3.GetRows(), m3.GetCols(),
+		fprintf( a, "%12.7f  (%d|%d) x diag(%d) x (%d|%d)^T --> (%d|%d)\n",
+			m_IN.m_Timer.HRTimer_Get() - t0,
+			m13.GetRows(), m13.GetCols(),
+			v2.GetDim(),
+			m13.GetRows(), m13.GetCols(),
 			tmp.GetRows(), tmp.GetCols()
 		);
 		fclose( a );
@@ -2365,7 +2385,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen 
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMatMatMul_TNNNN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2,
 		const CPKLAMatrixD_Eigen & m3, const CPKLAMatrixD_Eigen & m4, const CPKLAMatrixD_Eigen & m5 ) {
 	#ifdef PK_DEBUG_MATMUL
-		const double t0 = HRTimer_Get();
+		const double t0 = m_IN.m_Timer.HRTimer_Get();
 	#endif
 	PK_TIMER_START_4( LINALG_Mat_Mat_Mul );
 	CPKLAMatrixD_Eigen tmp( m_IN );
@@ -2376,7 +2396,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMatMatMatMul_TNNNN( const CPKLAMatrixD
 	#ifdef PK_DEBUG_MATMUL
 		FILE *a = fopen( "debug_matmul.txt", "a+b" );
 		fprintf( a, "%12.7f  (%d|%d)^T x (%d|%d) x (%d|%d) x (%d|%d) x (%d|%d) --> (%d|%d)\n",
-			HRTimer_Get() - t0,
+			m_IN.m_Timer.HRTimer_Get() - t0,
 			m1.GetRows(), m1.GetCols(),
 			m2.GetRows(), m2.GetCols(),
 			m3.GetRows(), m3.GetCols(),
@@ -2732,7 +2752,6 @@ void CPKLinAlg_Eigen::Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKL
 	*(Eigen::MatrixXd*)M.m_pMatrix = Eigen::MatrixXd::Zero( Kuu.GetCols(), Kuu.GetCols() );
 	// Lower block of A: L^T, contributing L * L^T.
 	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)L.m_pMatrix );
-	// Upper block of A: D^1/2 Kuf^T, contributing Kuf * D * Kuf^T.
 
 	const int kuf_cols = Kuf_kernels[ 0 ].GetCols();
 
@@ -2743,10 +2762,8 @@ void CPKLinAlg_Eigen::Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKL
 			*(Eigen::MatrixXd*)Kuf_kernels[ z ].m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt().asDiagonal();
 		row_counter += Kuf_kernels[ z ].GetRows();
 	}
+	// Upper block of A: D^1/2 Kuf^T, contributing Kuf * D * Kuf^T.
 	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( tmat );
-
-	// The original code based on Kuf:
-	//((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt().asDiagonal() );
 
 	PK_MEMLOG_ALLOCATE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
 }

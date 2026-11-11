@@ -2636,6 +2636,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 	m_IN.pkiprintf( "    Forming Kuf kernels for " PK_PF_ST " reference structures...",
 		m_pImpl->m_pSGPModel->m_training_structures.size() );
+	m_IN.pkiprintf( "\n    " );
 
 	double t_kuf = PKGetTime();
 

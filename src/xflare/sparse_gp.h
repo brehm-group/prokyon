@@ -154,11 +154,25 @@ public:
 
 	bool KnK_cache_usable() const;
 
+	void KnK_check_sizes() const;
+
 	void precompute_KnK();
+
+	void KnK_cache_clear();
 
 	void compute_KnK( bool precomputed = false );
 
 	CPKLAMatrixD compute_dKnK( int i );
+
+	CPKLAMatrixD KnK_noise_product( const CPKLAMatrixD & A, const CPKLAMatrixD & B, const CPKLAVectorD & noise_one );
+
+	CPKLAMatrixD KnK_block( int i, int j ) const;
+
+	void KnK_update_labels( std::vector<int> & cols, double sign );
+
+	void KnK_insert_envs( const std::vector<CXF_ClusterDescriptor> & cluster_descriptors );
+
+	void KnK_remove_envs( int ikernel, std::vector<int> & id_keep );
 
 	void compute_likelihood();
 

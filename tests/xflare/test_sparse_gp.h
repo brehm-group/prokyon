@@ -624,6 +624,238 @@ protected:
 
 
 	// ------------------------------------------------------------
+	// Incremental KnK Cache
+	// ------------------------------------------------------------
+	// The first update_matrices_Cholesky() builds the KnK cache, the add/remove functions keep
+	// it up to date from then on. After every step it must match a cache built from scratch.
+	// NOTE: Like the precomputed KnK, this only works with the DotProduct and NormalizedDotProduct kernels.
+
+	// Largest deviation of gp's KnK cache from a fresh precompute_KnK(), relative to the largest entry of each block.
+	// The kept cache is restored afterwards, so the following steps keep updating it.
+	double KnK_cache_deviation(CXF_SparseGP& gp) {
+
+		const std::vector<CPKLAMatrixD> kept_e = gp.m_Kuf_e_noise_Kfu;
+		const std::vector<CPKLAMatrixD> kept_f = gp.m_Kuf_f_noise_Kfu;
+		const std::vector<CPKLAMatrixD> kept_s = gp.m_Kuf_s_noise_Kfu;
+
+		gp.precompute_KnK();
+
+		const std::vector<const std::vector<CPKLAMatrixD>*> kept  = {&kept_e, &kept_f, &kept_s};
+		const std::vector<const std::vector<CPKLAMatrixD>*> fresh = {&gp.m_Kuf_e_noise_Kfu, &gp.m_Kuf_f_noise_Kfu, &gp.m_Kuf_s_noise_Kfu};
+
+		double deviation = 0.0;
+
+		for (size_t c = 0; c < kept.size(); c++) {
+
+			EXPECT_EQ(kept[c]->size(), fresh[c]->size()) << "Number of KnK blocks differs";
+			if (kept[c]->size() != fresh[c]->size())
+				return 1.0e300;
+
+			for (size_t b = 0; b < kept[c]->size(); b++) {
+
+				const CPKLAMatrixD& A = (*kept[c])[b];
+				const CPKLAMatrixD& B = (*fresh[c])[b];
+
+				EXPECT_EQ(A.GetRows(), B.GetRows()) << "Rows of KnK block " << b << " differ";
+				EXPECT_EQ(A.GetCols(), B.GetCols()) << "Columns of KnK block " << b << " differ";
+				if ((A.GetRows() != B.GetRows()) || (A.GetCols() != B.GetCols()))
+					return 1.0e300;
+
+				double scale = 0.0, diff = 0.0;
+				for (int i = 0; i < B.GetRows(); i++) {
+					for (int j = 0; j < B.GetCols(); j++) {
+						scale = std::max(scale, std::abs(B(i, j)));
+						diff  = std::max(diff,  std::abs(A(i, j) - B(i, j)));
+					}
+				}
+
+				if (scale > 0.0)
+					deviation = std::max(deviation, diff / scale);
+				else if (diff > 0.0)
+					return 1.0e300;
+			}
+		}
+
+		gp.m_Kuf_e_noise_Kfu = kept_e;
+		gp.m_Kuf_f_noise_Kfu = kept_f;
+		gp.m_Kuf_s_noise_Kfu = kept_s;
+
+		return deviation;
+	}
+
+	template <typename UpdateMethod>
+	void check_incremental_KnK(UpdateMethod& method) {
+
+		const double tolerance = 1.0e-12;
+		std::vector<int> no_atoms;
+
+		// Frame 0: labels only, so that it can be dropped at the end
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_specific_environments(*struc_1, per_kernel(no_atoms), false); // No CUR
+
+		// Frame 1: all environments. The first update builds the cache.
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_all_environments(*struc_2, false); // No CUR
+		method.update(*sparse_gp);
+		ASSERT_TRUE(sparse_gp->KnK_cache_usable()) << "The first update did not build the KnK cache";
+
+		// Frame 2: labels only, so that frames 0 and 2 can be dropped together at the end
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_specific_environments(*struc_2, per_kernel(no_atoms), false); // No CUR
+		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after add_training_structure() of a frame without environments";
+
+		// Frame 3: the labels first, then environments of several types, inserted between the old ones
+		sparse_gp->add_training_structure(*struc_1);
+		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after add_training_structure()";
+
+		std::vector<int> atoms = {0, 3, 4};
+		sparse_gp->add_specific_environments(*struc_1, per_kernel(atoms), false); // No CUR
+		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after add_specific_environments()";
+
+		// The cache holds Kuf * N * Kfu / sig^4, so new hyperparameters leave it valid
+		std::vector<double> hyps = sparse_gp->m_hyperparameters;
+		for (size_t i = 0; i < hyps.size(); i++)
+			hyps[i] *= 1.0 + 0.1 * (i + 1);
+		sparse_gp->set_hyperparameters(hyps);
+		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after set_hyperparameters()";
+
+		// Discard a few environments of each kernel, then restack as CUR does
+		for (size_t k = 0; k < kernels.size(); k++) {
+			sparse_gp->remove_sparse_envs({0, 2}, (int)k);
+			EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after remove_sparse_envs() of kernel " << k;
+		}
+		sparse_gp->stack_Kuu();
+		#ifndef PK_XFLARE_NO_KUF
+			sparse_gp->stack_Kuf();
+		#endif
+
+		check_alpha_kept_vs_fresh(method, "after remove_sparse_envs()");
+
+		// Dropping frames 0 and 2, which are not adjacent, subtracts their label columns from the cache
+		sparse_gp->remove_reference_strucs({0, 2});
+		#ifndef PK_XFLARE_NO_KUF
+			sparse_gp->stack_Kuf();
+		#endif
+		ASSERT_TRUE(sparse_gp->KnK_cache_usable()) << "remove_reference_strucs() cleared the KnK cache";
+		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after remove_reference_strucs()";
+		check_alpha_kept_vs_fresh(method, "after remove_reference_strucs()");
+
+		// Repeated additions and subtractions must not let the cache drift
+		for (int cycle = 0; cycle < 5; cycle++) {
+			sparse_gp->add_training_structure(*struc_1);
+			sparse_gp->add_specific_environments(*struc_1, per_kernel(no_atoms), false); // No CUR
+			sparse_gp->remove_reference_strucs({sparse_gp->m_n_strucs - 1});
+		}
+		#ifndef PK_XFLARE_NO_KUF
+			sparse_gp->stack_Kuf();
+		#endif
+		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after 5 add/drop cycles";
+
+		// Inserting more than half of the sparse set clears the cache: cut every kernel to 3 environments, then add 6 each
+		for (size_t k = 0; k < kernels.size(); k++) {
+			std::vector<int> id_discard;
+			for (int i = 3; i < sparse_gp->m_Kuu_kernels[k].GetCols(); i++)
+				id_discard.push_back(i);
+			sparse_gp->remove_sparse_envs(id_discard, (int)k);
+		}
+		sparse_gp->stack_Kuu();
+		#ifndef PK_XFLARE_NO_KUF
+			sparse_gp->stack_Kuf();
+		#endif
+		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after cutting the sparse sets";
+
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_all_environments(*struc_2, false); // No CUR
+		EXPECT_FALSE(sparse_gp->KnK_cache_usable()) << "Inserting more than half of the sparse set must clear the KnK cache";
+
+		method.update(*sparse_gp);
+		ASSERT_TRUE(sparse_gp->KnK_cache_usable()) << "The update did not rebuild the KnK cache";
+
+		// The hooks resume on the rebuilt cache: a small insert keeps it
+		std::vector<int> one_atom = {1};
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_specific_environments(*struc_1, per_kernel(one_atom), false); // No CUR
+		ASSERT_TRUE(sparse_gp->KnK_cache_usable()) << "A small insert cleared the KnK cache";
+		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after a small insert into the rebuilt cache";
+	}
+
+	// The solution from the kept cache matches the one from a fresh cache. Leaves the fresh cache in place.
+	template <typename UpdateMethod>
+	void check_alpha_kept_vs_fresh(UpdateMethod& method, const char* where) {
+
+		method.update(*sparse_gp);
+		const CPKLAVectorD alpha_kept = sparse_gp->m_alpha;
+
+		sparse_gp->KnK_cache_clear();
+		method.update(*sparse_gp);
+		const CPKLAVectorD alpha_fresh = sparse_gp->m_alpha;
+
+		ASSERT_EQ(alpha_kept.GetDim(), alpha_fresh.GetDim());
+		double scale = 0.0, diff = 0.0;
+		for (int i = 0; i < alpha_fresh.GetDim(); i++) {
+			scale = std::max(scale, std::abs(alpha_fresh(i)));
+			diff  = std::max(diff,  std::abs(alpha_kept(i) - alpha_fresh(i)));
+		}
+		EXPECT_LE(diff, solution_tolerance(method) * scale) << "alpha from the kept KnK cache differs from the one from a fresh cache, " << where;
+	}
+
+
+	// ------------------------------------------------------------
+	// CUR Scoring From the KnK Cache
+	// ------------------------------------------------------------
+	// CUR with KnK scoring takes KnK from the cache when it is kept. It must discard the same
+	// environments as when it computes KnK from Kuf.
+	template <typename UpdateMethod>
+	void check_CUR_KnK_from_cache(UpdateMethod& method) {
+
+		for (int cur_method : {XFLARE_CUR_KNK, XFLARE_CUR_KUU_KNK}) {
+			for (int seq = 0; seq <= 1; seq++) {
+
+				std::vector<std::vector<int> > counts_cache[2];
+				std::vector<CPKLAMatrixD> Kuu_cache[2];
+
+				for (int cached = 0; cached <= 1; cached++) {
+
+					CXF_SparseGP gp(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+					gp.m_CUR_method = cur_method;
+					gp.m_CUR_seq_scores = (seq != 0);
+					gp.m_avg_env_per_type = 0;
+					gp.m_min_env_per_type = 2; // flat cap of two envs per type
+
+					gp.add_training_structure(*struc_1);
+					gp.add_all_environments(*struc_1, false); // No CUR
+					method.update(gp);
+					if (cached == 0)
+						gp.KnK_cache_clear();
+					ASSERT_EQ(gp.KnK_cache_usable(), cached != 0);
+
+					gp.add_training_structure(*struc_2);
+					gp.add_all_environments(*struc_2, false); // No CUR
+					// Exactly half of the sparse set is new, so the insert keeps the cache
+					ASSERT_EQ(gp.KnK_cache_usable(), cached != 0) << "The insert changed whether the KnK cache is kept";
+					gp.run_CUR();
+
+					for (size_t k = 0; k < kernels.size(); k++) {
+						counts_cache[cached].push_back(gp.m_sparse_descriptors[k].m_n_clusters_by_type);
+						Kuu_cache[cached].push_back(gp.m_Kuu_kernels[k]);
+					}
+				}
+
+				for (size_t k = 0; k < kernels.size(); k++) {
+					EXPECT_EQ(counts_cache[0][k], counts_cache[1][k])
+						<< "CUR method " << cur_method << " (seq " << seq << "), kernel " << k << ": different per-type counts with the KnK cache";
+					ASSERT_EQ(Kuu_cache[0][k].GetRows(), Kuu_cache[1][k].GetRows());
+					for (int i = 0; i < Kuu_cache[0][k].GetRows(); i++)
+						for (int j = 0; j < Kuu_cache[0][k].GetCols(); j++)
+							EXPECT_DOUBLE_EQ(Kuu_cache[0][k](i, j), Kuu_cache[1][k](i, j))
+								<< "CUR method " << cur_method << " (seq " << seq << "), kernel " << k << ": different environments kept with the KnK cache";
+				}
+			}
+		}
+	}
+
+
+	// ------------------------------------------------------------
 	// Sigma is the Posterior Covariance
 	// ------------------------------------------------------------
 	// Sigma must be the inverse of Sigma^-1 = Kuu + jitter*sigma_k^2*I + Kuf * D * Kuf^T, rebuilt

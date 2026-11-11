@@ -286,3 +286,68 @@ TEST(LinalgSeqDiscard, RespectsCaps) {
 	caps = {3, 2};
 	EXPECT_TRUE(LA_DiagRegInvSeqDiscard(m, shift, env_type, caps, 1.0e-2).empty());
 }
+
+
+
+// ------------------------------------------------------------
+// LA_MatDiagMatMul_NNT( A, d ) (Symmetric Product)
+// ------------------------------------------------------------
+// A * diag(d) * A^T goes through a rank update (with BLAS and d >= 0) or the general product.
+// Both must agree with the three-argument form, and the result is exactly symmetric.
+
+namespace {
+
+void check_symmetric_product(const CPKLAMatrixD& a, const CPKLAVectorD& d) {
+	const CPKLAMatrixD sym = LA_MatDiagMatMul_NNT(a, d);
+	const CPKLAMatrixD gen = LA_MatDiagMatMul_NNT(a, d, a);
+
+	ASSERT_EQ(sym.GetRows(), a.GetRows());
+	ASSERT_EQ(sym.GetCols(), a.GetRows());
+
+	double scale = 0.0;
+	for (int i = 0; i < gen.GetRows(); i++)
+		for (int j = 0; j < gen.GetCols(); j++)
+			scale = std::max(scale, std::abs(gen(i, j)));
+
+	for (int i = 0; i < sym.GetRows(); i++) {
+		for (int j = 0; j < sym.GetCols(); j++) {
+			EXPECT_NEAR(sym(i, j), gen(i, j), 1.0e-13 * scale) << "at (" << i << ", " << j << ")";
+			EXPECT_EQ(sym(i, j), sym(j, i)) << "not symmetric at (" << i << ", " << j << ")";
+		}
+	}
+}
+
+} // namespace
+
+
+TEST(LinalgMatDiagMatMulSym, NonNegativeWeights) {
+	const CPKLAMatrixD a = random_matrix(7, 23, 17);
+	CPKLAVectorD d = CPKLAVectorD::Zero(m_IN, 23);
+	for (int i = 0; i < d.GetDim(); i++)
+		d(i) = (i % 3 == 0) ? 0.0 : 0.5 + i; // zero weights as for the labels of the other noise types
+	check_symmetric_product(a, d);
+}
+
+
+TEST(LinalgMatDiagMatMulSym, NegativeWeight) {
+	const CPKLAMatrixD a = random_matrix(7, 23, 19);
+	CPKLAVectorD d = CPKLAVectorD::Constant(m_IN, 23, 1.0);
+	d(5) = -2.0;
+	check_symmetric_product(a, d);
+}
+
+
+// E.g. no stress labels. Large enough for Eigen's multithreaded blocking, which divides by the empty depth.
+TEST(LinalgMatDiagMatMulSym, NoColumns) {
+	const int n = 600;
+	const CPKLAMatrixD a = CPKLAMatrixD::Zero(m_IN, n, 0);
+	const CPKLAVectorD d = CPKLAVectorD::Zero(m_IN, 0);
+	const CPKLAMatrixD sym = LA_MatDiagMatMul_NNT(a, d);
+	ASSERT_EQ(sym.GetRows(), n);
+	ASSERT_EQ(sym.GetCols(), n);
+	double amax = 0.0;
+	for (int i = 0; i < n; i++)
+		for (int j = 0; j < n; j++)
+			amax = std::max(amax, std::abs(sym(i, j)));
+	EXPECT_EQ(amax, 0.0);
+}
