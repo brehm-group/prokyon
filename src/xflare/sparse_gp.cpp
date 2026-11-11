@@ -353,6 +353,9 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 	if (!no_kernel_update) {
 		update_Kuu( cluster_descriptors );
 		update_Kuf( cluster_descriptors );
+	} else {
+		// Kuf is not updated, so the KnK cache no longer matches it
+		KnK_cache_clear();
 	}
 
 	// Store sparse environments.
@@ -1322,6 +1325,8 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 		m_Kuf_kernels[ i ] = kern_mat;
 	}
 
+	KnK_insert_envs( cluster_descriptors );
+
 	PK_TIMER_STOP_2( XFLARE_update_Kuf );
 }
 
@@ -1435,6 +1440,12 @@ void CXF_SparseGP::add_training_structure(
 		m_n_stress_labels += n_stress;
 		m_n_labels += n_struc_labels;
 
+		// The label columns of the new frame
+		std::vector<int> new_cols;
+		for (int col = m_n_labels - n_struc_labels; col < m_n_labels; col++)
+			new_cols.push_back( col );
+		KnK_update_labels( new_cols, +1.0 );
+
 
 		#ifndef PK_XFLARE_NO_KUF
 
@@ -1449,6 +1460,9 @@ void CXF_SparseGP::add_training_structure(
 		m_n_force_labels  += n_force;
 		m_n_stress_labels += n_stress;
 		m_n_labels += n_struc_labels;
+
+		// Kuf is not updated, so the KnK cache no longer matches it
+		KnK_cache_clear();
 	}
 
 	PK_TIMER_STOP_2( XFLARE_add_training_structure );
@@ -1735,12 +1749,37 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	// Form M matrix. This is A^T A of the update_matrices_QR()
 	CPKLAMatrixD M( m_IN );
 
+	// Kuf * D * Kfu from the KnK cache if the kernels allow it, the add/remove functions keep it up to date
+	if (!KnK_cache_usable())
+		precompute_KnK();
+
+	const bool from_cache = KnK_cache_usable();
+
+	if (from_cache) {
+
+		KnK_check_sizes();
+
+		M = Kuu_jittered();
+
+		// First row of kernel i in M
+		int count_i = 0;
+		for (int i = 0; i < m_n_kernels; i++) {
+			// First column of kernel j in M
+			int count_j = 0;
+			for (int j = 0; j < m_n_kernels; j++) {
+				M.AddBlock( KnK_block( i, j ), m_Kuu_kernels[ i ].GetRows(), m_Kuu_kernels[ j ].GetRows(), 0, 0, count_i, count_j );
+				count_j += m_Kuu_kernels[ j ].GetRows();
+			}
+			count_i += m_Kuu_kernels[ i ].GetRows();
+		}
+	}
 
 	#ifdef PK_XFLARE_NO_KUF
 
 		// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
 
-		LA_Form_M_Matrix_SplitKuf( M, m_Kuu, m_Kuf_kernels, m_noise_vector, L );
+		if (!from_cache)
+			LA_Form_M_Matrix_SplitKuf( M, m_Kuu, m_Kuf_kernels, m_noise_vector, L );
 
 		CPKLAVectorD b( m_IN, m_n_sparse ); // = sum of the m_Kuf_kernels rows
 
@@ -1753,7 +1792,8 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 
 	#else
 
-		LA_Form_M_Matrix( M, m_Kuu, m_Kuf, m_noise_vector, L );
+		if (!from_cache)
+			LA_Form_M_Matrix( M, m_Kuu, m_Kuf, m_noise_vector, L );
 
 		// Form b vector. This is A^T b of the QR path, i.e. Kuf * D * y.
 		const CPKLAVectorD b = LA_MatVecMul( m_Kuf, LA_VecVecCWMul( m_noise_vector, m_y ) );
@@ -2362,25 +2402,67 @@ bool CXF_SparseGP::KnK_cache_usable() const {
 
 
 
+// Every block ( i, j ) of the KnK cache must match the current sparse sets of kernels i and j.
+// Called where the cache is read, not in KnK_cache_usable(): KnK_insert_envs() runs while Kuu already has the new rows.
+void CXF_SparseGP::KnK_check_sizes() const {
+
+	const std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_Kuf_e_noise_Kfu, &m_Kuf_f_noise_Kfu, &m_Kuf_s_noise_Kfu };
+
+	for (int c = 0; c < 3; c++) {
+		for (int i = 0; i < m_n_kernels; i++) {
+			for (int j = 0; j < m_n_kernels; j++) {
+				const CPKLAMatrixD & block = (*cache[ c ])[ i * m_n_kernels + j ];
+				if ((block.GetRows() != m_Kuu_kernels[ i ].GetRows()) || (block.GetCols() != m_Kuu_kernels[ j ].GetRows())) {
+					m_IN.pkiprintf_err( "\nCXF_SparseGP::KnK_check_sizes(): Error: KnK cache block (%d,%d) is %d x %d, but the sparse sets are %d x %d. This signals a bug!\n\n",
+						i+1, j+1, block.GetRows(), block.GetCols(), m_Kuu_kernels[ i ].GetRows(), m_Kuu_kernels[ j ].GetRows() );
+					PKABORT;
+				}
+			}
+		}
+	}
+}
+
+
+
+
+// Empties the KnK cache, the next Cholesky update builds it again
+void CXF_SparseGP::KnK_cache_clear() {
+
+	m_Kuf_e_noise_Kfu.clear();
+	m_Kuf_f_noise_Kfu.clear();
+	m_Kuf_s_noise_Kfu.clear();
+}
+
+
+
+
 void CXF_SparseGP::precompute_KnK() {
 
 	// For NormalizedDotProduct kernel, since the signal variance is just a prefactor,
 	// we can save some intermediate matrices without the prefactor. Here we save
 	// Kuf * energy_noise_vector_one * Kfu / sig^4
-	m_Kuf_e_noise_Kfu.clear();
-	m_Kuf_f_noise_Kfu.clear();
-	m_Kuf_s_noise_Kfu.clear();
+	KnK_cache_clear();
 
 	// Leave the cache empty for kernels the scheme does not apply to
 	for (int i = 0; i < m_n_kernels; i++)
 		if (m_kernels[ i ]->m_kernel_hyperparameters.size() != 1)
 			return;
 
+	PK_TIMER_START_2( XFLARE_precompute_KnK );
+
 	for (int i = 0; i < m_n_kernels; i++) {
 
 		const std::vector<double> hyps_i = m_kernels[ i ]->m_kernel_hyperparameters;
 
 		for (int j = 0; j < m_n_kernels; j++) {
+
+			// Blocks below the diagonal are the transposes of the ones above
+			if (j < i) {
+				m_Kuf_e_noise_Kfu.push_back( m_Kuf_e_noise_Kfu[ j * m_n_kernels + i ].Transpose() );
+				m_Kuf_f_noise_Kfu.push_back( m_Kuf_f_noise_Kfu[ j * m_n_kernels + i ].Transpose() );
+				m_Kuf_s_noise_Kfu.push_back( m_Kuf_s_noise_Kfu[ j * m_n_kernels + i ].Transpose() );
+				continue;
+			}
 
 			const std::vector<double> hyps_j = m_kernels[ j ]->m_kernel_hyperparameters;
 
@@ -2389,11 +2471,13 @@ void CXF_SparseGP::precompute_KnK() {
 			//Kuf_e_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatMatMatMul_NNT( Kuf_kernels[ i ], e_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
 			//Kuf_f_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatMatMatMul_NNT( Kuf_kernels[ i ], f_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
 			//Kuf_s_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatMatMatMul_NNT( Kuf_kernels[ i ], s_noise_one.ToDiagonalMatrix(), Kuf_kernels[ j ] ) ) );
-			m_Kuf_e_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatDiagMatMul_NNT( m_Kuf_kernels[ i ], m_e_noise_one, m_Kuf_kernels[ j ] ) ) );
-			m_Kuf_f_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatDiagMatMul_NNT( m_Kuf_kernels[ i ], m_f_noise_one, m_Kuf_kernels[ j ] ) ) );
-			m_Kuf_s_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, LA_MatDiagMatMul_NNT( m_Kuf_kernels[ i ], m_s_noise_one, m_Kuf_kernels[ j ] ) ) );
+			m_Kuf_e_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, KnK_noise_product( m_Kuf_kernels[ i ], m_Kuf_kernels[ j ], m_e_noise_one ) ) );
+			m_Kuf_f_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, KnK_noise_product( m_Kuf_kernels[ i ], m_Kuf_kernels[ j ], m_f_noise_one ) ) );
+			m_Kuf_s_noise_Kfu.push_back( LA_MatScale( 1.0/sig4, KnK_noise_product( m_Kuf_kernels[ i ], m_Kuf_kernels[ j ], m_s_noise_one ) ) );
 		}
 	}
+
+	PK_TIMER_STOP_2( XFLARE_precompute_KnK );
 }
 
 
@@ -2527,6 +2611,286 @@ CPKLAMatrixD CXF_SparseGP::compute_dKnK( int i ) {
 	}
 
 	return dKnK;
+}
+
+
+
+
+// A * diag( noise_one ) * B^T for the KnK cache
+CPKLAMatrixD CXF_SparseGP::KnK_noise_product( const CPKLAMatrixD & A, const CPKLAMatrixD & B, const CPKLAVectorD & noise_one ) {
+
+	// Diagonal blocks pass the same matrix twice, so the product is symmetric
+	const bool same = (&A == &B);
+
+	std::vector<int> cols;
+	for (int z = 0; z < noise_one.GetDim(); z++)
+		if (noise_one( z ) != 0.0)
+			cols.push_back( z );
+
+	// E.g. no stress labels at all
+	if (cols.empty())
+		return CPKLAMatrixD::Zero( m_IN, A.GetRows(), B.GetRows() );
+
+	// Most columns carry weight (forces): a gathered copy would need more memory than it saves
+	if (2 * (int)cols.size() > noise_one.GetDim()) {
+		if (same)
+			return LA_MatDiagMatMul_NNT( A, noise_one );
+		return LA_MatDiagMatMul_NNT( A, noise_one, B );
+	}
+
+	// Few columns carry weight (energies, stresses): multiply only those
+	const CPKLAMatrixD A_cols = LA_MatKeepCols( A, cols );
+	const CPKLAVectorD v_cols = LA_VecKeepVals( noise_one, cols );
+
+	if (same)
+		return LA_MatDiagMatMul_NNT( A_cols, v_cols );
+
+	return LA_MatDiagMatMul_NNT( A_cols, v_cols, LA_MatKeepCols( B, cols ) );
+}
+
+
+
+
+// Block ( i, j ) of Kuf * diag( noise_vector ) * Kfu at the current hyperparameters, from the KnK cache
+CPKLAMatrixD CXF_SparseGP::KnK_block( int i, int j ) const {
+
+	const int count_ij = i * m_n_kernels + j;
+
+	const double sig_i = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+	const double sig_j = m_kernels[ j ]->m_kernel_hyperparameters[ 0 ];
+
+	const double sig4 = sig_i * sig_i * sig_j * sig_j;
+
+	const int size_i = m_Kuf_e_noise_Kfu[ count_ij ].GetRows();
+	const int size_j = m_Kuf_e_noise_Kfu[ count_ij ].GetCols();
+
+	CPKLAMatrixD block = LA_MatScale( sig4 / (m_energy_noise * m_energy_noise), m_Kuf_e_noise_Kfu[ count_ij ] );
+
+	block.AddBlock( LA_MatScale( sig4 / (m_force_noise  * m_force_noise ), m_Kuf_f_noise_Kfu[ count_ij ] ), size_i, size_j, 0, 0, 0, 0 );
+	block.AddBlock( LA_MatScale( sig4 / (m_stress_noise * m_stress_noise), m_Kuf_s_noise_Kfu[ count_ij ] ), size_i, size_j, 0, 0, 0, 0 );
+
+	return block;
+}
+
+
+
+
+// Adds ( sign = +1, new frame ) or subtracts ( sign = -1, dropped frames ) the label columns cols in the KnK cache
+void CXF_SparseGP::KnK_update_labels( std::vector<int> & cols, double sign ) {
+
+	if (!KnK_cache_usable())
+		return;
+
+	PK_TIMER_START_2( XFLARE_update_KnK );
+
+	const CPKLAVectorD e_one = LA_VecKeepVals( m_e_noise_one, cols );
+	const CPKLAVectorD f_one = LA_VecKeepVals( m_f_noise_one, cols );
+	const CPKLAVectorD s_one = LA_VecKeepVals( m_s_noise_one, cols );
+
+	// Dropped frames need not be adjacent, so the columns are gathered
+	std::vector<CPKLAMatrixD> Kuf_cols;
+	for (int i = 0; i < m_n_kernels; i++)
+		Kuf_cols.push_back( LA_MatKeepCols( m_Kuf_kernels[ i ], cols ) );
+
+	for (int i = 0; i < m_n_kernels; i++) {
+
+		const double sig_i = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+		const int size_i = Kuf_cols[ i ].GetRows();
+
+		for (int j = i; j < m_n_kernels; j++) {
+
+			const double sig_j = m_kernels[ j ]->m_kernel_hyperparameters[ 0 ];
+			const double sig4 = sig_i * sig_i * sig_j * sig_j;
+			const int size_j = Kuf_cols[ j ].GetRows();
+			const int count_ij = i * m_n_kernels + j;
+
+			m_Kuf_e_noise_Kfu[ count_ij ].AddBlock( LA_MatScale( sign/sig4, KnK_noise_product( Kuf_cols[ i ], Kuf_cols[ j ], e_one ) ), size_i, size_j, 0, 0, 0, 0 );
+			m_Kuf_f_noise_Kfu[ count_ij ].AddBlock( LA_MatScale( sign/sig4, KnK_noise_product( Kuf_cols[ i ], Kuf_cols[ j ], f_one ) ), size_i, size_j, 0, 0, 0, 0 );
+			m_Kuf_s_noise_Kfu[ count_ij ].AddBlock( LA_MatScale( sign/sig4, KnK_noise_product( Kuf_cols[ i ], Kuf_cols[ j ], s_one ) ), size_i, size_j, 0, 0, 0, 0 );
+
+			if (j > i) {
+				const int count_ji = j * m_n_kernels + i;
+				m_Kuf_e_noise_Kfu[ count_ji ] = m_Kuf_e_noise_Kfu[ count_ij ].Transpose();
+				m_Kuf_f_noise_Kfu[ count_ji ] = m_Kuf_f_noise_Kfu[ count_ij ].Transpose();
+				m_Kuf_s_noise_Kfu[ count_ji ] = m_Kuf_s_noise_Kfu[ count_ij ].Transpose();
+			}
+		}
+	}
+
+	PK_TIMER_STOP_2( XFLARE_update_KnK );
+}
+
+
+
+
+// Inserts the rows and columns of new sparse environments into the KnK cache. Called at the end of update_Kuf(),
+// when the Kuf blocks already hold the new rows and m_sparse_descriptors still has the old counts.
+// Same layout as in update_Kuu(): per type, the old environments first, then the new ones.
+void CXF_SparseGP::KnK_insert_envs( const std::vector<CXF_ClusterDescriptor> & cluster_descriptors ) {
+
+	if (!KnK_cache_usable())
+		return;
+
+	PK_TIMER_START_2( XFLARE_update_KnK );
+
+	const int nk = m_n_kernels;
+
+	// Old and new counts per type, and the rows of the new environments in the new layout
+	std::vector<std::vector<int> > n_old( nk ), n_new( nk ), new_rows( nk );
+
+	for (int i = 0; i < nk; i++) {
+
+		// The cache must still match the sparse set without the new environments
+		if (m_Kuf_e_noise_Kfu[ i * nk + i ].GetRows() != m_sparse_descriptors[ i ].m_n_clusters) {
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::KnK_insert_envs(): Error: The KnK cache holds %d environments of kernel %d, but the sparse set %d. This signals a bug!\n\n",
+				m_Kuf_e_noise_Kfu[ i * nk + i ].GetRows(), i+1, m_sparse_descriptors[ i ].m_n_clusters );
+			PKABORT;
+		}
+
+		int pos = 0;
+		for (int t = 0; t < cluster_descriptors[ i ].m_n_types; t++) {
+			n_old[ i ].push_back( m_sparse_descriptors[ i ].m_n_clusters_by_type[ t ] );
+			n_new[ i ].push_back(  cluster_descriptors[ i ].m_n_clusters_by_type[ t ] );
+			// Skip the old environments of type t, the new ones follow them
+			pos += n_old[ i ][ t ];
+			for (int k = 0; k < n_new[ i ][ t ]; k++)
+				new_rows[ i ].push_back( pos++ );
+		}
+	}
+
+	int n_new_total = 0;
+	for (int i = 0; i < nk; i++)
+		n_new_total += (int)new_rows[ i ].size();
+
+	// Nothing new: the cache still matches
+	if (n_new_total == 0) {
+		PK_TIMER_STOP_2( XFLARE_update_KnK );
+		return;
+	}
+
+	// Inserting k environments costs about 2 * k * N * M, a rebuild N * M^2 (M after the insert)
+	int n_sparse_total = 0;
+	for (int i = 0; i < nk; i++)
+		n_sparse_total += m_Kuf_kernels[ i ].GetRows();
+
+	if (2 * n_new_total > n_sparse_total) {
+		KnK_cache_clear();
+		PK_TIMER_STOP_2( XFLARE_update_KnK );
+		return;
+	}
+
+	// Rows of the new environments of kernel i in block ( i, j ), at index i * nk + j
+	std::vector<CPKLAMatrixD> R_e, R_f, R_s;
+
+	for (int i = 0; i < nk; i++) {
+
+		const double sig_i = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+		// Kuf rows of the new environments of kernel i only
+		const CPKLAMatrixD Kuf_rows = LA_MatKeepRows( m_Kuf_kernels[ i ], new_rows[ i ] );
+
+		for (int j = 0; j < nk; j++) {
+
+			const double sig_j = m_kernels[ j ]->m_kernel_hyperparameters[ 0 ];
+			const double sig4 = sig_i * sig_i * sig_j * sig_j;
+
+			// Against all environments of kernel j, old and new, with the same sig^4 scaling as precompute_KnK()
+			R_e.push_back( LA_MatScale( 1.0/sig4, KnK_noise_product( Kuf_rows, m_Kuf_kernels[ j ], m_e_noise_one ) ) );
+			R_f.push_back( LA_MatScale( 1.0/sig4, KnK_noise_product( Kuf_rows, m_Kuf_kernels[ j ], m_f_noise_one ) ) );
+			R_s.push_back( LA_MatScale( 1.0/sig4, KnK_noise_product( Kuf_rows, m_Kuf_kernels[ j ], m_s_noise_one ) ) );
+		}
+	}
+
+	// Rebuild the blocks ( i, j ) with i <= j for all three noise types, mirror the others
+	std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_Kuf_e_noise_Kfu, &m_Kuf_f_noise_Kfu, &m_Kuf_s_noise_Kfu };
+	const std::vector<CPKLAMatrixD> *rows[ 3 ] = { &R_e, &R_f, &R_s };
+
+	for (int c = 0; c < 3; c++) {
+
+		for (int i = 0; i < nk; i++) {
+
+			const int size_i = m_Kuf_kernels[ i ].GetRows();
+
+			for (int j = i; j < nk; j++) {
+
+				const int size_j = m_Kuf_kernels[ j ].GetRows();
+				// The block at its new size
+				CPKLAMatrixD block = CPKLAMatrixD::Zero( m_IN, size_i, size_j );
+
+				// Old entries, per type pair
+				// src: old layout, dst: new layout with a gap for the new environments of each type
+				int src_r = 0, dst_r = 0;
+				for (int t = 0; t < (int)n_old[ i ].size(); t++) {
+					int src_c = 0, dst_c = 0;
+					for (int u = 0; u < (int)n_old[ j ].size(); u++) {
+						block.AssignBlock( (*cache[ c ])[ i * nk + j ], n_old[ i ][ t ], n_old[ j ][ u ], src_r, src_c, dst_r, dst_c );
+						src_c += n_old[ j ][ u ];
+						dst_c += n_old[ j ][ u ] + n_new[ j ][ u ];
+					}
+					src_r += n_old[ i ][ t ];
+					dst_r += n_old[ i ][ t ] + n_new[ i ][ t ];
+				}
+
+				// Columns of the new environments of kernel j, then the rows of those of kernel i
+				// R( j, i )^T: all environments of kernel i against the new ones of kernel j
+				const CPKLAMatrixD R_ji_T = (*rows[ c ])[ j * nk + i ].Transpose();
+				int k = 0, pos = 0;
+				for (int u = 0; u < (int)n_new[ j ].size(); u++) {
+					pos += n_old[ j ][ u ];
+					block.AssignBlock( R_ji_T, size_i, n_new[ j ][ u ], 0, k, 0, pos );
+					k   += n_new[ j ][ u ];
+					pos += n_new[ j ][ u ];
+				}
+
+				// Overwrites the new-new corner of the column pass with equal values (up to rounding)
+				k = 0, pos = 0;
+				for (int t = 0; t < (int)n_new[ i ].size(); t++) {
+					pos += n_old[ i ][ t ];
+					block.AssignBlock( (*rows[ c ])[ i * nk + j ], n_new[ i ][ t ], size_j, k, 0, pos, 0 );
+					k   += n_new[ i ][ t ];
+					pos += n_new[ i ][ t ];
+				}
+
+				// Block ( j, i ) is the exact transpose
+				if (j > i)
+					(*cache[ c ])[ j * nk + i ] = block.Transpose();
+				(*cache[ c ])[ i * nk + j ] = block;
+			}
+		}
+	}
+
+	PK_TIMER_STOP_2( XFLARE_update_KnK );
+}
+
+
+
+
+// Slices the discarded sparse environments of kernel ikernel out of the KnK cache, id_keep as in remove_sparse_envs()
+void CXF_SparseGP::KnK_remove_envs( int ikernel, std::vector<int> & id_keep ) {
+
+	if (!KnK_cache_usable())
+		return;
+
+	PK_TIMER_START_2( XFLARE_update_KnK );
+
+	std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_Kuf_e_noise_Kfu, &m_Kuf_f_noise_Kfu, &m_Kuf_s_noise_Kfu };
+
+	for (int c = 0; c < 3; c++) {
+
+		for (int j = 0; j < m_n_kernels; j++) {
+
+			const int count_ij = ikernel * m_n_kernels + j;
+			const int count_ji = j * m_n_kernels + ikernel;
+
+			if (j == ikernel)
+				(*cache[ c ])[ count_ij ] = LA_MatKeepRowsCols( (*cache[ c ])[ count_ij ], id_keep, id_keep );
+			else {
+				(*cache[ c ])[ count_ij ] = LA_MatKeepRows( (*cache[ c ])[ count_ij ], id_keep );
+				(*cache[ c ])[ count_ji ] = LA_MatKeepCols( (*cache[ c ])[ count_ji ], id_keep );
+			}
+		}
+	}
+
+	PK_TIMER_STOP_2( XFLARE_update_KnK );
 }
 
 
@@ -3364,8 +3728,13 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 		}
 
 		// Noise-weighted Gram matrix of the Kuf rows for this kernel:
-		// KnK = Kuf * diag(noise_vector) * Kfu  (n_sparse x n_sparse)
-		const CPKLAMatrixD KnK = LA_MatDiagMatMul_NNT( m_Kuf_kernels[ ikernel ], m_noise_vector );
+		// KnK = Kuf * diag(noise_vector) * Kfu  (n_sparse x n_sparse), from the KnK cache when it is kept
+		CPKLAMatrixD KnK( m_IN );
+		if (KnK_cache_usable()) {
+			KnK_check_sizes();
+			KnK = KnK_block( ikernel, ikernel );
+		} else
+			KnK = LA_MatDiagMatMul_NNT( m_Kuf_kernels[ ikernel ], m_noise_vector );
 
 		// Redundancy scores = diag((KnK + εI)⁻¹), the diagonal of the regularized inverse.
 		// `eps` is scaled by an upper bound on λ_max.
@@ -3488,7 +3857,13 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 			continue;
 		}
 
-		const CPKLAMatrixD KnK = LA_MatDiagMatMul_NNT( m_Kuf_kernels[ ikernel ], m_noise_vector );
+		CPKLAMatrixD KnK( m_IN );
+		if (KnK_cache_usable()) {
+			KnK_check_sizes();
+			KnK = KnK_block( ikernel, ikernel );
+		} else
+			KnK = LA_MatDiagMatMul_NNT( m_Kuf_kernels[ ikernel ], m_noise_vector );
+
 		const CPKLAMatrixD   M = LA_MatAdd( m_Kuu_kernels[ ikernel ], KnK ); // M = Kuu + KnK
 
 		// Trace-normalized additive combination of Kuu and KnK: M = Kuu / tr(Kuu) + KnK / tr(KnK)
@@ -3909,7 +4284,7 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 		m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
 	//m_IN.pkiprintf( "CUR: new cluster counts for kernel %d: ", ikernel+1 );
-	m_IN.pkiprintf( "CUR: Discarded environments for kernel %d: ", ikernel+1 );
+	m_IN.pkiprintf( "CUR: discarded environments for kernel %d: ", ikernel+1 );
 
 	const bool named = ((int)m_type_names.size() == m_sparse_descriptors[ ikernel ].m_n_types);
 	bool tb = false;
@@ -4115,10 +4490,8 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 	// reset CUR_buffer for this kernel
 	std::fill( m_CUR_buffer[ ikernel ].begin(), m_CUR_buffer[ ikernel ].end(), 0 );
 
-	// Drop the KnK caches: precompute_KnK() sizes them from Kuf_kernels, which just changed.
-	m_Kuf_e_noise_Kfu.clear();
-	m_Kuf_f_noise_Kfu.clear();
-	m_Kuf_s_noise_Kfu.clear();
+	// Slice the same environments out of the KnK cache
+	KnK_remove_envs( ikernel, id_keep );
 
 	// std::vector<int> structure_n_sparse( training_structures.size(), 0 );
 	// cumulative_training_type_count = *(new std::vector<std::vector<std::vector<int> > >( sparse_descriptors.size() ) );
@@ -4191,11 +4564,17 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 			drop[ col ] = true;
 	}
 
-	std::vector<int> keep;
+	std::vector<int> keep, dropped;
 	keep.reserve( m_n_labels );
-	for (int col = 0; col < m_n_labels; col++)
-		if (!drop[ col ])
+	for (int col = 0; col < m_n_labels; col++) {
+		if (drop[ col ])
+			dropped.push_back( col );
+		else
 			keep.push_back( col );
+	}
+
+	// Subtract the dropped columns from the KnK cache, while Kuf and the noise vectors still hold them
+	KnK_update_labels( dropped, -1.0 );
 
 	// Slice the label columns out of every per-kernel Kuf block,
 	// and out of the label-indexed vectors (shared across kernels)
@@ -4210,12 +4589,6 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 	m_inv_e_noise_one = LA_VecKeepVals( m_inv_e_noise_one, keep );
 	m_inv_f_noise_one = LA_VecKeepVals( m_inv_f_noise_one, keep );
 	m_inv_s_noise_one = LA_VecKeepVals( m_inv_s_noise_one, keep );
-
-	// Drop the KnK caches: precompute_KnK() builds them from Kuf_kernels,
-	// whose label columns have just been sliced.
-	m_Kuf_e_noise_Kfu.clear();
-	m_Kuf_f_noise_Kfu.clear();
-	m_Kuf_s_noise_Kfu.clear();
 
 	// Decrement the running label-count totals by each removed frame's contribution.
 	// The frame's full label width w = label_count[istr+1] - label_count[istr] is
