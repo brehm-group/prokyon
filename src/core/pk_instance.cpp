@@ -909,6 +909,16 @@ int CPKInstance::SetReferenceEnergy( double e ) {
 
 int CPKInstance::ReceiveCanPredict( int & i ) {
 
+	if (m_pModel == NULL) {
+		m_IN.pkiprintf_err( "\nCPKInstance::ReceiveCanPredict(): Error: No model was selected.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (!m_pModel->m_bModelInitialized) {
+		m_IN.pkiprintf_err( "\nCPKInstance::ReceiveCanPredict(): Error: The model was not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
 	PK_TIMER_START_1( IN_ReceiveCanPredict );
 
 	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
@@ -935,6 +945,16 @@ int CPKInstance::ReceiveCanPredict( int & i ) {
 
 
 int CPKInstance::Predict() {
+
+	if (m_pModel == NULL) {
+		m_IN.pkiprintf_err( "\nCPKInstance::Predict(): Error: No model was selected.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (!m_pModel->m_bModelInitialized) {
+		m_IN.pkiprintf_err( "\nCPKInstance::Predict(): Error: The model was not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
 
 	PK_TIMER_START_1( IN_Predict );
 
@@ -965,6 +985,16 @@ int CPKInstance::Predict() {
 
 
 int CPKInstance::LoadSnapshot() {
+
+	if (m_pModel == NULL) {
+		m_IN.pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: No model was selected.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (!m_pModel->m_bModelInitialized) {
+		m_IN.pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: The model was not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
 
 	PK_TIMER_START_1( IN_LoadSnapshot );
 

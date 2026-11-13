@@ -585,6 +585,16 @@ int CPKModel_XFlare::SpeciesCount() const {
 
 int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
+	if (!m_bModelInitialized) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::LoadSnapshot(): Error: The model is not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pImpl->m_pSGPModel == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::LoadSnapshot(): Internal Error: m_pSGPModel == NULL. This should never happen.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
 	const double t0 = PKGetTime();
 
 	m_fLast_t_load = 0;
@@ -641,6 +651,16 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
+	if (!m_bModelInitialized) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: The model is not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pImpl->m_pSGPModel == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Internal Error: m_pSGPModel == NULL. This should never happen.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
 	const double t0 = PKGetTime();
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
@@ -695,6 +715,16 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
 
 int CPKModel_XFlare::Predict() {
+
+	if (!m_bModelInitialized) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: The model is not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pImpl->m_pSGPModel == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Internal Error: m_pSGPModel == NULL. This should never happen.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
 
 	PK_TIMER_START_1( XFLARE_ML_Predict );
 
@@ -845,6 +875,16 @@ int CPKModel_XFlare::Predict() {
 int CPKModel_XFlare::TrainOnSnapshot() {
 
 	int ret, z;
+
+	if (!m_bModelInitialized) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: The model is not yet initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pImpl->m_pSGPModel == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Internal Error: m_pSGPModel == NULL. This should never happen.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
 
 	const double t0 = PKGetTime();
 
