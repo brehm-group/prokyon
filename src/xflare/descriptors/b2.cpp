@@ -924,7 +924,155 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef PK_OPT_RS
 	#define MB_OPT_261102 // A further optimization on top of Robert's,
                           // it saves a few percent runtime in compute_force_dot()
+	#define PK_OPT_OS     // OS 12.11.2026: Contract the env descriptors with the
+                          // single bond values first in compute_force_dot()
 #endif
+
+
+#ifdef PK_OPT_OS
+
+
+// OS 12.11.2026: Each B2 term is a product of two single bond values, so the env descriptors
+// are contracted with the single bond values first and then with their force dervs, in chunks
+// of environments that fit in the L2 cache. The (n_d x n_neighbors*3) descriptor_force_dervs
+// is never built and m_iLowMemMaxLocal is not updated.
+CPKLAMatrixD CXF_B2::compute_force_dot(
+		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+	) {
+
+	PK_TIMER_START_2( XFLARE_B2_compute_force_dot );
+
+	const int nos  = desc.m_descriptor_settings[ 0 ];
+	const int N    = desc.m_descriptor_settings[ 1 ];
+	const int lmax = desc.m_descriptor_settings[ 2 ];
+	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int no_bond_vals = N * n_harmonics;  // single bond values of one neighbor species
+	const int n_envs = env_descriptors.GetRows();
+	const int chunk_bytes = 256 * 1024;  // size of the work array per thread, keeps it in the L2 cache (512K)
+
+	// Environments per pass, a multiple of 8 for the vectorized loops
+	int chunk = chunk_bytes / (n_radial * n_harmonics * (int)sizeof( double )) / 8 * 8;
+	if (chunk < 8)
+		chunk = 8;
+
+	CPKLAMatrixD force_dot = CPKLAMatrixD::Unset( m_IN, n_envs, n_neighbors*3 );
+
+	const double *envd = env_descriptors.GetRawPointer_CM_Const();
+	const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#else
+		const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#endif
+	const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
+	const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
+	double *fd = force_dot.GetRawPointer_CM_RW();
+
+	// Species and first row in force_dervs of every atom
+	std::vector<int> atom_species( desc.m_n_atoms, 0 );
+	std::vector<int> force_start( desc.m_n_atoms + 1, 0 );
+
+	for (int ts = 0; ts < nos; ts++) {
+		for (int ti = 0; ti < (int)desc.m_atom_indices[ ts ].size(); ti++) {
+			atom_species[ desc.m_atom_indices[ ts ][ ti ] ] = ts;
+			force_start[ desc.m_atom_indices[ ts ][ ti ] + 1 ] = desc.m_neighbor_counts[ ts ][ ti ] * 3;
+		}
+	}
+
+	for (int i = 0; i < desc.m_n_atoms; i++)
+		force_start[ i + 1 ] += force_start[ i ];
+
+PK_PRAGMA_OMP( "omp parallel" )
+	{
+		std::vector<double> work( (size_t)n_radial * n_harmonics * chunk );  // single bond values x chunk
+
+PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
+		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
+
+			const int atom = desc.m_atom_indices[ species ][ cluster ];
+			const int col_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
+			const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
+			const double *sbv_atom = sbv + (size_t)atom * sbv_y;
+
+			if (col_counter + (n_atom_neighbors - 1) * 3 + 2 >= force_dot.GetCols()) {
+				m_IN.pkiprintf_err( "\nCXF_B2::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+					col_counter + (n_atom_neighbors - 1) * 3 + 2, force_dot.GetCols() );
+				PKABORT;
+			}
+
+			for (int e0 = 0; e0 < n_envs; e0 += chunk) {
+
+				const int ne = (n_envs - e0 < chunk) ? (n_envs - e0) : chunk;
+
+				for (size_t z = 0; z < (size_t)n_radial * n_harmonics * ne; z++)
+					work[ z ] = 0;
+
+				// work( n2_l, e ) = sum_n1 env_descriptors( e, counter ) * single_bond_vals( atom, n1_l )
+				// References to equations from Drautz PRB 99 014104 2019
+				int counter = 0;  // descriptor, column of env_descriptors
+				for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42
+					for (int n2 = n1; n2 < n_radial; n2++) {
+						for (int l = 0; l < (lmax + 1); l++) {
+							const double * col = envd + (size_t)counter * n_envs + e0;
+							for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
+								const int n1_l = n1 * n_harmonics + l * l + m;
+								const int n2_l = n2 * n_harmonics + l * l + m;
+								double * w1 = &work[ (size_t)n1_l * ne ];
+								if (n1 == n2) {
+									const double a = 2.0 * sbv_atom[ n1_l ];
+									for (int e = 0; e < ne; e++)
+										w1[ e ] += a * col[ e ];
+								} else {
+									double * w2 = &work[ (size_t)n2_l * ne ];
+									const double a1 = sbv_atom[ n1_l ];
+									const double a2 = sbv_atom[ n2_l ];
+									for (int e = 0; e < ne; e++) {
+										w1[ e ] += a2 * col[ e ];
+										w2[ e ] += a1 * col[ e ];
+									}
+								}
+							}
+							counter++;
+						} // l
+					} // n2
+				} // n1
+
+				// force_dot( e, tcol ) = sum_k single_bond_force_dervs( ind, k ) * work( k, e )
+				// force_dervs of a neighbor are zero outside the block of its species
+				for (int n = 0; n < n_atom_neighbors; n++) {
+
+					const int k0 = atom_species[ desc.m_neighbor_indices[ species ][ col_counter / 3 + n ] ] * no_bond_vals;
+					const size_t ind = (size_t)force_start[ atom ] + n * 3;  // row of force_dervs
+
+					for (int comp = 0; comp < 3; comp++) {
+
+						const int tcol = col_counter + n * 3 + comp;  // column of force_dot
+						double * out = fd + (size_t)tcol * n_envs + e0;
+
+						for (int e = 0; e < ne; e++)
+							out[ e ] = 0;
+
+						for (int k = 0; k < no_bond_vals; k++) {
+							const double c = sbfd[ ind + comp + (k0 + k) * sbfd_y ];
+							const double * w = &work[ (size_t)(k0 + k) * ne ];
+							for (int e = 0; e < ne; e++)
+								out[ e ] += c * w[ e ];
+						}
+					} // force component
+				} // neighbor
+			} // chunk
+		} // cluster
+	}
+
+	PK_TIMER_STOP_2( XFLARE_B2_compute_force_dot );
+
+	return force_dot;
+}
+
+
+#else // not PK_OPT_OS
 
 
 CPKLAMatrixD CXF_B2::compute_force_dot(
@@ -1194,6 +1342,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	#endif
 }
+
+
+#endif // PK_OPT_OS
 
 
 
