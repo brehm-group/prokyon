@@ -934,8 +934,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 // OS 12.11.2026: Each B2 term is a product of two single bond values, so the env descriptors
 // are contracted with the single bond values first and then with their force dervs, in chunks
-// of environments that fit in the L2 cache. The (n_d x n_neighbors*3) descriptor_force_dervs
-// is never built and m_iLowMemMaxLocal is not updated.
+// of environments that keep the work array small enough for the cache.
+// The (n_d x n_neighbors*3) descriptor_force_dervs is never built.
 CPKLAMatrixD CXF_B2::compute_force_dot(
 		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
 	) {
@@ -956,6 +956,9 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 	int chunk = chunk_bytes / (n_radial * n_harmonics * (int)sizeof( double )) / 8 * 8;
 	if (chunk < 8)
 		chunk = 8;
+
+	const int n_chunks = (n_envs + chunk - 1) / chunk;
+	const int n_clusters = (int)desc.m_atom_indices[ species ].size();
 
 	CPKLAMatrixD force_dot = CPKLAMatrixD::Unset( m_IN, n_envs, n_neighbors*3 );
 
@@ -988,9 +991,14 @@ PK_PRAGMA_OMP( "omp parallel" )
 	{
 		std::vector<double> work( (size_t)n_radial * n_harmonics * chunk );  // single bond values x chunk
 
+		// Chunk-major, so the threads share a chunk of env_descriptors,
+		// and species with fewer atoms than threads still keep all threads busy
 PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
-		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
+		for (int it = 0; it < n_chunks * n_clusters; it++) {
 
+			const int e0 = (it / n_clusters) * chunk;
+			const int ne = (n_envs - e0 < chunk) ? (n_envs - e0) : chunk;
+			const int cluster = it % n_clusters;
 			const int atom = desc.m_atom_indices[ species ][ cluster ];
 			const int col_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
 			const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
@@ -1002,68 +1010,63 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 				PKABORT;
 			}
 
-			for (int e0 = 0; e0 < n_envs; e0 += chunk) {
+			for (size_t z = 0; z < (size_t)n_radial * n_harmonics * ne; z++)
+				work[ z ] = 0;
 
-				const int ne = (n_envs - e0 < chunk) ? (n_envs - e0) : chunk;
-
-				for (size_t z = 0; z < (size_t)n_radial * n_harmonics * ne; z++)
-					work[ z ] = 0;
-
-				// work( n2_l, e ) = sum_n1 env_descriptors( e, counter ) * single_bond_vals( atom, n1_l )
-				// References to equations from Drautz PRB 99 014104 2019
-				int counter = 0;  // descriptor, column of env_descriptors
-				for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42
-					for (int n2 = n1; n2 < n_radial; n2++) {
-						for (int l = 0; l < (lmax + 1); l++) {
-							const double * col = envd + (size_t)counter * n_envs + e0;
-							for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
-								const int n1_l = n1 * n_harmonics + l * l + m;
-								const int n2_l = n2 * n_harmonics + l * l + m;
-								double * w1 = &work[ (size_t)n1_l * ne ];
-								if (n1 == n2) {
-									const double a = 2.0 * sbv_atom[ n1_l ];
-									for (int e = 0; e < ne; e++)
-										w1[ e ] += a * col[ e ];
-								} else {
-									double * w2 = &work[ (size_t)n2_l * ne ];
-									const double a1 = sbv_atom[ n1_l ];
-									const double a2 = sbv_atom[ n2_l ];
-									for (int e = 0; e < ne; e++) {
-										w1[ e ] += a2 * col[ e ];
-										w2[ e ] += a1 * col[ e ];
-									}
+			// work( n2_l, e ) = sum_n1 env_descriptors( e, counter ) * single_bond_vals( atom, n1_l )
+			// References to equations from Drautz PRB 99 014104 2019
+			int counter = 0;  // descriptor, column of env_descriptors
+			for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42
+				for (int n2 = n1; n2 < n_radial; n2++) {
+					for (int l = 0; l < (lmax + 1); l++) {
+						const double * col = envd + (size_t)counter * n_envs + e0;
+						for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
+							const int n1_l = n1 * n_harmonics + l * l + m;
+							const int n2_l = n2 * n_harmonics + l * l + m;
+							double * w1 = &work[ (size_t)n1_l * ne ];
+							if (n1 == n2) {
+								const double a = 2.0 * sbv_atom[ n1_l ];
+								for (int e = 0; e < ne; e++)
+									w1[ e ] += a * col[ e ];
+							} else {
+								double * w2 = &work[ (size_t)n2_l * ne ];
+								const double a1 = sbv_atom[ n1_l ];
+								const double a2 = sbv_atom[ n2_l ];
+								for (int e = 0; e < ne; e++) {
+									w1[ e ] += a2 * col[ e ];
+									w2[ e ] += a1 * col[ e ];
 								}
 							}
-							counter++;
-						} // l
-					} // n2
-				} // n1
-
-				// force_dot( e, tcol ) = sum_k single_bond_force_dervs( ind, k ) * work( k, e )
-				// force_dervs of a neighbor are zero outside the block of its species
-				for (int n = 0; n < n_atom_neighbors; n++) {
-
-					const int k0 = atom_species[ desc.m_neighbor_indices[ species ][ col_counter / 3 + n ] ] * no_bond_vals;
-					const size_t ind = (size_t)force_start[ atom ] + n * 3;  // row of force_dervs
-
-					for (int comp = 0; comp < 3; comp++) {
-
-						const int tcol = col_counter + n * 3 + comp;  // column of force_dot
-						double * out = fd + (size_t)tcol * n_envs + e0;
-
-						for (int e = 0; e < ne; e++)
-							out[ e ] = 0;
-
-						for (int k = 0; k < no_bond_vals; k++) {
-							const double c = sbfd[ ind + comp + (k0 + k) * sbfd_y ];
-							const double * w = &work[ (size_t)(k0 + k) * ne ];
-							for (int e = 0; e < ne; e++)
-								out[ e ] += c * w[ e ];
 						}
-					} // force component
-				} // neighbor
-			} // chunk
-		} // cluster
+						counter++;
+					} // l
+				} // n2
+			} // n1
+
+			// force_dot( e, tcol ) = sum_k single_bond_force_dervs( ind, k ) * work( k, e )
+			// force_dervs of a neighbor are zero outside the block of its species
+			for (int n = 0; n < n_atom_neighbors; n++) {
+
+				const int k0 = atom_species[ desc.m_neighbor_indices[ species ][ col_counter / 3 + n ] ] * no_bond_vals;
+				const size_t ind = (size_t)force_start[ atom ] + n * 3;  // row of force_dervs
+
+				for (int comp = 0; comp < 3; comp++) {
+
+					const int tcol = col_counter + n * 3 + comp;  // column of force_dot
+					double * out = fd + (size_t)tcol * n_envs + e0;
+
+					for (int e = 0; e < ne; e++)
+						out[ e ] = 0;
+
+					for (int k = 0; k < no_bond_vals; k++) {
+						const double c = sbfd[ ind + comp + (k0 + k) * sbfd_y ];
+						const double * w = &work[ (size_t)(k0 + k) * ne ];
+						for (int e = 0; e < ne; e++)
+							out[ e ] += c * w[ e ];
+					}
+				} // force component
+			} // neighbor
+		} // chunk and cluster
 	}
 
 	PK_TIMER_STOP_2( XFLARE_B2_compute_force_dot );
