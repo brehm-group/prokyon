@@ -4801,6 +4801,59 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 
 
 
+int GetL2CacheSize() {
+
+	int result = 0;
+
+	#if defined(__linux__) || defined(__APPLE__)
+
+		FILE *a;
+		char buf[256], *p;
+		int z;
+
+		// Same files as in DumpCPUInfo()
+		for (z = 0; ; z++) {
+
+			sprintf( buf, "/sys/devices/system/cpu/cpu0/cache/index%d/level", z );
+			if (!FileExists( buf ))
+				break;
+			a = fopen( buf, "rb" );
+			if (a == NULL)
+				break;
+			if (fgets( buf, 256, a ) == NULL)
+				buf[0] = 0;
+			fclose( a );
+
+			if (atoi( buf ) != 2)
+				continue;
+
+			sprintf( buf, "/sys/devices/system/cpu/cpu0/cache/index%d/size", z );
+			a = fopen( buf, "rb" );
+			if (a == NULL)
+				break;
+			if (fgets( buf, 256, a ) == NULL)
+				buf[0] = 0;
+			fclose( a );
+
+			p = buf;
+			while ((*p >= '0') && (*p <= '9'))
+				p++;
+			if (toupper(*p) == 'K')
+				result = atoi( buf ) * 1024;
+			else if (toupper(*p) == 'M')
+				result = atoi( buf ) * 1024 * 1024;
+			else
+				result = atoi( buf );
+			break;
+		}
+
+	#endif
+
+	return result;
+}
+
+
+
 void DumpOSInfo( char *buf ) {
 
 	buf[0] = 0;

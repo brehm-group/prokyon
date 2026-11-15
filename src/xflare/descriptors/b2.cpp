@@ -47,6 +47,7 @@
 #include "../radial.h"
 #include "../structure.h"
 #include "../y_grad.h"
+#include "../../core/pk_tools.h"
 
 #include <fstream> // File operations
 #include <iomanip> // setprecision
@@ -950,7 +951,9 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int no_bond_vals = N * n_harmonics;  // single bond values of one neighbor species
 	const int n_envs = env_descriptors.GetRows();
-	const int chunk_bytes = 256 * 1024;  // size of the work array per thread, keeps it in the L2 cache (512K)
+	// Size of the work array per thread: half of one L2 cache was fastest, 256K if unknown
+	static const int l2_bytes = GetL2CacheSize();  // read once per process
+	const int chunk_bytes = (l2_bytes > 0) ? l2_bytes / 2 : 256 * 1024;
 
 	// Environments per pass, a multiple of 8 for the vectorized loops
 	int chunk = chunk_bytes / (n_radial * n_harmonics * (int)sizeof( double )) / 8 * 8;
