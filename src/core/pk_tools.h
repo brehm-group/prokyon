@@ -644,6 +644,8 @@ std::string ProtectHTMLCharacters( std::string s );
 
 void DumpCPUInfo( std::vector<std::string> &sa, bool verbose );
 
+int GetL2CacheSize();  // Size of one L2 cache in bytes, 0 if unknown
+
 void DumpOSInfo( char *buf );
 
 void DumpMemoryInfo( char *buf );
