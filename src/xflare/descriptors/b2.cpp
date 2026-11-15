@@ -1013,38 +1013,92 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 				PKABORT;
 			}
 
-			for (size_t z = 0; z < (size_t)n_radial * n_harmonics * ne; z++)
-				work[ z ] = 0;
+			//for (size_t z = 0; z < (size_t)n_radial * n_harmonics * ne; z++)
+			//	work[ z ] = 0;
+			std::fill( work.begin(), work.end(), 0.0 );
 
-			// work( n2_l, e ) = sum_n1 env_descriptors( e, counter ) * single_bond_vals( atom, n1_l )
-			// References to equations from Drautz PRB 99 014104 2019
-			int counter = 0;  // descriptor, column of env_descriptors
-			for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42
-				for (int n2 = n1; n2 < n_radial; n2++) {
-					for (int l = 0; l < (lmax + 1); l++) {
-						const double * col = envd + (size_t)counter * n_envs + e0;
-						for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
-							const int n1_l = n1 * n_harmonics + l * l + m;
-							const int n2_l = n2 * n_harmonics + l * l + m;
-							double * w1 = &work[ (size_t)n1_l * ne ];
-							if (n1 == n2) {
-								const double a = 2.0 * sbv_atom[ n1_l ];
-								for (int e = 0; e < ne; e++)
-									w1[ e ] += a * col[ e ];
-							} else {
-								double * w2 = &work[ (size_t)n2_l * ne ];
+			// MB: Optimized the nested loop structure via Gemini 4 Pro
+			// Gave around 5% faster execution in this routine in my tests...
+			#define PK_FORCE_DOT_LOOP_OPT
+
+			#ifdef PK_FORCE_DOT_LOOP_OPT
+
+				// Warning: AI optimized. Results seem correct, but be careful
+
+				const double * __restrict col = envd + e0;
+
+				for (int n1 = 0; n1 < n_radial; n1++) {
+
+					const size_t base1 = (size_t)n1 * n_harmonics;
+
+					// Diagonal case (n2 == n1)
+					size_t lm = 0;
+					for (int l = 0; l <= lmax; l++, col += n_envs) {
+						for (int m = 0; m < 2 * l + 1; m++, lm++) {
+							const size_t n1_l = base1 + lm;
+							double * __restrict w1 = &work[ n1_l * ne ];
+							const double a = 2.0 * sbv_atom[ n1_l ];
+							for (int e = 0; e < ne; e++)
+								w1[ e ] += a * col[ e ];
+						} // for m
+					} // for l
+
+					// Off-diagonal cases (n2 > n1): w1 and w2 never alias
+					for (int n2 = n1 + 1; n2 < n_radial; n2++) {
+						const size_t base2 = (size_t)n2 * n_harmonics;
+						lm = 0;
+						for (int l = 0; l <= lmax; l++, col += n_envs) {
+							for (int m = 0; m < 2 * l + 1; m++, lm++) {
+								const size_t n1_l = base1 + lm;
+								const size_t n2_l = base2 + lm;
+								double * __restrict w1 = &work[ n1_l * ne ];
+								double * __restrict w2 = &work[ n2_l * ne ];
 								const double a1 = sbv_atom[ n1_l ];
 								const double a2 = sbv_atom[ n2_l ];
 								for (int e = 0; e < ne; e++) {
 									w1[ e ] += a2 * col[ e ];
 									w2[ e ] += a1 * col[ e ];
 								}
+							} // for m
+						} // for l
+					} // for n2
+
+				} // for n1
+
+			#else // Omid's original code - definitely keep for the readability
+
+				// work( n2_l, e ) = sum_n1 env_descriptors( e, counter ) * single_bond_vals( atom, n1_l )
+				// References to equations from Drautz PRB 99 014104 2019
+				int counter = 0;  // descriptor, column of env_descriptors
+				for (int n1 = 0; n1 < n_radial; n1++) {  // Eq. 42
+					for (int n2 = n1; n2 < n_radial; n2++) {
+						for (int l = 0; l < (lmax + 1); l++) {
+							const double * col = envd + (size_t)counter * n_envs + e0;
+							for (int m = 0; m < (2 * l + 1); m++) {  // Eq. 41
+								const int n1_l = n1 * n_harmonics + l * l + m;
+								const int n2_l = n2 * n_harmonics + l * l + m;
+								double * w1 = &work[ (size_t)n1_l * ne ];
+								if (n1 == n2) {
+									const double a = 2.0 * sbv_atom[ n1_l ];
+									for (int e = 0; e < ne; e++)
+										w1[ e ] += a * col[ e ];
+								} else {
+									double * w2 = &work[ (size_t)n2_l * ne ];
+									const double a1 = sbv_atom[ n1_l ];
+									const double a2 = sbv_atom[ n2_l ];
+									for (int e = 0; e < ne; e++) {
+										w1[ e ] += a2 * col[ e ];
+										w2[ e ] += a1 * col[ e ];
+									}
+								}
 							}
-						}
-						counter++;
-					} // l
-				} // n2
-			} // n1
+							counter++;
+						} // l
+					} // n2
+				} // n1
+
+			#endif
+
 
 			// force_dot( e, tcol ) = sum_k single_bond_force_dervs( ind, k ) * work( k, e )
 			// force_dervs of a neighbor are zero outside the block of its species
