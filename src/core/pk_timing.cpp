@@ -192,10 +192,18 @@ void CPKTimerEngine::Initialize() {
 	ADD_TIMER( LINALG_SelfAdjointEigenSolver       );
 	ADD_TIMER( LINALG_DiagInverse                  );
 	ADD_TIMER( LINALG_SeqDiscard                   );
-	ADD_TIMER( LINALG_Identity                     );
-	ADD_TIMER( LINALG_Constant                     );
-	ADD_TIMER( LINALG_Zero                         );
-	ADD_TIMER( LINALG_Unset                        );
+	ADD_TIMER( LINALG_Mat_Identity                 );
+	ADD_TIMER( LINALG_Mat_Constant                 );
+	ADD_TIMER( LINALG_Mat_Zero                     );
+	ADD_TIMER( LINALG_Mat_Unset                    );
+	ADD_TIMER( LINALG_Mat_CopyConstruct            );
+	ADD_TIMER( LINALG_Mat_Construct                );
+	ADD_TIMER( LINALG_Mat_Destruct                 );
+	ADD_TIMER( LINALG_Mat_Assign                   );
+	ADD_TIMER( LINALG_Mat_Resize                   );
+	ADD_TIMER( LINALG_Mat_ConsResize               );
+	ADD_TIMER( LINALG_Mat_Transpose                );
+	ADD_TIMER( LINALG_Mat_Inverse                  );
 }
 
 
@@ -354,11 +362,13 @@ void CPKTimerEngine::DeactivateAllTimers() {
 
 	if (m_bTimersActive) {
 		PK_TIMER_STOP_1( ALL );
-		#if defined(PK_USE_OMP) && defined(_OPENMP)
-			if (omp_get_thread_num() == 0)
+		#ifdef PK_TIMING_LEVEL
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				if (omp_get_thread_num() == 0)
+					m_IN.m_Timer.m_oaTimerSlots[ PK_TIMER_ALL ]->m_iCounter = 0;
+			#else
 				m_IN.m_Timer.m_oaTimerSlots[ PK_TIMER_ALL ]->m_iCounter = 0;
-		#else
-			m_IN.m_Timer.m_oaTimerSlots[ PK_TIMER_ALL ]->m_iCounter = 0;
+			#endif
 		#endif
 	}
 

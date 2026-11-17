@@ -2397,8 +2397,10 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 
 int CPKModel_XFlare::ReadRestartFile() {
 	
-	if (m_bTimingNoRestart) // Don't include restart in timing measurements?
-		m_IN.m_Timer.DeactivateAllTimers();
+	#ifdef PK_TIMING_LEVEL
+		if (m_bTimingNoRestart) // Don't include restart in timing measurements?
+			m_IN.m_Timer.DeactivateAllTimers();
+	#endif
 
 	PK_TIMER_START_1( XFLARE_ML_ReadRestartFile );
 
@@ -2422,8 +2424,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Could not open \"%s\" for reading.\n\n",
 			m_sRestartFileName.c_str() );
 		PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
-		if (m_bTimingNoRestart) // Switch all timers on again
-			m_IN.m_Timer.ActivateAllTimers();
+		#ifdef PK_TIMING_LEVEL
+			if (m_bTimingNoRestart) // Switch all timers on again
+				m_IN.m_Timer.ActivateAllTimers();
+		#endif
 		return PK_ERR_FILE_NOT_FOUND;
 	}
 
@@ -2456,8 +2460,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 		for (z=0;z<(int)snaparr.size();z++)
 			delete snaparr[ z ];
 		PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
-		if (m_bTimingNoRestart) // Switch all timers on again
-			m_IN.m_Timer.ActivateAllTimers();
+		#ifdef PK_TIMING_LEVEL
+			if (m_bTimingNoRestart) // Switch all timers on again
+				m_IN.m_Timer.ActivateAllTimers();
+		#endif
 		return ret;
 	}
 
@@ -2469,8 +2475,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: No frames could be read from \"%s\".\n\n",
 			m_sRestartFileName.c_str() );
 		PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
-		if (m_bTimingNoRestart) // Switch all timers on again
-			m_IN.m_Timer.ActivateAllTimers();
+		#ifdef PK_TIMING_LEVEL
+			if (m_bTimingNoRestart) // Switch all timers on again
+				m_IN.m_Timer.ActivateAllTimers();
+		#endif
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -2855,8 +2863,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 		for (z=0;z<(int)snaparr.size();z++) {
 			if ((ret = WriteStructureToArchive( snaparr[ z ] )) != PK_SUCCESS) {
 				PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
-				if (m_bTimingNoRestart) // Switch all timers on again
-					m_IN.m_Timer.ActivateAllTimers();
+				#ifdef PK_TIMING_LEVEL
+					if (m_bTimingNoRestart) // Switch all timers on again
+						m_IN.m_Timer.ActivateAllTimers();
+				#endif
 				return ret;
 			}
 		}
@@ -2870,8 +2880,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 			for (z=0;z<(int)snaparr.size();z++) {
 				if ((ret = ExportClusters( snaparr[ z ], m_sClustersFileName.c_str() )) != PK_SUCCESS) {
 					PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
-					if (m_bTimingNoRestart) // Switch all timers on again
-						m_IN.m_Timer.ActivateAllTimers();
+					#ifdef PK_TIMING_LEVEL
+						if (m_bTimingNoRestart) // Switch all timers on again
+							m_IN.m_Timer.ActivateAllTimers();
+					#endif
 					return ret;
 				}
 			}
@@ -2885,8 +2897,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 	PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
 
-	if (m_bTimingNoRestart) // Switch all timers on again
-		m_IN.m_Timer.ActivateAllTimers();
+	#ifdef PK_TIMING_LEVEL
+		if (m_bTimingNoRestart) // Switch all timers on again
+			m_IN.m_Timer.ActivateAllTimers();
+	#endif
 
 	return PK_SUCCESS;
 }

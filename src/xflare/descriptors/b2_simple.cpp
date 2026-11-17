@@ -160,7 +160,7 @@ void CXF_B2_Simple::write_to_file( std::ofstream & coeff_file, int coeff_size ) 
 
 CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 
-	PK_TIMER_START_3( XFLARE_B2_Simple_compute_struc );
+	PK_TIMER_START_2( XFLARE_B2_Simple_compute_struc );
 
 	// Initialize descriptor values.
 	CXF_DescriptorValues desc = CXF_DescriptorValues( m_IN, this );
@@ -295,7 +295,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			desc.m_neighbor_indices[ s ][ n_count+z ] = descriptor_indices[ cum_neigh+z ];
 	}
 
-	PK_TIMER_STOP_3( XFLARE_B2_Simple_compute_struc );
+	PK_TIMER_STOP_2( XFLARE_B2_Simple_compute_struc );
 
 	return desc;
 }
@@ -323,7 +323,7 @@ void compute_b2_simple(
 
 	UNUSED(descriptor_indices);
 
-	PK_TIMER_START_3B( inst, XFLARE_B2_Simple_comp_b2_simple );
+	PK_TIMER_START_2B( inst, XFLARE_B2_Simple_comp_b2_simple );
 
 	#ifdef PK_OPT_RS
 		const int n_atoms = single_bond_vals.GetCols();
@@ -428,7 +428,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	}
 
-	PK_TIMER_STOP_3B( inst, XFLARE_B2_Simple_comp_b2_simple );
+	PK_TIMER_STOP_2B( inst, XFLARE_B2_Simple_comp_b2_simple );
 }
 
 

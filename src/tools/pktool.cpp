@@ -871,7 +871,7 @@ _nopredict:
 
 				ml_succ++;
 
-				m_IN.pkiprintf( "  %5d  %2s%4d  %7.3f %7.3f %8s", stepoffset+stepidx+1, "ML", ml_succ, t_load, t_pred, "" );
+				m_IN.pkiprintf( "  %5d  %2s%4d  %7.4f %7.4f %8s", stepoffset+stepidx+1, "ML", ml_succ, t_load, t_pred, "" );
 
 				for (z2=0;z2<model->KernelCount();z2++)
 					m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
@@ -951,9 +951,9 @@ _nopredict:
 				m_IN.pkiprintf( "  %5d  %-6s", stepoffset+stepidx+1, "--REF" );
 
 				if (!nopredict)
-					m_IN.pkiprintf( "  %7.3f %7.3f", t_load, t_pred );
+					m_IN.pkiprintf( "  %7.4f %7.4f", t_load, t_pred );
 				else
-					m_IN.pkiprintf( "  %7.3f %7s", t_load, "" );
+					m_IN.pkiprintf( "  %7.4f %7s", t_load, "" );
 
 				m_IN.pkiprintf( " %8.3f", t_train );
 

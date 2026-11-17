@@ -159,7 +159,7 @@ void CXF_B1::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 
-	PK_TIMER_START_3( XFLARE_B1_compute_struc );
+	PK_TIMER_START_2( XFLARE_B1_compute_struc );
 
 	// Initialize descriptor values.
 	CXF_DescriptorValues desc = CXF_DescriptorValues( m_IN, this );
@@ -330,7 +330,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			desc.m_neighbor_indices[ s ][ n_count + z ] = descriptor_indices[ cum_neigh + z ];
 	}
 
-	PK_TIMER_STOP_3( XFLARE_B1_compute_struc );
+	PK_TIMER_STOP_2( XFLARE_B1_compute_struc );
 
 	return desc;
 }
@@ -362,7 +362,7 @@ void compute_b1(
 	// 	UNUSED(B1_force_dervs);
 	// #endif
 
-	PK_TIMER_START_3B( inst, XFLARE_B1_compute_b1 );
+	PK_TIMER_START_2B( inst, XFLARE_B1_compute_b1 );
 
 	if (lmax != 0) { // for b1, lmax = m = 0
 		inst.pkiprintf_err( "\ncompute_b1(): Error: lmax != 0.\n\n" );
@@ -479,7 +479,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	} // atom
 
-	PK_TIMER_STOP_3B( inst, XFLARE_B1_compute_b1 );
+	PK_TIMER_STOP_2B( inst, XFLARE_B1_compute_b1 );
 }
 
 

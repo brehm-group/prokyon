@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Nov 15 2026"
+#define PK_SOURCE_VERSION "Nov 17 2026"
 
 
 
@@ -104,8 +104,14 @@
 
 // Timing related
 
-// 1 is most coarse, 4 is most fine, undefine to not measure timings at all
-#define PK_TIMING_LEVEL 4
+#define PK_TIMING_LEVEL 3   // 3 should be the default value for release
+
+// Define timer level. Explanation:
+// undefined - don't measure timing
+// 1 - only measure high-level calls in Prokyon core, not in xFlare
+// 2 - measure also calls inside xFlare, but not the basic math operations
+// 3 - measure also basic math operations (matrix multiplication, etc.), but no block shuffling
+// 4 - measure everything (performace hit expected)
 
 // Measure also the self time (i.e. time in a function not spent in subroutines)?
 #define PK_TIMING_SELF_TIME

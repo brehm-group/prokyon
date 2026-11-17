@@ -152,10 +152,18 @@ class CPKInstance;
 #define PK_TIMER_LINALG_SelfAdjointEigenSolver      112
 #define PK_TIMER_LINALG_DiagInverse                 113
 #define PK_TIMER_LINALG_SeqDiscard                  114
-#define PK_TIMER_LINALG_Identity                    115
-#define PK_TIMER_LINALG_Constant                    116
-#define PK_TIMER_LINALG_Zero                        117
-#define PK_TIMER_LINALG_Unset                       118
+#define PK_TIMER_LINALG_Mat_Identity                115
+#define PK_TIMER_LINALG_Mat_Constant                116
+#define PK_TIMER_LINALG_Mat_Zero                    117
+#define PK_TIMER_LINALG_Mat_Unset                   118
+#define PK_TIMER_LINALG_Mat_CopyConstruct           119
+#define PK_TIMER_LINALG_Mat_Construct               120
+#define PK_TIMER_LINALG_Mat_Destruct                121
+#define PK_TIMER_LINALG_Mat_Assign                  122
+#define PK_TIMER_LINALG_Mat_Resize                  123
+#define PK_TIMER_LINALG_Mat_ConsResize              124
+#define PK_TIMER_LINALG_Mat_Transpose               125
+#define PK_TIMER_LINALG_Mat_Inverse                 126
 
 // End for the individual timers
 

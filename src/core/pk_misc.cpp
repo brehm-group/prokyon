@@ -243,7 +243,7 @@ void WriteHeader( CPKInstance & inst ) {
 	inst.pkiprintf( PK_COL_WHITE, "  * " );
 	inst.pkiprintf( "Timelog: " );
 	#ifdef PK_TIMING_LEVEL
-		inst.pkiprintf( PK_COL_GREEN, "ON" );
+		inst.pkiprintf( PK_COL_GREEN, "ON (level %d)", PK_TIMING_LEVEL );
 	#else
 		inst.pkiprintf( PK_COL_RED, "OFF" );
 	#endif

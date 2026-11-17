@@ -79,7 +79,9 @@ void get_Y(
 		const double x, const double y, const double z, const int l
 	) {
 
-	PK_TIMER_START_3B( inst, XFLARE_get_Y );
+	UNUSED( inst ); // In case the timers are switched off
+
+	PK_TIMER_START_2B( inst, XFLARE_get_Y );
 
 	unsigned int counter = 0;
 
@@ -93,7 +95,7 @@ void get_Y(
 	}
 
 	if (l == 0) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -138,7 +140,7 @@ void get_Y(
 	}
 
 	if (l == 1) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -176,7 +178,7 @@ void get_Y(
 	}
 
 	if (l == 2) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -226,7 +228,7 @@ void get_Y(
 	}
 
 	if (l == 3) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -313,7 +315,7 @@ void get_Y(
 	}
 
 	if (l == 4) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -387,7 +389,7 @@ void get_Y(
 	}
 
 	if (l == 5) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -473,7 +475,7 @@ void get_Y(
 	}
 
 	if (l == 6) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -571,7 +573,7 @@ void get_Y(
 	}
 
 	if (l == 7) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -681,7 +683,7 @@ void get_Y(
 	}
 
 	if (l == 8) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -803,7 +805,7 @@ void get_Y(
 	}
 
 	if (l == 9) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 		return;
 	}
 
@@ -936,7 +938,7 @@ void get_Y(
 		counter++;
 	}
 
-	PK_TIMER_STOP_3B( inst, XFLARE_get_Y );
+	PK_TIMER_STOP_2B( inst, XFLARE_get_Y );
 }
 
 
@@ -948,7 +950,7 @@ void get_complex_Y(
 		const double x, const double y, const double z, const int l
 	) {
 
-	PK_TIMER_START_3B( inst, XFLARE_get_complex_Y );
+	PK_TIMER_START_2B( inst, XFLARE_get_complex_Y );
 
 	unsigned int counter = 0;
 
@@ -984,7 +986,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 0) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 
@@ -1005,7 +1007,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 1) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 
@@ -1036,7 +1038,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 2) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 
@@ -1077,7 +1079,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 3) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 
@@ -1128,7 +1130,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 4) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 	
@@ -1189,7 +1191,7 @@ void get_complex_Y(
 	counter++;
 
 	if (l == 5) {
-		PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
+		PK_TIMER_STOP_2B( inst, XFLARE_get_complex_Y );
 		return;
 	}
 	
@@ -1259,7 +1261,7 @@ void get_complex_Y(
 	Yz( counter ) = (-3.0 * sqrt(3003 / Pi) * pow(x + cc1 * y, 6) * z) / (32.0 * r8);
 	counter++;
 
-	PK_TIMER_STOP_3B( inst, XFLARE_get_complex_Y );
+	PK_TIMER_STOP_2B( inst, XFLARE_get_complex_Y );
 }
 
 

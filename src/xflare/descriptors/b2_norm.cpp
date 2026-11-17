@@ -92,7 +92,7 @@ CXF_B2_Norm::CXF_B2_Norm( CPKInstance & inst, const std::string & radial_basis,
 
 CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 
-	PK_TIMER_START_3( XFLARE_B2_Norm_compute_struc );
+	PK_TIMER_START_2( XFLARE_B2_Norm_compute_struc );
 
 	// Initialize descriptor values.
 	CXF_DescriptorValues desc = CXF_DescriptorValues( m_IN, this );
@@ -284,7 +284,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			desc.m_neighbor_indices[ s ][ n_count+z ] = descriptor_indices[ cum_neigh+z ];
 	}
 
-	PK_TIMER_STOP_3( XFLARE_B2_Norm_compute_struc );
+	PK_TIMER_STOP_2( XFLARE_B2_Norm_compute_struc );
 
 	return desc;
 }
@@ -311,7 +311,7 @@ void compute_b2_norm(
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices, int nos, int N, int lmax ) {
 
-	PK_TIMER_START_3B( inst, XFLARE_B2_Norm_comp_b2_norm );
+	PK_TIMER_START_2B( inst, XFLARE_B2_Norm_comp_b2_norm );
 
 	#ifdef PK_OPT_RS
 		const int n_atoms = single_bond_vals.GetCols();
@@ -414,7 +414,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		#endif
 	}
 
-	PK_TIMER_STOP_3B( inst, XFLARE_B2_Norm_comp_b2_norm );
+	PK_TIMER_STOP_2B( inst, XFLARE_B2_Norm_comp_b2_norm );
 }
 
 

@@ -419,7 +419,9 @@ void calculate_radial(
 		std::vector<double> radial_hyps, std::vector<double> cutoff_hyps
 	) {
 
-	PK_TIMER_START_3B( inst, XFLARE_calculate_radial );
+	UNUSED( inst ); // In case the timers are switched off
+
+	PK_TIMER_START_2B( inst, XFLARE_calculate_radial );
 
 	// Calculate cutoff values.
 	std::vector<double> rcut_vals( 2, 0 );
@@ -427,8 +429,8 @@ void calculate_radial(
 	cutoff_function( rcut_vals, r, rcut, cutoff_hyps );
 
 	// Calculate radial basis values.
-	std::vector<double> basis_vals = std::vector<double>(N, 0);
-	std::vector<double> basis_derivs = std::vector<double>(N, 0);
+	std::vector<double> basis_vals = std::vector<double>( N, 0 );
+	std::vector<double> basis_derivs = std::vector<double>( N, 0 );
 
 	basis_function( basis_vals, basis_derivs, r, N, radial_hyps );
 
@@ -444,7 +446,7 @@ void calculate_radial(
 		comb_z[ n ] = basis_derivs[ n ] * zrel * rcut_vals[ 0 ] + basis_vals[ n ] * zrel * rcut_vals[ 1 ];
 	}
 
-	PK_TIMER_STOP_3B( inst, XFLARE_calculate_radial );
+	PK_TIMER_STOP_2B( inst, XFLARE_calculate_radial );
 }
 
 

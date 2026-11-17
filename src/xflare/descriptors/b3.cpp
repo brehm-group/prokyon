@@ -171,7 +171,7 @@ void CXF_B3::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 
-	PK_TIMER_START_3( XFLARE_B3_compute_struc );
+	PK_TIMER_START_2( XFLARE_B3_compute_struc );
 
 	// Initialize descriptor values.
 	CXF_DescriptorValues desc = CXF_DescriptorValues( m_IN, this );
@@ -352,7 +352,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			desc.m_neighbor_indices[ s ][ n_count+z ] = descriptor_indices[ cum_neigh+z ];
 	}
 
-	PK_TIMER_STOP_3( XFLARE_B3_compute_struc );
+	PK_TIMER_STOP_2( XFLARE_B3_compute_struc );
 
 	return desc;
 }
@@ -385,7 +385,7 @@ void compute_B3(
 	UNUSED(descriptor_indices);
 	UNUSED(wigner3j_coeffs);
 
-	PK_TIMER_START_3B( inst, XFLARE_B3_compute_b3 );
+	PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
 
 	#ifdef PK_OPT_RS
 		const int n_atoms = (int)single_bond_vals.GetCols();
@@ -582,7 +582,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	} // atom
 
-	PK_TIMER_STOP_3B( inst, XFLARE_B3_compute_b3 );
+	PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
 }
 
 
@@ -608,7 +608,7 @@ void compute_B3(
 		UNUSED(B3_force_dervs);
 	#endif
 
-	PK_TIMER_START_3( XFLARE_B3_compute_b3 );
+	PK_TIMER_START_2( XFLARE_B3_compute_b3 );
 
 	#ifdef PK_OPT_RS
 		const int n_atoms = (int)single_bond_vals.GetCols();
@@ -789,7 +789,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	} // atom
 
-	PK_TIMER_STOP_3( XFLARE_B3_compute_b3 );
+	PK_TIMER_STOP_2( XFLARE_B3_compute_b3 );
 }
 */
 
@@ -815,7 +815,7 @@ void complex_single_bond_multiple_cutoffs(
 		const CPKLAMatrixD & cutoffs
 	) {
 
-	PK_TIMER_START_3B( inst, XFLARE_B3_single_bond_mul_cut );
+	PK_TIMER_START_2B( inst, XFLARE_B3_single_bond_mul_cut );
 
 	const int n_atoms = structure.m_noa;
 	const int n_neighbors = structure.m_n_neighbors;
@@ -981,7 +981,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 	}
 
-	PK_TIMER_STOP_3B( inst, XFLARE_B3_single_bond_mul_cut );
+	PK_TIMER_STOP_2B( inst, XFLARE_B3_single_bond_mul_cut );
 }
 
 
@@ -1060,7 +1060,7 @@ CPKLAMatrixD CXF_B3::compute_force_dot(
 
 	#ifdef LOWMEM_MATRIX
 
-		PK_TIMER_START_3( XFLARE_B3_compute_force_dot );
+		PK_TIMER_START_2( XFLARE_B3_compute_force_dot );
 
 		const int nos  = desc.m_descriptor_settings[ 0 ];
 		const int N    = desc.m_descriptor_settings[ 1 ];
@@ -1209,7 +1209,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 		const CPKLAMatrixD force_dot = LA_MatMatMul( env_descriptors, descriptor_force_dervs );
 
-		PK_TIMER_STOP_3( XFLARE_B3_compute_force_dot );
+		PK_TIMER_STOP_2( XFLARE_B3_compute_force_dot );
 
 		return force_dot;
 
@@ -1231,7 +1231,7 @@ CPKLAMatrixD B3::compute_force_dot(
 		const CPKLAMatrixD & env_descriptors, const DescriptorValues & desc, const int species
 	) {
 
-	PK_TIMER_START_3( XFLARE_B3_compute_force_dot );
+	PK_TIMER_START_2( XFLARE_B3_compute_force_dot );
 
 	const int nos  = desc.descriptor_settings[ 0 ];
 	const int N    = desc.descriptor_settings[ 1 ];
@@ -1385,7 +1385,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 		const CPKLAMatrixD force_dot = PK_MatMatMul( env_descriptors, descriptor_force_dervs );
 
-		PK_TIMER_STOP_3( XFLARE_B3_compute_force_dot );
+		PK_TIMER_STOP_2( XFLARE_B3_compute_force_dot );
 
 		return force_dot;
 
@@ -1414,7 +1414,7 @@ CPKLAMatrixD CXF_B3::compute_force_dervs(
 
 	#ifdef LOWMEM_MATRIX
 
-		PK_TIMER_START_3( XFLARE_B3_compute_force_dervs );
+		PK_TIMER_START_2( XFLARE_B3_compute_force_dervs );
 
 		const int nos  = desc.m_descriptor_settings[ 0 ];
 		const int N    = desc.m_descriptor_settings[ 1 ];
@@ -1560,7 +1560,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 		} // cluster
 
-		PK_TIMER_STOP_3( XFLARE_B3_compute_force_dervs );
+		PK_TIMER_STOP_2( XFLARE_B3_compute_force_dervs );
 
 		return descriptor_force_dervs;
 
