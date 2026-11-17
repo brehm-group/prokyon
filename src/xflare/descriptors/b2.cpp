@@ -1013,9 +1013,8 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 				PKABORT;
 			}
 
-			//for (size_t z = 0; z < (size_t)n_radial * n_harmonics * ne; z++)
-			//	work[ z ] = 0;
-			std::fill( work.begin(), work.end(), 0.0 );
+			for (size_t z = 0; z < (size_t)n_radial * n_harmonics * ne; z++)
+				work[ z ] = 0;
 
 			// MB: Optimized the nested loop structure via Gemini 4 Pro
 			// Gave around 5% faster execution in this routine in my tests...
@@ -1023,9 +1022,10 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 
 			#ifdef PK_FORCE_DOT_LOOP_OPT
 
-				// Warning: AI optimized. Results seem correct, but be careful
+				// OS: The results are identical to the original loop,
+				// but it is only about 2% faster in my tests
 
-				const double * __restrict col = envd + e0;
+				const double * col = envd + e0;
 
 				for (int n1 = 0; n1 < n_radial; n1++) {
 
@@ -1036,14 +1036,14 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 					for (int l = 0; l <= lmax; l++, col += n_envs) {
 						for (int m = 0; m < 2 * l + 1; m++, lm++) {
 							const size_t n1_l = base1 + lm;
-							double * __restrict w1 = &work[ n1_l * ne ];
+							double * w1 = &work[ n1_l * ne ];
 							const double a = 2.0 * sbv_atom[ n1_l ];
 							for (int e = 0; e < ne; e++)
 								w1[ e ] += a * col[ e ];
 						} // for m
 					} // for l
 
-					// Off-diagonal cases (n2 > n1): w1 and w2 never alias
+					// Off-diagonal cases (n2 > n1)
 					for (int n2 = n1 + 1; n2 < n_radial; n2++) {
 						const size_t base2 = (size_t)n2 * n_harmonics;
 						lm = 0;
@@ -1051,8 +1051,8 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 							for (int m = 0; m < 2 * l + 1; m++, lm++) {
 								const size_t n1_l = base1 + lm;
 								const size_t n2_l = base2 + lm;
-								double * __restrict w1 = &work[ n1_l * ne ];
-								double * __restrict w2 = &work[ n2_l * ne ];
+								double * w1 = &work[ n1_l * ne ];
+								double * w2 = &work[ n2_l * ne ];
 								const double a1 = sbv_atom[ n1_l ];
 								const double a2 = sbv_atom[ n2_l ];
 								for (int e = 0; e < ne; e++) {
