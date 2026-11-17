@@ -112,6 +112,9 @@ public:
 			#endif
 			#ifdef PK_TIMING_LEVEL
 				m_Timer( *this ),
+				#ifdef PK_TIMING_SECOND_TIMER
+					m_SecondTimer( *this ),
+				#endif
 			#endif
 			#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
 				m_iLowMemMaxLocal( 0 ),
@@ -449,6 +452,9 @@ public:
 
 	#ifdef PK_TIMING_LEVEL
 		CPKTimerEngine m_Timer;
+		#ifdef PK_TIMING_SECOND_TIMER
+			CPKTimerEngine m_SecondTimer;
+		#endif
 	#endif
 
 

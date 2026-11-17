@@ -63,11 +63,15 @@
 		#pragma warning(disable:4146) // Warning "Unary minus operator applied to unsigned type"
 		#pragma warning(disable:4702) // Warning "Unreachable Code"
 		#pragma warning(disable:4786) // Warning "Debug Info truncated to 255 characters"
+		#pragma warning(disable:4127) // Warning "Conditional expression is constant"
 	#endif
 
 #elif defined(PK_COMPILATION_UNIT_XFLARE)
 
-	// ...
+	// Microsoft Visual Studio (Windows)
+	#ifdef _MSC_VER
+		#pragma warning(disable:4127) // Warning "Conditional expression is constant"
+	#endif
 
 #elif defined(PK_COMPILATION_UNIT_L_BFGS_B_C)
 

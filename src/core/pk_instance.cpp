@@ -94,6 +94,9 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 	#ifdef PK_TIMING_LEVEL
 		m_Timer.Initialize();
+		#ifdef PK_TIMING_SECOND_TIMER
+			m_SecondTimer.Initialize( false );
+		#endif
 		PK_TIMER_START_1( ALL );
 	#endif
 
@@ -331,6 +334,10 @@ void CPKInstance::DestroyInstance() {
 	#ifdef PK_TIMING_LEVEL
 		PK_TIMER_STOP_1( ALL );
 		m_Timer.Report();
+		#ifdef PK_TIMING_SECOND_TIMER
+			pkiprintf( PK_COL_WHITE, "\n\n### Report from Second Timer ###\n" );
+			m_SecondTimer.Report();
+		#endif
 	#endif
 
 	if (m_pModel != NULL) {

@@ -80,7 +80,9 @@ void CPKTimerEngine::AddTimerSlot( const char *name, int id ) {
 
 
 
-void CPKTimerEngine::Initialize() {
+void CPKTimerEngine::Initialize( bool active ) {
+
+	m_bTimersActive = active;
 
 	HRTimer_Init();
 
@@ -350,8 +352,13 @@ void CPKTimerEngine::ActivateAllTimers() {
 
 	m_bTimersActive = true;
 
-	if (!tb) { // Keep these braces, the macro expands to multiple commands
-		PK_TIMER_START_1( ALL );
+	if (!tb) {
+		//PK_TIMER_START_1( ALL );
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			if (omp_get_thread_num() == 0) { m_oaTimerSlots[ PK_TIMER_ALL ]->Start(); }
+		#else
+			m_oaTimerSlots[ PK_TIMER_ALL ]->Start();
+		#endif
 	}
 }
 
@@ -361,13 +368,16 @@ void CPKTimerEngine::ActivateAllTimers() {
 void CPKTimerEngine::DeactivateAllTimers() {
 
 	if (m_bTimersActive) {
-		PK_TIMER_STOP_1( ALL );
 		#ifdef PK_TIMING_LEVEL
+			//PK_TIMER_STOP_1( ALL );
 			#if defined(PK_USE_OMP) && defined(_OPENMP)
-				if (omp_get_thread_num() == 0)
-					m_IN.m_Timer.m_oaTimerSlots[ PK_TIMER_ALL ]->m_iCounter = 0;
+				if (omp_get_thread_num() == 0) {
+					m_oaTimerSlots[ PK_TIMER_ALL ]->Stop();
+					m_oaTimerSlots[ PK_TIMER_ALL ]->m_iCounter = 0;
+				}
 			#else
-				m_IN.m_Timer.m_oaTimerSlots[ PK_TIMER_ALL ]->m_iCounter = 0;
+				m_oaTimerSlots[ PK_TIMER_ALL ]->Stop();
+				m_oaTimerSlots[ PK_TIMER_ALL ]->m_iCounter = 0;
 			#endif
 		#endif
 	}

@@ -244,6 +244,9 @@ void WriteHeader( CPKInstance & inst ) {
 	inst.pkiprintf( "Timelog: " );
 	#ifdef PK_TIMING_LEVEL
 		inst.pkiprintf( PK_COL_GREEN, "ON (level %d)", PK_TIMING_LEVEL );
+		#ifdef PK_TIMING_SECOND_TIMER
+			inst.pkiprintf( PK_COL_GREEN, " + second timer (ID %d)", PK_TIMING_SECOND_TIMER );
+		#endif
 	#else
 		inst.pkiprintf( PK_COL_RED, "OFF" );
 	#endif

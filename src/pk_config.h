@@ -116,6 +116,9 @@
 // Measure also the self time (i.e. time in a function not spent in subroutines)?
 #define PK_TIMING_SELF_TIME
 
+// A debug feature to measure all the sub-timings of one specific function
+//#define PK_TIMING_SECOND_TIMER PK_TIMER_XFLARE_ML_Predict
+
 
 
 // MemLog related
