@@ -116,9 +116,6 @@ public:
 					m_SecondTimer( *this ),
 				#endif
 			#endif
-			#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
-				m_iLowMemMaxLocal( 0 ),
-			#endif
 			m_IN( *this ), m_iInstanceID( -1 ), m_bInitialized( false ), m_iHostSoftware( PK_HOST_UNKNOWN ),
 			m_bUseConsoleColor( true ), m_iPrintLevel( PK_PL_HIGH ), m_fLogFile( NULL ), m_fStreamOut( stdout ),
 			m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ), m_bNoConsoleColor( false ), m_fStreamError( stderr ),
@@ -455,11 +452,6 @@ public:
 		#ifdef PK_TIMING_SECOND_TIMER
 			CPKTimerEngine m_SecondTimer;
 		#endif
-	#endif
-
-
-	#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
-		int m_iLowMemMaxLocal;
 	#endif
 
 

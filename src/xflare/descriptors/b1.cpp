@@ -549,8 +549,8 @@ CPKLAMatrixD B1::compute_force_dot(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( n_d, n_neighbors*3 );
 		#endif
 
-		if (n_d*n_neighbors*3 > m_IN.m_iLowMemMaxLocal)
-			m_IN.m_iLowMemMaxLocal = n_d*n_neighbors*3;
+		//if (n_d*n_neighbors*3 > m_IN.m_iLowMemMaxLocal)
+		//	m_IN.m_iLowMemMaxLocal = n_d*n_neighbors*3;
 
 PK_PRAGMA_OMP( "omp parallel for" )
 		for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
@@ -692,8 +692,8 @@ CPKLAMatrixD B1::compute_force_dervs(
 		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( n_neighbors*3, n_d );
 	#endif
 
-	if (n_d*n_neighbors*3 > m_IN.m_iLowMemMaxLocal)
-		m_IN.m_iLowMemMaxLocal = n_d*n_neighbors*3;
+	//if (n_d*n_neighbors*3 > m_IN.m_iLowMemMaxLocal)
+	//	m_IN.m_iLowMemMaxLocal = n_d*n_neighbors*3;
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {

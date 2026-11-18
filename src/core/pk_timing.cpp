@@ -105,7 +105,9 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_ML_ReadXYZ                   );
 	ADD_TIMER( XFLARE_ML_ExportClusters            );
 	ADD_TIMER( XFLARE_ML_OptimizeHyps              );
-												   
+	ADD_TIMER( XFLARE_ML_WriteStateFile            );
+	ADD_TIMER( XFLARE_ML_ReadStateFile             );
+	ADD_TIMER( XFLARE_ML_RestoreState              );
 												   
 	ADD_TIMER( XFLARE_B1_compute_b1                );
 	ADD_TIMER( XFLARE_B1_compute_struc             );
@@ -139,7 +141,6 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_get_Y                        );
 	ADD_TIMER( XFLARE_get_complex_Y                );
 	ADD_TIMER( XFLARE_compute_neighbors            );
-												   
 	ADD_TIMER( XFLARE_predict_mean                 );
 	ADD_TIMER( XFLARE_predict_local_uncert         );
 	ADD_TIMER( XFLARE_predict_SOR                  );

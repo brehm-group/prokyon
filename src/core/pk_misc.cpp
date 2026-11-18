@@ -158,6 +158,18 @@ int DestroyProkyonInstance( int instance ) {
 #endif
 
 
+#if defined(__linux__)
+    #ifndef _GNU_SOURCE
+		#define _GNU_SOURCE
+    #endif
+    #include <dlfcn.h>
+    #include <link.h>
+#elif defined(__APPLE__)
+    #include <dlfcn.h>
+    #include <mach-o/dyld.h>
+#endif
+
+
 #if defined(__linux__) || defined(__APPLE__)
 	#include <unistd.h>
 	#include <sys/resource.h>
@@ -175,6 +187,56 @@ int DestroyProkyonInstance( int instance ) {
 	extern "C" char* openblas_get_config();
 	extern "C" int openblas_get_parallel();
 #endif
+
+
+
+
+void PrintOwnModule( CPKInstance & inst ) {
+
+	#if defined(__linux__) || defined(__APPLE__)
+
+		static const int local_anchor = 0;
+
+		inst.pkiprintf( PK_COL_WHITE, "  * " );
+		inst.pkiprintf( "Prokyon location: " );
+
+		Dl_info info{};
+		bool is_main_exe = false;
+
+		#if defined(__linux__)
+
+			struct link_map *sym_map = nullptr;
+			if ((dladdr1( &local_anchor, &info, reinterpret_cast<void**>( &sym_map ), RTLD_DL_LINKMAP ) == 0) ||
+				(info.dli_fname == nullptr) || (sym_map == nullptr)) {
+				inst.pkiprintf( "Unknown (probably fully static executable)\n" );
+				return;
+			}
+
+			// In Linux's link_map list, the main executable always has an empty l_name ("")
+			is_main_exe = ((sym_map->l_name != nullptr) && (sym_map->l_name[ 0 ] == '\0'));
+
+		#elif defined(__APPLE__)
+
+			if ((dladdr( &local_anchor, &info ) == 0) || (info.dli_fname == nullptr)) {
+				inst.pkiprintf( "Unknown (probably fully static executable)\n" );
+				return;
+			}
+
+			is_main_exe = (info.dli_fbase == reinterpret_cast<const void*>( _dyld_get_image_header( 0 ) ));
+
+		#endif
+
+		if (is_main_exe)
+			inst.pkiprintf( "Main executable (\"%s\")\n", info.dli_fname );
+		else
+			inst.pkiprintf( "Shared library (\"%s\")\n", info.dli_fname );
+
+	#else
+
+		UNUSED( inst );
+
+	#endif
+}
 
 
 
@@ -362,6 +424,10 @@ void WriteHeader( CPKInstance & inst ) {
 		inst.pkiprintf( PK_COL_WHITE, "  * " );
 		inst.pkiprintf( "Executable name: \"%s\"\n", g_sExeName );
 	}
+
+
+	PrintOwnModule( inst );
+
 
 	inst.pkiprintf( PK_COL_WHITE, "  * " );
 
@@ -886,6 +952,9 @@ void WriteHeader( CPKInstance & inst ) {
 			inst.pkiprintf( "However, it is not OpenBLAS.\n" );
 		#endif
 		inst.pkiprintf( "\n\n\n" );
+	#else
+		inst.pkiprintf( "\n" );
+		inst.pkiprintf( "  Prokyon is NOT using a BLAS/Lapack backend for Eigen.\n\n\n" );
 	#endif
 }
 

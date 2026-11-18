@@ -283,7 +283,17 @@ public:
 	int GetNumRefStructs() const;
 
 
-	int StartArchiveAndRestart();
+	int StartRestart();
+
+
+	#ifdef PK_STORE_ARCHIVE
+		int StartArchive();
+	#endif
+
+
+	#ifdef PK_STORE_CLUSTERS
+		int StartClustersFile();
+	#endif
 
 
 	int KernelCount() const;
@@ -365,14 +375,18 @@ private:
 	int UpdateRestartFile( CPKSnapshot_XFlare *pfs );
 
 
-	int WriteStructureToArchive( const CPKSnapshot_XFlare *snap );
+	#ifdef PK_STORE_ARCHIVE
+		int WriteStructureToArchive( const CPKSnapshot_XFlare *snap );
+	#endif
 
 
 	// ref_id: stable training frame ID, written as "ref_index". new_file: start s without a backup
 	int WriteStructureToRestart( const CPKSnapshot_XFlare *snap, int ref_id, const char *s, const bool new_file = false );
 
 
-	int ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_file = false );
+	#ifdef PK_STORE_CLUSTERS
+		int ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_file = false );
+	#endif
 
 
 	int WriteNewRestart();
@@ -472,14 +486,30 @@ private:
 	// Training structures and output files
 	std::vector<CPKSnapshot_XFlare*> m_oaTrainingStructures;
 	std::string m_sRestartFileName;
+
 	double m_fArchiveEnergyFactor;   // kJ mol^-1 --> archive_unit
 	std::string m_sArchiveUnit;      // "kJ", "kcal" or "eV", as stored in the state file
-	std::string m_sArchiveFileName;
-	std::string m_sClustersFileName;
+
+	#ifdef PK_STORE_ARCHIVE
+		std::string m_sArchiveFileName;
+	#endif
+
+	#ifdef PK_STORE_CLUSTERS
+		std::string m_sClustersFileName;
+	#endif
+
 	std::string m_sStateFileName;
-	bool m_bArchiveStarted;
+
+	#ifdef PK_STORE_ARCHIVE
+		bool m_bArchiveStarted;
+	#endif
+
 	bool m_bRestartStarted;
-	bool m_bClustersStarted;
+
+	#ifdef PK_STORE_CLUSTERS
+		bool m_bClustersStarted;
+	#endif
+
 	bool m_bStateStarted;
 
 	CPKXFlareTrigger *m_pTrigger;

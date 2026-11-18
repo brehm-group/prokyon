@@ -654,7 +654,15 @@ int main( int argc, char *argv[] ) {
 
 	m_IN.pkiprintf( "\n" );
 
-	model->StartArchiveAndRestart();
+	model->StartRestart();
+
+	#ifdef PK_STORE_ARCHIVE
+		model->StartArchive();
+	#endif
+
+	#ifdef PK_STORE_CLUSTERS
+		model->StartClustersFile();
+	#endif
 
 	// Model setup completed
 
@@ -671,6 +679,11 @@ int main( int argc, char *argv[] ) {
 		double t_load, t_train, t_pred;
 		int n_ml = 0, ml_succ = 0, n_proc_frames = 0;
 		std::vector<int> temp_atom_idx;
+
+		// Accumulate timings per category
+		double total_load_time = 0.0;
+		double total_pred_time = 0.0;
+		double total_train_time = 0.0;
 
 
 		double run_t0 = PKGetTime();
@@ -756,6 +769,8 @@ int main( int argc, char *argv[] ) {
 
 			t_load = PKGetTime() - t_load;
 
+			total_load_time += t_load;
+
 
 			std::vector<double> amaxloc;
 			double mae = 0.0, rmse = 0.0, maxe = 0.0, delta_e = 0.0;
@@ -822,6 +837,8 @@ int main( int argc, char *argv[] ) {
 
 
 			t_pred = PKGetTime() - t_pred;
+
+			total_pred_time += t_pred;
 
 
 
@@ -939,6 +956,8 @@ _nopredict:
 
 				t_train = PKGetTime() - t_train;
 
+				total_train_time += t_train;
+
 				if (model->QueryModelStatus_Int( "HypOptCount", 0, nopt_after ) != PK_SUCCESS)
 					PKABORT;
 
@@ -1049,8 +1068,15 @@ _nopredict:
 		m_IN.pkiprintf( "\n\n" );
 
 
-		m_IN.pkiprintf( "Average time per processed frame: %f seconds\n\n",
+		m_IN.pkiprintf( "Average time per processed frame: %10.6f seconds\n\n",
 			(PKGetTime() - run_t0) / n_proc_frames );
+
+		m_IN.pkiprintf( "Average frame loading time:       %10.6f seconds\n",
+			total_load_time / n_proc_frames );
+		m_IN.pkiprintf( "Average prediction time:          %10.6f seconds\n",
+			total_pred_time / n_proc_frames );
+		m_IN.pkiprintf( "Average training time:            %10.6f seconds\n\n",
+			total_train_time / (n_proc_frames - n_ml) );
 
 		m_IN.pkiprintf( "%d out of %d frames were predicted via ML (%.3f%%).\n\n",
 			n_ml, n_proc_frames, (double)n_ml / n_proc_frames * 100.0 );
@@ -1078,11 +1104,6 @@ _nopredict:
 
 	#ifdef PK_MEMLOG
 		m_IN.m_MemLog.Report();
-	#endif
-
-	#if defined(PK_XFLARE_LOWMEM) && defined(LOWMEM_MATRIX)
-		pkprintf( "\nLargest LOWMEM_MATRIX local storage was %s.\n\n",
-			FormatBytes( (double)m_IN.m_iLowMemMaxLocal*sizeof(double) ).c_str() );
 	#endif
 
 

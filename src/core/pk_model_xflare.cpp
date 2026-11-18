@@ -95,9 +95,15 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_fThresholdRef( 10.0 ),
 		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
 		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
-		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ),
-		m_sArchiveUnit( "eV" ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
-		m_bClustersStarted( false ), m_bStateStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ),
+		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ),
+		#ifdef PK_STORE_ARCHIVE
+			m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ), m_sArchiveUnit( "eV" ), m_bArchiveStarted( false ),
+		#endif
+		m_bRestartStarted( false ),
+		#ifdef PK_STORE_CLUSTERS
+			m_bClustersStarted( false ),
+		#endif
+		m_bStateStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ),
 		m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
 		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_bForceML( false ),
 		m_bTimingNoRestart( false ), m_pImpl( NULL ) {
@@ -231,15 +237,27 @@ int CPKModel_XFlare::InitializeModel() {
 	if (m_bCUR)
 		PrintCURTypeCaps();
 
-	m_bArchiveStarted = false; // structures.xyz is started on the first write
 	m_bRestartStarted = false; // prokyon.restart is started on the first write
-	m_bClustersStarted = false; // clusters.xyz is started on the first write
 	m_bStateStarted = false; // prokyon.state is started on the first write
 
+	#ifdef PK_STORE_ARCHIVE
+		m_bArchiveStarted = false; // structures.xyz is started on the first write
+	#endif
+
+	#ifdef PK_STORE_CLUSTERS
+		m_bClustersStarted = false; // clusters.xyz is started on the first write
+	#endif
+
 	m_sRestartFileName = m_IN.GetRestartFileName();
-	m_sArchiveFileName = m_IN.GetOutputFileName( "structures.xyz" );
-	m_sClustersFileName = m_IN.GetOutputFileName( "clusters.xyz" );
 	m_sStateFileName = m_IN.GetOutputFileName( "prokyon.state" );
+
+	#ifdef PK_STORE_ARCHIVE
+		m_sArchiveFileName = m_IN.GetOutputFileName( "structures.xyz" );
+	#endif
+
+	#ifdef PK_STORE_CLUSTERS
+		m_sClustersFileName = m_IN.GetOutputFileName( "clusters.xyz" );
+	#endif
 
 	// The scaled_local selectors keep the current frame plus history_ref past ones
 	m_oaHistoryFrames.SetDepth( m_iHistoryRef + 1 );
@@ -1042,15 +1060,21 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 	m_oaTrainingStructures.push_back( pfs );
 	pfs->m_bSnapshotKeptForTraining = true;
 
-	// Store every reference frame as added, before any later CUR can drop it from the active model/restart
-	ret = WriteStructureToArchive( pfs );
 
-	if (ret != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not write structure to archive (%s).\n\n",
-			PK_GetErrorIDString( ret ) );
-		PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
-		return ret;
-	}
+	#ifdef PK_STORE_ARCHIVE
+
+		// Store every reference frame as added, before any later CUR can drop it from the active model/restart
+		ret = WriteStructureToArchive( pfs );
+
+		if (ret != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not write structure to archive (%s).\n\n",
+				PK_GetErrorIDString( ret ) );
+			PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
+			return ret;
+		}
+
+	#endif
+
 
 	m_pImpl->m_pSGPModel->add_training_structure( *str );
 
@@ -1066,6 +1090,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 
 
 	pfs->m_iaEnvsAdded.assign( m_pImpl->m_pSGPModel->m_iaEnvsAdded.begin(), m_pImpl->m_pSGPModel->m_iaEnvsAdded.end() );
+
 
 	#ifdef PK_STORE_CLUSTERS
 
@@ -1091,6 +1116,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 				return ret;
 			}
 		}
+
 	#endif
 
 
@@ -1270,16 +1296,16 @@ int CPKModel_XFlare::WriteNewRestart() {
 
 
 
+#ifdef PK_STORE_CLUSTERS
+
+
 int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_file ) {
 
 	PK_TIMER_START_1( XFLARE_ML_ExportClusters );
 
 	FILE *a;
 	const CXF_Structure *str;
-
-	#ifdef PK_STORE_CLUSTERS
-		int z, z0, ti, ti2;
-	#endif
+	int z, z0, ti, ti2;
 
 
 	// Export clusters to Pseudo-XYZ file
@@ -1316,49 +1342,46 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 		return PK_ERR_ACCESS_DENIED;
 	}
 
-	#ifdef PK_STORE_CLUSTERS
 
-		for (z0=0;z0<(int)str->m_iaaaClusters.size();z0++) {
+	for (z0=0;z0<(int)str->m_iaaaClusters.size();z0++) {
 
-			ti = 0;
-			for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++)
-				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] > 1)
-					ti++;
+		ti = 0;
+		for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++)
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] > 1)
+				ti++;
 
-			ti2 = 0;
-			for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++) {
+		ti2 = 0;
+		for (z=0;z<(int)str->m_iaaaClusters[ z0 ].size();z++) {
 
-				if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] < 2)
-					continue;
+			if (snap->m_iaEnvsAdded[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] < 2)
+				continue;
 
-				fprintf( a, "%d\n", (int)str->m_iaaaClusters[ z0 ][ z ].size() );
+			fprintf( a, "%d\n", (int)str->m_iaaaClusters[ z0 ][ z ].size() );
 
-				fprintf( a, "# Frame %d, Kernel %d / " PK_PF_ST ", Cluster %d / %d, Central atom %s, ID %d, Forces in kJ/mol/A\n",
-					snap->m_iID+1,
-					z0+1, str->m_iaaaClusters.size(),
-					ti2+1, ti,
-					GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ].c_str(),
-					str->m_iaaaClusters[ z0 ][ z ][ 0 ]+1
+			fprintf( a, "# Frame %d, Kernel %d / " PK_PF_ST ", Cluster %d / %d, Central atom %s, ID %d, Forces in kJ/mol/A\n",
+				snap->m_iID+1,
+				z0+1, str->m_iaaaClusters.size(),
+				ti2+1, ti,
+				GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ].c_str(),
+				str->m_iaaaClusters[ z0 ][ z ][ 0 ]+1
+			);
+
+			for (int z2=0;z2<(int)str->m_iaaaClusters[ z0 ][ z ].size();z2++) {
+				const CPKVector3 tv = snap->WrapVector(
+					snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ] -
+					snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] );
+				fprintf( a, "%2s  %13.9f  %13.9f  %13.9f  %12.9f  %12.9f  %12.9f\n",
+					GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ].c_str(),
+					tv[ 0 ], tv[ 1 ], tv[ 2 ],
+					snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 0 ],
+					snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 1 ],
+					snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 2 ]
 				);
-
-				for (int z2=0;z2<(int)str->m_iaaaClusters[ z0 ][ z ].size();z2++) {
-					const CPKVector3 tv = snap->WrapVector(
-						snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ] -
-						snap->m_vaPositions[ str->m_iaaaClusters[ z0 ][ z ][ 0 ] ] );
-					fprintf( a, "%2s  %13.9f  %13.9f  %13.9f  %12.9f  %12.9f  %12.9f\n",
-						GetSystem()->m_saLabels[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ].c_str(),
-						tv[ 0 ], tv[ 1 ], tv[ 2 ],
-						snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 0 ],
-						snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 1 ],
-						snap->m_vaReferenceForces[ str->m_iaaaClusters[ z0 ][ z ][ z2 ] ][ 2 ]
-					);
-				}
-
-				ti2++;
 			}
-		}
 
-	#endif
+			ti2++;
+		}
+	}
 
 	fclose( a );
 
@@ -1366,6 +1389,9 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 
 	return PK_SUCCESS;
 }
+
+
+#endif
 
 
 
@@ -1392,7 +1418,48 @@ int CPKModel_XFlare::UpdateModel() {
 
 
 
-int CPKModel_XFlare::StartArchiveAndRestart() {
+int CPKModel_XFlare::StartRestart() {
+
+	FILE *a;
+
+	if (!m_bRestartStarted) {
+		a = OpenFileWrite( m_sRestartFileName.c_str() );
+		m_bRestartStarted = true;
+		fclose( a );
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+#ifdef PK_STORE_CLUSTERS
+
+
+int CPKModel_XFlare::StartClustersFile() {
+
+	FILE *a;
+
+	if (!m_bClustersStarted) {
+		a = OpenFileWrite( m_sClustersFileName.c_str() );
+		m_bClustersStarted = true;
+		fclose( a );
+	}
+
+	return PK_SUCCESS;
+}
+
+
+#endif
+
+
+
+
+#ifdef PK_STORE_ARCHIVE
+
+
+int CPKModel_XFlare::StartArchive() {
 
 	FILE *a;
 
@@ -1401,20 +1468,6 @@ int CPKModel_XFlare::StartArchiveAndRestart() {
 		m_bArchiveStarted = true;
 		fclose( a );
 	}
-
-	if (!m_bRestartStarted) {
-		a = OpenFileWrite( m_sRestartFileName.c_str() );
-		m_bRestartStarted = true;
-		fclose( a );
-	}
-
-	#ifdef PK_STORE_CLUSTERS
-		if (!m_bClustersStarted) {
-			a = OpenFileWrite( m_sClustersFileName.c_str() );
-			m_bClustersStarted = true;
-			fclose( a );
-		}
-	#endif
 
 	return PK_SUCCESS;
 }
@@ -1502,6 +1555,9 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 
 	return PK_SUCCESS;
 }
+
+
+#endif
 
 
 
@@ -2845,32 +2901,38 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_bRestartStarted = true;
 	m_bStateStarted = true;
 
-	// Units are never mixed in one archive: with another unit, it is backed up and restarted below
-	if (FileExists( m_sArchiveFileName.c_str() )) {
-		if (archive_unit_last.empty())
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: The unit of \"%s\" from the earlier run is unknown, appending in %s.\n\n",
-				m_sArchiveFileName.c_str(), m_sArchiveUnit.c_str() );
-		else if (!Match( archive_unit_last, m_sArchiveUnit )) {
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: \"%s\" from the earlier run is in %s, but archive_unit is %s. Backing it up and starting a new archive using only the frames in the restart file.\n\n",
-				m_sArchiveFileName.c_str(), archive_unit_last.c_str(), m_sArchiveUnit.c_str() );
-			FreeFileName( m_sArchiveFileName.c_str() );
-		}
-	}
 
-	m_bArchiveStarted = FileExists( m_sArchiveFileName.c_str() );
+	#ifdef PK_STORE_ARCHIVE
 
-	if (!m_bArchiveStarted) {
-		for (z=0;z<(int)snaparr.size();z++) {
-			if ((ret = WriteStructureToArchive( snaparr[ z ] )) != PK_SUCCESS) {
-				PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
-				#ifdef PK_TIMING_LEVEL
-					if (m_bTimingNoRestart) // Switch all timers on again
-						m_IN.m_Timer.ActivateAllTimers();
-				#endif
-				return ret;
+		// Units are never mixed in one archive: with another unit, it is backed up and restarted below
+		if (FileExists( m_sArchiveFileName.c_str() )) {
+			if (archive_unit_last.empty())
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: The unit of \"%s\" from the earlier run is unknown, appending in %s.\n\n",
+					m_sArchiveFileName.c_str(), m_sArchiveUnit.c_str() );
+			else if (!Match( archive_unit_last, m_sArchiveUnit )) {
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: \"%s\" from the earlier run is in %s, but archive_unit is %s. Backing it up and starting a new archive using only the frames in the restart file.\n\n",
+					m_sArchiveFileName.c_str(), archive_unit_last.c_str(), m_sArchiveUnit.c_str() );
+				FreeFileName( m_sArchiveFileName.c_str() );
 			}
 		}
-	}
+
+		m_bArchiveStarted = FileExists( m_sArchiveFileName.c_str() );
+
+		if (!m_bArchiveStarted) {
+			for (z=0;z<(int)snaparr.size();z++) {
+				if ((ret = WriteStructureToArchive( snaparr[ z ] )) != PK_SUCCESS) {
+					PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+					#ifdef PK_TIMING_LEVEL
+						if (m_bTimingNoRestart) // Switch all timers on again
+							m_IN.m_Timer.ActivateAllTimers();
+					#endif
+					return ret;
+				}
+			}
+		}
+
+	#endif
+
 
 	#ifdef PK_STORE_CLUSTERS
 
@@ -2910,6 +2972,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 int CPKModel_XFlare::WriteStateFile() {
 
+	PK_TIMER_START_1( XFLARE_ML_WriteStateFile );
+
 	FILE *a;
 	int z, z2;
 	const std::string tmp = m_sStateFileName + ".tmp";
@@ -2921,6 +2985,7 @@ int CPKModel_XFlare::WriteStateFile() {
 	if (a == NULL) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::WriteStateFile(): Error: Unable to write to state file \"%s\".\n\n",
 			tmp.c_str() );
+		PK_TIMER_STOP_1( XFLARE_ML_WriteStateFile );
 		return PK_ERR_ACCESS_DENIED;
 	}
 
@@ -2993,7 +3058,11 @@ int CPKModel_XFlare::WriteStateFile() {
 		m_bStateStarted = true;
 	}
 
-	return RenameFileReplace( tmp.c_str(), m_sStateFileName.c_str() );
+	int ret = RenameFileReplace( tmp.c_str(), m_sStateFileName.c_str() );
+
+	PK_TIMER_STOP_1( XFLARE_ML_WriteStateFile );
+
+	return ret;
 }
 
 
@@ -3001,6 +3070,8 @@ int CPKModel_XFlare::WriteStateFile() {
 
 CPKDatabaseSection* CPKModel_XFlare::ReadStateFile( CPKDatabase *& pdb, const std::vector<CPKSnapshot_XFlare*> & snaparr,
 		int ref_id_last ) {
+
+	PK_TIMER_START_1( XFLARE_ML_ReadStateFile );
 
 	const char *fname = "CPKModel_XFlare::ReadStateFile()";
 	const char *reason;
@@ -3014,6 +3085,7 @@ CPKDatabaseSection* CPKModel_XFlare::ReadStateFile( CPKDatabase *& pdb, const st
 	if (!FileExists( m_sStateFileName.c_str() )) {
 		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: State file \"%s\" not found, restarting from the frames only.\n\n",
 			m_sStateFileName.c_str() );
+		PK_TIMER_STOP_1( XFLARE_ML_ReadStateFile );
 		return NULL;
 	}
 
@@ -3056,6 +3128,8 @@ CPKDatabaseSection* CPKModel_XFlare::ReadStateFile( CPKDatabase *& pdb, const st
 		return NULL;
 	}
 
+	PK_TIMER_STOP_1( XFLARE_ML_ReadStateFile );
+
 	return ps;
 }
 
@@ -3063,6 +3137,8 @@ CPKDatabaseSection* CPKModel_XFlare::ReadStateFile( CPKDatabase *& pdb, const st
 
 
 void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
+
+	PK_TIMER_START_1( XFLARE_ML_RestoreState );
 
 	const char *fname = "CPKModel_XFlare::RestoreState()";
 	CPKDatabaseSection *pk, *ph, *pf;
@@ -3156,6 +3232,8 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 	}
 
 	m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t0 );
+
+	PK_TIMER_STOP_1( XFLARE_ML_RestoreState );
 }
 
 
