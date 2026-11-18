@@ -163,12 +163,8 @@ public:
 	///@}
 
 
-	#ifdef PK_STORE_CLUSTERS
-
-		// Added by MB. Indexing: Var[ Kernel ][ ClusterNo ][ AtomIDs ]
-		std::vector<std::vector<std::vector<int> > > m_iaaaClusters;
-
-	#endif
+	// Added by MB. Indexing: Var[ Kernel ][ ClusterNo ][ AtomIDs ]
+	std::vector<std::vector<std::vector<int> > > m_iaaaClusters;
 
 };
 

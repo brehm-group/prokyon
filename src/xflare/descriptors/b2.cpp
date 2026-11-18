@@ -723,7 +723,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 	}
 
-	#ifdef PK_STORE_CLUSTERS
+
+	if (((CPKModel_XFlare*)inst.Model())->m_bWriteClusters) {
 
 		structure.m_iaaaClusters.push_back( std::vector<std::vector<int> >( n_atoms ) );
 
@@ -742,12 +743,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					continue; // Skip if outside cutoff.
 
 				structure.m_iaaaClusters.back()[ i ].push_back( structure.m_structure_indices[ neigh_index ] );
-
-				//neighbor_index++;
 			}
 		}
+	}
 
-	#endif
 
 	PK_TIMER_STOP_2B( inst, XFLARE_B2_single_bond_mul_cut );
 }

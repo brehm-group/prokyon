@@ -96,14 +96,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
 		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
 		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ),
-		m_sArchiveUnit( "eV" ),
-		#ifdef PK_STORE_ARCHIVE
-			m_bArchiveStarted( false ),
-		#endif
-		m_bRestartStarted( false ),
-		#ifdef PK_STORE_CLUSTERS
-			m_bClustersStarted( false ),
-		#endif
+		m_sArchiveUnit( "eV" ), m_bWriteArchive( false ), m_bArchiveStarted( false ),
+		m_bRestartStarted( false ), m_bWriteClusters( false ), m_bClustersStarted( false ),
 		m_bStateStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ),
 		m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
 		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_bForceML( false ),
@@ -239,26 +233,14 @@ int CPKModel_XFlare::InitializeModel() {
 		PrintCURTypeCaps();
 
 	m_bRestartStarted = false; // prokyon.restart is started on the first write
-	m_bStateStarted = false; // prokyon.state is started on the first write
-
-	#ifdef PK_STORE_ARCHIVE
-		m_bArchiveStarted = false; // structures.xyz is started on the first write
-	#endif
-
-	#ifdef PK_STORE_CLUSTERS
-		m_bClustersStarted = false; // clusters.xyz is started on the first write
-	#endif
+	m_bStateStarted = false;   // prokyon.state is started on the first write
+	m_bArchiveStarted = false; // structures.xyz is started on the first write
+	m_bClustersStarted = false; // clusters.xyz is started on the first write
 
 	m_sRestartFileName = m_IN.GetRestartFileName();
 	m_sStateFileName = m_IN.GetOutputFileName( "prokyon.state" );
-
-	#ifdef PK_STORE_ARCHIVE
-		m_sArchiveFileName = m_IN.GetOutputFileName( "structures.xyz" );
-	#endif
-
-	#ifdef PK_STORE_CLUSTERS
-		m_sClustersFileName = m_IN.GetOutputFileName( "clusters.xyz" );
-	#endif
+	m_sArchiveFileName = m_IN.GetOutputFileName( "structures.xyz" );
+	m_sClustersFileName = m_IN.GetOutputFileName( "clusters.xyz" );
 
 	// The scaled_local selectors keep the current frame plus history_ref past ones
 	m_oaHistoryFrames.SetDepth( m_iHistoryRef + 1 );
@@ -1061,8 +1043,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 	m_oaTrainingStructures.push_back( pfs );
 	pfs->m_bSnapshotKeptForTraining = true;
 
-
-	#ifdef PK_STORE_ARCHIVE
+	if (m_bWriteArchive) {
 
 		// Store every reference frame as added, before any later CUR can drop it from the active model/restart
 		ret = WriteStructureToArchive( pfs );
@@ -1073,8 +1054,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 			PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
 			return ret;
 		}
-
-	#endif
+	}
 
 
 	m_pImpl->m_pSGPModel->add_training_structure( *str );
@@ -1093,7 +1073,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 	pfs->m_iaEnvsAdded.assign( m_pImpl->m_pSGPModel->m_iaEnvsAdded.begin(), m_pImpl->m_pSGPModel->m_iaEnvsAdded.end() );
 
 
-	#ifdef PK_STORE_CLUSTERS
+	if (m_bWriteClusters) {
 
 		// Mark all atoms which are part of some cluster
 
@@ -1117,8 +1097,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 				return ret;
 			}
 		}
-
-	#endif
+	}
 
 
 	ret = UpdateRestartFile( pfs );
@@ -1213,7 +1192,8 @@ int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs ) {
 			}
 		}
 
-		#ifdef PK_STORE_CLUSTERS
+
+		if (m_bWriteClusters) {
 
 			// recompute first bit in m_iaEnvsAdded, from each frame's own clusters
 			for (int istr=0; istr < (int)m_pImpl->m_pSGPModel->m_sparse_indices[ 0 ].size()-1; istr++) {
@@ -1254,8 +1234,7 @@ int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs ) {
 				if ((ret = RenameFileReplace( tmp.c_str(), m_sClustersFileName.c_str() )) != PK_SUCCESS)
 					return ret;
 			}
-
-		#endif
+		}
 
 		ret = WriteNewRestart();
 
@@ -1295,9 +1274,6 @@ int CPKModel_XFlare::WriteNewRestart() {
 }
 
 
-
-
-#ifdef PK_STORE_CLUSTERS
 
 
 int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_file ) {
@@ -1392,9 +1368,6 @@ int CPKModel_XFlare::ExportClusters( const CPKSnapshot_XFlare *snap, const char 
 }
 
 
-#endif
-
-
 
 
 int CPKModel_XFlare::UpdateModel() {
@@ -1435,9 +1408,6 @@ int CPKModel_XFlare::StartRestart() {
 
 
 
-#ifdef PK_STORE_CLUSTERS
-
-
 int CPKModel_XFlare::StartClustersFile() {
 
 	FILE *a;
@@ -1452,15 +1422,12 @@ int CPKModel_XFlare::StartClustersFile() {
 }
 
 
-#endif
-
-
-
-
-#ifdef PK_STORE_ARCHIVE
 
 
 int CPKModel_XFlare::StartArchive() {
+
+	if (!m_bWriteArchive)
+		return PK_SUCCESS;
 
 	FILE *a;
 
@@ -1486,6 +1453,9 @@ int CPKModel_XFlare::StartArchive() {
  * Called at add-time, before any later pruning can drop the frame.
  */
 int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
+
+	if (!m_bWriteArchive)
+		return PK_SUCCESS;
 
 	PK_TIMER_START_1( XFLARE_ML_WriteRestartData );
 
@@ -1558,16 +1528,9 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 }
 
 
-#endif
-
-
 
 
 int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, int ref_id, const char *s, const bool new_file ) {
-
-	// #ifdef PK_OPT_RS
-	// 	return;
-	// #endif
 
 	PK_TIMER_START_1( XFLARE_ML_WriteRestartData );
 
@@ -2903,7 +2866,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_bStateStarted = true;
 
 
-	#ifdef PK_STORE_ARCHIVE
+	if (m_bWriteArchive) {
 
 		// Units are never mixed in one archive: with another unit, it is backed up and restarted below
 		if (FileExists( m_sArchiveFileName.c_str() )) {
@@ -2931,11 +2894,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 				}
 			}
 		}
+	}
 
-	#endif
 
-
-	#ifdef PK_STORE_CLUSTERS
+	if (m_bWriteClusters) {
 
 		m_bClustersStarted = FileExists( m_sClustersFileName.c_str() );
 
@@ -2951,8 +2913,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 				}
 			}
 		}
+	}
 
-	#endif
 
 	m_IN.pkiprintf( "Total restart time: %.3f seconds.\n", PKGetTime()-t0 );
 

@@ -1754,7 +1754,7 @@ void CMLModel::AddTrainingStructure( CSnapshot *snap, const int nenvs, const std
 			ExportClusters( snap, "clusters.xyz" );
 	#endif
 
-	// WARNING if not PK_STORE_CLUSTERS then the first bit of m_iaEnvsAdded is potentially left in a dirty state
+	// WARNING if not m_bWriteClusters then the first bit of m_iaEnvsAdded is potentially left in a dirty state
 
 	if (m_pSGPModel->m_new_restart == true) {
 

@@ -656,13 +656,9 @@ int main( int argc, char *argv[] ) {
 
 	model->StartRestart();
 
-	#ifdef PK_STORE_ARCHIVE
-		model->StartArchive();
-	#endif
+	model->StartArchive();
 
-	#ifdef PK_STORE_CLUSTERS
-		model->StartClustersFile();
-	#endif
+	model->StartClustersFile();
 
 	// Model setup completed
 

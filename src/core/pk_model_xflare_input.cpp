@@ -120,6 +120,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Boolean( "force_ml",       false,         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Boolean( "timing_no_restart",  false,     PK_DATABASE_SOURCE_DEFAULT );
 
+	m_pDBModelSection->CreateMissingEntry_Boolean( "write_archive",  false,         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "write_clusters", false,         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "archive_unit",   "eV",          PK_DATABASE_SOURCE_DEFAULT );
 
 
@@ -470,6 +472,14 @@ int CPKModel_XFlare::Parse_Input() {
 
 
 	if (!m_pDBModelSection->GetBoolean( m_bTimingNoRestart, "timing_no_restart", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+
+	if (!m_pDBModelSection->GetBoolean( m_bWriteArchive, "write_archive", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+
+	if (!m_pDBModelSection->GetBoolean( m_bWriteClusters, "write_clusters", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 

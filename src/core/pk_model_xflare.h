@@ -65,6 +65,7 @@
 #include "pk_linalg.h"
 
 #include <vector>
+#include <functional>
 
 
 
@@ -108,6 +109,8 @@ class CPKXFlareTrigger_RMScaledLocal;
 class CPKXFlareSelector;
 class CPKXFlareSelector_RawLocal;
 class CPKXFlareSelector_ScaledLocal;
+
+class CXF_Structure;
 
 
 
@@ -198,6 +201,19 @@ public:
 	friend class CPKXFlareSelector_RawLocal;
 	friend class CPKXFlareSelector_ScaledLocal;
 
+	friend void single_bond_multiple_cutoffs(
+		CPKInstance &, CPKLAMatrixD &,
+		#ifdef PK_XFLARE_FORCE_DERVS_SP
+			CPKLAMatrixF & force_dervs,
+		#else
+			CPKLAMatrixD & force_dervs,
+		#endif
+		CPKLAMatrixD &, std::vector<int> &, std::vector<int> &, std::vector<int> &,
+		std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)>,
+		std::function<void(std::vector<double> &, double, double, std::vector<double>)>,
+		int nos, int N, int lmax, const std::vector<double> &, const std::vector<double> &,
+		CXF_Structure &, const CPKLAMatrixD & );
+
 
 	CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys );
 
@@ -286,14 +302,10 @@ public:
 	int StartRestart();
 
 
-	#ifdef PK_STORE_ARCHIVE
-		int StartArchive();
-	#endif
+	int StartArchive();
 
 
-	#ifdef PK_STORE_CLUSTERS
-		int StartClustersFile();
-	#endif
+	int StartClustersFile();
 
 
 	int KernelCount() const;
@@ -375,18 +387,14 @@ private:
 	int UpdateRestartFile( CPKSnapshot_XFlare *pfs );
 
 
-	#ifdef PK_STORE_ARCHIVE
-		int WriteStructureToArchive( const CPKSnapshot_XFlare *snap );
-	#endif
+	int WriteStructureToArchive( const CPKSnapshot_XFlare *snap );
 
 
 	// ref_id: stable training frame ID, written as "ref_index". new_file: start s without a backup
 	int WriteStructureToRestart( const CPKSnapshot_XFlare *snap, int ref_id, const char *s, const bool new_file = false );
 
 
-	#ifdef PK_STORE_CLUSTERS
-		int ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_file = false );
-	#endif
+	int ExportClusters( const CPKSnapshot_XFlare *snap, const char *s, const bool new_file = false );
 
 
 	int WriteNewRestart();
@@ -490,25 +498,17 @@ private:
 	double m_fArchiveEnergyFactor;   // kJ mol^-1 --> archive_unit
 	std::string m_sArchiveUnit;      // "kJ", "kcal" or "eV", as stored in the state file
 
-	#ifdef PK_STORE_ARCHIVE
-		std::string m_sArchiveFileName;
-	#endif
-
-	#ifdef PK_STORE_CLUSTERS
-		std::string m_sClustersFileName;
-	#endif
-
+	std::string m_sArchiveFileName;
+	std::string m_sClustersFileName;
 	std::string m_sStateFileName;
 
-	#ifdef PK_STORE_ARCHIVE
-		bool m_bArchiveStarted;
-	#endif
+	bool m_bWriteArchive;
+	bool m_bArchiveStarted;
 
 	bool m_bRestartStarted;
 
-	#ifdef PK_STORE_CLUSTERS
-		bool m_bClustersStarted;
-	#endif
+	bool m_bWriteClusters;
+	bool m_bClustersStarted;
 
 	bool m_bStateStarted;
 

@@ -70,12 +70,6 @@
 // Support for stress tensor prediction
 //#define PK_XFLARE_STRESS
 
-// Store information about the individual clusters (e.g. for export)
-//#define PK_STORE_CLUSTERS
-
-// Store structure archive
-#define PK_STORE_ARCHIVE
-
 // Use OpenMP parallelization?
 #define PK_USE_OMP
 
