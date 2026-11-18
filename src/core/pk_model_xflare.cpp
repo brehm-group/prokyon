@@ -95,9 +95,10 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_fThresholdRef( 10.0 ),
 		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
 		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
-		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ),
+		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ),
+		m_sArchiveUnit( "eV" ),
 		#ifdef PK_STORE_ARCHIVE
-			m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ), m_sArchiveUnit( "eV" ), m_bArchiveStarted( false ),
+			m_bArchiveStarted( false ),
 		#endif
 		m_bRestartStarted( false ),
 		#ifdef PK_STORE_CLUSTERS
