@@ -49,6 +49,7 @@
 #include "../y_grad.h"
 #include "../../core/pk_tools.h"
 
+#include <algorithm> // std::fill_n
 #include <fstream> // File operations
 #include <iomanip> // setprecision
 #include <iostream>
@@ -1015,19 +1016,17 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 				PKABORT;
 			}
 
-			//for (size_t z = 0; z < (size_t)n_radial * n_harmonics * ne; z++)
-			//	work[ z ] = 0;
 			// std::fill() compiles to memset(), which is expected to be faster than loop-based initialization
 			std::fill_n( work.begin(), (size_t)n_radial * n_harmonics * ne, 0.0 );
 
 			// MB: Optimized the nested loop structure via Gemini 4 Pro
-			// Gave around 5% faster execution in this routine in my tests...
+			//     Gave around 5% faster execution in this routine in my tests...
 			#define PK_FORCE_DOT_LOOP_OPT
 
 			#ifdef PK_FORCE_DOT_LOOP_OPT
 
 				// OS: The results are identical to the original loop,
-				// but it is only about 2% faster in my tests
+				//     but it is only about 2% faster in my tests...
 
 				// MB: Re-introduced __restrict, as it helps the compiler and does not hurt.
 				//     We should use this in all places in the code where applicable to help optimization.

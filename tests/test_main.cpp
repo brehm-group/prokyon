@@ -15,6 +15,9 @@ int main(int argc, char **argv) {
 	// Not InitializeInstance(): its header printout would break gtest_discover_tests().
 	#ifdef PK_TIMING_LEVEL
 		g_IN.m_Timer.Initialize();
+		#ifdef PK_TIMING_SECOND_TIMER
+			g_IN.m_SecondTimer.Initialize( false );
+		#endif
 	#endif
 	#ifdef PK_MEMLOG
 		g_IN.m_MemLog.Initialize();

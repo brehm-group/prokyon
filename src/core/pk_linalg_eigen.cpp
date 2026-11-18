@@ -78,6 +78,7 @@ const char *GetSourceVersion_pk_linalg_eigen() {
 #include <algorithm>
 #include <numeric> // Iota
 #include <iostream>
+#include <cstring> // memmove
 
 
 class CPKLAMatrixD_Eigen;
@@ -907,6 +908,77 @@ void CPKLAMatrixD_Eigen::ConservativeResize( int r, int c ) {
 	((Eigen::MatrixXd*)m_pMatrix)->conservativeResize( r, c );
 	PK_TIMER_STOP_4( LINALG_Mat_ConsResize );
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
+}
+
+
+
+
+void CPKLAMatrixD_Eigen::InsertRows( const std::vector<int> & n_old, const std::vector<int> & n_new ) {
+
+	PK_TIMER_START_4( LINALG_Mat_InsertRows );
+
+	Eigen::MatrixXd & m = *(Eigen::MatrixXd*)m_pMatrix;
+
+	// Index, not int: a large Kuf has more than 2^31 entries
+	const Eigen::Index r_old = m.rows();
+	const Eigen::Index c = m.cols();
+	const int n_groups = (int)n_old.size();
+
+	Eigen::Index sum_old = 0;
+	Eigen::Index r_new = r_old;
+	for (int g = 0; g < n_groups; g++) {
+		sum_old += n_old[ g ];
+		r_new += n_new[ g ];
+	}
+
+	if (((int)n_new.size() != n_groups) || (sum_old != r_old)) {
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::InsertRows(): Error: %d old rows in %d groups and %d groups of new rows, but the matrix has %ld rows. This signals a bug!\n\n",
+			(int)sum_old, n_groups, (int)n_new.size(), (long)r_old );
+		PKABORT;
+	}
+
+	if (r_new == r_old) {
+		PK_TIMER_STOP_4( LINALG_Mat_InsertRows );
+		return;
+	}
+
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, r_old * c * sizeof(double) );
+
+	// With one row, conservativeResize() keeps the data by a realloc, which grows a large block without copying it.
+	// resize() keeps the data, as the size does not change.
+	m.resize( 1, r_old * c );
+	m.conservativeResize( 1, r_new * c );
+
+	// Waves of columns from the end: in [a, b) with a * r_new >= b * r_old, every destination lies above
+	// every source but its own, and the columns below a have not moved yet, so a wave moves in parallel
+	double *p = m.data();
+PK_PRAGMA_OMP( "omp parallel" )
+	{
+		Eigen::Index b = c;
+		while (b > 0) {
+			Eigen::Index a = (b * r_old + r_new - 1) / r_new;
+			if (a > b - 1)
+				a = b - 1;
+PK_PRAGMA_OMP( "omp for schedule(static)" )
+			for (Eigen::Index j = a; j < b; j++) {
+				// Groups backwards, as each one moves to a higher address within its column
+				Eigen::Index src = (j + 1) * r_old;
+				Eigen::Index dst = (j + 1) * r_new;
+				for (int g = n_groups - 1; g >= 0; g--) {
+					dst -= n_old[ g ] + n_new[ g ];
+					src -= n_old[ g ];
+					memmove( p + dst, p + src, n_old[ g ] * sizeof(double) );
+				}
+			}
+			b = a;
+		}
+	}
+
+	m.resize( r_new, c );
+
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, r_new * c * sizeof(double) );
+
+	PK_TIMER_STOP_4( LINALG_Mat_InsertRows );
 }
 
 
@@ -1861,11 +1933,11 @@ int CPKLAMatrixC_Eigen::GetCols() const {
 
 
 CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixC_Eigen tmp( inst );
-	PK_TIMER_START_4B( inst, LINALG_Mat_Zero );
 	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd::Zero( r, c );
-	PK_TIMER_STOP_4B( inst, LINALG_Mat_Zero );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*2*sizeof(double) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
 }
 
@@ -1873,11 +1945,11 @@ CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c ) 
 
 
 CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Unset( CPKInstance & inst, int r, int c ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Unset );
 	CPKLAMatrixC_Eigen tmp( inst );
-	PK_TIMER_START_4B( inst, LINALG_Mat_Unset );
 	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd( r, c );
-	PK_TIMER_STOP_4B( inst, LINALG_Mat_Unset );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*2*sizeof(double) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Unset );
 	return tmp;
 }
 
@@ -1885,11 +1957,11 @@ CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Unset( CPKInstance & inst, int r, int c )
 
 
 CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixC_Eigen tmp( inst, id );
-	PK_TIMER_START_4B( inst, LINALG_Mat_Zero );
 	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd::Zero( r, c );
-	PK_TIMER_STOP_4B( inst, LINALG_Mat_Zero );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*2*sizeof(double) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
 }
 
@@ -2119,11 +2191,11 @@ int CPKLAMatrixCF_Eigen::GetCols() const {
 
 
 CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Zero( CPKInstance & inst, int r, int c ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixCF_Eigen tmp( inst );
-	PK_TIMER_START_4B( inst, LINALG_Mat_Zero );
 	*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf::Zero( r, c );
-	PK_TIMER_STOP_4B( inst, LINALG_Mat_Zero );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*2*sizeof(float) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
 }
 
@@ -2131,11 +2203,11 @@ CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Zero( CPKInstance & inst, int r, int c 
 
 
 CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Unset( CPKInstance & inst, int r, int c ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Unset );
 	CPKLAMatrixCF_Eigen tmp( inst );
-	PK_TIMER_START_4B( inst, LINALG_Mat_Unset );
 	*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf( r, c );
-	PK_TIMER_STOP_4B( inst, LINALG_Mat_Unset );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*2*sizeof(float) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Unset );
 	return tmp;
 }
 
@@ -2143,11 +2215,11 @@ CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Unset( CPKInstance & inst, int r, int c
 
 
 CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixCF_Eigen tmp( inst, id );
-	PK_TIMER_START_4B( inst, LINALG_Mat_Zero );
 	*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf::Zero( r, c );
-	PK_TIMER_STOP_4B( inst, LINALG_Mat_Zero );
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*2*sizeof(float) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
 }
 

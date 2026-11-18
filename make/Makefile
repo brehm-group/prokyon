@@ -27,7 +27,8 @@ CXXFLAGS_REL    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -st
 CFLAGS_CLANG      = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
 CXXFLAGS_CLANG    = -Wundef -Wall -Wextra -Wformat -Wformat-security -pedantic -std=c++11 -O3 -ffast-math -flto -fsigned-char -march=native -Wno-nan-infinity-disabled $(INCLUDE)
 
-LDFLAGS     =
+# -ldl: dladdr() before glibc 2.34
+LDFLAGS     = -ldl
 
 SRCX  = $(wildcard src/core/*.cpp)
 SRCX += $(wildcard src/interface/*.cpp)

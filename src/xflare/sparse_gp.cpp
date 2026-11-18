@@ -1254,6 +1254,91 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 
 	PK_TIMER_START_2( XFLARE_update_Kuf );
 
+	// Compute kernels between new sparse environments and training structures
+	for (int i = 0; i < m_n_kernels; i++) {
+
+		const int n_envs  = cluster_descriptors[ i ].m_n_clusters;
+		const int n_types = cluster_descriptors[ i ].m_n_types;
+
+		// No new environments for this kernel: its Kuf stays as it is
+		if (n_envs == 0)
+			continue;
+
+		// Per type, the old rows first, then the new ones
+		std::vector<int> n_old( n_types ), n_new( n_types ), inds( n_types + 1, 0 );
+
+		for (int k = 0; k < n_types; k++) {
+			n_old[ k ] = m_sparse_descriptors[ i ].m_n_clusters_by_type[ k ];
+			n_new[ k ] =  cluster_descriptors[ i ].m_n_clusters_by_type[ k ];
+			inds[ k + 1 ] = inds[ k ] + n_old[ k ] + n_new[ k ];
+		}
+
+		// Keeps the old entries in place; the new rows are unset and filled below
+		m_Kuf_kernels[ i ].InsertRows( n_old, n_new );
+
+		// Fill the new rows in the label columns of every training frame
+		for (int j = 0; j < m_n_strucs; j++) {
+
+			const int n_atoms = m_training_structures[ j ]->m_noa;
+			// New environments x frame j: columns E, F of every atom, S, even if the frame lacks some of these labels
+			const CPKLAMatrixD envs_struc_kernels = m_kernels[ i ]->envs_struc( cluster_descriptors[ i ],
+				m_training_structures[ j ]->m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters );
+
+			// All atoms in their order: the force columns are one block
+			const std::vector<int> & atom_indices = m_training_atom_indices[ j ];
+			bool all_atoms = ((int)atom_indices.size() == n_atoms);
+			for (int a = 0; all_atoms && (a < (int)atom_indices.size()); a++)
+				if (atom_indices[ a ] != a)
+					all_atoms = false;
+
+			int n2 = 0; // Cluster descriptor count
+
+			// Copy the new environments type by type, as envs_struc groups them by type as well
+			for (int k = 0; k < n_types; k++) {
+
+				// First row of the new environments of type k, first label column of frame j
+				const int dst_r = inds[ k ] + n_old[ k ];
+				const int n4 = n_new[ k ];
+				int col = m_label_count[ j ];
+
+				// Energy: column 0 of envs_struc
+				if (m_training_structures[ j ]->m_energy.GetDim() != 0) {
+					m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n4, 1, n2, 0, dst_r, col );
+					col++;
+				}
+
+				// Forces: 3 columns per training atom, from column 1 + 3 * atom of envs_struc
+				if (m_training_structures[ j ]->m_forces.GetDim() != 0) {
+					if (all_atoms) {
+						m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n4, 3 * n_atoms, n2, 1, dst_r, col );
+						col += 3 * n_atoms;
+					} else {
+						for (int a = 0; a < (int)atom_indices.size(); a++) {  // Allow adding a subset of force labels
+							m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n4, 3, n2, atom_indices[ a ] * 3 + 1, dst_r, col );
+							col += 3;
+						}
+					}
+				}
+
+				// Stress: the 6 columns after the forces of all atoms
+				if (m_training_structures[ j ]->m_stresses.GetDim() != 0) {
+					m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n4, 6, n2, n_atoms * 3 + 1, dst_r, col );
+					col += 6;
+				}
+
+				// The new rows are not zeroed, so every label column of the frame must be written
+				if (col != m_label_count[ j + 1 ]) {
+					m_IN.pkiprintf_err( "\nCXF_SparseGP::update_Kuf(): Error: Wrote label columns %d to %d of frame %d, but the frame has columns %d to %d. This signals a bug!\n\n",
+						m_label_count[ j ], col - 1, j, m_label_count[ j ], m_label_count[ j + 1 ] - 1 );
+					PKABORT;
+				}
+
+				n2 += n4;
+			}
+		}
+	}
+
+/*
 	// Compute kernels between new sparse environments and training structures.
 	//m_IN.pkiprintf( "update_Kuf n_kernels  %d \n", n_kernels );
 	for (int i = 0; i < m_n_kernels; i++) {
@@ -1274,8 +1359,8 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 			inds[ j + 1 ] = counter;
 		}
 
-		// MB: Unclear if we really need zero initialization, or if we overwrite every entry below...
-		CPKLAMatrixD kern_mat = CPKLAMatrixD::Zero( m_IN, n_sparse + n_envs, m_n_labels );
+		// OS: Unset suffices: the types cover all rows, and the E, F, S blocks of each frame cover all its label columns
+		CPKLAMatrixD kern_mat = CPKLAMatrixD::Unset( m_IN, n_sparse + n_envs, m_n_labels );
 
 //PK_PRAGMA_OMP( "omp parallel for" )
 		//m_IN.pkiprintf( "update_Kuf n_strucs  %d\n", n_strucs );
@@ -1324,6 +1409,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 
 		m_Kuf_kernels[ i ] = kern_mat;
 	}
+*/
 
 	KnK_insert_envs( cluster_descriptors );
 
@@ -1348,11 +1434,32 @@ void CXF_SparseGP::add_training_structure(
 	const int n_energy = structure.m_energy.GetDim();
 	int n_force = 0;
 	std::vector<int> atoms;
+	// {-1} stands for all atoms, so an empty list is no valid input
+	if (atom_indices.empty()) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::add_training_structure(): Error: The list of atoms is empty (use {-1} for all atoms).\n\n" );
+		PKABORT;
+	}
 	if (atom_indices[ 0 ] == -1) { // add all atoms
 		n_force = structure.m_forces.GetDim();
-		for (int i = 0; i < n_atoms; i++)
-			atoms.push_back( i );
+		// Without forces no atom carries force labels, so n_force == 3 * atoms.size() holds for every frame
+		if (n_force != 0)
+			for (int i = 0; i < n_atoms; i++)
+				atoms.push_back( i );
 	} else {
+		// Each listed atom adds 3 force labels, so the structure needs forces
+		if (structure.m_forces.GetDim() == 0) {
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::add_training_structure(): Error: Force labels of %d listed atoms requested, but the structure has no forces.\n\n",
+				(int)atom_indices.size() );
+			PKABORT;
+		}
+		// The forces and the kernel columns of an atom are read without bounds checks
+		for (int a = 0; a < (int)atom_indices.size(); a++) {
+			if ((atom_indices[ a ] < 0) || (atom_indices[ a ] >= n_atoms)) {
+				m_IN.pkiprintf_err( "\nCXF_SparseGP::add_training_structure(): Error: Listed atom %d is out of range (the structure has %d atoms).\n\n",
+					atom_indices[ a ], n_atoms );
+				PKABORT;
+			}
+		}
 		atoms = atom_indices;
 		n_force = (int)atoms.size() * 3;
 	}
