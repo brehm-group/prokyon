@@ -450,24 +450,23 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								double b = 0;
 								const int ind = force_start + n * 3 + comp;
 
-								for (int m = 0; m < (2 * l + 1); m++) {
-									b +=
-										sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-										sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
-									} // m
+								for (int m = 0; m < (2 * l + 1); m++)
+									b += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+									     sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
 
-									#ifdef PK_XFLARE_LOWMEM
-										// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
-										//force_dervs_block( n * 3 + comp, counter ) +=
-										//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
-										//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
-										force_dervs_block( n * 3 + comp, counter ) = b;
-									#else
-										//B2_force_dervs( ind, counter ) +=
-										//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
-										//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
-										B2_force_dervs( ind, counter ) = b;
-									#endif
+								#ifdef PK_XFLARE_LOWMEM
+									// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
+									//force_dervs_block( n * 3 + comp, counter ) +=
+									//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
+									//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
+									force_dervs_block( n * 3 + comp, counter ) = b;
+								#else
+									//B2_force_dervs( ind, counter ) +=
+									//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
+									//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
+									B2_force_dervs( ind, counter ) = b;
+								#endif
+
 							} // comp
 						} // n
 
@@ -508,7 +507,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		} // n1
 
 		// Compute descriptor norm and force dot products.
-		B2_norms( atom ) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
+		//B2_norms( atom ) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
+		// MB 18.11.2026: Maybe slightly more efficient
+		B2_norms( atom ) = B2_vals.GetRowNorm( atom );
 
 		if (with_force_dervs && (n_atom_neighbors > 0)) {
 

@@ -835,6 +835,14 @@ CPKLAVectorD_Eigen CPKLAMatrixD_Eigen::GetRowVector( int i ) const {
 
 
 
+double CPKLAMatrixD_Eigen::GetRowNorm( int i ) const {
+	const double norm = ((Eigen::MatrixXd*)m_pMatrix)->row( i ).norm();
+	return norm;
+}
+
+
+
+
 CPKLAVectorD_Eigen CPKLAMatrixD_Eigen::GetDiagonalVector() const {
 	CPKLAVectorD_Eigen tmp( m_IN );
 	*(Eigen::VectorXd*)tmp.m_pVector = ((Eigen::MatrixXd*)m_pMatrix)->diagonal();

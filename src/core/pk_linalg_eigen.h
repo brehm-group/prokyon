@@ -222,6 +222,8 @@ public:
 
 	CPKLAVectorD_Eigen GetRowVector( int i ) const;
 
+	double GetRowNorm( int i ) const;
+
 	CPKLAVectorD_Eigen GetDiagonalVector() const;
 
 	CPKLAMatrixD_Eigen Transpose() const;
