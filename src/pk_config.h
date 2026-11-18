@@ -74,7 +74,7 @@
 //#define PK_STORE_CLUSTERS
 
 // Store structure archive
-//#define PK_STORE_ARCHIVE
+#define PK_STORE_ARCHIVE
 
 // Use OpenMP parallelization?
 #define PK_USE_OMP
@@ -107,14 +107,14 @@
 
 // Timing related
 
-#define PK_TIMING_LEVEL 3   // 3 should be the default value for release
-
 // Define timer level. Explanation:
 // undefined - don't measure timing
 // 1 - only measure high-level calls in Prokyon core, not in xFlare
 // 2 - measure also calls inside xFlare, but not the basic math operations
 // 3 - measure also basic math operations (matrix multiplication, etc.), but no block shuffling
 // 4 - measure everything (performace hit expected)
+// Level 3 should be the default value for release
+#define PK_TIMING_LEVEL 3
 
 // Measure also the self time (i.e. time in a function not spent in subroutines)?
 #define PK_TIMING_SELF_TIME

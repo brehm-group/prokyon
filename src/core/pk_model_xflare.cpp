@@ -3126,6 +3126,7 @@ CPKDatabaseSection* CPKModel_XFlare::ReadStateFile( CPKDatabase *& pdb, const st
 			m_sStateFileName.c_str(), reason );
 		delete pdb;
 		pdb = NULL;
+		PK_TIMER_STOP_1( XFLARE_ML_ReadStateFile );
 		return NULL;
 	}
 

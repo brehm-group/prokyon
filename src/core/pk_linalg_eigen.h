@@ -236,6 +236,9 @@ public:
 
 	void ConservativeResize( int r, int c );
 
+	// Inserts n_new[ g ] rows after the n_old[ g ] rows of each row group g, in place; the new rows are left unset
+	void InsertRows( const std::vector<int> & n_old, const std::vector<int> & n_new );
+
 	void ScaleRow( int i, double f );
 
 	void Scale( double f );

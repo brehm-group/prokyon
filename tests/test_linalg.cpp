@@ -351,3 +351,85 @@ TEST(LinalgMatDiagMatMulSym, NoColumns) {
 			amax = std::max(amax, std::abs(sym(i, j)));
 	EXPECT_EQ(amax, 0.0);
 }
+
+
+
+// ------------------------------------------------------------
+// InsertRows (In-Place Row Insert)
+// ------------------------------------------------------------
+// update_Kuf() inserts the rows of new sparse environments after the old rows of each type.
+// The old entries must land bit for bit at their new rows, in every column.
+
+namespace {
+
+void check_insert_rows(const std::vector<int>& n_old, const std::vector<int>& n_new, int cols, unsigned seed) {
+	int r_old = 0, r_new = 0;
+	for (size_t g = 0; g < n_old.size(); g++) {
+		r_old += n_old[g];
+		r_new += n_old[g] + n_new[g];
+	}
+
+	const CPKLAMatrixD a = random_matrix(r_old, cols, seed);
+	CPKLAMatrixD b = a;
+	b.InsertRows(n_old, n_new);
+
+	ASSERT_EQ(b.GetRows(), r_new);
+	ASSERT_EQ(b.GetCols(), cols);
+
+	int src = 0, dst = 0;
+	for (size_t g = 0; g < n_old.size(); g++) {
+		for (int r = 0; r < n_old[g]; r++)
+			for (int c = 0; c < cols; c++)
+				EXPECT_EQ(b(dst + r, c), a(src + r, c)) << "group " << g << ", old row " << r << ", column " << c;
+		src += n_old[g];
+		dst += n_old[g] + n_new[g];
+	}
+}
+
+} // namespace
+
+
+TEST(LinalgInsertRows, KeepsOldEntries) {
+	check_insert_rows({5, 3, 7}, {2, 4, 1}, 11, 23);
+}
+
+
+TEST(LinalgInsertRows, EmptyGroups) {
+	// A type without old envs, and types without new envs
+	check_insert_rows({0, 6, 4, 0}, {3, 0, 2, 5}, 9, 29);
+}
+
+
+TEST(LinalgInsertRows, NoOldRows) {
+	// The first environments of a kernel
+	check_insert_rows({0, 0}, {4, 3}, 6, 31);
+}
+
+
+TEST(LinalgInsertRows, NoColumns) {
+	// Environments added before any training frame
+	check_insert_rows({3, 2}, {1, 4}, 0, 37);
+}
+
+
+TEST(LinalgInsertRows, NothingNew) {
+	check_insert_rows({4, 5}, {0, 0}, 7, 41);
+}
+
+
+TEST(LinalgInsertRows, LargeMatrix) {
+	// Above glibc's mmap threshold, where realloc grows the block by mremap
+	check_insert_rows({120, 180}, {7, 13}, 2000, 43);
+}
+
+
+TEST(LinalgInsertRows, ManyWaves) {
+	// Few new rows: about 100 one-column waves at the bottom, several hundred wide ones above
+	check_insert_rows({100, 150, 50}, {1, 2, 0}, 4000, 47);
+}
+
+
+TEST(LinalgInsertRows, LargeShift) {
+	// More new rows than old: every wave is wide from the first column on
+	check_insert_rows({2, 3}, {10, 7}, 500, 53);
+}

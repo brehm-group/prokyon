@@ -132,8 +132,8 @@ void CPKMemLogEngine::Report() {
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n\n>>>>>>>>>>>> Memory Report >>>>>>>>>>>>\n\n" );
 
-	m_IN.pkiprintf( "  Name                                     |   Count |    Cumul |      Curr. Size         |       Max. Size\n" );
-	m_IN.pkiprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
+	m_IN.pkiprintf( "  Name                                     |      Count |        Cumul |            Current Size |       Max. Size\n" );
+	m_IN.pkiprintf( " ------------------------------------------|------------|--------------|-------------------------|-----------------\n" );
 
 	for (z=0;z<(int)m_oaMemLogSlots.size();z++) {
 
@@ -146,7 +146,7 @@ void CPKMemLogEngine::Report() {
 			continue;
 
 		if (nl) {
-			m_IN.pkiprintf( "  %-40s | %7s | %8s | %11s             | %11s    \n", "", "", "", "", "" );
+			m_IN.pkiprintf( "  %-40s | %10s | %12s | %11s             | %11s    \n", "", "", "", "", "" );
 			nl = false;
 		}
 
@@ -162,9 +162,9 @@ void CPKMemLogEngine::Report() {
 
 		m_IN.pkiprintf( col, "  %-40s", m_oaMemLogSlots[ z ]->m_sName.c_str() );
 		m_IN.pkiprintf( " | " );
-		m_IN.pkiprintf( col, "%7d", m_oaMemLogSlots[ z ]->m_iCounter );
+		m_IN.pkiprintf( col, "%10d", m_oaMemLogSlots[ z ]->m_iCounter );
 		m_IN.pkiprintf( " | " );
-		m_IN.pkiprintf( col, "%8d", m_oaMemLogSlots[ z ]->m_iCumulativeCounter );
+		m_IN.pkiprintf( col, "%12d", m_oaMemLogSlots[ z ]->m_iCumulativeCounter );
 		m_IN.pkiprintf( " | " );
 		m_IN.pkiprintf( col, "%11.3f MiB =%5.1f%%",
 			(double)m_oaMemLogSlots[ z ]->m_iCurrentSize/1024.0/1024.0,
@@ -175,8 +175,8 @@ void CPKMemLogEngine::Report() {
 		m_IN.pkiprintf( "\n" );
 	}
 
-	m_IN.pkiprintf( " ------------------------------------------|---------|----------|-------------------------|-----------------\n" );
-	m_IN.pkiprintf( "  Name                                     |   Count |    Cumul |      Curr. Size         |       Max. Size\n" );
+	m_IN.pkiprintf( " ------------------------------------------|------------|--------------|-------------------------|-----------------\n" );
+	m_IN.pkiprintf( "  Name                                     |      Count |        Cumul |            Current Size |       Max. Size\n" );
 
 	m_IN.pkiprintf( "\n\n" );
 	m_IN.pkiprintf( "  Current total allocation: %11s\n", FormatBytes( (double)m_iMemlogTotal ).c_str() );

@@ -169,6 +169,92 @@ TEST_F(SparseGPTest, AddSpecificEnvs) {
 
 
 // ------------------------------------------------------------
+// update_Kuf() Against a Fresh Build
+// ------------------------------------------------------------
+// update_Kuf() inserts the rows of new environments into the existing Kuf of each kernel.
+// Built that way, Kuf must equal the one built by add_training_structure() alone, with all
+// environments added first. Covers old rows over two frames, a force-label subset, and a
+// kernel without new environments.
+TEST_F(SparseGPTest, UpdateKufMatchesFreshBuild) {
+
+	const std::vector<int> subset = {0, 3, 4};
+	const std::vector<std::vector<int>> atoms_2 = {{0, 2, 4}, {}}; // kernel 2 gets no new envs
+
+	// GP A: frames first, so the envs go through update_Kuf()
+	sparse_gp->add_training_structure(*struc_1);
+	sparse_gp->add_training_structure(*struc_2, subset);
+	sparse_gp->add_all_environments(*struc_1, false); // No CUR
+	sparse_gp->add_specific_environments(*struc_2, atoms_2, false);
+
+	// GP B: envs first, so Kuf is only built by add_training_structure()
+	CXF_SparseGP sparse_gp_2(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+	sparse_gp_2.add_all_environments(*struc_1, false);
+	sparse_gp_2.add_specific_environments(*struc_2, atoms_2, false);
+	sparse_gp_2.add_training_structure(*struc_1);
+	sparse_gp_2.add_training_structure(*struc_2, subset);
+
+	ASSERT_EQ(sparse_gp->m_sparse_descriptors[1].m_n_clusters, struc_1->m_noa);
+
+	// GP A computes the kernels of the new envs in a smaller batch, which rounds differently.
+	// A misplaced block differs by the size of the entries.
+	for (size_t k = 0; k < kernels.size(); k++) {
+		const CPKLAMatrixD& K_1 = sparse_gp->m_Kuf_kernels[k];
+		const CPKLAMatrixD& K_2 = sparse_gp_2.m_Kuf_kernels[k];
+		ASSERT_EQ(K_1.GetRows(), K_2.GetRows()) << "kernel " << k;
+		ASSERT_EQ(K_1.GetCols(), K_2.GetCols()) << "kernel " << k;
+		double scale = 0.0;
+		for (int i = 0; i < K_2.GetRows(); i++)
+			for (int j = 0; j < K_2.GetCols(); j++)
+				scale = std::max(scale, std::abs(K_2(i, j)));
+		for (int i = 0; i < K_1.GetRows(); i++)
+			for (int j = 0; j < K_1.GetCols(); j++)
+				EXPECT_NEAR(K_1(i, j), K_2(i, j), 1.0e-12 * scale) << "Kuf of kernel " << k << " differs at (" << i << "," << j << ")";
+	}
+
+	ASSERT_EQ(sparse_gp->m_Kuu.GetRows(), sparse_gp_2.m_Kuu.GetRows());
+	for (int i = 0; i < sparse_gp->m_Kuu.GetRows(); i++)
+		for (int j = 0; j < sparse_gp->m_Kuu.GetCols(); j++)
+			EXPECT_DOUBLE_EQ(sparse_gp->m_Kuu(i, j), sparse_gp_2.m_Kuu(i, j)) << "Kuu differs at (" << i << "," << j << ")";
+}
+
+
+// A frame without forces has no force labels, so a list of atoms for force labels is refused
+TEST_F(SparseGPTest, AtomSubsetNeedsForces) {
+
+	struc_1->m_forces = CPKLAVectorD::Zero(m_IN, 0);
+
+	EXPECT_DEATH(sparse_gp->add_training_structure(*struc_1, {0, 3, 4}), "has no forces");
+}
+
+
+// A frame without forces gets only its energy and stress columns, also when update_Kuf() adds envs later
+TEST_F(SparseGPTest, FrameWithoutForces) {
+
+	struc_1->m_forces = CPKLAVectorD::Zero(m_IN, 0);
+
+	sparse_gp->add_training_structure(*struc_1);
+	EXPECT_EQ(sparse_gp->m_n_labels, 1 + 6);
+
+	sparse_gp->add_all_environments(*struc_1, false); // No CUR; aborts if a label column stays unwritten
+
+	CXF_SparseGP sparse_gp_2(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+	sparse_gp_2.add_all_environments(*struc_1, false);
+	sparse_gp_2.add_training_structure(*struc_1);
+
+	for (size_t k = 0; k < kernels.size(); k++) {
+		const CPKLAMatrixD& K_1 = sparse_gp->m_Kuf_kernels[k];
+		const CPKLAMatrixD& K_2 = sparse_gp_2.m_Kuf_kernels[k];
+		ASSERT_EQ(K_1.GetRows(), K_2.GetRows()) << "kernel " << k;
+		ASSERT_EQ(K_1.GetCols(), 1 + 6) << "kernel " << k;
+		ASSERT_EQ(K_2.GetCols(), 1 + 6) << "kernel " << k;
+		for (int i = 0; i < K_1.GetRows(); i++)
+			for (int j = 0; j < K_1.GetCols(); j++)
+				EXPECT_DOUBLE_EQ(K_1(i, j), K_2(i, j)) << "Kuf of kernel " << k << " differs at (" << i << "," << j << ")";
+	}
+}
+
+
+// ------------------------------------------------------------
 // Add Uncertain Environments
 // ------------------------------------------------------------
 // Verifies that if the threshold is 0.0, the function successfully extracts

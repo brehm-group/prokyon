@@ -1075,8 +1075,12 @@ _nopredict:
 			total_load_time / n_proc_frames );
 		m_IN.pkiprintf( "Average prediction time:          %10.6f seconds\n",
 			total_pred_time / n_proc_frames );
-		m_IN.pkiprintf( "Average training time:            %10.6f seconds\n\n",
-			total_train_time / (n_proc_frames - n_ml) );
+		// A run can predict every frame
+		if (n_proc_frames > n_ml)
+			m_IN.pkiprintf( "Average training time:            %10.6f seconds\n\n",
+				total_train_time / (n_proc_frames - n_ml) );
+		else
+			m_IN.pkiprintf( "Average training time:            (no frame trained)\n\n" );
 
 		m_IN.pkiprintf( "%d out of %d frames were predicted via ML (%.3f%%).\n\n",
 			n_ml, n_proc_frames, (double)n_ml / n_proc_frames * 100.0 );

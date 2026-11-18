@@ -207,6 +207,7 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( LINALG_Mat_ConsResize               );
 	ADD_TIMER( LINALG_Mat_Transpose                );
 	ADD_TIMER( LINALG_Mat_Inverse                  );
+	ADD_TIMER( LINALG_Mat_InsertRows               );
 }
 
 
@@ -234,13 +235,13 @@ void CPKTimerEngine::Report() {
 	#endif
 
 	#ifdef PK_TIMING_SELF_TIME
-		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
-		m_IN.pkiprintf( "  Name                               |     Count |     Total Time         | CPU Use |      Self Time         | CPU Use |     Self Min |     Self Max\n" );
-		m_IN.pkiprintf( " ------------------------------------|-----------|------------------------|---------|------------------------|---------|--------------|--------------\n" );
+		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
+		m_IN.pkiprintf( "  Name                               |        Count |             Total Time | CPU Use |              Self Time | CPU Use |     Self Min |     Self Max\n" );
+		m_IN.pkiprintf( " ------------------------------------|--------------|------------------------|---------|------------------------|---------|--------------|--------------\n" );
 	#else
-		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX
-		m_IN.pkiprintf( "  Name                               |     Count |     Total Time         | CPU Use\n" );
-		m_IN.pkiprintf( " ------------------------------------|-----------|------------------------|---------\n" );
+		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX
+		m_IN.pkiprintf( "  Name                               |        Count |             Total Time | CPU Use\n" );
+		m_IN.pkiprintf( " ------------------------------------|--------------|------------------------|---------\n" );
 	#endif
 
 	nl = false;
@@ -258,7 +259,7 @@ void CPKTimerEngine::Report() {
 		// For readability: empty line after each new timer category
 		if (nl) {
 			nl = false;
-			m_IN.pkiprintf( "  %-35s|%10s |%15s  %5s  | %7s", "", "", "", "", "" );
+			m_IN.pkiprintf( "  %-35s|%13s |%15s  %5s  | %7s", "", "", "", "", "" );
 			#ifdef PK_TIMING_SELF_TIME
 				m_IN.pkiprintf( " |%15s  %5s  | %7s |%13s |%13s", "", "", "", "", "" );
 			#endif
@@ -281,7 +282,7 @@ void CPKTimerEngine::Report() {
 
 		m_IN.pkiprintf( col, "  %-35s", m_oaTimerSlots[ z ]->m_sName.c_str() );
 		m_IN.pkiprintf( "|" );
-		m_IN.pkiprintf( col, PK_PFN_UI(10), m_oaTimerSlots[ z ]->m_iCounter );
+		m_IN.pkiprintf( col, PK_PFN_UI(13), m_oaTimerSlots[ z ]->m_iCounter );
 		m_IN.pkiprintf( " |" );
 		m_IN.pkiprintf( "%15.7f =%5.1f%%", m_oaTimerSlots[ z ]->m_fTime, m_oaTimerSlots[ z ]->m_fTime/ttot*100.0 );
 		m_IN.pkiprintf( " |" );
@@ -332,13 +333,13 @@ void CPKTimerEngine::Report() {
 	}
 
 	#ifdef PK_TIMING_SELF_TIME
-		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
-		m_IN.pkiprintf( " ------------------------------------|-----------|------------------------|---------|------------------------|---------|--------------|--------------\n" );
-		m_IN.pkiprintf( "  Name                               |     Count |     Total Time         | CPU Use |      Self Time         | CPU Use |     Self Min |     Self Max\n" );
+		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX  XXXXXXXXXXXXX  XXXXXXXXXXXXX
+		m_IN.pkiprintf( " ------------------------------------|--------------|------------------------|---------|------------------------|---------|--------------|--------------\n" );
+		m_IN.pkiprintf( "  Name                               |        Count |             Total Time | CPU Use |              Self Time | CPU Use |     Self Min |     Self Max\n" );
 	#else
-		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX
-		m_IN.pkiprintf( " ------------------------------------|-----------|------------------------|----------\n" );
-		m_IN.pkiprintf( "  Name                               |     Count |     Total Time         | CPU Use\n" );
+		//                 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXX  XXXXXXXXXXXXXXX =XXXXXX   XXXXXXX
+		m_IN.pkiprintf( " ------------------------------------|--------------|------------------------|---------\n" );
+		m_IN.pkiprintf( "  Name                               |        Count |             Total Time | CPU Use\n" );
 	#endif
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<<<<<<<< Timing Report <<<<<<<<<<<<\n\n" );

@@ -87,6 +87,9 @@ target_compile_options(prokyon_common INTERFACE
 	# "DEBUG" mode with -O3. Debug keeps -g and the live asserts, but stays optimised.
 	$<$<CONFIG:Debug>:-O3>)
 
+# dladdr() in PrintOwnModule(): glibc before 2.34 has it in libdl
+target_link_libraries(prokyon_common INTERFACE ${CMAKE_DL_LIBS})
+
 # Probed once here so tests/CMakeLists.txt can reuse the result.
 include(CheckCXXCompilerFlag)
 check_cxx_compiler_flag(-march=native PROKYON_HAS_MARCH_NATIVE)

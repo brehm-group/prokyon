@@ -176,6 +176,7 @@ class CPKInstance;
 #define PK_TIMER_LINALG_Mat_ConsResize              124
 #define PK_TIMER_LINALG_Mat_Transpose               125
 #define PK_TIMER_LINALG_Mat_Inverse                 126
+#define PK_TIMER_LINALG_Mat_InsertRows              127
 
 // End for the individual timers
 
