@@ -236,6 +236,7 @@ int CPKModel_XFlare::InitializeModel() {
 	m_bStateStarted = false;   // prokyon.state is started on the first write
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
 	m_bClustersStarted = false; // clusters.xyz is started on the first write
+	m_sArchiveUnitLast.clear(); // Set from the state file on a restart
 
 	m_sRestartFileName = m_IN.GetRestartFileName();
 	m_sStateFileName = m_IN.GetOutputFileName( "prokyon.state" );
@@ -629,7 +630,8 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 			GetSystem()->m_iaType,
 			pfs->m_vaPositions,
 			m_fMaxCutoff,
-			m_pImpl->m_oaDescriptors
+			m_pImpl->m_oaDescriptors,
+			m_bWriteClusters
 		);
 	else
 		str = new CXF_Structure(
@@ -637,7 +639,8 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 			GetSystem()->m_iaType,
 			pfs->m_vaPositions,
 			m_fMaxCutoff,
-			m_pImpl->m_oaDescriptors
+			m_pImpl->m_oaDescriptors,
+			m_bWriteClusters
 		);
 
 	pfs->m_pStructure = (void*)str;
@@ -905,7 +908,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 	if (m_oaTrainingStructures.size() == 0) {
 
 		// In the first frame, there is no prediction yet, and therefore also no real force error...
-		// The first structure contributes all its environments
+		// The first structure contributes all its atom environments
 
 		m_fLast_err_mae  = -1.0;
 		m_fLast_err_rmse = -1.0;
@@ -951,7 +954,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		m_oaHistoryFrames.Push( CPKXFlareHistoryFrame( pfs->m_faaLoc, pfs->m_faRealForceError ) );
 
 
-		// Pick environments based on the Selector classes; they know all reference frames (including the current one) here,
+		// Pick atom environments based on the Selector classes; they know all reference frames (including the current one) here,
 		// but scaled_local fits c_a on the past ones only
 		std::vector<std::vector<int> > iaa_env_ids( KernelCount() );
 
@@ -1063,7 +1066,7 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 	ret = AddEnvironments( str, env_ids );
 
 	if (ret != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not add environments (%s).\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddTrainingStructure(): Error: Could not add atom environments (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
 		PK_TIMER_STOP_1( XFLARE_ML_AddTrainingStructure );
 		return ret;
@@ -1410,6 +1413,9 @@ int CPKModel_XFlare::StartRestart() {
 
 int CPKModel_XFlare::StartClustersFile() {
 
+	if (!m_bWriteClusters)
+		return PK_SUCCESS;
+
 	FILE *a;
 
 	if (!m_bClustersStarted) {
@@ -1453,9 +1459,6 @@ int CPKModel_XFlare::StartArchive() {
  * Called at add-time, before any later pruning can drop the frame.
  */
 int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
-
-	if (!m_bWriteArchive)
-		return PK_SUCCESS;
 
 	PK_TIMER_START_1( XFLARE_ML_WriteRestartData );
 
@@ -2196,7 +2199,7 @@ void CPKModel_XFlare::PrintCURTypeCaps() const {
 	for (z=0;z<(int)caps.size();z++)
 		cap_total += caps[ z ];
 
-	m_IN.pkiprintf( "\nMaximum number of retained sparse environments per type%s:\n\n",
+	m_IN.pkiprintf( "\nMaximum number of retained sparse atom environments per type%s:\n\n",
 		(KernelCount() > 1) ? " for each kernel" : "" );
 	for (z=0;z<(int)caps.size();z++)
 		m_IN.pkiprintf( "    Type %2d:  %-8s  (%6d envs)\n", z+1, GetSystem()->m_saTypes[ z ].c_str(), caps[ z ] );
@@ -2528,9 +2531,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 	}
 
 	// The unit of the earlier structures.xyz, empty if unknown
-	std::string archive_unit_last;
 	if (ps != NULL)
-		ps->GetFlag_Silent( archive_unit_last, "archive_unit" );
+		ps->GetFlag_Silent( m_sArchiveUnitLast, "archive_unit" );
 
 	/*************************************************************************/
 
@@ -2567,7 +2569,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 				GetSystem()->m_iaType,
 				snap->m_vaPositions,
 				m_fMaxCutoff,
-				m_pImpl->m_oaDescriptors
+				m_pImpl->m_oaDescriptors,
+				m_bWriteClusters
 			);
 		else
 			str = new CXF_Structure(
@@ -2575,7 +2578,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 				GetSystem()->m_iaType,
 				snap->m_vaPositions,
 				m_fMaxCutoff,
-				m_pImpl->m_oaDescriptors
+				m_pImpl->m_oaDescriptors,
+				m_bWriteClusters
 			);
 
 		m_IN.pkiprintf( "      %7.3f", PKGetTime()-t2 ); // comp_desc: stop
@@ -2688,7 +2692,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_IN.pkiprintf( ") / %4d\n", GetSystem()->GetAtomCount() );
 	}
 
-	m_IN.pkiprintf( "\n    Added all environments in %.3f seconds.\n\n", PKGetTime()-t1 );
+	m_IN.pkiprintf( "\n    Added all atom environments in %.3f seconds.\n\n", PKGetTime()-t1 );
 
 	// Restore m_iaEnvsAdded from the last frame
 	m_pImpl->m_pSGPModel->m_iaEnvsAdded.assign( snaparr.back()->m_iaEnvsAdded.begin(), snaparr.back()->m_iaEnvsAdded.end() );
@@ -2821,7 +2825,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 		m_IN.SetSnapshotCounter( snaparr.back()->m_iID + 1 );
 
 
-	m_IN.pkiprintf( "    Total number of restored environments per type:\n" );
+	m_IN.pkiprintf( "    Total number of restored atom environments per type:\n" );
 
 	for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++) {
 		std::vector<int> iaenvs_kernel;// = iaenvs[ ikernel ];
@@ -2870,12 +2874,12 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 		// Units are never mixed in one archive: with another unit, it is backed up and restarted below
 		if (FileExists( m_sArchiveFileName.c_str() )) {
-			if (archive_unit_last.empty())
+			if (m_sArchiveUnitLast.empty())
 				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: The unit of \"%s\" from the earlier run is unknown, appending in %s.\n\n",
 					m_sArchiveFileName.c_str(), m_sArchiveUnit.c_str() );
-			else if (!Match( archive_unit_last, m_sArchiveUnit )) {
+			else if (!Match( m_sArchiveUnitLast, m_sArchiveUnit )) {
 				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: \"%s\" from the earlier run is in %s, but archive_unit is %s. Backing it up and starting a new archive using only the frames in the restart file.\n\n",
-					m_sArchiveFileName.c_str(), archive_unit_last.c_str(), m_sArchiveUnit.c_str() );
+					m_sArchiveFileName.c_str(), m_sArchiveUnitLast.c_str(), m_sArchiveUnit.c_str() );
 				FreeFileName( m_sArchiveFileName.c_str() );
 			}
 		}
@@ -2971,8 +2975,12 @@ int CPKModel_XFlare::WriteStateFile() {
 	if (m_bReferenceEnergyOffsetSet)
 		fprintf( a, "energy_offset = %.16e\n", m_fReferenceEnergyOffset );
 
-	// A restart with another unit starts a new structures.xyz
-	fprintf( a, "archive_unit = %s\n", m_sArchiveUnit.c_str() );
+	// A restart with another unit starts a new structures.xyz.
+	// Without the archive, the unit of the earlier one is kept
+	if (m_bWriteArchive)
+		fprintf( a, "archive_unit = %s\n", m_sArchiveUnit.c_str() );
+	else if (!m_sArchiveUnitLast.empty())
+		fprintf( a, "archive_unit = %s\n", m_sArchiveUnitLast.c_str() );
 
 	// Kernel hyperparameters, then the noises E, F, S
 	CPKDatabase::WriteRealList( a, "hyps", m_pImpl->m_pSGPModel->m_hyperparameters );

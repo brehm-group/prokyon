@@ -702,7 +702,7 @@ protected:
 		// Frame 2: labels only, so that frames 0 and 2 can be dropped together at the end
 		sparse_gp->add_training_structure(*struc_2);
 		sparse_gp->add_specific_environments(*struc_2, per_kernel(no_atoms), false); // No CUR
-		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after add_training_structure() of a frame without environments";
+		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after add_training_structure() of a frame without atom environments";
 
 		// Frame 3: the labels first, then environments of several types, inserted between the old ones
 		sparse_gp->add_training_structure(*struc_1);
@@ -848,7 +848,7 @@ protected:
 					for (int i = 0; i < Kuu_cache[0][k].GetRows(); i++)
 						for (int j = 0; j < Kuu_cache[0][k].GetCols(); j++)
 							EXPECT_DOUBLE_EQ(Kuu_cache[0][k](i, j), Kuu_cache[1][k](i, j))
-								<< "CUR method " << cur_method << " (seq " << seq << "), kernel " << k << ": different environments kept with the KnK cache";
+								<< "CUR method " << cur_method << " (seq " << seq << "), kernel " << k << ": different atom environments kept with the KnK cache";
 				}
 			}
 		}

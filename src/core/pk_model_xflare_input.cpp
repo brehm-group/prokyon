@@ -879,7 +879,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 			psel = new CPKXFlareSelector_RawLocal(
 					*this, thresh_env, max_nenvs,
-					m_fThresholdError, m_iHighErrorEnvs // These two are for picking high-error environments (could be different per kernel in future)
+					m_fThresholdError, m_iHighErrorEnvs // These two are for picking high-error atom environments (could be different per kernel in future)
 				);
 
 		} else if (Match( selector_env, "scaled_local" )) {
@@ -892,7 +892,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 			psel = new CPKXFlareSelector_ScaledLocal(
 					*this, m_iHistoryRef, thresh_env, max_nenvs,
-					m_fThresholdError, m_iHighErrorEnvs  // These two are for picking high-error environments (could be different per kernel in future)
+					m_fThresholdError, m_iHighErrorEnvs  // These two are for picking high-error atom environments (could be different per kernel in future)
 				);
 
 		} else {
@@ -905,7 +905,7 @@ int CPKModel_XFlare::Parse_Input() {
 		m_oaSelectors.push_back( psel );
 
 		if ((thresh_env == 0.0) && (max_nenvs == 0) && (m_iHighErrorEnvs == 0))
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: Kernel %d adds no environments after the first reference step (thresh_env = 0, max_nenvs = 0, high_err_nenvs = 0).\n\n",
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: Kernel %d adds no atom environments after the first reference step (thresh_env = 0, max_nenvs = 0, high_err_nenvs = 0).\n\n",
 				KernelCount() );
 
 	} // END loop over all kernels

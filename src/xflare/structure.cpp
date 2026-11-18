@@ -51,7 +51,8 @@
 
 
 CXF_Structure::CXF_Structure( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ), m_relative_positions( inst ),
-		m_energy( inst ), m_forces( inst ), m_stresses( inst ), m_mean_efs( inst ), m_variance_efs( inst ) {
+		m_energy( inst ), m_forces( inst ), m_stresses( inst ), m_mean_efs( inst ), m_variance_efs( inst ),
+		m_bStoreClusters( false ) {
 	
 }
 
@@ -104,7 +105,7 @@ CXF_Structure::CXF_Structure( CPKInstance & inst, const CPKMatrix3 & cell, const
 
 CXF_Structure::CXF_Structure(
 		CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
-		double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators )
+		double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators, const bool store_clusters )
 		: CXF_Structure( inst, cell, species, positions )
 	{
 
@@ -115,6 +116,7 @@ CXF_Structure::CXF_Structure(
 	m_cutoff = cutoff;
 	m_descriptor_calculators = descriptor_calculators;
 	m_sweep = (int)ceil(cutoff / m_single_sweep_cutoff);
+	m_bStoreClusters = store_clusters;
 
 	// Initialize neighbor count.
 	m_neighbor_count = std::vector<int>( m_noa, 0 );
@@ -153,7 +155,7 @@ CXF_Structure::CXF_Structure( CPKInstance & inst, const std::vector<int> & speci
 
 CXF_Structure::CXF_Structure(
 		CPKInstance & inst, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
-		double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators )
+		double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators, const bool store_clusters )
 		: CXF_Structure( inst, species, positions )
 	{
 
@@ -166,6 +168,7 @@ CXF_Structure::CXF_Structure(
 	m_cutoff = cutoff;
 	m_descriptor_calculators = descriptor_calculators;
 	m_sweep = 0;
+	m_bStoreClusters = store_clusters;
 
 	// Initialize neighbor count.
 	m_neighbor_count = std::vector<int>( m_noa, 0 );

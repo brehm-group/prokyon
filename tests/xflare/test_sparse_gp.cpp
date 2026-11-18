@@ -1287,7 +1287,7 @@ TEST_F(SparseGPTest, CUROneShotScoresEraseWholeFamily) {
 	// sites would add families of its own and change which one the ranking empties first)
 	for (size_t k = 0; k < kernels.size(); k++)
 		if (has_duplicate_rows(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]))
-			GTEST_SKIP() << "The structure already holds duplicate environments of type " << tmax;
+			GTEST_SKIP() << "The structure already holds duplicate atom environments of type " << tmax;
 
 	// Snapshot the distinct descriptor rows of the most populated type. Clusters are added
 	// in atom order, so X is local row 0 and Y local row 1 of this type block.
@@ -1367,7 +1367,7 @@ TEST_F(SparseGPTest, CURSeqScoresKeepsOneCopyPerFamily) {
 	// group would lose a member too and the surviving rows could not match the base set
 	for (size_t k = 0; k < kernels.size(); k++)
 		if (has_duplicate_rows(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]))
-			GTEST_SKIP() << "The structure already holds duplicate environments of type " << tmax;
+			GTEST_SKIP() << "The structure already holds duplicate atom environments of type " << tmax;
 
 	// Snapshot the distinct descriptor rows of the most populated type
 	std::vector<CPKLAMatrixD> before_descriptors;

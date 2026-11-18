@@ -257,7 +257,7 @@ void CPKXFlareSelector::SelectEnvironmentsToAdd(
 	std::vector<double> score;
 	std::vector<int> high_err_atoms;
 
-	// Add some high-error environments to this kernel?
+	// Add some high-error atom environments to this kernel?
 	if (m_iHighErrorEnvs > 0) {
 
 		if ((pfrcerr == NULL) || ((int)pfrcerr->size() != m_Model.AtomCount())) {

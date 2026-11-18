@@ -65,7 +65,6 @@
 #include "pk_linalg.h"
 
 #include <vector>
-#include <functional>
 
 
 
@@ -109,8 +108,6 @@ class CPKXFlareTrigger_RMScaledLocal;
 class CPKXFlareSelector;
 class CPKXFlareSelector_RawLocal;
 class CPKXFlareSelector_ScaledLocal;
-
-class CXF_Structure;
 
 
 
@@ -200,19 +197,6 @@ public:
 	friend class CPKXFlareSelector;
 	friend class CPKXFlareSelector_RawLocal;
 	friend class CPKXFlareSelector_ScaledLocal;
-
-	friend void single_bond_multiple_cutoffs(
-		CPKInstance &, CPKLAMatrixD &,
-		#ifdef PK_XFLARE_FORCE_DERVS_SP
-			CPKLAMatrixF & force_dervs,
-		#else
-			CPKLAMatrixD & force_dervs,
-		#endif
-		CPKLAMatrixD &, std::vector<int> &, std::vector<int> &, std::vector<int> &,
-		std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)>,
-		std::function<void(std::vector<double> &, double, double, std::vector<double>)>,
-		int nos, int N, int lmax, const std::vector<double> &, const std::vector<double> &,
-		CXF_Structure &, const CPKLAMatrixD & );
 
 
 	CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys );
@@ -497,6 +481,7 @@ private:
 
 	double m_fArchiveEnergyFactor;   // kJ mol^-1 --> archive_unit
 	std::string m_sArchiveUnit;      // "kJ", "kcal" or "eV", as stored in the state file
+	std::string m_sArchiveUnitLast;  // Unit of the earlier structures.xyz, empty if unknown
 
 	std::string m_sArchiveFileName;
 	std::string m_sClustersFileName;

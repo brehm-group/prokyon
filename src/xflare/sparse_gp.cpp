@@ -284,12 +284,12 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
 
 
 /**
- * @brief Adds the environments with a central atom in the given list to the sparse set.
+ * @brief Adds the atom environments with a central atom in the given list to the sparse set.
  *
  * Adds, for every kernel, the clusters whose central atom appears in the given list
  * (e.g., highest-error atoms).
  *
- * @param structure         The training structure to select environments from.
+ * @param structure         The training structure to select atom environments from.
  * @param atoms             Atom indices to add, one list per kernel (an empty list adds nothing).
  * @param cur               Whether to attempt CUR sparsification.
  * @param no_kernel_update  Skip the Kuu/Kuf update, leaving it to the caller. The sparse
@@ -298,7 +298,7 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
  *
  * @note An atom is added at most once, even if it is repeated in the list, and an atom
  * that has no cluster in a given kernel's descriptor is skipped for that kernel. So the
- * number of added environments is not necessarily the size of the given list.
+ * number of added atom environments is not necessarily the size of the given list.
  */
 void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, const std::vector<std::vector<int> > & atoms,
 	bool cur, bool no_kernel_update ) {
@@ -463,13 +463,13 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 
 
 /**
- * @brief Adds the most uncertain environments from a structure to the sparse set.
+ * @brief Adds the most uncertain atom environments from a structure to the sparse set.
  *
- * Sorts environments by uncertainty and adds them up to n_added per kernel,
+ * Sorts atom environments by uncertainty and adds them up to n_added per kernel,
  * provided their variance exceeds the kernel-specific threshold.
  *
- * @param structure   The training structure to select environments from.
- * @param n_added     Maximum number of uncertain environments to add per kernel (0 adds all).
+ * @param structure   The training structure to select atom environments from.
+ * @param n_added     Maximum number of uncertain atom environments to add per kernel (0 adds all).
  * @param thresholds  Minimum uncertainty variance to accept an environment (per kernel).
  * @param cur         Whether to attempt CUR sparsification.
  */
@@ -620,13 +620,13 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure, 
 
 
 /**
- * @brief Adds the most uncertain environments from a structure to the sparse set.
+ * @brief Adds the most uncertain atom environments from a structure to the sparse set.
  *
- * Sorts environments by uncertainty and adds the n_added most uncertain ones per kernel.
+ * Sorts atom environments by uncertainty and adds the n_added most uncertain ones per kernel.
  * No uncertainty threshold is applied, so n_added is the sole selection criterion.
  *
- * @param structure  The training structure to select environments from.
- * @param n_added    Number of uncertain environments to add per kernel (0 adds none).
+ * @param structure  The training structure to select atom environments from.
+ * @param n_added    Number of uncertain atom environments to add per kernel (0 adds none).
  * @param cur        Whether to attempt CUR sparsification.
  */
 void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure,
@@ -744,22 +744,22 @@ void CXF_SparseGP::add_uncertain_environments( const CXF_Structure & structure,
 
 
 /**
- * @brief Adds a mixed set of sparse environments from a structure.
+ * @brief Adds a mixed set of sparse atom environments from a structure.
  *
- * Adds environments whose central atom is in the given list
- * (e.g., highest-error atoms), then adds the most uncertain
+ * Adds atom environments whose central atom is in the given list
+ * (e.g., highest-error atoms), then adds the most uncertain atom
  * environments with variance above a specified threshold,
  * up to n_added per kernel, skipping any environment already
  * covered by the given list.
  *
- * @param structure   The training structure to select environments from.
- * @param n_added     Maximum number of uncertain environments to add per kernel (0 adds all).
+ * @param structure   The training structure to select atom environments from.
+ * @param n_added     Maximum number of uncertain atom environments to add per kernel (0 adds all).
  * @param thresholds  Minimum uncertainty variance to accept an environment (per kernel).
  * @param atoms       Atom indices to add unconditionally (e.g., highest-error atoms), one list per kernel.
  * @param cur         Whether to attempt CUR sparsification.
  *
  * @details A single Kuu/Kuf update and CUR/stack is performed after
- * both set of environments have been added.
+ * both set of atom environments have been added.
  *
  * @note The uncertainties are computed against the sparse set as it stands _before_
  * the `atoms` environments are added, so the uncertain ranking does not account for
@@ -982,13 +982,13 @@ void CXF_SparseGP::add_mix_environments(
 
 
 /**
- * @brief Adds a random subset of the environments of a structure to the sparse set.
+ * @brief Adds a random subset of the atom environments of a structure to the sparse set.
  *
- * Draws n_added environments per kernel uniformly at random and without replacement,
+ * Draws n_added atom environments per kernel uniformly at random and without replacement,
  * from all clusters of the structure.
  *
- * @param structure  The training structure to select environments from.
- * @param n_added    Number of environments to add per kernel (0 adds none).
+ * @param structure  The training structure to select atom environments from.
+ * @param n_added    Number of atom environments to add per kernel (0 adds none).
  * @param cur        Whether to attempt CUR sparsification.
  *
  * @note It uses the m_oRandom member, which is reproducible across runs unless it is seeded.
@@ -1111,7 +1111,7 @@ void CXF_SparseGP::add_random_environments( const CXF_Structure & structure,
  *
  * Adds all clusters of the structure, for every kernel.
  *
- * @param structure  The training structure to select environments from.
+ * @param structure  The training structure to select atom environments from.
  * @param cur        Whether to attempt CUR sparsification.
  *
  * @note Environments are added without looking at their descriptors, so an atom with no
@@ -2830,9 +2830,9 @@ void CXF_SparseGP::KnK_update_labels( std::vector<int> & cols, double sign ) {
 
 
 
-// Inserts the rows and columns of new sparse environments into the KnK cache. Called at the end of update_Kuf(),
+// Inserts the rows and columns of new sparse atom environments into the KnK cache. Called at the end of update_Kuf(),
 // when the Kuf blocks already hold the new rows and m_sparse_descriptors still has the old counts.
-// Same layout as in update_Kuu(): per type, the old environments first, then the new ones.
+// Same layout as in update_Kuu(): per type, the old atom environments first, then the new ones.
 void CXF_SparseGP::KnK_insert_envs( const std::vector<CXF_ClusterDescriptor> & cluster_descriptors ) {
 
 	if (!KnK_cache_usable())
@@ -2849,7 +2849,7 @@ void CXF_SparseGP::KnK_insert_envs( const std::vector<CXF_ClusterDescriptor> & c
 
 		// The cache must still match the sparse set without the new environments
 		if (m_Kuf_e_noise_Kfu[ i * nk + i ].GetRows() != m_sparse_descriptors[ i ].m_n_clusters) {
-			m_IN.pkiprintf_err( "\nCXF_SparseGP::KnK_insert_envs(): Error: The KnK cache holds %d environments of kernel %d, but the sparse set %d. This signals a bug!\n\n",
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::KnK_insert_envs(): Error: The KnK cache holds %d atom environments of kernel %d, but the sparse set %d. This signals a bug!\n\n",
 				m_Kuf_e_noise_Kfu[ i * nk + i ].GetRows(), i+1, m_sparse_descriptors[ i ].m_n_clusters );
 			PKABORT;
 		}
@@ -2971,7 +2971,7 @@ void CXF_SparseGP::KnK_insert_envs( const std::vector<CXF_ClusterDescriptor> & c
 
 
 
-// Slices the discarded sparse environments of kernel ikernel out of the KnK cache, id_keep as in remove_sparse_envs()
+// Slices the discarded sparse atom environments of kernel ikernel out of the KnK cache, id_keep as in remove_sparse_envs()
 void CXF_SparseGP::KnK_remove_envs( int ikernel, std::vector<int> & id_keep ) {
 
 	if (!KnK_cache_usable())
@@ -3521,7 +3521,7 @@ void CXF_SparseGP::write_sparse_descriptors( std::string file_name, std::string 
  *     scores[j] = Σ_{i : λ_i < cutoff} eigvecs(j, i)².
  * The criterion is the complement (1 − ℓ_j) of the rank-p leverage score ℓ_j used
  * for column selection in CUR approximation; ranking is equivalent to selecting
- * the lowest-leverage environments.
+ * the lowest-leverage atom environments.
  *
  * This version uses the block-diagonal shape of Kuu.
  *
@@ -3646,7 +3646,7 @@ void CXF_SparseGP::CUR_Kuu_legacy( const int max_n, const double cutoff ) {
 
 /**
  * @brief CUR sparsification: prunes the sparse set by the complement of ridge-leverage
- * scores, diag((M+εI)⁻¹), keeping the highest-leverage environments per atom type.
+ * scores, diag((M+εI)⁻¹), keeping the highest-leverage atom environments per atom type.
  * The actual CUR factors are never formed — only the selection step is used.
  *
  * This version uses the block-diagonal shape of Kuu (scores are computed per type-block).
@@ -3681,7 +3681,7 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 
 		if (!cap_exceeded) {
 			// This message is not really informative... Turn it off for now.
-			//m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel+1 );
+			//m_IN.pkiprintf( "CUR: upper limits of sparse atom environments are not reached for kernel %d\n", ikernel+1 );
 			continue;
 		}
 
@@ -3830,7 +3830,7 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 
 		if (!cap_exceeded) {
 			// This message is not really informative... Turn it off for now.
-			//m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel+1 );
+			//m_IN.pkiprintf( "CUR: upper limits of sparse atom environments are not reached for kernel %d\n", ikernel+1 );
 			continue;
 		}
 
@@ -3918,7 +3918,7 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
  * (optionally via a trace-normalized additive combination).
  *
  * Kuu is the prior-precision term (pairwise descriptor similarity among the sparse
- * environments alone); KnK is the data-precision term. Their sum Kuu + KnK is
+ * atom environments alone); KnK is the data-precision term. Their sum Kuu + KnK is
  * the sparse-GP posterior precision (inverse covariance of the posterior over
  * the model parameters).
  *
@@ -3960,7 +3960,7 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 
 		if (!cap_exceeded) {
 			// This message is not really informative... Turn it off for now.
-			//m_IN.pkiprintf( "CUR: upper limits of sparse environments are not reached for kernel %d\n", ikernel+1 );
+			//m_IN.pkiprintf( "CUR: upper limits of sparse atom environments are not reached for kernel %d\n", ikernel+1 );
 			continue;
 		}
 
@@ -4054,7 +4054,7 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 /**
  * @brief Dispatch CUR sparsification to the selected method.
  *
- * `CUR_method` selects the scoring matrix used to rank redundancy of sparse environments.
+ * `CUR_method` selects the scoring matrix used to rank redundancy of sparse atom environments.
  *
  * @param prune_kernel  Per-kernel mask of the kernels to prune, as returned by
  *                      CUR_full_buffer() (size n_kernels). An empty mask prunes every kernel.
@@ -4090,7 +4090,7 @@ void CXF_SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
 
 /**
  * @brief Per-kernel CUR buffer state: which kernels have collected enough new sparse
- * environments to be pruned.
+ * atom environments to be pruned.
  *
  * A kernel is pruned once its own buffer, i.e. the number of sparse envs added to it
  * since its last prune, reaches its own CUR_buffer_threshold.
@@ -4198,7 +4198,7 @@ std::vector<int> CXF_SparseGP::CUR_type_caps( const int ikernel ) {
 /**
  * @brief Prune one kernel's sparse set down to the per-type caps.
  *
- * For each atom type over its cap, selects the highest-scoring environments of that
+ * For each atom type over its cap, selects the highest-scoring atom environments of that
  * type until the cap[t] is reached, then passes their IDs to remove_sparse_envs,
  * which removes them from Kuu/Kuf, updates the bookkeeping, and resets the CUR buffer.
  *
@@ -4391,7 +4391,7 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 		m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
 	//m_IN.pkiprintf( "CUR: new cluster counts for kernel %d: ", ikernel+1 );
-	m_IN.pkiprintf( "CUR: discarded environments for kernel %d: ", ikernel+1 );
+	m_IN.pkiprintf( "CUR: discarded atom environments for kernel %d: ", ikernel+1 );
 
 	const bool named = ((int)m_type_names.size() == m_sparse_descriptors[ ikernel ].m_n_types);
 	bool tb = false;

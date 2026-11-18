@@ -37,13 +37,13 @@ restart = false
 
 	# Decomposition used to update the model: {QR, Cholesky} (default: QR)
 	solver_method = QR
-	# Sparsification method used to cap the number of sparse environments: {None, CUR} (default: CUR)
+	# Sparsification method used to cap the number of sparse atom environments: {None, CUR} (default: CUR)
 	sparse_method = CUR
-	# CUR: covariance matrix used to score the sparse environments: {Kuu, KnK, Kuu_KnK} (default: Kuu)
+	# CUR: covariance matrix used to score the sparse atom environments: {Kuu, KnK, Kuu_KnK} (default: Kuu)
 	scoring_matrix = Kuu
-	# CUR: scoring method used to score the sparse environments: {sequential, onetime} (default: sequential)
+	# CUR: scoring method used to score the sparse atom environments: {sequential, onetime} (default: sequential)
 	scoring_method = sequential
-	# CUR: reference number of sparse environments to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_nenvs)
+	# CUR: reference number of sparse atom environments to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_nenvs)
 	avg_nenvs = 2000
 	# CUR: lower bound for the per-type cap (default: 500)
 	min_nenvs = 500
@@ -77,9 +77,14 @@ restart = false
 	# Needed for raw reference total energies. If omitted, pktool uses its own estimate; other hosts use no offset.
 	# A value set by the host takes precedence
 	#energy_offset = 0.0
+	# Write each reference frame to structures.xyz (extended XYZ), including frames CUR drops later (default: false)
+	write_archive = false
 	# Unit of energies, forces and stress in structures.xyz: {kJ, kcal, eV} (default: eV)
 	# kJ = kJ/mol, kcal = kcal/mol; a restart with another unit backs up the old archive
 	archive_unit = eV
+	# Write the sparse atom clusters/environments to clusters.xyz (default: false)
+	# Positions relative to the central atom, reference forces in kJ/mol/A
+	write_clusters = false
 
 	# One <Kernel> section per kernel; several kernels are allowed
 	# Without any <Kernel> section, the default option shown here is used
@@ -91,16 +96,16 @@ restart = false
 		power = 2.0
 		# Kernel signal amplitude (kJ/mol) (default: 200.0)
 		sigma = 200.0
-		# Score metric for adding environments to the sparse set: {raw_local, scaled_local} (default: scaled_local)
+		# Score metric for adding atom environments to the sparse set: {raw_local, scaled_local} (default: scaled_local)
 		# raw_local    : local uncertainty of this kernel
 		# scaled_local : local uncertainty of this kernel, scaled per atom to a force error over the last history_ref reference steps
 		selector_env = scaled_local
 		# Score above which an environment is added (default: raw_local: 0.001, in [0, 1]; scaled_local: 15.0 kJ/mol/Angstrom, in the range of the expected force errors)
-		# 0 = no threshold: the max_nenvs highest scores, or only the high_err_nenvs environments if max_nenvs = 0
+		# 0 = no threshold: the max_nenvs highest scores, or only the high_err_nenvs atom environments if max_nenvs = 0
 		thresh_env = 15.0
-		# Maximum number of uncertain environments per reference frame to add to the sparse set (default: 0 = all)
+		# Maximum number of uncertain atom environments per reference frame to add to the sparse set (default: 0 = all)
 		max_nenvs = 0
-		# CUR: minimum number of newly collected sparse environments for this kernel to trigger its CUR sparsification (default: 400)
+		# CUR: minimum number of newly collected sparse atom environments for this kernel to trigger its CUR sparsification (default: 400)
 		buffer_size = 400
 
 		# Exactly one <Descriptor> per kernel

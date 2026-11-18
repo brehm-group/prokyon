@@ -71,12 +71,13 @@ public:
 		const std::vector<CPKVector3> & positions );
 
 	CXF_Structure( CPKInstance & inst, const CPKMatrix3 & cell, const std::vector<int> & species,
-		const std::vector<CPKVector3> & positions, double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators );
+		const std::vector<CPKVector3> & positions, double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators,
+		const bool store_clusters = false );
 
 	CXF_Structure( CPKInstance & inst, const std::vector<int> & species, const std::vector<CPKVector3> & positions );
 
 	CXF_Structure( CPKInstance & inst, const std::vector<int> & species, const std::vector<CPKVector3> & positions,
-		double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators );
+		double cutoff, std::vector<CXF_Descriptor*> descriptor_calculators, const bool store_clusters = false );
 
 
 	std::vector<CPKVector3> wrap_positions() const;
@@ -165,6 +166,9 @@ public:
 
 	// Added by MB. Indexing: Var[ Kernel ][ ClusterNo ][ AtomIDs ]
 	std::vector<std::vector<std::vector<int> > > m_iaaaClusters;
+
+	// Fill m_iaaaClusters while computing the descriptors (write_clusters)
+	bool m_bStoreClusters;
 
 };
 

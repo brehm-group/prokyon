@@ -724,7 +724,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	}
 
 
-	if (((CPKModel_XFlare*)inst.Model())->m_bWriteClusters) {
+	if (structure.m_bStoreClusters) {
 
 		structure.m_iaaaClusters.push_back( std::vector<std::vector<int> >( n_atoms ) );
 
@@ -937,7 +937,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 // OS 12.11.2026: Each B2 term is a product of two single bond values, so the env descriptors
 // are contracted with the single bond values first and then with their force dervs, in chunks
-// of environments that keep the work array small enough for the cache.
+// of atom environments that keep the work array small enough for the cache.
 // The (n_d x n_neighbors*3) descriptor_force_dervs is never built.
 CPKLAMatrixD CXF_B2::compute_force_dot(
 		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species

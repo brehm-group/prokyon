@@ -352,8 +352,8 @@ protected:
 	double m_fThreshold;
 	int m_iMaxNEnvs;
 
-	int m_iHighErrorEnvs; // How many high-error environments to add at max
-	double m_fHighErrorEnvThresh; // Threshold for high-error environments
+	int m_iHighErrorEnvs; // How many high-error atom environments to add at max
+	double m_fHighErrorEnvThresh; // Threshold for high-error atom environments
 };
 
 

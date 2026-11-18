@@ -189,7 +189,7 @@ protected:
 
 		// The sum of all environment kernels (K_uu) should be equal to the Total Energy kernel K_ff(0,0)
 		EXPECT_NEAR(envs_sum, K_ff(0, 0), tolerance)
-			<< "Sum of sparse environments does not match Total Energy kernel K(0,0)";
+			<< "Sum of sparse atom environments does not match Total Energy kernel K(0,0)";
 	}
 
 
