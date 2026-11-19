@@ -52,6 +52,10 @@ restart = false
 	# rms_local : the accumulated root mean of the per-atom scaled local uncertainty (RMSL) reaches interval_ref;
 	#             (each kernel's local uncertainty is scaled to a force error, then averaged over the kernels)
 	trigger_ref = rms_local
+	# Number of initial steps that are always reference steps (default: 2, at least 1; rms_local: at least 2)
+	initial_ref = 2
+	# Only ML steps after the initial_ref reference steps, the trigger is not used: {true, false} (default: false)
+	forced_ml = false
 	# Trigger threshold (default: max_local: 0.005, a local uncertainty in (0, 1]; rms_local: 10.0 kJ/mol/Angstrom, in the range of the expected force errors)
 	thresh_ref = 10.0
 	# Number of past reference steps used to fit scaling factors (default: 5)

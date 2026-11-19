@@ -94,6 +94,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Integer( "min_nenvs",      500,           PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Flag(    "trigger_ref",    "rms_local",   PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "initial_ref",    2,             PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Integer( "history_ref",    5,             PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real(    "interval_ref",   15.0,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real(    "rmsl_exponent",  4.0,           PK_DATABASE_SOURCE_DEFAULT );
@@ -117,7 +118,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	m_pDBModelSection->CreateMissingEntry_Integer( "optimize_hyps",  5,             PK_DATABASE_SOURCE_DEFAULT );
 
-	m_pDBModelSection->CreateMissingEntry_Boolean( "force_ml",       false,         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "forced_ml",      false,         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Boolean( "timing_no_restart",  false,     PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Boolean( "write_archive",  false,         PK_DATABASE_SOURCE_DEFAULT );
@@ -467,7 +468,7 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	if (!m_pDBModelSection->GetBoolean( m_bForceML, "force_ml", "CPKModel_XFlare::Parse_Input()", &li ))
+	if (!m_pDBModelSection->GetBoolean( m_bForcedML, "forced_ml", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 
@@ -553,6 +554,19 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
+	int initial_ref_line;
+
+	// rms_local needs at least 2, checked below
+	if (!m_pDBModelSection->GetInteger( m_iInitialRef, "initial_ref", "CPKModel_XFlare::Parse_Input()", &initial_ref_line ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (m_iInitialRef < 1) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"initial_ref\" must be at least 1, but %d was given in input line %d.\n\n",
+			m_iInitialRef, initial_ref_line );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
 	if (!m_pDBModelSection->GetReal( m_fIntervalRef, "interval_ref", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
@@ -591,6 +605,12 @@ int CPKModel_XFlare::Parse_Input() {
 		if (m_fThresholdRef <= 1.0) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With rms_local as trigger, \"thresh_ref\" is a force error in kJ mol^-1 Angstrom^-1 and should be in the range of the expected force errors, but %f was given in input line %d.\n\n",
 				m_fThresholdRef, thresh_ref_line );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		if (m_iInitialRef < 2) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With trigger_ref = rms_local, \"initial_ref\" must be at least 2, as the scale factors need one past reference step, but %d was given in input line %d.\n\n",
+				m_iInitialRef, initial_ref_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 

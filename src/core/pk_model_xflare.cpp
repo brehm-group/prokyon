@@ -92,15 +92,16 @@ const char *GetSourceVersion_pk_model_xflare() {
 CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKModel( inst, sys ),
 		m_fUnitFactor( 1.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_fMaxCutoff( 0.0 ),
-		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_fThresholdRef( 10.0 ),
-		m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ), m_iSolverMethod( XFLARE_SOLVER_QR ),
+		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_iInitialRef( 2 ),
+		m_fThresholdRef( 10.0 ), m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ),
+		m_iSolverMethod( XFLARE_SOLVER_QR ),
 		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
 		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ),
 		m_sArchiveUnit( "eV" ), m_bWriteArchive( false ), m_bArchiveStarted( false ),
 		m_bRestartStarted( false ), m_bWriteClusters( false ), m_bClustersStarted( false ),
 		m_bStateStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ),
 		m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
-		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_bForceML( false ),
+		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_bForcedML( false ),
 		m_bTimingNoRestart( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
@@ -690,7 +691,11 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	}
 
 
-	if (m_bForceML) { // We enforce ML steps even if uncertain
+	if (m_iRefSteps < m_iInitialRef) { // The first initial_ref steps are always reference steps
+
+		i = 0;
+
+	} else if (m_bForcedML) { // We enforce ML steps even if uncertain
 
 		i = 1;
 

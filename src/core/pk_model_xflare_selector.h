@@ -187,11 +187,6 @@ public:
 		UNUSED(psor);
 		UNUSED(pdtc);
 
-		// First 2 steps are always reference steps...
-		// Note that the first step does not deliver training data, therefore the condition "1"
-		if (m_iNRef < 1)
-			return true;
-
 		if (paalocal == NULL) {
 			m_Model.m_IN.pkiprintf_err( "\nCPKXFlareTrigger_MaxLocal::DecideReferenceCalculation(): Error: paalocal == NULL.\n\n" );
 			PKABORT;

@@ -451,6 +451,7 @@ private:
 
 	// Reference calculation trigger
 	int m_iHistoryRef;
+	int m_iInitialRef;
 	double m_fThresholdRef;
 	double m_fIntervalRef;
 	double m_fRMScaledLocalExponent;
@@ -517,7 +518,7 @@ private:
 	double m_fLast_err_max;
 
 	// Always do ML steps, even if uncertain
-	bool m_bForceML;
+	bool m_bForcedML;
 
 	// Exclude restart from timing measurement
 	bool m_bTimingNoRestart;
