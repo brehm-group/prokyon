@@ -191,6 +191,9 @@ int CPKModel_XFlare::InitializeModel() {
 
 	int ret;
 
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "\nInitializing model...\n" );
+
 	if ((ret = InitializeModel_Before()) != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error before model initialization (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
@@ -268,6 +271,9 @@ int CPKModel_XFlare::InitializeModel() {
 		FreeModelData();
 		return ret;
 	}
+
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "Model initialized successfully.\n\n" );
 
 	return PK_SUCCESS;
 }
@@ -588,6 +594,9 @@ int CPKModel_XFlare::SpeciesCount() const {
 
 int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "\nLoading snapshot...\n" );
+
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::LoadSnapshot(): Error: The model is not yet initialized.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -648,6 +657,9 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 	m_fLast_t_load = PKGetTime() - t0;
 
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "Snapshot loaded successfully.\n\n" );
+
 	return PK_SUCCESS;
 }
 
@@ -655,6 +667,9 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 
 int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
+
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "\nRecieving if the model can predict...\n" );
 
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: The model is not yet initialized.\n\n" );
@@ -717,6 +732,9 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	// Prediction has two parts (CanPredict and Predict)
 	m_fLast_t_predict += PKGetTime() - t0;
 
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "Done. The model says it %s predict.\n", (i!=0)?"CAN":"can NOT" );
+
 	return PK_SUCCESS;
 }
 
@@ -724,6 +742,9 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
 
 int CPKModel_XFlare::Predict() {
+
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "\nDoing the prediction...\n" );
 
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: The model is not yet initialized.\n\n" );
@@ -772,6 +793,8 @@ int CPKModel_XFlare::Predict() {
 	}
 
 	if (pfs->m_bSnapshotPredicted) {
+		if (m_IN.HostIsCP2k())
+			m_IN.pkiprintf( "Already precicted before. Leaving.\n\n" );
 		PK_TIMER_STOP_1( XFLARE_ML_Predict );
 		return PK_SUCCESS;
 	}
@@ -848,6 +871,9 @@ int CPKModel_XFlare::Predict() {
 				}
 			}
 		}
+
+		if (m_IN.HostIsCP2k())
+			m_IN.pkiprintf( "The largest local uncertainty was %f.\n", m_fLast_unc_maxloc );
 	}
 
 
@@ -878,6 +904,9 @@ int CPKModel_XFlare::Predict() {
 	// Prediction has two parts (CanPredict and Predict)
 	m_fLast_t_predict += PKGetTime() - t0;
 
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "Prediction finished.\n\n" );
+
 	PK_TIMER_STOP_1( XFLARE_ML_Predict );
 
 	return PK_SUCCESS;
@@ -889,6 +918,9 @@ int CPKModel_XFlare::Predict() {
 int CPKModel_XFlare::TrainOnSnapshot() {
 
 	int ret, z;
+
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "\nTraining on snapshot...\n" );
 
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: The model is not yet initialized.\n\n" );
@@ -1019,7 +1051,35 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		return ret;
 	}
 
+	if (m_IN.HostIsCP2k()) {
+
+		m_IN.pkiprintf( "After training, we now have the following environment count:\n" );
+
+		for (z=0;z<KernelCount();z++) {
+
+			std::vector<int> iaenvs;
+
+			GetNumEnvironmentsBySpecies( iaenvs, z );
+
+			if (z > 0)
+				m_IN.pkiprintf( "  /  " );
+
+			for (int z2=0;z2<m_IN.GetSystem()->m_iNSpecies;z2++) {
+				if (z2 != 0)
+					m_IN.pkiprintf( ", " );
+				m_IN.pkiprintf( "%s%5d", m_IN.GetSystem()->m_saTypes[ z2 ].c_str(), iaenvs[ z2 ] );
+			}
+		}
+
+		m_IN.pkiprintf( "\nThe real force error was MAE %f, RMSE %f, MAX %f kJ mol^-1 Angstrom^-1.\n\n",
+			m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
+	}
+
+
 	m_fLast_t_train = PKGetTime() - t0;
+
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "Training on snapshot finished.\n\n" );
 
 	return PK_SUCCESS;
 }

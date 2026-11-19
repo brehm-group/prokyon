@@ -164,6 +164,11 @@ public:
 	}
 
 
+	bool HostIsCP2k() const {
+		return (m_iHostSoftware == PK_HOST_CP2K);
+	}
+
+
 	CPKSystem* GetSystem() {
 		return m_pSystem;
 	}
