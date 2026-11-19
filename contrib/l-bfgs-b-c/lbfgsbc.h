@@ -286,17 +286,17 @@ typedef FILE* fileType;
 /* math.h */
 double sqrt(double);
 
-extern double ddot(integer *, double *, integer *, double *, 
-        integer *);
+extern double ddot(const integer *, const double *, const integer *,
+        const double *, const integer *);
 
-extern  int daxpy(integer *, double *, double *, 
-        integer *, double *, integer *);
+extern int daxpy(const integer *, const double *, const double *,
+        const integer *, double *, const integer *);
 
-extern  int dscal(integer *, double *, double *, 
-        integer *);
+extern int dscal(const integer *, const double *, double *,
+        const integer *);
 
-extern  int dcopy(integer *, double *, integer *, 
-	    double *, integer *);
+extern int dcopy(const integer *, const double *, const integer *,
+        double *, const integer *);
 
 #define setulb FORTRAN_WRAPPER(setulb)
 extern int setulb(integer *n, integer *m, double *x, 
@@ -352,7 +352,7 @@ extern int prn2lb(integer *n, double *x, double *f, double *g,
 extern int prn3lb(integer *n, double *x, double *f, integer *
 	task, integer *iprint, integer *info, fileType itfile, integer *iter, 
 	integer *nfgv, integer *nintol, integer *nskip, integer *nact, 
-	double *sbgnrm, double *time, integer *nseg, integer *word, 
+	double *sbgnrm, const double *time, integer *nseg, integer *word,
 	integer *iback, double *stp, double *xstep, integer *k, 
 	double *cachyt, double *sbtime, double *lnscht, ftnlen 
 	task_len, ftnlen word_len);
@@ -394,7 +394,7 @@ extern int lnsrlb(integer *n, double *l, double *u,
         double *dnorm, double *dtd, double *xstep, double *
         stpmx, integer *iter, integer *ifun, integer *iback, integer *nfgv, 
         integer *info, integer *task, logical *boxed, logical *cnstnd, integer *
-        csave, integer *isave, double *dsave); /* ftnlen task_len, ftnlen 
+        csave, integer *isave, integer *iprint, double *dsave); /* ftnlen task_len, ftnlen 
         csave_len); */
 #define projgr FORTRAN_WRAPPER(projgr) 
 extern  int projgr(integer *, double *, double *,
@@ -402,9 +402,9 @@ extern  int projgr(integer *, double *, double *,
 
 /* in linesearch.c */
 #define dcsrch FORTRAN_WRAPPER(dcsrch) 
-extern int dcsrch(double *f, double *g, double *stp,
-        double *ftol, double *gtol, double *xtol, double *
-        stpmin, double *stpmax, integer *task, integer *isave, double *
+extern int dcsrch(double *f, double *g, double *stp, 
+        const double *ftol, const double *gtol, const double *xtol,
+        const double *stpmin, const double *stpmax, integer *task, integer *isave, double *
         dsave);/* ftnlen task_len);*/
 #define dcstep FORTRAN_WRAPPER(dcstep) 
 extern  int dcstep(double *, double *,
@@ -417,7 +417,7 @@ extern int dpofa(double *, integer *, integer *,
 		integer *);
 #define dtrsl FORTRAN_WRAPPER(dtrsl)
 extern int  dtrsl(double *, integer *, integer *, 
-		double *, integer *, integer *);
+		double *, const integer *, integer *);
 
 /*
 #ifdef __cplusplus

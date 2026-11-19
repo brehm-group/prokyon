@@ -135,7 +135,7 @@ static integer c__11 = 11;
 
 
     /* Local variables */
-    static integer ld, lr, lt, lz, lwa, lwn, lss, lxp, lws, lwt, lsy, lwy, 
+    integer ld, lr, lt, lz, lwa, lwn, lss, lxp, lws, lwt, lsy, lwy,
 	    lsnd;
 
 /* -jlm-jn */
@@ -411,7 +411,7 @@ static integer c__11 = 11;
 
 /* Table of constant values */
 
-static double c_b7 = 0.;
+static const double c_b7 = 0.;
 /* SRB: note that task_len is no longer used since task
  * is now integer* not char*.
  * Similarly for csave (now integer*) and so csave_len not used */
@@ -435,44 +435,44 @@ static double c_b7 = 0.;
     fileType o__1=NULL;
 
     /* Local variables */
-    static integer i__, k;
-    static double gd, dr, rr, dtd;
-    static integer col;
-    static double tol;
-    static logical wrk;
-    static double stp, cpu1, cpu2;
-    static integer head;
-    static double fold;
-    static integer nact;
-    static double ddum;
-    static integer info, nseg;
-    static double time;
-    static integer nfgv, ifun, iter;
-    static integer wordTemp;
-    static integer *word=&wordTemp;
-    static double time1, time2;
-    static integer iback;
-    static double gdold;
-    static integer nfree;
-    static logical boxed;
-    static integer itail;
-    static double theta;
-    static double dnorm;
-    static integer nskip, iword;
-    static double xstep, stpmx;
-    static integer ileave;
-    static double cachyt;
-    static integer itfile;
-    static double epsmch;
-    static logical updatd;
-    static double sbtime;
-    static logical prjctd;
-    static integer iupdat;
-    static double sbgnrm;
-    static logical cnstnd;
-    static integer nenter;
-    static double lnscht;
-    static integer nintol;
+    integer i__, k;
+    double gd, dr, rr, dtd;
+    integer col;
+    double tol;
+    logical wrk;
+    double stp, cpu1, cpu2;
+    integer head;
+    double fold;
+    integer nact;
+    double ddum;
+    integer info, nseg;
+    double time;
+    integer nfgv, ifun, iter;
+    integer wordTemp;
+    integer *word=&wordTemp;
+    double time1, time2;
+    integer iback;
+    double gdold;
+    integer nfree;
+    logical boxed;
+    integer itail;
+    double theta;
+    double dnorm;
+    integer nskip, iword;
+    double xstep, stpmx;
+    integer ileave;
+    double cachyt;
+    integer itfile;
+    double epsmch;
+    logical updatd;
+    double sbtime;
+    logical prjctd;
+    integer iupdat;
+    double sbgnrm;
+    logical cnstnd;
+    integer nenter;
+    double lnscht;
+    integer nintol;
 
 /* -jlm-jn */
 /*     ************ */
@@ -969,7 +969,7 @@ L666:
     lnsrlb(n, &l[1], &u[1], &nbd[1], &x[1], f, &fold, &gd, &gdold, &g[1], &
             d__[1], &r__[1], &t[1], &z__[1], &stp, &dnorm, &dtd, &xstep, &
             stpmx, &iter, &ifun, &iback, &nfgv, &info, task, &boxed, &cnstnd, 
-            csave, &isave[22], &dsave[17]); /* (ftnlen)60, (ftnlen)60); */
+            csave, &isave[22], iprint, &dsave[17]); /* (ftnlen)60, (ftnlen)60); */
     if (info != 0 || iback >= 20) {
         /*          restore the previous iterate. */
         dcopy(n, &t[1], &c__1, &x[1], &c__1);
@@ -1157,26 +1157,29 @@ L1000:
 
 
 
+
+
+
 /******************************************
 ******      File "linesearch.c"      ******
 ******************************************/
 
 
 
- int lnsrlb(integer *n, double *l, double *u, 
+ int lnsrlb(integer *n, double *l, double *u,
 	integer *nbd, double *x, double *f, double *fold, 
 	double *gd, double *gdold, double *g, double *d__, 
 	double *r__, double *t, double *z__, double *stp, 
 	double *dnorm, double *dtd, double *xstep, double *
 	stpmx, integer *iter, integer *ifun, integer *iback, integer *nfgv, 
 	integer *info, integer *task, logical *boxed, logical *cnstnd, integer *
-	csave, integer *isave, double *dsave) /* ftnlen task_len, ftnlen 
+	csave, integer *isave, integer *iprint, double *dsave) /* ftnlen task_len, ftnlen 
 	csave_len) */
 {
     /*
     ********** 
 
-    Subroutine lnsrlb 
+    Subroutine lnsrlb
 
     This subroutine calls subroutine dcsrch from the Minpack2 library 
       to perform the line search.  Subroutine dscrch is safeguarded so 
@@ -1204,18 +1207,18 @@ L1000:
 
 
     /* Table of constant values */
-    static double c_b14 = FTOL;
-    static double c_b15 = GTOL;
-    static double c_b16 = XTOL;
-    static double c_b17 = STEPMIN;
+    static const double c_b14 = FTOL;
+    static const double c_b15 = GTOL;
+    static const double c_b16 = XTOL;
+    static const double c_b17 = STEPMIN;
     /* System generated locals */
     integer i__1;
     double d__1;
 
 
     /* Local variables */
-    static integer i__;
-    static double a1, a2;
+    integer i__;
+    double a1, a2;
 
     /* Parameter adjustments */
     --z__;
@@ -1291,7 +1294,9 @@ L556:
         if (*gd >= 0.) {
             /*  the directional derivative >=0. */
             /*  Line search is impossible. */
-            printf("ascend direction in projection gd = %.2e\n", *gd ); 
+            if (*iprint >= 0) {
+                printf("ascend direction in projection gd = %.2e\n", *gd ); 
+            }
             *info = -4;
             return 0;
         }
@@ -1324,9 +1329,9 @@ L556:
 } /* lnsrlb */
 
 /* ======================= The end of lnsrlb ============================= */
-int dcsrch(double *f, double *g, double *stp, 
-        double *ftol, double *gtol, double *xtol, double *
-        stpmin, double *stpmax, integer *task, integer *isave, double *
+int dcsrch(double *f, double *g, double *stp,
+        const double *ftol, const double *gtol, const double *xtol,
+        const double *stpmin, const double *stpmax, integer *task, integer *isave, double *
         dsave) /* ftnlen task_len) */
 {
     /* System generated locals */
@@ -1334,10 +1339,10 @@ int dcsrch(double *f, double *g, double *stp,
 
 
     /* Local variables */
-    static double fm, gm, fx, fy, gx, gy, fxm, fym, gxm, gym, stx, sty;
-    static integer stage;
-    static double finit, ginit, width, ftest, gtest, stmin, stmax, width1;
-    static logical brackt;
+    double fm, gm, fx, fy, gx, gy, fxm, fym, gxm, gym, stx, sty;
+    integer stage;
+    double finit, ginit, width, ftest, gtest, stmin, stmax, width1;
+    logical brackt;
 
     /*
      ********** 
@@ -1660,7 +1665,7 @@ L1000:
     //double sqrt(double);
 
     /* Local variables */
-    static double p, q, r__, s, sgnd, stpc, stpf, stpq, gamma, theta;
+    double p, q, r__, s, sgnd, stpc, stpf, stpq, gamma, theta;
 
     /*
      ********** 
@@ -1930,6 +1935,8 @@ L1000:
 
 
 
+
+
 /***************************************
 ******      File "linpack.c"      ******
 ***************************************/
@@ -1944,6 +1951,7 @@ L1000:
  * */
 
 
+
 int dpofa(double *a, integer *lda, integer *n, integer *
 	info)
 {
@@ -1954,9 +1962,9 @@ int dpofa(double *a, integer *lda, integer *n, integer *
     //double sqrt(double);
 
     /* Local variables */
-    static integer j, k;
-    static double s, t;
-    static integer jm1;
+    integer j, k;
+    double s, t;
+    integer jm1;
 
 /*
     dpofa factors a double precision symmetric positive definite 
@@ -2044,15 +2052,15 @@ L40:
 
 /* ====================== The end of dpofa =============================== */
 
-int dtrsl(double *t, integer *ldt, integer *n, 
-	double *b, integer *job, integer *info)
+int dtrsl(double *t, integer *ldt, integer *n,
+	double *b, const integer *job, integer *info)
 {
     /* System generated locals */
     integer t_dim1, t_offset, i__1, i__2;
 
     /* Local variables */
-    static integer j, jj, case__;
-    static double temp;
+    integer j, jj, case__;
+    double temp;
     /*
     extern double ddot(integer *, double *, integer *, double *, 
 	    integer *);
@@ -2234,6 +2242,7 @@ L150:
 
 
 
+
 /*****************************************
 ******      File "miniCBLAS.c"      ******
 *****************************************/
@@ -2285,15 +2294,16 @@ L150:
  * these are the reference implementation from Netlib)
  * */
 
-/* Subroutine */ int daxpyRef(integer *n, double *da, double *dx, 
-	integer *incx, double *dy, integer *incy)
+/* Subroutine */ int daxpyRef(const integer *n, const double *da,
+        const double *dx, const integer *incx, double *dy,
+        const integer *incy)
 {
 
     /* System generated locals */
     //integer i__1;
 
     /* Local variables */
-    static integer i, m, ix, iy, mp1;
+    integer i, m, ix, iy, mp1;
 
 
 /*     constant times a vector plus a vector.   
@@ -2371,8 +2381,8 @@ L40:
 } /* daxpyRef */
 
 
-/* Subroutine */ int dcopyRef(integer *n, double *dx, integer *incx, 
-        double *dy, integer *incy)
+/* Subroutine */ int dcopyRef(const integer *n, const double *dx,
+        const integer *incx, double *dy, const integer *incy)
 {
 
 
@@ -2380,7 +2390,7 @@ L40:
     //integer i__1;
 
     /* Local variables */
-    static integer i, m, ix, iy, mp1;
+    integer i, m, ix, iy, mp1;
 
 
     /*     copies a vector, x, to a vector, y.   
@@ -2457,8 +2467,8 @@ L40:
     return 0;
 } /* dcopyRef */
 
-double ddotRef(integer *n, double *dx, integer *incx, double *dy, 
-        integer *incy)
+double ddotRef(const integer *n, const double *dx, const integer *incx,
+        const double *dy, const integer *incy)
 {
 
 
@@ -2467,9 +2477,9 @@ double ddotRef(integer *n, double *dx, integer *incx, double *dy,
     double ret_val;
 
     /* Local variables */
-    static integer i, m;
-    static double dtemp;
-    static integer ix, iy, mp1;
+    integer i, m;
+    double dtemp;
+    integer ix, iy, mp1;
 
 
     /*     forms the dot product of two vectors.   
@@ -2546,8 +2556,8 @@ L60:
     return ret_val;
 } /* ddotRef */
 
-/* Subroutine */ int dscalRef(integer *n, double *da, double *dx, 
-        integer *incx)
+/* Subroutine */ int dscalRef(const integer *n, const double *da, double *dx,
+        const integer *incx)
 {
 
 
@@ -2555,7 +2565,7 @@ L60:
     //integer i__1, i__2;
 
     /* Local variables */
-    static integer i, m, nincx, mp1;
+    integer i, m, nincx, mp1;
 
 
     /*     scales a vector by a constant.   
@@ -2624,14 +2634,16 @@ L40:
 
 
 
+
+
 /*************************************
 ******      File "print.c"      ******
 *************************************/
 
 
 
-int prn1lb(integer *n, integer *m, double *l, 
-	double *u, double *x, integer *iprint, fileType itfile, 
+int prn1lb(integer *n, integer *m, double *l,
+	double *u, double *x, integer *iprint, fileType itfile,
 	double *epsmch)
 {
 	UNUSED(itfile);
@@ -2662,7 +2674,7 @@ int prn1lb(integer *n, integer *m, double *l,
     integer i__1;
 
     /* Local variables */
-    static integer i__;
+    integer i__;
 
     /* Parameter adjustments */
     --x;
@@ -2738,7 +2750,7 @@ int prn1lb(integer *n, integer *m, double *l,
     integer i__1;
 
     /* Local variables */
-    static integer i__, imod;
+    integer i__, imod;
 
     /* Parameter adjustments */
     --g;
@@ -2790,7 +2802,7 @@ int prn1lb(integer *n, integer *m, double *l,
 int prn3lb(integer *n, double *x, double *f, integer *
 	task, integer *iprint, integer *info, fileType itfile, integer *iter, 
 	integer *nfgv, integer *nintol, integer *nskip, integer *nact, 
-	double *sbgnrm, double *time, integer *nseg, integer *word, 
+	double *sbgnrm, const double *time, integer *nseg, integer *word,
 	integer *iback, double *stp, double *xstep, integer *k, 
 	double *cachyt, double *sbtime, double *lnscht, ftnlen 
 	task_len, ftnlen word_len)
@@ -2824,7 +2836,7 @@ int prn3lb(integer *n, double *x, double *f, integer *
     integer i__1;
 
     /* Local variables */
-    static integer i__;
+    integer i__;
     /* Parameter adjustments */
     --x;
 
@@ -2944,7 +2956,7 @@ int errclb(integer *n, integer *m, double *factr,
     integer i__1;
 
     /* Local variables */
-    static integer i__;
+    integer i__;
 
     /* Parameter adjustments */
     --nbd;
@@ -2980,13 +2992,15 @@ int errclb(integer *n, integer *m, double *factr,
 
 
 
+
 /*********************************************
 ******      File "subalgorithms.c"      ******
 *********************************************/
 
 
 
-/* Subroutine */ int active(integer *n, double *l, double *u, 
+
+/* Subroutine */ int active(integer *n, double *l, double *u,
 	integer *nbd, double *x, integer *iwhere, integer *iprint, 
 	logical *prjctd, logical *cnstnd, logical *boxed)
 {
@@ -2994,7 +3008,7 @@ int errclb(integer *n, integer *m, double *factr,
     integer i__1;
 
     /* Local variables */
-    static integer i__, nbdd;
+    integer i__, nbdd;
 
 
 /*     ************ */
@@ -3109,8 +3123,8 @@ int errclb(integer *n, integer *m, double *factr,
     //double sqrt(double);
 
     /* Local variables */
-    static integer i__, k, i2;
-    static double sum;
+    integer i__, k, i2;
+    double sum;
 
 /*     ************ */
 
@@ -3257,28 +3271,28 @@ int errclb(integer *n, integer *m, double *factr,
 
 
     /* Local variables */
-    static integer i__, j;
-    static double f1, f2, dt, tj, tl, tu, tj0;
-    static integer ibp;
-    static double dtm;
+    integer i__, j;
+    double f1, f2, dt, tj, tl, tu, tj0;
+    integer ibp;
+    double dtm;
     extern /* Subroutine */ int bmv(integer *, double *, double *, 
 	    integer *, double *, double *, integer *);
-    static double wmc, wmp, wmw;
-    static integer col2;
-    static double dibp;
-    static integer iter;
-    static double zibp, tsum, dibp2;
-    static logical bnded;
-    static double neggi;
-    static integer nfree;
-    static double bkmin;
-    static integer nleft;
-    static double f2_org__;
-    static integer nbreak, ibkmin;
+    double wmc, wmp, wmw;
+    integer col2;
+    double dibp;
+    integer iter;
+    double zibp, tsum, dibp2;
+    logical bnded;
+    double neggi;
+    integer nfree;
+    double bkmin;
+    integer nleft;
+    double f2_org__;
+    integer nbreak, ibkmin;
     extern /* Subroutine */ int hpsolb(integer *, double *, integer *, 
 	    integer *);
-    static integer pointr;
-    static logical xlower, xupper;
+    integer pointr;
+    logical xlower, xupper;
 
 /*     ************ */
 
@@ -3810,11 +3824,11 @@ L999:
 	    wt_dim1, wt_offset, i__1, i__2;
 
     /* Local variables */
-    static integer i__, j, k;
-    static double a1, a2;
+    integer i__, j, k;
+    double a1, a2;
     extern /* Subroutine */ int bmv(integer *, double *, double *, 
 	    integer *, double *, double *, integer *);
-    static integer pointr;
+    integer pointr;
 
 /*     ************ */
 
@@ -3910,10 +3924,10 @@ L999:
 	    wy_dim1, wy_offset, sy_dim1, sy_offset, i__1, i__2, i__3;
 
     /* Local variables */
-    static integer i__, k, k1, m2, is, js, iy, jy, is1, js1, col2, dend, pend;
-    static integer upcl;
-    static double temp1, temp2, temp3, temp4;
-    static integer ipntr, jpntr, dbegin, pbegin;
+    integer i__, k, k1, m2, is, js, iy, jy, is1, js1, col2, dend, pend;
+    integer upcl;
+    double temp1, temp2, temp3, temp4;
+    integer ipntr, jpntr, dbegin, pbegin;
 
 /*     ************ */
 
@@ -4292,8 +4306,8 @@ L999:
 	    i__2, i__3;
 
     /* Local variables */
-    static integer i__, j, k, k1;
-    static double ddum;
+    integer i__, j, k, k1;
+    double ddum;
 
 /*     ************ */
 
@@ -4381,7 +4395,7 @@ L999:
     integer i__1;
 
     /* Local variables */
-    static integer i__, k, iact;
+    integer i__, k, iact;
 
 
 /*     ************ */
@@ -4499,9 +4513,9 @@ L999:
     integer i__1;
 
     /* Local variables */
-    static integer i__, j, k;
-    static double out, ddum;
-    static integer indxin, indxou;
+    integer i__, j, k;
+    double out, ddum;
+    integer indxin, indxou;
 
 /*     ************ */
 
@@ -4621,8 +4635,8 @@ L30:
 	    ss_dim1, ss_offset, i__1, i__2;
 
     /* Local variables */
-    static integer j;
-    static integer pointr;
+    integer j;
+    integer pointr;
 
 /*     ************ */
 
@@ -4728,8 +4742,8 @@ L30:
     double d__1, d__2;
 
     /* Local variables */
-    static integer i__;
-    static double gi;
+    integer i__;
+    double gi;
 
 /*     ************ */
 
@@ -4809,13 +4823,13 @@ L30:
     double d__1, d__2;
 
     /* Local variables */
-    static integer i__, j, k, m2;
-    static double dk;
-    static integer js, jy;
-    static double xk;
-    static integer ibd, col2;
-    static double dd_p__, temp1, temp2, alpha;
-    static integer pointr;
+    integer i__, j, k, m2;
+    double dk;
+    integer js, jy;
+    double xk;
+    integer ibd, col2;
+    double dd_p__, temp1, temp2, alpha;
+    integer pointr;
 
 /*     ********************************************************************** */
 
@@ -5143,10 +5157,10 @@ L30:
     }
     if (dd_p__ > 0.) {
         dcopy(n, &xp[1], &c__1, &x[1], &c__1);
-		if (*iprint >= 0) {
-			printf("Positive dir derivative in projection \n");
-			printf("Using the backtracking step\n");
-		}
+        if (*iprint >= 99) {
+            printf("Positive dir derivative in projection \n");
+            printf("Using the backtracking step\n");
+        }
     } else {
         goto L911;
     }
@@ -5211,6 +5225,7 @@ L911:
 
 
 
+
 /*************************************
 ******      File "timer.c"      ******
 *************************************/
@@ -5245,6 +5260,7 @@ int timer(double *ttime)
 
 
 
+
 /***************************************
 ******      File "driver2.c"      ******
 ***************************************/
@@ -5252,7 +5268,7 @@ int timer(double *ttime)
 
 
 /*
- L-BFGS-B is released under the "New BSD License" (aka "Modified BSD License"
+ L-BFGS-B is released under the "New BSD License" (aka “Modified BSD License” 
  or "3-clause license") 
  Please read attached file License.txt 
 
@@ -5313,24 +5329,24 @@ int lbfgsbc_driver2(void)
     integer i__1;
     double d__1, d__2;
     /* Local variables */
-    static double f, g[1024];
-    static integer i__;
-    static double l[1024];
-    static integer m, n;
-    static double u[1024], x[1024], t1, t2, wa[43251];
-    static integer nbd[1024], iwa[3072];
+    double f, g[1024];
+    integer i__;
+    double l[1024];
+    integer m, n;
+    double u[1024], x[1024], t1, t2, wa[43251];
+    integer nbd[1024], iwa[3072];
 /*     static char task[60]; */
-    static integer taskValue;
-    static integer *task=&taskValue; /* must initialize !! */
-    static double factr;
+    integer taskValue;
+    integer *task=&taskValue; /* must initialize !! */
+    double factr;
 /*     static char csave[60]     */
-    static integer csaveValue;
-    static integer *csave=&csaveValue;
-    static double dsave[29];
-    static integer isave[44];
-    static logical lsave[4];
-    static double pgtol;
-    static integer iprint;
+    integer csaveValue;
+    integer *csave=&csaveValue;
+    double dsave[29];
+    integer isave[44];
+    logical lsave[4];
+    double pgtol;
+    integer iprint;
     /*
     This driver shows how to replace the default stopping test 
       by other termination criteria. It also illustrates how to 
@@ -5482,6 +5498,7 @@ L111:
     /*     If task is neither FG nor NEW_X we terminate execution. */
     return 0;
 } /* MAIN__ */
+
 
 
 
