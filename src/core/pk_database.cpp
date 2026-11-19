@@ -564,13 +564,13 @@ void CPKDatabase::PrintTree( FILE *a, bool color, bool line ) const {
 		pkprintf_or_file( PK_COL_WHITE, a, "--------------------------------------------------------------------\n" );
 		pkprintf_or_file( PK_COL_WHITE, a, "  Entry Source:" );
 		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_DEFAULT ) != ia.end())
-			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_DEFAULT ), a, "  [Default]" );
+			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_DEFAULT ), a, "  Default [D]" );
 		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_INPUTFILE ) != ia.end())
-			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_INPUTFILE ), a, "  [Input File]" );
+			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_INPUTFILE ), a, "    Input File [I]" );
 		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_HOST ) != ia.end())
-			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_HOST ),  a, "  [Host Override]" );
+			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_HOST ),  a, "    Host Override [H]" );
 		if (std::find( ia.begin(), ia.end(), PK_DATABASE_SOURCE_UNKNOWN ) != ia.end())
-			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_UNKNOWN ),  a, "  [Unknown]" );
+			pkprintf_or_file( PKDBSourceColFunc( PK_DATABASE_SOURCE_UNKNOWN ),  a, "    Unknown [?]" );
 		pkprintf_or_file( a, "\n" );
 	}
 
@@ -600,9 +600,24 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 	for (z=1;z<depth;z++) if ((bitmask & pow2n( z )) != 0) pkprintf_or_file( a, "|   " ); else pkprintf_or_file( a, "    " );
 	if (depth != 0) { if (w) pkprintf_or_file( a, "|--" ); else pkprintf_or_file( a, "`--" );	}
 
-	if (elem->m_pParent != NULL)
-		pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_iSource ) : PK_COL_WHITE, a, " <%s>", elem->m_sName.c_str() );
-	else
+	if (elem->m_pParent != NULL) {
+		std::string tstr = std::string( "<" ) + elem->m_sName + ">";
+		switch( elem->m_iSource ) {
+			case PK_DATABASE_SOURCE_DEFAULT:
+				tstr += " [D]";
+				break;
+			case PK_DATABASE_SOURCE_INPUTFILE:
+				tstr += " [I]";
+				break;
+			case PK_DATABASE_SOURCE_HOST:
+				tstr += " [H]";
+				break;
+			case PK_DATABASE_SOURCE_UNKNOWN:
+			default:
+				tstr += " [?]";
+		}
+		pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_iSource ) : PK_COL_WHITE, a, " %s", tstr.c_str() );
+	} else
 		pkprintf_or_file( PK_COL_WHITE, a, "ROOT" );
 	pkprintf_or_file( a, "\n" );
 
@@ -652,7 +667,22 @@ void CPKDatabase::REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, 
 			pkprintf_or_file( a, "`--" );
 		else
 			pkprintf_or_file( a, "|--" );
-		pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL, a, " %-*s", maxl, elem->m_oaEntries[ z ]->GetKey() );
+		std::string tstr = elem->m_oaEntries[ z ]->GetKey();
+		switch( elem->m_oaEntries[ z ]->m_iSource ) {
+			case PK_DATABASE_SOURCE_DEFAULT:
+				tstr = "[D] " + tstr;
+				break;
+			case PK_DATABASE_SOURCE_INPUTFILE:
+				tstr = "[I] " + tstr;
+				break;
+			case PK_DATABASE_SOURCE_HOST:
+				tstr = "[H] " + tstr;
+				break;
+			case PK_DATABASE_SOURCE_UNKNOWN:
+			default:
+				tstr = "[?] " + tstr;
+		}
+		pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL, a, " %-*s", maxl+4, tstr.c_str() );
 		if (elem->m_oaEntries[ z ]->GetValue()->GetType() != PK_DATABASE_TYPE_VOID) {
 			pkprintf_or_file( color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL, a, " --> " );
 			REC_PrintValue( a, elem->m_oaEntries[ z ]->GetValue(), color ? PKDBSourceColFunc( elem->m_oaEntries[ z ]->m_iSource ) : PK_COL_NORMAL );

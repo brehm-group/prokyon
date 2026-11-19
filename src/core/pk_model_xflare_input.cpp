@@ -100,7 +100,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Real(    "rmsl_exponent",  4.0,           PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_e",   0.5,    "kJ mol^-1",        PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_f",   2.0,    "kJ mol^-1 A^-1",   PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_f",   10.0,   "kJ mol^-1 A^-1",   PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_s",   0.06,   "kJ mol^-1 A^-3",   PK_DATABASE_SOURCE_DEFAULT );
 
 	// The default threshold depends on the trigger; an invalid trigger is reported in Parse_Input()
@@ -116,7 +116,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	m_pDBModelSection->CreateMissingEntry_Real(    "unit_factor",    1.0,           PK_DATABASE_SOURCE_DEFAULT );
 
-	m_pDBModelSection->CreateMissingEntry_Integer( "optimize_hyps",  5,             PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "optimize_hyps",  10,            PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Boolean( "forced_ml",      false,         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Boolean( "timing_no_restart",  false,     PK_DATABASE_SOURCE_DEFAULT );
@@ -145,7 +145,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		sec_kernel->CreateMissingEntry_Flag(       "type",               "NDP",               PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateMissingEntry_Real(       "power",              2.0,                 PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real_Unit(  "sigma",              200.0, "kJ mol^-1",  PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Real_Unit(  "sigma",              100.0, "kJ mol^-1",  PK_DATABASE_SOURCE_DEFAULT );
 
 		sec_kernel->CreateMissingEntry_Flag(       "selector_env",       "scaled_local",      PK_DATABASE_SOURCE_DEFAULT );
 
