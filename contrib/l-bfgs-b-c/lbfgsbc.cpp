@@ -3272,7 +3272,7 @@ int errclb(integer *n, integer *m, double *factr,
 
     /* Local variables */
     integer i__, j;
-    double f1, f2, dt, tj, tl, tu, tj0;
+    double f1, f2, dt, tj, tl=0.0, tu=0.0, tj0;
     integer ibp;
     double dtm;
     extern /* Subroutine */ int bmv(integer *, double *, double *, 
