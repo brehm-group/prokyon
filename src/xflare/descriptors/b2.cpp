@@ -1425,6 +1425,130 @@ PK_PRAGMA_OMP( "omp parallel for" )
  * @return CPKLAMatrixD The force derivative matrix for the specified species as
  * (Forces [n_neighbors * 3] x Descriptors [n_d]).
  */
+#ifdef PK_OPT_OS
+
+
+// OS 19.11.2026: As in compute_force_dot(), the force dervs of a neighbor are zero outside
+// the block of its species, so only the terms with force dervs in that block are summed.
+CPKLAMatrixD CXF_B2::compute_force_dervs(
+		const CXF_DescriptorValues & desc, const int species
+	) {
+
+	PK_TIMER_START_2( XFLARE_B2_compute_force_dervs );
+
+	const int nos  = desc.m_descriptor_settings[ 0 ];
+	const int N    = desc.m_descriptor_settings[ 1 ];
+	const int lmax = desc.m_descriptor_settings[ 2 ];
+	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
+	const int n_clusters = (int)desc.m_atom_indices[ species ].size();
+
+	CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
+
+	const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#else
+		const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#endif
+	const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
+	const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
+	double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+	const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
+
+	// Species and first row in force_dervs of every atom
+	std::vector<int> atom_species( desc.m_n_atoms, 0 );
+	std::vector<int> force_start( desc.m_n_atoms + 1, 0 );
+
+	for (int ts = 0; ts < nos; ts++) {
+		for (int ti = 0; ti < (int)desc.m_atom_indices[ ts ].size(); ti++) {
+			atom_species[ desc.m_atom_indices[ ts ][ ti ] ] = ts;
+			force_start[ desc.m_atom_indices[ ts ][ ti ] + 1 ] = desc.m_neighbor_counts[ ts ][ ti ] * 3;
+		}
+	}
+
+	for (int i = 0; i < desc.m_n_atoms; i++)
+		force_start[ i + 1 ] += force_start[ i ];
+
+	// One item per cluster and n1: its columns of descriptor_force_dervs stay in cache,
+	// and species with fewer atoms than threads still keep all threads busy
+PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
+	for (int it = 0; it < n_clusters * n_radial; it++) {
+
+		const int cluster = it / n_radial;
+		const int n1 = it % n_radial;
+		const int atom = desc.m_atom_indices[ species ][ cluster ];
+		const int row_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
+		const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
+		const double *sbv_atom = sbv + (size_t)atom * sbv_y;
+
+		if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
+			m_IN.pkiprintf_err( "\nCXF_B2::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
+				row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
+			PKABORT;
+		}
+
+		// Columns (n1, n2 >= n1, l) of this item, the first one is counter0
+		const int counter0 = (n1 * n_radial - n1 * (n1 - 1) / 2) * (lmax + 1);
+		const int n_cols = (n_radial - n1) * (lmax + 1);
+
+		for (int c = 0; c < n_cols; c++)
+			std::fill_n( dfd + (size_t)(counter0 + c) * dfd_y + row_counter, n_atom_neighbors * 3, 0.0 );
+
+		for (int n = 0; n < n_atom_neighbors; n++) {
+
+			const int t = atom_species[ desc.m_neighbor_indices[ species ][ row_counter / 3 + n ] ];
+			const bool f1 = (n1 / N == t);  // force dervs at n1 are nonzero
+			const size_t ind = (size_t)force_start[ atom ] + n * 3;  // row of force_dervs
+
+			for (int n2 = n1; n2 < n_radial; n2++) {
+
+				const bool f2 = (n2 / N == t);  // force dervs at n2 are nonzero
+				if (!f1 && !f2)
+					continue;
+
+				for (int l = 0; l < (lmax + 1); l++) {
+
+					const int n1_l = n1 * n_harmonics + l * l;
+					const int n2_l = n2 * n_harmonics + l * l;
+					const int n_m  = 2 * l + 1;
+					const int counter = counter0 + (n2 - n1) * (lmax + 1) + l;  // column of descriptor_force_dervs
+					double *out = dfd + (size_t)counter * dfd_y + row_counter + n * 3;
+
+					for (int comp = 0; comp < 3; comp++) {
+
+						double a = 0;
+
+						if (f1 && f2) {
+							for (int m = 0; m < n_m; m++)
+								a += sbv_atom[ n1_l + m ] * sbfd[ ind + comp + (n2_l + m) * sbfd_y ] +
+									 sbv_atom[ n2_l + m ] * sbfd[ ind + comp + (n1_l + m) * sbfd_y ];
+						} else if (f2) {
+							for (int m = 0; m < n_m; m++)
+								a += sbv_atom[ n1_l + m ] * sbfd[ ind + comp + (n2_l + m) * sbfd_y ];
+						} else {
+							for (int m = 0; m < n_m; m++)
+								a += sbv_atom[ n2_l + m ] * sbfd[ ind + comp + (n1_l + m) * sbfd_y ];
+						}
+
+						out[ comp ] = a;
+					} // force component
+				} // l
+			} // n2
+		} // neighbor
+	} // cluster and n1
+
+	PK_TIMER_STOP_2( XFLARE_B2_compute_force_dervs );
+
+	return descriptor_force_dervs;
+}
+
+
+#else // not PK_OPT_OS
+
+
 CPKLAMatrixD CXF_B2::compute_force_dervs(
 		const CXF_DescriptorValues & desc, const int species
 	) {
@@ -1539,6 +1663,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	#endif
 }
+
+
+#endif // PK_OPT_OS
 
 
 #endif

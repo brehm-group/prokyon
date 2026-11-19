@@ -1003,6 +1003,8 @@ void CXF_B3::precompute_angular_indices( int lmax ) {
 	const int lp1_2 = (lmax + 1) * (lmax + 1);
 	const int lp1_4 = lp1_2 * lp1_2;
 
+	// With Condon-Shortley Y_lm the (-m) triplet is (-1)^(l1+l2+l3) times the conjugate of the (m) one:
+	// the real parts cancel for odd l1+l2+l3 (dropped) and are equal for even (one kept, w3j doubled)
 	for (int l1 = 0; l1 < (lmax + 1); l1++) {
 		const int ind_1 = lp1_4 * l1 * l1;
 		for (int l2 = 0; l2 < (lmax + 1); l2++) {
@@ -1011,6 +1013,10 @@ void CXF_B3::precompute_angular_indices( int lmax ) {
 				if ((abs( l1 - l2 ) > l3) || (l3 > l1 + l2))
 					continue;
 				const int ind_3 = ind_2 + l3 * l3 * (2 * l2 + 1) * (2 * l1 + 1);
+
+				// Odd l1+l2+l3: the component is zero, so it is not part of the descriptor
+				if ((l1 + l2 + l3) % 2 != 0)
+					continue;
 
 				// Create a bucket for this specific l-combination
 				lTriplet current_l_triplet;
@@ -1023,13 +1029,24 @@ void CXF_B3::precompute_angular_indices( int lmax ) {
 							if (m1 + m2 + m3 - l1 - l2 - l3 != 0)
 								continue;
 
+							// Keep one triplet of each (m, -m) pair, with weight 2:
+							// the one with m1 > 0, or m1 = 0 and m2 > 0 (the loop indices are m + l).
+							// The triplet with all m = 0 is its own mirror and is kept once.
+							double weight;
+							if ((m1 > l1) || ((m1 == l1) && (m2 > l2)))
+								weight = 2.0;
+							else if ((m1 == l1) && (m2 == l2))
+								weight = 1.0;
+							else
+								continue;
+
 							mTriplet triplet;
 
 							triplet.h1 = l1 * l1 + m1;
 							triplet.h2 = l2 * l2 + m2;
 							triplet.h3 = l3 * l3 + m3;
 
-							triplet.w3j = m_wigner3j_coeffs( ind_5 + m3 );
+							triplet.w3j = weight * m_wigner3j_coeffs( ind_5 + m3 );
 
 							// Add to the current l bucket
 							current_l_triplet.triplets.push_back( triplet );

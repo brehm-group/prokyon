@@ -701,11 +701,12 @@ CPKLAVectorD CXF_NormalizedDotProduct::self_kernel_struc( const CXF_DescriptorVa
 		#ifdef PK_XFLARE_LOWMEM
 			// Reconstruct the force derivative matrix locally for this species
 			const CPKLAMatrixD force_dervs = struc.m_pDescriptor->compute_force_dervs( struc, s );
+			// (n_struc x 3 * n_neigh_total), from the descriptor's own (factorized) contraction
+			const CPKLAMatrixD force_dot_T = struc.m_pDescriptor->compute_force_dot( struc.m_descriptors[ s ], struc, s );
 		#else
 			const CPKLAMatrixD & force_dervs = struc.m_descriptor_force_dervs[ s ];
+			const CPKLAMatrixD force_dot_T = LA_MatMatMul_NT( struc.m_descriptors[ s ], force_dervs );
 		#endif
-
-		const CPKLAMatrixD force_dot   = LA_MatMatMul_NT( force_dervs, struc.m_descriptors[ s ] );
 
 		#ifdef PK_XFLARE_STRESS
 			const CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs, force_dervs );
@@ -725,7 +726,7 @@ CPKLAVectorD CXF_NormalizedDotProduct::self_kernel_struc( const CXF_DescriptorVa
 		// TODO: Parallelize.
 		CPKLAMatrixD par_mat = CPKLAMatrixD::Zero( m_IN, n_struc, n_elements );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 		for (int i = 0; i < n_struc; i++) {
 
 			const double norm_i = struc.m_descriptor_norms[ s ]( i );
@@ -806,15 +807,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 							const int f_ind_1 = 3 * ind1 + m;
 							const int f_ind_2 = 3 * ind2 + m;
-							const double v1 = force_dot( f_ind_1, j ) / norm_ij - norm_dot * struc_force_dot( f_ind_1 ) / norm_i2;
-							const double v2 = force_dot( f_ind_2, i ) / norm_ij - norm_dot * struc_force_dot( f_ind_2 ) / norm_j2;
+							const double v1 = force_dot_T( j, f_ind_1 ) / norm_ij - norm_dot * struc_force_dot( f_ind_1 ) / norm_i2;
+							const double v2 = force_dot_T( i, f_ind_2 ) / norm_ij - norm_dot * struc_force_dot( f_ind_2 ) / norm_j2;
 							#ifdef PK_XFLARE_STRESS
 								const double v3 = force_force( f_ind_1, f_ind_2 ) / norm_ij;
 							#else
 								const double v3 = force_force_entry( fdT, n_desc, f_ind_1, f_ind_2 ) / norm_ij;
 							#endif
-							const double v4 = struc_force_dot( f_ind_1 ) * force_dot( f_ind_2, i ) / ( norm_i3 * norm_j );
-							const double v5 = struc_force_dot( f_ind_2 ) * force_dot( f_ind_1, j ) / ( norm_i * norm_j3 );
+							const double v4 = struc_force_dot( f_ind_1 ) * force_dot_T( i, f_ind_2 ) / ( norm_i3 * norm_j );
+							const double v5 = struc_force_dot( f_ind_2 ) * force_dot_T( j, f_ind_1 ) / ( norm_i * norm_j3 );
 							const double v6 = struc_force_dot( f_ind_1 ) * struc_force_dot( f_ind_2 ) * norm_dot / ( norm_i2 * norm_j2 );
 
 							const double kern_val = sig_sq * mult_fac * ( c1 * v1 * v2 + c2 * ( v3 - v4 - v5 + v6 ) );

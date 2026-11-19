@@ -48,6 +48,9 @@
 // Compute SOR uncertainty along with prediction?
 //#define PK_XFLARE_COMPUTE_SOR
 
+// Compute DTC uncertainty along with prediction?
+//#define PK_XFLARE_COMPUTE_DTC
+
 // Use the Eigen linear algebra library?
 #define PK_BUILD_EIGEN
 

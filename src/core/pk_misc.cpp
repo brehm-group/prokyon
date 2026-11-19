@@ -351,6 +351,9 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		tsa.push_back( "COMPUTE_SOR" );
 	#endif
+	#ifdef PK_XFLARE_COMPUTE_DTC
+		tsa.push_back( "COMPUTE_DTC" );
+	#endif
 	#ifdef PK_XFLARE_NO_KUF
 		tsa.push_back( "XFLARE_NO_KUF" );
 	#endif

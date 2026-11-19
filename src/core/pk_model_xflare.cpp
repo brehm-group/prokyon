@@ -741,7 +741,12 @@ int CPKModel_XFlare::Predict() {
 
 	const bool mean = true;
 	const bool local = true;
-	const bool dtc = false;
+
+	#ifdef PK_XFLARE_COMPUTE_DTC
+		const bool dtc = true;
+	#else
+		const bool dtc = false;
+	#endif
 
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		const bool sor = true;
