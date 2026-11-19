@@ -2741,7 +2741,7 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecKeepVals( const CPKLAVectorD_Eigen & v, s
 
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixD_Eigen & m, std::vector<int> & i ) {
 	CPKLAMatrixD_Eigen tmp( m_IN );
-	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( i, Eigen::all );
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( i, Eigen::placeholders::all );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	return tmp;
 }
@@ -2751,7 +2751,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixD_Eigen & m, s
 
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepCols( const CPKLAMatrixD_Eigen & m, std::vector<int> & j ) {
 	CPKLAMatrixD_Eigen tmp( m_IN );
-	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( Eigen::all, j );
+	*(Eigen::MatrixXd*)tmp.m_pMatrix = (*(Eigen::MatrixXd*)m.m_pMatrix)( Eigen::placeholders::all, j );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	return tmp;
 }
