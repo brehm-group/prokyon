@@ -163,12 +163,14 @@ CPKLAVectorD_Eigen::~CPKLAVectorD_Eigen() {
 
 
 CPKLAVectorD_Eigen & CPKLAVectorD_Eigen::operator = ( const CPKLAVectorD_Eigen & vec ) {
+	if (&vec == this)
+		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
 	if (m_pVector == NULL) {
 		m_IN.pkiprintf_err( "\nCPKLAVectorD_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
 		PKABORT;
 	}
 	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
-	*(Eigen::VectorXd*)m_pVector = *(Eigen::VectorXd*)vec.m_pVector;
+	(*(Eigen::VectorXd*)m_pVector).noalias() = *(Eigen::VectorXd*)vec.m_pVector;
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::VectorXd*)m_pVector)->rows()*sizeof(double) );
 	return *this;
 }
