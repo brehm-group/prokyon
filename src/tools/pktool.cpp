@@ -372,6 +372,10 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 		inst.pkiprintf( "   RMS(SOR)   MAX(SOR)" ); // SOR columns
 	#endif
 
+	#ifdef PK_XFLARE_COMPUTE_DTC
+		inst.pkiprintf( "   RMS(DTC)   MAX(DTC)" ); // DTC columns
+	#endif
+
 	#ifdef PK_MEMLOG
 		inst.pkiprintf( "        Memory" );
 	#endif
@@ -394,6 +398,10 @@ void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
 
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		inst.pkiprintf( "----------------------" ); // SOR columns
+	#endif
+
+	#ifdef PK_XFLARE_COMPUTE_DTC
+		inst.pkiprintf( "----------------------" ); // DTC columns
 	#endif
 
 	// Structs
@@ -777,6 +785,10 @@ int main( int argc, char *argv[] ) {
 				double sor_rms = 0.0, sor_max = 0.0;
 			#endif
 
+			#ifdef PK_XFLARE_COMPUTE_DTC
+				double dtc_rms = 0.0, dtc_max = 0.0;
+			#endif
+
 
 			// Only a fresh run has no model to predict the first step with
 			if (nopredict)
@@ -829,6 +841,16 @@ int main( int argc, char *argv[] ) {
 						sor_max = psnap_xf->m_faSOR[ z ];
 				}
 				sor_rms = sqrt( sor_rms / m_IN.GetSystem()->GetAtomCount() );
+			#endif
+
+			#ifdef PK_XFLARE_COMPUTE_DTC
+				// DTC is a per-component std as well
+				for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
+					dtc_rms += SQR( psnap_xf->m_faDTC[ z ] );
+					if (psnap_xf->m_faDTC[ z ] > dtc_max)
+						dtc_max = psnap_xf->m_faDTC[ z ];
+				}
+				dtc_rms = sqrt( dtc_rms / m_IN.GetSystem()->GetAtomCount() );
 			#endif
 
 
@@ -893,6 +915,10 @@ _nopredict:
 
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max ); // SOR columns
+				#endif
+
+				#ifdef PK_XFLARE_COMPUTE_DTC
+					m_IN.pkiprintf( "  %9.3f  %9.3f", dtc_rms, dtc_max ); // DTC columns
 				#endif
 
 				#ifdef PK_MEMLOG
@@ -988,6 +1014,14 @@ _nopredict:
 					// SOR columns
 					if (!nopredict)
 						m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max );
+					else
+						m_IN.pkiprintf( "  %9s  %9s", "", "" );
+				#endif
+
+				#ifdef PK_XFLARE_COMPUTE_DTC
+					// DTC columns
+					if (!nopredict)
+						m_IN.pkiprintf( "  %9.3f  %9.3f", dtc_rms, dtc_max );
 					else
 						m_IN.pkiprintf( "  %9s  %9s", "", "" );
 				#endif

@@ -414,6 +414,49 @@ protected:
 	}
 
 
+#ifdef PK_XFLARE_LOWMEM
+	// ------------------------------------------------------------
+	// Force Derivatives
+	// ------------------------------------------------------------
+	// compute_force_dervs() must equal the transpose of compute_force_dot() with an identity env,
+	// which check_gradient() compares to finite differences.
+	template <typename DescriptorType>
+	void check_force_dervs(DescriptorType& desc) {
+		std::vector<CXF_Descriptor*> calcs = {&desc};
+
+		CXF_Structure struc(m_IN, cell, species, positions, cutoff, calcs);
+		CXF_DescriptorValues desc_vals = desc.compute_struc(struc);
+
+		int n_d = desc_vals.m_n_descriptors;
+		CPKLAMatrixD identity_env = CPKLAMatrixD::Identity(m_IN, n_d, n_d);
+
+		for (int s = 0; s < desc_vals.m_n_types; s++) {
+
+			if (desc_vals.m_n_clusters_by_type[s] == 0)
+				continue;
+
+			CPKLAMatrixD force_dervs = desc.compute_force_dervs(desc_vals, s);
+			CPKLAMatrixD force_dot = desc.compute_force_dot(identity_env, desc_vals, s);
+
+			ASSERT_EQ(force_dervs.GetRows(), force_dot.GetCols());
+			ASSERT_EQ(force_dervs.GetCols(), force_dot.GetRows());
+
+			double max_abs = 0.0;
+			for (int i = 0; i < force_dervs.GetRows(); i++)
+				for (int n = 0; n < n_d; n++)
+					max_abs = std::max(max_abs, std::abs(force_dot(n, i)));
+
+			const double tolerance = 1e-12 * max_abs;
+
+			for (int i = 0; i < force_dervs.GetRows(); i++)
+				for (int n = 0; n < n_d; n++)
+					EXPECT_NEAR(force_dervs(i, n), force_dot(n, i), tolerance)
+						<< "Force derivative mismatch for species " << s << ", row " << i << ", feature " << n;
+		} // species
+	}
+#endif
+
+
 	// ------------------------------------------------------------
 	// Normalization
 	// ------------------------------------------------------------

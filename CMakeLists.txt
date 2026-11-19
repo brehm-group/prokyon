@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 project(prokyon LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 11 CACHE STRING "C++ standard")
+set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ standard")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Default to Debug unless the user asked for something else (-DCMAKE_BUILD_TYPE=Release).
@@ -156,16 +156,6 @@ endif()
 
 if(USE_MARCH_NATIVE AND PROKYON_HAS_MARCH_NATIVE)
 	target_compile_options(prokyon_core PUBLIC -march=native)
-endif()
-
-# pktests links these objects and GoogleTest >= 1.13 requires C++17.
-if(BUILD_TESTS)
-	target_compile_features(prokyon_core PUBLIC cxx_std_17)
-	if(CMAKE_CXX_STANDARD LESS 17)
-		message(STATUS
-			"BUILD_TESTS=ON: raising prokyon.omp from C++${CMAKE_CXX_STANDARD} "
-			"to C++17 to match GoogleTest and pktests")
-	endif()
 endif()
 
 add_executable(prokyon.omp ${prokyon_main_sources})

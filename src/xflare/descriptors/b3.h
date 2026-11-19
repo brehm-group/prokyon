@@ -102,7 +102,7 @@ public:
 
 	struct mTriplet {
 		int h1, h2, h3;
-		double w3j;
+		double w3j;  // times 2 when the triplet also stands for its (-m) mirror
 	};
 
 	struct lTriplet {

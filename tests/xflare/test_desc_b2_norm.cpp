@@ -60,6 +60,13 @@ TEST_F(B2NormTest, DescriptorGradient) {
 }
 
 
+#ifdef PK_XFLARE_LOWMEM
+TEST_F(B2NormTest, ForceDervs) {
+	check_force_dervs(*descriptor);
+}
+#endif
+
+
 TEST_F(B2NormTest, Normalization) {
 
 	// The unnormalized counterpart, same settings, to normalize against.

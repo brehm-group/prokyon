@@ -71,12 +71,12 @@ restart = false
 	# Noise hyperparameters: assumed standard deviation of the reference labels around the model
 	# Energy noise per atom (kJ/mol) (default: 0.5)
 	noise_e = 0.5
-	# Force noise per Cartesian component (kJ/mol/Angstrom) (default: 2.0)
-	noise_f = 2.0
+	# Force noise per Cartesian component (kJ/mol/Angstrom) (default: 10.0)
+	noise_f = 10.0
 	# Stress noise per tensor component (kJ/mol/Angstrom^3) (default: 0.06)
 	noise_s = 0.06
-	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 5)
-	optimize_hyps = 5
+	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 10)
+	optimize_hyps = 10
 	# Energy offset in kJ/mol: subtracted from the reference energies before training, added back to the predicted energies.
 	# Needed for raw reference total energies. If omitted, pktool uses its own estimate; other hosts use no offset.
 	# A value set by the host takes precedence
@@ -98,8 +98,8 @@ restart = false
 		type = NDP
 		# Kernel exponent {2.0} (default: 2.0)
 		power = 2.0
-		# Kernel signal amplitude (kJ/mol) (default: 200.0)
-		sigma = 200.0
+		# Kernel signal amplitude (kJ/mol) (default: 100.0)
+		sigma = 100.0
 		# Score metric for adding atom environments to the sparse set: {raw_local, scaled_local} (default: scaled_local)
 		# raw_local    : local uncertainty of this kernel
 		# scaled_local : local uncertainty of this kernel, scaled per atom to a force error over the last history_ref reference steps
