@@ -620,8 +620,6 @@ void WriteHeader( CPKInstance & inst ) {
 
 		#ifdef NDEBUG
 			inst.pkiprintf( ", NDEBUG" );
-		//#else
-		//	inst.pkiprintf( ", DEBUG" );
 		#endif
 
 		#ifdef _MSVC_LANG // Visual studio does not set __cplusplus correctly...
@@ -630,7 +628,15 @@ void WriteHeader( CPKInstance & inst ) {
 			inst.pkiprintf( ", __cplusplus=%s", TOSTRING(__cplusplus) );
 		#endif
 
+
 		inst.pkiprintf( "\n" );
+
+		#ifndef NDEBUG
+			inst.pkiprintf( PK_COL_WHITE, "  * " );
+			inst.pkiprintf( PK_COL_RED, "This is a debug build. For release, define \"NDEBUG\"." );
+			inst.pkiprintf( "\n" );
+		#endif
+
 
 	} /****************************************************************************************************************/
 

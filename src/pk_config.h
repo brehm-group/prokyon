@@ -188,6 +188,12 @@
 
 
 
+#ifdef NDEBUG
+	#define EIGEN_NO_DEBUG
+#endif
+
+
+
 // This file was included from the Prokyon code, not from some contributed external library
 #if !defined(INC__PK_GLOBAL_H)
 

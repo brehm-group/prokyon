@@ -208,6 +208,14 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( LINALG_Mat_Transpose                );
 	ADD_TIMER( LINALG_Mat_Inverse                  );
 	ADD_TIMER( LINALG_Mat_InsertRows               );
+	ADD_TIMER( LINALG_Form_A_Matrix                );
+	ADD_TIMER( LINALG_Mat_KeepRowsCols             );
+	ADD_TIMER( LINALG_Mat_KeepCols                 );
+	ADD_TIMER( LINALG_Mat_KeepRows                 );
+	ADD_TIMER( LINALG_Mat_Scale                    );
+	ADD_TIMER( LINALG_ToDiagonalMatrix             );
+	ADD_TIMER( LINALG_Mat_Add                      );
+	ADD_TIMER( LINALG_Mat_Diff                     );
 }
 
 
