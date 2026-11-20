@@ -353,6 +353,8 @@ public:
 
 	CPKDatabaseEntry* CreateOrReplaceEntry_Real( const char *key, double value, int source );
 
+	CPKDatabaseEntry* CreateOrReplaceEntry_Boolean( const char *key, bool value, int source );
+
 
 private:
 

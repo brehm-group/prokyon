@@ -85,7 +85,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	std::string ts;
 
 
-	m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "QR",          PK_DATABASE_SOURCE_DEFAULT );
+	//m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "QR",          PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "Cholesky",    PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Flag(    "sparse_method",  "CUR",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_matrix", "Kuu",         PK_DATABASE_SOURCE_DEFAULT );
@@ -113,7 +114,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	}
 
 	m_pDBModelSection->CreateMissingEntry_Integer( "high_err_nenvs",   0,           PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "high_err_thresh",  20.0,        PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit( "high_err_thresh", 20.0, "kJ mol^-1",   PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Real(    "unit_factor",    1.0,           PK_DATABASE_SOURCE_DEFAULT );
 
@@ -1215,10 +1216,64 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "noise_e" )) {
+	} else if (Match( m_pTempParameter->m_sParameterName, "env_thresh" )) {
 	/*******************************************************************************************************/
 
 		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		if (!sec_kernel->CreateOrReplaceEntry_Real( "env_thresh", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "env_buffer" )) {
+	/*******************************************************************************************************/
+
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		if (!sec_kernel->CreateOrReplaceEntry_Integer( "env_buffer", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "noise_e" )) {
+	/*******************************************************************************************************/
 
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
@@ -1241,8 +1296,6 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 	} else if (Match( m_pTempParameter->m_sParameterName, "noise_f" )) {
 	/*******************************************************************************************************/
 
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
@@ -1264,8 +1317,6 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 	} else if (Match( m_pTempParameter->m_sParameterName, "noise_s" )) {
 	/*******************************************************************************************************/
 
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
@@ -1281,6 +1332,237 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 		}
 
 		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "noise_s", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "nenvs_min" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "nenvs_min", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "nenvs_avg" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "nenvs_avg", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "high_err_nenvs" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "high_err_nenvs", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "ref_history" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "ref_history", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "high_err_thresh" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "high_err_thresh", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "ref_thresh" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "ref_thresh", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "ref_interval" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "ref_interval", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "ref_exponent" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "ref_exponent", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "write_archive" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_BOOLEAN) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Boolean after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Boolean( "write_archive", pval->ConstBoolean(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "write_clusters" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_BOOLEAN) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Boolean after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Boolean( "write_clusters", pval->ConstBoolean(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "forced_ml" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_BOOLEAN) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Boolean after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Boolean( "forced_ml", pval->ConstBoolean(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/

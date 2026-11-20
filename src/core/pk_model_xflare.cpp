@@ -407,6 +407,10 @@ int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int & result 
 			if (m_iaOptimizeHyps[ z ] <= m_iRefSteps)
 				result++;
 
+	} else if (strcmp_nocase( s, "Species_Count" ) == 0) {
+
+		result = SpeciesCount();
+
 	} else {
 
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_Int(): Error: Status integer \"%s\" is unknown.\n\n", s );

@@ -2397,6 +2397,41 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_Real( const char *key
 
 
 
+CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_Boolean( const char *key, bool value, int source ) {
+
+	CPKDatabaseEntry *pent;
+
+	pent = GetNextEntryByKey( key );
+
+	if (pent == NULL) {
+
+		pent = new CPKDatabaseEntry( this );
+		pent->m_sKey = key;
+		pent->m_bDuplicateAllowed = false;
+		pent->m_bTouched = false;
+		pent->m_oValue.m_iType = PK_DATABASE_TYPE_BOOLEAN;
+
+		m_oaEntries.push_back( pent );
+
+	} else {
+
+		if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_BOOLEAN) {
+			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_Boolean(): Error: Expected entry \"%s\" of section \"%s\" to be a Boolean, but found %s.\n\n",
+				key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
+			return NULL;
+		}
+	}
+
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+	pent->m_oValue.m_iInteger = value ? 1 : 0;
+
+	return pent;
+}
+
+
+
+
 
 CPKDatabase::~CPKDatabase() {
 

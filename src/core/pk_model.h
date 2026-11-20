@@ -156,6 +156,16 @@ public:
 	}
 
 
+	std::string & Flag() {
+		if (m_iType != PK_PARAMETER_TYPE_FLAG) {
+			pkprintf_err( "\nCPKModelParameterValue::Flag(): Error: Type is %s instead of Flag.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+		return *(std::string*)m_oValue.m_pValuePointer;
+	}
+
+
 	const std::string & ConstFlag() const {
 		if (m_iType != PK_PARAMETER_TYPE_FLAG) {
 			pkprintf_err( "\nCPKModelParameterValue::ConstFlag(): Error: Type is %s instead of Flag.\n\n",
@@ -163,6 +173,16 @@ public:
 			PKABORT;
 		}
 		return *(std::string*)m_oValue.m_pValuePointer;
+	}
+
+
+	bool ConstBoolean() const {
+		if (m_iType != PK_PARAMETER_TYPE_BOOLEAN) {
+			pkprintf_err( "\nCPKModelParameterValue::ConstBoolean(): Error: Type is %s instead of Boolean.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+		return (m_oValue.m_iValueInteger != 0);
 	}
 
 
