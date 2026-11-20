@@ -172,6 +172,9 @@ public:
 
 	/* Structure* */ void *m_pStructure;
 
+	// Result of ReceiveCanPredict(): -1 = not asked, 0 = reference step, 1 = ML step
+	int m_iCanPredict;
+
 	std::vector<unsigned int> m_iaEnvsAdded;
 
 	std::vector<double> m_faSOR;
@@ -181,7 +184,8 @@ public:
 
 
 private:
-	explicit CPKSnapshot_XFlare( CPKSystem & sys ) : CPKSnapshot( sys ), m_pStructure( NULL ) {
+	explicit CPKSnapshot_XFlare( CPKSystem & sys ) : CPKSnapshot( sys ), m_pStructure( NULL ),
+			m_iCanPredict( -1 ) {
 	}
 };
 
@@ -361,6 +365,10 @@ private:
 	int UpdateModel();
 
 
+	// Computes the local uncertainties, and SOR / DTC in builds with their switches, unless already done for this snapshot
+	int PredictUncertainties();
+
+
 	// env_ids: atoms whose environments are added, one list per kernel. NULL adds all environments
 	int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::vector<std::vector<int> > *env_ids );
 
@@ -501,7 +509,7 @@ private:
 	CPKXFlareTrigger *m_pTrigger;
 	std::vector<CPKXFlareSelector*> m_oaSelectors; // One per kernel
 
-	// The last history_ref + 1 reference frames, from which the restart rebuilds the trigger and selector histories
+	// The last ref_history + 1 reference frames, from which the restart rebuilds the trigger and selector histories
 	CPKRingBuffer<CPKXFlareHistoryFrame> m_oaHistoryFrames;
 
 	bool m_bHostKernelSet;

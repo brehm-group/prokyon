@@ -115,6 +115,7 @@ void CPKMemLogEngine::Initialize() {
 	ADD_MEMLOG( MAT_CLDESC_descriptors );
 
 	ADD_MEMLOG( MAT_STRUCTURE_relative_positions );
+	ADD_MEMLOG( MAT_STRUCTURE_kernel_mat );
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		omp_init_lock( &m_pMemlogOMPLock );

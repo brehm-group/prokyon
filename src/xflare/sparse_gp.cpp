@@ -1520,16 +1520,24 @@ void CXF_SparseGP::add_training_structure(
 
 		CPKLAMatrixD envs_struc_kernels( m_IN );
 
+		// Kept from the prediction of this structure: the same envs_struc, stacked over the kernels
+		const bool kept = has_kernel_mat( structure );
+		const CPKLAMatrixD & src = kept ? structure.m_kernel_mat : envs_struc_kernels;
+		int count = 0;
+
 		for (int i = 0; i < m_n_kernels; i++) {
 
 			const int n_sparse = m_sparse_descriptors[ i ].m_n_clusters;
+			const int src_r = kept ? count : 0; // First row of kernel i in src
+			count += n_sparse;
 
-			envs_struc_kernels = m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], structure.m_descriptors[ i ],
-				m_kernels[ i ]->m_kernel_hyperparameters );
+			if (!kept)
+				envs_struc_kernels = m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], structure.m_descriptors[ i ],
+					m_kernels[ i ]->m_kernel_hyperparameters );
 
 			m_Kuf_kernels[ i ].ConservativeResize( n_sparse, m_n_labels + n_struc_labels );
-			m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, m_n_labels );
-			m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, m_n_labels + n_energy + n_force );
+			m_Kuf_kernels[ i ].AssignBlock( src, n_sparse, n_energy, src_r, 0, 0, m_n_labels );
+			m_Kuf_kernels[ i ].AssignBlock( src, n_sparse, n_stress, src_r, 1 + n_atoms * 3, 0, m_n_labels + n_energy + n_force );
 
 			// Only add forces from `atoms`.
 			// envs_struc() always returns the full structure width, n_sparse x (1 + n_atoms * 3 + 6),
@@ -1538,7 +1546,7 @@ void CXF_SparseGP::add_training_structure(
 			// block. The leading offset is the literal 1 and not n_energy, as that column is present
 			// even when the structure carries no energy label.
 			for (int a = 0; a < (int)atoms.size(); a++)
-				m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atoms[ a ] * 3, 0, m_n_labels + n_energy + a * 3 );
+				m_Kuf_kernels[ i ].AssignBlock( src, n_sparse, 3, src_r, 1 + atoms[ a ] * 3, 0, m_n_labels + n_energy + a * 3 );
 		}
 
 		// Update label count
@@ -1978,134 +1986,16 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 
 
 
-void CXF_SparseGP::predict_mean( CXF_Structure & test_structure ) {
-
-	PK_TIMER_START_2( XFLARE_predict_mean );
-
-	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
-		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_mean(): Error: L_inv must be up to date to make predictions. Please call update_matrices_QR and try again.\n\n" );
-		PKABORT;
-	}
-
-	const int n_atoms = test_structure.m_noa;
-	const int n_out = 1 + 3 * n_atoms + 6;
-
-	CPKLAMatrixD kernel_mat = CPKLAMatrixD::Zero( m_IN, m_n_sparse, n_out );
-	int count = 0;
-
-	for (int i = 0; i < (int)m_Kuu_kernels.size(); i++) {
-
-		const int size = m_Kuu_kernels[ i ].GetRows();
-
-		kernel_mat.AssignBlock( m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], test_structure.m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters ),
-			size, n_out, 0, 0, count, 0 );
-
-		count += size;
-	}
-
-	test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
-
-	PK_TIMER_STOP_2( XFLARE_predict_mean );
-}
-
-
-
-
-void CXF_SparseGP::predict_local_uncertainties( CXF_Structure & test_structure ) {
-
-	PK_TIMER_START_2( XFLARE_predict_local_uncert );
-
-	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
-		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_local_uncertainties(): Error: L_inv must be up to date to make predictions. Please call update_matrices_QR and try again.\n\n" );
-		PKABORT;
-	}
-
-	const int n_atoms = test_structure.m_noa;
-	const int n_out = 1 + 3 * n_atoms + 6;
-
-	CPKLAMatrixD kernel_mat = CPKLAMatrixD::Zero( m_IN, m_n_sparse, n_out );
-	int count = 0;
-
-	for (int i = 0; i < (int)m_Kuu_kernels.size(); i++) {
-
-		const int size = m_Kuu_kernels[ i ].GetRows();
-
-		kernel_mat.AssignBlock( m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], test_structure.m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters),
-			size, n_out, 0, 0, count, 0 );
-
-		count += size;
-	}
-
-	test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
-
-	// MB 24.10.2026: Unclear why this intermediate step shall be required...
-	//const std::vector<CPKLAVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
-	//test_structure.m_local_uncertainties = local_uncertainties;
-	test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
-
-	PK_TIMER_STOP_2( XFLARE_predict_local_uncert );
-}
-
-
-
-
-void CXF_SparseGP::predict_SOR( CXF_Structure & test_structure ) {
-
-	PK_TIMER_START_2( XFLARE_predict_SOR );
-
-	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
-		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_SOR(): Error: L_inv must be up to date to make predictions. Please call update_matrices_QR and try again.\n\n" );
-		PKABORT;
-	}
-
-	const int n_atoms = test_structure.m_noa;
-	const int n_out = 1 + 3 * n_atoms + 6;
-
-	CPKLAMatrixD kernel_mat = CPKLAMatrixD::Zero( m_IN, m_n_sparse, n_out );
-	int count = 0;
-
-	for (int i = 0; i < (int)m_Kuu_kernels.size(); i++) {
-
-		const int size = m_Kuu_kernels[ i ].GetRows();
-
-		kernel_mat.AssignBlock( m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], test_structure.m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters ),
-			size, n_out, 0, 0, count, 0 );
-
-		count += size;
-	}
-
-	test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
-
-	const CPKLAMatrixD variance_sqrt = LA_MatMatMul_TN( kernel_mat, m_R_inv );
-
-	// test_structure.variance_efs = LA_MatMatMul_NT( variance_sqrt, variance_sqrt ).GetDiagonalVector();
-	test_structure.m_variance_efs = LA_MatMatMul_NT_Diag( variance_sqrt, variance_sqrt ); // This should be faster
-
-	PK_TIMER_STOP_2( XFLARE_predict_SOR );
-}
-
-
-
-
-void CXF_SparseGP::predict_multiple( CXF_Structure & test_structure, bool mean, bool local, bool sor ) {
-
-	PK_TIMER_START_2( XFLARE_predict_multiple );
+void CXF_SparseGP::stack_envs_struc( const CXF_Structure & test_structure, CPKLAMatrixD & kernel_mat ) {
 
 	if (m_sparse_descriptors.size() != m_Kuu_kernels.size()) {
-		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_multiple(): Internal error: m_sparse_descriptors.size() != m_Kuu_kernels.size() (" PK_PF_ST " != " PK_PF_ST ").\n\n",
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::stack_envs_struc(): Internal error: m_sparse_descriptors.size() != m_Kuu_kernels.size() (" PK_PF_ST " != " PK_PF_ST ").\n\n",
 			m_sparse_descriptors.size(), m_Kuu_kernels.size() );
 		PKABORT;
 	}
 
-	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
-		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_multiple(): Error: L_inv must be up to date to make predictions. Please call update_matrices_QR and try again.\n\n" );
-		PKABORT;
-	}
-
 	const int n_atoms = test_structure.m_noa;
 	const int n_out = 1 + 3 * n_atoms + 6;
-
-	CPKLAMatrixD kernel_mat( m_IN );
 
 	if (m_Kuu_kernels.size() == 1) {
 
@@ -2130,24 +2020,135 @@ void CXF_SparseGP::predict_multiple( CXF_Structure & test_structure, bool mean, 
 			count += size;
 		}
 	}
+}
 
-	if (mean)
-		test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
 
-	if (local) {
-		// MB 24.10.2026: Unclear why this intermediate step shall be required...
-		//const std::vector<CPKLAVectorD> local_uncertainties = compute_cluster_uncertainties( test_structure );
-		//test_structure.m_local_uncertainties = local_uncertainties;
-		test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
+
+
+bool CXF_SparseGP::has_kernel_mat( const CXF_Structure & structure ) const {
+
+	if ((structure.m_kernel_mat.GetRows() != m_n_sparse) || ((int)structure.m_kernel_mat_n_sparse.size() != m_n_kernels)
+			|| ((int)m_sparse_descriptors.size() != m_n_kernels))
+		return false;
+
+	for (int i = 0; i < m_n_kernels; i++) {
+		if (structure.m_kernel_mat_n_sparse[ i ] != m_sparse_descriptors[ i ].m_n_clusters)
+			return false;
+		if (structure.m_kernel_mat_hyps[ i ] != m_kernels[ i ]->m_kernel_hyperparameters)
+			return false;
 	}
 
-	if (sor) {
-		const CPKLAMatrixD variance_sqrt = LA_MatMatMul_TN( kernel_mat, m_R_inv );
-		// test_structure.variance_efs = LA_MatMatMul_NT( variance_sqrt, variance_sqrt ).GetDiagonalVector();
-		test_structure.m_variance_efs = LA_MatMatMul_NT_Diag( variance_sqrt, variance_sqrt );
+	return true;
+}
+
+
+
+
+void CXF_SparseGP::keep_kernel_mat( CXF_Structure & structure ) {
+
+	if (has_kernel_mat( structure ))
+		return;
+
+	PK_TIMER_START_2( XFLARE_keep_kernel_mat );
+
+	structure.m_kernel_mat.SetID( PK_MEMLOG_MAT_STRUCTURE_kernel_mat );
+	stack_envs_struc( structure, structure.m_kernel_mat );
+
+	structure.m_kernel_mat_n_sparse.resize( m_n_kernels );
+	structure.m_kernel_mat_hyps.resize( m_n_kernels );
+
+	for (int i = 0; i < m_n_kernels; i++) {
+		structure.m_kernel_mat_n_sparse[ i ] = m_sparse_descriptors[ i ].m_n_clusters;
+		structure.m_kernel_mat_hyps[ i ] = m_kernels[ i ]->m_kernel_hyperparameters;
 	}
 
-	PK_TIMER_STOP_2( XFLARE_predict_multiple );
+	PK_TIMER_STOP_2( XFLARE_keep_kernel_mat );
+}
+
+
+
+
+void CXF_SparseGP::free_kernel_mat( CXF_Structure & structure ) {
+
+	structure.m_kernel_mat.Resize( 0, 0 );
+	structure.m_kernel_mat_n_sparse.clear();
+	structure.m_kernel_mat_hyps.clear();
+}
+
+
+
+
+void CXF_SparseGP::predict_mean( CXF_Structure & test_structure ) {
+
+	PK_TIMER_START_2( XFLARE_predict_mean );
+
+	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_mean(): Error: L_inv must be up to date to make predictions. Please call update_matrices_* and try again.\n\n" );
+		PKABORT;
+	}
+
+	CPKLAMatrixD local_kernel_mat( m_IN );
+	const CPKLAMatrixD *pkernel_mat = &test_structure.m_kernel_mat;
+
+	if (!has_kernel_mat( test_structure )) {
+		stack_envs_struc( test_structure, local_kernel_mat );
+		pkernel_mat = &local_kernel_mat;
+	}
+
+	const CPKLAMatrixD & kernel_mat = *pkernel_mat;
+
+	test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
+
+	PK_TIMER_STOP_2( XFLARE_predict_mean );
+}
+
+
+
+
+void CXF_SparseGP::predict_local_uncertainties( CXF_Structure & test_structure ) {
+
+	PK_TIMER_START_2( XFLARE_predict_local_uncert );
+
+	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_local_uncertainties(): Error: L_inv must be up to date to make predictions. Please call update_matrices_* and try again.\n\n" );
+		PKABORT;
+	}
+
+	// Needs no kernel of the sparse set vs the structure
+	test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
+
+	PK_TIMER_STOP_2( XFLARE_predict_local_uncert );
+}
+
+
+
+
+void CXF_SparseGP::predict_SOR( CXF_Structure & test_structure ) {
+
+	PK_TIMER_START_2( XFLARE_predict_SOR );
+
+	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_SOR(): Error: L_inv must be up to date to make predictions. Please call update_matrices_* and try again.\n\n" );
+		PKABORT;
+	}
+
+	CPKLAMatrixD local_kernel_mat( m_IN );
+	const CPKLAMatrixD *pkernel_mat = &test_structure.m_kernel_mat;
+
+	if (!has_kernel_mat( test_structure )) {
+		stack_envs_struc( test_structure, local_kernel_mat );
+		pkernel_mat = &local_kernel_mat;
+	}
+
+	const CPKLAMatrixD & kernel_mat = *pkernel_mat;
+
+	test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
+
+	const CPKLAMatrixD variance_sqrt = LA_MatMatMul_TN( kernel_mat, m_R_inv );
+
+	test_structure.m_variance_efs = LA_MatMatMul_NT_Diag( variance_sqrt, variance_sqrt );
+
+	PK_TIMER_STOP_2( XFLARE_predict_SOR );
 }
 
 
@@ -2158,25 +2159,22 @@ void CXF_SparseGP::predict_DTC( CXF_Structure & test_structure ) {
 	PK_TIMER_START_2( XFLARE_predict_DTC );
 
 	if (m_L_inv.GetRows() != m_Kuu.GetRows()) {
-		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_DTC(): Error: L_inv must be up to date to make predictions. Please call update_matrices_QR and try again.\n\n" );
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::predict_DTC(): Error: L_inv must be up to date to make predictions. Please call update_matrices_* and try again.\n\n" );
 		PKABORT;
 	}
 
 	const int n_atoms = test_structure.m_noa;
 	const int n_out = 1 + 3 * n_atoms + 6;
 
-	CPKLAMatrixD kernel_mat = CPKLAMatrixD::Zero( m_IN, m_n_sparse, n_out );
-	int count = 0;
+	CPKLAMatrixD local_kernel_mat( m_IN );
+	const CPKLAMatrixD *pkernel_mat = &test_structure.m_kernel_mat;
 
-	for (int i = 0; i < (int)m_Kuu_kernels.size(); i++) {
-
-		const int size = m_Kuu_kernels[ i ].GetRows();
-
-		kernel_mat.AssignBlock( m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], test_structure.m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters ),
-			size, n_out, 0, 0, count, 0 );
-
-		count += size;
+	if (!has_kernel_mat( test_structure )) {
+		stack_envs_struc( test_structure, local_kernel_mat );
+		pkernel_mat = &local_kernel_mat;
 	}
+
+	const CPKLAMatrixD & kernel_mat = *pkernel_mat;
 
 	test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
 
@@ -2196,7 +2194,7 @@ void CXF_SparseGP::predict_DTC( CXF_Structure & test_structure ) {
 
 	// V_SOR = diag( kernel_mat^T * Sigma * kernel_mat )
 	// Sigma = R_inv * R_inv^T, so this is the squared row norms of kernel_mat^T * R_inv,
-	// which is the form predict_SOR() and predict_multiple() already use.
+	// which is the form predict_SOR() already uses.
 	//const CPKLAVectorD V_SOR = LA_MatMatMatMul_TNN( kernel_mat, Sigma, kernel_mat ).GetDiagonalVector();
 	//const CPKLAVectorD V_SOR = LA_MatMatMul_TN_Diag( kernel_mat, LA_MatMatMul( Sigma, kernel_mat ) );
 	const CPKLAMatrixD variance_sqrt = LA_MatMatMul_TN( kernel_mat, m_R_inv );
@@ -4061,8 +4059,6 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
  */
 void CXF_SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
 
-	PK_TIMER_START_2( XFLARE_run_CUR );
-
 	if (!prune_kernel.empty() && ((int)prune_kernel.size() != m_n_kernels)) {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::run_CUR(): Error: The prune mask holds %d entries, but the model has %d kernel(s).\n\n",
 			(int)prune_kernel.size(), m_n_kernels );
@@ -4081,8 +4077,6 @@ void CXF_SparseGP::run_CUR( const std::vector<bool> & prune_kernel ) {
 		m_IN.pkiprintf_err( "\nCXF_SparseGP::run_CUR(): Error: Unknown CUR method %d.\n\n", m_CUR_method );
 		PKABORT;
 	}
-
-	PK_TIMER_STOP_2( XFLARE_run_CUR );
 }
 
 

@@ -66,6 +66,7 @@
 #define PK_MEMLOG_MAT_CLDESC_descriptors                 35
 														 
 #define PK_MEMLOG_MAT_STRUCTURE_relative_positions       40
+#define PK_MEMLOG_MAT_STRUCTURE_kernel_mat               41
 
 
 

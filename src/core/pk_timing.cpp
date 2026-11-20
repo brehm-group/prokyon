@@ -144,7 +144,6 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_predict_mean                 );
 	ADD_TIMER( XFLARE_predict_local_uncert         );
 	ADD_TIMER( XFLARE_predict_SOR                  );
-	ADD_TIMER( XFLARE_predict_multiple             );
 	ADD_TIMER( XFLARE_predict_DTC                  );
 	ADD_TIMER( XFLARE_compute_lkh_stable           );
 	ADD_TIMER( XFLARE_compute_lkh_grad_stable      );
@@ -161,11 +160,11 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_update_matrices_QR           );
 	ADD_TIMER( XFLARE_update_matrices_Cholesky     );
 	ADD_TIMER( XFLARE_STRUCT_constructor           );
-	ADD_TIMER( XFLARE_run_CUR                      );
 	ADD_TIMER( XFLARE_CUR_K                        );
 	ADD_TIMER( XFLARE_compute_cluster_uncert       );
 	ADD_TIMER( XFLARE_precompute_KnK               );
 	ADD_TIMER( XFLARE_update_KnK                   );
+	ADD_TIMER( XFLARE_keep_kernel_mat              );
 												   
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_envs         );
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_struc        );

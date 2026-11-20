@@ -802,8 +802,8 @@ int main( int argc, char *argv[] ) {
 				PKABORT;
 			}
 
-			// For XFlare, "Predict()" is already called inside "ReceiveCanPredict()".
-			// But we keep it general here. Predict is not called twice internally.
+			// For XFlare, "ReceiveCanPredict()" computes only the uncertainties (Local, plus SOR / DTC in builds with their switches).
+			// The statistics need the prediction on every step, also on reference steps.
 			if ((ret = m_IN.Predict()) != PK_SUCCESS) {
 				m_IN.pkiprintf( "\nError in Predict().\n\n" );
 				PKABORT;

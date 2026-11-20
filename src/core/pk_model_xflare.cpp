@@ -106,15 +106,6 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
-
-	// Setting the noise here is in principle no longer required (now set as defaults for the database)
-
-	// Default noise values; converted to the model units in InitializeModel()
-	SetNoise(
-		0.50,   // Energy noise (in kJ/mol/atom, so about 5 meV/atom)
-		2.00,   // Force  noise (in kJ/mol/A, so about 20 meV/A)
-		0.06    // Stress noise (in kJ/mol/A^3, so about 0.1 GPa)
-	);
 }
 
 
@@ -237,7 +228,7 @@ int CPKModel_XFlare::InitializeModel() {
 		PrintCURTypeCaps();
 
 	m_bRestartStarted = false; // prokyon.restart is started on the first write
-	m_bStateStarted = false;   // prokyon.state is started on the first write
+	m_bStateStarted = false; // prokyon.state is started on the first write
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
 	m_bClustersStarted = false; // clusters.xyz is started on the first write
 	m_sArchiveUnitLast.clear(); // Set from the state file on a restart
@@ -247,7 +238,7 @@ int CPKModel_XFlare::InitializeModel() {
 	m_sArchiveFileName = m_IN.GetOutputFileName( "structures.xyz" );
 	m_sClustersFileName = m_IN.GetOutputFileName( "clusters.xyz" );
 
-	// The scaled_local selectors keep the current frame plus history_ref past ones
+	// The scaled_local selectors keep the current frame plus ref_history past ones
 	m_oaHistoryFrames.SetDepth( m_iHistoryRef + 1 );
 	m_oaHistoryFrames.Clear();
 
@@ -673,7 +664,7 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
 	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "\nRecieving if the model can predict...\n" );
+		m_IN.pkiprintf( "\nReceiving if the model can predict...\n" );
 
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: The model is not yet initialized.\n\n" );
@@ -697,11 +688,12 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	// No training structures yet: Can't predict anything
 	if (m_oaTrainingStructures.size() == 0) {
 		i = 0;
+		pfs->m_iCanPredict = i;
 		return PK_SUCCESS;
 	}
 
-	// In XFlare, we actually predict to obtain the confidence...
-	int ret = Predict();
+	// The trigger only needs uncertainties; the prediction itself follows in Predict()
+	int ret = PredictUncertainties();
 
 	if (ret != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: Could not determine confidence (%s).\n\n",
@@ -710,7 +702,7 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	}
 
 
-	if (m_iRefSteps < m_iInitialRef) { // The first initial_ref steps are always reference steps
+	if (m_iRefSteps < m_iInitialRef) { // The first ref_initial steps are always reference steps
 
 		i = 0;
 
@@ -731,6 +723,8 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 		else
 			i = 1;
 	}
+
+	pfs->m_iCanPredict = i;
 
 
 	// Prediction has two parts (CanPredict and Predict)
@@ -764,22 +758,7 @@ int CPKModel_XFlare::Predict() {
 
 	const double t0 = PKGetTime();
 
-	const bool mean = true;
-	const bool local = true;
-
-	#ifdef PK_XFLARE_COMPUTE_DTC
-		const bool dtc = true;
-	#else
-		const bool dtc = false;
-	#endif
-
-	#ifdef PK_XFLARE_COMPUTE_SOR
-		const bool sor = true;
-	#else
-		const bool sor = false;
-	#endif
-
-	int z, z2;
+	int z;
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
@@ -798,40 +777,81 @@ int CPKModel_XFlare::Predict() {
 
 	if (pfs->m_bSnapshotPredicted) {
 		if (m_IN.HostIsCP2k())
-			m_IN.pkiprintf( "Already precicted before. Leaving.\n\n" );
+			m_IN.pkiprintf( "Already predicted before. Leaving...\n\n" );
 		PK_TIMER_STOP_1( XFLARE_ML_Predict );
 		return PK_SUCCESS;
 	}
 
 	CXF_Structure *str = (CXF_Structure*)pfs->m_pStructure;
 
-	m_pImpl->m_pSGPModel->predict_multiple( *str, mean, local, sor );
+	// One kernel for the mean, SOR, DTC and, on a reference step, add_training_structure()
+	m_pImpl->m_pSGPModel->keep_kernel_mat( *str );
+
+	int ret = PredictUncertainties();
+
+	if (ret != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: Could not compute the uncertainties (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		PK_TIMER_STOP_1( XFLARE_ML_Predict );
+		return ret;
+	}
+
+	m_pImpl->m_pSGPModel->predict_mean( *str );
 
 
-	if (mean) {
+	if (m_bPredictEnergy) {
+		if (m_bReferenceEnergyOffsetSet)
+			pfs->m_fPredictedEnergy = (str->m_mean_efs( 0 ) / m_fUnitFactor) + m_fReferenceEnergyOffset;
+		else
+			pfs->m_fPredictedEnergy = str->m_mean_efs( 0 ) / m_fUnitFactor;
+	}
 
-		if (m_bPredictEnergy) {
-			if (m_bReferenceEnergyOffsetSet)
-				pfs->m_fPredictedEnergy = (str->m_mean_efs( 0 ) / m_fUnitFactor) + m_fReferenceEnergyOffset;
-			else
-				pfs->m_fPredictedEnergy = str->m_mean_efs( 0 ) / m_fUnitFactor;
-		}
+	if (m_bPredictStress) {
+		// ...
+	}
 
-		if (m_bPredictStress) {
-			// ...
-		}
+	pfs->m_vaPredictedForces.resize( AtomCount() );
 
-		pfs->m_vaPredictedForces.resize( AtomCount() );
-
-		for (z=0;z<AtomCount();z++) {
-			pfs->m_vaPredictedForces[ z ][ 0 ] = str->m_mean_efs( z*3+1 ) / m_fUnitFactor;
-			pfs->m_vaPredictedForces[ z ][ 1 ] = str->m_mean_efs( z*3+2 ) / m_fUnitFactor;
-			pfs->m_vaPredictedForces[ z ][ 2 ] = str->m_mean_efs( z*3+3 ) / m_fUnitFactor;
-		}
+	for (z=0;z<AtomCount();z++) {
+		pfs->m_vaPredictedForces[ z ][ 0 ] = str->m_mean_efs( z*3+1 ) / m_fUnitFactor;
+		pfs->m_vaPredictedForces[ z ][ 1 ] = str->m_mean_efs( z*3+2 ) / m_fUnitFactor;
+		pfs->m_vaPredictedForces[ z ][ 2 ] = str->m_mean_efs( z*3+3 ) / m_fUnitFactor;
 	}
 
 
-	if (local) {
+	// ML step: no training on this snapshot follows, so the kept kernel is no longer needed
+	if (pfs->m_iCanPredict == 1)
+		m_pImpl->m_pSGPModel->free_kernel_mat( *str );
+
+
+	pfs->m_bSnapshotPredicted = true;
+
+	// Prediction has two parts (CanPredict and Predict)
+	m_fLast_t_predict += PKGetTime() - t0;
+
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "Prediction finished.\n\n" );
+
+	PK_TIMER_STOP_1( XFLARE_ML_Predict );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::PredictUncertainties() {
+
+	int z, z2;
+
+	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
+
+	CXF_Structure *str = (CXF_Structure*)pfs->m_pStructure;
+
+
+	if (pfs->m_faaLoc.empty()) {
+
+		m_pImpl->m_pSGPModel->predict_local_uncertainties( *str );
 
 		const int n_kernel = KernelCount();
 
@@ -881,37 +901,39 @@ int CPKModel_XFlare::Predict() {
 	}
 
 
-	if (sor) { // SOR = "Subset of Regressors"
+	#ifdef PK_XFLARE_COMPUTE_SOR
 
-		pfs->m_faSOR.resize( AtomCount() );
+		if (pfs->m_faSOR.empty()) { // SOR = "Subset of Regressors"
 
-		// Std as per-component RMS, the convention of CalcAtomForceDeviation()
-		for (z=0;z<AtomCount();z++)
-			pfs->m_faSOR[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
-	}
+			m_pImpl->m_pSGPModel->keep_kernel_mat( *str );
+			m_pImpl->m_pSGPModel->predict_SOR( *str );
 
+			pfs->m_faSOR.resize( AtomCount() );
 
-	if (dtc) { // DTC = "Deterministic Training Conditional"
+			// Read before predict_DTC() overwrites m_variance_efs
+			// Std as per-component RMS, the convention of CalcAtomForceDeviation()
+			for (z=0;z<AtomCount();z++)
+				pfs->m_faSOR[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
+		}
 
-		pfs->m_faDTC.resize( AtomCount() );
-
-		m_pImpl->m_pSGPModel->predict_DTC( *str );
-
-		// Std as per-component RMS
-		for (z=0;z<AtomCount();z++)
-			pfs->m_faDTC[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
-	}
+	#endif
 
 
-	pfs->m_bSnapshotPredicted = true;
+	#ifdef PK_XFLARE_COMPUTE_DTC
 
-	// Prediction has two parts (CanPredict and Predict)
-	m_fLast_t_predict += PKGetTime() - t0;
+		if (pfs->m_faDTC.empty()) { // DTC = "Deterministic Training Conditional"
 
-	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "Prediction finished.\n\n" );
+			m_pImpl->m_pSGPModel->keep_kernel_mat( *str );
+			m_pImpl->m_pSGPModel->predict_DTC( *str );
 
-	PK_TIMER_STOP_1( XFLARE_ML_Predict );
+			pfs->m_faDTC.resize( AtomCount() );
+
+			// Std as per-component RMS, the convention of CalcAtomForceDeviation()
+			for (z=0;z<AtomCount();z++)
+				pfs->m_faDTC[ z ] = sqrt( ( str->m_variance_efs( z*3+1 ) + str->m_variance_efs( z*3+2 ) + str->m_variance_efs( z*3+3 ) ) / 3.0 ) / m_fUnitFactor;
+		}
+
+	#endif
 
 	return PK_SUCCESS;
 }
@@ -983,7 +1005,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 		pfs->CalcForceDeviation( m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
 
-		// Compute real force error (per-component RMS, the unit of thresh_err and of the scaled local uncertainty)
+		// Compute real force error (per-component RMS, the unit of high_err_thresh and of the scaled local uncertainty)
 		pfs->CalcAtomForceDeviation( pfs->m_faRealForceError );
 
 		const std::vector<double> *psor = pfs->m_faSOR.empty() ? NULL : &pfs->m_faSOR;
@@ -1075,8 +1097,12 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 			}
 		}
 
-		m_IN.pkiprintf( "\nThe real force error was MAE %f, RMSE %f, MAX %f kJ mol^-1 Angstrom^-1.\n\n",
-			m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
+		// -1 in the first frame, which has no prediction
+		if (m_fLast_err_mae == -1.0)
+			m_IN.pkiprintf( "\nNo real force error yet: this frame had no prediction.\n\n" );
+		else
+			m_IN.pkiprintf( "\nThe real force error was MAE %f, RMSE %f, MAX %f kJ mol^-1 Angstrom^-1.\n\n",
+				m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
 	}
 
 
@@ -1135,6 +1161,9 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 
 
 	m_pImpl->m_pSGPModel->add_training_structure( *str );
+
+	// add_training_structure() was the kept kernel's last user
+	m_pImpl->m_pSGPModel->free_kernel_mat( *str );
 
 
 	ret = AddEnvironments( str, env_ids );
@@ -2265,7 +2294,7 @@ void CPKModel_XFlare::PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const {
 
 void CPKModel_XFlare::PrintCURTypeCaps() const {
 
-	// The caps follow from avg_nenvs, min_nenvs and the composition; all kernels share them
+	// The caps follow from nenvs_avg, nenvs_min and the composition; all kernels share them
 	const std::vector<int> caps = m_pImpl->m_pSGPModel->CUR_type_caps( 0 );
 	int z, cap_total;
 
@@ -3458,7 +3487,7 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 
 		if (snap != NULL) {
 
-			m_pImpl->m_pSGPModel->predict_multiple( *(CXF_Structure*)snap->m_pStructure, true, false, false );
+			m_pImpl->m_pSGPModel->predict_mean( *(CXF_Structure*)snap->m_pStructure );
 
 			snap->m_vaPredictedForces.resize( GetSystem()->GetAtomCount() );
 

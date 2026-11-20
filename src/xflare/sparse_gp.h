@@ -144,9 +144,18 @@ public:
 
 	void predict_SOR( CXF_Structure & structure );
 
-	void predict_multiple( CXF_Structure & structure, bool mean, bool local, bool sor );
-
 	void predict_DTC( CXF_Structure & structure );
+
+	// envs_struc of the sparse set vs the structure, stacked over the kernels as the rows of Kuu
+	void stack_envs_struc( const CXF_Structure & structure, CPKLAMatrixD & kernel_mat );
+
+	// True if structure.m_kernel_mat matches the current sparse set and hyperparameters
+	bool has_kernel_mat( const CXF_Structure & structure ) const;
+
+	// Stores stack_envs_struc() in structure.m_kernel_mat; the predictions and add_training_structure() use it
+	void keep_kernel_mat( CXF_Structure & structure );
+
+	void free_kernel_mat( CXF_Structure & structure );
 
 	void compute_likelihood_stable();
 

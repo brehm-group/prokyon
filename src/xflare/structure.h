@@ -163,6 +163,15 @@ public:
 	std::vector<CPKLAVectorD> /*mean_contributions,*/ m_local_uncertainties;
 	///@}
 
+	/** @name Kept kernel of the sparse set vs this structure (CXF_SparseGP::keep_kernel_mat()) */
+	///@{
+	// envs_struc of every kernel, stacked as the rows of Kuu
+	CPKLAMatrixD m_kernel_mat;
+	// The sparse set and hyperparameters it was computed with: cluster count and kernel hyperparameters per kernel
+	std::vector<int> m_kernel_mat_n_sparse;
+	std::vector<std::vector<double> > m_kernel_mat_hyps;
+	///@}
+
 
 	// Added by MB. Indexing: Var[ Kernel ][ ClusterNo ][ AtomIDs ]
 	std::vector<std::vector<std::vector<int> > > m_iaaaClusters;

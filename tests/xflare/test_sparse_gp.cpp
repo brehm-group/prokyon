@@ -2146,3 +2146,120 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsAfterPrune) {
 		EXPECT_GE(struc_2->m_variance_efs(i), 0.0) << "Negative variance after frame prune at index " << i;
 }
 
+
+// ------------------------------------------------------------
+// Kept Kernel in add_training_structure()
+// ------------------------------------------------------------
+// Adding a frame with the kernel kept from its prediction must give the same
+// model, bitwise, as computing that kernel in add_training_structure().
+TEST_F(SparseGPTest, KeptKernelMatAddTrainingStructure) {
+
+	CXF_SparseGP sparse_gp_2(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+
+	for (CXF_SparseGP* gp : {sparse_gp, &sparse_gp_2}) {
+		gp->add_training_structure(*struc_1);
+		gp->add_all_environments(*struc_1, false); // No CUR
+	}
+
+	// GP 1 computes the kernel of struc_2 itself, GP 2 uses the kept one
+	sparse_gp->add_training_structure(*struc_2);
+	sparse_gp->update_matrices_QR();
+
+	sparse_gp_2.keep_kernel_mat(*struc_2);
+	ASSERT_TRUE(sparse_gp_2.has_kernel_mat(*struc_2));
+	sparse_gp_2.add_training_structure(*struc_2);
+	sparse_gp_2.free_kernel_mat(*struc_2);
+	sparse_gp_2.update_matrices_QR();
+
+	const CPKLAMatrixD Kuf_1 = stacked_Kuf(*sparse_gp);
+	const CPKLAMatrixD Kuf_2 = stacked_Kuf(sparse_gp_2);
+	ASSERT_EQ(Kuf_1.GetRows(), Kuf_2.GetRows());
+	ASSERT_EQ(Kuf_1.GetCols(), Kuf_2.GetCols());
+	for (int i = 0; i < Kuf_1.GetRows(); i++)
+		for (int j = 0; j < Kuf_1.GetCols(); j++)
+			EXPECT_EQ(Kuf_1(i, j), Kuf_2(i, j)) << "Kuf differs at (" << i << "," << j << ")";
+
+	ASSERT_EQ(sparse_gp->m_alpha.GetDim(), sparse_gp_2.m_alpha.GetDim());
+	for (int i = 0; i < sparse_gp->m_alpha.GetDim(); i++)
+		EXPECT_EQ(sparse_gp->m_alpha(i), sparse_gp_2.m_alpha(i)) << "alpha differs at " << i;
+}
+
+
+// ------------------------------------------------------------
+// Kept Kernel in the Predictions
+// ------------------------------------------------------------
+// The mean, SOR and DTC must not change, bitwise, when they use the kept kernel.
+TEST_F(SparseGPTest, KeptKernelMatPredictions) {
+
+	sparse_gp->add_training_structure(*struc_1);
+	sparse_gp->add_all_environments(*struc_1, false); // No CUR
+	sparse_gp->update_matrices_QR();
+
+	// Without a kept kernel
+	sparse_gp->predict_mean(*struc_2);
+	const CPKLAVectorD mean = struc_2->m_mean_efs;
+	sparse_gp->predict_SOR(*struc_2);
+	const CPKLAVectorD sor = struc_2->m_variance_efs;
+	sparse_gp->predict_DTC(*struc_2);
+	const CPKLAVectorD dtc = struc_2->m_variance_efs;
+
+	sparse_gp->keep_kernel_mat(*struc_2);
+	ASSERT_TRUE(sparse_gp->has_kernel_mat(*struc_2));
+
+	sparse_gp->predict_mean(*struc_2);
+	ASSERT_EQ(struc_2->m_mean_efs.GetDim(), mean.GetDim());
+	for (int i = 0; i < mean.GetDim(); i++)
+		EXPECT_EQ(struc_2->m_mean_efs(i), mean(i)) << "Mean differs at " << i;
+
+	sparse_gp->predict_SOR(*struc_2);
+	ASSERT_EQ(struc_2->m_variance_efs.GetDim(), sor.GetDim());
+	for (int i = 0; i < sor.GetDim(); i++)
+		EXPECT_EQ(struc_2->m_variance_efs(i), sor(i)) << "SOR differs at " << i;
+
+	sparse_gp->predict_DTC(*struc_2);
+	ASSERT_EQ(struc_2->m_variance_efs.GetDim(), dtc.GetDim());
+	for (int i = 0; i < dtc.GetDim(); i++)
+		EXPECT_EQ(struc_2->m_variance_efs(i), dtc(i)) << "DTC differs at " << i;
+
+	sparse_gp->free_kernel_mat(*struc_2);
+	EXPECT_FALSE(sparse_gp->has_kernel_mat(*struc_2));
+}
+
+
+// ------------------------------------------------------------
+// Stale Kept Kernel
+// ------------------------------------------------------------
+// A kept kernel is not used once the sparse set or the hyperparameters changed;
+// the prediction then equals one without a kept kernel.
+TEST_F(SparseGPTest, KeptKernelMatStale) {
+
+	std::vector<int> one_atom = {0};
+
+	sparse_gp->add_training_structure(*struc_1);
+	sparse_gp->add_all_environments(*struc_1, false); // No CUR
+	sparse_gp->update_matrices_QR();
+
+	// New sparse environments
+	sparse_gp->keep_kernel_mat(*struc_2);
+	sparse_gp->add_specific_environments(*struc_2, per_kernel(one_atom), false);
+	EXPECT_FALSE(sparse_gp->has_kernel_mat(*struc_2)) << "after new sparse environments";
+
+	// New hyperparameters (the signal amplitude of kernel 1)
+	sparse_gp->keep_kernel_mat(*struc_2);
+	ASSERT_TRUE(sparse_gp->has_kernel_mat(*struc_2));
+	std::vector<double> hyps = sparse_gp->m_hyperparameters;
+	hyps[0] *= 1.5;
+	sparse_gp->set_hyperparameters(hyps);
+	sparse_gp->update_matrices_QR();
+	EXPECT_FALSE(sparse_gp->has_kernel_mat(*struc_2)) << "after new hyperparameters";
+
+	sparse_gp->predict_mean(*struc_2);
+	const CPKLAVectorD mean_stale = struc_2->m_mean_efs;
+
+	sparse_gp->free_kernel_mat(*struc_2);
+	sparse_gp->predict_mean(*struc_2);
+	ASSERT_EQ(struc_2->m_mean_efs.GetDim(), mean_stale.GetDim());
+	for (int i = 0; i < mean_stale.GetDim(); i++)
+		EXPECT_EQ(struc_2->m_mean_efs(i), mean_stale(i)) << "Mean differs at " << i;
+}
+
