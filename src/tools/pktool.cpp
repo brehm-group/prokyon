@@ -501,10 +501,10 @@ int main( int argc, char *argv[] ) {
 		PKABORT;
 	}
 
-	if (!pdb_pktool->GetString( postrj, "postrj", "PKTool", &li ))
+	if (!pdb_pktool->GetString( postrj, "traj_pos", "PKTool", &li ))
 		PKABORT;
 
-	if (!pdb_pktool->GetString( frctrj, "frctrj", "PKTool", &li ))
+	if (!pdb_pktool->GetString( frctrj, "traj_frc", "PKTool", &li ))
 		PKABORT;
 
 	// The optional entries are only checked when present (a present entry of wrong type is an error)

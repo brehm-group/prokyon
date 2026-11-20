@@ -217,7 +217,9 @@ public:
 	CPKLAMatrixD m_KnK_e, m_KnK_f, m_KnK_s;
 
 	// Solution attributes.
-	CPKLAMatrixD m_Sigma, m_Kuu_inverse, m_R_inv, m_L_inv;
+	CPKLAMatrixD m_R_inv, m_L_inv;
+	//CPKLAMatrixD m_Sigma; // = R_inv * R_inv^T, formed in compute_likelihood_gradient_stable(), its only user
+	//CPKLAMatrixD m_Kuu_inverse; // Never built: predict_DTC() uses L_inv, compute_likelihood*() build their own
 	CPKLAVectorD m_alpha, m_R_inv_diag, m_L_diag;
 
 	// Label attributes.

@@ -17,9 +17,9 @@ restart = false
 	mode = rehearsal
 	# Position trajectory (XYZ, Angstrom)
 	# If the comment lines contain "E = <value>" (Hartree), energies are trained and predicted as well
-	postrj = "pos.xyz"
-	# Force trajectory (XYZ, Hartree/Bohr, CP2K format), same atom order as postrj
-	frctrj = "frc.xyz"
+	traj_pos = "pos.xyz"
+	# Force trajectory (XYZ, Hartree/Bohr, CP2K format), same atom order as traj_pos
+	traj_frc = "frc.xyz"
 	# Optional: number of frames to skip at the start of the trajectory (default: 0)
 	nstart = 0
 	# Optional: number of frames to read from the trajectory (default: all)

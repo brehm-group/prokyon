@@ -366,7 +366,7 @@ protected:
 	// Matrix Dimensionality
 	// ------------------------------------------------------------
 	// Verifies that matrices stay completely empty until explicitly updated, and that
-	// adding selected subsets of environments properly sizes the Kuu and Sigma matrices
+	// adding selected subsets of environments properly sizes the Kuu and R_inv matrices
 	// based on the total number of clusters.
 	template <typename UpdateMethod>
 	void check_mat_update_and_dimension(UpdateMethod& method) {
@@ -374,8 +374,8 @@ protected:
 		sparse_gp->add_training_structure(*struc_1);
 
 		// Before matrix update, global matrices should be uninitialized
-		EXPECT_EQ(sparse_gp->m_Sigma.GetRows(), 0) << "Uninitialized Sigma matrix is not empty!";
-		EXPECT_EQ(sparse_gp->m_Kuu_inverse.GetRows(), 0) << "Uninitialized Kuu_inverse matrix is not empty!";
+		EXPECT_EQ(sparse_gp->m_R_inv.GetRows(), 0) << "Uninitialized R_inv matrix is not empty!";
+		//EXPECT_EQ(sparse_gp->m_Kuu_inverse.GetRows(), 0) << "Uninitialized Kuu_inverse matrix is not empty!";
 
 		// Add specified subset of environments
 		std::vector<int> atoms = {0, 2, 4};
@@ -386,12 +386,12 @@ protected:
 		int sparse_size = sparse_gp->m_sparse_descriptors[0].m_n_clusters +
 						  sparse_gp->m_sparse_descriptors[1].m_n_clusters;
 
-		EXPECT_EQ(sparse_gp->m_Sigma.GetRows(), sparse_size) << "Incorrect Sigma matrix dimensionality!";
+		EXPECT_EQ(sparse_gp->m_R_inv.GetRows(), sparse_size) << "Incorrect R_inv matrix dimensionality!";
 
 		// Kuu_inverse is deliberately not built by update_matrices_QR/Cholesky() anymore: predict_DTC()
 		// uses the L_inv factor instead, and the compute_likelihood*() variants build their own
-		// local copy. The member stays declared but empty.
-		EXPECT_EQ(sparse_gp->m_Kuu_inverse.GetRows(), 0) << "Kuu_inverse matrix should not be built!";
+		// local copy. The member is commented out.
+		//EXPECT_EQ(sparse_gp->m_Kuu_inverse.GetRows(), 0) << "Kuu_inverse matrix should not be built!";
 	}
 
 
@@ -873,8 +873,9 @@ protected:
 
 		method.update(*sparse_gp);
 
-		const CPKLAMatrixD M    = reference_M();
-		const CPKLAMatrixD prod = LA_MatMatMul(sparse_gp->m_Sigma, M);
+		const CPKLAMatrixD M     = reference_M();
+		const CPKLAMatrixD Sigma = LA_MatMatMul_NT(sparse_gp->m_R_inv, sparse_gp->m_R_inv); // As compute_likelihood_gradient_stable() forms it
+		const CPKLAMatrixD prod  = LA_MatMatMul(Sigma, M);
 
 		ASSERT_EQ(prod.GetRows(), M.GetRows()) << "Sigma has the wrong dimensionality!";
 		ASSERT_EQ(prod.GetCols(), M.GetCols()) << "Sigma has the wrong dimensionality!";

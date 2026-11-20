@@ -65,8 +65,8 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		m_KnK_e(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
 		m_KnK_f(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
 		m_KnK_s(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
-		m_Sigma(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Sigma ),
-		m_Kuu_inverse(         inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_inverse ),
+//		m_Sigma(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Sigma ),
+//		m_Kuu_inverse(         inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_inverse ),
 		m_R_inv(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_R_inv ),
 		m_L_inv(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_L_inv ),
 		m_alpha(               inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
@@ -1815,7 +1815,7 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
 	//R_inv_diag.Print( 16 );
 
 	m_alpha = LA_MatVecMul( m_R_inv, Q_b.GetSegment( 0, m_R_inv.GetCols() ) );
-	m_Sigma = LA_MatMatMul_NT( m_R_inv, m_R_inv );
+	//m_Sigma = LA_MatMatMul_NT( m_R_inv, m_R_inv ); // Formed in compute_likelihood_gradient_stable(), its only user
 
 	/*
 	y.Print( 20, "debug.txt", "y", 1.0 );
@@ -1930,7 +1930,7 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	m_R_inv_diag = m_R_inv.GetDiagonalVector();
 
 	m_alpha = LA_MatVecMul( m_R_inv, Q_b );
-	m_Sigma = LA_MatMatMul_NT( m_R_inv, m_R_inv );
+	//m_Sigma = LA_MatMatMul_NT( m_R_inv, m_R_inv ); // Formed in compute_likelihood_gradient_stable(), its only user
 
 	// Conditioning: for a triangular matrix the diagonal is the spectrum, and for any
 	// matrix σ_max >= |λ|_max and σ_min <= |λ|_min, hence
@@ -2360,6 +2360,10 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 	m_complexity_penalty = (1.0 / 2.0) * (noise_det + Kuu_inv_det + sigma_inv_det);
 	m_log_marginal_likelihood = m_complexity_penalty + m_data_fit + m_constant_term;
 
+	// Posterior covariance, needed only here
+	CPKLAMatrixD Sigma( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Sigma );
+	Sigma = LA_MatMatMul_NT( m_R_inv, m_R_inv );
+
 	// Compute Kuu and Kuf matrices and gradients.
 	const int n_hyps_total = (int)m_hyperparameters.size();
 
@@ -2429,7 +2433,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 			// Derivative of complexity over sigma
 			// TODO: The 2nd term is not very stable numerically, because dK_noise_K is very large, and Kuu_grads is small.
 			complexity_grad( hyp_index + j ) += 1.0/2.0 * LA_MatMatMul( Kuu_i.Inverse(), Kuu_grad[ j + 1 ] ).Trace() -
-				1.0/2.0 * LA_MatMatMul( Pi_mat, m_Sigma ).Trace();
+				1.0/2.0 * LA_MatMatMul( Pi_mat, Sigma ).Trace();
 
 			// Derivative of data_fit over sigma
 			CPKLAVectorD dK_alpha( m_IN );
@@ -2468,9 +2472,9 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 
 	compute_KnK( precomputed_KnK );
 
-	complexity_grad( hyp_index     ) = - m_n_energy_labels / m_energy_noise + LA_MatMatMul( m_KnK_e, m_Sigma ).Trace() / en3;
-	complexity_grad( hyp_index + 1 ) = - m_n_force_labels  / m_force_noise  + LA_MatMatMul( m_KnK_f, m_Sigma ).Trace() / fn3;
-	complexity_grad( hyp_index + 2 ) = - m_n_stress_labels / m_stress_noise + LA_MatMatMul( m_KnK_s, m_Sigma ).Trace() / sn3;
+	complexity_grad( hyp_index     ) = - m_n_energy_labels / m_energy_noise + LA_MatMatMul( m_KnK_e, Sigma ).Trace() / en3;
+	complexity_grad( hyp_index + 1 ) = - m_n_force_labels  / m_force_noise  + LA_MatMatMul( m_KnK_f, Sigma ).Trace() / fn3;
+	complexity_grad( hyp_index + 2 ) = - m_n_stress_labels / m_stress_noise + LA_MatMatMul( m_KnK_s, Sigma ).Trace() / sn3;
 
 	// Derivative of data_fit over noise
 	datafit_grad( hyp_index     ) = LA_DotP( y_K_alpha, LA_VecVecCWMul( m_e_noise_one, y_K_alpha ) );
