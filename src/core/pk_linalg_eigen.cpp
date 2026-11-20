@@ -1133,7 +1133,7 @@ void CPKLAMatrixD_Eigen::ZeroFill() {
 			goto _end;
 		}
 
-		#pragma omp parallel
+PK_PRAGMA_OMP( "omp parallel" )
 		{
 			const int tid = omp_get_thread_num();
 			const int nthreads = omp_get_num_threads();

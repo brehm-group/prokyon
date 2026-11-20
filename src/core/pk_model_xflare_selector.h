@@ -306,7 +306,7 @@ public:
 	) = 0;
 
 
-	// ComputeScores(), then SelectByScore() with this kernel's thresh_env and max_nenvs
+	// ComputeScores(), then SelectByScore() with this kernel's env_thresh and env_add_max
 	void SelectEnvironmentsToAdd(
 		std::vector<int> & iaenvs,
 		const std::vector<double> *pfrcerr,

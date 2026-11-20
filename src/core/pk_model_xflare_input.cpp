@@ -94,7 +94,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Integer( "nenvs_avg",      2000,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Integer( "nenvs_min",      500,           PK_DATABASE_SOURCE_DEFAULT );
 
-	m_pDBModelSection->CreateMissingEntry_Integer( "initial_ref",    2,             PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "ref_initial",    2,             PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Flag(    "ref_trigger",    "rms_local",   PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Integer( "ref_history",    5,             PK_DATABASE_SOURCE_DEFAULT );
@@ -114,7 +114,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	}
 
 	m_pDBModelSection->CreateMissingEntry_Integer( "high_err_nenvs",   0,           PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real_Unit( "high_err_thresh", 20.0, "kJ mol^-1",   PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit( "high_err_thresh", 20.0, "kJ mol^-1 A^-1",   PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Real(    "unit_factor",    1.0,           PK_DATABASE_SOURCE_DEFAULT );
 
@@ -371,12 +371,12 @@ int CPKModel_XFlare::Parse_Input() {
 
 		bool cur_given = false;
 
-		const char *cur_keys[ 4 ] = { "scoring_matrix", "scoring_method", "avg_nenvs", "min_nenvs" };
+		const char *cur_keys[ 4 ] = { "scoring_matrix", "scoring_method", "nenvs_avg", "nenvs_min" };
 		for (z=0;z<4;z++)
 			if (m_pDBModelSection->GetNextEntryByKey( cur_keys[ z ] )->GetSource() != PK_DATABASE_SOURCE_DEFAULT)
 				cur_given = true;
 
-		// buffer_size is set per kernel
+		// env_buffer is set per kernel
 		const CPKDatabaseSection *sec_cur = NULL;
 		while ((sec_cur = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_cur )) != NULL)
 			if (sec_cur->GetNextEntryByKey( "env_buffer" )->GetSource() != PK_DATABASE_SOURCE_DEFAULT)
@@ -559,11 +559,11 @@ int CPKModel_XFlare::Parse_Input() {
 	int initial_ref_line;
 
 	// rms_local needs at least 2, checked below
-	if (!m_pDBModelSection->GetInteger( m_iInitialRef, "initial_ref", "CPKModel_XFlare::Parse_Input()", &initial_ref_line ))
+	if (!m_pDBModelSection->GetInteger( m_iInitialRef, "ref_initial", "CPKModel_XFlare::Parse_Input()", &initial_ref_line ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_iInitialRef < 1) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"initial_ref\" must be at least 1, but %d was given in input line %d.\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_initial\" must be at least 1, but %d was given in input line %d.\n\n",
 			m_iInitialRef, initial_ref_line );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
@@ -590,7 +590,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 
 	// Here, the kind of reference calculation trigger is chosen for the whole model.
-	// The two thresh_ref ranges do not overlap, so a value meant for the other trigger is caught.
+	// The two ref_thresh ranges do not overlap, so a value meant for the other trigger is caught.
 
 	if (Match( trigger_ref, "max_local" )) {
 
@@ -611,7 +611,7 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 		if (m_iInitialRef < 2) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With ref_trigger = rms_local, \"initial_ref\" must be at least 2, as the scale factors need one past reference step, but %d was given in input line %d.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With ref_trigger = rms_local, \"ref_initial\" must be at least 2, as the scale factors need one past reference step, but %d was given in input line %d.\n\n",
 				m_iInitialRef, initial_ref_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
@@ -626,7 +626,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 	} else {
 
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown trigger_ref \"%s\" in input line %d.\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown ref_trigger \"%s\" in input line %d.\n\n",
 			trigger_ref.c_str(), trigger_ref_line );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
@@ -882,14 +882,14 @@ int CPKModel_XFlare::Parse_Input() {
 
 		
 		// Here, the kind of environment selector is chosen for each kernel.
-		// The two thresh_env ranges only share 0, so a value meant for the other selector is caught.
+		// The two env_thresh ranges only share 0, so a value meant for the other selector is caught.
 
 		CPKXFlareSelector *psel;
 
 		if (Match( selector_env, "raw_local" )) {
 
 			if ((thresh_env < 0.0) || (thresh_env > 1.0)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With selector_env = raw_local, \"env_thresh\" is a raw local uncertainty in [0, 1], but %f was given in input line %d.\n\n",
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With env_selector = raw_local, \"env_thresh\" is a raw local uncertainty in [0, 1], but %f was given in input line %d.\n\n",
 					thresh_env, thresh_env_line );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
@@ -919,7 +919,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 		} else {
 
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown selector_env \"%s\" in input line %d.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown env_selector \"%s\" in input line %d.\n\n",
 				selector_env.c_str(), selector_env_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
@@ -927,7 +927,7 @@ int CPKModel_XFlare::Parse_Input() {
 		m_oaSelectors.push_back( psel );
 
 		if ((thresh_env == 0.0) && (max_nenvs == 0) && (m_iHighErrorEnvs == 0))
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: Kernel %d adds no atom environments after the first reference step (thresh_env = 0, max_nenvs = 0, high_err_nenvs = 0).\n\n",
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: Kernel %d adds no atom environments after the first reference step (env_thresh = 0, env_add_max = 0, high_err_nenvs = 0).\n\n",
 				KernelCount() );
 
 	} // END loop over all kernels

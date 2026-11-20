@@ -35,39 +35,39 @@ restart = false
 # Settings of the xFlare model
 <xFlare>
 
-	# Decomposition used to update the model: {QR, Cholesky} (default: QR)
-	solver_method = QR
+	# Decomposition used to update the model: {QR, Cholesky} (default: Cholesky)
+	solver_method = Cholesky
 	# Sparsification method used to cap the number of sparse atom environments: {None, CUR} (default: CUR)
 	sparse_method = CUR
 	# CUR: covariance matrix used to score the sparse atom environments: {Kuu, KnK, Kuu_KnK} (default: Kuu)
 	scoring_matrix = Kuu
 	# CUR: scoring method used to score the sparse atom environments: {sequential, onetime} (default: sequential)
 	scoring_method = sequential
-	# CUR: reference number of sparse atom environments to set composition-weighted per-type caps (default: 2000, 0 = flat cap at min_nenvs)
-	avg_nenvs = 2000
+	# CUR: reference number of sparse atom environments to set composition-weighted per-type caps (default: 2000, 0 = flat cap at nenvs_min)
+	nenvs_avg = 2000
 	# CUR: lower bound for the per-type cap (default: 500)
-	min_nenvs = 500
+	nenvs_min = 500
 	# Trigger metric for reference calculations: {max_local, rms_local} (default: rms_local)
-	# max_local : the largest local uncertainty over all atoms and kernels exceeds thresh_ref
-	# rms_local : the accumulated root mean of the per-atom scaled local uncertainty (RMSL) reaches interval_ref;
+	# max_local : the largest local uncertainty over all atoms and kernels exceeds ref_thresh
+	# rms_local : the accumulated root mean of the per-atom scaled local uncertainty (RMSL) reaches ref_interval;
 	#             (each kernel's local uncertainty is scaled to a force error, then averaged over the kernels)
-	trigger_ref = rms_local
+	ref_trigger = rms_local
 	# Number of initial steps that are always reference steps (default: 2, at least 1; rms_local: at least 2)
-	initial_ref = 2
-	# Only ML steps after the initial_ref reference steps, the trigger is not used: {true, false} (default: false)
+	ref_initial = 2
+	# Only ML steps after the ref_initial reference steps, the trigger is not used: {true, false} (default: false)
 	forced_ml = false
 	# Trigger threshold (default: max_local: 0.005, a local uncertainty in (0, 1]; rms_local: 10.0 kJ/mol/Angstrom, in the range of the expected force errors)
-	thresh_ref = 10.0
+	ref_thresh = 10.0
 	# Number of past reference steps used to fit scaling factors (default: 5)
-	history_ref = 5
-	# rms_local: reference steps interval while RMSL stays at thresh_ref (default: 15)
-	interval_ref = 15
-	# rms_local: exponent of the sum; 0 gives equidistant reference steps at each interval_ref (default: 4.0)
-	rmsl_exponent = 4.0
+	ref_history = 5
+	# rms_local: reference steps interval while RMSL stays at ref_thresh (default: 15)
+	ref_interval = 15
+	# rms_local: exponent of the sum; 0 gives equidistant reference steps at each ref_interval (default: 4.0)
+	ref_exponent = 4.0
 	# Number of atom environments with highest force error to be added to the sparse set (default: 0)
 	high_err_nenvs = 0
 	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0, 0 = no threshold)
-	thresh_err = 20.0
+	high_err_thresh = 20.0
 	# Noise hyperparameters: assumed standard deviation of the reference labels around the model
 	# Energy noise per atom (kJ/mol) (default: 0.5)
 	noise_e = 0.5
@@ -102,15 +102,15 @@ restart = false
 		sigma = 100.0
 		# Score metric for adding atom environments to the sparse set: {raw_local, scaled_local} (default: scaled_local)
 		# raw_local    : local uncertainty of this kernel
-		# scaled_local : local uncertainty of this kernel, scaled per atom to a force error over the last history_ref reference steps
-		selector_env = scaled_local
+		# scaled_local : local uncertainty of this kernel, scaled per atom to a force error over the last ref_history reference steps
+		env_selector = scaled_local
 		# Score above which an environment is added (default: raw_local: 0.001, in [0, 1]; scaled_local: 15.0 kJ/mol/Angstrom, in the range of the expected force errors)
-		# 0 = no threshold: the max_nenvs highest scores, or only the high_err_nenvs atom environments if max_nenvs = 0
-		thresh_env = 15.0
+		# 0 = no threshold: the env_add_max highest scores, or only the high_err_nenvs atom environments if env_add_max = 0
+		env_thresh = 15.0
 		# Maximum number of uncertain atom environments per reference frame to add to the sparse set (default: 0 = all)
-		max_nenvs = 0
+		env_add_max = 0
 		# CUR: minimum number of newly collected sparse atom environments for this kernel to trigger its CUR sparsification (default: 400)
-		buffer_size = 400
+		env_buffer = 400
 
 		# Exactly one <Descriptor> per kernel
 		<Descriptor>
