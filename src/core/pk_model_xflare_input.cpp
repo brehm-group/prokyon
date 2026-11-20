@@ -90,29 +90,30 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Flag(    "sparse_method",  "CUR",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_matrix", "Kuu",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_method", "sequential",  PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Integer( "avg_nenvs",      2000,          PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Integer( "min_nenvs",      500,           PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "nenvs_avg",      2000,          PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "nenvs_min",      500,           PK_DATABASE_SOURCE_DEFAULT );
 
-	m_pDBModelSection->CreateMissingEntry_Flag(    "trigger_ref",    "rms_local",   PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Integer( "initial_ref",    2,             PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Integer( "history_ref",    5,             PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "interval_ref",   15.0,          PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "rmsl_exponent",  4.0,           PK_DATABASE_SOURCE_DEFAULT );
+
+	m_pDBModelSection->CreateMissingEntry_Flag(    "ref_trigger",    "rms_local",   PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "ref_history",    5,             PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "ref_interval",   15.0,          PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "ref_exponent",   4.0,           PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_e",   0.5,    "kJ mol^-1",        PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_f",   10.0,   "kJ mol^-1 A^-1",   PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_s",   0.06,   "kJ mol^-1 A^-3",   PK_DATABASE_SOURCE_DEFAULT );
 
 	// The default threshold depends on the trigger; an invalid trigger is reported in Parse_Input()
-	if (m_pDBModelSection->GetFlag_Silent( ts, "trigger_ref" )) {
+	if (m_pDBModelSection->GetFlag_Silent( ts, "ref_trigger" )) {
 		if (Match( ts, "max_local" ))
-			m_pDBModelSection->CreateMissingEntry_Real(      "thresh_ref", 0.005, PK_DATABASE_SOURCE_DEFAULT );
+			m_pDBModelSection->CreateMissingEntry_Real(      "ref_thresh", 0.005,   PK_DATABASE_SOURCE_DEFAULT );
 		else
-			m_pDBModelSection->CreateMissingEntry_Real_Unit( "thresh_ref", 10.0,  "kJ mol^-1 A^-1",  PK_DATABASE_SOURCE_DEFAULT );
+			m_pDBModelSection->CreateMissingEntry_Real_Unit( "ref_thresh", 10.0,  "kJ mol^-1 A^-1",  PK_DATABASE_SOURCE_DEFAULT );
 	}
 
-	m_pDBModelSection->CreateMissingEntry_Integer( "high_err_nenvs", 0,             PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "thresh_err",     20.0,          PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "high_err_nenvs",   0,           PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "high_err_thresh",  20.0,        PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Real(    "unit_factor",    1.0,           PK_DATABASE_SOURCE_DEFAULT );
 
@@ -147,19 +148,19 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		sec_kernel->CreateMissingEntry_Real(       "power",              2.0,                 PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateMissingEntry_Real_Unit(  "sigma",              100.0, "kJ mol^-1",  PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateMissingEntry_Flag(       "selector_env",       "scaled_local",      PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Flag(       "env_selector",       "scaled_local",      PK_DATABASE_SOURCE_DEFAULT );
 
 		// The default threshold depends on the selector; an invalid selector is reported in Parse_Input()
-		if (sec_kernel->GetFlag_Silent( ts, "selector_env" )) {
+		if (sec_kernel->GetFlag_Silent( ts, "env_selector" )) {
 			if (Match( ts, "raw_local" ))
-				sec_kernel->CreateMissingEntry_Real(      "thresh_env",  0.001,                    PK_DATABASE_SOURCE_DEFAULT );
+				sec_kernel->CreateMissingEntry_Real(      "env_thresh",  0.001,                    PK_DATABASE_SOURCE_DEFAULT );
 			else
-				sec_kernel->CreateMissingEntry_Real_Unit( "thresh_env",  15.0,  "kJ mol^-1 A^-1",  PK_DATABASE_SOURCE_DEFAULT );
+				sec_kernel->CreateMissingEntry_Real_Unit( "env_thresh",  15.0,  "kJ mol^-1 A^-1",  PK_DATABASE_SOURCE_DEFAULT );
 		}
 
-		sec_kernel->CreateMissingEntry_Integer( "max_nenvs",             0,       PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Integer( "env_add_max",           0,       PK_DATABASE_SOURCE_DEFAULT );
 
-		sec_kernel->CreateMissingEntry_Integer( "buffer_size",           400,     PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Integer( "env_buffer",            400,     PK_DATABASE_SOURCE_DEFAULT );
 
 		// A missing descriptor is reported in InitializeModel()
 		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL)
@@ -337,28 +338,28 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	if (!m_pDBModelSection->GetInteger( m_iAvgEnvPerType, "avg_nenvs", "CPKModel_XFlare::Parse_Input()", &li ))
+	if (!m_pDBModelSection->GetInteger( m_iAvgEnvPerType, "nenvs_avg", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_iAvgEnvPerType < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"avg_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_avg\" must be at least 0, but %d was given in input line %d.\n\n",
 			m_iAvgEnvPerType, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
 
-	if (!m_pDBModelSection->GetInteger( m_iMinEnvPerType, "min_nenvs", "CPKModel_XFlare::Parse_Input()", &li ))
+	if (!m_pDBModelSection->GetInteger( m_iMinEnvPerType, "nenvs_min", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_iMinEnvPerType < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"min_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" must be at least 0, but %d was given in input line %d.\n\n",
 			m_iMinEnvPerType, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
 
 	if ((m_iAvgEnvPerType > 0) && (m_iMinEnvPerType > m_iAvgEnvPerType)) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"min_nenvs\" (%d) must not exceed \"avg_nenvs\" (%d).\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" (%d) must not exceed \"nenvs_avg\" (%d).\n\n",
 			m_iMinEnvPerType, m_iAvgEnvPerType );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
@@ -377,7 +378,7 @@ int CPKModel_XFlare::Parse_Input() {
 		// buffer_size is set per kernel
 		const CPKDatabaseSection *sec_cur = NULL;
 		while ((sec_cur = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_cur )) != NULL)
-			if (sec_cur->GetNextEntryByKey( "buffer_size" )->GetSource() != PK_DATABASE_SOURCE_DEFAULT)
+			if (sec_cur->GetNextEntryByKey( "env_buffer" )->GetSource() != PK_DATABASE_SOURCE_DEFAULT)
 				cur_given = true;
 
 		if (cur_given)
@@ -395,11 +396,11 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	if (!m_pDBModelSection->GetReal( m_fThresholdError, "thresh_err", "CPKModel_XFlare::Parse_Input()", &li ))
+	if (!m_pDBModelSection->GetReal( m_fThresholdError, "high_err_thresh", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_fThresholdError < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"thresh_err\" must be at least 0, but %f was given in input line %d.\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"high_err_thresh\" must be at least 0, but %f was given in input line %d.\n\n",
 			m_fThresholdError, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
@@ -533,22 +534,22 @@ int CPKModel_XFlare::Parse_Input() {
 	std::string trigger_ref;
 	int trigger_ref_line;
 
-	if (!m_pDBModelSection->GetFlag( trigger_ref, "trigger_ref", "CPKModel_XFlare::Parse_Input()", &trigger_ref_line ))
+	if (!m_pDBModelSection->GetFlag( trigger_ref, "ref_trigger", "CPKModel_XFlare::Parse_Input()", &trigger_ref_line ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 
 	int thresh_ref_line;
 
 	// The range is checked below, as it depends on the trigger
-	if (!m_pDBModelSection->GetReal( m_fThresholdRef, "thresh_ref", "CPKModel_XFlare::Parse_Input()", &thresh_ref_line ))
+	if (!m_pDBModelSection->GetReal( m_fThresholdRef, "ref_thresh", "CPKModel_XFlare::Parse_Input()", &thresh_ref_line ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 
-	if (!m_pDBModelSection->GetInteger( m_iHistoryRef, "history_ref", "CPKModel_XFlare::Parse_Input()", &li ))
+	if (!m_pDBModelSection->GetInteger( m_iHistoryRef, "ref_history", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_iHistoryRef < 1) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"history_ref\" must be at least 1, but %d was given in input line %d.\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_history\" must be at least 1, but %d was given in input line %d.\n\n",
 			m_iHistoryRef, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
@@ -567,21 +568,21 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	if (!m_pDBModelSection->GetReal( m_fIntervalRef, "interval_ref", "CPKModel_XFlare::Parse_Input()", &li ))
+	if (!m_pDBModelSection->GetReal( m_fIntervalRef, "ref_interval", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_fIntervalRef <= 0.0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"interval_ref\" must be positive, but %f was given in input line %d.\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_interval\" must be positive, but %f was given in input line %d.\n\n",
 			m_fIntervalRef, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
 
-	if (!m_pDBModelSection->GetReal( m_fRMScaledLocalExponent, "rmsl_exponent", "CPKModel_XFlare::Parse_Input()", &li ))
+	if (!m_pDBModelSection->GetReal( m_fRMScaledLocalExponent, "ref_exponent", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_fRMScaledLocalExponent < 0.0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"rmsl_exponent\" must not be negative, but %f was given in input line %d.\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_exponent\" must not be negative, but %f was given in input line %d.\n\n",
 			m_fRMScaledLocalExponent, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
@@ -593,7 +594,7 @@ int CPKModel_XFlare::Parse_Input() {
 	if (Match( trigger_ref, "max_local" )) {
 
 		if ((m_fThresholdRef <= 0.0) || (m_fThresholdRef > 1.0)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With trigger_ref = max_local, \"thresh_ref\" is a raw local uncertainty in (0, 1], but %f was given in input line %d.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With ref_trigger = max_local, \"ref_thresh\" is a raw local uncertainty in (0, 1], but %f was given in input line %d.\n\n",
 				m_fThresholdRef, thresh_ref_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
@@ -603,13 +604,13 @@ int CPKModel_XFlare::Parse_Input() {
 	} else if (Match( trigger_ref, "rms_local" )) {
 
 		if (m_fThresholdRef <= 1.0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With rms_local as trigger, \"thresh_ref\" is a force error in kJ mol^-1 Angstrom^-1 and should be in the range of the expected force errors, but %f was given in input line %d.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With rms_local as trigger, \"ref_thresh\" is a force error in kJ mol^-1 Angstrom^-1 and should be in the range of the expected force errors, but %f was given in input line %d.\n\n",
 				m_fThresholdRef, thresh_ref_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
 		if (m_iInitialRef < 2) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With trigger_ref = rms_local, \"initial_ref\" must be at least 2, as the scale factors need one past reference step, but %d was given in input line %d.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With ref_trigger = rms_local, \"initial_ref\" must be at least 2, as the scale factors need one past reference step, but %d was given in input line %d.\n\n",
 				m_iInitialRef, initial_ref_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
@@ -686,7 +687,7 @@ int CPKModel_XFlare::Parse_Input() {
 		std::string selector_env;
 		int selector_env_line;
 
-		if (!sec_kernel->GetFlag( selector_env, "selector_env", "CPKModel_XFlare::Parse_Input()", &selector_env_line ))
+		if (!sec_kernel->GetFlag( selector_env, "env_selector", "CPKModel_XFlare::Parse_Input()", &selector_env_line ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 
@@ -694,7 +695,7 @@ int CPKModel_XFlare::Parse_Input() {
 		int thresh_env_line;
 
 		// The range is checked below, as it depends on the selector
-		if (!sec_kernel->GetReal( thresh_env, "thresh_env", "CPKModel_XFlare::Parse_Input()", &thresh_env_line ))
+		if (!sec_kernel->GetReal( thresh_env, "env_thresh", "CPKModel_XFlare::Parse_Input()", &thresh_env_line ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		m_faThresholdEnv.push_back( thresh_env );
@@ -702,11 +703,11 @@ int CPKModel_XFlare::Parse_Input() {
 
 		int max_nenvs;
 
-		if (!sec_kernel->GetInteger( max_nenvs, "max_nenvs", "CPKModel_XFlare::Parse_Input()", &li ))
+		if (!sec_kernel->GetInteger( max_nenvs, "env_add_max", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (max_nenvs < 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"max_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"env_add_max\" must be at least 0, but %d was given in input line %d.\n\n",
 				max_nenvs, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
@@ -716,11 +717,11 @@ int CPKModel_XFlare::Parse_Input() {
 
 		int buffer_size;
 
-		if (!sec_kernel->GetInteger( buffer_size, "buffer_size", "CPKModel_XFlare::Parse_Input()", &li ))
+		if (!sec_kernel->GetInteger( buffer_size, "env_buffer", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (buffer_size < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"buffer_size\" must be at least 1, but %d was given in input line %d.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"env_buffer\" must be at least 1, but %d was given in input line %d.\n\n",
 				buffer_size, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
@@ -887,14 +888,14 @@ int CPKModel_XFlare::Parse_Input() {
 		if (Match( selector_env, "raw_local" )) {
 
 			if ((thresh_env < 0.0) || (thresh_env > 1.0)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With selector_env = raw_local, \"thresh_env\" is a raw local uncertainty in [0, 1], but %f was given in input line %d.\n\n",
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With selector_env = raw_local, \"env_thresh\" is a raw local uncertainty in [0, 1], but %f was given in input line %d.\n\n",
 					thresh_env, thresh_env_line );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
 			// Only comparable when both are raw local uncertainties
 			if (Match( trigger_ref, "max_local" ) && (thresh_env > m_fThresholdRef))
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: thresh_env = %f > thresh_ref = %f for kernel %d. This is most likely not a good idea.\n\n",
+				m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: env_thresh = %f > ref_thresh = %f for kernel %d. This is most likely not a good idea.\n\n",
 					thresh_env, m_fThresholdRef, KernelCount() );
 
 			psel = new CPKXFlareSelector_RawLocal(
@@ -905,7 +906,7 @@ int CPKModel_XFlare::Parse_Input() {
 		} else if (Match( selector_env, "scaled_local" )) {
 
 			if ((thresh_env != 0.0) && (thresh_env <= 1.0)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With scaled_local as selector, \"thresh_env\" is a force error in kJ mol^-1 Angstrom^-1 and should be 0 or in the range of the expected force errors, but %f was given in input line %d.\n\n",
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With scaled_local as selector, \"env_thresh\" is a force error in kJ mol^-1 Angstrom^-1 and should be 0 or in the range of the expected force errors, but %f was given in input line %d.\n\n",
 					thresh_env, thresh_env_line );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
