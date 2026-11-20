@@ -68,6 +68,10 @@ public:
 	CPKLAMatrixD envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) override;
 
+	CPKLAVectorD envs_struc_trans_alpha(
+			const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc, const std::vector<double> & hyps,
+			const CPKLAVectorD & alpha );
+
 	std::vector<CPKLAMatrixD> envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) override;
 

@@ -88,8 +88,12 @@ public:
 	CPKLAVectorD_Eigen GetSegment( int i, int n ) const;
 
 	void AssignSegment( const CPKLAVectorD_Eigen & v, int n, int isrc, int idst );
+	
+	void Add( const CPKLAVectorD_Eigen & v );
 
 	void AddScaled( const CPKLAVectorD_Eigen & v, double scale );
+
+	void ZeroFill();
 
 	CPKLAMatrixD_Eigen ToDiagonalMatrix() const;
 

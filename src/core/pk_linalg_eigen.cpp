@@ -286,10 +286,26 @@ void CPKLAVectorD_Eigen::AssignSegment( const CPKLAVectorD_Eigen & v, int n, int
 
 
 
+void CPKLAVectorD_Eigen::Add( const CPKLAVectorD_Eigen & v ) {
+	if (&v == this)
+		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	(*(Eigen::VectorXd*)m_pVector).noalias() += *(Eigen::VectorXd*)v.m_pVector;
+}
+
+
+
+
 void CPKLAVectorD_Eigen::AddScaled( const CPKLAVectorD_Eigen & v, double scale ) {
 	if (&v == this)
 		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
 	(*(Eigen::VectorXd*)m_pVector).noalias() += scale * *(Eigen::VectorXd*)v.m_pVector;
+}
+
+
+
+
+void CPKLAVectorD_Eigen::ZeroFill() {
+	((Eigen::VectorXd*)m_pVector)->setZero();
 }
 
 

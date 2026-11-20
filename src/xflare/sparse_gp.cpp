@@ -41,6 +41,7 @@
 
 
 #include "sparse_gp.h"
+#include "kernels/normalized_dot_product.h"
 
 #include <algorithm>
 #include <chrono>
@@ -65,8 +66,8 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		m_KnK_e(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
 		m_KnK_f(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
 		m_KnK_s(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
-//		m_Sigma(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Sigma ),
-//		m_Kuu_inverse(         inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_inverse ),
+		//m_Sigma(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Sigma ),
+		//m_Kuu_inverse(         inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_inverse ),
 		m_R_inv(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_R_inv ),
 		m_L_inv(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_L_inv ),
 		m_alpha(               inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
@@ -2000,10 +2001,10 @@ void CXF_SparseGP::stack_envs_struc( const CXF_Structure & test_structure, CPKLA
 	if (m_Kuu_kernels.size() == 1) {
 
 		kernel_mat = m_kernels[ 0 ]->envs_struc(
-			m_sparse_descriptors[ 0 ],
-			test_structure.m_descriptors[ 0 ],
-			m_kernels[ 0 ]->m_kernel_hyperparameters
-		);
+				m_sparse_descriptors[ 0 ],
+				test_structure.m_descriptors[ 0 ],
+				m_kernels[ 0 ]->m_kernel_hyperparameters
+			);
 
 	} else {
 
@@ -2087,17 +2088,30 @@ void CXF_SparseGP::predict_mean( CXF_Structure & test_structure ) {
 		PKABORT;
 	}
 
-	CPKLAMatrixD local_kernel_mat( m_IN );
-	const CPKLAMatrixD *pkernel_mat = &test_structure.m_kernel_mat;
+	#if 0 // MB: Attempt to faster prediction, not successfull yet
 
-	if (!has_kernel_mat( test_structure )) {
-		stack_envs_struc( test_structure, local_kernel_mat );
-		pkernel_mat = &local_kernel_mat;
-	}
+		test_structure.m_mean_efs = ((CXF_NormalizedDotProduct*)m_kernels[ 0 ])->envs_struc_trans_alpha(
+			m_sparse_descriptors[ 0 ],
+			test_structure.m_descriptors[ 0 ],
+			m_kernels[ 0 ]->m_kernel_hyperparameters,
+			m_alpha
+		);
 
-	const CPKLAMatrixD & kernel_mat = *pkernel_mat;
+	#else
 
-	test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
+		CPKLAMatrixD local_kernel_mat( m_IN );
+		const CPKLAMatrixD *pkernel_mat = &test_structure.m_kernel_mat;
+
+		if (!has_kernel_mat( test_structure )) {
+			stack_envs_struc( test_structure, local_kernel_mat );
+			pkernel_mat = &local_kernel_mat;
+		}
+
+		const CPKLAMatrixD & kernel_mat = *pkernel_mat;
+
+		test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
+
+	#endif
 
 	PK_TIMER_STOP_2( XFLARE_predict_mean );
 }
