@@ -1452,7 +1452,7 @@ int CPKModel_XFlare::UpdateModel() {
 	PK_TIMER_START_1( XFLARE_ML_UpdateModel );
 
 	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
-		m_pImpl->m_pSGPModel->update_matrices_Cholesky( false /* silent */ );
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky( true /* silent */ );
 	else if (m_iSolverMethod == XFLARE_SOLVER_QR)
 		m_pImpl->m_pSGPModel->update_matrices_QR( false /* silent */ );
 	else {

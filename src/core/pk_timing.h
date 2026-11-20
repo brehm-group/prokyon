@@ -185,6 +185,7 @@ class CPKInstance;
 #define PK_TIMER_LINALG_ToDiagonalMatrix            133
 #define PK_TIMER_LINALG_Mat_Add                     134
 #define PK_TIMER_LINALG_Mat_Diff                    135
+#define PK_TIMER_LINALG_Mat_ZeroFill                136
 
 // End for the individual timers
 

@@ -216,6 +216,7 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( LINALG_ToDiagonalMatrix             );
 	ADD_TIMER( LINALG_Mat_Add                      );
 	ADD_TIMER( LINALG_Mat_Diff                     );
+	ADD_TIMER( LINALG_Mat_ZeroFill                 );
 }
 
 

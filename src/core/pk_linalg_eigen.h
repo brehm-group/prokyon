@@ -253,6 +253,8 @@ public:
 
 	void Print( int maxrows=-1, int maxcols=-1, const char *fname=NULL, const char *title=NULL, double factor=1.0 ) const;
 
+	void ZeroFill();
+
 	// Get raw data pointer (read/write access) for column-major memory layout
 	double* GetRawPointer_CM_RW();
 

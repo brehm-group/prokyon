@@ -1117,6 +1117,51 @@ void CPKLAMatrixD_Eigen::Print( int maxrows, int maxcols, const char *fname, con
 
 
 
+void CPKLAMatrixD_Eigen::ZeroFill() {
+	PK_TIMER_START_3( LINALG_Mat_ZeroFill );
+	Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)m_pMatrix;
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const Eigen::Index rows = mat.rows();
+		const Eigen::Index cols = mat.cols();
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols) * sizeof(double);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		constexpr std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if ((total_bytes < kParallelThresholdBytes) || (cols == 0) || (rows == 0)) {
+			std::memset( mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+		#pragma omp parallel
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (cols * tid) / nthreads;
+			const Eigen::Index col_end    = (cols * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				double *ptr = mat.data() + col_begin * rows;
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(rows) * sizeof(double);
+				std::memset( ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}	
+		_end:;
+	#else
+		mat.setZero();
+	#endif
+	PK_TIMER_STOP_3( LINALG_Mat_ZeroFill );
+}
+
+
+
+
 // The static members
 
 
@@ -1177,7 +1222,43 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Constant( CPKInstance & inst, int r, int 
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c ) {
 	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixD_Eigen tmp( inst );
-	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Zero( r, c );
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		// Quick multi-threaded zero fill
+		Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)tmp.m_pMatrix;
+		mat = Eigen::MatrixXd( r, c );
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * sizeof(double);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if (total_bytes < kParallelThresholdBytes) {
+			std::memset( mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+PK_PRAGMA_OMP( "omp parallel" )
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (c * tid) / nthreads;
+			const Eigen::Index col_end    = (c * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				double *ptr = mat.data() + col_begin * r;
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * sizeof(double);
+				std::memset( ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}
+_end:;
+	#else
+		*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Zero( r, c );
+	#endif
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*sizeof(double) );
 	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
@@ -1189,7 +1270,43 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c ) 
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
 	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixD_Eigen tmp( inst, id );
-	*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Zero( r, c );
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		// Quick multi-threaded zero fill
+		Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)tmp.m_pMatrix;
+		mat = Eigen::MatrixXd( r, c );
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * sizeof(double);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if (total_bytes < kParallelThresholdBytes) {
+			std::memset( mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+PK_PRAGMA_OMP( "omp parallel" )
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (c * tid) / nthreads;
+			const Eigen::Index col_end    = (c * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				double *ptr = mat.data() + col_begin * r;
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * sizeof(double);
+				std::memset( ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}
+_end:;
+	#else
+		*(Eigen::MatrixXd*)tmp.m_pMatrix = Eigen::MatrixXd::Zero( r, c );
+	#endif
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(double) );
 	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
@@ -1697,7 +1814,43 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Constant( CPKInstance & inst, int r, int 
 CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Zero( CPKInstance & inst, int r, int c ) {
 	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixF_Eigen tmp( inst );
-	*(Eigen::MatrixXf*)tmp.m_pMatrix = Eigen::MatrixXf::Zero( r, c );
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		// Quick multi-threaded zero fill
+		Eigen::MatrixXf & mat = *(Eigen::MatrixXf*)tmp.m_pMatrix;
+		mat = Eigen::MatrixXf( r, c );
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * sizeof(float);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if (total_bytes < kParallelThresholdBytes) {
+			std::memset( mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+PK_PRAGMA_OMP( "omp parallel" )
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (c * tid) / nthreads;
+			const Eigen::Index col_end    = (c * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				float *ptr = mat.data() + col_begin * r;
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * sizeof(float);
+				std::memset( ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}
+_end:;
+	#else
+		*(Eigen::MatrixXf*)tmp.m_pMatrix = Eigen::MatrixXf::Zero( r, c );
+	#endif
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*sizeof(float) );
 	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
@@ -1709,7 +1862,43 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Zero( CPKInstance & inst, int r, int c ) 
 CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
 	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixF_Eigen tmp( inst, id );
-	*(Eigen::MatrixXf*)tmp.m_pMatrix = Eigen::MatrixXf::Zero( r, c );
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		// Quick multi-threaded zero fill
+		Eigen::MatrixXf & mat = *(Eigen::MatrixXf*)tmp.m_pMatrix;
+		mat = Eigen::MatrixXf( r, c );
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * sizeof(float);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if (total_bytes < kParallelThresholdBytes) {
+			std::memset( mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+PK_PRAGMA_OMP( "omp parallel" )
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (c * tid) / nthreads;
+			const Eigen::Index col_end    = (c * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				float *ptr = mat.data() + col_begin * r;
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * sizeof(float);
+				std::memset( ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}
+_end:;
+	#else
+		*(Eigen::MatrixXf*)tmp.m_pMatrix = Eigen::MatrixXf::Zero( r, c );
+	#endif
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(float) );
 	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
@@ -1969,7 +2158,45 @@ int CPKLAMatrixC_Eigen::GetCols() const {
 CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c ) {
 	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixC_Eigen tmp( inst );
-	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd::Zero( r, c );
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		// Quick multi-threaded zero fill
+		Eigen::MatrixXcd & mat = *(Eigen::MatrixXcd*)tmp.m_pMatrix;
+		mat = Eigen::MatrixXcd( r, c );
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * 2 * sizeof(double);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if (total_bytes < kParallelThresholdBytes) {
+			// Compilers may warn, but this is guaranteed to work under the C++ standard
+			std::memset( (double*)mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+PK_PRAGMA_OMP( "omp parallel" )
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (c * tid) / nthreads;
+			const Eigen::Index col_end    = (c * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				std::complex<double> *ptr = mat.data() + col_begin * r;
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * 2 * sizeof(double);
+				// Compilers may warn, but this is guaranteed to work under the C++ standard
+				std::memset( (double*)ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}
+_end:;
+	#else
+		*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd::Zero( r, c );
+	#endif
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_OTHER, (PK_INT_TYPE)r*c*2*sizeof(double) );
 	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
@@ -1993,7 +2220,45 @@ CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Unset( CPKInstance & inst, int r, int c )
 CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
 	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixC_Eigen tmp( inst, id );
-	*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd::Zero( r, c );
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		// Quick multi-threaded zero fill
+		Eigen::MatrixXcd & mat = *(Eigen::MatrixXcd*)tmp.m_pMatrix;
+		mat = Eigen::MatrixXcd( r, c );
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * 2 * sizeof(double);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if (total_bytes < kParallelThresholdBytes) {
+			// Compilers may warn, but this is guaranteed to work under the C++ standard
+			std::memset( (double*)mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+PK_PRAGMA_OMP( "omp parallel" )
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (c * tid) / nthreads;
+			const Eigen::Index col_end    = (c * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				std::complex<double> *ptr = mat.data() + col_begin * r;
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * 2 * sizeof(double);
+				// Compilers may warn, but this is guaranteed to work under the C++ standard
+				std::memset( (double*)ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}
+_end:;
+	#else
+		*(Eigen::MatrixXcd*)tmp.m_pMatrix = Eigen::MatrixXcd::Zero( r, c );
+	#endif
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*2*sizeof(double) );
 	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
@@ -2229,7 +2494,45 @@ int CPKLAMatrixCF_Eigen::GetCols() const {
 CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Zero( CPKInstance & inst, int r, int c ) {
 	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixCF_Eigen tmp( inst );
-	*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf::Zero( r, c );
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		// Quick multi-threaded zero fill
+		Eigen::MatrixXcf & mat = *(Eigen::MatrixXcf*)tmp.m_pMatrix;
+		mat = Eigen::MatrixXcf( r, c );
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * 2 * sizeof(float);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if (total_bytes < kParallelThresholdBytes) {
+			// Compilers may warn, but this is guaranteed to work under the C++ standard
+			std::memset( (float*)mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+PK_PRAGMA_OMP( "omp parallel" )
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (c * tid) / nthreads;
+			const Eigen::Index col_end    = (c * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				std::complex<float> *ptr = mat.data() + col_begin * r;
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * 2 * sizeof(float);
+				// Compilers may warn, but this is guaranteed to work under the C++ standard
+				std::memset( (float*)ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}
+_end:;
+	#else
+		*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf::Zero( r, c );
+	#endif
 	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_MAT_SP_OTHER, (PK_INT_TYPE)r*c*2*sizeof(float) );
 	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
@@ -2253,7 +2556,45 @@ CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Unset( CPKInstance & inst, int r, int c
 CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
 	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
 	CPKLAMatrixCF_Eigen tmp( inst, id );
-	*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf::Zero( r, c );
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		// Quick multi-threaded zero fill
+		Eigen::MatrixXcf & mat = *(Eigen::MatrixXcf*)tmp.m_pMatrix;
+		mat = Eigen::MatrixXcf( r, c );
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * 2 * sizeof(float);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if (total_bytes < kParallelThresholdBytes) {
+			// Compilers may warn, but this is guaranteed to work under the C++ standard
+			std::memset( (float*)mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+PK_PRAGMA_OMP( "omp parallel" )
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (c * tid) / nthreads;
+			const Eigen::Index col_end    = (c * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				std::complex<float> *ptr = mat.data() + col_begin * r;
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * 2 * sizeof(float);
+				// Compilers may warn, but this is guaranteed to work under the C++ standard
+				std::memset( (float*)ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}
+_end:;
+	#else
+		*(Eigen::MatrixXcf*)tmp.m_pMatrix = Eigen::MatrixXcf::Zero( r, c );
+	#endif
 	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*2*sizeof(float) );
 	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
 	return tmp;
