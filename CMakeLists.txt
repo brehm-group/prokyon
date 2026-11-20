@@ -14,6 +14,7 @@ if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
 endif()
 
 option(BUILD_TESTS      "Build the unit tests"                             OFF)
+option(BUILD_SERIAL     "Build the serial prokyon binary"                  OFF)
 option(USE_MARCH_NATIVE "Build prokyon.omp and pktests with -march=native"  ON)
 
 # ---------------------------------------------------------------------------
@@ -118,6 +119,9 @@ set(prokyon_main_sources
 set(prokyon_shared_sources ${prokyon_sources})
 list(REMOVE_ITEM prokyon_shared_sources ${prokyon_main_sources})
 
+# ----------------------------------------
+# Warning suppressions
+# ----------------------------------------
 # Suppresses -Warray-bounds for the f2c 1-based indexing idiom (--iwa, then iwa[1..n]).
 set_source_files_properties(
 	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c/lbfgsbc.cpp
@@ -128,14 +132,21 @@ set_source_files_properties(
 	${CMAKE_SOURCE_DIR}/contrib/cg/cg.c
 	PROPERTIES COMPILE_OPTIONS "-Wno-unused-but-set-parameter;-Wno-unused-function")
 
+# Suppresses a GCC false positive in Eigen 5 builds without BLAS (SelfadjointMatrixVector.h, from SelfAdjointEigenSolver).
+#set_source_files_properties(
+#	${CMAKE_SOURCE_DIR}/src/core/pk_linalg_eigen.cpp
+#	PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:GNU>:-Wno-maybe-uninitialized>")
+
 # ---------------------------------------------------------------------------
 # Targets
 # ---------------------------------------------------------------------------
 # The serial build has its own flags (no OpenMP, no BLAS, no -march=native).
-add_executable(prokyon ${prokyon_sources})
-target_link_libraries(prokyon PRIVATE prokyon_common)
-# Keeps BLAS off even if PK_USE_BLAS is switched on in pk_config.h
-target_compile_definitions(prokyon PRIVATE PK_NO_BLAS)
+if(BUILD_SERIAL)
+	add_executable(prokyon ${prokyon_sources})
+	target_link_libraries(prokyon PRIVATE prokyon_common)
+	# Keeps BLAS off even if PK_USE_BLAS is switched on in pk_config.h
+	target_compile_definitions(prokyon PRIVATE PK_NO_BLAS)
+endif()
 
 # Objects shared by prokyon.omp and pktests, which keeps the tests byte-identical
 # to the binary they test.
@@ -163,11 +174,15 @@ target_link_libraries(prokyon.omp PRIVATE prokyon_core)
 
 # These are the targets that actually get installed, so they are the ones that
 # need to keep an RPATH to a non-system BLAS.
-set_target_properties(prokyon prokyon.omp PROPERTIES
+set(prokyon_install_targets prokyon.omp)
+if(BUILD_SERIAL)
+	list(APPEND prokyon_install_targets prokyon)
+endif()
+set_target_properties(${prokyon_install_targets} PROPERTIES
 	INSTALL_RPATH_USE_LINK_PATH ON)
 
 include(GNUInstallDirs)
-install(TARGETS prokyon prokyon.omp RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS ${prokyon_install_targets} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # ---------------------------------------------------------------------------
 if(BUILD_TESTS)
