@@ -305,6 +305,11 @@ public:
 	int SpeciesCount() const;
 
 
+	int IsForcedML() const {
+		return m_bForcedML;
+	}
+
+
 private:
 
 	int SetDefaults_XFlare();

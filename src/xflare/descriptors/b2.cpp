@@ -1727,15 +1727,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-inline static int popcount64(uint64_t x) {
+inline static int popcount64( uint64_t x ) {
 
 	#if defined(__GNUC__) || defined(__clang__)
-		return __builtin_popcountll(x);
+		return __builtin_popcountll( x );
 	#else
 		int c = 0;
 		while (x) {
 			x &= (x - 1);
-			++c;
+			c++;
 		}
 		return c;
 	#endif
@@ -1744,13 +1744,13 @@ inline static int popcount64(uint64_t x) {
 
 
 
-inline static size_t desc_col_index(int a, int b, int l, int n_radial, int n_l) {
+inline static size_t desc_col_index( int a, int b, int l, int n_radial, int n_l ) {
 
 	const int lo = (a <= b) ? a : b;
 	const int hi = (a <= b) ? b : a;
 	const int pair_idx = lo * n_radial - (lo * (lo - 1)) / 2 + (hi - lo);
 
-	return static_cast<size_t>(pair_idx) * n_l + l;
+	return (size_t)pair_idx * n_l + l;
 }
 
 
@@ -1771,61 +1771,69 @@ inline static void phase2_direct_3cols(
 	const double * __restrict d1 = D_neigh + k_p2;
 	const double * __restrict d2 = D_neigh + 2 * k_p2;
 
-	constexpr int EB = 16;
+	const int EB = 16;
 	int eb = 0;
 	for (; eb + EB <= ne; eb += EB) {
-		alignas(64) double acc0[EB], acc1[EB], acc2[EB];
+		alignas(64) double acc0[ EB ], acc1[ EB ], acc2[ EB ];
 		if (overwrite) {
-			for (int e = 0; e < EB; ++e) { acc0[e] = 0.0; acc1[e] = 0.0; acc2[e] = 0.0; }
+			for (int e = 0; e < EB; e++) {
+				acc0[ e ] = 0.0;
+				acc1[ e ] = 0.0;
+				acc2[ e ] = 0.0;
+			}
 		} else {
-			for (int e = 0; e < EB; ++e) {
-				acc0[e] = out0[eb + e];
-				acc1[e] = out1[eb + e];
-				acc2[e] = out2[eb + e];
+			for (int e = 0; e < EB; e++) {
+				acc0[ e ] = out0[ eb + e ];
+				acc1[ e ] = out1[ eb + e ];
+				acc2[ e ] = out2[ eb + e ];
 			}
 		}
-		for (int k = 0; k < k_p2; ++k) {
-			const double * __restrict wk = W_c + static_cast<size_t>(k) * ne + eb;
-			const double c0 = d0[k], c1 = d1[k], c2 = d2[k];
-			for (int e = 0; e < EB; ++e) {
-				const double wv = wk[e];
-				acc0[e] += c0 * wv;
-				acc1[e] += c1 * wv;
-				acc2[e] += c2 * wv;
+		for (int k = 0; k < k_p2; k++) {
+			const double * __restrict wk = W_c + (size_t)k * ne + eb;
+			const double c0 = d0[ k ], c1 = d1[ k ], c2 = d2[ k ];
+			for (int e = 0; e < EB; e++) {
+				const double wv = wk[ e ];
+				acc0[ e ] += c0 * wv;
+				acc1[ e ] += c1 * wv;
+				acc2[ e ] += c2 * wv;
 			}
 		}
-		for (int e = 0; e < EB; ++e) {
-			out0[eb + e] = acc0[e];
-			out1[eb + e] = acc1[e];
-			out2[eb + e] = acc2[e];
+		for (int e = 0; e < EB; e++) {
+			out0[ eb + e ] = acc0[ e ];
+			out1[ eb + e ] = acc1[ e ];
+			out2[ eb + e ] = acc2[ e ];
 		}
 	}
 	const int rem = ne - eb;
 	if (rem > 0) {
-		alignas(64) double acc0[EB], acc1[EB], acc2[EB];
+		alignas(64) double acc0[ EB ], acc1[ EB ], acc2[ EB ];
 		if (overwrite) {
-			for (int e = 0; e < rem; ++e) { acc0[e] = 0.0; acc1[e] = 0.0; acc2[e] = 0.0; }
+			for (int e = 0; e < rem; e++) {
+				acc0[ e ] = 0.0;
+				acc1[ e ] = 0.0;
+				acc2[ e ] = 0.0;
+			}
 		} else {
-			for (int e = 0; e < rem; ++e) {
-				acc0[e] = out0[eb + e];
-				acc1[e] = out1[eb + e];
-				acc2[e] = out2[eb + e];
+			for (int e = 0; e < rem; e++) {
+				acc0[ e ] = out0[ eb + e ];
+				acc1[ e ] = out1[ eb + e ];
+				acc2[ e ] = out2[ eb + e ];
 			}
 		}
 		for (int k = 0; k < k_p2; ++k) {
-			const double * __restrict wk = W_c + static_cast<size_t>(k) * ne + eb;
-			const double c0 = d0[k], c1 = d1[k], c2 = d2[k];
-			for (int e = 0; e < rem; ++e) {
-				const double wv = wk[e];
-				acc0[e] += c0 * wv;
-				acc1[e] += c1 * wv;
-				acc2[e] += c2 * wv;
+			const double * __restrict wk = W_c + (size_t)k * ne + eb;
+			const double c0 = d0[ k ], c1 = d1[ k ], c2 = d2[ k ];
+			for (int e = 0; e < rem; e++) {
+				const double wv = wk[ e ];
+				acc0[ e ] += c0 * wv;
+				acc1[ e ] += c1 * wv;
+				acc2[ e ] += c2 * wv;
 			}
 		}
-		for (int e = 0; e < rem; ++e) {
-			out0[eb + e] = acc0[e];
-			out1[eb + e] = acc1[e];
-			out2[eb + e] = acc2[e];
+		for (int e = 0; e < rem; e++) {
+			out0[ eb + e ] = acc0[ e ];
+			out1[ eb + e ] = acc1[ e ];
+			out2[ eb + e ] = acc2[ e ];
 		}
 	}
 }
@@ -1846,75 +1854,77 @@ void CXF_B2_EnvCache::build(
 	lmax     = lmax_;
 	n_l      = lmax + 1;
 	n_radial = nos * N;
-	n_envs   = static_cast<int>(env_descriptors.GetRows());
+	n_envs   = (int)env_descriptors.GetRows();
 
-	s1_perm.resize(nos);
-	std::iota(s1_perm.begin(), s1_perm.end(), 0);
-	if (static_cast<int>(species_counts.size()) == nos) {
-		std::stable_sort(s1_perm.begin(), s1_perm.end(), [&](int a, int b) {
-			return species_counts[a] > species_counts[b];
-		});
+	s1_perm.resize( nos );
+	std::iota( s1_perm.begin(), s1_perm.end(), 0 );
+	if ((int)species_counts.size() == nos) {
+		std::stable_sort( s1_perm.begin(), s1_perm.end(), [&]( int a, int b ) {
+				return species_counts[ a ] > species_counts[ b ];
+			} );
 	}
 
 	if (n_envs == 0) {
 		n_chunks = 0;
 		data.clear();
 		tile_offsets.clear();
+		PK_TIMER_STOP_3( XFLARE_B2_BuildEnvCache );
 		return;
 	}
 
 	// Target E_tile + W (target_cols_W=128) <= 95% of Zen 4's 1 MB L2 -> ne_chunk = 48
-	constexpr int target_cols_W = 128;
-	constexpr int target_l2     = 1024 * 1024;
-	const int bytes_per_e = N * (n_radial + target_cols_W) * static_cast<int>(sizeof(double));
-	int l2_ne  = std::max(16, (target_l2 * 95 / 100) / std::max(1, bytes_per_e) / 16 * 16);
-	int par_ne = std::max(16, (n_envs / 24) / 8 * 8);
-	ne_chunk   = std::min({l2_ne, par_ne, n_envs});
+	const int target_cols_W = 128;
+	const int target_l2     = 1024 * 1024;
+	const int bytes_per_e = N * (n_radial + target_cols_W) * (int)sizeof(double);
+	int l2_ne  = std::max( 16, (target_l2 * 95 / 100) / std::max( 1, bytes_per_e ) / 16 * 16 );
+	int par_ne = std::max( 16, (n_envs / 24) / 8 * 8 );
+	ne_chunk   = std::min( { l2_ne, par_ne, n_envs } );
 	n_chunks   = (n_envs + ne_chunk - 1) / ne_chunk;
 
-	tile_offsets.resize(static_cast<size_t>(n_chunks) * nos * n_l + 1, 0);
+	tile_offsets.resize( (size_t)n_chunks * nos * n_l + 1, 0 );
 	size_t total_doubles = 0;
-	for (int ch = 0; ch < n_chunks; ++ch) {
-		const int ne = std::min(ne_chunk, n_envs - ch * ne_chunk);
-		const size_t tile_sz = static_cast<size_t>(ne) * N * n_radial;
-		for (int s2 = 0; s2 < nos; ++s2) {
-			for (int l = 0; l < n_l; ++l) {
-				const size_t idx = (static_cast<size_t>(ch) * nos + s2) * n_l + l;
-				tile_offsets[idx] = total_doubles;
+	for (int ch = 0; ch < n_chunks; ch++) {
+		const int ne = std::min( ne_chunk, n_envs - ch * ne_chunk );
+		const size_t tile_sz = (size_t)ne * N * n_radial;
+		for (int s2 = 0; s2 < nos; s2++) {
+			for (int l = 0; l < n_l; l++) {
+				const size_t idx = ((size_t)ch * nos + s2) * n_l + l;
+				tile_offsets[ idx ] = total_doubles;
 				total_doubles += tile_sz;
 			}
 		}
 	}
 	tile_offsets.back() = total_doubles;
-	data.resize(total_doubles);
+	data.resize( total_doubles );
 
-	const double * envd = env_descriptors.GetRawPointer_CM_Const();
+	const double* envd = env_descriptors.GetRawPointer_CM_Const();
 	const int total_tiles = n_chunks * nos * n_l;
 
 	//#pragma omp parallel for schedule(static)
 	PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
-	for (int t = 0; t < total_tiles; ++t) {
+	for (int t = 0; t < total_tiles; t++) {
 		const int l  = t % n_l;
-		const int s2 = (t / n_l) % nos;
-		const int ch = t / (n_l * nos);
+		const int s2 = (t /  n_l) % nos;
+		const int ch =  t / (n_l  * nos);
 		const int e0 = ch * ne_chunk;
-		const int ne = std::min(ne_chunk, n_envs - e0);
-		const size_t rows_A = static_cast<size_t>(ne) * N;
-		double * dst_tile = data.data() + tile_offsets[t];
+		const int ne = std::min( ne_chunk, n_envs - e0 );
+		const size_t rows_A = (size_t)ne * N;
+		double *dst_tile = data.data() + tile_offsets[ t ];
 
-		for (int p = 0; p < nos; ++p) {
-			const int s1 = s1_perm[p];
-			for (int n1_loc = 0; n1_loc < N; ++n1_loc) {
+		for (int p = 0; p < nos; p++) {
+			const int s1 = s1_perm[ p ];
+			for (int n1_loc = 0; n1_loc < N; n1_loc++) {
 				const int n1_orig = s1 * N + n1_loc;
-				double * dst_col = dst_tile + static_cast<size_t>(p * N + n1_loc) * rows_A;
-				for (int n2_loc = 0; n2_loc < N; ++n2_loc) {
+				double *dst_col = dst_tile + (size_t)(p * N + n1_loc) * rows_A;
+				for (int n2_loc = 0; n2_loc < N; n2_loc++) {
 					const int n2_orig = s2 * N + n2_loc;
-					const double * src = envd + desc_col_index(n1_orig, n2_orig, l, n_radial, n_l) * n_envs + e0;
-					double * dst = dst_col + static_cast<size_t>(n2_loc) * ne;
+					const double *src = envd + desc_col_index( n1_orig, n2_orig, l, n_radial, n_l ) * n_envs + e0;
+					double *dst = dst_col + (size_t)n2_loc * ne;
 					if (n1_orig == n2_orig) {
-						for (int e = 0; e < ne; ++e) dst[e] = 2.0 * src[e];
+						for (int e = 0; e < ne; e++)
+							dst[ e ] = 2.0 * src[ e ];
 					} else {
-						std::memcpy(dst, src, static_cast<size_t>(ne) * sizeof(double));
+						std::memcpy( dst, src, (size_t)ne * sizeof(double) );
 					}
 				}
 			}
@@ -1948,9 +1958,9 @@ void CXF_B2::compute_force_dot_fast(
 		const double t_func_start = omp_get_wtime();
 	#endif
 
-	const int nos  = desc.m_descriptor_settings[0];
-	const int N    = desc.m_descriptor_settings[1];
-	const int lmax = desc.m_descriptor_settings[2];
+	const int nos  = desc.m_descriptor_settings[ 0 ];
+	const int N    = desc.m_descriptor_settings[ 1 ];
+	const int lmax = desc.m_descriptor_settings[ 2 ];
 
 	if (m_bEnvCacheChanged) {
 		if ((int)m_oaEnvCache.size() == 0)
@@ -1972,11 +1982,11 @@ void CXF_B2::compute_force_dot_fast(
 	//const double t0 = PKGetTime();
 
 	const int n_l          = lmax + 1;
-	const int n_neighbors  = desc.m_n_neighbors_by_type[species];
+	const int n_neighbors  = desc.m_n_neighbors_by_type[ species ];
 	const int n_harmonics  = n_l * n_l;
 	const int no_bond_vals = N * n_harmonics;
 	const int n_envs       = m_oaEnvCache[ species ].n_envs;
-	const int n_clusters   = static_cast<int>(desc.m_atom_indices[species].size());
+	const int n_clusters   = (int)desc.m_atom_indices[species].size();
 
 	//auto force_dot = ws.acquire_output(n_envs, n_neighbors * 3);
 	//if (n_envs == 0 || n_neighbors == 0)
@@ -1989,47 +1999,47 @@ void CXF_B2::compute_force_dot_fast(
 		return;
 	}
 
-	const double * sbv    = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-	const double * sbfd   = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-	const size_t   sbv_y  = static_cast<size_t>(desc.m_single_bond_vals.GetRows());
-	const size_t   sbfd_y = static_cast<size_t>(desc.m_single_bond_force_dervs.GetRows());
-	double *       fd     = force_dot.GetRawPointer_CM_RW();
+	const double *sbv    = desc.m_single_bond_vals.GetRawPointer_CM_Const();
+	const double *sbfd   = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	const size_t  sbv_y  = (size_t)desc.m_single_bond_vals.GetRows();
+	const size_t  sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
+	double       *fd     = force_dot.GetRawPointer_CM_RW();
 
 	// 1. Atom species & force_start offsets
-	std::vector<int> atom_species(desc.m_n_atoms, 0);
-	std::vector<int> force_start(desc.m_n_atoms + 1, 0);
+	std::vector<int> atom_species( desc.m_n_atoms, 0 );
+	std::vector<int> force_start( desc.m_n_atoms + 1, 0 );
 	for (int ts = 0; ts < nos; ++ts) {
-		const auto & idx = desc.m_atom_indices[ts];
-		const auto & cnt = desc.m_neighbor_counts[ts];
-		for (size_t ti = 0; ti < idx.size(); ++ti) {
-			atom_species[idx[ti]] = ts;
-			force_start[idx[ti] + 1] = cnt[ti] * 3;
+		const std::vector<int> & idx = desc.m_atom_indices[ ts ];
+		const std::vector<int> & cnt = desc.m_neighbor_counts[ ts ];
+		for (size_t ti = 0; ti < idx.size(); ti++) {
+			atom_species[ idx[ ti ] ] = ts;
+			force_start[ idx[ ti ] + 1 ] = cnt[ ti ] * 3;
 		}
 	}
-	for (int i = 0; i < desc.m_n_atoms; ++i)
-		force_start[i + 1] += force_start[i];
+	for (int i = 0; i < desc.m_n_atoms; i++)
+		force_start[ i + 1 ] += force_start[ i ];
 
 	// 2. Runtime s1 sparsity bitmask in cache's packed slot order p
 	const bool use_bitmask = (nos <= 64);
 	const uint64_t full_mask = (nos == 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
-	std::vector<uint64_t> cluster_p_mask(n_clusters, full_mask);
+	std::vector<uint64_t> cluster_p_mask( n_clusters, full_mask );
 
 	if (use_bitmask) {
-		for (int c = 0; c < n_clusters; ++c) {
-			const int atom = desc.m_atom_indices[species][c];
-			const double * sbv_atom = sbv + static_cast<size_t>(atom) * sbv_y;
+		for (int c = 0; c < n_clusters; c++) {
+			const int atom = desc.m_atom_indices[ species ][ c ];
+			const double *sbv_atom = sbv + (size_t)atom * sbv_y;
 			uint64_t mask = 0;
-			for (int p = 0; p < nos; ++p) {
-				const int s1 = m_oaEnvCache[ species ].s1_perm[p];
-				const double * blk = sbv_atom + static_cast<size_t>(s1) * no_bond_vals;
-				for (int k = 0; k < no_bond_vals; ++k) {
-					if (blk[k] != 0.0) {
+			for (int p = 0; p < nos; p++) {
+				const int s1 = m_oaEnvCache[ species ].s1_perm[ p ];
+				const double *blk = sbv_atom + (size_t)s1 * no_bond_vals;
+				for (int k = 0; k < no_bond_vals; k++) {
+					if (blk[ k ] != 0.0) {
 						mask |= (uint64_t{1} << p);
 						break;
 					}
 				}
 			}
-			cluster_p_mask[c] = mask;
+			cluster_p_mask[ c ] = mask;
 		}
 	}
 
@@ -2043,41 +2053,48 @@ void CXF_B2::compute_force_dot_fast(
 		int batch_col_offset = 0;
 	};
 
-	std::vector<std::vector<ClusterS2>> s2_clusters(nos);
-	for (int s2 = 0; s2 < nos; ++s2)
-		s2_clusters[s2].reserve(n_clusters);
+	std::vector<std::vector<ClusterS2>> s2_clusters( nos );
+	for (int s2 = 0; s2 < nos; s2++)
+		s2_clusters[ s2 ].reserve( n_clusters );
 
-	std::vector<std::vector<int>> tmp_n(nos);
+	std::vector<std::vector<int>> tmp_n( nos );
 	size_t total_D_doubles = 0;
-	for (int c = 0; c < n_clusters; ++c) {
-		const int atom = desc.m_atom_indices[species][c];
-		const int col_base_neigh = desc.m_cumulative_neighbor_counts[species][c];
-		const int n_atom_neigh = desc.m_neighbor_counts[species][c];
+	for (int c = 0; c < n_clusters; c++) {
+		const int atom = desc.m_atom_indices[ species ][ c ];
+		const int col_base_neigh = desc.m_cumulative_neighbor_counts[ species ][ c ];
+		const int n_atom_neigh = desc.m_neighbor_counts[ species ][ c ];
 
-		for (int s2 = 0; s2 < nos; ++s2) tmp_n[s2].clear();
-		for (int n = 0; n < n_atom_neigh; ++n) {
-			const int s2 = atom_species[desc.m_neighbor_indices[species][col_base_neigh + n]];
-			tmp_n[s2].push_back(n);
+		for (int s2 = 0; s2 < nos; s2++)
+			tmp_n[ s2 ].clear();
+		for (int n = 0; n < n_atom_neigh; n++) {
+			const int s2 = atom_species[ desc.m_neighbor_indices[ species ][ col_base_neigh + n ] ];
+			tmp_n[ s2 ].push_back( n );
 		}
-		for (int s2 = 0; s2 < nos; ++s2) {
-			if (tmp_n[s2].empty()) continue;
-			const int nn = static_cast<int>(tmp_n[s2].size());
+		for (int s2 = 0; s2 < nos; s2++) {
+			if (tmp_n[ s2 ].empty())
+				continue;
+			const int nn = (int)tmp_n[ s2 ].size();
 			ClusterS2 entry;
 			entry.atom    = atom;
-			entry.p_mask  = cluster_p_mask[c];
+			entry.p_mask  = cluster_p_mask[ c ];
 			entry.d_base  = total_D_doubles;
-			entry.n_local = tmp_n[s2];
-			entry.tcol_bases.resize(nn);
-			for (int i = 0; i < nn; ++i)
-				entry.tcol_bases[i] = (col_base_neigh + tmp_n[s2][i]) * 3;
-			total_D_doubles += static_cast<size_t>(3 * nn) * no_bond_vals;
-			s2_clusters[s2].push_back(std::move(entry));
+			entry.n_local = tmp_n[ s2 ];
+			entry.tcol_bases.resize( nn );
+			for (int i = 0; i < nn; i++)
+				entry.tcol_bases[ i ] = (col_base_neigh + tmp_n[ s2 ][ i ]) * 3;
+			total_D_doubles += (size_t)(3 * nn) * no_bond_vals;
+			s2_clusters[ s2 ].push_back( std::move( entry ) );
 		}
 	}
 	//g_oB2Workspace.ensure_D(total_D_doubles);
 
 	// 4. Form p_mask-grouped batches (up to nc_block = 64 -> keeps E_tile hot in L2)
-	struct PRun { int p_start; int si_start; int len; };
+	struct PRun {
+		int p_start;
+		int si_start;
+		int len;
+	};
+
 	struct ClusterBatch {
 		int s2;
 		int start_idx;
@@ -2090,100 +2107,99 @@ void CXF_B2::compute_force_dot_fast(
 		int total_cols = 0;
 	};
 
-	constexpr int nc_block = 64;
+	const int nc_block = 64;
 	std::vector<ClusterBatch> batches;
-	batches.reserve(nos * ((n_clusters + nc_block - 1) / nc_block));
+	batches.reserve( nos * ((n_clusters + nc_block - 1) / nc_block) );
 	size_t total_B_doubles = 0;
 
-	for (int s2 = 0; s2 < nos; ++s2) {
-		auto & clist = s2_clusters[s2];
-		if (clist.empty()) continue;
+	for (int s2 = 0; s2 < nos; s2++) {
 
-		std::sort(clist.begin(), clist.end(), [](const ClusterS2 & a, const ClusterS2 & b) {
-			const int pa = popcount64(a.p_mask), pb = popcount64(b.p_mask);
-			return (pa != pb) ? (pa < pb) : (a.p_mask < b.p_mask);
-		});
+		std::vector<ClusterS2> & clist = s2_clusters[ s2 ];
+		if (clist.empty())
+			continue;
+
+		std::sort( clist.begin(), clist.end(), []( const ClusterS2 & a, const ClusterS2 & b ) {
+				const int pa = popcount64( a.p_mask ), pb = popcount64( b.p_mask );
+				return (pa != pb) ? (pa < pb) : (a.p_mask < b.p_mask);
+			} );
 
 
 		int i = 0;
-		const int nc = static_cast<int>(clist.size());
+		const int nc = (int)clist.size();
 		while (i < nc) {
-			uint64_t bmask = clist[i].p_mask;
+			uint64_t bmask = clist[ i ].p_mask;
 			int j = i + 1;
-			while (j < nc && (j - i) < nc_block) {
-				const uint64_t next_mask = clist[j].p_mask;
+			while ((j < nc) && ((j - i) < nc_block)) {
+				const uint64_t next_mask = clist[ j ].p_mask;
 				if (next_mask == bmask) {
-					++j;
-				} else if (bmask != 0 && next_mask != 0 &&
-						   (j - i) < 8 &&
-						   popcount64(bmask | next_mask) <= popcount64(bmask) + 1) {
+					j++;
+				} else if ((bmask != 0) && (next_mask != 0) &&
+						   ((j - i) < 8) &&
+						   (popcount64( bmask | next_mask ) <= popcount64( bmask ) + 1)) {
 					bmask |= next_mask;
-					++j;
-				} else {
+					j++;
+				} else
 					break;
-				}
 			}
 			ClusterBatch batch;
 			batch.s2        = s2;
 			batch.start_idx = i;
 			batch.count     = j - i;
 			batch.p_mask    = bmask;
-			for (int p = 0; p < nos; ++p) {
+			for (int p = 0; p < nos; p++) {
 				if (bmask & (uint64_t{1} << p))
-					batch.p_list.push_back(p);
+					batch.p_list.push_back( p );
 			}
-			for (int si = 0; si < static_cast<int>(batch.p_list.size()); ) {
+			for (int si = 0; si < (int)batch.p_list.size(); ) {
 				int len = 1;
-				while (si + len < static_cast<int>(batch.p_list.size()) &&
-					   batch.p_list[si + len] == batch.p_list[si] + len) {
-					++len;
+				while ((si + len < (int)batch.p_list.size()) &&
+					   (batch.p_list [si + len ] == batch.p_list[ si ] + len)) {
+					len++;
 				}
-				batch.p_runs.push_back({batch.p_list[si], si, len});
+				batch.p_runs.push_back( { batch.p_list[ si ], si, len } );
 				si += len;
 			}
-			const int k_s1 = static_cast<int>(batch.p_list.size());
+			const int k_s1 = (int)batch.p_list.size();
 			batch.b_base   = total_B_doubles;
-			total_B_doubles += static_cast<size_t>(k_s1 * N) * batch.count * n_harmonics;
-			batch.weight   = batch.count * std::max(1, k_s1);
+			total_B_doubles += (size_t)(k_s1 * N) * batch.count * n_harmonics;
+			batch.weight   = batch.count * std::max( 1, k_s1 );
 
 			batch.total_cols = 0;
-			for (int k = i; k < j; ++k) {
-				clist[k].batch_col_offset = batch.total_cols;
-				batch.total_cols += 3 * static_cast<int>(clist[k].tcol_bases.size());
+			for (int k = i; k < j; k++) {
+				clist[ k ].batch_col_offset = batch.total_cols;
+				batch.total_cols += 3 * (int)clist[ k ].tcol_bases.size();
 			}
 
-			batches.push_back(std::move(batch));
+			batches.push_back( std::move( batch ) );
 			i = j;
 		}
 	}
 	//g_oB2Workspace.ensure_B(total_B_doubles);
 
-	std::sort(batches.begin(), batches.end(), [](const ClusterBatch & a, const ClusterBatch & b) {
-		return a.weight > b.weight;
-	});
+	std::sort( batches.begin(), batches.end(), []( const ClusterBatch & a, const ClusterBatch & b ) {
+			return a.weight > b.weight;
+		} );
 
-	const int n_batches   = static_cast<int>(batches.size());
+	const int n_batches   = (int)batches.size();
 	const int n_chunks    = m_oaEnvCache[ species ].n_chunks;
 	const int total_tasks = n_chunks * n_batches;
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
-		const int use_threads = std::min(omp_get_max_threads(), std::max(1, total_tasks));
+		const int use_threads = std::min( omp_get_max_threads(), std::max( 1, total_tasks ) );
 	#endif
-	//double * B_all_ptr    = g_oB2Workspace.B_buf.data();
-	//double * D_all_ptr    = g_oB2Workspace.D_buf.data();
-	double * B_all_ptr    = m_oForceDotWorkspace.ensure_B(total_B_doubles);
-	double * D_all_ptr    = m_oForceDotWorkspace.ensure_D(total_D_doubles);
+	double *B_all_ptr = m_oForceDotWorkspace.ensure_B( total_B_doubles );
+	double *D_all_ptr = m_oForceDotWorkspace.ensure_D( total_D_doubles );
 
-	constexpr int target_cols_W = 128;
+	const int target_cols_W = 128;
 
 	#ifdef MEASURE_THREAD_TIMING
 
 		const double t_after_serial = omp_get_wtime();
 
 		// Per-thread timing arrays (written once per thread -> zero contention)
-		std::vector<double> thr_prep(use_threads, 0.0);
-		std::vector<double> thr_p1(use_threads, 0.0);
-		std::vector<double> thr_p2(use_threads, 0.0);
-		std::vector<double> thr_comp_total(use_threads, 0.0);
+		std::vector<double> thr_prep( use_threads, 0.0 );
+		std::vector<double> thr_p1( use_threads, 0.0 );
+		std::vector<double> thr_p2( use_threads, 0.0 );
+		std::vector<double> thr_comp_total( use_threads, 0.0 );
 		double t_after_prep_wall = 0.0;
 
 	#endif
@@ -2203,28 +2219,28 @@ void CXF_B2::compute_force_dot_fast(
 		// 5. Parallel pre-pack into flat ws.B_buf and ws.D_buf (zero heap allocations)
 		//#pragma omp for schedule(dynamic, 1)
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
-		for (int bi = 0; bi < n_batches; ++bi) {
-			const ClusterBatch & batch = batches[bi];
+		for (int bi = 0; bi < n_batches; bi++) {
+			const ClusterBatch & batch = batches[ bi ];
 			const int s2     = batch.s2;
-			const int k_s1   = static_cast<int>(batch.p_list.size());
+			const int k_s1   = (int)batch.p_list.size();
 			const int rows_B = k_s1 * N;
 
 			if (k_s1 > 0) {
-				for (int l = 0; l < n_l; ++l) {
+				for (int l = 0; l < n_l; l++) {
 					const int n_m = 2 * l + 1;
-					double * Bptr = B_all_ptr + batch.b_base +
-									static_cast<size_t>(rows_B) * batch.count * (l * l);
-					for (int ci = 0; ci < batch.count; ++ci) {
-						const int atom = s2_clusters[s2][batch.start_idx + ci].atom;
-						const double * sbv_atom = sbv + static_cast<size_t>(atom) * sbv_y;
-						for (int m = 0; m < n_m; ++m) {
-							double * col = Bptr + static_cast<size_t>(ci * n_m + m) * rows_B;
+					double *Bptr  = B_all_ptr + batch.b_base +
+									(size_t)rows_B * batch.count * (l * l);
+					for (int ci = 0; ci < batch.count; ci++) {
+						const int atom = s2_clusters[ s2 ][ batch.start_idx + ci ].atom;
+						const double *sbv_atom = sbv + (size_t)atom * sbv_y;
+						for (int m = 0; m < n_m; m++) {
+							double *col = Bptr + (size_t)(ci * n_m + m) * rows_B;
 							const int lm = l * l + m;
-							for (int si = 0; si < k_s1; ++si) {
-								const int s1 = m_oaEnvCache[ species ].s1_perm[batch.p_list[si]];
-								for (int n1_loc = 0; n1_loc < N; ++n1_loc) {
+							for (int si = 0; si < k_s1; si++) {
+								const int s1 = m_oaEnvCache[ species ].s1_perm[ batch.p_list[ si ] ];
+								for (int n1_loc = 0; n1_loc < N; n1_loc++) {
 									const int n1 = s1 * N + n1_loc;
-									col[si * N + n1_loc] = sbv_atom[n1 * n_harmonics + lm];
+									col[ si * N + n1_loc ] = sbv_atom[ n1 * n_harmonics + lm ];
 								}
 							}
 						}
@@ -2232,28 +2248,27 @@ void CXF_B2::compute_force_dot_fast(
 				}
 			}
 
-			for (int ci = 0; ci < batch.count; ++ci) {
-				const ClusterS2 & cs = s2_clusters[s2][batch.start_idx + ci];
-				const size_t fstart  = static_cast<size_t>(force_start[cs.atom]);
-				const int n_neigh    = static_cast<int>(cs.n_local.size());
+			for (int ci = 0; ci < batch.count; ci++) {
+				const ClusterS2 & cs = s2_clusters[ s2 ][ batch.start_idx + ci ];
+				const size_t fstart  = (size_t)force_start[ cs.atom ];
+				const int n_neigh    = (int)cs.n_local.size();
 
-				for (int l = 0; l < n_l; ++l) {
+				for (int l = 0; l < n_l; l++) {
 					const int n_m    = 2 * l + 1;
 					const int rows_D = N * n_m;
-					double * Dptr = D_all_ptr + cs.d_base +
-									static_cast<size_t>(3 * n_neigh * N) * (l * l);
+					double *Dptr = D_all_ptr + cs.d_base + (size_t)(3 * n_neigh * N) * (l * l);
 
-					for (int m = 0; m < n_m; ++m) {
-						for (int n2_loc = 0; n2_loc < N; ++n2_loc) {
+					for (int m = 0; m < n_m; m++) {
+						for (int n2_loc = 0; n2_loc < N; n2_loc++) {
 							const int n2_l = (s2 * N + n2_loc) * n_harmonics + l * l + m;
-							const double * sbfd_col = sbfd + static_cast<size_t>(n2_l) * sbfd_y + fstart;
+							const double *sbfd_col = sbfd + (size_t)n2_l * sbfd_y + fstart;
 							const int row_D = n2_loc + m * N;
-							for (int i = 0; i < n_neigh; ++i) {
-								const size_t r = static_cast<size_t>(cs.n_local[i]) * 3;
-								double * dst = Dptr + static_cast<size_t>(3 * i) * rows_D + row_D;
-								dst[0]          = sbfd_col[r + 0];
-								dst[rows_D]     = sbfd_col[r + 1];
-								dst[2 * rows_D] = sbfd_col[r + 2];
+							for (int i = 0; i < n_neigh; i++) {
+								const size_t r = (size_t)cs.n_local[ i ] * 3;
+								double *dst = Dptr + (size_t)(3 * i) * rows_D + row_D;
+								dst[ 0 ]          = sbfd_col[ r     ];
+								dst[ rows_D ]     = sbfd_col[ r + 1 ];
+								dst[ 2 * rows_D ] = sbfd_col[ r + 2 ];
 							}
 						}
 					}
@@ -2262,7 +2277,7 @@ void CXF_B2::compute_force_dot_fast(
 		} // implicit barrier
 
 		#ifdef MEASURE_THREAD_TIMING
-			thr_prep[tid] = omp_get_wtime() - t_prep_start;
+			thr_prep[ tid ] = omp_get_wtime() - t_prep_start;
 
 			// Explicit barrier: Step 6 requires Step 5 to finish across all threads
 			#pragma omp barrier
@@ -2284,24 +2299,21 @@ void CXF_B2::compute_force_dot_fast(
 
 		//#pragma omp for schedule(dynamic, 1)
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
-		for (int task = 0; task < total_tasks; ++task) {
+		for (int task = 0; task < total_tasks; task++) {
 			const int ch = task / n_batches;
 			const int bi = task % n_batches;
-			const ClusterBatch & batch = batches[bi];
+			const ClusterBatch & batch = batches[ bi ];
 			const int s2   = batch.s2;
 			const int e0   = ch * m_oaEnvCache[ species ].ne_chunk;
-			const int ne   = std::min(m_oaEnvCache[ species ].ne_chunk, n_envs - e0);
-			const int k_s1 = static_cast<int>(batch.p_list.size());
+			const int ne   = std::min( m_oaEnvCache[ species ].ne_chunk, n_envs - e0 );
+			const int k_s1 = (int)batch.p_list.size();
 
 			if (k_s1 == 0) {
-				for (int ci = 0; ci < batch.count; ++ci) {
-					const ClusterS2 & cs = s2_clusters[s2][batch.start_idx + ci];
-					for (int tcol : cs.tcol_bases) {
-						for (int comp = 0; comp < 3; ++comp) {
-							std::memset(fd + static_cast<size_t>(tcol + comp) * n_envs + e0,
-										0, static_cast<size_t>(ne) * sizeof(double));
-						}
-					}
+				for (int ci = 0; ci < batch.count; ci++) {
+					const ClusterS2 & cs = s2_clusters[ s2 ][ batch.start_idx + ci ];
+					for (int tcol : cs.tcol_bases)
+						for (int comp = 0; comp < 3; comp++)
+							std::memset( fd + (size_t)(tcol + comp) * n_envs + e0, 0, (size_t)ne * sizeof(double) );
 				}
 				continue;
 			}
@@ -2309,17 +2321,18 @@ void CXF_B2::compute_force_dot_fast(
 			const int rows_A = ne * N;
 			const int k_act  = k_s1 * N;
 
-			if (buf_out.size() < static_cast<size_t>(ne) * batch.total_cols)
-				buf_out.resize(static_cast<size_t>(ne) * batch.total_cols);
+			if (buf_out.size() < (size_t)ne * batch.total_cols)
+				buf_out.resize(  (size_t)ne * batch.total_cols );
 
-			for (int l = 0; l < n_l; ++l) {
-				const int n_m        = 2 * l + 1;
-				const int k_p2       = N * n_m;
-				const double * E_ptr = m_oaEnvCache[ species ].tile_ptr(ch, s2, l);
-				const double * B_l   = B_all_ptr + batch.b_base +
-									   static_cast<size_t>(k_act) * batch.count * (l * l);
+			for (int l = 0; l < n_l; l++) {
 
-				const int cb_max  = std::max(1, target_cols_W / n_m);
+				const int n_m       = 2 * l + 1;
+				const int k_p2      = N * n_m;
+				const double *E_ptr = m_oaEnvCache[ species ].tile_ptr( ch, s2, l );
+				const double *B_l   = B_all_ptr + batch.b_base +
+								      (size_t)k_act * batch.count * (l * l);
+
+				const int cb_max  = std::max( 1, target_cols_W / n_m );
 				const int n_sub   = (batch.count + cb_max - 1) / cb_max;
 				const int cb_step = (batch.count + n_sub - 1) / n_sub;
 
@@ -2329,26 +2342,28 @@ void CXF_B2::compute_force_dot_fast(
 						const double t1 = omp_get_wtime();
 					#endif
 
-					const int cb     = std::min(cb_step, batch.count - c0);
+					const int cb     = std::min( cb_step, batch.count - c0 );
 					const int cols_W = cb * n_m;
 
-					if (buf_W.size() < static_cast<size_t>(rows_A) * cols_W)
-						buf_W.resize(static_cast<size_t>(rows_A) * cols_W);
-					Eigen::Map<Eigen::MatrixXd> W(buf_W.data(), rows_A, cols_W);
+					if (buf_W.size() < (size_t)rows_A * cols_W)
+						buf_W.resize(  (size_t)rows_A * cols_W );
+					Eigen::Map<Eigen::MatrixXd> W( buf_W.data(), rows_A, cols_W );
 					Eigen::Map<const Eigen::MatrixXd> B_sub(
-						B_l + static_cast<size_t>(c0 * n_m) * k_act, k_act, cols_W
-					);
+							B_l + (size_t)(c0 * n_m) * k_act, k_act, cols_W
+						);
 
 					// Phase 1 DGEMM: always zero-copy across contiguous p_runs
-					for (size_t ri = 0; ri < batch.p_runs.size(); ++ri) {
-						const auto & r = batch.p_runs[ri];
+					for (size_t ri = 0; ri < batch.p_runs.size(); ri++) {
+						const PRun & r = batch.p_runs[ ri ];
 						Eigen::Map<const Eigen::MatrixXd> A_run(
-							E_ptr + static_cast<size_t>(r.p_start * N) * rows_A,
-							rows_A, r.len * N
-						);
-						const auto B_run = B_sub.middleRows(r.si_start * N, r.len * N);
-						if (ri == 0) W.noalias() = A_run * B_run;
-						else         W.noalias() += A_run * B_run;
+								E_ptr + (size_t)(r.p_start * N) * rows_A,
+								rows_A, r.len * N
+							);
+						const auto B_run = B_sub.middleRows( r.si_start * N, r.len * N );
+						if (ri == 0)
+							W.noalias() = A_run * B_run;
+						else
+							W.noalias() += A_run * B_run;
 					}
 
 					#ifdef MEASURE_THREAD_TIMING
@@ -2356,38 +2371,40 @@ void CXF_B2::compute_force_dot_fast(
 					#endif
 
 					// Phase 2: accumulate into contiguous L2-resident buf_out
-					for (int ci = 0; ci < cb; ++ci) {
-						const ClusterS2 & cs   = s2_clusters[s2][batch.start_idx + c0 + ci];
-						const int n_neigh      = static_cast<int>(cs.tcol_bases.size());
-						const double * W_c_ptr = buf_W.data() + static_cast<size_t>(ci * n_m) * rows_A;
-						const double * D_l_ptr = D_all_ptr + cs.d_base +
-												 static_cast<size_t>(3 * n_neigh * N) * (l * l);
-						double * out_c_ptr     = buf_out.data() + static_cast<size_t>(cs.batch_col_offset) * ne;
+					for (int ci = 0; ci < cb; ci++) {
+						const ClusterS2 & cs  = s2_clusters[ s2 ][ batch.start_idx + c0 + ci ];
+						const int n_neigh     = (int)cs.tcol_bases.size();
+						const double *W_c_ptr = buf_W.data() + (size_t)(ci * n_m) * rows_A;
+						const double *D_l_ptr = D_all_ptr + cs.d_base +
+												(size_t)(3 * n_neigh * N) * (l * l);
+						double *out_c_ptr     = buf_out.data() + (size_t)cs.batch_col_offset * ne;
 
 						if (n_neigh < 4) {
-							for (int i = 0; i < n_neigh; ++i) {
+							for (int i = 0; i < n_neigh; i++) {
+								// Efficient small matrix multiplication
 								phase2_direct_3cols(
 									W_c_ptr,
-									D_l_ptr + static_cast<size_t>(3 * i) * k_p2,
-									out_c_ptr + static_cast<size_t>(3 * i + 0) * ne,
-									out_c_ptr + static_cast<size_t>(3 * i + 1) * ne,
-									out_c_ptr + static_cast<size_t>(3 * i + 2) * ne,
+									D_l_ptr + (size_t)(3 * i) * k_p2,
+									out_c_ptr + (size_t)(3 * i + 0) * ne,
+									out_c_ptr + (size_t)(3 * i + 1) * ne,
+									out_c_ptr + (size_t)(3 * i + 2) * ne,
 									ne, k_p2, (l == 0)
 								);
 							}
 						} else {
 							const int cols_D = 3 * n_neigh;
-							Eigen::Map<const Eigen::MatrixXd> W_c(W_c_ptr, ne, k_p2);
-							Eigen::Map<const Eigen::MatrixXd> D_mat(D_l_ptr, k_p2, cols_D);
-							Eigen::Map<Eigen::MatrixXd> out_c(out_c_ptr, ne, cols_D);
-							if (l == 0) out_c.noalias() = W_c * D_mat;
-							else        out_c.noalias() += W_c * D_mat;
+							Eigen::Map<const Eigen::MatrixXd> W_c( W_c_ptr, ne, k_p2 );
+							Eigen::Map<const Eigen::MatrixXd> D_mat( D_l_ptr, k_p2, cols_D );
+							Eigen::Map<Eigen::MatrixXd> out_c( out_c_ptr, ne, cols_D );
+							if (l == 0)
+								out_c.noalias() = W_c * D_mat;
+							else
+								out_c.noalias() += W_c * D_mat;
 						}
 					}
 
 					#ifdef MEASURE_THREAD_TIMING
 						const double t3 = omp_get_wtime();
-		
 						local_p1 += (t2 - t1);
 						local_p2 += (t3 - t2);    
 					#endif
@@ -2395,27 +2412,26 @@ void CXF_B2::compute_force_dot_fast(
 			}
 
 			// Single write-out to force_dot per (chunk, batch)
-			for (int ci = 0; ci < batch.count; ++ci) {
-				const ClusterS2 & cs = s2_clusters[s2][batch.start_idx + ci];
-				const int n_neigh    = static_cast<int>(cs.tcol_bases.size());
-				const double * src_c = buf_out.data() + static_cast<size_t>(cs.batch_col_offset) * ne;
-				for (int i = 0; i < n_neigh; ++i) {
-					const int tcol = cs.tcol_bases[i];
-					for (int comp = 0; comp < 3; ++comp) {
+			for (int ci = 0; ci < batch.count; ci++) {
+				const ClusterS2 & cs = s2_clusters[ s2 ][ batch.start_idx + ci ];
+				const int n_neigh    = (int)cs.tcol_bases.size();
+				const double *src_c  = buf_out.data() + (size_t)cs.batch_col_offset * ne;
+				for (int i = 0; i < n_neigh; i++) {
+					const int tcol = cs.tcol_bases[ i ];
+					for (int comp = 0; comp < 3; comp++)
 						std::memcpy(
-							fd + static_cast<size_t>(tcol + comp) * n_envs + e0,
-							src_c + static_cast<size_t>(3 * i + comp) * ne,
-							static_cast<size_t>(ne) * sizeof(double)
+							fd + (size_t)(tcol + comp) * n_envs + e0,
+							src_c + (size_t)(3 * i + comp) * ne,
+							(size_t)ne * sizeof(double)
 						);
-					}
 				}
 			}
 		}
 
 		#ifdef MEASURE_THREAD_TIMING
-			thr_comp_total[tid] = omp_get_wtime() - t_comp_start;
-			thr_p1[tid] = local_p1;
-			thr_p2[tid] = local_p2;   
+			thr_comp_total[ tid ] = omp_get_wtime() - t_comp_start;
+			thr_p1[ tid ] = local_p1;
+			thr_p2[ tid ] = local_p2;   
 		#endif
 	}
 
@@ -2425,26 +2441,28 @@ void CXF_B2::compute_force_dot_fast(
 		const double t_func_end = omp_get_wtime();
 
 		// Print min / avg / max across threads in milliseconds
-		auto print_stats = [](const char * label, const std::vector<double> & v) {
-			double mn = v[0], mx = v[0], sum = 0.0;
+		auto print_stats = []( const char * label, const std::vector<double> & v ) {
+			double mn = v[ 0 ], mx = v[ 0 ], sum = 0.0;
 			for (double x : v) {
-				if (x < mn) mn = x;
-				if (x > mx) mx = x;
+				if (x < mn)
+					mn = x;
+				if (x > mx)
+					mx = x;
 				sum += x;
 			}
-			std::printf("  %-14s min=%6.2f ms  avg=%6.2f ms  max=%6.2f ms\n",
-						label, mn * 1e3, (sum / v.size()) * 1e3, mx * 1e3);
+			std::printf( "  %-14s min=%6.2f ms  avg=%6.2f ms  max=%6.2f ms\n",
+						label, mn * 1e3, (sum / v.size()) * 1e3, mx * 1e3 );
 		};
 
-		std::printf("### compute_force_dot (species=%d, threads=%d, total=%.2f ms):\n",
-					species, use_threads, (t_func_end - t_func_start) * 1e3);
-		std::printf("  %-14s %6.2f ms\n", "serial(1-4)", (t_after_serial - t_func_start) * 1e3);
-		std::printf("  %-14s %6.2f ms\n", "prep_wall(5)", (t_after_prep_wall - t_after_serial) * 1e3);
-		std::printf("  %-14s %6.2f ms\n", "comp_wall(6)", (t_func_end - t_after_prep_wall) * 1e3);
-		print_stats("thr_prep",       thr_prep);
-		print_stats("thr_comp_total", thr_comp_total);
-		print_stats("thr_phase1",     thr_p1);
-		print_stats("thr_phase2",     thr_p2);
+		std::printf( "### compute_force_dot (species=%d, threads=%d, total=%.2f ms):\n",
+					 species, use_threads, (t_func_end - t_func_start) * 1e3 );
+		std::printf( "  %-14s %6.2f ms\n", "serial(1-4)", (t_after_serial - t_func_start) * 1e3 );
+		std::printf( "  %-14s %6.2f ms\n", "prep_wall(5)", (t_after_prep_wall - t_after_serial) * 1e3 );
+		std::printf( "  %-14s %6.2f ms\n", "comp_wall(6)", (t_func_end - t_after_prep_wall) * 1e3 );
+		print_stats( "thr_prep",       thr_prep );
+		print_stats( "thr_comp_total", thr_comp_total );
+		print_stats( "thr_phase1",     thr_p1 );
+		print_stats( "thr_phase2",     thr_p2 );
 
 	#endif
 

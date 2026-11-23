@@ -80,6 +80,12 @@ const char *GetSourceVersion_pk_linalg_eigen() {
 #include <iostream>
 #include <cstring> // memmove
 
+#ifdef __linux__
+#include <sys/mman.h>
+#endif
+
+
+
 
 class CPKLAMatrixD_Eigen;
 
@@ -3784,21 +3790,23 @@ double CPKLAMatrixD_Workspace_Eigen::operator () ( int r, int c ) const {
 
 void CPKLAMatrixD_Workspace_Eigen::Resize( int rows, int cols ) {
 
-	if ((m_pMatrix != NULL) && (((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->rows() == rows) &&
+	if ((m_pMatrix != NULL) &&
+		(((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->rows() == rows) &&
 		(((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->cols() == cols))
 		return;
 
-    const size_t needed = (size_t)rows * (size_t)cols;
-    if (m_faBuffer.size() < needed) {
-        m_faBuffer.resize( needed );
-        //if (needed * sizeof(double) >= (2ULL << 20)) {
-        //    madvise(out_buf.data(), out_buf.capacity() * sizeof(double), MADV_HUGEPAGE);
-        //}
-        // Parallel first-touch to stripe pages across EPYC NPS NUMA domains
-        PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
-        for (size_t i = 0; i < needed; i += 512)
-            m_faBuffer[ i ] = 0.0;
-    }
+	const size_t needed = (size_t)rows * (size_t)cols;
+	if (m_faBuffer.size() < needed) {
+		m_faBuffer.resize( needed );
+		#ifdef __linux__
+			if (needed*sizeof(double) >= 2 * 1024 * 1024)
+				madvise( m_faBuffer.data(), needed*sizeof(double), MADV_HUGEPAGE );
+		#endif
+		// Parallel first-touch to stripe pages across EPYC NPS NUMA domains
+		PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+		for (size_t i = 0; i < needed; i += 512)
+			m_faBuffer[ i ] = 0.0;
+	}
 
 	if (m_pMatrix != NULL)
 		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;

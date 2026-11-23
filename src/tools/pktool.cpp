@@ -748,24 +748,24 @@ int main( int argc, char *argv[] ) {
 			psnap = g_oaSnapshots[ stepidx ];
 
 			if ((ret = m_IN.NextSnapshot()) != PK_SUCCESS) {
-				m_IN.pkiprintf( "\nError in NextSnapshot().\n\n" );
+				m_IN.pkiprintf_err( "\nError in NextSnapshot().\n\n" );
 				PKABORT;
 			}
 
 			if ((ret = m_IN.SetPositions( psnap->m_vaPositions )) != PK_SUCCESS) {
-				m_IN.pkiprintf( "\nError in SetPositions().\n\n" );
+				m_IN.pkiprintf_err( "\nError in SetPositions().\n\n" );
 				PKABORT;
 			}
 
 			if (cell_ortho > 0) {
 				if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
-					m_IN.pkiprintf( "\nError in SetCellOrtho().\n\n" );
+					m_IN.pkiprintf_err( "\nError in SetCellOrtho().\n\n" );
 					PKABORT;
 				}
 			}
 
 			if ((ret = m_IN.LoadSnapshot()) != PK_SUCCESS) {
-				m_IN.pkiprintf( "\nError in LoadSnapshot().\n\n" );
+				m_IN.pkiprintf_err( "\nError in LoadSnapshot().\n\n" );
 				PKABORT;
 			}
 
@@ -798,35 +798,38 @@ int main( int argc, char *argv[] ) {
 			t_pred = PKGetTime();
 
 			if ((ret = m_IN.ReceiveCanPredict( ipredict )) != PK_SUCCESS) {
-				m_IN.pkiprintf( "\nError in ReceiveCanPredict().\n\n" );
+				m_IN.pkiprintf_err( "\nError in ReceiveCanPredict().\n\n" );
 				PKABORT;
 			}
 
 			// For XFlare, "ReceiveCanPredict()" computes only the uncertainties (Local, plus SOR / DTC in builds with their switches).
 			// The statistics need the prediction on every step, also on reference steps.
 			if ((ret = m_IN.Predict()) != PK_SUCCESS) {
-				m_IN.pkiprintf( "\nError in Predict().\n\n" );
+				m_IN.pkiprintf_err( "\nError in Predict().\n\n" );
 				PKABORT;
 			}
 
 			if ((ret = m_IN.ReceivePredictedForces( psnap->m_vaPredictedForces )) != PK_SUCCESS) {
-				m_IN.pkiprintf( "\nError in ReceivePredictedForces().\n\n" );
+				m_IN.pkiprintf_err( "\nError in ReceivePredictedForces().\n\n" );
 				PKABORT;
 			}
 
 			if ((ret = m_IN.ReceivePredictedEnergy( psnap->m_fPredictedEnergy )) != PK_SUCCESS) {
-				m_IN.pkiprintf( "\nError in ReceivePredictedEnergy().\n\n" );
+				m_IN.pkiprintf_err( "\nError in ReceivePredictedEnergy().\n\n" );
 				PKABORT;
 			}
 
 
-			amaxloc.resize( model->KernelCount() );
+			if (!model->IsForcedML()) {
 
-			for (z=0;z<model->KernelCount();z++) {
-				amaxloc[ z ] = 0;
-				for (z2=0;z2<m_IN.GetSystem()->GetAtomCount();z2++)
-					if (psnap_xf->m_faaLoc[ z ][ z2 ] > amaxloc[ z ])
-						amaxloc[ z ] = psnap_xf->m_faaLoc[ z ][ z2 ];
+				amaxloc.resize( model->KernelCount() );
+
+				for (z=0;z<model->KernelCount();z++) {
+					amaxloc[ z ] = 0;
+					for (z2=0;z2<m_IN.GetSystem()->GetAtomCount();z2++)
+						if (psnap_xf->m_faaLoc[ z ][ z2 ] > amaxloc[ z ])
+							amaxloc[ z ] = psnap_xf->m_faaLoc[ z ][ z2 ];
+				}
 			}
 
 			psnap->CalcForceDeviation( mae, rmse, maxe );
@@ -880,21 +883,24 @@ int main( int argc, char *argv[] ) {
 			// The calibration stuff is not needed for now.
 			// Maybe we will need it later. I commented out the file output for the time being.
 
-			// Train calibration
-			for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++)
-				cali.AddTrainingPoint(
-					m_IN.GetSystem()->m_iaType[ z ], // Slot = Species
-					psnap_xf->m_faaLoc[ 0 ][ z ],    // independent variable = local uncertainty
-					(psnap->m_vaPredictedForces[ z ] - psnap->m_vaReferenceForces[ z ]).GetLength()  // dependent variable = force real error
-				);
+			if (!model->IsForcedML()) {
 
-			// Print calibration
-			cali.PerformFit();
-			//for (z=0;z<m_IN.GetSystem()->m_iNSpecies;z++) {
-			//	char buf[ 256 ];
-			//	sprintf( buf, "cali_%s.csv", m_IN.GetSystem()->m_saTypes[ z ].c_str() );
-			//	cali.Plot( z, buf );
-			//}
+				// Train calibration
+				for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++)
+					cali.AddTrainingPoint(
+						m_IN.GetSystem()->m_iaType[ z ], // Slot = Species
+						psnap_xf->m_faaLoc[ 0 ][ z ],    // independent variable = local uncertainty
+						(psnap->m_vaPredictedForces[ z ] - psnap->m_vaReferenceForces[ z ]).GetLength()  // dependent variable = force real error
+					);
+
+				// Print calibration
+				cali.PerformFit();
+				//for (z=0;z<m_IN.GetSystem()->m_iNSpecies;z++) {
+				//	char buf[ 256 ];
+				//	sprintf( buf, "cali_%s.csv", m_IN.GetSystem()->m_saTypes[ z ].c_str() );
+				//	cali.Plot( z, buf );
+				//}
+			}
 
 
 
@@ -909,7 +915,10 @@ _nopredict:
 				m_IN.pkiprintf( "  %5d  %2s%4d  %7.4f %7.4f %8s", stepoffset+stepidx+1, "ML", ml_succ, t_load, t_pred, "" );
 
 				for (z2=0;z2<model->KernelCount();z2++)
-					m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
+					if (model->IsForcedML())
+						m_IN.pkiprintf( "  %6s", "" );
+					else
+						m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
 
 				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 
@@ -955,13 +964,13 @@ _nopredict:
 				t_train = PKGetTime();
 
 				if ((ret = m_IN.SetReferenceForces( psnap->m_vaReferenceForces )) != PK_SUCCESS) {
-					m_IN.pkiprintf( "\nError in SetReferenceForces().\n\n" );
+					m_IN.pkiprintf_err( "\nError in SetReferenceForces().\n\n" );
 					PKABORT;
 				}
 
 				if (predict_energy) {
 					if ((ret = m_IN.SetReferenceEnergy( psnap->m_fReferenceEnergy )) != PK_SUCCESS) {
-						m_IN.pkiprintf( "\nError in SetReferenceEnergy().\n\n" );
+						m_IN.pkiprintf_err( "\nError in SetReferenceEnergy().\n\n" );
 						PKABORT;
 					}
 				}
@@ -972,7 +981,7 @@ _nopredict:
 					PKABORT;
 
 				if ((ret = m_IN.TrainOnSnapshot()) != PK_SUCCESS) {
-					m_IN.pkiprintf( "\nError in TrainOnSnapshot().\n\n" );
+					m_IN.pkiprintf_err( "\nError in TrainOnSnapshot().\n\n" );
 					PKABORT;
 				}
 
@@ -999,7 +1008,7 @@ _nopredict:
 				m_IN.pkiprintf( " %8.3f", t_train );
 
 				for (z=0;z<model->KernelCount();z++) {
-					if (!nopredict)
+					if (!nopredict && !model->IsForcedML())
 						m_IN.pkiprintf( "  %6.4f", amaxloc[ z ] );
 					else
 						m_IN.pkiprintf( "  %6s", "" );
