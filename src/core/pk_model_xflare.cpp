@@ -209,12 +209,11 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel = new CXF_SparseGP(
 		m_IN,
 		m_pImpl->m_oaKernels,
+		m_pImpl->m_oaDescriptors,
 		m_fNoiseEnergy * GetAtomCount() * m_fUnitFactor, // Energy noise of the frame
 		m_fNoiseForce * m_fUnitFactor,                   // Force noise
 		m_fNoiseStress * m_fUnitFactor                   // Stress noise
 	);
-
-
 
 	m_pImpl->m_pSGPModel->m_CUR_seq_scores = m_bCURSeqScores;
 	m_pImpl->m_pSGPModel->m_CUR_method = m_iCURMethod;
@@ -692,36 +691,40 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 		return PK_SUCCESS;
 	}
 
-	// The trigger only needs uncertainties; the prediction itself follows in Predict()
-	int ret = PredictUncertainties();
+	if (m_bForcedML) {
 
-	if (ret != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: Could not determine confidence (%s).\n\n",
-			PK_GetErrorIDString( ret ) );
-		return ret;
-	}
+		i = 1; // We enforce ML steps even if uncertain
 
+		// No uncertainties needed, no trigger involved
 
-	if (m_iRefSteps < m_iInitialRef) { // The first ref_initial steps are always reference steps
+	} else {
 
-		i = 0;
+		// The trigger only needs uncertainties; the prediction itself follows in Predict()
+		int ret = PredictUncertainties();
 
-	} else if (m_bForcedML) { // We enforce ML steps even if uncertain
+		if (ret != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: Could not determine confidence (%s).\n\n",
+				PK_GetErrorIDString( ret ) );
+			return ret;
+		}
 
-		i = 1;
+		if (m_iRefSteps < m_iInitialRef) { // The first ref_initial steps are always reference steps
 
-	} else { // Decide via using the trigger class
-
-		// Decision based on the trigger of the model, from the local uncertainty of every kernel
-
-		if (m_pTrigger->DecideReferenceCalculation(
-					&pfs->m_faaLoc,
-					pfs->m_faSOR.empty() ? NULL : &pfs->m_faSOR,
-					pfs->m_faDTC.empty() ? NULL : &pfs->m_faDTC
-				))
 			i = 0;
-		else
-			i = 1;
+
+		} else { // Decide via using the trigger class
+
+			// Decision based on the trigger of the model, from the local uncertainty of every kernel
+
+			if (m_pTrigger->DecideReferenceCalculation(
+						&pfs->m_faaLoc,
+						pfs->m_faSOR.empty() ? NULL : &pfs->m_faSOR,
+						pfs->m_faDTC.empty() ? NULL : &pfs->m_faDTC
+					))
+				i = 0;
+			else
+				i = 1;
+		}
 	}
 
 	pfs->m_iCanPredict = i;
@@ -741,6 +744,8 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 
 int CPKModel_XFlare::Predict() {
 
+	int z, ret;
+
 	if (m_IN.HostIsCP2k())
 		m_IN.pkiprintf( "\nDoing the prediction...\n" );
 
@@ -757,8 +762,6 @@ int CPKModel_XFlare::Predict() {
 	PK_TIMER_START_1( XFLARE_ML_Predict );
 
 	const double t0 = PKGetTime();
-
-	int z;
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
@@ -784,19 +787,35 @@ int CPKModel_XFlare::Predict() {
 
 	CXF_Structure *str = (CXF_Structure*)pfs->m_pStructure;
 
-	// One kernel for the mean, SOR, DTC and, on a reference step, add_training_structure()
-	m_pImpl->m_pSGPModel->keep_kernel_mat( *str );
+	#ifdef PK_MB_FAST_PREDICT_B2_NDP
+		// In the special case of one NDP/B2 kernel, we don't need a kernel matrix at all
+		if (!m_pImpl->m_pSGPModel->m_bBranch_One_NDP_B2)
+	#endif
+			// One kernel for the mean, SOR, DTC and, on a reference step, add_training_structure()
+			m_pImpl->m_pSGPModel->keep_kernel_mat( *str );
 
-	int ret = PredictUncertainties();
+	bool loc_unc_already_computed;
 
-	if (ret != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: Could not compute the uncertainties (%s).\n\n",
-			PK_GetErrorIDString( ret ) );
-		PK_TIMER_STOP_1( XFLARE_ML_Predict );
-		return ret;
-	}
+	if (!m_bForcedML) {
 
-	m_pImpl->m_pSGPModel->predict_mean( *str );
+		ret = PredictUncertainties();
+
+		if (ret != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: Could not compute the uncertainties (%s).\n\n",
+				PK_GetErrorIDString( ret ) );
+			PK_TIMER_STOP_1( XFLARE_ML_Predict );
+			return ret;
+		}
+
+		// When we are sure that we already computed the local uncertainties for this structure
+		// directly before the call to predict_mean(), we can re-use some caches --> speedup
+		loc_unc_already_computed = true;
+
+	} else
+		loc_unc_already_computed = false;
+
+
+	m_pImpl->m_pSGPModel->predict_mean( *str, loc_unc_already_computed );
 
 
 	if (m_bPredictEnergy) {
@@ -955,6 +974,11 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 	if (m_pImpl->m_pSGPModel == NULL) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Internal Error: m_pSGPModel == NULL. This should never happen.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_bForcedML) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Cannot train with forced_ml = true.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -2874,13 +2898,26 @@ int CPKModel_XFlare::ReadRestartFile() {
 			if (i_str == 0)
 				m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].Resize( n_sparse, m_pImpl->m_pSGPModel->m_n_labels );
 
-			//TODO implement fast envs_struc?
-			CPKLAMatrixD envs_struc_kernels =
-				m_pImpl->m_pSGPModel->m_kernels[ i ]->envs_struc(
-					m_pImpl->m_pSGPModel->m_sparse_descriptors[ i ],
-					str->m_descriptors[ i ],
-					m_pImpl->m_pSGPModel->m_kernels[ i ]->m_kernel_hyperparameters
-				);
+			CPKLAMatrixD envs_struc_kernels( m_IN );
+
+			#ifdef PK_MB_FAST_B2_FORCE_DOT
+				// The version of NDP envs_struc which used the optimized B2 compute_force_dot()
+				if ((strcmp_nocase( m_pImpl->m_oaDescriptors[ i ]->m_descriptor_name.c_str(), "B2" ) == 0) &&
+					(strcmp_nocase( m_pImpl->m_oaKernels[ i ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) == 0))
+					envs_struc_kernels =
+						((CXF_NormalizedDotProduct*)m_pImpl->m_pSGPModel->m_kernels[ i ])->envs_struc_fast(
+							m_pImpl->m_pSGPModel->m_sparse_descriptors[ i ],
+							str->m_descriptors[ i ],
+							m_pImpl->m_pSGPModel->m_kernels[ i ]->m_kernel_hyperparameters
+						);
+				else
+			#endif
+					envs_struc_kernels =
+						m_pImpl->m_pSGPModel->m_kernels[ i ]->envs_struc(
+							m_pImpl->m_pSGPModel->m_sparse_descriptors[ i ],
+							str->m_descriptors[ i ],
+							m_pImpl->m_pSGPModel->m_kernels[ i ]->m_kernel_hyperparameters
+						);
 
 			m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_energy, 0, 0, 0, n_prev_labels );
 			m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, n_stress, 0, 1 + n_atoms * 3, 0, n_prev_labels + n_energy + n_force );

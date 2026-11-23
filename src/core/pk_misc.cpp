@@ -343,7 +343,7 @@ void WriteHeader( CPKInstance & inst ) {
 		tsa.push_back( "PKTOOL" );
 	#endif
 	#ifdef PK_XFLARE_LOWMEM
-		tsa.push_back( "XFLARE_LOWMEM" );
+		tsa.push_back( "LOWMEM" );
 	#endif
 	#ifdef PK_OPT_RS
 		tsa.push_back( "OPT_RS" );
@@ -355,10 +355,16 @@ void WriteHeader( CPKInstance & inst ) {
 		tsa.push_back( "COMPUTE_DTC" );
 	#endif
 	#ifdef PK_XFLARE_NO_KUF
-		tsa.push_back( "XFLARE_NO_KUF" );
+		tsa.push_back( "NO_KUF" );
 	#endif
 	#ifdef PK_XFLARE_FORCE_DERVS_SP
-		tsa.push_back( "XFLARE_FORCE_DERVS_SP" );
+		tsa.push_back( "FORCE_DERVS_SP" );
+	#endif
+	#ifdef PK_MB_FAST_B2_FORCE_DOT
+		tsa.push_back( "FAST_B2_FDOT" );
+	#endif
+	#ifdef PK_MB_FAST_PREDICT_B2_NDP
+		tsa.push_back( "FAST_NDP_B2_PRED" );
 	#endif
 
 	if (tsa.size() != 0) {

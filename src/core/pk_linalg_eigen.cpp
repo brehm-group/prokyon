@@ -87,6 +87,7 @@ class CPKLAMatrixD_Eigen;
 
 
 
+
 CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst ) : m_IN( inst )
 	#ifdef PK_MEMLOG
 		, m_iMemLogID( PK_MEMLOG_VEC_OTHER ) 
@@ -306,6 +307,20 @@ void CPKLAVectorD_Eigen::AddScaled( const CPKLAVectorD_Eigen & v, double scale )
 
 void CPKLAVectorD_Eigen::ZeroFill() {
 	((Eigen::VectorXd*)m_pVector)->setZero();
+}
+
+
+
+
+double* CPKLAVectorD_Eigen::GetRawPointer_RW() {
+	return ((Eigen::VectorXd*)m_pVector)->data();
+}
+
+
+
+
+const double* CPKLAVectorD_Eigen::GetRawPointer_Const() const {
+	return ((Eigen::VectorXd*)m_pVector)->data();
 }
 
 
@@ -857,6 +872,20 @@ void CPKLAMatrixD_Eigen::AssignRow_Scale( const CPKLAMatrixD_Eigen & src, double
 
 
 
+void CPKLAMatrixD_Eigen::SetRowZero( int dst_r ) {
+	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ).setZero();
+}
+
+
+
+
+void CPKLAMatrixD_Eigen::SetColZero( int dst_c ) {
+	((Eigen::MatrixXd*)m_pMatrix)->col( dst_c ).setZero();
+}
+
+
+
+
 void CPKLAMatrixD_Eigen::AssignColumn( const CPKLAVectorD_Eigen & src, int dst_c ) {
 	((Eigen::MatrixXd*)m_pMatrix)->block( 0, dst_c, ((Eigen::MatrixXd*)m_pMatrix)->rows(), 1 ).noalias() = *(Eigen::VectorXd*)src.m_pVector;
 }
@@ -1366,6 +1395,22 @@ double* CPKLAMatrixD_Eigen::GetRawPointer_CM_RW() {
 // Get raw data pointer (constant read access) for column-major memory layout
 const double* CPKLAMatrixD_Eigen::GetRawPointer_CM_Const() const {
 	return ((Eigen::MatrixXd*)m_pMatrix)->data();
+}
+
+
+
+
+// Get raw data pointer (read/write access) for column-major memory layout
+double* CPKLAMatrixD_Eigen::GetRawPointer_Column_CM_RW( int c ) {
+	return ((Eigen::MatrixXd*)m_pMatrix)->col( c ).data();
+}
+
+
+
+
+// Get raw data pointer (constant read access) for column-major memory layout
+const double* CPKLAMatrixD_Eigen::GetRawPointer_Column_CM_Const( int c ) const {
+	return ((Eigen::MatrixXd*)m_pMatrix)->col( c ).data();
 }
 
 
@@ -3702,6 +3747,130 @@ std::vector<int> CPKLinAlg_Eigen::DiagRegInvSeqDiscard( const CPKLAMatrixD_Eigen
 
 
 
+
+
+
+CPKLAMatrixD_Workspace_Eigen::CPKLAMatrixD_Workspace_Eigen( CPKInstance & inst ) : m_IN( inst ), m_pMatrix( NULL ) {
+
+}
+
+
+
+
+CPKLAMatrixD_Workspace_Eigen::~CPKLAMatrixD_Workspace_Eigen() {
+
+	if (m_pMatrix != NULL) {
+		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;
+		m_pMatrix = NULL;
+	}
+}
+
+
+
+
+double & CPKLAMatrixD_Workspace_Eigen::operator () ( int r, int c ) {
+	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
+}
+
+
+
+
+double CPKLAMatrixD_Workspace_Eigen::operator () ( int r, int c ) const {
+	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
+}
+
+
+
+
+void CPKLAMatrixD_Workspace_Eigen::Resize( int rows, int cols ) {
+
+	if ((m_pMatrix != NULL) && (((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->rows() == rows) &&
+		(((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->cols() == cols))
+		return;
+
+    const size_t needed = (size_t)rows * (size_t)cols;
+    if (m_faBuffer.size() < needed) {
+        m_faBuffer.resize( needed );
+        //if (needed * sizeof(double) >= (2ULL << 20)) {
+        //    madvise(out_buf.data(), out_buf.capacity() * sizeof(double), MADV_HUGEPAGE);
+        //}
+        // Parallel first-touch to stripe pages across EPYC NPS NUMA domains
+        PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+        for (size_t i = 0; i < needed; i += 512)
+            m_faBuffer[ i ] = 0.0;
+    }
+
+	if (m_pMatrix != NULL)
+		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;
+	m_pMatrix = (void*)new Eigen::Map<Eigen::MatrixXd>( m_faBuffer.data(), rows, cols );
+}
+
+
+
+
+// Get raw data pointer (read/write access) for column-major memory layout
+double* CPKLAMatrixD_Workspace_Eigen::GetRawPointer_CM_RW() {
+	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
+}
+
+
+
+
+// Get raw data pointer (constant read access) for column-major memory layout
+const double* CPKLAMatrixD_Workspace_Eigen::GetRawPointer_CM_Const() const {
+	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
+}
+
+
+
+
+
+
+
+CPKLAMatrixD_Map_Eigen::CPKLAMatrixD_Map_Eigen( CPKInstance & inst ) : m_IN( inst ), m_pMatrix( NULL ) {
+
+}
+
+
+
+
+CPKLAMatrixD_Map_Eigen::~CPKLAMatrixD_Map_Eigen() {
+
+	if (m_pMatrix != NULL) {
+		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;
+		m_pMatrix = NULL;
+	}
+}
+
+
+
+
+double & CPKLAMatrixD_Map_Eigen::operator () ( int r, int c ) {
+	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
+}
+
+
+
+
+double CPKLAMatrixD_Map_Eigen::operator () ( int r, int c ) const {
+	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
+}
+
+
+
+
+// Get raw data pointer (read/write access) for column-major memory layout
+double* CPKLAMatrixD_Map_Eigen::GetRawPointer_CM_RW() {
+	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
+}
+
+
+
+
+// Get raw data pointer (constant read access) for column-major memory layout
+const double* CPKLAMatrixD_Map_Eigen::GetRawPointer_CM_Const() const {
+	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
+}
 
 
 

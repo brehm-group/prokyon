@@ -42,6 +42,7 @@
 
 #include "sparse_gp.h"
 #include "kernels/normalized_dot_product.h"
+#include "descriptors/b2.h"
 
 #include <algorithm>
 #include <chrono>
@@ -57,7 +58,8 @@
 
 
 
-CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels, double energy_noise,
+CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels,
+		std::vector<CXF_Descriptor*> descriptors, double energy_noise,
 		double force_noise, double stress_noise ) : m_IN( inst ), m_LA( inst.m_LA ),
 		m_Kuu(                 inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu ),
 	#ifndef PK_XFLARE_NO_KUF
@@ -81,7 +83,16 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		m_inv_e_noise_one(     inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
 		m_inv_f_noise_one(     inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
 		m_inv_s_noise_one(     inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
-		m_likelihood_gradient( inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other )
+		m_likelihood_gradient( inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
+		m_kernels( kernels ),
+		m_oaDescriptors( descriptors )
+	#ifdef PK_MB_FAST_PREDICT_B2_NDP
+		, m_oPredWorkspace(    inst )
+		, m_oLInvCache(        inst )
+		, m_bPredCacheInvalid( true )
+		, m_bLInvCacheInvalid( true )
+		, m_bBranch_One_NDP_B2( false )
+	#endif
 {
 
 	m_new_restart = false;
@@ -104,7 +115,6 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 
 	//CUR_buffer.clear(); // not needed
 
-	m_kernels = kernels;
 	m_n_kernels = (int)kernels.size();
 
 	m_CUR_buffer_threshold.assign( m_n_kernels, 400 );
@@ -140,6 +150,13 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		m_Kuu_kernels.push_back( CPKLAMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_kernels ) );
 		m_Kuf_kernels.push_back( CPKLAMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuf_kernels ) );
 	}
+
+	#ifdef PK_MB_FAST_PREDICT_B2_NDP
+		// Special branch: One NDP kernel with B2 descriptor set
+		if ((m_oaDescriptors.size() == 1) && (strcmp_nocase( m_oaDescriptors[ 0 ]->m_descriptor_name.c_str(), "B2" ) == 0) &&
+			(strcmp_nocase( m_kernels[ 0 ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) == 0))
+			m_bBranch_One_NDP_B2 = true;
+	#endif
 }
 
 
@@ -1255,6 +1272,12 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 
 	PK_TIMER_START_2( XFLARE_update_Kuf );
 
+	#ifdef PK_MB_FAST_B2_FORCE_DOT
+		for (int z=0;z<(int)m_oaDescriptors.size();z++)
+			if (strcmp_nocase( m_oaDescriptors[ z ]->m_descriptor_name.c_str(), "B2" ) == 0)
+				((CXF_B2*)m_oaDescriptors[ z ])->m_bEnvCacheChanged = true;
+	#endif
+
 	// Compute kernels between new sparse environments and training structures
 	for (int i = 0; i < m_n_kernels; i++) {
 
@@ -1281,9 +1304,25 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 		for (int j = 0; j < m_n_strucs; j++) {
 
 			const int n_atoms = m_training_structures[ j ]->m_noa;
+
 			// New environments x frame j: columns E, F of every atom, S, even if the frame lacks some of these labels
-			const CPKLAMatrixD envs_struc_kernels = m_kernels[ i ]->envs_struc( cluster_descriptors[ i ],
-				m_training_structures[ j ]->m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters );
+			
+			CPKLAMatrixD envs_struc_kernels( m_IN );
+
+			#ifdef PK_MB_FAST_B2_FORCE_DOT
+				// The version of NDP envs_struc which used the optimized B2 compute_force_dot()
+				if ((strcmp_nocase( m_oaDescriptors[ i ]->m_descriptor_name.c_str(), "B2" ) == 0) &&
+					(strcmp_nocase( m_kernels[ i ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) == 0))
+					envs_struc_kernels = ((CXF_NormalizedDotProduct*)m_kernels[ i ])->envs_struc_fast(
+						cluster_descriptors[ i ],
+						m_training_structures[ j ]->m_descriptors[ i ],
+						m_kernels[ i ]->m_kernel_hyperparameters );
+				else
+			#endif
+					envs_struc_kernels = m_kernels[ i ]->envs_struc(
+						cluster_descriptors[ i ],
+						m_training_structures[ j ]->m_descriptors[ i ],
+						m_kernels[ i ]->m_kernel_hyperparameters );
 
 			// All atoms in their order: the force columns are one block
 			const std::vector<int> & atom_indices = m_training_atom_indices[ j ];
@@ -1532,9 +1571,23 @@ void CXF_SparseGP::add_training_structure(
 			const int src_r = kept ? count : 0; // First row of kernel i in src
 			count += n_sparse;
 
-			if (!kept)
-				envs_struc_kernels = m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], structure.m_descriptors[ i ],
-					m_kernels[ i ]->m_kernel_hyperparameters );
+			if (!kept) {
+
+				#ifdef PK_MB_FAST_B2_FORCE_DOT
+					// The version of NDP envs_struc which used the optimized B2 compute_force_dot()
+					if ((strcmp_nocase( m_oaDescriptors[ i ]->m_descriptor_name.c_str(), "B2" ) == 0) &&
+						(strcmp_nocase( m_kernels[ i ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) == 0))
+						envs_struc_kernels = ((CXF_NormalizedDotProduct*)m_kernels[ i ])->envs_struc_fast(
+							m_sparse_descriptors[ i ],
+							structure.m_descriptors[ i ],
+							m_kernels[ i ]->m_kernel_hyperparameters );
+					else
+				#endif
+						envs_struc_kernels = m_kernels[ i ]->envs_struc(
+							m_sparse_descriptors[ i ],
+							structure.m_descriptors[ i ],
+							m_kernels[ i ]->m_kernel_hyperparameters );
+			}
 
 			m_Kuf_kernels[ i ].ConservativeResize( n_sparse, m_n_labels + n_struc_labels );
 			m_Kuf_kernels[ i ].AssignBlock( src, n_sparse, n_energy, src_r, 0, 0, m_n_labels );
@@ -1818,6 +1871,8 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
 	m_alpha = LA_MatVecMul( m_R_inv, Q_b.GetSegment( 0, m_R_inv.GetCols() ) );
 	//m_Sigma = LA_MatMatMul_NT( m_R_inv, m_R_inv ); // Formed in compute_likelihood_gradient_stable(), its only user
 
+	InvalidateEnvCaches();
+
 	/*
 	y.Print( 20, "debug.txt", "y", 1.0 );
 	noise_vector_sqrt.Print( 20, "debug.txt", "noise_vector_sqrt", 1.0 );
@@ -1975,6 +2030,8 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 			cond_M, cond_M * DBL_EPSILON );
 	}
 
+	InvalidateEnvCaches();
+
 	/*
 	m_IN.pkiprintf( "Cholesky: alpha^T alpha = %.12E, trace( Sigma ) = %.12E\n", LA_DotP( alpha, alpha ), Sigma.Trace() );
 	alpha.Print( 20, "debug_cholesky.txt", "alpha", 1.0 );
@@ -2000,13 +2057,24 @@ void CXF_SparseGP::stack_envs_struc( const CXF_Structure & test_structure, CPKLA
 
 	if (m_Kuu_kernels.size() == 1) {
 
-		kernel_mat = m_kernels[ 0 ]->envs_struc(
-				m_sparse_descriptors[ 0 ],
-				test_structure.m_descriptors[ 0 ],
-				m_kernels[ 0 ]->m_kernel_hyperparameters
-			);
+		#ifdef PK_MB_FAST_B2_FORCE_DOT
+			// The version of NDP envs_struc which used the optimized B2 compute_force_dot()
+			if ((strcmp_nocase( m_oaDescriptors[ 0 ]->m_descriptor_name.c_str(), "B2" ) == 0) &&
+				(strcmp_nocase( m_kernels[ 0 ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) == 0))
+				kernel_mat = ((CXF_NormalizedDotProduct*)m_kernels[ 0 ])->envs_struc_fast(
+						m_sparse_descriptors[ 0 ],
+						test_structure.m_descriptors[ 0 ],
+						m_kernels[ 0 ]->m_kernel_hyperparameters
+					);
+			else
+		#endif
+				kernel_mat = m_kernels[ 0 ]->envs_struc(
+						m_sparse_descriptors[ 0 ],
+						test_structure.m_descriptors[ 0 ],
+						m_kernels[ 0 ]->m_kernel_hyperparameters
+					);
 
-	} else {
+	} else { // More than 1 kernel
 
 		kernel_mat = CPKLAMatrixD::Zero( m_IN, m_n_sparse, n_out );
 		int count = 0;
@@ -2015,8 +2083,22 @@ void CXF_SparseGP::stack_envs_struc( const CXF_Structure & test_structure, CPKLA
 
 			const int size = m_Kuu_kernels[ i ].GetRows();
 
-			kernel_mat.AssignBlock( m_kernels[ i ]->envs_struc( m_sparse_descriptors[ i ], test_structure.m_descriptors[ i ], m_kernels[ i ]->m_kernel_hyperparameters),
-				size, n_out, 0, 0, count, 0 );
+			#ifdef PK_MB_FAST_B2_FORCE_DOT
+				// The version of NDP envs_struc which used the optimized B2 compute_force_dot()
+				if ((strcmp_nocase( m_oaDescriptors[ i ]->m_descriptor_name.c_str(), "B2" ) == 0) &&
+					(strcmp_nocase( m_kernels[ i ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) == 0))
+					kernel_mat.AssignBlock( ((CXF_NormalizedDotProduct*)m_kernels[ i ])->envs_struc_fast(
+						m_sparse_descriptors[ i ],
+						test_structure.m_descriptors[ i ],
+						m_kernels[ i ]->m_kernel_hyperparameters ),
+						size, n_out, 0, 0, count, 0 );
+				else
+			#endif
+					kernel_mat.AssignBlock( m_kernels[ i ]->envs_struc(
+						m_sparse_descriptors[ i ],
+						test_structure.m_descriptors[ i ],
+						m_kernels[ i ]->m_kernel_hyperparameters ),
+						size, n_out, 0, 0, count, 0 );
 
 			count += size;
 		}
@@ -2079,7 +2161,9 @@ void CXF_SparseGP::free_kernel_mat( CXF_Structure & structure ) {
 
 
 
-void CXF_SparseGP::predict_mean( CXF_Structure & test_structure ) {
+void CXF_SparseGP::predict_mean( CXF_Structure & test_structure, bool loc_unc_already_computed ) {
+
+	UNUSED( loc_unc_already_computed );
 
 	PK_TIMER_START_2( XFLARE_predict_mean );
 
@@ -2088,29 +2172,40 @@ void CXF_SparseGP::predict_mean( CXF_Structure & test_structure ) {
 		PKABORT;
 	}
 
-	#if 0 // MB: Attempt to faster prediction, not successfull yet
+	#ifdef PK_MB_FAST_PREDICT_B2_NDP
 
-		test_structure.m_mean_efs = ((CXF_NormalizedDotProduct*)m_kernels[ 0 ])->envs_struc_trans_alpha(
-			m_sparse_descriptors[ 0 ],
-			test_structure.m_descriptors[ 0 ],
-			m_kernels[ 0 ]->m_kernel_hyperparameters,
-			m_alpha
-		);
+		if (m_bBranch_One_NDP_B2) {
 
-	#else
+			// Special branch: One NDP kernel with B2 descriptor set
 
-		CPKLAMatrixD local_kernel_mat( m_IN );
-		const CPKLAMatrixD *pkernel_mat = &test_structure.m_kernel_mat;
+			test_structure.m_mean_efs = envs_struc_predict_mean_ndp_b2(
+				m_sparse_descriptors[ 0 ],
+				test_structure.m_descriptors[ 0 ],
+				m_kernels[ 0 ]->m_kernel_hyperparameters,
+				m_alpha,
+				loc_unc_already_computed
+			);
 
-		if (!has_kernel_mat( test_structure )) {
-			stack_envs_struc( test_structure, local_kernel_mat );
-			pkernel_mat = &local_kernel_mat;
+		} else {
+
+	#endif
+			
+			// All other cases
+
+			CPKLAMatrixD local_kernel_mat( m_IN );
+			const CPKLAMatrixD *pkernel_mat = &test_structure.m_kernel_mat;
+
+			if (!has_kernel_mat( test_structure )) {
+				stack_envs_struc( test_structure, local_kernel_mat );
+				pkernel_mat = &local_kernel_mat;
+			}
+
+			const CPKLAMatrixD & kernel_mat = *pkernel_mat;
+
+			test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
+
+	#ifdef PK_MB_FAST_PREDICT_B2_NDP
 		}
-
-		const CPKLAMatrixD & kernel_mat = *pkernel_mat;
-
-		test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
-
 	#endif
 
 	PK_TIMER_STOP_2( XFLARE_predict_mean );
@@ -2129,7 +2224,20 @@ void CXF_SparseGP::predict_local_uncertainties( CXF_Structure & test_structure )
 	}
 
 	// Needs no kernel of the sparse set vs the structure
-	test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
+
+	#ifdef PK_MB_FAST_PREDICT_B2_NDP
+		bool all_ndp = true;
+		for (int z=0;z<(int)m_kernels.size();z++) {
+			if (strcmp_nocase( m_kernels[ z ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) != 0) {
+				all_ndp = false;
+				break;
+			}
+		}
+		if (all_ndp) // Only kernels of type NDP
+			test_structure.m_local_uncertainties = compute_cluster_uncertainties_fast_ndp( test_structure );
+		else
+	#endif
+			test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
 
 	PK_TIMER_STOP_2( XFLARE_predict_local_uncert );
 }
@@ -4756,6 +4864,27 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 	m_removed_frames = id_discard;
 	m_new_restart = true;
 }
+
+
+
+
+// Some code branches may have caches for faster prediction
+// which need to be rebuilt if the model changes
+void CXF_SparseGP::InvalidateEnvCaches() {
+
+	#ifdef PK_MB_FAST_B2_FORCE_DOT
+		for (int z=0;z<(int)m_oaDescriptors.size();z++)
+			if (strcmp_nocase( m_oaDescriptors[ z ]->m_descriptor_name.c_str(), "B2" ) == 0)
+				((CXF_B2*)m_oaDescriptors[ z ])->m_bEnvCacheChanged = true;
+	#endif
+
+	#ifdef PK_MB_FAST_PREDICT_B2_NDP
+		m_bPredCacheInvalid = true;
+		m_bLInvCacheInvalid = true;
+	#endif
+}
+
+
 
 
 

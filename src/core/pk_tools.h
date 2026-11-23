@@ -40,6 +40,12 @@
 #include <float.h>
 #include <math.h>
 
+#include <new>
+
+#ifdef __linux__
+#include <sys/mman.h>
+#endif
+
 
 
 class CPKVector3;
@@ -997,6 +1003,53 @@ public:
 	int m_iDepth;
 	std::vector<T*> m_oaEntries;
 };
+
+
+
+
+
+class CPKUninitializedAlignedBuffer {
+public:
+
+	CPKUninitializedAlignedBuffer() = default;
+
+	~CPKUninitializedAlignedBuffer() {
+		release();
+	}
+
+	CPKUninitializedAlignedBuffer( const CPKUninitializedAlignedBuffer & ) = delete;
+
+	CPKUninitializedAlignedBuffer & operator = ( const CPKUninitializedAlignedBuffer & ) = delete;
+
+
+	void release() {
+		if (m_ptr) {
+			::operator delete( m_ptr, std::align_val_t{64} );
+			m_ptr = nullptr;
+			m_cap = 0;
+		}
+	}
+
+
+	double* ensure( size_t needed ) {
+		if (needed > m_cap) {
+			release();
+			m_cap = needed + needed / 4;
+			const size_t bytes = m_cap * sizeof(double);
+			m_ptr = static_cast<double *>( ::operator new( bytes, std::align_val_t{64} ) );
+#ifdef __linux__
+			if (bytes >= 2 * 1024 * 1024)
+				madvise( m_ptr, bytes, MADV_HUGEPAGE );
+#endif
+		}
+		return m_ptr;
+	}
+
+
+	double *m_ptr = nullptr;
+	size_t m_cap = 0;
+};
+
 
 
 
