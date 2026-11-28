@@ -53,9 +53,32 @@
 
 #include "../../core/pk_tools.h"
 
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <fstream> // File operations
 #include <iomanip> // setprecision
 #include <iostream>
+#include <vector>
+
+
+
+
+#ifdef PK_NDP_FAST_BRANCH
+
+	static void compute_B3_by_species(
+			CPKInstance & inst,
+			CXF_DescriptorValues & desc,
+			const CPKLAMatrixC & single_bond_vals,
+			const CPKLAMatrixC & single_bond_force_dervs,
+			const std::vector<int> & cumulative_neighbor_count,
+			const std::vector<CXF_B3::lTriplet> & angular_basis,
+			int nos, int N, int lmax
+		);
+
+#endif
 
 
 
@@ -218,31 +241,39 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 
 	#endif
 
-	// Compute descriptor values.
-	CPKLAMatrixD B3_vals( m_IN );
-	CPKLAVectorD B3_norms( m_IN ), B3_force_dots( m_IN );
 
-	#ifdef PK_XFLARE_LOWMEM
+	#ifndef PK_NDP_FAST_BRANCH
 
-		compute_B3(
-			m_IN, m_IN.m_LA,
-			B3_vals, /*B3_force_dervs,*/ B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
-			desc.m_complex_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-			descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
-		);
+		// In the new optimized code, we save a lot of temporary memory usage
 
-	#else
+		// Compute descriptor values.
+		CPKLAMatrixD B3_vals( m_IN );
+		CPKLAVectorD B3_norms( m_IN ), B3_force_dots( m_IN );
 
-		CPKLAMatrixD B3_force_dervs( m_IN );
+		#ifdef PK_XFLARE_LOWMEM
 
-		compute_B3(
-			m_IN, m_IN.m_LA,
-			B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
-			force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-			descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
-		);
+			compute_B3(
+				m_IN, m_IN.m_LA,
+				B3_vals, /*B3_force_dervs,*/ B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
+				desc.m_complex_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+				descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
+			);
+
+		#else
+
+			CPKLAMatrixD B3_force_dervs( m_IN );
+
+			compute_B3(
+				m_IN, m_IN.m_LA,
+				B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
+				force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+				descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
+			);
+
+		#endif
 
 	#endif
+
 
 	// Gather species information.
 	const int noa = structure.m_noa;
@@ -256,12 +287,15 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 	}
 
 	// Initialize arrays.
-	const int n_d = B3_vals.GetCols();
+	const int n_radial = nos * N;
+	//const int n_d = B3_vals.GetCols();
+	const int n_d = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * (int)m_angular_basis.size();
 	desc.m_n_descriptors = n_d;
 	desc.m_n_types = nos;
 	desc.m_n_atoms = noa;
 	desc.m_volume = structure.m_volume;
 	desc.m_cumulative_type_count.push_back( 0 );
+
 
 	for (int s = 0; s < nos; s++) {
 
@@ -274,14 +308,22 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
-		desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
-			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+
+		#ifdef PK_NDP_FAST_BRANCH
+			desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
+				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		#else
+			desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
+				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		#endif
+
 
 		#ifndef PK_XFLARE_LOWMEM
 			// Unset rather than Zero: the assignment loop below covers every row of this matrix
 			desc.m_descriptor_force_dervs.push_back( CPKLAMatrixD::Unset( m_IN, n_neigh * 3, n_d,
 				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
 		#endif
+
 
 		desc.m_neighbor_coordinates.push_back( CPKLAMatrixD::Zero( m_IN, n_neigh, 3,
 			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
@@ -325,23 +367,30 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_count = atom_n_count[ i ];
 		const int cum_neigh = cumulative_neighbor_count[ i ];
 
-		//desc.descriptors[s].row(s_count) = B3_vals.row(i);
-		desc.m_descriptors[ s ].AssignRow( B3_vals, i, s_count );
 
-		#ifndef PK_XFLARE_LOWMEM
-			//desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) =
-			// B3_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
-			desc.m_descriptor_force_dervs[ s ].AssignBlock( B3_force_dervs, n_neigh * 3, n_d, cum_neigh * 3,
-				0, n_count * 3, 0 );
+		#ifndef PK_NDP_FAST_BRANCH
+
+			//desc.descriptors[s].row(s_count) = B3_vals.row(i);
+			desc.m_descriptors[ s ].AssignRow( B3_vals, i, s_count );
+
+			desc.m_descriptor_norms[ s ]( s_count ) = B3_norms( i );
+
+			//desc.descriptor_force_dots[s].segment(n_count * 3, n_neigh * 3) = B3_force_dots.segment(cum_neigh * 3, n_neigh * 3);
+			desc.m_descriptor_force_dots[ s ].AssignSegment( B3_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
+
+			#ifndef PK_XFLARE_LOWMEM
+				//desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) =
+				// B3_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
+				desc.m_descriptor_force_dervs[ s ].AssignBlock( B3_force_dervs, n_neigh * 3, n_d, cum_neigh * 3,
+					0, n_count * 3, 0 );
+			#endif
+
 		#endif
+
 
 		//desc.neighbor_coordinates[s].block(n_count, 0, n_neigh, 3) = neighbor_coords.block(cum_neigh, 0, n_neigh, 3);
 		desc.m_neighbor_coordinates[ s ].AssignBlock( neighbor_coords, n_neigh, 3, cum_neigh, 0, n_count, 0 );
 
-		desc.m_descriptor_norms[ s ]( s_count ) = B3_norms( i );
-
-		//desc.descriptor_force_dots[s].segment(n_count * 3, n_neigh * 3) = B3_force_dots.segment(cum_neigh * 3, n_neigh * 3);
-		desc.m_descriptor_force_dots[ s ].AssignSegment( B3_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
 
 		desc.m_neighbor_counts[ s ][ s_count ] = n_neigh;
 		desc.m_cumulative_neighbor_counts[ s ][ s_count ] = n_count;
@@ -352,6 +401,23 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			desc.m_neighbor_indices[ s ][ n_count+z ] = descriptor_indices[ cum_neigh+z ];
 	}
 
+
+	#ifdef PK_NDP_FAST_BRANCH
+
+		// Compute B3 descriptors, norms, and force dot products directly into species-grouped arrays.
+		compute_B3_by_species(
+			m_IN,
+			desc,
+			desc.m_complex_single_bond_vals,
+			desc.m_complex_single_bond_force_dervs,
+			cumulative_neighbor_count,
+			m_angular_basis,
+			nos, N, lmax
+		);
+
+	#endif
+
+
 	PK_TIMER_STOP_2( XFLARE_B3_compute_struc );
 
 	return desc;
@@ -360,230 +426,974 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-void compute_B3(
-		CPKInstance & inst,
-		CPKLinAlg & la,
-		CPKLAMatrixD & B3_vals,
-		#ifndef PK_XFLARE_LOWMEM
-			CPKLAMatrixD & B3_force_dervs,
-		#endif
-		CPKLAVectorD & B3_norms,
-		CPKLAVectorD & B3_force_dots,
-		const CPKLAMatrixC & single_bond_vals,
-		#ifdef PK_XFLARE_FORCE_DERVS_SP
-			const CPKLAMatrixCF & single_bond_force_dervs,
-		#else
-			const CPKLAMatrixC & single_bond_force_dervs,
-		#endif
-		const std::vector<int> & unique_neighbor_count,
-		const std::vector<int> & cumulative_neighbor_count,
-		const std::vector<int> & descriptor_indices,
-		const std::vector<CXF_B3::lTriplet> & angular_basis,
-		int nos, int N, int lmax, const CPKLAVectorD & wigner3j_coeffs
+#ifdef PK_NDP_FAST_BRANCH
+
+
+	#ifndef _OPENMP
+		inline int omp_get_max_threads() { return 1; }
+		inline int omp_get_thread_num()  { return 0; }
+		inline double omp_get_wtime()    { return 0.0; }
+	#endif
+
+
+
+	// Inner AVX-512-friendly kernel for one (n2, n3) pair over a contiguous block of `ab` atoms
+	template <int AB_FIXED>
+	static void compute_b3_pair_kernel(
+			const int n2,
+			const int n3,
+			const int ab_runtime,
+			const int a0,
+			const size_t n_atoms,
+			const int n_radial,
+			const int n_harmonics,
+			const int n_ls,
+			const int total_ch,
+			const int * __restrict pair12_off,
+			const int * __restrict l_ch_off,
+			const int * __restrict ch_h1,
+			const int * __restrict ch_trip_off,
+			const int * __restrict trip_h2,
+			const int * __restrict trip_h3,
+			const double * __restrict trip_w,
+			const uint32_t * __restrict active_mask,
+			const double * __restrict V_re,
+			const double * __restrict V_im,
+			double * __restrict M1_re,
+			double * __restrict M1_im,
+			double * __restrict C_re,
+			double * __restrict C_im,
+			double * __restrict G_re,
+			double * __restrict G_im,
+			double * __restrict norm_sq,
+			double * __restrict b3_ptr
 	) {
+		const int ab = (AB_FIXED > 0) ? AB_FIXED : ab_runtime;
+		const uint32_t m23 = active_mask[n2] & active_mask[n3];
+		const size_t ab_bytes = static_cast<size_t>(ab) * sizeof(double);
 
-	UNUSED(descriptor_indices);
-	UNUSED(wigner3j_coeffs);
+		// Fast zero path when no atom in this block has both n2 and n3 active
+		if (m23 == 0) {
+			for (int n1 = 0; n1 <= n2; ++n1) {
+				const size_t col0 = static_cast<size_t>(pair12_off[n1 * n_radial + n2] + (n3 - n2))
+								  * static_cast<size_t>(n_ls);
+				for (int l_idx = 0; l_idx < n_ls; ++l_idx)
+					std::memset(b3_ptr + (col0 + static_cast<size_t>(l_idx)) * n_atoms + a0, 0, ab_bytes);
+			}
+			return;
+		}
 
-	PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
+		const double * __restrict v2_re_base = V_re + static_cast<size_t>(n2 * n_harmonics) * ab;
+		const double * __restrict v2_im_base = V_im + static_cast<size_t>(n2 * n_harmonics) * ab;
+		const double * __restrict v3_re_base = V_re + static_cast<size_t>(n3 * n_harmonics) * ab;
+		const double * __restrict v3_im_base = V_im + static_cast<size_t>(n3 * n_harmonics) * ab;
 
-	#ifdef PK_OPT_RS
-		const int n_atoms = (int)single_bond_vals.GetCols();
-	#else
-		const int n_atoms = (int)single_bond_vals.GetRows();
-	#endif
+		// 1. Build M1(ch, u) = sum_{(h2,h3,w)} w * v(n2, h2, u) * v(n3, h3, u) and zero C(ch, u)
+		const size_t ch_ab = static_cast<size_t>(total_ch) * static_cast<size_t>(ab);
+		std::memset(M1_re, 0, ch_ab * sizeof(double));
+		std::memset(M1_im, 0, ch_ab * sizeof(double));
+		std::memset(C_re,  0, ch_ab * sizeof(double));
+		std::memset(C_im,  0, ch_ab * sizeof(double));
 
-	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-	const int n_radial = nos * N;
-	const int n_harmonics = (lmax + 1) * (lmax + 1);
-	//int n_bond = n_radial * n_harmonics;
+		for (int ch = 0; ch < total_ch; ++ch) {
+			double * __restrict mr = M1_re + static_cast<size_t>(ch) * ab;
+			double * __restrict mi = M1_im + static_cast<size_t>(ch) * ab;
+			const int t0 = ch_trip_off[ch];
+			const int t1 = ch_trip_off[ch + 1];
+			for (int t = t0; t < t1; ++t) {
+				const double w = trip_w[t];
+				const double * __restrict v2r = v2_re_base + static_cast<size_t>(trip_h2[t]) * ab;
+				const double * __restrict v2i = v2_im_base + static_cast<size_t>(trip_h2[t]) * ab;
+				const double * __restrict v3r = v3_re_base + static_cast<size_t>(trip_h3[t]) * ab;
+				const double * __restrict v3i = v3_im_base + static_cast<size_t>(trip_h3[t]) * ab;
+				for (int u = 0; u < ab; ++u) {
+					mr[u] += w * (v2r[u] * v3r[u] - v2i[u] * v3i[u]);
+					mi[u] += w * (v2r[u] * v3i[u] + v2i[u] * v3r[u]);
+				}
+			}
+		}
 
-	// One entry per valid (l1, l2, l3) triple. This has to match the number of l-triplets
-	// the loops below iterate, so take it from angular_basis.
-	const int n_ls = (int)angular_basis.size();
+		// 2. Sweep n1 = 0..n2: compute B3_vals, accumulate norm_sq, Term-1 G[n1], and shared C
+		alignas(64) double b_vec[32];
 
-	const int n_d = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * n_ls;
+		for (int n1 = 0; n1 <= n2; ++n1) {
+			const size_t col0 = static_cast<size_t>(pair12_off[n1 * n_radial + n2] + (n3 - n2))
+							  * static_cast<size_t>(n_ls);
 
-	// Initialize arrays.
-	#ifdef PK_OPT_RS
-		B3_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
-	#else
-		B3_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
-	#endif
+			if ((active_mask[n1] & m23) == 0) {
+				for (int l_idx = 0; l_idx < n_ls; ++l_idx)
+					std::memset(b3_ptr + (col0 + static_cast<size_t>(l_idx)) * n_atoms + a0, 0, ab_bytes);
+				continue;
+			}
 
-	B3_norms = CPKLAVectorD::Zero( inst, n_atoms );
-	B3_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
+			const double * __restrict v1_re_base = V_re + static_cast<size_t>(n1 * n_harmonics) * ab;
+			const double * __restrict v1_im_base = V_im + static_cast<size_t>(n1 * n_harmonics) * ab;
+			double * __restrict g1_re_base       = G_re + static_cast<size_t>(n1 * n_harmonics) * ab;
+			double * __restrict g1_im_base       = G_im + static_cast<size_t>(n1 * n_harmonics) * ab;
 
-	#ifndef PK_XFLARE_LOWMEM
-		B3_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );
-	#endif
+			for (int l_idx = 0; l_idx < n_ls; ++l_idx) {
+				const int c0 = l_ch_off[l_idx];
+				const int c1 = l_ch_off[l_idx + 1];
 
-	#ifdef PK_OPT_RS
-		const std::complex<double> *sbv = single_bond_vals.GetRawPointer_CM_Const();
-		#ifdef PK_XFLARE_FORCE_DERVS_SP
-			const std::complex<float> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		#else
-			const std::complex<double> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		#endif
-		const size_t sbv_y = (size_t)single_bond_vals.GetRows();
+				for (int u = 0; u < ab; ++u)
+					b_vec[u] = 0.0;
+
+				for (int ch = c0; ch < c1; ++ch) {
+					const size_t h_off = static_cast<size_t>(ch_h1[ch]) * ab;
+					const double * __restrict v1r = v1_re_base + h_off;
+					const double * __restrict v1i = v1_im_base + h_off;
+					const double * __restrict mr  = M1_re + static_cast<size_t>(ch) * ab;
+					const double * __restrict mi  = M1_im + static_cast<size_t>(ch) * ab;
+					for (int u = 0; u < ab; ++u)
+						b_vec[u] += v1r[u] * mr[u] - v1i[u] * mi[u];
+				}
+
+				double * __restrict dst = b3_ptr + (col0 + static_cast<size_t>(l_idx)) * n_atoms + a0;
+				for (int u = 0; u < ab; ++u) {
+					const double bu = b_vec[u];
+					dst[u]      = bu;
+					norm_sq[u] += bu * bu;
+				}
+
+				for (int ch = c0; ch < c1; ++ch) {
+					const size_t h_off = static_cast<size_t>(ch_h1[ch]) * ab;
+					const double * __restrict v1r = v1_re_base + h_off;
+					const double * __restrict v1i = v1_im_base + h_off;
+					const double * __restrict mr  = M1_re + static_cast<size_t>(ch) * ab;
+					const double * __restrict mi  = M1_im + static_cast<size_t>(ch) * ab;
+					double * __restrict g1r       = g1_re_base + h_off;
+					double * __restrict g1i       = g1_im_base + h_off;
+					double * __restrict cr        = C_re + static_cast<size_t>(ch) * ab;
+					double * __restrict ci        = C_im + static_cast<size_t>(ch) * ab;
+					for (int u = 0; u < ab; ++u) {
+						const double bu = b_vec[u];
+						g1r[u] += bu * mr[u];
+						g1i[u] += bu * mi[u];
+						cr[u]  += bu * v1r[u];
+						ci[u]  += bu * v1i[u];
+					}
+				}
+			}
+		}
+
+		// 3. Contract shared C(ch, u) into Term-2 G[n2, h2] and Term-3 G[n3, h3]
+		double * __restrict g2_re_base = G_re + static_cast<size_t>(n2 * n_harmonics) * ab;
+		double * __restrict g2_im_base = G_im + static_cast<size_t>(n2 * n_harmonics) * ab;
+		double * __restrict g3_re_base = G_re + static_cast<size_t>(n3 * n_harmonics) * ab;
+		double * __restrict g3_im_base = G_im + static_cast<size_t>(n3 * n_harmonics) * ab;
+
+		for (int ch = 0; ch < total_ch; ++ch) {
+			const double * __restrict cr = C_re + static_cast<size_t>(ch) * ab;
+			const double * __restrict ci = C_im + static_cast<size_t>(ch) * ab;
+			const int t0 = ch_trip_off[ch];
+			const int t1 = ch_trip_off[ch + 1];
+			for (int t = t0; t < t1; ++t) {
+				const double w = trip_w[t];
+				const size_t h2_off = static_cast<size_t>(trip_h2[t]) * ab;
+				const size_t h3_off = static_cast<size_t>(trip_h3[t]) * ab;
+
+				const double * __restrict v2r = v2_re_base + h2_off;
+				const double * __restrict v2i = v2_im_base + h2_off;
+				const double * __restrict v3r = v3_re_base + h3_off;
+				const double * __restrict v3i = v3_im_base + h3_off;
+				double * __restrict g2r       = g2_re_base + h2_off;
+				double * __restrict g2i       = g2_im_base + h2_off;
+				double * __restrict g3r       = g3_re_base + h3_off;
+				double * __restrict g3i       = g3_im_base + h3_off;
+
+				for (int u = 0; u < ab; ++u) {
+					const double wcr = w * cr[u];
+					const double wci = w * ci[u];
+					g2r[u] += wcr * v3r[u] - wci * v3i[u];
+					g2i[u] += wcr * v3i[u] + wci * v3r[u];
+					g3r[u] += wcr * v2r[u] - wci * v2i[u];
+					g3i[u] += wcr * v2i[u] + wci * v2r[u];
+				}
+			}
+		}
+	}
+
+
+
+
+	// This is no longer used in the optimized code. Still keep for testing and other uses.
+	// It is also optimized and very fast now.
+	void compute_B3(
+			CPKInstance & inst,
+			CPKLinAlg & la,
+			CPKLAMatrixD & B3_vals,
+			CPKLAVectorD & B3_norms,
+			CPKLAVectorD & B3_force_dots,
+			const CPKLAMatrixC & single_bond_vals,
+			const CPKLAMatrixC & single_bond_force_dervs,
+			const std::vector<int> & unique_neighbor_count,
+			const std::vector<int> & cumulative_neighbor_count,
+			const std::vector<int> & descriptor_indices,
+			const std::vector<CXF_B3::lTriplet> & angular_basis,
+			int nos, int N, int lmax, const CPKLAVectorD & wigner3j_coeffs
+		) {
+
+		UNUSED(la);
+		UNUSED(descriptor_indices);
+		UNUSED(wigner3j_coeffs);
+
+		PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
+
+		const int n_atoms     = (int)single_bond_vals.GetCols();
+		const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
+		const int n_radial    = nos * N;
+		const int n_harmonics = (lmax + 1) * (lmax + 1);
+		const int n_bond      = n_radial * n_harmonics;
+		const int n_ls        = (int)angular_basis.size();
+		const int n_d         = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * n_ls;
+
+		B3_vals       = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		B3_norms      = CPKLAVectorD::Zero( inst, n_atoms );
+		B3_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
+
+		if (n_atoms == 0 || n_d == 0) {
+			PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
+			return;
+		}
+
+		const std::complex<double> * sbv  = single_bond_vals.GetRawPointer_CM_Const();
+		const std::complex<double> * sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		const size_t sbv_y  = (size_t)single_bond_vals.GetRows();
 		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
-	#endif
+		double * b3_ptr     = B3_vals.GetRawPointer_CM_RW();
 
-PK_PRAGMA_OMP( "omp parallel for" )
-	for (int atom = 0; atom < n_atoms; atom++) {
+		// 1. Group each l_triplet's m-triplets by distinct h1 (preserves exact angular_basis)
+		std::vector<int> l_ch_off(n_ls + 1, 0);
+		std::vector<int> ch_h1;
+		std::vector<int> ch_trip_off(1, 0);
+		std::vector<int> trip_h2, trip_h3;
+		std::vector<double> trip_w;
 
-		const int n_atom_neighbors = unique_neighbor_count[ atom ];
-		const int force_start = cumulative_neighbor_count[ atom ] * 3;
-		//int n1, n2, n3, l1, l2, l3, m1, m2, m3, n1_l, n2_l, n3_l;
-		//int n1_l, n2_l, n3_l;
+		std::vector<int> h1_to_local(n_harmonics, -1);
+		std::vector<int> used_h1;
+		std::vector<std::vector<int>> tmp_h2, tmp_h3;
+		std::vector<std::vector<double>> tmp_w;
 
-		#ifdef PK_XFLARE_LOWMEM
-			// Instead of holding the whole (n_atom_neighbors*3 x n_d) block, keep one column
-			// and fold it into B3_force_dots as soon as its m-triplets have been summed.
-			std::vector<double> b_col( n_atom_neighbors * 3, 0.0 );
+		for (int l_idx = 0; l_idx < n_ls; ++l_idx) {
+			used_h1.clear();
+			tmp_h2.clear();
+			tmp_h3.clear();
+			tmp_w.clear();
+
+			for (const auto & tr : angular_basis[l_idx].triplets) {
+				int loc = h1_to_local[tr.h1];
+				if (loc < 0) {
+					loc = static_cast<int>(used_h1.size());
+					h1_to_local[tr.h1] = loc;
+					used_h1.push_back(tr.h1);
+					tmp_h2.emplace_back();
+					tmp_h3.emplace_back();
+					tmp_w.emplace_back();
+				}
+				tmp_h2[loc].push_back(tr.h2);
+				tmp_h3[loc].push_back(tr.h3);
+				tmp_w[loc].push_back(tr.w3j);
+			}
+
+			for (size_t loc = 0; loc < used_h1.size(); ++loc) {
+				h1_to_local[used_h1[loc]] = -1;
+				ch_h1.push_back(used_h1[loc]);
+				trip_h2.insert(trip_h2.end(), tmp_h2[loc].begin(), tmp_h2[loc].end());
+				trip_h3.insert(trip_h3.end(), tmp_h3[loc].begin(), tmp_h3[loc].end());
+				trip_w.insert(trip_w.end(), tmp_w[loc].begin(), tmp_w[loc].end());
+				ch_trip_off.push_back(static_cast<int>(trip_h2.size()));
+			}
+			l_ch_off[l_idx + 1] = static_cast<int>(ch_h1.size());
+		}
+		const int total_ch = static_cast<int>(ch_h1.size());
+
+		// 2. Column offset table for (n1 <= n2 <= n3) and LPT-sorted (n2 <= n3) pair tasks
+		std::vector<int> pair12_off(static_cast<size_t>(n_radial) * n_radial, 0);
+		{
+			int t = 0;
+			for (int n1 = 0; n1 < n_radial; ++n1) {
+				for (int n2 = n1; n2 < n_radial; ++n2) {
+					pair12_off[n1 * n_radial + n2] = t;
+					t += (n_radial - n2);
+				}
+			}
+		}
+
+		struct Pair23 { int n2; int n3; };
+		const int n_pairs23 = n_radial * (n_radial + 1) / 2;
+		std::vector<Pair23> pairs23;
+		pairs23.reserve(n_pairs23);
+		// Heaviest n2 first (n2 + 1 iterations of n1) for tight LPT load balancing
+		for (int n2 = n_radial - 1; n2 >= 0; --n2) {
+			for (int n3 = n2; n3 < n_radial; ++n3)
+				pairs23.push_back({n2, n3});
+		}
+
+		// Keep per-thread G_re + G_im <= 512 KB (fits inside Zen 4 private L2)
+		int AB_block = 32;
+		if (static_cast<size_t>(n_bond) * 32 * 2 * sizeof(double) > 512ULL * 1024ULL)
+			AB_block = 16;
+		if (static_cast<size_t>(n_bond) * 16 * 2 * sizeof(double) > 512ULL * 1024ULL)
+			AB_block = 8;
+
+		const int max_threads = omp_get_max_threads();
+		const int use_threads = std::min(max_threads, std::max(1, n_pairs23));
+
+		const size_t g_stride = static_cast<size_t>(n_bond) * static_cast<size_t>(AB_block);
+		std::vector<double> V_re(g_stride);
+		std::vector<double> V_im(g_stride);
+		std::vector<double> G_tot_re(g_stride);
+		std::vector<double> G_tot_im(g_stride);
+		std::vector<double> G_thr_re(static_cast<size_t>(use_threads) * g_stride);
+		std::vector<double> G_thr_im(static_cast<size_t>(use_threads) * g_stride);
+		std::vector<double> norm_thr(static_cast<size_t>(use_threads) * static_cast<size_t>(AB_block));
+		std::vector<uint32_t> active_mask(n_radial, 0);
+
+		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
+		{
+			const int tid = omp_get_thread_num();
+			const size_t ch_ab_max = static_cast<size_t>(total_ch) * static_cast<size_t>(AB_block);
+			std::vector<double> M1_re(ch_ab_max);
+			std::vector<double> M1_im(ch_ab_max);
+			std::vector<double> C_re(ch_ab_max);
+			std::vector<double> C_im(ch_ab_max);
+			std::vector<double> fdot_local;
+
+			double * my_G_re   = G_thr_re.data() + static_cast<size_t>(tid) * g_stride;
+			double * my_G_im   = G_thr_im.data() + static_cast<size_t>(tid) * g_stride;
+			double * my_normsq = norm_thr.data() + static_cast<size_t>(tid) * AB_block;
+
+			for (int a0 = 0; a0 < n_atoms; a0 += AB_block) {
+				const int ab = std::min(AB_block, n_atoms - a0);
+				const size_t cur_g_len = static_cast<size_t>(n_bond) * static_cast<size_t>(ab);
+
+				// Zero this thread's L2-resident G and norm accumulators
+				std::memset(my_G_re, 0, cur_g_len * sizeof(double));
+				std::memset(my_G_im, 0, cur_g_len * sizeof(double));
+				std::memset(my_normsq, 0, static_cast<size_t>(ab) * sizeof(double));
+
+				// Unpack sbv for [a0, a0 + ab) into SoA V_re/V_im and build active bitmask
+				PK_PRAGMA_OMP( "omp for schedule(static)" )
+				for (int n_rad = 0; n_rad < n_radial; ++n_rad) {
+					uint32_t mask = 0;
+					for (int u = 0; u < ab; ++u) {
+						const std::complex<double> * src =
+							sbv + static_cast<size_t>(a0 + u) * sbv_y + static_cast<size_t>(n_rad) * n_harmonics;
+						bool nz = false;
+						for (int h = 0; h < n_harmonics; ++h) {
+							const double re = src[h].real();
+							const double im = src[h].imag();
+							const size_t dst_idx = static_cast<size_t>(n_rad * n_harmonics + h) * ab + u;
+							V_re[dst_idx] = re;
+							V_im[dst_idx] = im;
+							if (re != 0.0 || im != 0.0) nz = true;
+						}
+						if (nz) mask |= (uint32_t{1} << u);
+					}
+					active_mask[n_rad] = mask;
+				} // implicit barrier: V_re, V_im, active_mask ready
+
+				// Compute B3_vals, norm_sq, and per-thread G across all 1,596 (n2 <= n3) pairs
+				PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
+				for (int p = 0; p < n_pairs23; ++p) {
+					const int n2 = pairs23[p].n2;
+					const int n3 = pairs23[p].n3;
+					if (ab == 32) {
+						compute_b3_pair_kernel<32>(
+							n2, n3, 32, a0, static_cast<size_t>(n_atoms),
+							n_radial, n_harmonics, n_ls, total_ch,
+							pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
+							trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
+							V_re.data(), V_im.data(), M1_re.data(), M1_im.data(),
+							C_re.data(), C_im.data(), my_G_re, my_G_im, my_normsq, b3_ptr
+						);
+					} else if (ab == 16) {
+						compute_b3_pair_kernel<16>(
+							n2, n3, 16, a0, static_cast<size_t>(n_atoms),
+							n_radial, n_harmonics, n_ls, total_ch,
+							pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
+							trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
+							V_re.data(), V_im.data(), M1_re.data(), M1_im.data(),
+							C_re.data(), C_im.data(), my_G_re, my_G_im, my_normsq, b3_ptr
+						);
+					} else if (ab == 8) {
+						compute_b3_pair_kernel<8>(
+							n2, n3, 8, a0, static_cast<size_t>(n_atoms),
+							n_radial, n_harmonics, n_ls, total_ch,
+							pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
+							trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
+							V_re.data(), V_im.data(), M1_re.data(), M1_im.data(),
+							C_re.data(), C_im.data(), my_G_re, my_G_im, my_normsq, b3_ptr
+						);
+					} else {
+						compute_b3_pair_kernel<0>(
+							n2, n3, ab, a0, static_cast<size_t>(n_atoms),
+							n_radial, n_harmonics, n_ls, total_ch,
+							pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
+							trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
+							V_re.data(), V_im.data(), M1_re.data(), M1_im.data(),
+							C_re.data(), C_im.data(), my_G_re, my_G_im, my_normsq, b3_ptr
+						);
+					}
+				} // implicit barrier: all pairs finished for [a0, a0 + ab)
+
+				// Reduce per-thread G into G_tot (parallel across n_bond = 896 channels)
+				PK_PRAGMA_OMP( "omp for schedule(static)" )
+				for (int p = 0; p < n_bond; ++p) {
+					const size_t off = static_cast<size_t>(p) * ab;
+					double * __restrict dr = G_tot_re.data() + off;
+					double * __restrict di = G_tot_im.data() + off;
+					std::memset(dr, 0, static_cast<size_t>(ab) * sizeof(double));
+					std::memset(di, 0, static_cast<size_t>(ab) * sizeof(double));
+					for (int th = 0; th < use_threads; ++th) {
+						const double * __restrict sr = G_thr_re.data() + static_cast<size_t>(th) * g_stride + off;
+						const double * __restrict si = G_thr_im.data() + static_cast<size_t>(th) * g_stride + off;
+						for (int u = 0; u < ab; ++u) {
+							dr[u] += sr[u];
+							di[u] += si[u];
+						}
+					}
+				} // implicit barrier: G_tot ready
+
+				// Reduce B3_norms and contract unit-stride B3_force_dots for [a0, a0 + ab)
+				PK_PRAGMA_OMP( "omp for schedule(static)" )
+				for (int u = 0; u < ab; ++u) {
+					const int atom = a0 + u;
+					double nsq = 0.0;
+					for (int th = 0; th < use_threads; ++th)
+						nsq += norm_thr[static_cast<size_t>(th) * AB_block + u];
+					B3_norms( atom ) = std::sqrt( nsq );
+
+					const int n_f = unique_neighbor_count[ atom ] * 3;
+					if (n_f == 0) continue;
+
+					const size_t fstart = static_cast<size_t>(cumulative_neighbor_count[ atom ]) * 3;
+					if (static_cast<int>(fdot_local.size()) < n_f)
+						fdot_local.resize(n_f);
+					std::memset(fdot_local.data(), 0, static_cast<size_t>(n_f) * sizeof(double));
+
+					for (int p = 0; p < n_bond; ++p) {
+						const double gr = G_tot_re[static_cast<size_t>(p) * ab + u];
+						const double gi = G_tot_im[static_cast<size_t>(p) * ab + u];
+						if (gr == 0.0 && gi == 0.0) continue;
+						const std::complex<double> * __restrict s_col =
+							sbfd + static_cast<size_t>(p) * sbfd_y + fstart;
+						for (int k = 0; k < n_f; ++k)
+							fdot_local[k] += s_col[k].real() * gr - s_col[k].imag() * gi;
+					}
+
+					for (int k = 0; k < n_f; ++k)
+						B3_force_dots( static_cast<int>(fstart) + k ) = fdot_local[k];
+				} // implicit barrier before next atom block reuses V_re/V_im/G_tot
+			}
+		}
+
+		PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
+	}
+
+
+
+
+	static void compute_B3_by_species(
+			CPKInstance & inst,
+			CXF_DescriptorValues & desc,
+			const CPKLAMatrixC & single_bond_vals,
+			const CPKLAMatrixC & single_bond_force_dervs,
+			const std::vector<int> & cumulative_neighbor_count,
+			const std::vector<CXF_B3::lTriplet> & angular_basis,
+			int nos, int N, int lmax
+		) {
+
+		PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
+
+		const int n_radial    = nos * N;
+		const int n_harmonics = (lmax + 1) * (lmax + 1);
+		const int n_bond      = n_radial * n_harmonics;
+		const int n_ls        = (int)angular_basis.size();
+		const int n_d         = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * n_ls;
+
+		if (desc.m_n_atoms == 0 || n_d == 0) {
+			PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
+			return;
+		}
+
+		const std::complex<double> * sbv  = single_bond_vals.GetRawPointer_CM_Const();
+		const std::complex<double> * sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		const size_t sbv_y  = (size_t)single_bond_vals.GetRows();
+		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
+
+		// 1. Group each l_triplet's m-triplets by distinct h1
+		std::vector<int> l_ch_off(n_ls + 1, 0);
+		std::vector<int> ch_h1;
+		std::vector<int> ch_trip_off(1, 0);
+		std::vector<int> trip_h2, trip_h3;
+		std::vector<double> trip_w;
+
+		std::vector<int> h1_to_local(n_harmonics, -1);
+		std::vector<int> used_h1;
+		std::vector<std::vector<int>> tmp_h2, tmp_h3;
+		std::vector<std::vector<double>> tmp_w;
+
+		for (int l_idx = 0; l_idx < n_ls; ++l_idx) {
+			used_h1.clear();
+			tmp_h2.clear();
+			tmp_h3.clear();
+			tmp_w.clear();
+
+			for (const auto & tr : angular_basis[l_idx].triplets) {
+				int loc = h1_to_local[tr.h1];
+				if (loc < 0) {
+					loc = static_cast<int>(used_h1.size());
+					h1_to_local[tr.h1] = loc;
+					used_h1.push_back(tr.h1);
+					tmp_h2.emplace_back();
+					tmp_h3.emplace_back();
+					tmp_w.emplace_back();
+				}
+				tmp_h2[loc].push_back(tr.h2);
+				tmp_h3[loc].push_back(tr.h3);
+				tmp_w[loc].push_back(tr.w3j);
+			}
+
+			for (size_t loc = 0; loc < used_h1.size(); ++loc) {
+				h1_to_local[used_h1[loc]] = -1;
+				ch_h1.push_back(used_h1[loc]);
+				trip_h2.insert(trip_h2.end(), tmp_h2[loc].begin(), tmp_h2[loc].end());
+				trip_h3.insert(trip_h3.end(), tmp_h3[loc].begin(), tmp_h3[loc].end());
+				trip_w.insert(trip_w.end(), tmp_w[loc].begin(), tmp_w[loc].end());
+				ch_trip_off.push_back(static_cast<int>(trip_h2.size()));
+			}
+			l_ch_off[l_idx + 1] = static_cast<int>(ch_h1.size());
+		}
+		const int total_ch = static_cast<int>(ch_h1.size());
+
+		// 2. Column offset table for (n1 <= n2 <= n3) and LPT-sorted (n2 <= n3) pair tasks
+		std::vector<int> pair12_off(static_cast<size_t>(n_radial) * n_radial, 0);
+		{
+			int t = 0;
+			for (int n1 = 0; n1 < n_radial; ++n1) {
+				for (int n2 = n1; n2 < n_radial; ++n2) {
+					pair12_off[n1 * n_radial + n2] = t;
+					t += (n_radial - n2);
+				}
+			}
+		}
+
+		struct Pair23 { int n2; int n3; };
+		const int n_pairs23 = n_radial * (n_radial + 1) / 2;
+		std::vector<Pair23> pairs23;
+		pairs23.reserve(n_pairs23);
+		for (int n2 = n_radial - 1; n2 >= 0; --n2) {
+			for (int n3 = n2; n3 < n_radial; ++n3)
+				pairs23.push_back({n2, n3});
+		}
+
+		// Keep per-thread G_re + G_im <= 512 KB (L2-resident)
+		int AB_block = 32;
+		if (static_cast<size_t>(n_bond) * 32 * 2 * sizeof(double) > 512ULL * 1024ULL)
+			AB_block = 16;
+		if (static_cast<size_t>(n_bond) * 16 * 2 * sizeof(double) > 512ULL * 1024ULL)
+			AB_block = 8;
+
+		const int max_threads = omp_get_max_threads();
+		const int use_threads = std::min(max_threads, std::max(1, n_pairs23));
+
+		const size_t g_stride = static_cast<size_t>(n_bond) * static_cast<size_t>(AB_block);
+		std::vector<double> V_re(g_stride);
+		std::vector<double> V_im(g_stride);
+		std::vector<double> G_tot_re(g_stride);
+		std::vector<double> G_tot_im(g_stride);
+		std::vector<double> G_thr_re(static_cast<size_t>(use_threads) * g_stride);
+		std::vector<double> G_thr_im(static_cast<size_t>(use_threads) * g_stride);
+		std::vector<double> norm_thr(static_cast<size_t>(use_threads) * static_cast<size_t>(AB_block));
+		std::vector<uint32_t> active_mask(n_radial, 0);
+
+		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
+		{
+			const int tid = omp_get_thread_num();
+			const size_t ch_ab_max = static_cast<size_t>(total_ch) * static_cast<size_t>(AB_block);
+			std::vector<double> M1_re(ch_ab_max);
+			std::vector<double> M1_im(ch_ab_max);
+			std::vector<double> C_re(ch_ab_max);
+			std::vector<double> C_im(ch_ab_max);
+			std::vector<double> fdot_local;
+
+			double * my_G_re   = G_thr_re.data() + static_cast<size_t>(tid) * g_stride;
+			double * my_G_im   = G_thr_im.data() + static_cast<size_t>(tid) * g_stride;
+			double * my_normsq = norm_thr.data() + static_cast<size_t>(tid) * AB_block;
+
+			for (int s = 0; s < nos; ++s) {
+				const int n_s = desc.m_n_clusters_by_type[ s ];
+				if (n_s == 0)
+					continue;
+
+				double * b3_s_ptr = desc.m_descriptors[ s ].GetRawPointer_CM_RW();
+				const int * atom_idx_s = desc.m_atom_indices[ s ].data();
+
+				for (int r0 = 0; r0 < n_s; r0 += AB_block) {
+					const int ab = std::min(AB_block, n_s - r0);
+					const size_t cur_g_len = static_cast<size_t>(n_bond) * static_cast<size_t>(ab);
+
+					std::memset(my_G_re, 0, cur_g_len * sizeof(double));
+					std::memset(my_G_im, 0, cur_g_len * sizeof(double));
+					std::memset(my_normsq, 0, static_cast<size_t>(ab) * sizeof(double));
+
+					// Unpack sbv for species s rows [r0, r0 + ab)
+					PK_PRAGMA_OMP( "omp for schedule(static)" )
+					for (int n_rad = 0; n_rad < n_radial; ++n_rad) {
+						uint32_t mask = 0;
+						for (int u = 0; u < ab; ++u) {
+							const int atom = atom_idx_s[ r0 + u ];
+							const std::complex<double> * src =
+								sbv + static_cast<size_t>(atom) * sbv_y + static_cast<size_t>(n_rad) * n_harmonics;
+							bool nz = false;
+							for (int h = 0; h < n_harmonics; ++h) {
+								const double re = src[h].real();
+								const double im = src[h].imag();
+								const size_t dst_idx = static_cast<size_t>(n_rad * n_harmonics + h) * ab + u;
+								V_re[dst_idx] = re;
+								V_im[dst_idx] = im;
+								if (re != 0.0 || im != 0.0) nz = true;
+							}
+							if (nz) mask |= (uint32_t{1} << u);
+						}
+						active_mask[n_rad] = mask;
+					}
+
+					// Write directly into desc.m_descriptors[s] rows [r0, r0 + ab)
+					PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
+					for (int p = 0; p < n_pairs23; ++p) {
+						const int n2 = pairs23[p].n2;
+						const int n3 = pairs23[p].n3;
+						if (ab == 32) {
+							compute_b3_pair_kernel<32>(
+								n2, n3, 32, r0, static_cast<size_t>(n_s),
+								n_radial, n_harmonics, n_ls, total_ch,
+								pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
+								trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
+								V_re.data(), V_im.data(), M1_re.data(), M1_im.data(),
+								C_re.data(), C_im.data(), my_G_re, my_G_im, my_normsq, b3_s_ptr
+							);
+						} else if (ab == 16) {
+							compute_b3_pair_kernel<16>(
+								n2, n3, 16, r0, static_cast<size_t>(n_s),
+								n_radial, n_harmonics, n_ls, total_ch,
+								pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
+								trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
+								V_re.data(), V_im.data(), M1_re.data(), M1_im.data(),
+								C_re.data(), C_im.data(), my_G_re, my_G_im, my_normsq, b3_s_ptr
+							);
+						} else if (ab == 8) {
+							compute_b3_pair_kernel<8>(
+								n2, n3, 8, r0, static_cast<size_t>(n_s),
+								n_radial, n_harmonics, n_ls, total_ch,
+								pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
+								trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
+								V_re.data(), V_im.data(), M1_re.data(), M1_im.data(),
+								C_re.data(), C_im.data(), my_G_re, my_G_im, my_normsq, b3_s_ptr
+							);
+						} else {
+							compute_b3_pair_kernel<0>(
+								n2, n3, ab, r0, static_cast<size_t>(n_s),
+								n_radial, n_harmonics, n_ls, total_ch,
+								pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
+								trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
+								V_re.data(), V_im.data(), M1_re.data(), M1_im.data(),
+								C_re.data(), C_im.data(), my_G_re, my_G_im, my_normsq, b3_s_ptr
+							);
+						}
+					}
+
+					// Reduce per-thread G into G_tot
+					PK_PRAGMA_OMP( "omp for schedule(static)" )
+					for (int p = 0; p < n_bond; ++p) {
+						const size_t off = static_cast<size_t>(p) * ab;
+						double * __restrict dr = G_tot_re.data() + off;
+						double * __restrict di = G_tot_im.data() + off;
+						std::memset(dr, 0, static_cast<size_t>(ab) * sizeof(double));
+						std::memset(di, 0, static_cast<size_t>(ab) * sizeof(double));
+						for (int th = 0; th < use_threads; ++th) {
+							const double * __restrict sr = G_thr_re.data() + static_cast<size_t>(th) * g_stride + off;
+							const double * __restrict si = G_thr_im.data() + static_cast<size_t>(th) * g_stride + off;
+							for (int u = 0; u < ab; ++u) {
+								dr[u] += sr[u];
+								di[u] += si[u];
+							}
+						}
+					}
+
+					// Write desc.m_descriptor_norms[s] and desc.m_descriptor_force_dots[s] directly
+					PK_PRAGMA_OMP( "omp for schedule(static)" )
+					for (int u = 0; u < ab; ++u) {
+						const int s_row = r0 + u;
+						const int atom  = atom_idx_s[ s_row ];
+
+						double nsq = 0.0;
+						for (int th = 0; th < use_threads; ++th)
+							nsq += norm_thr[static_cast<size_t>(th) * AB_block + u];
+						desc.m_descriptor_norms[ s ]( s_row ) = std::sqrt( nsq );
+
+						const int n_f = desc.m_neighbor_counts[ s ][ s_row ] * 3;
+						if (n_f == 0) continue;
+
+						const size_t fstart_global = static_cast<size_t>(cumulative_neighbor_count[ atom ]) * 3;
+						const int fstart_local     = desc.m_cumulative_neighbor_counts[ s ][ s_row ] * 3;
+
+						if (static_cast<int>(fdot_local.size()) < n_f)
+							fdot_local.resize(n_f);
+						std::memset(fdot_local.data(), 0, static_cast<size_t>(n_f) * sizeof(double));
+
+						for (int p = 0; p < n_bond; ++p) {
+							const double gr = G_tot_re[static_cast<size_t>(p) * ab + u];
+							const double gi = G_tot_im[static_cast<size_t>(p) * ab + u];
+							if (gr == 0.0 && gi == 0.0) continue;
+							const std::complex<double> * __restrict s_col =
+								sbfd + static_cast<size_t>(p) * sbfd_y + fstart_global;
+							for (int k = 0; k < n_f; ++k)
+								fdot_local[k] += s_col[k].real() * gr - s_col[k].imag() * gi;
+						}
+
+						for (int k = 0; k < n_f; ++k)
+							desc.m_descriptor_force_dots[ s ]( fstart_local + k ) = fdot_local[k];
+					}
+				}
+			}
+		}
+
+		PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
+	}
+
+
+#else
+
+
+	void compute_B3(
+			CPKInstance & inst,
+			CPKLinAlg & la,
+			CPKLAMatrixD & B3_vals,
+			#ifndef PK_XFLARE_LOWMEM
+				CPKLAMatrixD & B3_force_dervs,
+			#endif
+			CPKLAVectorD & B3_norms,
+			CPKLAVectorD & B3_force_dots,
+			const CPKLAMatrixC & single_bond_vals,
+			#ifdef PK_XFLARE_FORCE_DERVS_SP
+				const CPKLAMatrixCF & single_bond_force_dervs,
+			#else
+				const CPKLAMatrixC & single_bond_force_dervs,
+			#endif
+			const std::vector<int> & unique_neighbor_count,
+			const std::vector<int> & cumulative_neighbor_count,
+			const std::vector<int> & descriptor_indices,
+			const std::vector<CXF_B3::lTriplet> & angular_basis,
+			int nos, int N, int lmax, const CPKLAVectorD & wigner3j_coeffs
+		) {
+
+		UNUSED(descriptor_indices);
+		UNUSED(wigner3j_coeffs);
+
+		PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
+
+		#ifdef PK_OPT_RS
+			const int n_atoms = (int)single_bond_vals.GetCols();
+		#else
+			const int n_atoms = (int)single_bond_vals.GetRows();
 		#endif
 
-		int counter = 0;
+		const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
+		const int n_radial = nos * N;
+		const int n_harmonics = (lmax + 1) * (lmax + 1);
+		//int n_bond = n_radial * n_harmonics;
 
-		for (int n1 = 0; n1 < n_radial; n1++) {
-			for (int n2 = n1; n2 < n_radial; n2++) {
-				for (int n3 = n2; n3 < n_radial; n3++) {
+		// One entry per valid (l1, l2, l3) triple. This has to match the number of l-triplets
+		// the loops below iterate, so take it from angular_basis.
+		const int n_ls = (int)angular_basis.size();
 
-					// Loop over pre-computed (l1, l2, l3) combinations
-					for (const auto & l_triplet : angular_basis) {
+		const int n_d = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * n_ls;
 
-						#ifdef PK_OPT_RS
-							double a = 0;
-						#endif
+		// Initialize arrays.
+		#ifdef PK_OPT_RS
+			B3_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		#else
+			B3_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
+		#endif
 
-						#ifdef PK_XFLARE_LOWMEM
-							for (int k = 0; k < n_atom_neighbors * 3; k++)
-								b_col[ k ] = 0.0;
-						#endif
+		B3_norms = CPKLAVectorD::Zero( inst, n_atoms );
+		B3_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
 
-						// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
-						for (const auto & triplet : l_triplet.triplets) {
+		#ifndef PK_XFLARE_LOWMEM
+			B3_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );
+		#endif
 
-							const int n1_l = n1 * n_harmonics + triplet.h1;
-							const int n2_l = n2 * n_harmonics + triplet.h2;
-							const int n3_l = n3 * n_harmonics + triplet.h3;
+		#ifdef PK_OPT_RS
+			const std::complex<double> *sbv = single_bond_vals.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_FORCE_DERVS_SP
+				const std::complex<float> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+			#else
+				const std::complex<double> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+			#endif
+			const size_t sbv_y = (size_t)single_bond_vals.GetRows();
+			const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
+		#endif
 
-							const double w3j = triplet.w3j;
+	PK_PRAGMA_OMP( "omp parallel for" )
+		for (int atom = 0; atom < n_atoms; atom++) {
+
+			const int n_atom_neighbors = unique_neighbor_count[ atom ];
+			const int force_start = cumulative_neighbor_count[ atom ] * 3;
+			//int n1, n2, n3, l1, l2, l3, m1, m2, m3, n1_l, n2_l, n3_l;
+			//int n1_l, n2_l, n3_l;
+
+			#ifdef PK_XFLARE_LOWMEM
+				// Instead of holding the whole (n_atom_neighbors*3 x n_d) block, keep one column
+				// and fold it into B3_force_dots as soon as its m-triplets have been summed.
+				std::vector<double> b_col( n_atom_neighbors * 3, 0.0 );
+			#endif
+
+			int counter = 0;
+
+			for (int n1 = 0; n1 < n_radial; n1++) {
+				for (int n2 = n1; n2 < n_radial; n2++) {
+					for (int n3 = n2; n3 < n_radial; n3++) {
+
+						// Loop over pre-computed (l1, l2, l3) combinations
+						for (const auto & l_triplet : angular_basis) {
 
 							#ifdef PK_OPT_RS
-
-								std::complex<double> v1 = sbv[ n1_l + atom * sbv_y ];
-								std::complex<double> v2 = sbv[ n2_l + atom * sbv_y ];
-								std::complex<double> v3 = sbv[ n3_l + atom * sbv_y ];
-
-								std::complex<double> w1 = w3j * v2 * v3;
-								std::complex<double> w2 = w3j * v1 * v3;
-								std::complex<double> w3 = w3j * v1 * v2;
-
-								// Since w1 = w3j * v2 * v3, then v1 * v2 * v3 * w3j = v1 * w1
-								// and real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
-								//a += std::real( v1 * v2 * v3 * w3j );
-								a += ( v1.real() * w1.real() - v1.imag() * w1.imag() );
-
-								for (int n = 0; n < n_atom_neighbors; n++) {
-									for (int comp = 0; comp < 3; comp++) {
-										const int ind = force_start + n * 3 + comp;
-
-										std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
-										std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
-										std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
-
-										// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
-										// This avoids unnecessary imaginary floating-point operations
-										double b =
-											(sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag()) +
-											(sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag()) +
-											(sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag());
-
-										#ifdef PK_XFLARE_LOWMEM
-											b_col[ n * 3 + comp ] += b;
-										#else
-											B3_force_dervs( ind, counter ) += b;
-										#endif
-									} // force component
-								} // neighbors
-
-							#else // Not PK_OPT_RS
-
-								B3_vals( atom, counter ) += std::real(
-									single_bond_vals( atom, n1_l ) *
-									single_bond_vals( atom, n2_l ) *
-									single_bond_vals( atom, n3_l ) *
-									w3j );
-
-								// Store force derivatives.
-								for (int n = 0; n < n_atom_neighbors; n++) {
-									for (int comp = 0; comp < 3; comp++) {
-										const int ind = force_start + n * 3 + comp;
-										#ifdef PK_XFLARE_FORCE_DERVS_SP
-											double b = std::real( w3j * (
-												std::complex<double>( single_bond_force_dervs( ind, n1_l ) ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
-												std::complex<double>( single_bond_force_dervs( ind, n2_l ) ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n3_l ) +
-												std::complex<double>( single_bond_force_dervs( ind, n3_l ) ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l )
-											));
-										#else
-											double b = std::real( w3j * (
-												single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
-												single_bond_force_dervs( ind, n2_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n3_l ) +
-												single_bond_force_dervs( ind, n3_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l )
-											));
-										#endif
-										#ifdef PK_XFLARE_LOWMEM
-											b_col[ n * 3 + comp ] += b;
-										#else
-											B3_force_dervs( ind, counter ) += b;
-										#endif
-									} // force component
-								} // neighbors
-
+								double a = 0;
 							#endif
 
-						} // m-triplet
+							#ifdef PK_XFLARE_LOWMEM
+								for (int k = 0; k < n_atom_neighbors * 3; k++)
+									b_col[ k ] = 0.0;
+							#endif
 
-						#ifdef PK_OPT_RS
-							B3_vals( atom, counter ) = a;
-						#endif
+							// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
+							for (const auto & triplet : l_triplet.triplets) {
 
-						#ifdef PK_XFLARE_LOWMEM
-							// This column of the derivative block is complete, so add its contribution to the dot products.
-							const double b_val = B3_vals( atom, counter );
-							for (int k = 0; k < n_atom_neighbors * 3; k++)
-								B3_force_dots( force_start + k ) += b_col[ k ] * b_val;
-						#endif
+								const int n1_l = n1 * n_harmonics + triplet.h1;
+								const int n2_l = n2 * n_harmonics + triplet.h2;
+								const int n3_l = n3 * n_harmonics + triplet.h3;
 
-						counter++;
-					} // l-triplet
-				} // n3
-			} // n2
-		} // n1
+								const double w3j = triplet.w3j;
 
-		// Compute descriptor norm and force dot products.
+								#ifdef PK_OPT_RS
 
-		//B3_norms(atom) = sqrt(B3_vals.row(atom).dot(B3_vals.row(atom)));
-		B3_norms( atom ) = sqrt( la.DotP( B3_vals.GetRowVector( atom ), B3_vals.GetRowVector( atom ) ) );
+									std::complex<double> v1 = sbv[ n1_l + atom * sbv_y ];
+									std::complex<double> v2 = sbv[ n2_l + atom * sbv_y ];
+									std::complex<double> v3 = sbv[ n3_l + atom * sbv_y ];
 
-		// In the low-memory path B3_force_dots was accumulated column by column above.
-		#ifndef PK_XFLARE_LOWMEM
-			if (n_atom_neighbors > 0) {
-				//B3_force_dots.segment(force_start, n_atom_neighbors * 3) = B3_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d ) * B3_vals.row(atom).transpose();
-				B3_force_dots.AssignSegment(
-					inst.m_LA.MatVecMul(
-						B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
-						B3_vals.GetRowVector( atom )
-					),
-					n_atom_neighbors * 3, 0, force_start );
-			}
-		#endif
+									std::complex<double> w1 = w3j * v2 * v3;
+									std::complex<double> w2 = w3j * v1 * v3;
+									std::complex<double> w3 = w3j * v1 * v2;
 
-	} // atom
+									// Since w1 = w3j * v2 * v3, then v1 * v2 * v3 * w3j = v1 * w1
+									// and real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
+									//a += std::real( v1 * v2 * v3 * w3j );
+									a += ( v1.real() * w1.real() - v1.imag() * w1.imag() );
 
-	PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
-}
+									for (int n = 0; n < n_atom_neighbors; n++) {
+										for (int comp = 0; comp < 3; comp++) {
+											const int ind = force_start + n * 3 + comp;
+
+											std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
+											std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
+											std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
+
+											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
+											// This avoids unnecessary imaginary floating-point operations
+											double b =
+												(sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag()) +
+												(sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag()) +
+												(sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag());
+
+											#ifdef PK_XFLARE_LOWMEM
+												b_col[ n * 3 + comp ] += b;
+											#else
+												B3_force_dervs( ind, counter ) += b;
+											#endif
+										} // force component
+									} // neighbors
+
+								#else // Not PK_OPT_RS
+
+									B3_vals( atom, counter ) += std::real(
+										single_bond_vals( atom, n1_l ) *
+										single_bond_vals( atom, n2_l ) *
+										single_bond_vals( atom, n3_l ) *
+										w3j );
+
+									// Store force derivatives.
+									for (int n = 0; n < n_atom_neighbors; n++) {
+										for (int comp = 0; comp < 3; comp++) {
+											const int ind = force_start + n * 3 + comp;
+											#ifdef PK_XFLARE_FORCE_DERVS_SP
+												double b = std::real( w3j * (
+													std::complex<double>( single_bond_force_dervs( ind, n1_l ) ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
+													std::complex<double>( single_bond_force_dervs( ind, n2_l ) ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n3_l ) +
+													std::complex<double>( single_bond_force_dervs( ind, n3_l ) ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l )
+												));
+											#else
+												double b = std::real( w3j * (
+													single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
+													single_bond_force_dervs( ind, n2_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n3_l ) +
+													single_bond_force_dervs( ind, n3_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l )
+												));
+											#endif
+											#ifdef PK_XFLARE_LOWMEM
+												b_col[ n * 3 + comp ] += b;
+											#else
+												B3_force_dervs( ind, counter ) += b;
+											#endif
+										} // force component
+									} // neighbors
+
+								#endif
+
+							} // m-triplet
+
+							#ifdef PK_OPT_RS
+								B3_vals( atom, counter ) = a;
+							#endif
+
+							#ifdef PK_XFLARE_LOWMEM
+								// This column of the derivative block is complete, so add its contribution to the dot products.
+								const double b_val = B3_vals( atom, counter );
+								for (int k = 0; k < n_atom_neighbors * 3; k++)
+									B3_force_dots( force_start + k ) += b_col[ k ] * b_val;
+							#endif
+
+							counter++;
+						} // l-triplet
+					} // n3
+				} // n2
+			} // n1
+
+			// Compute descriptor norm and force dot products.
+
+			//B3_norms(atom) = sqrt(B3_vals.row(atom).dot(B3_vals.row(atom)));
+			B3_norms( atom ) = sqrt( la.DotP( B3_vals.GetRowVector( atom ), B3_vals.GetRowVector( atom ) ) );
+
+			// In the low-memory path B3_force_dots was accumulated column by column above.
+			#ifndef PK_XFLARE_LOWMEM
+				if (n_atom_neighbors > 0) {
+					//B3_force_dots.segment(force_start, n_atom_neighbors * 3) = B3_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d ) * B3_vals.row(atom).transpose();
+					B3_force_dots.AssignSegment(
+						inst.m_LA.MatVecMul(
+							B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
+							B3_vals.GetRowVector( atom )
+						),
+						n_atom_neighbors * 3, 0, force_start );
+				}
+			#endif
+
+		} // atom
+
+		PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
+	}
+
+
+#endif 
 
 
 
@@ -1593,6 +2403,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 
 #endif
+
 
 
 

@@ -160,18 +160,10 @@ public:
 
 		void compute_force_dot_fast(
 				const CPKLAMatrixD & env_descriptors,
-				/*const CXF_B2_EnvCache & cache,*/
 				const CXF_DescriptorValues & desc,
 				const int species,
 				CPKLAMatrixD_Workspace & force_dot
 		);
-
-		//void compute_force_dot_fast(
-		//		const CPKLAMatrixD & env_descriptors,
-		//		const CXF_DescriptorValues & desc,
-		//		const int species,
-		//		CPKLAMatrixD_Workspace & force_dot
-		//);
 
 	#endif
 

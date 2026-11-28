@@ -363,8 +363,8 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		tsa.push_back( "FAST_B2_FDOT" );
 	#endif
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
-		tsa.push_back( "FAST_NDP_B2_PRED" );
+	#ifdef PK_NDP_FAST_BRANCH
+		tsa.push_back( "NDP_FAST_BRANCH" );
 	#endif
 
 	if (tsa.size() != 0) {

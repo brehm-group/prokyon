@@ -49,6 +49,9 @@
 #include <cstdint>
 #include <vector>
 
+#ifdef PK_NDP_FAST_BRANCH
+	#include "sparse_gp_fast.h"
+#endif
 
 
 
@@ -477,6 +480,10 @@ public:
 
 	#endif
 
+
+	#ifdef PK_NDP_FAST_BRANCH
+		CXF_FastPredContext m_fast_pred;
+	#endif
 };
 
 

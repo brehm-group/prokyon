@@ -93,6 +93,9 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		, m_bLInvCacheInvalid( true )
 		, m_bBranch_One_NDP_B2( false )
 	#endif
+	#ifdef PK_NDP_FAST_BRANCH
+		, m_fast_pred( inst )
+	#endif
 {
 
 	m_new_restart = false;
@@ -1300,6 +1303,10 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 		// Keeps the old entries in place; the new rows are unset and filled below
 		m_Kuf_kernels[ i ].InsertRows( n_old, n_new );
 
+		#ifdef PK_NDP_FAST_BRANCH
+			m_fast_pred.prepare_adhoc_envs( *this, i, cluster_descriptors[ i ] );
+		#endif
+
 		// Fill the new rows in the label columns of every training frame
 		for (int j = 0; j < m_n_strucs; j++) {
 
@@ -1317,6 +1324,14 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 						cluster_descriptors[ i ],
 						m_training_structures[ j ]->m_descriptors[ i ],
 						m_kernels[ i ]->m_kernel_hyperparameters );
+				else
+			#elif defined(PK_NDP_FAST_BRANCH)
+				if (m_fast_pred.is_supported( *this ))
+					envs_struc_kernels = m_fast_pred.envs_struc_adhoc(
+						*this,
+						i,
+						cluster_descriptors[ i ],
+						m_training_structures[ j ]->m_descriptors[ i ] );
 				else
 			#endif
 					envs_struc_kernels = m_kernels[ i ]->envs_struc(
@@ -1375,8 +1390,14 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 
 				n2 += n4;
 			}
-		}
-	}
+
+		} // END for j
+
+		#ifdef PK_NDP_FAST_BRANCH
+			m_fast_pred.clear_adhoc_envs( i );
+		#endif
+
+	} // END for i
 
 /*
 	// Compute kernels between new sparse environments and training structures.
@@ -1581,6 +1602,10 @@ void CXF_SparseGP::add_training_structure(
 							m_sparse_descriptors[ i ],
 							structure.m_descriptors[ i ],
 							m_kernels[ i ]->m_kernel_hyperparameters );
+					else
+				#elif defined(PK_NDP_FAST_BRANCH)
+					if (m_fast_pred.is_supported( *this ))
+						envs_struc_kernels = m_fast_pred.envs_struc_cached( *this, i, structure.m_descriptors[ i ], true /*reuse_dot*/ );
 					else
 				#endif
 						envs_struc_kernels = m_kernels[ i ]->envs_struc(
@@ -2188,6 +2213,12 @@ void CXF_SparseGP::predict_mean( CXF_Structure & test_structure, bool loc_unc_al
 
 		} else {
 
+	#elif defined(PK_NDP_FAST_BRANCH)
+
+		if (CXF_FastPredContext::is_supported( *this ))
+			m_fast_pred.predict_mean( *this, test_structure, loc_unc_already_computed );
+		else {
+
 	#endif
 			
 			// All other cases
@@ -2204,7 +2235,7 @@ void CXF_SparseGP::predict_mean( CXF_Structure & test_structure, bool loc_unc_al
 
 			test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
 
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
+	#if defined(PK_MB_FAST_PREDICT_B2_NDP) || defined(PK_NDP_FAST_BRANCH)
 		}
 	#endif
 
@@ -2235,6 +2266,10 @@ void CXF_SparseGP::predict_local_uncertainties( CXF_Structure & test_structure )
 		}
 		if (all_ndp) // Only kernels of type NDP
 			test_structure.m_local_uncertainties = compute_cluster_uncertainties_fast_ndp( test_structure );
+		else
+	#elif defined(PK_NDP_FAST_BRANCH)
+		if (CXF_FastPredContext::is_supported(*this))
+			test_structure.m_local_uncertainties = m_fast_pred.compute_cluster_uncertainties( *this, test_structure );
 		else
 	#endif
 			test_structure.m_local_uncertainties = compute_cluster_uncertainties( test_structure );
@@ -4881,6 +4916,13 @@ void CXF_SparseGP::InvalidateEnvCaches() {
 	#ifdef PK_MB_FAST_PREDICT_B2_NDP
 		m_bPredCacheInvalid = true;
 		m_bLInvCacheInvalid = true;
+	#endif
+
+	#ifdef PK_NDP_FAST_BRANCH
+		// Wherever m_sparse_descriptors changes (adding/removing sparse environments)
+		m_fast_pred.invalidate_sparse_cache();
+		// Wherever m_L_inv or kernel hyperparameters change on a fixed sparse set
+		m_fast_pred.invalidate_linv_cache();
 	#endif
 }
 

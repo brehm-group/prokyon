@@ -181,10 +181,11 @@ public:
 	friend class CPKLAVectorD_Eigen;
 	friend class CPKLinAlg_Eigen;
 
-	// These two are hacks...
+	// These are hacks...
 	friend class CXF_NormalizedDotProduct;
 	friend class CXF_SparseGP;
-	friend class CXF_LInvSpeciesCache;
+	friend struct CXF_LInvSpeciesCache;
+	friend class CXF_Descriptor;
 
 
 	explicit CPKLAMatrixD_Eigen( CPKInstance & inst );
@@ -228,6 +229,8 @@ public:
 	void AssignRow( const CPKLAVectorD_Eigen & src, int dst_r );
 
 	void AssignRow_Scale( const CPKLAMatrixD_Eigen & src, double scale, int src_r, int dst_r );
+
+	void AppendRows( const CPKLAMatrixD_Eigen & src, const int *src_rows, int n_rows );
 
 	void SetRowZero( int dst_r );
 
@@ -611,6 +614,10 @@ public:
 
 	CPKLAMatrixD_Eigen MatScale( double f, const CPKLAMatrixD_Eigen & m );
 
+	double MatMaxAbsCWDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
+
+	double MatMaxRelCWDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
+
 	CPKLAVectorD_Eigen VecKeepVals( const CPKLAVectorD_Eigen & v, std::vector<int> & i );
 
 	CPKLAMatrixD_Eigen MatKeepRows( const CPKLAMatrixD_Eigen & m, std::vector<int> & i );
@@ -761,6 +768,8 @@ private:
 #define LA_DiagRegInverse            m_LA.DiagRegInverse
 #define LA_MatMaxAbsRowSum           m_LA.MatMaxAbsRowSum
 #define LA_DiagRegInvSeqDiscard      m_LA.DiagRegInvSeqDiscard
+#define LA_MatMaxAbsCWDiff           m_LA.MatMaxAbsCWDiff
+#define LA_MatMaxRelCWDiff           m_LA.MatMaxRelCWDiff
 
 
 

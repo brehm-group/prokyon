@@ -167,19 +167,18 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_precompute_KnK               );
 	ADD_TIMER( XFLARE_update_KnK                   );
 	ADD_TIMER( XFLARE_keep_kernel_mat              );
+
+
+	ADD_TIMER( XFLARE_CLDESC_AddClusters           );
+	ADD_TIMER( XFLARE_CLDESC_AddClustersByType     );
+	ADD_TIMER( XFLARE_CLDESC_AddAllClusters        );
+
 												   
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_envs         );
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_struc        );
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_struc_fast   );
 	ADD_TIMER( XFLARE_KERNEL_NDP_struc_struc       );
 	ADD_TIMER( XFLARE_KERNEL_NDP_self_k_struc      );
-
-	ADD_TIMER( XFLARE_NDP_BuildLInvCache           );
-	ADD_TIMER( XFLARE_NDP_BuildPredCache           );
-	ADD_TIMER( XFLARE_NDP_ComputeDotCache          );
-	ADD_TIMER( XFLARE_NDP_CompUncFromDots          );
-	ADD_TIMER( XFLARE_NDP_CompUncertaintiesFast    );
-	ADD_TIMER( XFLARE_NDP_B2_EnvsStrucPredMean     );
 												   
 	ADD_TIMER( XFLARE_KERNEL_ICM_envs_envs         );
 	ADD_TIMER( XFLARE_KERNEL_ICM_envs_struc        );
@@ -190,6 +189,22 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_KERNEL_SE_envs_struc         );
 	ADD_TIMER( XFLARE_KERNEL_SE_struc_struc        );
 	ADD_TIMER( XFLARE_KERNEL_SE_self_k_struc       );
+
+
+	ADD_TIMER( XFLARE_FNDP_BuildLInvCache          );
+	ADD_TIMER( XFLARE_FNDP_BuildPredCache_B1       );
+	ADD_TIMER( XFLARE_FNDP_BuildPredCache_B2       );
+	ADD_TIMER( XFLARE_FNDP_BuildPredCache_B3       );
+	ADD_TIMER( XFLARE_FNDP_ComputeDotVals_B1       );
+	ADD_TIMER( XFLARE_FNDP_ComputeDotVals_B2       );
+	ADD_TIMER( XFLARE_FNDP_ComputeDotVals_B3       );
+	ADD_TIMER( XFLARE_FNDP_CompUncFromDots         );
+	ADD_TIMER( XFLARE_FNDP_CompUncertainties       );
+	ADD_TIMER( XFLARE_FNDP_EnvsStrucPredMean       );
+	ADD_TIMER( XFLARE_FNDP_EnvsStruc               );
+	ADD_TIMER( XFLARE_FNDP_EnvsStrucAdhoc          );
+	ADD_TIMER( XFLARE_FNDP_EnvsStrucAdhoc_Prep     );
+
 											   	   
 	ADD_TIMER( LINALG_Mat_Mat_Mul                  );
 	ADD_TIMER( LINALG_Mat_Vec_Mul                  );
@@ -226,6 +241,8 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( LINALG_Mat_Add                      );
 	ADD_TIMER( LINALG_Mat_Diff                     );
 	ADD_TIMER( LINALG_Mat_ZeroFill                 );
+	ADD_TIMER( LINALG_Mat_AssignRow                );
+	ADD_TIMER( LINALG_Mat_AppendRows               );
 }
 
 

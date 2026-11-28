@@ -63,7 +63,6 @@ void validate_cutoff_matrix( const CPKLAMatrixD & cutoffs, int n_species, const 
 
 
 
-
 class CXF_Descriptor {
 public:
 

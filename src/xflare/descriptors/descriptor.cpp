@@ -183,6 +183,8 @@ void CXF_ClusterDescriptor::initialize_cluster( int n_types, int n_descriptors )
 
 void CXF_ClusterDescriptor::add_clusters( const CXF_DescriptorValues & structure, const std::vector<int> & clusters ) {
 
+	PK_TIMER_START_3( XFLARE_CLDESC_AddClusters );
+
 	// Determine the type of each cluster.
 	std::vector<std::vector<int> > clusters_by_type( structure.m_n_types );
 
@@ -206,6 +208,8 @@ _found:
 
 	// Add clusters.
 	add_clusters_by_type( structure, clusters_by_type );
+
+	PK_TIMER_STOP_3( XFLARE_CLDESC_AddClusters );
 }
 
 
@@ -214,23 +218,53 @@ _found:
 void CXF_ClusterDescriptor::add_clusters_by_type( const CXF_DescriptorValues & structure,
 	const std::vector<std::vector<int> > & clusters ) {
 
+	PK_TIMER_START_3( XFLARE_CLDESC_AddClustersByType );
+
 	initialize_cluster( structure.m_n_types, structure.m_n_descriptors );
 
-	// Resize descriptor matrices.
-	for (int s = 0; s < m_n_types; s++) {
-		m_descriptors     [ s ].ConservativeResize( m_n_clusters_by_type[ s ] + (int)clusters[ s ].size(), m_n_descriptors );
-		m_descriptor_norms[ s ].ConservativeResize( m_n_clusters_by_type[ s ] + (int)clusters[ s ].size() );
-		m_cutoff_values   [ s ].ConservativeResize( m_n_clusters_by_type[ s ] + (int)clusters[ s ].size() );
-	}
+	#ifdef PK_NDP_FAST_BRANCH
 
-	// Update descriptors.
-	for (int s = 0; s < m_n_types; s++) {
-		for (int i = 0; i < (int)clusters[ s ].size(); i++) {
-			m_descriptors[ s ].AssignRow( structure.m_descriptors[ s ], clusters[ s ][ i ], m_n_clusters_by_type[ s ] + i );
-			m_descriptor_norms[ s ]( m_n_clusters_by_type[ s ] + i ) = structure.m_descriptor_norms[ s ]( clusters[ s ][ i ] );
-			m_cutoff_values   [ s ]( m_n_clusters_by_type[ s ] + i ) = structure.m_cutoff_values   [ s ]( clusters[ s ][ i ] );
+		// The original code became a major hidden bottleneck in the B3 case...
+
+		// Resize and append descriptors in one column-parallel pass per species.
+		for (int s = 0; s < m_n_types; s++) {
+
+			const int old_n = m_n_clusters_by_type[ s ];
+			const int add_n = (int)clusters[ s ].size();
+
+			if (add_n > 0)
+				m_descriptors[ s ].AppendRows( structure.m_descriptors[ s ], clusters[ s ].data(), add_n );
+			else
+				m_descriptors[ s ].ConservativeResize( old_n, m_n_descriptors );
+
+			m_descriptor_norms[ s ].ConservativeResize( old_n + add_n );
+			m_cutoff_values   [ s ].ConservativeResize( old_n + add_n );
+
+			for (int i = 0; i < add_n; i++) {
+				m_descriptor_norms[ s ]( old_n + i ) = structure.m_descriptor_norms[ s ]( clusters[ s ][ i ] );
+				m_cutoff_values   [ s ]( old_n + i ) = structure.m_cutoff_values   [ s ]( clusters[ s ][ i ] );
+			}
 		}
-	}
+
+	#else // Original Flare code
+
+		// Resize descriptor matrices.
+		for (int s = 0; s < m_n_types; s++) {
+			m_descriptors     [ s ].ConservativeResize( m_n_clusters_by_type[ s ] + (int)clusters[ s ].size(), m_n_descriptors );
+			m_descriptor_norms[ s ].ConservativeResize( m_n_clusters_by_type[ s ] + (int)clusters[ s ].size() );
+			m_cutoff_values   [ s ].ConservativeResize( m_n_clusters_by_type[ s ] + (int)clusters[ s ].size() );
+		}
+
+		// Update descriptors.
+		for (int s = 0; s < m_n_types; s++) {
+			for (int i = 0; i < (int)clusters[ s ].size(); i++) {
+				m_descriptors[ s ].AssignRow( structure.m_descriptors[ s ], clusters[ s ][ i ], m_n_clusters_by_type[ s ] + i );
+				m_descriptor_norms[ s ]( m_n_clusters_by_type[ s ] + i ) = structure.m_descriptor_norms[ s ]( clusters[ s ][ i ] );
+				m_cutoff_values   [ s ]( m_n_clusters_by_type[ s ] + i ) = structure.m_cutoff_values   [ s ]( clusters[ s ][ i ] );
+			}
+		}
+
+	#endif
 
 	// Update type counts.
 	for (int s = 0; s < m_n_types; s++) {
@@ -239,6 +273,8 @@ void CXF_ClusterDescriptor::add_clusters_by_type( const CXF_DescriptorValues & s
 		if (s > 0)
 			m_cumulative_type_count[ s ] = m_cumulative_type_count[ s - 1 ] + m_n_clusters_by_type[ s - 1 ];
 	}
+
+	PK_TIMER_STOP_3( XFLARE_CLDESC_AddClustersByType );
 }
 
 
@@ -246,23 +282,53 @@ void CXF_ClusterDescriptor::add_clusters_by_type( const CXF_DescriptorValues & s
 
 void CXF_ClusterDescriptor::add_all_clusters( const CXF_DescriptorValues & structure ) {
 
+	PK_TIMER_START_3( XFLARE_CLDESC_AddAllClusters );
+
 	initialize_cluster( structure.m_n_types, structure.m_n_descriptors );
 
-	// Resize descriptor matrices.
-	for (int s = 0; s < m_n_types; s++) {
-		m_descriptors     [ s ].ConservativeResize( m_n_clusters_by_type[ s ] + structure.m_n_clusters_by_type[ s ], m_n_descriptors );
-		m_descriptor_norms[ s ].ConservativeResize( m_n_clusters_by_type[ s ] + structure.m_n_clusters_by_type[ s ] );
-		m_cutoff_values   [ s ].ConservativeResize( m_n_clusters_by_type[ s ] + structure.m_n_clusters_by_type[ s ] );
-	}
+	#ifdef PK_NDP_FAST_BRANCH
 
-	// Update descriptors.
-	for (int s = 0; s < m_n_types; s++) {
-		for (int i = 0; i < structure.m_n_clusters_by_type[ s ]; i++) {
-			m_descriptors[ s ].AssignRow( structure.m_descriptors[ s ], i, m_n_clusters_by_type[ s ] + i );
-			m_descriptor_norms[ s ]( m_n_clusters_by_type[ s ] + i ) = structure.m_descriptor_norms[ s ]( i );
-			m_cutoff_values   [ s ]( m_n_clusters_by_type[ s ] + i ) = structure.m_cutoff_values   [ s ]( i );
+		// The original code became a major hidden bottleneck in the B3 case...
+
+		// Resize and append descriptors in one column-parallel pass per species.
+		for (int s = 0; s < m_n_types; s++) {
+
+			const int old_n = m_n_clusters_by_type[ s ];
+			const int add_n = structure.m_n_clusters_by_type[ s ];
+
+			if (add_n > 0)
+				m_descriptors[ s ].AppendRows( structure.m_descriptors[ s ], nullptr, add_n );
+			else
+				m_descriptors[ s ].ConservativeResize( old_n, m_n_descriptors );
+
+			m_descriptor_norms[ s ].ConservativeResize( old_n + add_n );
+			m_cutoff_values   [ s ].ConservativeResize( old_n + add_n );
+
+			for (int i = 0; i < add_n; i++) {
+				m_descriptor_norms[ s ]( old_n + i ) = structure.m_descriptor_norms[ s ]( i );
+				m_cutoff_values   [ s ]( old_n + i ) = structure.m_cutoff_values   [ s ]( i );
+			}
 		}
-	}
+
+	#else // Original Flare code
+
+		// Resize descriptor matrices.
+		for (int s = 0; s < m_n_types; s++) {
+			m_descriptors     [ s ].ConservativeResize( m_n_clusters_by_type[ s ] + structure.m_n_clusters_by_type[ s ], m_n_descriptors );
+			m_descriptor_norms[ s ].ConservativeResize( m_n_clusters_by_type[ s ] + structure.m_n_clusters_by_type[ s ] );
+			m_cutoff_values   [ s ].ConservativeResize( m_n_clusters_by_type[ s ] + structure.m_n_clusters_by_type[ s ] );
+		}
+
+		// Update descriptors.
+		for (int s = 0; s < m_n_types; s++) {
+			for (int i = 0; i < structure.m_n_clusters_by_type[ s ]; i++) {
+				m_descriptors[ s ].AssignRow( structure.m_descriptors[ s ], i, m_n_clusters_by_type[ s ] + i );
+				m_descriptor_norms[ s ]( m_n_clusters_by_type[ s ] + i ) = structure.m_descriptor_norms[ s ]( i );
+				m_cutoff_values   [ s ]( m_n_clusters_by_type[ s ] + i ) = structure.m_cutoff_values   [ s ]( i );
+			}
+		}
+
+	#endif
 
 	// Update type counts.
 	for (int s = 0; s < m_n_types; s++) {
@@ -271,6 +337,8 @@ void CXF_ClusterDescriptor::add_all_clusters( const CXF_DescriptorValues & struc
 		if (s > 0)
 			m_cumulative_type_count[ s ] = m_cumulative_type_count[ s - 1 ] + m_n_clusters_by_type[ s - 1 ];
 	}
+
+	PK_TIMER_STOP_3( XFLARE_CLDESC_AddAllClusters );
 }
 
 

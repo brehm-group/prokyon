@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Nov 23 2026"
+#define PK_SOURCE_VERSION "Nov 28 2026"
 
 
 
@@ -70,11 +70,8 @@
 // Robert's performance optimizations from Jan 2026
 #define PK_OPT_RS
 
-// MB's branch for faster B2 force_dot computation
-#define PK_MB_FAST_B2_FORCE_DOT
-
-// MB's branch for faster B2-NDP mean and variance prediction
-#define PK_MB_FAST_PREDICT_B2_NDP
+// MB's fast code branch for NDP kernels with B1/B2/B3 descriptors, requires LOWMEM
+#define PK_NDP_FAST_BRANCH
 
 // Support for stress tensor prediction
 //#define PK_XFLARE_STRESS

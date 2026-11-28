@@ -1022,6 +1022,25 @@ public:
 	CPKUninitializedAlignedBuffer & operator = ( const CPKUninitializedAlignedBuffer & ) = delete;
 
 
+	CPKUninitializedAlignedBuffer(CPKUninitializedAlignedBuffer && other) noexcept
+		: m_ptr( other.m_ptr ), m_cap( other.m_cap ) {
+		other.m_ptr = nullptr;
+		other.m_cap = 0;
+	}
+
+
+	CPKUninitializedAlignedBuffer & operator=(CPKUninitializedAlignedBuffer && other) noexcept {
+		if (this != &other) {
+			release();
+			m_ptr = other.m_ptr;
+			m_cap = other.m_cap;
+			other.m_ptr = nullptr;
+			other.m_cap = 0;
+		}
+		return *this;
+	}
+
+
 	void release() {
 		if (m_ptr) {
 			::operator delete( m_ptr, std::align_val_t{64} );

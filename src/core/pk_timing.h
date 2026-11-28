@@ -135,66 +135,83 @@ class CPKInstance;
 
 // Number gap here
 
+#define PK_TIMER_XFLARE_CLDESC_AddClusters           85
+#define PK_TIMER_XFLARE_CLDESC_AddClustersByType     86
+#define PK_TIMER_XFLARE_CLDESC_AddAllClusters        87
+
+// Number gap here
+
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_envs         90
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc        91
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc_fast   92
 #define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc       93
 #define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc      94
 
-#define PK_TIMER_XFLARE_NDP_BuildLInvCache           95
-#define PK_TIMER_XFLARE_NDP_BuildPredCache           96
-#define PK_TIMER_XFLARE_NDP_ComputeDotCache          97
-#define PK_TIMER_XFLARE_NDP_CompUncFromDots          98
-#define PK_TIMER_XFLARE_NDP_CompUncertaintiesFast    99
-#define PK_TIMER_XFLARE_NDP_B2_EnvsStrucPredMean    100
+#define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs         95
+#define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc        96
+#define PK_TIMER_XFLARE_KERNEL_ICM_struc_struc       97
+#define PK_TIMER_XFLARE_KERNEL_ICM_self_k_struc      98
 
-#define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs        101
-#define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc       102
-#define PK_TIMER_XFLARE_KERNEL_ICM_struc_struc      103
-#define PK_TIMER_XFLARE_KERNEL_ICM_self_k_struc     104
-
-#define PK_TIMER_XFLARE_KERNEL_SE_envs_envs         105
-#define PK_TIMER_XFLARE_KERNEL_SE_envs_struc        106
-#define PK_TIMER_XFLARE_KERNEL_SE_struc_struc       107
-#define PK_TIMER_XFLARE_KERNEL_SE_self_k_struc      108
+#define PK_TIMER_XFLARE_KERNEL_SE_envs_envs          99
+#define PK_TIMER_XFLARE_KERNEL_SE_envs_struc        100
+#define PK_TIMER_XFLARE_KERNEL_SE_struc_struc       101
+#define PK_TIMER_XFLARE_KERNEL_SE_self_k_struc      102
 
 // Number gap here
 
-#define PK_TIMER_LINALG_Mat_Mat_Mul                 115
-#define PK_TIMER_LINALG_Mat_Vec_Mul                 116
-#define PK_TIMER_LINALG_DotP                        117
-#define PK_TIMER_LINALG_AssignBlock                 118
-#define PK_TIMER_LINALG_AddBlock                    119
-#define PK_TIMER_LINALG_QR_Stuff                    120
-#define PK_TIMER_LINALG_QR_Actual                   121
-#define PK_TIMER_LINALG_Cholesky_Stuff              122
-#define PK_TIMER_LINALG_Cholesky_Solve              123
-#define PK_TIMER_LINALG_Cholesky_Actual             124
-#define PK_TIMER_LINALG_SelfAdjointEigenSolver      125
-#define PK_TIMER_LINALG_DiagInverse                 126
-#define PK_TIMER_LINALG_SeqDiscard                  127
-#define PK_TIMER_LINALG_Mat_Identity                128
-#define PK_TIMER_LINALG_Mat_Constant                129
-#define PK_TIMER_LINALG_Mat_Zero                    130
-#define PK_TIMER_LINALG_Mat_Unset                   131
-#define PK_TIMER_LINALG_Mat_CopyConstruct           132
-#define PK_TIMER_LINALG_Mat_Construct               133
-#define PK_TIMER_LINALG_Mat_Destruct                134
-#define PK_TIMER_LINALG_Mat_Assign                  135
-#define PK_TIMER_LINALG_Mat_Resize                  136
-#define PK_TIMER_LINALG_Mat_ConsResize              137
-#define PK_TIMER_LINALG_Mat_Transpose               138
-#define PK_TIMER_LINALG_Mat_Inverse                 139
-#define PK_TIMER_LINALG_Mat_InsertRows              140
-#define PK_TIMER_LINALG_Form_A_Matrix               141
-#define PK_TIMER_LINALG_Mat_KeepRowsCols            142
-#define PK_TIMER_LINALG_Mat_KeepCols                143
-#define PK_TIMER_LINALG_Mat_KeepRows                144
-#define PK_TIMER_LINALG_Mat_Scale                   145
-#define PK_TIMER_LINALG_ToDiagonalMatrix            146
-#define PK_TIMER_LINALG_Mat_Add                     147
-#define PK_TIMER_LINALG_Mat_Diff                    148
-#define PK_TIMER_LINALG_Mat_ZeroFill                149
+#define PK_TIMER_XFLARE_FNDP_BuildLInvCache         105
+#define PK_TIMER_XFLARE_FNDP_BuildPredCache_B1      106
+#define PK_TIMER_XFLARE_FNDP_BuildPredCache_B2      107
+#define PK_TIMER_XFLARE_FNDP_BuildPredCache_B3      108
+#define PK_TIMER_XFLARE_FNDP_ComputeDotVals_B1      109
+#define PK_TIMER_XFLARE_FNDP_ComputeDotVals_B2      110
+#define PK_TIMER_XFLARE_FNDP_ComputeDotVals_B3      111
+#define PK_TIMER_XFLARE_FNDP_CompUncFromDots        112
+#define PK_TIMER_XFLARE_FNDP_CompUncertainties      113
+#define PK_TIMER_XFLARE_FNDP_EnvsStrucPredMean      114
+#define PK_TIMER_XFLARE_FNDP_EnvsStruc              115
+#define PK_TIMER_XFLARE_FNDP_EnvsStrucAdhoc         116
+#define PK_TIMER_XFLARE_FNDP_EnvsStrucAdhoc_Prep    117
+
+// Number gap here
+
+#define PK_TIMER_LINALG_Mat_Mat_Mul                 135
+#define PK_TIMER_LINALG_Mat_Vec_Mul                 136
+#define PK_TIMER_LINALG_DotP                        137
+#define PK_TIMER_LINALG_AssignBlock                 138
+#define PK_TIMER_LINALG_AddBlock                    139
+#define PK_TIMER_LINALG_QR_Stuff                    140
+#define PK_TIMER_LINALG_QR_Actual                   141
+#define PK_TIMER_LINALG_Cholesky_Stuff              142
+#define PK_TIMER_LINALG_Cholesky_Solve              143
+#define PK_TIMER_LINALG_Cholesky_Actual             144
+#define PK_TIMER_LINALG_SelfAdjointEigenSolver      145
+#define PK_TIMER_LINALG_DiagInverse                 146
+#define PK_TIMER_LINALG_SeqDiscard                  147
+#define PK_TIMER_LINALG_Mat_Identity                148
+#define PK_TIMER_LINALG_Mat_Constant                149
+#define PK_TIMER_LINALG_Mat_Zero                    150
+#define PK_TIMER_LINALG_Mat_Unset                   151
+#define PK_TIMER_LINALG_Mat_CopyConstruct           152
+#define PK_TIMER_LINALG_Mat_Construct               153
+#define PK_TIMER_LINALG_Mat_Destruct                154
+#define PK_TIMER_LINALG_Mat_Assign                  155
+#define PK_TIMER_LINALG_Mat_Resize                  156
+#define PK_TIMER_LINALG_Mat_ConsResize              157
+#define PK_TIMER_LINALG_Mat_Transpose               158
+#define PK_TIMER_LINALG_Mat_Inverse                 159
+#define PK_TIMER_LINALG_Mat_InsertRows              160
+#define PK_TIMER_LINALG_Form_A_Matrix               161
+#define PK_TIMER_LINALG_Mat_KeepRowsCols            162
+#define PK_TIMER_LINALG_Mat_KeepCols                163
+#define PK_TIMER_LINALG_Mat_KeepRows                164
+#define PK_TIMER_LINALG_Mat_Scale                   165
+#define PK_TIMER_LINALG_ToDiagonalMatrix            166
+#define PK_TIMER_LINALG_Mat_Add                     167
+#define PK_TIMER_LINALG_Mat_Diff                    168
+#define PK_TIMER_LINALG_Mat_ZeroFill                169
+#define PK_TIMER_LINALG_Mat_AssignRow               170
+#define PK_TIMER_LINALG_Mat_AppendRows              171
 
 // End for the individual timers
 

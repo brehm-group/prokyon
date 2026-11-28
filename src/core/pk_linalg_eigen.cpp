@@ -844,10 +844,10 @@ void CPKLAMatrixD_Eigen::AssignBlock_T( const CPKLAMatrixD_Eigen & src, int nr, 
 void CPKLAMatrixD_Eigen::AssignBlock_Scale( const CPKLAMatrixD_Eigen & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
 	if (&src == this)
 		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
-	PK_TIMER_START_4( LINALG_AssignBlock );
+	PK_TIMER_START_4( LINALG_Mat_AssignBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nr, nc ).noalias() =
 		scale * ((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
-	PK_TIMER_STOP_4( LINALG_AssignBlock );
+	PK_TIMER_STOP_4( LINALG_Mat_AssignBlock );
 }
 
 
@@ -856,14 +856,18 @@ void CPKLAMatrixD_Eigen::AssignBlock_Scale( const CPKLAMatrixD_Eigen & src, doub
 void CPKLAMatrixD_Eigen::AssignRow( const CPKLAMatrixD_Eigen & src, int src_r, int dst_r ) {
 	if (&src == this)
 		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	PK_TIMER_START_3( LINALG_Mat_AssignRow );
 	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ).noalias() = ((Eigen::MatrixXd*)src.m_pMatrix)->row( src_r );
+	PK_TIMER_STOP_3( LINALG_Mat_AssignRow );
 }
 
 
 
 
 void CPKLAMatrixD_Eigen::AssignRow( const CPKLAVectorD_Eigen & src, int dst_r ) {
+	PK_TIMER_START_3( LINALG_Mat_AssignRow );
 	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ).noalias() = ((Eigen::VectorXd*)src.m_pVector)->transpose();
+	PK_TIMER_STOP_3( LINALG_Mat_AssignRow );
 }
 
 
@@ -872,7 +876,64 @@ void CPKLAMatrixD_Eigen::AssignRow( const CPKLAVectorD_Eigen & src, int dst_r ) 
 void CPKLAMatrixD_Eigen::AssignRow_Scale( const CPKLAMatrixD_Eigen & src, double scale, int src_r, int dst_r ) {
 	if (&src == this)
 		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	PK_TIMER_START_3( LINALG_Mat_AssignRow );
 	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ).noalias() = scale * ((Eigen::MatrixXd*)src.m_pMatrix)->row( src_r );
+	PK_TIMER_STOP_3( LINALG_Mat_AssignRow );
+}
+
+
+
+
+void CPKLAMatrixD_Eigen::AppendRows( const CPKLAMatrixD_Eigen & src, const int *src_rows, int n_rows ) {
+
+	// if src_rows == NULL, the first n_rows rows from src are appended
+
+	if (&src == this)
+		PKABORT;
+	if (n_rows <= 0)
+		return;
+
+	PK_TIMER_START_3( LINALG_Mat_AppendRows );
+
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
+
+	Eigen::MatrixXd & dst       = *(Eigen::MatrixXd*)m_pMatrix;
+	const Eigen::MatrixXd & sm  = *(const Eigen::MatrixXd*)src.m_pMatrix;
+
+	const Eigen::Index old_rows = dst.rows();
+	const Eigen::Index cols     = sm.cols();
+	const Eigen::Index new_rows = old_rows + (Eigen::Index)n_rows;
+	const Eigen::Index src_ld   = sm.rows();
+
+	if ((old_rows > 0 && dst.cols() != cols) || ((Eigen::Index)n_rows > src_ld))
+		PKABORT;
+
+	Eigen::MatrixXd tmp( new_rows, cols );
+	const double * __restrict old_ptr = dst.data();
+	const double * __restrict src_ptr = sm.data();
+	double * __restrict tmp_ptr       = tmp.data();
+
+	PK_PRAGMA_OMP( "omp parallel for schedule(static) if ((size_t)new_rows * (size_t)cols >= 65536)" )
+	for (Eigen::Index c = 0; c < cols; ++c) {
+		double * __restrict dst_col = tmp_ptr + (size_t)c * (size_t)new_rows;
+		if (old_rows > 0) {
+			const double * __restrict old_col = old_ptr + (size_t)c * (size_t)old_rows;
+			std::memcpy( dst_col, old_col, (size_t)old_rows * sizeof(double) );
+		}
+		const double * __restrict src_col = src_ptr + (size_t)c * (size_t)src_ld;
+		double * __restrict dst_tail      = dst_col + old_rows;
+		if (src_rows != nullptr) {
+			for (int i = 0; i < n_rows; ++i)
+				dst_tail[ i ] = src_col[ src_rows[ i ] ];
+		} else
+			std::memcpy( dst_tail, src_col, (size_t)n_rows * sizeof(double) );
+	}
+
+	dst.swap( tmp );
+
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );
+
+	PK_TIMER_STOP_3( LINALG_Mat_AppendRows );
 }
 
 
@@ -988,7 +1049,7 @@ void CPKLAMatrixD_Eigen::ConservativeResize( int r, int c ) {
 
 void CPKLAMatrixD_Eigen::InsertRows( const std::vector<int> & n_old, const std::vector<int> & n_new ) {
 
-	PK_TIMER_START_4( LINALG_Mat_InsertRows );
+	PK_TIMER_START_3( LINALG_Mat_InsertRows );
 
 	Eigen::MatrixXd & m = *(Eigen::MatrixXd*)m_pMatrix;
 
@@ -1011,7 +1072,7 @@ void CPKLAMatrixD_Eigen::InsertRows( const std::vector<int> & n_old, const std::
 	}
 
 	if (r_new == r_old) {
-		PK_TIMER_STOP_4( LINALG_Mat_InsertRows );
+		PK_TIMER_STOP_3( LINALG_Mat_InsertRows );
 		return;
 	}
 
@@ -1051,7 +1112,7 @@ PK_PRAGMA_OMP( "omp for schedule(static)" )
 
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, r_new * c * sizeof(double) );
 
-	PK_TIMER_STOP_4( LINALG_Mat_InsertRows );
+	PK_TIMER_STOP_3( LINALG_Mat_InsertRows );
 }
 
 
@@ -3166,6 +3227,34 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatScale( double f, const CPKLAMatrixD_Eigen
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
 	PK_TIMER_STOP_4( LINALG_Mat_Scale );
 	return tmp;
+}
+
+
+
+
+double CPKLinAlg_Eigen::MatMaxAbsCWDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
+	if ((m1.GetRows() != m2.GetRows()) || (m1.GetCols() != m2.GetCols())) {
+		PKABORT;
+	}
+	if ((m1.GetRows() == 0) || (m1.GetCols() == 0))
+		return 0.0;
+	const Eigen::MatrixXd & pm1 = *(Eigen::MatrixXd*)m1.m_pMatrix;
+	const Eigen::MatrixXd & pm2 = *(Eigen::MatrixXd*)m2.m_pMatrix;
+	return (pm2 - pm1).cwiseAbs().maxCoeff();
+}
+
+
+
+
+double CPKLinAlg_Eigen::MatMaxRelCWDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
+	if ((m1.GetRows() != m2.GetRows()) || (m1.GetCols() != m2.GetCols())) {
+		PKABORT;
+	}
+	if ((m1.GetRows() == 0) || (m1.GetCols() == 0))
+		return 0.0;
+	const Eigen::MatrixXd & pm1 = *(Eigen::MatrixXd*)m1.m_pMatrix;
+	const Eigen::MatrixXd & pm2 = *(Eigen::MatrixXd*)m2.m_pMatrix;
+	return (pm2 - pm1).cwiseAbs().maxCoeff() / pm1.cwiseAbs().maxCoeff();
 }
 
 
