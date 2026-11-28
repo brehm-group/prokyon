@@ -105,6 +105,13 @@
 
 
 
+
+// Legacy switches
+//#define PK_MB_FAST_B2_FORCE_DOT
+
+
+
+
 // Timing related
 
 // Define timer level. Explanation:

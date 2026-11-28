@@ -71,6 +71,7 @@
 	// Microsoft Visual Studio (Windows)
 	#ifdef _MSC_VER
 		#pragma warning(disable:4127) // Warning "Conditional expression is constant"
+		#pragma warning(disable:4324) // Warning "Structure was padded due to alignment specifier"
 	#endif
 
 #elif defined(PK_COMPILATION_UNIT_L_BFGS_B_C)

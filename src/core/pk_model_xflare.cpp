@@ -790,13 +790,7 @@ int CPKModel_XFlare::Predict() {
 
 	// One kernel for the mean, SOR, DTC and, on a reference step, add_training_structure()
 
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
-
-		// In the special case of one NDP/B2 kernel, we don't need a kernel matrix at all
-		if (!m_pImpl->m_pSGPModel->m_bBranch_One_NDP_B2)
-			m_pImpl->m_pSGPModel->keep_kernel_mat( *str );
-
-	#elif defined(PK_NDP_FAST_BRANCH)
+	#ifdef PK_NDP_FAST_BRANCH
 
 		// In the special case of the quick branch, we don't need a kernel matrix at all
 		if (!CXF_FastPredContext::is_supported(*m_pImpl->m_pSGPModel))

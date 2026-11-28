@@ -86,13 +86,6 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		m_likelihood_gradient( inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
 		m_kernels( kernels ),
 		m_oaDescriptors( descriptors )
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
-		, m_oPredWorkspace(    inst )
-		, m_oLInvCache(        inst )
-		, m_bPredCacheInvalid( true )
-		, m_bLInvCacheInvalid( true )
-		, m_bBranch_One_NDP_B2( false )
-	#endif
 	#ifdef PK_NDP_FAST_BRANCH
 		, m_fast_pred( inst )
 	#endif
@@ -153,13 +146,6 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		m_Kuu_kernels.push_back( CPKLAMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_kernels ) );
 		m_Kuf_kernels.push_back( CPKLAMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuf_kernels ) );
 	}
-
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
-		// Special branch: One NDP kernel with B2 descriptor set
-		if ((m_oaDescriptors.size() == 1) && (strcmp_nocase( m_oaDescriptors[ 0 ]->m_descriptor_name.c_str(), "B2" ) == 0) &&
-			(strcmp_nocase( m_kernels[ 0 ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) == 0))
-			m_bBranch_One_NDP_B2 = true;
-	#endif
 }
 
 
@@ -2197,23 +2183,7 @@ void CXF_SparseGP::predict_mean( CXF_Structure & test_structure, bool loc_unc_al
 		PKABORT;
 	}
 
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
-
-		if (m_bBranch_One_NDP_B2) {
-
-			// Special branch: One NDP kernel with B2 descriptor set
-
-			test_structure.m_mean_efs = envs_struc_predict_mean_ndp_b2(
-				m_sparse_descriptors[ 0 ],
-				test_structure.m_descriptors[ 0 ],
-				m_kernels[ 0 ]->m_kernel_hyperparameters,
-				m_alpha,
-				loc_unc_already_computed
-			);
-
-		} else {
-
-	#elif defined(PK_NDP_FAST_BRANCH)
+	#ifdef PK_NDP_FAST_BRANCH
 
 		if (CXF_FastPredContext::is_supported( *this ))
 			m_fast_pred.predict_mean( *this, test_structure, loc_unc_already_computed );
@@ -2235,7 +2205,7 @@ void CXF_SparseGP::predict_mean( CXF_Structure & test_structure, bool loc_unc_al
 
 			test_structure.m_mean_efs = LA_MatVecMul_T( kernel_mat, m_alpha );
 
-	#if defined(PK_MB_FAST_PREDICT_B2_NDP) || defined(PK_NDP_FAST_BRANCH)
+	#ifdef PK_NDP_FAST_BRANCH
 		}
 	#endif
 
@@ -2256,18 +2226,7 @@ void CXF_SparseGP::predict_local_uncertainties( CXF_Structure & test_structure )
 
 	// Needs no kernel of the sparse set vs the structure
 
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
-		bool all_ndp = true;
-		for (int z=0;z<(int)m_kernels.size();z++) {
-			if (strcmp_nocase( m_kernels[ z ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) != 0) {
-				all_ndp = false;
-				break;
-			}
-		}
-		if (all_ndp) // Only kernels of type NDP
-			test_structure.m_local_uncertainties = compute_cluster_uncertainties_fast_ndp( test_structure );
-		else
-	#elif defined(PK_NDP_FAST_BRANCH)
+	#ifdef PK_NDP_FAST_BRANCH
 		if (CXF_FastPredContext::is_supported(*this))
 			test_structure.m_local_uncertainties = m_fast_pred.compute_cluster_uncertainties( *this, test_structure );
 		else
@@ -4911,11 +4870,6 @@ void CXF_SparseGP::InvalidateEnvCaches() {
 		for (int z=0;z<(int)m_oaDescriptors.size();z++)
 			if (strcmp_nocase( m_oaDescriptors[ z ]->m_descriptor_name.c_str(), "B2" ) == 0)
 				((CXF_B2*)m_oaDescriptors[ z ])->m_bEnvCacheChanged = true;
-	#endif
-
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
-		m_bPredCacheInvalid = true;
-		m_bLInvCacheInvalid = true;
 	#endif
 
 	#ifdef PK_NDP_FAST_BRANCH

@@ -68,150 +68,6 @@
 
 
 
-#ifdef PK_MB_FAST_PREDICT_B2_NDP
-
-
-	class CXF_LInvSpeciesCache {
-	public:
-
-		explicit CXF_LInvSpeciesCache( CPKInstance & inst ) : m_IN( inst ) {
-		}
-
-		void build( const CPKLAMatrixD & L_inv, const std::vector<CXF_ClusterDescriptor> & sparse_descriptors );
-
-		void PrintBufferSize() const;
-
- 		/*************************************************************************/
-
-		struct RowStrip {
-			explicit RowStrip( CPKInstance & inst ) : L_strip( inst ) {
-			}
-			int r0 = 0;    // starting row in species block
-			int mr = 0;    // strip height (<= MB)
-			int k_len = 0; // active columns = r0 + mr (lower-triangular)
-			CPKLAMatrixD L_strip; // (mr x k_len), column-major
-		};
-
-		struct SpeciesBlock {
-			int n_sparse = 0;
-			std::vector<RowStrip> strips;
-		};
-
-		struct KernelBlock {
-			explicit KernelBlock( CPKInstance & inst ) : dense_fallback( inst ) {
-			}
-			bool is_block_lower_tri = true;
-			int n_types = 0;
-			int n_clusters = 0;
-			std::vector<int> c_sparse;
-			std::vector<SpeciesBlock> by_species;
-			CPKLAMatrixD dense_fallback; // empty unless !is_block_lower_tri
-		};
-
- 		/*************************************************************************/
-
-		CPKInstance & m_IN;
-
-		static constexpr int MB = 128; // row-strip height (~32-48 KB Q_strip in L1/L2)
-
-		std::vector<KernelBlock> by_kernel;
-
-	};
-
-
-
-
-
-
-
-
-
-	// -----------------------------------------------------------------------------
-	// 1. Transposed (n_cols x mb) compressed block cache (built once per envs)
-	// -----------------------------------------------------------------------------
-	class CXF_PredCache {
-	public:
-
-		explicit CXF_PredCache( CPKInstance & inst ) : m_IN( inst ) {
-		}
-
-		void build(const CXF_ClusterDescriptor & envs, int nos_, int N_, int lmax_);
-
-		void PrintBufferSize() const;
-
-		/*************************************************************************/
-
-		struct PairBlock {
-			explicit PairBlock( CPKInstance & inst ) : E_sub_T( inst ) {
-			}
-			int s1 = 0, s2 = 0, n_cols = 0;
-			std::vector<int> orig_cols;
-			std::vector<int> e_rows;
-			CPKLAMatrixD E_sub_T; // (n_cols x e_rows.size()), column-major
-		};
-
-		struct SpeciesCache {
-			int n_sparse = 0;
-			std::vector<PairBlock> blocks;
-		};
-
-		/*************************************************************************/
-
-		CPKInstance & m_IN;
-
-		int nos = 0, N = 0, lmax = 0, n_l = 0, n_radial = 0, n_blocks = 0;
-		std::vector<SpeciesCache> by_species;
-
-	};
-
-
-
-	// -----------------------------------------------------------------------------
-	// 2. Persistent workspace (reused across all structures)
-	// -----------------------------------------------------------------------------
-	class CXF_PredWorkspace {
-	public:
-
-		explicit CXF_PredWorkspace( CPKInstance & inst ) : m_IN( inst ) {
-		}
-
-		~CXF_PredWorkspace() {
-		}
-
-		CXF_PredWorkspace( const CXF_PredWorkspace & ) = delete;
-
-		CXF_PredWorkspace & operator = ( const CXF_PredWorkspace & ) = delete;
-
-		void PrintBufferSize() const;
-
-		/*************************************************************************/
-
-		CPKInstance & m_IN;
-
-		CPKUninitializedAlignedBuffer dot_buf;       // kernel 0 dot_vals (preserved for reuse_dot)
-		CPKUninitializedAlignedBuffer extra_dot_buf; // only allocated if m_n_kernels > 1
-		CPKUninitializedAlignedBuffer W_buf;         // K_s^T during variance; W during mean prediction
-		CPKUninitializedAlignedBuffer S_buf;
-		CPKUninitializedAlignedBuffer W_sub_buf;
-		CPKUninitializedAlignedBuffer V_buf;
-		CPKUninitializedAlignedBuffer thr_pred_buf;
-		CPKUninitializedAlignedBuffer thr_q_buf;
-
-		// Metadata saved by compute_b2_dot_vals() for reuse_dot = true
-		int cached_n_types = 0;
-		size_t cached_total_dot = 0;
-		std::vector<int> cached_n_sparse;
-		std::vector<int> cached_n_struc;
-		std::vector<size_t> cached_dot_off;
-		std::vector<std::vector<uint8_t>> cached_valid_atom;
-		std::vector<std::vector<uint64_t>> cached_sbv_mask;
-	};
-
-
-#endif // PK_MB_FAST_PREDICT_B2_NDP
-
-
-
 
 
 class CXF_SparseGP {
@@ -353,35 +209,6 @@ public:
 	void InvalidateEnvCaches();
 
 
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
-
-		void compute_b2_dot_vals( const CXF_PredCache & pred_cache, const CXF_DescriptorValues & struc,
-			bool use_extra_dot_buf = false );
-
-		CPKLAVectorD compute_uncertainties_from_dots(
-				CPKInstance & inst,
-				const CXF_ClusterDescriptor & envs,
-				const CXF_DescriptorValues & struc,
-				const double sig_sq,
-				const CXF_LInvSpeciesCache::KernelBlock & kb,
-				const double * dot_ptr,
-				const std::vector<size_t> & dot_off,
-				const size_t total_dot
-		);
-
-		std::vector<CPKLAVectorD> compute_cluster_uncertainties_fast_ndp( const CXF_Structure & structure );
-
-		CPKLAVectorD envs_struc_predict_mean_ndp_b2(
-				const CXF_ClusterDescriptor & envs,
-				const CXF_DescriptorValues & struc,
-				const std::vector<double> & hyps,
-				const CPKLAVectorD & alpha,
-				bool reuse_dot = false
-		);
-
-	#endif
-
-
 	/***********************************************************************************************/
 
 
@@ -465,20 +292,6 @@ public:
 	// mt19937 default seed, so the selection is reproducible across runs; call
 	// m_oRandom.srand( seed ) to draw a different stream
 	CPKRandom m_oRandom;
-
-
-
-	#ifdef PK_MB_FAST_PREDICT_B2_NDP
-
-		std::vector<CXF_PredCache*> m_oaPredCache;
-		CXF_PredWorkspace m_oPredWorkspace;
-		CXF_LInvSpeciesCache m_oLInvCache;
-
-		bool m_bPredCacheInvalid;
-		bool m_bLInvCacheInvalid;
-		bool m_bBranch_One_NDP_B2;
-
-	#endif
 
 
 	#ifdef PK_NDP_FAST_BRANCH
