@@ -1292,7 +1292,8 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 		m_Kuf_kernels[ i ].InsertRows( n_old, n_new );
 
 		#ifdef PK_NDP_FAST_BRANCH
-			m_fast_pred.prepare_adhoc_envs( *this, i, cluster_descriptors[ i ] );
+			if (m_fast_pred.is_supported( *this ))
+				m_fast_pred.prepare_adhoc_envs( *this, i, cluster_descriptors[ i ] );
 		#endif
 
 		// Fill the new rows in the label columns of every training frame
@@ -1594,6 +1595,10 @@ void CXF_SparseGP::add_training_structure(
 							m_kernels[ i ]->m_kernel_hyperparameters );
 					else
 				#elif defined(PK_NDP_FAST_BRANCH)
+					// Reuses the last frame's dot products, which belong to this structure only if it was predicted
+					// right before (TrainOnSnapshot() does), as the stored ones are matched by atom counts only.
+					// TODO: give each structure's descriptor values a unique identifier, store it with the dot products,
+					// and reuse them only when the identifiers match.
 					if (m_fast_pred.is_supported( *this ))
 						envs_struc_kernels = m_fast_pred.envs_struc_cached( *this, i, structure.m_descriptors[ i ], true /*reuse_dot*/ );
 					else

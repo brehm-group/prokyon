@@ -12,7 +12,7 @@
 // should not matter.
 TEST_F(SparseGPTest, AddOrderCommutativity) {
 	// Initialize a second identical GP
-	CXF_SparseGP sparse_gp_2(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+	CXF_SparseGP sparse_gp_2(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 
 	// GP 1: Add Structure FIRST, then Environments
 	sparse_gp->add_training_structure(*struc_2);
@@ -47,9 +47,19 @@ TEST_F(SparseGPTest, AddOrderCommutativity) {
 	const CPKLAMatrixD Kuf_2 = stacked_Kuf(sparse_gp_2);
 	ASSERT_EQ(Kuf_1.GetRows(), Kuf_2.GetRows());
 	ASSERT_EQ(Kuf_1.GetCols(), Kuf_2.GetCols());
+	#ifdef PK_NDP_FAST_BRANCH
+		double scale = 0.0;
+		for (int i = 0; i < Kuf_2.GetRows(); i++)
+			for (int j = 0; j < Kuf_2.GetCols(); j++)
+				scale = std::max(scale, std::abs(Kuf_2(i, j)));
+	#endif
 	for (int i = 0; i < Kuf_1.GetRows(); i++) {
 		for (int j = 0; j < Kuf_1.GetCols(); j++) {
-			EXPECT_DOUBLE_EQ(Kuf_1(i, j), Kuf_2(i, j))
+			#ifdef PK_NDP_FAST_BRANCH
+				EXPECT_NEAR(Kuf_1(i, j), Kuf_2(i, j), fast_branch_tolerance * scale)
+			#else
+				EXPECT_DOUBLE_EQ(Kuf_1(i, j), Kuf_2(i, j))
+			#endif
 				<< "Kuf matrices do not match at (" << i << "," << j << ")";
 			// out_file << sparse_gp->m_Kuf(i, j) << ", " << sparse_gp_2.m_Kuf(i, j) << "\n";
 		}
@@ -187,10 +197,12 @@ TEST_F(SparseGPTest, UpdateKufMatchesFreshBuild) {
 	sparse_gp->add_specific_environments(*struc_2, atoms_2, false);
 
 	// GP B: envs first, so Kuf is only built by add_training_structure()
-	CXF_SparseGP sparse_gp_2(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+	CXF_SparseGP sparse_gp_2(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 	sparse_gp_2.add_all_environments(*struc_1, false);
 	sparse_gp_2.add_specific_environments(*struc_2, atoms_2, false);
 	sparse_gp_2.add_training_structure(*struc_1);
+	// add_training_structure() reuses the last frame's dot products in the fast branch
+	sparse_gp_2.InvalidateEnvCaches();
 	sparse_gp_2.add_training_structure(*struc_2, subset);
 
 	ASSERT_EQ(sparse_gp->m_sparse_descriptors[1].m_n_clusters, struc_1->m_noa);
@@ -237,7 +249,7 @@ TEST_F(SparseGPTest, FrameWithoutForces) {
 
 	sparse_gp->add_all_environments(*struc_1, false); // No CUR; aborts if a label column stays unwritten
 
-	CXF_SparseGP sparse_gp_2(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+	CXF_SparseGP sparse_gp_2(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 	sparse_gp_2.add_all_environments(*struc_1, false);
 	sparse_gp_2.add_training_structure(*struc_1);
 
@@ -1119,7 +1131,7 @@ TEST_F(SparseGPTest, RunCURRespectsCapsAllMethods) {
 	for (int seq = 0; seq <= 1; seq++) {
 		for (int method = 1; method <= 3; method++) {
 
-			CXF_SparseGP gp(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+			CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 			gp.m_CUR_method = method;
 			gp.m_CUR_seq_scores = (seq != 0);
 			gp.m_avg_env_per_type = 0;
@@ -1432,7 +1444,7 @@ TEST_F(SparseGPTest, CURSeqScoresMatchesOneShotOnPairs) {
 
 	for (int seq = 0; seq <= 1; seq++) {
 
-		CXF_SparseGP gp(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+		CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 		gp.m_CUR_seq_scores = (seq != 0);
 		gp.m_avg_env_per_type = 0;
 		gp.m_min_env_per_type = before[tmax];
@@ -1931,6 +1943,8 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsMiddleFrame) {
 	sparse_gp->add_all_environments(*struc_1, false);                // frame 0 (populated)
 	sparse_gp->add_training_structure(*struc_2);
 	sparse_gp->add_specific_environments(*struc_2, per_kernel(no_atoms), false); // frame 1 (unused)
+	// add_training_structure() reuses the last frame's dot products in the fast branch
+	sparse_gp->InvalidateEnvCaches();
 	sparse_gp->add_training_structure(*struc_1);
 	sparse_gp->add_all_environments(*struc_1, false);                // frame 2 (populated)
 
@@ -2152,9 +2166,10 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsAfterPrune) {
 // ------------------------------------------------------------
 // Adding a frame with the kernel kept from its prediction must give the same
 // model, bitwise, as computing that kernel in add_training_structure().
+// The fast branch computes it with its own code, so there only to round-off.
 TEST_F(SparseGPTest, KeptKernelMatAddTrainingStructure) {
 
-	CXF_SparseGP sparse_gp_2(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+	CXF_SparseGP sparse_gp_2(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 
 	for (CXF_SparseGP* gp : {sparse_gp, &sparse_gp_2}) {
 		gp->add_training_structure(*struc_1);
@@ -2175,13 +2190,32 @@ TEST_F(SparseGPTest, KeptKernelMatAddTrainingStructure) {
 	const CPKLAMatrixD Kuf_2 = stacked_Kuf(sparse_gp_2);
 	ASSERT_EQ(Kuf_1.GetRows(), Kuf_2.GetRows());
 	ASSERT_EQ(Kuf_1.GetCols(), Kuf_2.GetCols());
+	#ifdef PK_NDP_FAST_BRANCH
+		double scale = 0.0;
+		for (int i = 0; i < Kuf_2.GetRows(); i++)
+			for (int j = 0; j < Kuf_2.GetCols(); j++)
+				scale = std::max(scale, std::abs(Kuf_2(i, j)));
+	#endif
 	for (int i = 0; i < Kuf_1.GetRows(); i++)
 		for (int j = 0; j < Kuf_1.GetCols(); j++)
-			EXPECT_EQ(Kuf_1(i, j), Kuf_2(i, j)) << "Kuf differs at (" << i << "," << j << ")";
+			#ifdef PK_NDP_FAST_BRANCH
+				EXPECT_NEAR(Kuf_1(i, j), Kuf_2(i, j), fast_branch_tolerance * scale) << "Kuf differs at (" << i << "," << j << ")";
+			#else
+				EXPECT_EQ(Kuf_1(i, j), Kuf_2(i, j)) << "Kuf differs at (" << i << "," << j << ")";
+			#endif
 
 	ASSERT_EQ(sparse_gp->m_alpha.GetDim(), sparse_gp_2.m_alpha.GetDim());
+	#ifdef PK_NDP_FAST_BRANCH
+		double scale_alpha = 0.0;
+		for (int i = 0; i < sparse_gp_2.m_alpha.GetDim(); i++)
+			scale_alpha = std::max(scale_alpha, std::abs(sparse_gp_2.m_alpha(i)));
+	#endif
 	for (int i = 0; i < sparse_gp->m_alpha.GetDim(); i++)
-		EXPECT_EQ(sparse_gp->m_alpha(i), sparse_gp_2.m_alpha(i)) << "alpha differs at " << i;
+		#ifdef PK_NDP_FAST_BRANCH
+			EXPECT_NEAR(sparse_gp->m_alpha(i), sparse_gp_2.m_alpha(i), fast_branch_tolerance * scale_alpha) << "alpha differs at " << i;
+		#else
+			EXPECT_EQ(sparse_gp->m_alpha(i), sparse_gp_2.m_alpha(i)) << "alpha differs at " << i;
+		#endif
 }
 
 
@@ -2189,6 +2223,7 @@ TEST_F(SparseGPTest, KeptKernelMatAddTrainingStructure) {
 // Kept Kernel in the Predictions
 // ------------------------------------------------------------
 // The mean, SOR and DTC must not change, bitwise, when they use the kept kernel.
+// The fast branch predicts the mean without the kernel, and reproduces it only to round-off.
 TEST_F(SparseGPTest, KeptKernelMatPredictions) {
 
 	sparse_gp->add_training_structure(*struc_1);
@@ -2208,8 +2243,17 @@ TEST_F(SparseGPTest, KeptKernelMatPredictions) {
 
 	sparse_gp->predict_mean(*struc_2);
 	ASSERT_EQ(struc_2->m_mean_efs.GetDim(), mean.GetDim());
+	#ifdef PK_NDP_FAST_BRANCH
+		double scale = 0.0;
+		for (int i = 0; i < mean.GetDim(); i++)
+			scale = std::max(scale, std::abs(mean(i)));
+	#endif
 	for (int i = 0; i < mean.GetDim(); i++)
-		EXPECT_EQ(struc_2->m_mean_efs(i), mean(i)) << "Mean differs at " << i;
+		#ifdef PK_NDP_FAST_BRANCH
+			EXPECT_NEAR(struc_2->m_mean_efs(i), mean(i), fast_branch_tolerance * scale) << "Mean differs at " << i;
+		#else
+			EXPECT_EQ(struc_2->m_mean_efs(i), mean(i)) << "Mean differs at " << i;
+		#endif
 
 	sparse_gp->predict_SOR(*struc_2);
 	ASSERT_EQ(struc_2->m_variance_efs.GetDim(), sor.GetDim());
@@ -2230,7 +2274,7 @@ TEST_F(SparseGPTest, KeptKernelMatPredictions) {
 // Stale Kept Kernel
 // ------------------------------------------------------------
 // A kept kernel is not used once the sparse set or the hyperparameters changed;
-// the prediction then equals one without a kept kernel.
+// the prediction then equals one without a kept kernel (to round-off in the fast branch).
 TEST_F(SparseGPTest, KeptKernelMatStale) {
 
 	std::vector<int> one_atom = {0};
@@ -2259,7 +2303,16 @@ TEST_F(SparseGPTest, KeptKernelMatStale) {
 	sparse_gp->free_kernel_mat(*struc_2);
 	sparse_gp->predict_mean(*struc_2);
 	ASSERT_EQ(struc_2->m_mean_efs.GetDim(), mean_stale.GetDim());
+	#ifdef PK_NDP_FAST_BRANCH
+		double scale = 0.0;
+		for (int i = 0; i < mean_stale.GetDim(); i++)
+			scale = std::max(scale, std::abs(mean_stale(i)));
+	#endif
 	for (int i = 0; i < mean_stale.GetDim(); i++)
-		EXPECT_EQ(struc_2->m_mean_efs(i), mean_stale(i)) << "Mean differs at " << i;
+		#ifdef PK_NDP_FAST_BRANCH
+			EXPECT_NEAR(struc_2->m_mean_efs(i), mean_stale(i), fast_branch_tolerance * scale) << "Mean differs at " << i;
+		#else
+			EXPECT_EQ(struc_2->m_mean_efs(i), mean_stale(i)) << "Mean differs at " << i;
+		#endif
 }
 

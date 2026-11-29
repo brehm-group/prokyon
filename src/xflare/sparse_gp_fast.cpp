@@ -416,7 +416,7 @@ struct DescCacheBase {
 
 
 // =============================================================================
-// cxf_fast_pred.cpp — Part 2 of 4:
+// cxf_fast_pred.cpp â€” Part 2 of 4:
 //   ACE B1 and B2 Sparse Caches, Dot Products, and Variant A Adjoint Force Dots
 //   (Appends directly inside the anonymous namespace from Part 1)
 // =============================================================================
@@ -572,6 +572,7 @@ static void compute_b1_dot_vals(
 	slot.cached_total_dot = total_dot;
 	if (total_dot == 0) {
 		slot.valid = true;
+		PK_TIMER_STOP_3B( inst, XFLARE_FNDP_ComputeDotVals_B1 );
 		return;
 	}
 
@@ -1230,6 +1231,7 @@ static void compute_b2_dot_vals(
 	slot.cached_total_dot = total_dot;
 	if (total_dot == 0) {
 		slot.valid = true;
+		PK_TIMER_STOP_3B( inst, XFLARE_FNDP_ComputeDotVals_B2 );
 		return;
 	}
 
@@ -3358,7 +3360,7 @@ static void compute_b3_force_dot_adjoint(
 
 
 // =============================================================================
-// cxf_fast_pred.cpp — Part 4 of 4:
+// cxf_fast_pred.cpp â€” Part 4 of 4:
 //   Dispatch Helpers, Shared Uncertainty & NDP Mean Prediction (+ PREDICT_STRESS),
 //   and CXF_FastPredContext::Impl / Public API
 //   (Appends directly inside the anonymous namespace from Part 3)
@@ -6445,7 +6447,8 @@ static void envs_struc_b3(
 
 		for (int s = s_begin; s < s_end; ++s) {
 			const int n_st = slot.cached_n_struc[s];
-			if (n_st == 0) continue;
+			// Same skip as above, pair_atom_pos is sized only for these species
+			if (slot.cached_n_sparse[s] == 0 || n_st == 0 || pred_cache.by_species[s].blocks.empty()) continue;
 			const int sl = s - s_begin;
 			for (int sp = 0; sp < nos; ++sp) {
 				auto & va = sp_valid_atoms[static_cast<size_t>(sl) * nos + sp];
@@ -6638,7 +6641,7 @@ static void envs_struc_b3(
 			{ tp2 = omp_get_wtime(); }
 #endif
 
-			// Step 3: Unified (strip, sp_out) tasks — zero-copy M_pair, 100% stacked BLAS-3
+			// Step 3: Unified (strip, sp_out) tasks â€” zero-copy M_pair, 100% stacked BLAS-3
 			#pragma omp for schedule(dynamic, 1)
 			for (int t = 0; t < n_tasks; ++t) {
 				const auto & tk  = tasks[t];
@@ -6681,7 +6684,7 @@ static void envs_struc_b3(
 
 				bool has_G = false;
 
-				// Stage 1: Loop over the 28 partner pairs (sa <= sb) — 1 unified stacked DGEMM per (pid, lo)
+				// Stage 1: Loop over the 28 partner pairs (sa <= sb) â€” 1 unified stacked DGEMM per (pid, lo)
 				for (int pid = 0; pid < n_pairs; ++pid) {
 					const auto & pd = pair_disp[static_cast<size_t>(sp_out) * n_pairs + pid];
 					const auto & tb = sc.blocks[pd.b];
@@ -7422,6 +7425,7 @@ struct CXF_FastPredContext::Impl {
 	PredWorkspace ws;
 
 	std::vector<uint8_t> desc_dirty;
+	std::vector<std::vector<int>> desc_counts; // per-species sparse counts each cache was built for
 	bool linv_dirty = true;
 
 	// Regime 2 ad-hoc caches (one slot per kernel) + isolated dot slot
@@ -7482,15 +7486,19 @@ struct CXF_FastPredContext::Impl {
 			desc_caches.clear();
 			desc_caches.resize(n_kernels);
 			desc_dirty.assign(n_kernels, 1);
+			desc_counts.assign(n_kernels, {});
 			linv_dirty = true;
 		}
 
+		// The counts catch sparse-set changes made without InvalidateEnvCaches()
 		const DescKind want = parse_desc_kind(gp.m_oaDescriptors[k]->m_descriptor_name);
-		if (!desc_dirty[k] && desc_caches[k] && desc_caches[k]->kind == want)
+		if (!desc_dirty[k] && desc_caches[k] && desc_caches[k]->kind == want &&
+			desc_counts[k] == gp.m_sparse_descriptors[k].m_n_clusters_by_type)
 			return;
 
 		desc_caches[k] = build_desc_cache( m_IN, gp.m_oaDescriptors[k], gp.m_sparse_descriptors[k]);
 		desc_dirty[k]  = 0;
+		desc_counts[k] = gp.m_sparse_descriptors[k].m_n_clusters_by_type;
 		ws.invalidate_dots(k);
 	}
 

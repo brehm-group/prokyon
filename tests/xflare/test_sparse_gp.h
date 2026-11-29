@@ -94,6 +94,7 @@ protected:
 	// CXF_NormalizedDotProduct_ICM* kernel_2 = nullptr;
 
 	std::vector<CXF_Kernel*> kernels;
+	std::vector<CXF_Descriptor*> descriptors;
 
 	CXF_SparseGP* sparse_gp = nullptr;
 
@@ -146,6 +147,7 @@ protected:
 		// kernel_2 = new CXF_NormalizedDotProduct_ICM(m_IN, sigma, power, icm_coeffs);
 
 		kernels = {kernel_1, kernel_2};
+		descriptors = {descriptor, descriptor_2};
 
 		// Baseline noise hyperparameters
 		sigma_e = 0.5;
@@ -153,7 +155,7 @@ protected:
 		sigma_s = 0.3;
 
 		// Initialize GP
-		sparse_gp = new CXF_SparseGP(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+		sparse_gp = new CXF_SparseGP(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 
 		// Attach labels to the structures
 		// - Initialize deterministic random number generator
@@ -504,7 +506,7 @@ protected:
 		double likelihood_1 = sparse_gp->m_log_marginal_likelihood;
 
 		// Initialize a second GP with different noise hyperparameters
-		CXF_SparseGP sparse_gp_2(m_IN, kernels, sigma_e + 0.5, sigma_f + 0.5, sigma_s + 0.5);
+		CXF_SparseGP sparse_gp_2(m_IN, kernels, descriptors, sigma_e + 0.5, sigma_f + 0.5, sigma_s + 0.5);
 
 		sparse_gp_2.add_training_structure(*struc_1);
 		sparse_gp_2.add_all_environments(*struc_1, false); // No CUR
@@ -524,7 +526,12 @@ protected:
 
 		double likelihood_new = sparse_gp_2.m_log_marginal_likelihood;
 
-		double tolerance = 1e-10;
+		#ifdef PK_NDP_FAST_BRANCH
+			// Deviated by up to 1.8e-13 of its value, more than the Kuf it is built from
+			double tolerance = 10.0 * fast_branch_tolerance * std::abs(likelihood_1);
+		#else
+			double tolerance = 1e-10;
+		#endif
 
 		EXPECT_NEAR(likelihood_1, likelihood_new, tolerance);
 	}
@@ -729,6 +736,8 @@ protected:
 		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after add_training_structure() of a frame without atom environments";
 
 		// Frame 3: the labels first, then environments of several types, inserted between the old ones
+		// add_training_structure() reuses the last frame's dot products in the fast branch
+		sparse_gp->InvalidateEnvCaches();
 		sparse_gp->add_training_structure(*struc_1);
 		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after add_training_structure()";
 
@@ -930,7 +939,7 @@ protected:
 		double sigma = 2.0, power = 2.0;
 		CXF_NormalizedDotProduct_ICM icm_1(m_IN, sigma, power, icm_coeffs);
 		CXF_NormalizedDotProduct_ICM icm_2(m_IN, sigma, power, icm_coeffs);
-		CXF_SparseGP gp(m_IN, {&icm_1, &icm_2}, sigma_e, sigma_f, sigma_s);
+		CXF_SparseGP gp(m_IN, {&icm_1, &icm_2}, descriptors, sigma_e, sigma_f, sigma_s);
 		gp.add_training_structure(*struc_1);
 		gp.add_all_environments(*struc_1, false); // No CUR
 
@@ -1162,7 +1171,7 @@ protected:
 	void check_duplicate_environments(double jitter) {
 
 		// The same calls as sparse_gp, but solved from a fresh cache each time
-		CXF_SparseGP fresh(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+		CXF_SparseGP fresh(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 		CXF_SparseGP* gps[2] = {sparse_gp, &fresh};
 		std::vector<int> atoms = {0, 3, 4};
 
@@ -1226,7 +1235,7 @@ protected:
 
 				for (int cached = 0; cached <= 1; cached++) {
 
-					CXF_SparseGP gp(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+					CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 					gp.m_CUR_method = cur_method;
 					gp.m_CUR_seq_scores = (seq != 0);
 					gp.m_avg_env_per_type = 0;

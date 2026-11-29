@@ -28,7 +28,8 @@ protected:
 	}
 
 	// Helper function to compare two sets of descriptor values element by element.
-	void expect_same_values(const CXF_DescriptorValues& a, const CXF_DescriptorValues& b) {
+	// With rel_tol > 0, the norms and force dots only to rel_tol of their largest entry.
+	void expect_same_values(const CXF_DescriptorValues& a, const CXF_DescriptorValues& b, double rel_tol = 0.0) {
 		ASSERT_EQ(a.m_n_descriptors, b.m_n_descriptors);
 		ASSERT_EQ(a.m_n_types, b.m_n_types);
 		ASSERT_EQ(a.m_n_neighbor_total, b.m_n_neighbor_total);
@@ -36,9 +37,18 @@ protected:
 		for (int s = 0; s < a.m_n_types; s++) {
 			ASSERT_EQ(a.m_n_clusters_by_type[s], b.m_n_clusters_by_type[s]);
 
+			double norm_scale = 0.0;
+			for (int c = 0; c < b.m_n_clusters_by_type[s]; c++)
+				norm_scale = std::max(norm_scale, std::abs(b.m_descriptor_norms[s](c)));
+
 			for (int c = 0; c < a.m_n_clusters_by_type[s]; c++) {
-				EXPECT_DOUBLE_EQ(a.m_descriptor_norms[s](c), b.m_descriptor_norms[s](c))
-					<< "Norm mismatch for species " << s << ", cluster " << c;
+				if (rel_tol > 0.0) {
+					EXPECT_NEAR(a.m_descriptor_norms[s](c), b.m_descriptor_norms[s](c), rel_tol * norm_scale)
+						<< "Norm mismatch for species " << s << ", cluster " << c;
+				} else {
+					EXPECT_DOUBLE_EQ(a.m_descriptor_norms[s](c), b.m_descriptor_norms[s](c))
+						<< "Norm mismatch for species " << s << ", cluster " << c;
+				}
 
 				for (int n = 0; n < a.m_n_descriptors; n++)
 					EXPECT_DOUBLE_EQ(a.m_descriptors[s](c, n), b.m_descriptors[s](c, n))
@@ -47,9 +57,18 @@ protected:
 
 			// Built from the force derivatives, so this covers the gradient path too.
 			ASSERT_EQ(a.m_descriptor_force_dots[s].GetDim(), b.m_descriptor_force_dots[s].GetDim());
-			for (int n = 0; n < a.m_descriptor_force_dots[s].GetDim(); n++)
-				EXPECT_DOUBLE_EQ(a.m_descriptor_force_dots[s](n), b.m_descriptor_force_dots[s](n))
-					<< "Force dot mismatch for species " << s << ", entry " << n;
+			double force_dot_scale = 0.0;
+			for (int n = 0; n < b.m_descriptor_force_dots[s].GetDim(); n++)
+				force_dot_scale = std::max(force_dot_scale, std::abs(b.m_descriptor_force_dots[s](n)));
+			for (int n = 0; n < a.m_descriptor_force_dots[s].GetDim(); n++) {
+				if (rel_tol > 0.0) {
+					EXPECT_NEAR(a.m_descriptor_force_dots[s](n), b.m_descriptor_force_dots[s](n), rel_tol * force_dot_scale)
+						<< "Force dot mismatch for species " << s << ", entry " << n;
+				} else {
+					EXPECT_DOUBLE_EQ(a.m_descriptor_force_dots[s](n), b.m_descriptor_force_dots[s](n))
+						<< "Force dot mismatch for species " << s << ", entry " << n;
+				}
+			}
 		}
 	}
 
@@ -95,7 +114,12 @@ TEST_F(MultiCutoffTest, ConstantMatrixMatchesScalarB3) {
 	CXF_DescriptorValues vals_scalar = desc_scalar.compute_struc(struc_scalar);
 	CXF_DescriptorValues vals_matrix = desc_matrix.compute_struc(struc_matrix);
 
-	expect_same_values(vals_scalar, vals_matrix);
+	#ifdef PK_NDP_FAST_BRANCH
+		// The fast B3 code sums the norms and force dots in an order that changes between runs
+		expect_same_values(vals_scalar, vals_matrix, fast_branch_tolerance);
+	#else
+		expect_same_values(vals_scalar, vals_matrix);
+	#endif
 }
 
 
