@@ -433,3 +433,492 @@ TEST(LinalgInsertRows, LargeShift) {
 	// More new rows than old: every wave is wide from the first column on
 	check_insert_rows({2, 3}, {10, 7}, 500, 53);
 }
+
+
+
+// ------------------------------------------------------------
+// ReplaceRows (In-Place Row Replacement)
+// ------------------------------------------------------------
+// C_mat_remove_envs() keeps the leading rows of each type and drops the others.
+// The kept rows and the new rows must land bit for bit at their new rows, in every column.
+
+namespace {
+
+void check_replace_rows(const std::vector<int>& n_old, const std::vector<int>& n_keep, const std::vector<int>& n_rows, int cols, unsigned seed) {
+	int r_old = 0, r_new = 0;
+	std::vector<CPKLAMatrixD> rows;
+	for (size_t g = 0; g < n_old.size(); g++) {
+		r_old += n_old[g];
+		r_new += n_keep[g] + n_rows[g];
+		rows.push_back((n_rows[g] > 0) ? random_matrix(n_rows[g], cols, seed + 1 + (unsigned)g) : CPKLAMatrixD(m_IN));
+	}
+
+	const CPKLAMatrixD a = random_matrix(r_old, cols, seed);
+	CPKLAMatrixD b = a;
+	b.ReplaceRows(n_old, n_keep, rows);
+
+	ASSERT_EQ(b.GetRows(), r_new);
+	ASSERT_EQ(b.GetCols(), cols);
+
+	int src = 0, dst = 0;
+	for (size_t g = 0; g < n_old.size(); g++) {
+		for (int r = 0; r < n_keep[g]; r++)
+			for (int c = 0; c < cols; c++)
+				EXPECT_EQ(b(dst + r, c), a(src + r, c)) << "group " << g << ", kept row " << r << ", column " << c;
+		dst += n_keep[g];
+		for (int r = 0; r < n_rows[g]; r++)
+			for (int c = 0; c < cols; c++)
+				EXPECT_EQ(b(dst + r, c), rows[g](r, c)) << "group " << g << ", new row " << r << ", column " << c;
+		dst += n_rows[g];
+		src += n_old[g];
+	}
+}
+
+} // namespace
+
+
+TEST(LinalgReplaceRows, MixedGroups) {
+	// A type without a removal, one where only its last rows go, and one with mixed rows
+	check_replace_rows({6, 5, 7}, {6, 2, 3}, {0, 0, 3}, 11, 59);
+}
+
+
+TEST(LinalgReplaceRows, EmptyGroups) {
+	check_replace_rows({0, 4, 0, 3}, {0, 1, 0, 3}, {0, 2, 0, 0}, 9, 61);
+}
+
+
+TEST(LinalgReplaceRows, NoColumns) {
+	check_replace_rows({3, 2}, {1, 2}, {1, 0}, 0, 67);
+}
+
+
+TEST(LinalgReplaceRows, SameSize) {
+	// As many mixed rows as removed ones: nothing moves, every column in one wave
+	check_replace_rows({4, 5}, {1, 5}, {3, 0}, 13, 71);
+}
+
+
+TEST(LinalgReplaceRows, AllRemoved) {
+	check_replace_rows({3, 2}, {0, 0}, {0, 0}, 7, 73);
+}
+
+
+TEST(LinalgReplaceRows, ManyWaves) {
+	// One row less in 300: hundreds of one-column waves at the top, wide ones further on
+	check_replace_rows({100, 150, 50}, {100, 148, 50}, {0, 1, 0}, 4000, 79);
+}
+
+
+TEST(LinalgReplaceRows, LargeShrink) {
+	// Most rows go: every wave is wide from the second column on
+	check_replace_rows({30, 40}, {2, 3}, {1, 0}, 500, 83);
+}
+
+
+TEST(LinalgReplaceRows, LargeMatrix) {
+	// Above glibc's mmap threshold, where realloc shrinks the block by mremap
+	check_replace_rows({120, 180}, {100, 170}, {5, 0}, 2000, 89);
+}
+
+
+
+// ------------------------------------------------------------
+// LA_MatInsertRowsCols
+// ------------------------------------------------------------
+// C_mat_insert_envs() expands the C blocks by the new environments of the row and the column kernel.
+// The old entries must land bit for bit at their new rows and columns.
+
+namespace {
+
+void check_insert_rows_cols(const std::vector<int>& n_old_r, const std::vector<int>& n_new_r,
+		const std::vector<int>& n_old_c, const std::vector<int>& n_new_c, unsigned seed) {
+	int r_old = 0, r_new = 0, c_old = 0, c_new = 0;
+	for (size_t g = 0; g < n_old_r.size(); g++) {
+		r_old += n_old_r[g];
+		r_new += n_old_r[g] + n_new_r[g];
+	}
+	for (size_t h = 0; h < n_old_c.size(); h++) {
+		c_old += n_old_c[h];
+		c_new += n_old_c[h] + n_new_c[h];
+	}
+
+	const CPKLAMatrixD a = random_matrix(r_old, c_old, seed);
+	const CPKLAMatrixD b = LA_MatInsertRowsCols(a, n_old_r, n_new_r, n_old_c, n_new_c);
+
+	ASSERT_EQ(b.GetRows(), r_new);
+	ASSERT_EQ(b.GetCols(), c_new);
+
+	int src_c = 0, dst_c = 0;
+	for (size_t h = 0; h < n_old_c.size(); h++) {
+		for (int c = 0; c < n_old_c[h]; c++) {
+			int src_r = 0, dst_r = 0;
+			for (size_t g = 0; g < n_old_r.size(); g++) {
+				for (int r = 0; r < n_old_r[g]; r++)
+					EXPECT_EQ(b(dst_r + r, dst_c + c), a(src_r + r, src_c + c)) << "row group " << g << ", column group " << h;
+				src_r += n_old_r[g];
+				dst_r += n_old_r[g] + n_new_r[g];
+			}
+		}
+		src_c += n_old_c[h];
+		dst_c += n_old_c[h] + n_new_c[h];
+	}
+}
+
+} // namespace
+
+
+TEST(LinalgInsertRowsCols, DifferentGroups) {
+	// Rows and columns from two kernels with their own types
+	check_insert_rows_cols({2, 3, 1}, {1, 0, 2}, {3, 2}, {0, 4}, 97);
+}
+
+
+TEST(LinalgInsertRowsCols, EmptyGroups) {
+	check_insert_rows_cols({0, 4, 3}, {2, 0, 1}, {0, 4, 3}, {2, 0, 1}, 101);
+}
+
+
+TEST(LinalgInsertRowsCols, NothingNew) {
+	check_insert_rows_cols({4, 5}, {0, 0}, {4, 5}, {0, 0}, 103);
+}
+
+
+TEST(LinalgInsertRowsCols, LargeMatrix) {
+	check_insert_rows_cols({300, 500, 200}, {3, 0, 7}, {300, 500, 200}, {3, 0, 7}, 107);
+}
+
+
+
+// ------------------------------------------------------------
+// LA_MatDiagMatMul_NNT_Add
+// ------------------------------------------------------------
+// The C_mat label updates add the products into C directly. They must match the product added
+// to C afterwards up to rounding, and the symmetric form must leave C exactly symmetric.
+
+namespace {
+
+double max_abs(const CPKLAMatrixD& a) {
+	double m = 0.0;
+	for (int i = 0; i < a.GetRows(); i++)
+		for (int j = 0; j < a.GetCols(); j++)
+			m = std::max(m, std::abs(a(i, j)));
+	return m;
+}
+
+void check_diag_product_add(const CPKLAMatrixD& a, const CPKLAVectorD& d, const CPKLAMatrixD& b, double alpha) {
+	const CPKLAMatrixD c0 = random_matrix(a.GetRows(), b.GetRows(), 109);
+	CPKLAMatrixD c = c0;
+	LA_MatDiagMatMul_NNT_Add(c, alpha, a, d, b);
+	const CPKLAMatrixD ref = LA_MatAdd(c0, LA_MatScale(alpha, LA_MatDiagMatMul_NNT(a, d, b)));
+	EXPECT_LE(max_abs(LA_MatDiff(c, ref)), 1.0e-13 * max_abs(ref));
+}
+
+void check_sym_diag_product_add(const CPKLAMatrixD& a, const CPKLAVectorD& d, double alpha) {
+	const CPKLAMatrixD c0 = random_psd(a.GetRows(), 5, 113);
+	CPKLAMatrixD c = c0;
+	LA_MatDiagMatMul_NNT_Add(c, alpha, a, d);
+	const CPKLAMatrixD ref = LA_MatAdd(c0, LA_MatScale(alpha, LA_MatDiagMatMul_NNT(a, d)));
+	EXPECT_LE(max_abs(LA_MatDiff(c, ref)), 1.0e-13 * max_abs(ref));
+	for (int i = 0; i < c.GetRows(); i++)
+		for (int j = 0; j < c.GetCols(); j++)
+			EXPECT_EQ(c(i, j), c(j, i)) << "not symmetric at (" << i << ", " << j << ")";
+}
+
+CPKLAVectorD weights(int n) {
+	CPKLAVectorD d = CPKLAVectorD::Zero(m_IN, n);
+	for (int i = 0; i < n; i++)
+		d(i) = (i % 3 == 0) ? 0.0 : 0.5 + i; // zero weights as for the labels of the other noise types
+	return d;
+}
+
+} // namespace
+
+
+TEST(LinalgMatDiagMatMulAdd, General) {
+	const CPKLAMatrixD a = random_matrix(7, 23, 127);
+	const CPKLAMatrixD b = random_matrix(5, 23, 131);
+	check_diag_product_add(a, weights(23), b, 1.0);
+	check_diag_product_add(a, weights(23), b, -1.0);
+}
+
+
+TEST(LinalgMatDiagMatMulAdd, Symmetric) {
+	// dsyrk on the lower triangle, then the copy into the upper one
+	const CPKLAMatrixD a = random_matrix(150, 23, 137);
+	check_sym_diag_product_add(a, weights(23), 1.0);
+	check_sym_diag_product_add(a, weights(23), -1.0);
+}
+
+
+TEST(LinalgMatDiagMatMulAdd, SymmetricNegativeWeight) {
+	// The general product, then the copy into the upper one
+	const CPKLAMatrixD a = random_matrix(150, 23, 139);
+	CPKLAVectorD d = weights(23);
+	d(4) = -2.0;
+	check_sym_diag_product_add(a, d, 1.0);
+}
+
+
+TEST(LinalgMatDiagMatMulAdd, NoColumns) {
+	// E.g. no stress labels: C stays as it is
+	const CPKLAMatrixD a = CPKLAMatrixD::Zero(m_IN, 600, 0);
+	const CPKLAVectorD d = CPKLAVectorD::Zero(m_IN, 0);
+	const CPKLAMatrixD c0 = random_psd(600, 5, 149);
+	CPKLAMatrixD c = c0;
+	LA_MatDiagMatMul_NNT_Add(c, 1.0, a, d);
+	EXPECT_EQ(max_abs(LA_MatDiff(c, c0)), 0.0);
+	CPKLAMatrixD c2 = c0;
+	LA_MatDiagMatMul_NNT_Add(c2, 1.0, a, d, a);
+	EXPECT_EQ(max_abs(LA_MatDiff(c2, c0)), 0.0);
+}
+
+
+
+// ------------------------------------------------------------
+// LA_AssignRows_ScaleDiff
+// ------------------------------------------------------------
+// C_mat_insert_envs() writes the new B^T rows with it. It must round as MatScale() followed by MatDiff(),
+// and leave the other rows of dst as they are.
+
+namespace {
+
+void check_assign_rows(int dst_rows, int dst_row, int src_rows, int src_row, int n_rows, int cols, bool with_sub, unsigned seed) {
+	const CPKLAMatrixD src = random_matrix(src_rows, cols, seed);
+	const CPKLAMatrixD sub = with_sub ? random_matrix(n_rows, cols, seed + 1) : CPKLAMatrixD(m_IN);
+	const CPKLAMatrixD dst0 = random_matrix(dst_rows, cols, seed + 2);
+	const double scale = 1.0 / (1.7 * 1.7);
+
+	CPKLAMatrixD dst = dst0;
+	LA_AssignRows_ScaleDiff(dst, dst_row, src, src_row, n_rows, scale, sub);
+
+	CPKLAMatrixD ref = dst0;
+	CPKLAMatrixD rows = LA_MatScale(scale, src.GetBlock(src_row, 0, n_rows, cols));
+	if (with_sub)
+		rows = LA_MatDiff(rows, sub);
+	ref.AssignBlock(rows, n_rows, cols, 0, 0, dst_row, 0);
+
+	for (int i = 0; i < dst_rows; i++)
+		for (int j = 0; j < cols; j++)
+			EXPECT_EQ(dst(i, j), ref(i, j)) << "at (" << i << ", " << j << ")";
+}
+
+} // namespace
+
+
+TEST(LinalgAssignRowsScaleDiff, WithSub) {
+	check_assign_rows(20, 5, 17, 3, 6, 9, true, 151);
+}
+
+
+TEST(LinalgAssignRowsScaleDiff, ScaledCopy) {
+	check_assign_rows(20, 0, 17, 11, 6, 9, false, 157);
+}
+
+
+TEST(LinalgAssignRowsScaleDiff, NoRows) {
+	check_assign_rows(8, 3, 6, 2, 0, 5, false, 163);
+}
+
+
+TEST(LinalgAssignRowsScaleDiff, ManyColumns) {
+	check_assign_rows(60, 17, 50, 9, 25, 4000, true, 167);
+}
+
+
+
+// ------------------------------------------------------------
+// LA_AddBlocks_Scale
+// ------------------------------------------------------------
+// The cached Cholesky_C solve adds the scaled C_mat blocks into C with it. It must round as MatScale()
+// followed by AddBlock() for each block, and with lower write nothing above the diagonal of the block.
+
+namespace {
+
+void check_add_blocks(int n_c, int dst_r, int dst_c, int nr, int nc, bool lower, unsigned seed) {
+	const CPKLAMatrixD c0 = random_matrix(n_c, n_c, seed);
+	const CPKLAMatrixD x1 = random_matrix(nr, nc, seed + 1);
+	const CPKLAMatrixD x2 = random_matrix(nr, nc, seed + 2);
+	const CPKLAMatrixD x3 = random_matrix(nr, nc, seed + 3);
+	const std::vector<double> scale = {0.37, -2.9, 1.0 / 3.0};
+
+	CPKLAMatrixD c = c0;
+	LA_AddBlocks_Scale(c, dst_r, dst_c, {&x1, &x2, &x3}, scale, lower);
+
+	CPKLAMatrixD ref = c0;
+	ref.AddBlock(LA_MatScale(scale[0], x1), nr, nc, 0, 0, dst_r, dst_c);
+	ref.AddBlock(LA_MatScale(scale[1], x2), nr, nc, 0, 0, dst_r, dst_c);
+	ref.AddBlock(LA_MatScale(scale[2], x3), nr, nc, 0, 0, dst_r, dst_c);
+
+	for (int i = 0; i < n_c; i++)
+		for (int j = 0; j < n_c; j++) {
+			const bool in_block = (i >= dst_r) && (i < dst_r + nr) && (j >= dst_c) && (j < dst_c + nc);
+			const bool written = in_block && (!lower || (i - dst_r >= j - dst_c));
+			EXPECT_EQ(c(i, j), written ? ref(i, j) : c0(i, j)) << "at (" << i << ", " << j << ")";
+		}
+}
+
+} // namespace
+
+
+TEST(LinalgAddBlocksScale, FullBlock) {
+	check_add_blocks(20, 7, 3, 9, 6, false, 173);
+}
+
+
+TEST(LinalgAddBlocksScale, LowerBlock) {
+	check_add_blocks(20, 4, 4, 11, 11, true, 179);
+}
+
+
+TEST(LinalgAddBlocksScale, LargeLowerBlock) {
+	check_add_blocks(600, 0, 0, 600, 600, true, 181);
+}
+
+
+
+// ------------------------------------------------------------
+// LA_MatTranspose
+// ------------------------------------------------------------
+// C_mat_remove_envs() transposes the C blocks with it. It must give Transpose() bit for bit, also with tiles
+// that do not divide the matrix.
+
+namespace {
+
+void check_transpose(int r, int c, unsigned seed) {
+	const CPKLAMatrixD a = random_matrix(r, c, seed);
+	const CPKLAMatrixD t = LA_MatTranspose(a);
+	const CPKLAMatrixD ref = a.Transpose();
+	ASSERT_EQ(t.GetRows(), c);
+	ASSERT_EQ(t.GetCols(), r);
+	for (int i = 0; i < c; i++)
+		for (int j = 0; j < r; j++)
+			EXPECT_EQ(t(i, j), ref(i, j)) << "at (" << i << ", " << j << ")";
+}
+
+} // namespace
+
+
+TEST(LinalgMatTranspose, Small) {
+	check_transpose(13, 7, 191);
+}
+
+
+TEST(LinalgMatTranspose, LargeTiles) {
+	// Above the 2 MB threshold, and neither size a multiple of the 64 x 64 tiles
+	check_transpose(701, 450, 193);
+}
+
+
+TEST(LinalgMatTranspose, Empty) {
+	check_transpose(0, 5, 197);
+}
+
+
+
+
+// ------------------------------------------------------------
+// LA_QR_RemoveRows
+// ------------------------------------------------------------
+// C_mat_remove_envs() drops rows of a Cholesky factor L. The kept rows from row on, L_KS, are R^T Q^T, so R_T R_T^T = L_KS L_KS^T,
+// and the new rows of X satisfy R_T X_new = L_KS X_old, as Kuf = L B^T does not change. The rows before row stay bit for bit.
+
+namespace {
+
+// removed: rows of L from row on, ascending
+void check_qr_remove_rows(int n, int row, const std::vector<int>& removed, int cols, unsigned seed) {
+
+	CPKLAMatrixD L = random_psd(n, n, seed);
+	for (int i = 0; i < n; i++)
+		L(i, i) += n;
+	CPKLAMatrixD unused(m_IN);
+	LA_Cholesky_Solve(L, CPKLAMatrixD::Zero(m_IN, n, 0), unused);
+
+	const int s = n - row;
+	std::vector<int> keep;
+	for (int i = 0, z = 0; i < s; i++) {
+		if ((z < (int)removed.size()) && (removed[z] == row + i))
+			z++;
+		else
+			keep.push_back(i);
+	}
+	const int n_K = (int)keep.size();
+
+	CPKLAMatrixD R_T(m_IN), V(m_IN), T(m_IN);
+	LA_QR_RemoveRows(L, row, keep, R_T, V, T);
+	ASSERT_EQ(R_T.GetRows(), n_K);
+	ASSERT_EQ(R_T.GetCols(), n_K);
+	ASSERT_EQ(V.GetRows(), s - n_K);
+	ASSERT_EQ(V.GetCols(), n_K);
+
+	for (int i = 0; i < n_K; i++) {
+		EXPECT_GT(R_T(i, i), 0.0) << "diagonal " << i;
+		for (int j = i + 1; j < n_K; j++)
+			EXPECT_EQ(R_T(i, j), 0.0) << "above the diagonal at (" << i << ", " << j << ")";
+	}
+
+	CPKLAMatrixD L_KS = CPKLAMatrixD::Zero(m_IN, n_K, s);
+	for (int j = 0; j < n_K; j++)
+		for (int c = 0; c < s; c++)
+			L_KS(j, c) = L(row + keep[j], row + c);
+
+	const CPKLAMatrixD LL = LA_MatMatMul_NT(L_KS, L_KS);
+	EXPECT_LE(max_abs(LA_MatDiff(LA_MatMatMul_NT(R_T, R_T), LL)), 1e-13 * max_abs(LL)) << "R_T R_T^T differs from L_KS L_KS^T";
+
+	const CPKLAMatrixD X = random_matrix(n, cols, seed + 1);
+	CPKLAMatrixD Y = X;
+	LA_QR_RemoveRows_Apply(V, T, keep, Y, row);
+
+	for (int i = 0; i < row; i++)
+		for (int c = 0; c < cols; c++)
+			EXPECT_EQ(Y(i, c), X(i, c)) << "row " << i << " before the block, column " << c;
+
+	const CPKLAMatrixD rhs = LA_MatMatMul(L_KS, X.GetBlock(row, 0, s, cols));
+	const double scale = std::max(max_abs(rhs), 1.0);
+	EXPECT_LE(max_abs(LA_MatDiff(LA_MatMatMul(R_T, Y.GetBlock(row, 0, n_K, cols)), rhs)), 1e-13 * scale) << "R_T X_new differs from L_KS X_old";
+
+	// The vector form on the first column
+	if (cols > 0) {
+		CPKLAVectorD x = CPKLAVectorD::Zero(m_IN, n);
+		for (int i = 0; i < n; i++)
+			x(i) = X(i, 0);
+		LA_QR_RemoveRows_Apply(V, T, keep, x, row);
+		for (int i = 0; i < row; i++)
+			EXPECT_EQ(x(i), X(i, 0)) << "vector row " << i << " before the block";
+		for (int i = 0; i < n_K; i++)
+			EXPECT_NEAR(x(row + i), Y(row + i, 0), 1e-13 * scale) << "vector row " << row + i;
+	}
+}
+
+} // namespace
+
+
+TEST(LinalgQRRemoveRows, SmallOneBlock) {
+	check_qr_remove_rows(20, 3, {3, 7, 8, 15}, 5, 199);
+}
+
+
+TEST(LinalgQRRemoveRows, ManyBlocks) {
+	// 255 kept rows in four blocks of reflectors, 200 columns in three chunks and a part
+	std::vector<int> removed;
+	for (int i = 2; i < 300; i += 7)
+		removed.push_back(i);
+	check_qr_remove_rows(300, 2, removed, 200, 211);
+}
+
+
+TEST(LinalgQRRemoveRows, FirstRowsRemoved) {
+	// Every reflector touches all removed rows
+	check_qr_remove_rows(100, 0, {0, 1, 2}, 70, 223);
+}
+
+
+TEST(LinalgQRRemoveRows, OneKeptRow) {
+	check_qr_remove_rows(10, 4, {4, 5, 6, 7, 8}, 3, 227);
+}
+
+
+TEST(LinalgQRRemoveRows, NoColumns) {
+	check_qr_remove_rows(30, 1, {1, 10}, 0, 229);
+}
+

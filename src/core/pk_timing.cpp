@@ -87,33 +87,36 @@ void CPKTimerEngine::Initialize( bool active ) {
 	HRTimer_Init();
 
 	ADD_TIMER( ALL                                 );
-												   
+
+
 	ADD_TIMER( IN_ReadXYZ                          );
 	ADD_TIMER( IN_NextSnapshot                     );
 	ADD_TIMER( IN_ReceiveCanPredict                );
 	ADD_TIMER( IN_Predict                          );
 	ADD_TIMER( IN_LoadSnapshot                     );
 	ADD_TIMER( IN_TrainOnSnapshot                  );
-												   
+
+
 	ADD_TIMER( XFLARE_ML_AddTrainingStructure      );
 	ADD_TIMER( XFLARE_ML_AddEnvironments           );
-	ADD_TIMER( XFLARE_ML_Predict                   );
 	ADD_TIMER( XFLARE_ML_UpdateModel               );
+	ADD_TIMER( XFLARE_ML_OptimizeHyps              );
+	ADD_TIMER( XFLARE_ML_Predict                   );
+	ADD_TIMER( XFLARE_ML_ReadXYZ                   );
+	ADD_TIMER( XFLARE_ML_ReadTrajectory            );
+	ADD_TIMER( XFLARE_ML_ExportClusters            );
 	ADD_TIMER( XFLARE_ML_WriteRestartData          );
 	ADD_TIMER( XFLARE_ML_ReadRestartFile           );
-	ADD_TIMER( XFLARE_ML_ReadTrajectory            );
-	ADD_TIMER( XFLARE_ML_ReadXYZ                   );
-	ADD_TIMER( XFLARE_ML_ExportClusters            );
-	ADD_TIMER( XFLARE_ML_OptimizeHyps              );
 	ADD_TIMER( XFLARE_ML_WriteStateFile            );
 	ADD_TIMER( XFLARE_ML_ReadStateFile             );
 	ADD_TIMER( XFLARE_ML_RestoreState              );
-												   
+
+
 	ADD_TIMER( XFLARE_B1_compute_b1                );
 	ADD_TIMER( XFLARE_B1_compute_struc             );
 	ADD_TIMER( XFLARE_B1_compute_force_dot         );
 	ADD_TIMER( XFLARE_B1_compute_force_dervs       );
-												   
+
 	ADD_TIMER( XFLARE_B2_single_bond_mul_cut       );
 	ADD_TIMER( XFLARE_B2_compute_b2                );
 	ADD_TIMER( XFLARE_B2_compute_struc             );
@@ -121,51 +124,54 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_B2_compute_force_dervs       );
 	ADD_TIMER( XFLARE_B2_ComputeForceDotFast       );
 	ADD_TIMER( XFLARE_B2_BuildEnvCache             );
-												   
+
 	ADD_TIMER( XFLARE_B2_Norm_comp_b2_norm         );
 	ADD_TIMER( XFLARE_B2_Norm_compute_struc        );
 	ADD_TIMER( XFLARE_B2_Norm_comp_force_dot       );
 	ADD_TIMER( XFLARE_B2_Norm_comp_force_dervs     );
-												   
+
 	ADD_TIMER( XFLARE_B2_Simple_comp_b2_simple     );
 	ADD_TIMER( XFLARE_B2_Simple_compute_struc      );
 	ADD_TIMER( XFLARE_B2_Simple_comp_force_dot     );
 	ADD_TIMER( XFLARE_B2_Simple_comp_force_dervs   );
-												   
+
 	ADD_TIMER( XFLARE_B3_single_bond_mul_cut       );
 	ADD_TIMER( XFLARE_B3_compute_b3                );
 	ADD_TIMER( XFLARE_B3_compute_struc             );
 	ADD_TIMER( XFLARE_B3_compute_force_dot         );
 	ADD_TIMER( XFLARE_B3_compute_force_dervs       );
-												   
-												   
+
+
+	ADD_TIMER( XFLARE_STRUCT_constructor           );
+	ADD_TIMER( XFLARE_compute_neighbors            );
 	ADD_TIMER( XFLARE_calculate_radial             );
 	ADD_TIMER( XFLARE_get_Y                        );
 	ADD_TIMER( XFLARE_get_complex_Y                );
-	ADD_TIMER( XFLARE_compute_neighbors            );
-	ADD_TIMER( XFLARE_predict_mean                 );
-	ADD_TIMER( XFLARE_predict_local_uncert         );
-	ADD_TIMER( XFLARE_predict_SOR                  );
-	ADD_TIMER( XFLARE_predict_DTC                  );
-	ADD_TIMER( XFLARE_compute_lkh_stable           );
-	ADD_TIMER( XFLARE_compute_lkh_grad_stable      );
+	ADD_TIMER( XFLARE_add_training_structure       );
+	ADD_TIMER( XFLARE_add_all_envs                 );
+	ADD_TIMER( XFLARE_add_specific_envs            );
+	ADD_TIMER( XFLARE_add_uncertain_envs           );
+	ADD_TIMER( XFLARE_add_mix_envs                 );
+	ADD_TIMER( XFLARE_add_random_envs              );
+	ADD_TIMER( XFLARE_CUR_K                        );
 	ADD_TIMER( XFLARE_update_Kuu                   );
 	ADD_TIMER( XFLARE_update_Kuf                   );
-	ADD_TIMER( XFLARE_add_training_structure       );
 	ADD_TIMER( XFLARE_stack_Kuu                    );
 	ADD_TIMER( XFLARE_stack_Kuf                    );
-	ADD_TIMER( XFLARE_add_specific_envs            );
-	ADD_TIMER( XFLARE_add_all_envs                 );
-	ADD_TIMER( XFLARE_add_uncertain_envs           );
-	ADD_TIMER( XFLARE_add_random_envs              );
-	ADD_TIMER( XFLARE_add_mix_envs                 );
 	ADD_TIMER( XFLARE_update_matrices_QR           );
-	ADD_TIMER( XFLARE_update_matrices_Cholesky     );
-	ADD_TIMER( XFLARE_STRUCT_constructor           );
-	ADD_TIMER( XFLARE_CUR_K                        );
-	ADD_TIMER( XFLARE_compute_cluster_uncert       );
+	ADD_TIMER( XFLARE_update_matrices_Cholesky_M   );
+	ADD_TIMER( XFLARE_update_matrices_Cholesky_C   );
 	ADD_TIMER( XFLARE_precompute_KnK               );
 	ADD_TIMER( XFLARE_update_KnK                   );
+	ADD_TIMER( XFLARE_precompute_C_mat             );
+	ADD_TIMER( XFLARE_update_C_mat                 );
+	ADD_TIMER( XFLARE_compute_lkh_stable           );
+	ADD_TIMER( XFLARE_compute_lkh_grad_stable      );
+	ADD_TIMER( XFLARE_predict_mean                 );
+	ADD_TIMER( XFLARE_predict_local_uncert         );
+	ADD_TIMER( XFLARE_compute_cluster_uncert       );
+	ADD_TIMER( XFLARE_predict_SOR                  );
+	ADD_TIMER( XFLARE_predict_DTC                  );
 	ADD_TIMER( XFLARE_keep_kernel_mat              );
 
 
@@ -173,18 +179,18 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_CLDESC_AddClustersByType     );
 	ADD_TIMER( XFLARE_CLDESC_AddAllClusters        );
 
-												   
+
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_envs         );
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_struc        );
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_struc_fast   );
 	ADD_TIMER( XFLARE_KERNEL_NDP_struc_struc       );
 	ADD_TIMER( XFLARE_KERNEL_NDP_self_k_struc      );
-												   
+
 	ADD_TIMER( XFLARE_KERNEL_ICM_envs_envs         );
 	ADD_TIMER( XFLARE_KERNEL_ICM_envs_struc        );
 	ADD_TIMER( XFLARE_KERNEL_ICM_struc_struc       );
 	ADD_TIMER( XFLARE_KERNEL_ICM_self_k_struc      );
-												   
+
 	ADD_TIMER( XFLARE_KERNEL_SE_envs_envs          );
 	ADD_TIMER( XFLARE_KERNEL_SE_envs_struc         );
 	ADD_TIMER( XFLARE_KERNEL_SE_struc_struc        );
@@ -205,44 +211,54 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_FNDP_EnvsStrucAdhoc          );
 	ADD_TIMER( XFLARE_FNDP_EnvsStrucAdhoc_Prep     );
 
-											   	   
+
 	ADD_TIMER( LINALG_Mat_Mat_Mul                  );
 	ADD_TIMER( LINALG_Mat_Vec_Mul                  );
 	ADD_TIMER( LINALG_DotP                         );
-	ADD_TIMER( LINALG_AssignBlock                  );
-	ADD_TIMER( LINALG_AddBlock                     );
+	ADD_TIMER( LINALG_Form_A_Matrix                );
+	ADD_TIMER( LINALG_Form_M_Matrix                );
+	ADD_TIMER( LINALG_Form_C_Matrix                );
 	ADD_TIMER( LINALG_QR_Stuff                     );
 	ADD_TIMER( LINALG_QR_Actual                    );
-	ADD_TIMER( LINALG_Cholesky_Stuff               );
-	ADD_TIMER( LINALG_Cholesky_Solve               );
+	ADD_TIMER( LINALG_Cholesky_M_Stuff             );
+	ADD_TIMER( LINALG_Cholesky_C_Stuff             );
 	ADD_TIMER( LINALG_Cholesky_Actual              );
+	ADD_TIMER( LINALG_Cholesky_Solve               );
+	ADD_TIMER( LINALG_SolveLowerTriangular         );
+	ADD_TIMER( LINALG_QR_RemoveRows                );
+	ADD_TIMER( LINALG_QR_RemoveRows_Apply          );
 	ADD_TIMER( LINALG_SelfAdjointEigenSolver       );
 	ADD_TIMER( LINALG_DiagInverse                  );
 	ADD_TIMER( LINALG_SeqDiscard                   );
+	ADD_TIMER( LINALG_ToDiagonalMatrix             );
+	ADD_TIMER( LINALG_AssignBlock                  );
+	ADD_TIMER( LINALG_AddBlock                     );
+	ADD_TIMER( LINALG_AddBlocks_Scale              );
+	ADD_TIMER( LINALG_Mat_AssignRow                );
+	ADD_TIMER( LINALG_Mat_AssignRows               );
+	ADD_TIMER( LINALG_Mat_AppendRows               );
+	ADD_TIMER( LINALG_Mat_InsertRows               );
+	ADD_TIMER( LINALG_Mat_ReplaceRows              );
+	ADD_TIMER( LINALG_Mat_KeepRows                 );
+	ADD_TIMER( LINALG_Mat_KeepCols                 );
+	ADD_TIMER( LINALG_Mat_KeepRowsCols             );
+	ADD_TIMER( LINALG_Mat_InsertRowsCols           );
+	ADD_TIMER( LINALG_Mat_Add                      );
+	ADD_TIMER( LINALG_Mat_Diff                     );
+	ADD_TIMER( LINALG_Mat_Scale                    );
+	ADD_TIMER( LINALG_Mat_Transpose                );
+	ADD_TIMER( LINALG_Mat_Inverse                  );
 	ADD_TIMER( LINALG_Mat_Identity                 );
 	ADD_TIMER( LINALG_Mat_Constant                 );
 	ADD_TIMER( LINALG_Mat_Zero                     );
+	ADD_TIMER( LINALG_Mat_ZeroFill                 );
 	ADD_TIMER( LINALG_Mat_Unset                    );
-	ADD_TIMER( LINALG_Mat_CopyConstruct            );
 	ADD_TIMER( LINALG_Mat_Construct                );
 	ADD_TIMER( LINALG_Mat_Destruct                 );
+	ADD_TIMER( LINALG_Mat_CopyConstruct            );
 	ADD_TIMER( LINALG_Mat_Assign                   );
 	ADD_TIMER( LINALG_Mat_Resize                   );
 	ADD_TIMER( LINALG_Mat_ConsResize               );
-	ADD_TIMER( LINALG_Mat_Transpose                );
-	ADD_TIMER( LINALG_Mat_Inverse                  );
-	ADD_TIMER( LINALG_Mat_InsertRows               );
-	ADD_TIMER( LINALG_Form_A_Matrix                );
-	ADD_TIMER( LINALG_Mat_KeepRowsCols             );
-	ADD_TIMER( LINALG_Mat_KeepCols                 );
-	ADD_TIMER( LINALG_Mat_KeepRows                 );
-	ADD_TIMER( LINALG_Mat_Scale                    );
-	ADD_TIMER( LINALG_ToDiagonalMatrix             );
-	ADD_TIMER( LINALG_Mat_Add                      );
-	ADD_TIMER( LINALG_Mat_Diff                     );
-	ADD_TIMER( LINALG_Mat_ZeroFill                 );
-	ADD_TIMER( LINALG_Mat_AssignRow                );
-	ADD_TIMER( LINALG_Mat_AppendRows               );
 }
 
 

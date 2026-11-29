@@ -86,7 +86,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 
 	//m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "QR",          PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "Cholesky",    PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "Cholesky_C",  PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Flag(    "sparse_method",  "CUR",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_matrix", "Kuu",         PK_DATABASE_SOURCE_DEFAULT );
@@ -266,9 +266,13 @@ int CPKModel_XFlare::Parse_Input() {
 
 		m_iSolverMethod = XFLARE_SOLVER_QR;
 
-	} else if (Match( ts, "Cholesky" )) {
+	} else if (Match( ts, "Cholesky_M" )) {
 
-		m_iSolverMethod = XFLARE_SOLVER_CHOLESKY;
+		m_iSolverMethod = XFLARE_SOLVER_CHOLESKY_M;
+
+	} else if (Match( ts, "Cholesky_C" )) {
+
+		m_iSolverMethod = XFLARE_SOLVER_CHOLESKY_C;
 
 	} else {
 

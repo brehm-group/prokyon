@@ -62,8 +62,9 @@
 #define XFLARE_CUR_KUU_KNK       3  // Kuu + KnK (normalized)
 
 // Solver method: matrix decomposition used to update the model
-#define XFLARE_SOLVER_QR         1  // Householder QR of A matrix
-#define XFLARE_SOLVER_CHOLESKY   2  // Cholesky of M matrix
+#define XFLARE_SOLVER_QR          1  // Householder QR of A = [ D^1/2 Kfu ; L^T ], with L L^T = Kuu + jitter
+#define XFLARE_SOLVER_CHOLESKY_M  2  // Cholesky of M = A^T A = Kuu + jitter + Kuf D Kfu = Sigma^-1
+#define XFLARE_SOLVER_CHOLESKY_C  3  // Cholesky of C = I + B^T B, with B = D^1/2 Kfu L^-T and L L^T = Kuu + jitter, M = L C L^T is never formed
 
 
 
@@ -120,6 +121,8 @@ public:
 
 	CPKLAMatrixD Kuu_jittered() const;
 
+	std::vector<int> Kuu_diagonal_blocks() const;
+
 	void CUR_Kuu_legacy( const int max_n = 200, const double cutoff = 1.0e-10 );
 
 	void CUR_Kuu( const std::vector<bool> & prune_kernel = {} );
@@ -143,7 +146,9 @@ public:
 
 	void update_matrices_QR( bool silent=true );
 
-	void update_matrices_Cholesky( bool silent=true );
+	void update_matrices_Cholesky_M( bool silent=true, bool use_cache=true );
+
+	void update_matrices_Cholesky_C( bool silent=true, bool use_cache=true );
 
 	void predict_mean( CXF_Structure & structure, bool loc_unc_already_computed=false );
 
@@ -189,6 +194,27 @@ public:
 	void KnK_insert_envs( const std::vector<CXF_ClusterDescriptor> & cluster_descriptors );
 
 	void KnK_remove_envs( int ikernel, std::vector<int> & id_keep );
+
+	bool C_mat_cache_usable() const;
+
+	double C_mat_max_diagonal( const std::vector<double> & hyps ) const;
+
+	void C_mat_check_sizes() const;
+
+	void precompute_C_mat();
+
+	void C_mat_cache_clear();
+
+	void C_mat_update_labels( std::vector<int> & cols, double sign );
+
+	void C_mat_insert_envs( const std::vector<CXF_ClusterDescriptor> & cluster_descriptors );
+
+	void C_mat_remove_envs( int ikernel, std::vector<int> & id_keep );
+
+	void C_mat_transform_rows( CPKLAMatrixD & X, const std::vector<int> & n_old, const std::vector<int> & n_lead,
+			const std::vector<std::vector<int> > & keep, const std::vector<CPKLAMatrixD> & V, const std::vector<CPKLAMatrixD> & T );
+
+	void C_mat_noise_product_add( CPKLAMatrixD & C, double sign, const CPKLAMatrixD & A, const CPKLAMatrixD & B, const CPKLAVectorD & noise_one );
 
 	void compute_likelihood();
 
@@ -252,6 +278,11 @@ public:
 	std::vector<CXF_Descriptor*> m_oaDescriptors; // MB: Added on 23.11.2026
 	std::vector<CPKLAMatrixD> m_Kuu_kernels, m_Kuf_kernels;
 	std::vector<CPKLAMatrixD> m_Kuf_e_noise_Kfu, m_Kuf_f_noise_Kfu, m_Kuf_s_noise_Kfu;
+	// C_mat cache of update_matrices_Cholesky_C(), normalized by sigma and noise like the KnK cache
+	std::vector<std::vector<CPKLAMatrixD> > m_C_mat_L;            //[kernel][type] chol( Kuu / sig^2 + jitter I )
+	std::vector<CPKLAMatrixD> m_C_mat_BT;                         //[kernel] L^-1 Kuf / sig^2, per type block
+	std::vector<CPKLAMatrixD> m_C_mat_e, m_C_mat_f, m_C_mat_s;    //[i * nk + j] B^T_i diag( noise_one ) B^T_j^T
+	std::vector<CPKLAVectorD> m_C_vec_e, m_C_vec_f, m_C_vec_s;    //[kernel] B^T_i ( noise_one * y )
 	int m_n_kernels;
 	std::vector<std::vector <int> > m_CUR_buffer; //[kernel][type] envs added to a kernel since its last prune
 	std::vector<int> m_CUR_buffer_threshold; //[kernel] envs a kernel must collect before it is pruned
@@ -263,6 +294,7 @@ public:
 	double m_tie_rel_tol; // CUR scores within this relative tolerance are ties, resolved oldest-first
 	std::vector<int> m_counts_per_type; // number of atoms per type in the system, to weight the per-type cap
 	std::vector<std::string> m_type_names; // species names, to label the per-type CUR output
+	int m_alpha_refine_steps; // maximum refinement steps of alpha in update_matrices_Cholesky_M() (0 = off)
 	double m_Kuu_jitter; // relative to sigma^2 of each kernel
 	bool m_new_restart;
 
@@ -281,6 +313,8 @@ public:
 	// Label attributes.
 	std::vector<int> m_label_count;
 	int m_n_energy_labels, m_n_force_labels, m_n_stress_labels, m_n_sparse, m_n_labels, m_n_strucs;
+	int m_n_labels_dropped; // label columns dropped by remove_reference_strucs() so far
+	int m_n_labels_dropped_last; // m_n_labels_dropped at the last build of the C_mat cache
 	double m_energy_noise, m_force_noise, m_stress_noise;
 
 	// Likelihood attributes.

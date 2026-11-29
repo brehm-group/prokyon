@@ -844,10 +844,10 @@ void CPKLAMatrixD_Eigen::AssignBlock_T( const CPKLAMatrixD_Eigen & src, int nr, 
 void CPKLAMatrixD_Eigen::AssignBlock_Scale( const CPKLAMatrixD_Eigen & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
 	if (&src == this)
 		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
-	PK_TIMER_START_4( LINALG_Mat_AssignBlock );
+	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nr, nc ).noalias() =
 		scale * ((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
-	PK_TIMER_STOP_4( LINALG_Mat_AssignBlock );
+	PK_TIMER_STOP_4( LINALG_AssignBlock );
 }
 
 
@@ -1113,6 +1113,84 @@ PK_PRAGMA_OMP( "omp for schedule(static)" )
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, r_new * c * sizeof(double) );
 
 	PK_TIMER_STOP_3( LINALG_Mat_InsertRows );
+}
+
+
+
+
+void CPKLAMatrixD_Eigen::ReplaceRows( const std::vector<int> & n_old, const std::vector<int> & n_keep, const std::vector<CPKLAMatrixD_Eigen> & rows ) {
+
+	PK_TIMER_START_4( LINALG_Mat_ReplaceRows );
+
+	Eigen::MatrixXd & m = *(Eigen::MatrixXd*)m_pMatrix;
+
+	// Index, not int: B^T of the C_mat cache has more than 2^31 entries
+	const Eigen::Index r_old = m.rows();
+	const Eigen::Index c = m.cols();
+	const int n_groups = (int)n_old.size();
+
+	bool sizes_ok = (((int)n_keep.size() == n_groups) && ((int)rows.size() == n_groups));
+	Eigen::Index sum_old = 0;
+	Eigen::Index r_new = 0;
+	for (int g = 0; sizes_ok && (g < n_groups); g++) {
+		const Eigen::MatrixXd & rg = *(Eigen::MatrixXd*)rows[ g ].m_pMatrix;
+		if ((rg.rows() > 0) && (rg.cols() != c))
+			sizes_ok = false;
+		if ((n_keep[ g ] < 0) || (n_keep[ g ] + rg.rows() > n_old[ g ]))
+			sizes_ok = false;
+		sum_old += n_old[ g ];
+		r_new += n_keep[ g ] + rg.rows();
+	}
+
+	if (!sizes_ok || (sum_old != r_old)) {
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::ReplaceRows(): Error: %d row groups do not fit the %ld x %ld matrix. This signals a bug!\n\n",
+			n_groups, (long)r_old, (long)c );
+		PKABORT;
+	}
+
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, r_old * c * sizeof(double) );
+
+	// Waves of columns from the start: in [a, b) with b * r_new <= a * r_old, every destination lies below
+	// every source but its own, and the columns from b on have not moved yet, so a wave moves in parallel.
+	// Within a column the groups go forward, as each one moves to a lower address.
+	double *p = m.data();
+PK_PRAGMA_OMP( "omp parallel" )
+	{
+		Eigen::Index a = 0;
+		while (a < c) {
+			Eigen::Index b = ((r_new == r_old) || (r_new == 0)) ? c : (a * r_old) / r_new;
+			if (b < a + 1)
+				b = a + 1;
+			if (b > c)
+				b = c;
+PK_PRAGMA_OMP( "omp for schedule(static)" )
+			for (Eigen::Index j = a; j < b; j++) {
+				Eigen::Index src = j * r_old;
+				Eigen::Index dst = j * r_new;
+				for (int g = 0; g < n_groups; g++) {
+					const Eigen::MatrixXd & rg = *(Eigen::MatrixXd*)rows[ g ].m_pMatrix;
+					memmove( p + dst, p + src, n_keep[ g ] * sizeof(double) );
+					dst += n_keep[ g ];
+					if (rg.rows() > 0) {
+						memcpy( p + dst, rg.data() + j * rg.rows(), rg.rows() * sizeof(double) );
+						dst += rg.rows();
+					}
+					src += n_old[ g ];
+				}
+			}
+			a = b;
+		}
+	}
+
+	// With one row, conservativeResize() keeps the data by a realloc, which shrinks the block without copying it.
+	// resize() keeps the data, as the size does not change.
+	m.resize( 1, r_old * c );
+	m.conservativeResize( 1, r_new * c );
+	m.resize( r_new, c );
+
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, r_new * c * sizeof(double) );
+
+	PK_TIMER_STOP_4( LINALG_Mat_ReplaceRows );
 }
 
 
@@ -2844,6 +2922,45 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_TN( const CPKLAMatrixD_Eigen & m1,
 
 
 
+// m1 * m2( row .. row + m1.cols() - 1, : ), without copying the rows of m2 out first
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Rows( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, int row ) {
+	PK_TIMER_START_3( LINALG_Mat_Mat_Mul );
+	CPKLAMatrixD_Eigen tmp( m_IN );
+	(*(Eigen::MatrixXd*)tmp.m_pMatrix).noalias() = *(Eigen::MatrixXd*)m1.m_pMatrix * ((Eigen::MatrixXd*)m2.m_pMatrix)->middleRows( row, m1.GetCols() );
+	PK_TIMER_STOP_3( LINALG_Mat_Mat_Mul );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	return tmp;
+}
+
+
+
+
+// m1 * m2( row .. row + n_rows - 1, : )^T, without copying the rows of m2 out first
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Rows( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, int row, int n_rows ) {
+	PK_TIMER_START_3( LINALG_Mat_Mat_Mul );
+	CPKLAMatrixD_Eigen tmp( m_IN );
+	(*(Eigen::MatrixXd*)tmp.m_pMatrix).noalias() = *(Eigen::MatrixXd*)m1.m_pMatrix * ((Eigen::MatrixXd*)m2.m_pMatrix)->middleRows( row, n_rows ).transpose();
+	PK_TIMER_STOP_3( LINALG_Mat_Mat_Mul );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	return tmp;
+}
+
+
+
+
+// m1^T * m2( row .. row + m1.rows() - 1, : ), without copying the rows of m2 out first
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_TN_Rows( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, int row ) {
+	PK_TIMER_START_3( LINALG_Mat_Mat_Mul );
+	CPKLAMatrixD_Eigen tmp( m_IN );
+	(*(Eigen::MatrixXd*)tmp.m_pMatrix).noalias() = ((Eigen::MatrixXd*)m1.m_pMatrix)->transpose() * ((Eigen::MatrixXd*)m2.m_pMatrix)->middleRows( row, m1.GetRows() );
+	PK_TIMER_STOP_3( LINALG_Mat_Mat_Mul );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	return tmp;
+}
+
+
+
+
 CPKLAVectorD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Diag( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	#ifdef PK_DEBUG_MATMUL
 		const double t0 = m_IN.m_Timer.HRTimer_Get();
@@ -3052,6 +3169,76 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen 
 		fclose( a );
 	#endif
 	return tmp;
+}
+
+
+
+
+// C += alpha * m1 * diag( v2 ) * m3^T, accumulated by the product itself: no temporary of C's size
+void CPKLinAlg_Eigen::MatDiagMatMul_NNT_Add( CPKLAMatrixD_Eigen & C, double alpha, const CPKLAMatrixD_Eigen & m1, const CPKLAVectorD_Eigen & v2,
+		const CPKLAMatrixD_Eigen & m3 ) {
+
+	Eigen::MatrixXd & mC = *(Eigen::MatrixXd*)C.m_pMatrix;
+	const Eigen::VectorXd & d = *(Eigen::VectorXd*)v2.m_pVector;
+
+	if ((mC.rows() != m1.GetRows()) || (mC.cols() != m3.GetRows())) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::MatDiagMatMul_NNT_Add(): Error: C is %ld x %ld, but the product %d x %d. This signals a bug!\n\n",
+			(long)mC.rows(), (long)mC.cols(), m1.GetRows(), m3.GetRows() );
+		PKABORT;
+	}
+
+	if ((m1.GetRows() == 0) || (m3.GetRows() == 0) || (d.size() == 0))
+		return;
+
+	PK_TIMER_START_3( LINALG_Mat_Mat_Mul );
+	mC.noalias() += alpha * (*(Eigen::MatrixXd*)m1.m_pMatrix * d.asDiagonal()) * ((Eigen::MatrixXd*)m3.m_pMatrix)->transpose();
+	PK_TIMER_STOP_3( LINALG_Mat_Mat_Mul );
+}
+
+
+
+
+// C += alpha * m13 * diag( v2 ) * m13^T for a symmetric C, as MatDiagMatMul_NNT( m13, v2 ) but accumulated in C
+void CPKLinAlg_Eigen::MatDiagMatMul_NNT_Add( CPKLAMatrixD_Eigen & C, double alpha, const CPKLAMatrixD_Eigen & m13, const CPKLAVectorD_Eigen & v2 ) {
+
+	Eigen::MatrixXd & mC = *(Eigen::MatrixXd*)C.m_pMatrix;
+	const Eigen::MatrixXd & mA = *(Eigen::MatrixXd*)m13.m_pMatrix;
+	const Eigen::VectorXd & d = *(Eigen::VectorXd*)v2.m_pVector;
+	const Eigen::Index n = mA.rows();
+
+	if ((mC.rows() != n) || (mC.cols() != n)) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::MatDiagMatMul_NNT_Add(): Error: C is %ld x %ld, but the product %ld x %ld. This signals a bug!\n\n",
+			(long)mC.rows(), (long)mC.cols(), (long)n, (long)n );
+		PKABORT;
+	}
+
+	// Eigen's rank update divides by the factor's dimensions, so keep empty factors away from it
+	if ((n == 0) || (d.size() == 0))
+		return;
+
+	PK_TIMER_START_3( LINALG_Mat_Mat_Mul );
+
+	#ifdef PK_USE_BLAS
+		// dsyrk updates only the lower triangle (half the flops) and is multithreaded
+		const bool rank_update = (d.minCoeff() >= 0.0);
+	#else
+		// Eigen parallelizes only the general product, not the rank update
+		const bool rank_update = false;
+	#endif
+
+	if (rank_update)
+		mC.selfadjointView<Eigen::Lower>().rankUpdate( mA * d.cwiseSqrt().asDiagonal(), alpha );
+	else
+		mC.noalias() += alpha * (mA * d.asDiagonal()) * mA.transpose();
+
+	// Lower triangle into the upper one, column by column on all threads
+	double *p = mC.data();
+PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 64)" )
+	for (Eigen::Index j = 1; j < n; j++)
+		for (Eigen::Index i = 0; i < j; i++)
+			p[ j * n + i ] = p[ i * n + j ];
+
+	PK_TIMER_STOP_3( LINALG_Mat_Mat_Mul );
 }
 
 
@@ -3319,6 +3506,181 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRowsCols( const CPKLAMatrixD_Eigen & 
 
 
 
+// m with n_new_r[ g ] rows inserted after the n_old_r[ g ] rows of each row group g, and n_new_c[ h ] columns
+// after the n_old_c[ h ] columns of each column group h. The new rows and columns are left unset.
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatInsertRowsCols( const CPKLAMatrixD_Eigen & m, const std::vector<int> & n_old_r, const std::vector<int> & n_new_r,
+		const std::vector<int> & n_old_c, const std::vector<int> & n_new_c ) {
+
+	PK_TIMER_START_4( LINALG_Mat_InsertRowsCols );
+
+	const Eigen::MatrixXd & mm = *(Eigen::MatrixXd*)m.m_pMatrix;
+
+	Eigen::Index r_old = 0, r_new = 0, c_old = 0, c_new = 0;
+	for (int g = 0; g < (int)n_old_r.size(); g++) {
+		r_old += n_old_r[ g ];
+		r_new += n_old_r[ g ] + n_new_r[ g ];
+	}
+	for (int h = 0; h < (int)n_old_c.size(); h++) {
+		c_old += n_old_c[ h ];
+		c_new += n_old_c[ h ] + n_new_c[ h ];
+	}
+
+	if ((n_new_r.size() != n_old_r.size()) || (n_new_c.size() != n_old_c.size()) || (r_old != mm.rows()) || (c_old != mm.cols())) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::MatInsertRowsCols(): Error: %ld old rows and %ld old columns in the groups, but the matrix is %ld x %ld. This signals a bug!\n\n",
+			(long)r_old, (long)c_old, (long)mm.rows(), (long)mm.cols() );
+		PKABORT;
+	}
+
+	CPKLAMatrixD_Eigen tmp( m_IN );
+	Eigen::MatrixXd & res = *(Eigen::MatrixXd*)tmp.m_pMatrix;
+	res.resize( r_new, c_new );
+
+	// New column of every old one
+	std::vector<Eigen::Index> dst_col( c_old );
+	Eigen::Index src = 0, dst = 0;
+	for (int h = 0; h < (int)n_old_c.size(); h++) {
+		for (int k = 0; k < n_old_c[ h ]; k++)
+			dst_col[ src++ ] = dst + k;
+		dst += n_old_c[ h ] + n_new_c[ h ];
+	}
+
+	// Column by column on all threads, the row groups of a column as contiguous pieces
+	const double *ps = mm.data();
+	double *pd = res.data();
+PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+	for (Eigen::Index j = 0; j < c_old; j++) {
+		const double *s = ps + j * r_old;
+		double *d = pd + dst_col[ j ] * r_new;
+		for (int g = 0; g < (int)n_old_r.size(); g++) {
+			memcpy( d, s, n_old_r[ g ] * sizeof(double) );
+			s += n_old_r[ g ];
+			d += n_old_r[ g ] + n_new_r[ g ];
+		}
+	}
+
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, res.rows() * res.cols() * sizeof(double) );
+	PK_TIMER_STOP_4( LINALG_Mat_InsertRowsCols );
+	return tmp;
+}
+
+
+
+
+// dst( dst_row + r, : ) = scale * src( src_row + r, : ) - sub( r, : ) for r < n_rows, an empty sub for a plain scaled copy.
+// The same roundings as MatScale() followed by MatDiff(), column by column on all threads.
+void CPKLinAlg_Eigen::AssignRows_ScaleDiff( CPKLAMatrixD_Eigen & dst, int dst_row, const CPKLAMatrixD_Eigen & src, int src_row, int n_rows,
+		double scale, const CPKLAMatrixD_Eigen & sub ) {
+
+	PK_TIMER_START_4( LINALG_Mat_AssignRows );
+
+	Eigen::MatrixXd & mD = *(Eigen::MatrixXd*)dst.m_pMatrix;
+	const Eigen::MatrixXd & mS = *(Eigen::MatrixXd*)src.m_pMatrix;
+	const Eigen::MatrixXd & mG = *(Eigen::MatrixXd*)sub.m_pMatrix;
+	const bool with_sub = (mG.rows() > 0);
+	const Eigen::Index c = mD.cols();
+
+	if ((mS.cols() != c) || (dst_row < 0) || (src_row < 0) || (n_rows < 0) || (dst_row + n_rows > mD.rows()) || (src_row + n_rows > mS.rows())
+			|| (with_sub && ((mG.rows() != n_rows) || (mG.cols() != c)))) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::AssignRows_ScaleDiff(): Error: Rows %d .. %d of a %ld x %ld matrix into rows %d .. %d of a %ld x %ld one do not fit. This signals a bug!\n\n",
+			src_row, src_row + n_rows - 1, (long)mS.rows(), (long)mS.cols(), dst_row, dst_row + n_rows - 1, (long)mD.rows(), (long)c );
+		PKABORT;
+	}
+
+	// Two statements, so that the product is rounded before the difference (no fused multiply-add)
+PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+	for (Eigen::Index j = 0; j < c; j++) {
+		auto d = mD.col( j ).segment( dst_row, n_rows );
+		d = scale * mS.col( j ).segment( src_row, n_rows );
+		if (with_sub)
+			d -= mG.col( j );
+	}
+
+	PK_TIMER_STOP_4( LINALG_Mat_AssignRows );
+}
+
+
+
+
+// C( dst_r + r, dst_c + k ) += scale[ z ] * X[ z ]( r, k ) for each z in turn, for r >= k only with lower (a diagonal block
+// of a symmetric C). The same roundings as MatScale() followed by AddBlock() for each z, column by column on all threads.
+void CPKLinAlg_Eigen::AddBlocks_Scale( CPKLAMatrixD_Eigen & C, int dst_r, int dst_c, const std::vector<const CPKLAMatrixD_Eigen*> & X,
+		const std::vector<double> & scale, bool lower ) {
+
+	PK_TIMER_START_4( LINALG_AddBlocks_Scale );
+
+	Eigen::MatrixXd & mC = *(Eigen::MatrixXd*)C.m_pMatrix;
+	const int n_z = (int)X.size();
+	const Eigen::Index nr = (n_z > 0) ? ((Eigen::MatrixXd*)X[ 0 ]->m_pMatrix)->rows() : 0;
+	const Eigen::Index nc = (n_z > 0) ? ((Eigen::MatrixXd*)X[ 0 ]->m_pMatrix)->cols() : 0;
+
+	bool sizes_ok = (((int)scale.size() == n_z) && (dst_r >= 0) && (dst_c >= 0) && (dst_r + nr <= mC.rows()) && (dst_c + nc <= mC.cols())
+		&& (!lower || (nr == nc)));
+	for (int z = 0; sizes_ok && (z < n_z); z++)
+		if ((((Eigen::MatrixXd*)X[ z ]->m_pMatrix)->rows() != nr) || (((Eigen::MatrixXd*)X[ z ]->m_pMatrix)->cols() != nc))
+			sizes_ok = false;
+
+	if (!sizes_ok) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::AddBlocks_Scale(): Error: %d blocks of %ld x %ld do not fit the %ld x %ld matrix at ( %d, %d ). This signals a bug!\n\n",
+			n_z, (long)nr, (long)nc, (long)mC.rows(), (long)mC.cols(), dst_r, dst_c );
+		PKABORT;
+	}
+
+PK_PRAGMA_OMP( "omp parallel" )
+	{
+		Eigen::VectorXd t( nr );
+PK_PRAGMA_OMP( "omp for schedule(dynamic, 16)" )
+		for (Eigen::Index k = 0; k < nc; k++) {
+			const Eigen::Index r0 = lower ? k : 0;
+			const Eigen::Index m = nr - r0;
+			auto d = mC.col( dst_c + k ).segment( dst_r + r0, m );
+			auto tm = t.head( m );
+			// Two statements, so that each product is rounded before its sum (no fused multiply-add)
+			for (int z = 0; z < n_z; z++) {
+				tm = scale[ z ] * ((Eigen::MatrixXd*)X[ z ]->m_pMatrix)->col( k ).segment( r0, m );
+				d += tm;
+			}
+		}
+	}
+
+	PK_TIMER_STOP_4( LINALG_AddBlocks_Scale );
+}
+
+
+
+
+// m^T, tile by tile on all threads; small matrices in one piece, as in Zero()
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatTranspose( const CPKLAMatrixD_Eigen & m ) {
+
+	PK_TIMER_START_4( LINALG_Mat_Transpose );
+
+	const Eigen::MatrixXd & mm = *(Eigen::MatrixXd*)m.m_pMatrix;
+	CPKLAMatrixD_Eigen tmp( m_IN );
+	Eigen::MatrixXd & res = *(Eigen::MatrixXd*)tmp.m_pMatrix;
+	const Eigen::Index r = mm.rows();
+	const Eigen::Index c = mm.cols();
+
+	if ((std::size_t)r * (std::size_t)c * sizeof(double) < 2 * 1024 * 1024)
+		res.noalias() = mm.transpose();
+	else {
+		res.resize( c, r );
+		const Eigen::Index tile = 64;
+PK_PRAGMA_OMP( "omp parallel for collapse(2) schedule(static)" )
+		for (Eigen::Index jb = 0; jb < c; jb += tile)
+			for (Eigen::Index ib = 0; ib < r; ib += tile) {
+				const Eigen::Index nj = std::min( tile, c - jb );
+				const Eigen::Index ni = std::min( tile, r - ib );
+				res.block( jb, ib, nj, ni ).noalias() = mm.block( ib, jb, ni, nj ).transpose();
+			}
+	}
+
+	PK_TIMER_STOP_4( LINALG_Mat_Transpose );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, tmp.GetRows()*tmp.GetCols()*sizeof(double) );
+	return tmp;
+}
+
+
+
+
 // Forms A = [ D^1/2 Kuf^T ; L^T ]  →  A^T A = L * L^T + Kuf * D * Kuf^T  →  A^T A = Kuu + Kuf * D * Kuf^T  →  A^T A = Σ^-1 (i.e. the inverse posterior covariance).
 void CPKLinAlg_Eigen::Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu,
 		const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L ) {
@@ -3446,10 +3808,11 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD
 
 // Forms M = (Kuu + jitter * I) + (Kuf * D * Kuf^T), with D = diag( noise_vector ) and Kuu + jitter * I = L * L^T.
 // M is A^T A for the tall matrix A = [ D^1/2 Kuf^T ; L^T ] that Form_A_Matrix() builds, i.e. the inverse posterior covariance Sigma^-1.
-// Only the lower triangle of M is filled, Cholesky_Stuff() reads only that one.
+// Only the lower triangle of M is filled, Cholesky_M_Stuff() reads only that one.
 void CPKLinAlg_Eigen::Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf,
 		const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L ) {
 
+	PK_TIMER_START_3( LINALG_Form_M_Matrix );
 	PK_MEMLOG_FREE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
 
 	*(Eigen::MatrixXd*)M.m_pMatrix = Eigen::MatrixXd::Zero( Kuu.GetCols(), Kuu.GetCols() );
@@ -3459,6 +3822,7 @@ void CPKLinAlg_Eigen::Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_
 	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)Kuf.m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt().asDiagonal() );
 
 	PK_MEMLOG_ALLOCATE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
+	PK_TIMER_STOP_3( LINALG_Form_M_Matrix );
 }
 
 
@@ -3466,10 +3830,11 @@ void CPKLinAlg_Eigen::Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_
 
 // Forms M = (Kuu + jitter * I) + (Kuf * D * Kuf^T), with D = diag( noise_vector ) and Kuu + jitter * I = L * L^T.
 // M is A^T A for the tall matrix A = [ D^1/2 Kuf^T ; L^T ] that Form_A_Matrix() builds, i.e. the inverse posterior covariance Sigma^-1.
-// Only the lower triangle of M is filled, Cholesky_Stuff() reads only that one.
+// Only the lower triangle of M is filled, Cholesky_M_Stuff() reads only that one.
 void CPKLinAlg_Eigen::Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu,
 		const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels, const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L ) {
 
+	PK_TIMER_START_3( LINALG_Form_M_Matrix );
 	PK_MEMLOG_FREE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
 
 	*(Eigen::MatrixXd*)M.m_pMatrix = Eigen::MatrixXd::Zero( Kuu.GetCols(), Kuu.GetCols() );
@@ -3489,6 +3854,7 @@ void CPKLinAlg_Eigen::Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKL
 	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( tmat );
 
 	PK_MEMLOG_ALLOCATE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
+	PK_TIMER_STOP_3( LINALG_Form_M_Matrix );
 }
 
 
@@ -3505,17 +3871,17 @@ void CPKLinAlg_Eigen::Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKL
 // The price of not touching the tall matrix is that M is formed explicitly, so
 // cond( M ) = cond( A )^2. The Cholesky fails once that becomes too large, which is
 // what the return value reports, the caller should then fall back to QR_Stuff().
-bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b,
+bool CPKLinAlg_Eigen::Cholesky_M_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b,
 		const CPKLAMatrixD_Eigen & Kuu_eye, CPKLAMatrixD_Eigen & R_inv, bool silent ) {
 
-	PK_TIMER_START_3( LINALG_Cholesky_Stuff );
+	PK_TIMER_START_3( LINALG_Cholesky_M_Stuff );
 
 	PK_TIMER_START_3( LINALG_Cholesky_Actual );
 	const Eigen::LLT<Eigen::MatrixXd, Eigen::Lower> llt( *(Eigen::MatrixXd*)M.m_pMatrix );
 	PK_TIMER_STOP_3( LINALG_Cholesky_Actual );
 
 	if (llt.info() != Eigen::Success) {
-		PK_TIMER_STOP_3( LINALG_Cholesky_Stuff );
+		PK_TIMER_STOP_3( LINALG_Cholesky_M_Stuff );
 		return false;
 	}
 
@@ -3531,7 +3897,7 @@ bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAV
 		const double logdet_mean = (L.rows() > 0) ? (logdet / L.rows()) : 0.0;
 		//m_IN.pkiprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
-			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::Cholesky_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n",
+			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::Cholesky_M_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n",
 				logdet_mean );
 	}
 
@@ -3542,9 +3908,205 @@ bool CPKLinAlg_Eigen::Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAV
 	(*(Eigen::MatrixXd*)R_inv.m_pMatrix).noalias() = L.transpose().triangularView<Eigen::Upper>().solve( *(Eigen::MatrixXd*)Kuu_eye.m_pMatrix );
 	PK_MEMLOG_ALLOCATE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
 
-	PK_TIMER_STOP_3( LINALG_Cholesky_Stuff );
+	PK_TIMER_STOP_3( LINALG_Cholesky_M_Stuff );
 
 	return true;
+}
+
+
+
+
+// Forms C = L^-1 M L^-T = I + B^T B and c = B^T D^1/2 y, with B^T = L^-1 Kuf D^1/2, D = diag( noise_vector )
+// and Kuu + jitter * I = L * L^T. M itself is never formed, see Cholesky_C_Stuff().
+// B^T is built in blocks of labels, so no n_sparse x n_labels temporary is needed. Only the lower triangle of C is filled.
+// L is block-diagonal with blocks of L_blocks[ k ] rows, so each block of B^T rows needs only its own block of L.
+void CPKLinAlg_Eigen::Form_C_Matrix( CPKLAMatrixD_Eigen & C, CPKLAVectorD_Eigen & c, const CPKLAMatrixD_Eigen & Kuf,
+		const CPKLAVectorD_Eigen & noise_vector, const CPKLAVectorD_Eigen & y, const CPKLAMatrixD_Eigen & L, const std::vector<int> & L_blocks ) {
+
+	PK_TIMER_START_3( LINALG_Form_C_Matrix );
+
+	PK_MEMLOG_FREE_VAR( C.m_iMemLogID, ((Eigen::MatrixXd*)C.m_pMatrix)->rows() * ((Eigen::MatrixXd*)C.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_FREE_VAR( c.m_iMemLogID, ((Eigen::VectorXd*)c.m_pVector)->rows()*sizeof(double) );
+
+	const Eigen::MatrixXd & mL = *(Eigen::MatrixXd*)L.m_pMatrix;
+	const Eigen::MatrixXd & mKuf = *(Eigen::MatrixXd*)Kuf.m_pMatrix;
+	Eigen::MatrixXd & mC = *(Eigen::MatrixXd*)C.m_pMatrix;
+	Eigen::VectorXd & vc = *(Eigen::VectorXd*)c.m_pVector;
+
+	const int n = (int)mL.rows();
+	const int m = (int)mKuf.cols();
+	const Eigen::VectorXd sD = ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt();
+	const Eigen::VectorXd sDy = sD.cwiseProduct( *(Eigen::VectorXd*)y.m_pVector );
+
+	int n_blocks = 0;
+	for (int k=0;k<(int)L_blocks.size();k++)
+		n_blocks += L_blocks[ k ];
+
+	if (n_blocks != n) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::Form_C_Matrix(): Error: The diagonal blocks of L have %d rows, but L has %d. This signals a bug!\n\n", n_blocks, n );
+		PKABORT;
+	}
+
+	mC = Eigen::MatrixXd::Identity( n, n );
+	vc = Eigen::VectorXd::Zero( n );
+
+	// Labels per block: an n x 4096 temporary
+	const int block = 4096;
+	Eigen::MatrixXd BT( n, std::min( block, m ) );
+
+	for (int j0=0;j0<m;j0+=block) {
+
+		const int nb = std::min( block, m - j0 );
+		auto BTb = BT.leftCols( nb );
+
+		// Column by column on all threads: Eigen runs the scaled copy on one
+PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+		for (int j=0;j<nb;j++)
+			BTb.col( j ).noalias() = sD( j0 + j ) * mKuf.col( j0 + j );
+
+		int row_counter = 0;
+		for (int k=0;k<(int)L_blocks.size();k++) {
+			const int nk = L_blocks[ k ];
+			auto BTk = BTb.middleRows( row_counter, nk );
+			mL.block( row_counter, row_counter, nk, nk ).triangularView<Eigen::Lower>().solveInPlace( BTk );
+			row_counter += nk;
+		}
+
+		mC.selfadjointView<Eigen::Lower>().rankUpdate( BTb );
+		vc.noalias() += BTb * sDy.segment( j0, nb );
+	}
+
+	PK_MEMLOG_ALLOCATE_VAR( C.m_iMemLogID, ((Eigen::MatrixXd*)C.m_pMatrix)->rows() * ((Eigen::MatrixXd*)C.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_ALLOCATE_VAR( c.m_iMemLogID, ((Eigen::VectorXd*)c.m_pVector)->rows()*sizeof(double) );
+
+	PK_TIMER_STOP_3( LINALG_Form_C_Matrix );
+}
+
+
+
+
+// Forms C = L^-1 M L^-T = I + B^T B and c = B^T D^1/2 y as Form_C_Matrix(), from the per-kernel Kuf blocks.
+// L is block-diagonal with blocks of L_blocks[ k ] rows, which do not cross kernels.
+void CPKLinAlg_Eigen::Form_C_Matrix_SplitKuf( CPKLAMatrixD_Eigen & C, CPKLAVectorD_Eigen & c, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels,
+		const CPKLAVectorD_Eigen & noise_vector, const CPKLAVectorD_Eigen & y, const CPKLAMatrixD_Eigen & L, const std::vector<int> & L_blocks ) {
+
+	PK_TIMER_START_3( LINALG_Form_C_Matrix );
+
+	PK_MEMLOG_FREE_VAR( C.m_iMemLogID, ((Eigen::MatrixXd*)C.m_pMatrix)->rows() * ((Eigen::MatrixXd*)C.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_FREE_VAR( c.m_iMemLogID, ((Eigen::VectorXd*)c.m_pVector)->rows()*sizeof(double) );
+
+	const Eigen::MatrixXd & mL = *(Eigen::MatrixXd*)L.m_pMatrix;
+	Eigen::MatrixXd & mC = *(Eigen::MatrixXd*)C.m_pMatrix;
+	Eigen::VectorXd & vc = *(Eigen::VectorXd*)c.m_pVector;
+
+	const int n = (int)mL.rows(); // = sum of the Kuf_kernels rows
+	const int m = Kuf_kernels[ 0 ].GetCols();
+	const Eigen::VectorXd sD = ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt();
+	const Eigen::VectorXd sDy = sD.cwiseProduct( *(Eigen::VectorXd*)y.m_pVector );
+
+	int n_blocks = 0;
+	for (int k=0;k<(int)L_blocks.size();k++)
+		n_blocks += L_blocks[ k ];
+
+	if (n_blocks != n) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::Form_C_Matrix_SplitKuf(): Error: The diagonal blocks of L have %d rows, but L has %d. This signals a bug!\n\n", n_blocks, n );
+		PKABORT;
+	}
+
+	mC = Eigen::MatrixXd::Identity( n, n );
+	vc = Eigen::VectorXd::Zero( n );
+
+	// Labels per block: an n x 4096 temporary
+	const int block = 4096;
+	Eigen::MatrixXd BT( n, std::min( block, m ) );
+
+	for (int j0=0;j0<m;j0+=block) {
+
+		const int nb = std::min( block, m - j0 );
+		auto BTb = BT.leftCols( nb );
+
+		// Column by column on all threads: Eigen runs the scaled copy on one
+PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+		for (int j=0;j<nb;j++) {
+			int r = 0;
+			for (int z=0;z<(int)Kuf_kernels.size();z++) {
+				const int nz = Kuf_kernels[ z ].GetRows();
+				BTb.col( j ).segment( r, nz ).noalias() = sD( j0 + j ) * ((Eigen::MatrixXd*)Kuf_kernels[ z ].m_pMatrix)->col( j0 + j );
+				r += nz;
+			}
+		}
+
+		int row_counter = 0;
+		for (int k=0;k<(int)L_blocks.size();k++) {
+			const int nk = L_blocks[ k ];
+			auto BTk = BTb.middleRows( row_counter, nk );
+			mL.block( row_counter, row_counter, nk, nk ).triangularView<Eigen::Lower>().solveInPlace( BTk );
+			row_counter += nk;
+		}
+
+		mC.selfadjointView<Eigen::Lower>().rankUpdate( BTb );
+		vc.noalias() += BTb * sDy.segment( j0, nb );
+	}
+
+	PK_MEMLOG_ALLOCATE_VAR( C.m_iMemLogID, ((Eigen::MatrixXd*)C.m_pMatrix)->rows() * ((Eigen::MatrixXd*)C.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_ALLOCATE_VAR( c.m_iMemLogID, ((Eigen::VectorXd*)c.m_pVector)->rows()*sizeof(double) );
+
+	PK_TIMER_STOP_3( LINALG_Form_C_Matrix );
+}
+
+
+
+
+// Second pass of the Cholesky_C solver. Drop-in replacement for Cholesky_M_Stuff(), with C = L^-1 M L^-T
+// in place of M, and c = L^-1 b in place of b ("b" being A^T b).
+//
+// With C = LB * LB^T, the factor R = LB^T L^T satisfies R^T R = L C L^T = M, the same R as in
+// QR_Stuff() and Cholesky_M_Stuff(), so the caller's post-processing is unchanged. C >= I, so its
+// Cholesky fails only when rounding reaches the margin of 1, and M is never formed: its rounding is
+// measured against I, not against the jitter.
+void CPKLinAlg_Eigen::Cholesky_C_Stuff( const CPKLAMatrixD_Eigen & C, const CPKLAVectorD_Eigen & c, CPKLAVectorD_Eigen & Q_b,
+		const CPKLAMatrixD_Eigen & L_inv, CPKLAMatrixD_Eigen & R_inv, bool silent ) {
+
+	PK_TIMER_START_3( LINALG_Cholesky_C_Stuff );
+
+	PK_TIMER_START_3( LINALG_Cholesky_Actual );
+	const Eigen::LLT<Eigen::MatrixXd, Eigen::Lower> llt( *(Eigen::MatrixXd*)C.m_pMatrix );
+	PK_TIMER_STOP_3( LINALG_Cholesky_Actual );
+
+	// C >= I, so it fails only for non-finite entries or ones so large that rounding reaches the margin of 1.
+	if ((llt.info() != Eigen::Success) || !llt.matrixLLT().diagonal().allFinite()) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::Cholesky_C_Stuff(): Error: The Cholesky factorization of the %d x %d matrix C = I + B^T B failed. "
+			"C >= I, so C has non-finite entries, or entries so large (a noise far below sigma) that rounding reaches the margin of 1.\n\n",
+			C.GetRows(), C.GetCols() );
+		PKABORT;
+	}
+
+	const Eigen::MatrixXd LB = llt.matrixL();
+	const Eigen::MatrixXd & mL_inv = *(Eigen::MatrixXd*)L_inv.m_pMatrix;
+
+	if (!silent) {
+		// Determine absolute value of determinant to check for singularity...
+		// diag( R ) == diag( LB ) * diag( L ) == diag( LB ) / diag( L_inv ), the same quantity that QR_Stuff() reports.
+		double logdet = 0.0;
+		for (int z=0;z<LB.rows();z++)
+			logdet += log10( fabs( LB( z, z ) / mL_inv( z, z ) ) );
+		const double logdet_mean = (LB.rows() > 0) ? (logdet / LB.rows()) : 0.0;
+		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
+			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::Cholesky_C_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n",
+				logdet_mean );
+	}
+
+	// Q^T b = R^-T (A^T b) = LB^-1 L^-1 (A^T b) = LB^-1 c
+	(*(Eigen::VectorXd*)Q_b.m_pVector).noalias() = LB.triangularView<Eigen::Lower>().solve( *(Eigen::VectorXd*)c.m_pVector );
+
+	// R_inv = L^-T LB^-T = ( LB^-1 L_inv )^T: one triangular solve, with L_inv as right-hand side
+	const Eigen::MatrixXd R_invT = LB.triangularView<Eigen::Lower>().solve( mL_inv );
+
+	PK_MEMLOG_FREE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
+	(*(Eigen::MatrixXd*)R_inv.m_pMatrix).noalias() = R_invT.transpose();
+	PK_MEMLOG_ALLOCATE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
+
+	PK_TIMER_STOP_3( LINALG_Cholesky_C_Stuff );
 }
 
 
@@ -3557,12 +4119,250 @@ void CPKLinAlg_Eigen::Cholesky_Solve( CPKLAMatrixD_Eigen & L, const CPKLAMatrixD
 	PK_TIMER_START_3( LINALG_Cholesky_Actual );
 	Eigen::LLT<Eigen::Ref<Eigen::MatrixXd> > chol( mL );
 	PK_TIMER_STOP_3( LINALG_Cholesky_Actual );
+	// A failed factor would make every result computed from it wrong
+	if (chol.info() != Eigen::Success) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::Cholesky_Solve(): Error: The %ld x %ld matrix is not positive definite, its Cholesky factorization failed.\n\n",
+			(long)mL.rows(), (long)mL.cols() );
+		PKABORT;
+	}
 	// The factor is in the lower triangle only, callers expect zeros above the diagonal
 	mL.triangularView<Eigen::StrictlyUpper>().setZero();
 	PK_MEMLOG_FREE_VAR( out.m_iMemLogID, ((Eigen::MatrixXd*)out.m_pMatrix)->rows() * ((Eigen::MatrixXd*)out.m_pMatrix)->cols()*sizeof(double) );
 	(*(Eigen::MatrixXd*)out.m_pMatrix).noalias() = mL.triangularView<Eigen::Lower>().solve( *(Eigen::MatrixXd*)in.m_pMatrix );
 	PK_MEMLOG_ALLOCATE_VAR( out.m_iMemLogID, ((Eigen::MatrixXd*)out.m_pMatrix)->rows() * ((Eigen::MatrixXd*)out.m_pMatrix)->cols()*sizeof(double) );
 	PK_TIMER_STOP_3( LINALG_Cholesky_Solve );
+}
+
+
+
+
+// Rows row .. row + L.rows() - 1 of X are overwritten by L^-1 times them, for lower triangular L.
+// In place, so a block of a large matrix (the C_mat cache's B^T) needs no copy.
+void CPKLinAlg_Eigen::SolveLowerTriangularInPlace( const CPKLAMatrixD_Eigen & L, CPKLAMatrixD_Eigen & X, int row ) {
+
+	const Eigen::MatrixXd & mL = *(Eigen::MatrixXd*)L.m_pMatrix;
+	Eigen::MatrixXd & mX = *(Eigen::MatrixXd*)X.m_pMatrix;
+
+	if ((mL.rows() == 0) || (mX.cols() == 0))
+		return;
+
+	PK_TIMER_START_3( LINALG_SolveLowerTriangular );
+
+	auto block = mX.middleRows( row, mL.rows() );
+	mL.triangularView<Eigen::Lower>().solveInPlace( block );
+
+	PK_TIMER_STOP_3( LINALG_SolveLowerTriangular );
+}
+
+
+
+
+// The QR of a triangular-pentagonal matrix as in LAPACK's tpqrt, A = L_KK^T on top of B = L_KR^T, by blocks of reflectors
+// in compact WY form ( dlarft ), with the non-negative beta of dlarfgp
+void CPKLinAlg_Eigen::QR_RemoveRows( const CPKLAMatrixD_Eigen & L, int row, const std::vector<int> & keep, CPKLAMatrixD_Eigen & R_T,
+		CPKLAMatrixD_Eigen & V, CPKLAMatrixD_Eigen & T ) {
+
+	PK_TIMER_START_3( LINALG_QR_RemoveRows );
+
+	const Eigen::MatrixXd & mL = *(Eigen::MatrixXd*)L.m_pMatrix;
+	const int s = (int)mL.rows() - row;
+	const int n_K = (int)keep.size();
+	const int k = s - n_K;
+	const int nb = 64; // Reflectors per block
+
+	bool keep_ok = ((row >= 0) && (k >= 0) && (mL.rows() == mL.cols()));
+	for (int j = 0; keep_ok && (j < n_K); j++)
+		if ((keep[ j ] < ((j > 0) ? keep[ j - 1 ] + 1 : 0)) || (keep[ j ] >= s))
+			keep_ok = false;
+
+	if (!keep_ok) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::QR_RemoveRows(): Error: %d kept rows do not fit the %ld x %ld factor from row %d on. This signals a bug!\n\n",
+			n_K, (long)mL.rows(), (long)mL.cols(), row );
+		PKABORT;
+	}
+
+	std::vector<int> removed;
+	for (int i = 0, j = 0; i < s; i++) {
+		if ((j < n_K) && (keep[ j ] == i))
+			j++;
+		else
+			removed.push_back( i );
+	}
+
+	PK_MEMLOG_FREE_VAR( R_T.m_iMemLogID, ((Eigen::MatrixXd*)R_T.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_T.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_FREE_VAR( V.m_iMemLogID, ((Eigen::MatrixXd*)V.m_pMatrix)->rows() * ((Eigen::MatrixXd*)V.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_FREE_VAR( T.m_iMemLogID, ((Eigen::MatrixXd*)T.m_pMatrix)->rows() * ((Eigen::MatrixXd*)T.m_pMatrix)->cols()*sizeof(double) );
+
+	Eigen::MatrixXd & mR = *(Eigen::MatrixXd*)R_T.m_pMatrix;
+	Eigen::MatrixXd & B = *(Eigen::MatrixXd*)V.m_pMatrix;
+	Eigen::MatrixXd & mT = *(Eigen::MatrixXd*)T.m_pMatrix;
+
+	// A has the positive diagonal of L. Column j of B is nonzero only in its first kb_j = keep[ j ] - j rows,
+	// the removed rows before kept row j, and the reflectors keep it so
+	Eigen::MatrixXd A = Eigen::MatrixXd::Zero( n_K, n_K );
+	B.setZero( k, n_K );
+	mT.setZero( nb, n_K );
+
+	for (int i = 0; i < n_K; i++)
+		for (int j = i; j < n_K; j++)
+			A( i, j ) = mL( row + keep[ j ], row + keep[ i ] );
+
+	for (int i = 0; i < k; i++)
+		for (int j = removed[ i ] - i; j < n_K; j++)
+			B( i, j ) = mL( row + keep[ j ], row + removed[ i ] );
+
+	for (int b0 = 0; b0 < n_K; b0 += nb) {
+
+		const int mb = std::min( nb, n_K - b0 );
+		const int kk = keep[ b0 + mb - 1 ] - (b0 + mb - 1); // Removed rows the block touches
+
+		// Panel: H_j = I - tau v v^T with v = ( 1 ; B( 0 : kb_j, j ) ), tau on the diagonal of the block's T.
+		// A( j, j ) is untouched until its own reflector, so alpha > 0 and alpha - beta needs no subtraction
+		for (int jj = 0; jj < mb; jj++) {
+
+			const int j = b0 + jj;
+			const int kb = keep[ j ] - j;
+			const double xx = B.col( j ).head( kb ).squaredNorm();
+			if (xx == 0.0)
+				continue;
+
+			const double alpha = A( j, j );
+			const double beta = sqrt( alpha * alpha + xx );
+			const double alpha_beta = -xx / (alpha + beta);
+			const double tau = -alpha_beta / beta;
+
+			B.col( j ).head( kb ) /= alpha_beta;
+			A( j, j ) = beta;
+			mT( jj, j ) = tau;
+
+			const int nc = b0 + mb - j - 1;
+			if (nc > 0) {
+				const Eigen::RowVectorXd w = A.row( j ).segment( j + 1, nc ) + B.col( j ).head( kb ).transpose() * B.block( 0, j + 1, kb, nc );
+				A.row( j ).segment( j + 1, nc ) -= tau * w;
+				B.block( 0, j + 1, kb, nc ) -= (tau * B.col( j ).head( kb )) * w;
+			}
+		}
+
+		// T of the block: H_b0 .. H_b0+mb-1 = I - V T V^T, the unit parts of v lie in different rows
+		for (int i = 1; i < mb; i++) {
+			const double tau = mT( i, b0 + i );
+			if (tau == 0.0)
+				continue;
+			const int kb = keep[ b0 + i ] - (b0 + i);
+			const Eigen::VectorXd y = B.block( 0, b0, kb, i ).transpose() * B.col( b0 + i ).head( kb );
+			const Eigen::VectorXd z = mT.block( 0, b0, i, i ).triangularView<Eigen::Upper>() * y;
+			mT.block( 0, b0 + i, i, 1 ) = -tau * z;
+		}
+
+		// The rest of the block rows of A and of the touched rows of B by Q_b^T = I - V T^T V^T
+		const int nt = n_K - b0 - mb;
+		if ((nt > 0) && (kk > 0)) {
+			Eigen::MatrixXd W = A.block( b0, b0 + mb, mb, nt );
+			W.noalias() += B.block( 0, b0, kk, mb ).transpose() * B.block( 0, b0 + mb, kk, nt );
+			const Eigen::MatrixXd TW = mT.block( 0, b0, mb, mb ).transpose() * W;
+			A.block( b0, b0 + mb, mb, nt ) -= TW;
+			B.block( 0, b0 + mb, kk, nt ).noalias() -= B.block( 0, b0, kk, mb ) * TW;
+		}
+	}
+
+	mR = A.transpose();
+
+	PK_MEMLOG_ALLOCATE_VAR( R_T.m_iMemLogID, ((Eigen::MatrixXd*)R_T.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_T.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_ALLOCATE_VAR( V.m_iMemLogID, ((Eigen::MatrixXd*)V.m_pMatrix)->rows() * ((Eigen::MatrixXd*)V.m_pMatrix)->cols()*sizeof(double) );
+	PK_MEMLOG_ALLOCATE_VAR( T.m_iMemLogID, ((Eigen::MatrixXd*)T.m_pMatrix)->rows() * ((Eigen::MatrixXd*)T.m_pMatrix)->cols()*sizeof(double) );
+
+	PK_TIMER_STOP_3( LINALG_QR_RemoveRows );
+}
+
+
+
+
+void CPKLinAlg_Eigen::QR_RemoveRows_Apply( const CPKLAMatrixD_Eigen & V, const CPKLAMatrixD_Eigen & T, const std::vector<int> & keep,
+		CPKLAMatrixD_Eigen & X, int row ) {
+
+	Eigen::MatrixXd & mX = *(Eigen::MatrixXd*)X.m_pMatrix;
+	QR_RemoveRows_Apply_Raw( V, T, keep, mX.data(), (long)mX.rows(), (long)mX.cols(), row );
+}
+
+
+
+
+void CPKLinAlg_Eigen::QR_RemoveRows_Apply( const CPKLAMatrixD_Eigen & V, const CPKLAMatrixD_Eigen & T, const std::vector<int> & keep,
+		CPKLAVectorD_Eigen & x, int row ) {
+
+	Eigen::VectorXd & vx = *(Eigen::VectorXd*)x.m_pVector;
+	QR_RemoveRows_Apply_Raw( V, T, keep, vx.data(), (long)vx.size(), 1, row );
+}
+
+
+
+
+void CPKLinAlg_Eigen::QR_RemoveRows_Apply_Raw( const CPKLAMatrixD_Eigen & V, const CPKLAMatrixD_Eigen & T, const std::vector<int> & keep,
+		double *x, long rows_x, long cols, int row ) {
+
+	PK_TIMER_START_3( LINALG_QR_RemoveRows_Apply );
+
+	const Eigen::MatrixXd & mV = *(Eigen::MatrixXd*)V.m_pMatrix;
+	const Eigen::MatrixXd & mT = *(Eigen::MatrixXd*)T.m_pMatrix;
+	const int n_K = (int)keep.size();
+	const int k = (int)mV.rows();
+	const int s = n_K + k;
+	const int nb = (int)mT.rows();
+
+	if ((mV.cols() != n_K) || (mT.cols() != n_K) || (row < 0) || (row + s > rows_x) || ((n_K > 0) && (keep[ n_K - 1 ] >= s))) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::QR_RemoveRows_Apply(): Error: %d kept and %d removed rows from row %d on do not fit the %ld rows. This signals a bug!\n\n",
+			n_K, k, row, rows_x );
+		PKABORT;
+	}
+
+	// The kept rows first, then the removed ones, local to the block
+	std::vector<int> order( keep );
+	for (int i = 0, j = 0; i < s; i++) {
+		if ((j < n_K) && (keep[ j ] == i))
+			j++;
+		else
+			order.push_back( i );
+	}
+
+	// Fixed columns per chunk, so that the result does not depend on the number of threads
+	const long chunk = 64;
+	const long n_chunks = (cols + chunk - 1) / chunk;
+	Eigen::Map<Eigen::MatrixXd> mX( x, rows_x, cols );
+
+PK_PRAGMA_OMP( "omp parallel" )
+	{
+		Eigen::MatrixXd Y, G, W;
+
+PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
+		for (long ic = 0; ic < n_chunks; ic++) {
+
+			const long c0 = ic * chunk;
+			const long w = (cols - c0 < chunk) ? (cols - c0) : chunk;
+
+			Y.resize( s, w );
+			for (long c = 0; c < w; c++)
+				for (int i = 0; i < s; i++)
+					Y( i, c ) = mX( row + order[ i ], c0 + c );
+
+			for (int b0 = 0; b0 < n_K; b0 += nb) {
+				const int mb = std::min( nb, n_K - b0 );
+				const int kk = keep[ b0 + mb - 1 ] - (b0 + mb - 1);
+				if (kk == 0)
+					continue;
+				G = Y.middleRows( b0, mb );
+				G.noalias() += mV.block( 0, b0, kk, mb ).transpose() * Y.middleRows( n_K, kk );
+				W.noalias()  = mT.block( 0, b0, mb, mb ).transpose() * G; // Dense, Eigen's triangular product is slower here
+				Y.middleRows( b0, mb ) -= W;
+				Y.middleRows( n_K, kk ).noalias() -= mV.block( 0, b0, kk, mb ) * W;
+			}
+
+			for (long c = 0; c < w; c++)
+				for (int i = 0; i < n_K; i++)
+					mX( row + i, c0 + c ) = Y( i, c );
+		}
+	}
+
+	PK_TIMER_STOP_3( LINALG_QR_RemoveRows_Apply );
 }
 
 

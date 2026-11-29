@@ -259,6 +259,9 @@ public:
 	// Inserts n_new[ g ] rows after the n_old[ g ] rows of each row group g, in place; the new rows are left unset
 	void InsertRows( const std::vector<int> & n_old, const std::vector<int> & n_new );
 
+	// Keeps the first n_keep[ g ] of the n_old[ g ] rows of each row group g, puts rows[ g ] after them and drops the rest, in place
+	void ReplaceRows( const std::vector<int> & n_old, const std::vector<int> & n_keep, const std::vector<CPKLAMatrixD_Eigen> & rows );
+
 	void ScaleRow( int i, double f );
 
 	void Scale( double f );
@@ -572,6 +575,15 @@ public:
 
 	CPKLAMatrixD_Eigen MatMatMul_TN( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
+	// m1 * m2( row .. row + m1.cols() - 1, : )
+	CPKLAMatrixD_Eigen MatMatMul_Rows( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, int row );
+
+	// m1 * m2( row .. row + n_rows - 1, : )^T
+	CPKLAMatrixD_Eigen MatMatMul_NT_Rows( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, int row, int n_rows );
+
+	// m1^T * m2( row .. row + m1.rows() - 1, : )
+	CPKLAMatrixD_Eigen MatMatMul_TN_Rows( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2, int row );
+
 	CPKLAVectorD_Eigen MatMatMul_NT_Diag( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
 	CPKLAVectorD_Eigen MatMatMul_TN_Diag( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
@@ -587,6 +599,11 @@ public:
 	CPKLAMatrixD_Eigen MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen & m1, const CPKLAVectorD_Eigen & v2, const CPKLAMatrixD_Eigen & m3 );
 
 	CPKLAMatrixD_Eigen MatDiagMatMul_NNT( const CPKLAMatrixD_Eigen & m13, const CPKLAVectorD_Eigen & v2 );
+
+	// C += alpha * m1 * diag( v2 ) * m3^T, and the symmetric C += alpha * m13 * diag( v2 ) * m13^T
+	void MatDiagMatMul_NNT_Add( CPKLAMatrixD_Eigen & C, double alpha, const CPKLAMatrixD_Eigen & m1, const CPKLAVectorD_Eigen & v2, const CPKLAMatrixD_Eigen & m3 );
+
+	void MatDiagMatMul_NNT_Add( CPKLAMatrixD_Eigen & C, double alpha, const CPKLAMatrixD_Eigen & m13, const CPKLAVectorD_Eigen & v2 );
 
 	CPKLAMatrixD_Eigen MatAdd( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
@@ -626,22 +643,67 @@ public:
 
 	CPKLAMatrixD_Eigen MatKeepRowsCols( const CPKLAMatrixD_Eigen & m, std::vector<int> & i, std::vector<int> & j );
 
+	// m with new rows and columns after the old ones of each group, left unset
+	CPKLAMatrixD_Eigen MatInsertRowsCols( const CPKLAMatrixD_Eigen & m, const std::vector<int> & n_old_r, const std::vector<int> & n_new_r,
+			const std::vector<int> & n_old_c, const std::vector<int> & n_new_c );
+
+	// dst( dst_row + r, : ) = scale * src( src_row + r, : ) - sub( r, : ), on all threads; an empty sub for a scaled copy
+	void AssignRows_ScaleDiff( CPKLAMatrixD_Eigen & dst, int dst_row, const CPKLAMatrixD_Eigen & src, int src_row, int n_rows,
+			double scale, const CPKLAMatrixD_Eigen & sub );
+
+	// C( dst_r.., dst_c.. ) += sum of scale[ z ] * X[ z ], on all threads; with lower, only the lower triangle of the block
+	void AddBlocks_Scale( CPKLAMatrixD_Eigen & C, int dst_r, int dst_c, const std::vector<const CPKLAMatrixD_Eigen*> & X,
+			const std::vector<double> & scale, bool lower );
+
+	// m^T on all threads
+	CPKLAMatrixD_Eigen MatTranspose( const CPKLAMatrixD_Eigen & m );
+
 	void QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b, const CPKLAMatrixD_Eigen & Kuu_eye,
 			CPKLAMatrixD_Eigen & R_inv, bool silent );
 
-	bool Cholesky_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b, const CPKLAMatrixD_Eigen & Kuu_eye,
+	bool Cholesky_M_Stuff( const CPKLAMatrixD_Eigen & M, const CPKLAVectorD_Eigen & b, CPKLAVectorD_Eigen & Q_b, const CPKLAMatrixD_Eigen & Kuu_eye,
 			CPKLAMatrixD_Eigen & R_inv, bool silent );
 
-	void Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L );
+	void Cholesky_C_Stuff( const CPKLAMatrixD_Eigen & C, const CPKLAVectorD_Eigen & c, CPKLAVectorD_Eigen & Q_b, const CPKLAMatrixD_Eigen & L_inv,
+			CPKLAMatrixD_Eigen & R_inv, bool silent );
 
-	void Form_A_Matrix_SplitKuf( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels, const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L );
+	void Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector_sqrt,
+			const CPKLAMatrixD_Eigen & L );
 
-	void Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L );
+	void Form_A_Matrix_SplitKuf( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels,
+			const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L );
 
-	void Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels, const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L );
+	void Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector,
+			const CPKLAMatrixD_Eigen & L );
+
+	void Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels,
+			const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L );
+
+	void Form_C_Matrix( CPKLAMatrixD_Eigen & C, CPKLAVectorD_Eigen & c, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector,
+			const CPKLAVectorD_Eigen & y, const CPKLAMatrixD_Eigen & L, const std::vector<int> & L_blocks );
+
+	void Form_C_Matrix_SplitKuf( CPKLAMatrixD_Eigen & C, CPKLAVectorD_Eigen & c, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels,
+			const CPKLAVectorD_Eigen & noise_vector, const CPKLAVectorD_Eigen & y, const CPKLAMatrixD_Eigen & L, const std::vector<int> & L_blocks );
 
 	// L holds the SPD matrix on entry and its lower Cholesky factor on return
 	void Cholesky_Solve( CPKLAMatrixD_Eigen & L, const CPKLAMatrixD_Eigen & in, CPKLAMatrixD_Eigen & out );
+
+	// Rows row .. row + L.rows() - 1 of X are overwritten by L^-1 times them (L lower triangular)
+	void SolveLowerTriangularInPlace( const CPKLAMatrixD_Eigen & L, CPKLAMatrixD_Eigen & X, int row );
+
+	// Kept rows keep (ascending, local) of the lower triangular L from row on, L_KS = L( row + keep, row.. ): with the removed rows
+	// moved to the end, L_KS^T is triangular plus k rows, so each reflector touches one kept row and the removed rows before it.
+	// R_T = R^T with a positive diagonal; V the removed-row parts of the reflectors, T the triangular factors of their blocks side by side
+	void QR_RemoveRows( const CPKLAMatrixD_Eigen & L, int row, const std::vector<int> & keep, CPKLAMatrixD_Eigen & R_T,
+			CPKLAMatrixD_Eigen & V, CPKLAMatrixD_Eigen & T );
+
+	// Q^T of QR_RemoveRows() on the keep.size() + V.GetRows() rows of X from row on, in place, on all threads: the new rows
+	// end up in the first keep.size() of them, the others are left for the caller to drop
+	void QR_RemoveRows_Apply( const CPKLAMatrixD_Eigen & V, const CPKLAMatrixD_Eigen & T, const std::vector<int> & keep,
+			CPKLAMatrixD_Eigen & X, int row );
+
+	void QR_RemoveRows_Apply( const CPKLAMatrixD_Eigen & V, const CPKLAMatrixD_Eigen & T, const std::vector<int> & keep,
+			CPKLAVectorD_Eigen & x, int row );
 
 	void StableSortVector( CPKLAVectorD_Eigen & vec, bool reverse );
 
@@ -656,6 +718,10 @@ public:
 
 
 private:
+
+	// The column-major rows x rows_x cols block x of both QR_RemoveRows_Apply()
+	void QR_RemoveRows_Apply_Raw( const CPKLAMatrixD_Eigen & V, const CPKLAMatrixD_Eigen & T, const std::vector<int> & keep,
+			double *x, long rows_x, long cols, int row );
 
 	CPKInstance & m_IN;
 };
@@ -731,45 +797,59 @@ private:
 
 
 
-#define LA_MatMatMul                 m_LA.MatMatMul
-#define LA_MatMatMul_NT              m_LA.MatMatMul_NT
-#define LA_MatMatMul_TN              m_LA.MatMatMul_TN
-#define LA_MatMatMul_NT_Diag         m_LA.MatMatMul_NT_Diag
-#define LA_MatMatMul_TN_Diag         m_LA.MatMatMul_TN_Diag
-#define LA_MatMatMatMul              m_LA.MatMatMatMul
-#define LA_MatMatMatMul_TNN          m_LA.MatMatMatMul_TNN
-#define LA_MatMatMatMul_NNT          m_LA.MatMatMatMul_NNT
-#define LA_MatMatMatMatMatMul_TNNNN  m_LA.MatMatMatMatMatMul_TNNNN
-#define LA_MatDiagMatMul_NNT         m_LA.MatDiagMatMul_NNT
-#define LA_MatAdd                    m_LA.MatAdd
-#define LA_MatAddDiagonalMat         m_LA.MatAddDiagonalMat
-#define LA_MatDiff                   m_LA.MatDiff
-#define LA_MatVecMul                 m_LA.MatVecMul
-#define LA_MatVecMul_T               m_LA.MatVecMul_T
-#define LA_DotP                      m_LA.DotP
-#define LA_VecDiff                   m_LA.VecDiff
-#define LA_VecAdd                    m_LA.VecAdd
-#define LA_VecVecCWMul               m_LA.VecVecCWMul
-#define LA_VecScale                  m_LA.VecScale
-#define LA_MatScale                  m_LA.MatScale
-#define LA_VecKeepVals               m_LA.VecKeepVals
-#define LA_MatKeepRows               m_LA.MatKeepRows
-#define LA_MatKeepCols               m_LA.MatKeepCols
-#define LA_MatKeepRowsCols           m_LA.MatKeepRowsCols
-#define LA_QR_Stuff                  m_LA.QR_Stuff
-#define LA_Cholesky_Stuff            m_LA.Cholesky_Stuff
-#define LA_Form_A_Matrix             m_LA.Form_A_Matrix
-#define LA_Form_A_Matrix_SplitKuf    m_LA.Form_A_Matrix_SplitKuf
-#define LA_Form_M_Matrix             m_LA.Form_M_Matrix
-#define LA_Form_M_Matrix_SplitKuf    m_LA.Form_M_Matrix_SplitKuf
-#define LA_Cholesky_Solve            m_LA.Cholesky_Solve
-#define LA_StableSortVector          m_LA.StableSortVector
-#define LA_SelfAdjointEigenSolver    m_LA.SelfAdjointEigenSolver
-#define LA_DiagRegInverse            m_LA.DiagRegInverse
-#define LA_MatMaxAbsRowSum           m_LA.MatMaxAbsRowSum
-#define LA_DiagRegInvSeqDiscard      m_LA.DiagRegInvSeqDiscard
-#define LA_MatMaxAbsCWDiff           m_LA.MatMaxAbsCWDiff
-#define LA_MatMaxRelCWDiff           m_LA.MatMaxRelCWDiff
+#define LA_MatMatMul                    m_LA.MatMatMul
+#define LA_MatMatMul_NT                 m_LA.MatMatMul_NT
+#define LA_MatMatMul_TN                 m_LA.MatMatMul_TN
+#define LA_MatMatMul_Rows               m_LA.MatMatMul_Rows
+#define LA_MatMatMul_NT_Rows            m_LA.MatMatMul_NT_Rows
+#define LA_MatMatMul_TN_Rows            m_LA.MatMatMul_TN_Rows
+#define LA_MatMatMul_NT_Diag            m_LA.MatMatMul_NT_Diag
+#define LA_MatMatMul_TN_Diag            m_LA.MatMatMul_TN_Diag
+#define LA_MatMatMatMul                 m_LA.MatMatMatMul
+#define LA_MatMatMatMul_TNN             m_LA.MatMatMatMul_TNN
+#define LA_MatMatMatMul_NNT             m_LA.MatMatMatMul_NNT
+#define LA_MatMatMatMatMatMul_TNNNN     m_LA.MatMatMatMatMatMul_TNNNN
+#define LA_MatDiagMatMul_NNT            m_LA.MatDiagMatMul_NNT
+#define LA_MatDiagMatMul_NNT_Add        m_LA.MatDiagMatMul_NNT_Add
+#define LA_MatAdd                       m_LA.MatAdd
+#define LA_MatAddDiagonalMat            m_LA.MatAddDiagonalMat
+#define LA_MatDiff                      m_LA.MatDiff
+#define LA_MatVecMul                    m_LA.MatVecMul
+#define LA_MatVecMul_T                  m_LA.MatVecMul_T
+#define LA_DotP                         m_LA.DotP
+#define LA_VecDiff                      m_LA.VecDiff
+#define LA_VecAdd                       m_LA.VecAdd
+#define LA_VecVecCWMul                  m_LA.VecVecCWMul
+#define LA_VecScale                     m_LA.VecScale
+#define LA_MatScale                     m_LA.MatScale
+#define LA_VecKeepVals                  m_LA.VecKeepVals
+#define LA_MatKeepRows                  m_LA.MatKeepRows
+#define LA_MatKeepCols                  m_LA.MatKeepCols
+#define LA_MatKeepRowsCols              m_LA.MatKeepRowsCols
+#define LA_MatInsertRowsCols            m_LA.MatInsertRowsCols
+#define LA_AssignRows_ScaleDiff         m_LA.AssignRows_ScaleDiff
+#define LA_AddBlocks_Scale              m_LA.AddBlocks_Scale
+#define LA_MatTranspose                 m_LA.MatTranspose
+#define LA_QR_Stuff                     m_LA.QR_Stuff
+#define LA_Cholesky_M_Stuff             m_LA.Cholesky_M_Stuff
+#define LA_Cholesky_C_Stuff             m_LA.Cholesky_C_Stuff
+#define LA_Form_A_Matrix                m_LA.Form_A_Matrix
+#define LA_Form_A_Matrix_SplitKuf       m_LA.Form_A_Matrix_SplitKuf
+#define LA_Form_M_Matrix                m_LA.Form_M_Matrix
+#define LA_Form_M_Matrix_SplitKuf       m_LA.Form_M_Matrix_SplitKuf
+#define LA_Form_C_Matrix                m_LA.Form_C_Matrix
+#define LA_Form_C_Matrix_SplitKuf       m_LA.Form_C_Matrix_SplitKuf
+#define LA_Cholesky_Solve               m_LA.Cholesky_Solve
+#define LA_SolveLowerTriangularInPlace  m_LA.SolveLowerTriangularInPlace
+#define LA_QR_RemoveRows                m_LA.QR_RemoveRows
+#define LA_QR_RemoveRows_Apply          m_LA.QR_RemoveRows_Apply
+#define LA_StableSortVector             m_LA.StableSortVector
+#define LA_SelfAdjointEigenSolver       m_LA.SelfAdjointEigenSolver
+#define LA_DiagRegInverse               m_LA.DiagRegInverse
+#define LA_MatMaxAbsRowSum              m_LA.MatMaxAbsRowSum
+#define LA_DiagRegInvSeqDiscard         m_LA.DiagRegInvSeqDiscard
+#define LA_MatMaxAbsCWDiff              m_LA.MatMaxAbsCWDiff
+#define LA_MatMaxRelCWDiff              m_LA.MatMaxRelCWDiff
 
 
 

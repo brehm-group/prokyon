@@ -98,6 +98,8 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	m_n_stress_labels = 0;
 	m_n_sparse = 0;
 	m_n_labels = 0;
+	m_n_labels_dropped = 0;
+	m_n_labels_dropped_last = 0;
 	m_n_strucs = 0;
 	m_frame_id_counter = 0;
 	m_CUR_method = XFLARE_CUR_KUU; // default: Kuu-based CUR
@@ -106,10 +108,9 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	m_min_env_per_type = 500; // floor for the per-type cap
 	m_eps_floor = 1.0e-10; // regularizer for the CUR diag-inverse scores
 	m_tie_rel_tol = 1.0e-2; // CUR score tie tolerance (relative)
+	m_alpha_refine_steps = 5; // default value
 	m_Kuu_jitter = 2.5e-9; // default value (1e-8 absolute at sigma = 2)
 	m_label_count = std::vector<int>( 1, 0 );
-
-	//CUR_buffer.clear(); // not needed
 
 	m_n_kernels = (int)kernels.size();
 
@@ -272,7 +273,7 @@ std::vector<CPKLAVectorD> CXF_SparseGP::compute_cluster_uncertainties( const CXF
 		// Normalized spilling factor: the share of the environment's own prior variance that the sparse set fails
 		// to explain,  rho = ( k(a,a) - k_aU * Kuu^-1 * k_Ua ) / k(a,a),  in [0,1].
 		// k(a,a) is the natural scale here and is already at hand as K_self: it absorbs sigma^2 for the normalized
-		// kernels, the per-type coefficient for ICM, and the descriptor magnitude for DotProduct.
+		// kernels, the per-type coefficient for ICM kernel, and the descriptor magnitude for DotProduct kernel.
 		CPKLAVectorD rho = CPKLAVectorD::Zero( m_IN, K_self[ i ].GetDim() );
 
 		for (int j = 0; j < K_self[ i ].GetDim(); j++)
@@ -361,8 +362,9 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 		update_Kuu( cluster_descriptors );
 		update_Kuf( cluster_descriptors );
 	} else {
-		// Kuf is not updated, so the KnK cache no longer matches it
+		// Kuf is not updated, so the KnK and C_mat caches no longer match it
 		KnK_cache_clear();
+		C_mat_cache_clear();
 	}
 
 	// Store sparse environments.
@@ -1385,6 +1387,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 
 	} // END for i
 
+	// OS 18.11.2026: Original code, replaced by the in-place insert of the new rows above
 /*
 	// Compute kernels between new sparse environments and training structures.
 	//m_IN.pkiprintf( "update_Kuf n_kernels  %d \n", n_kernels );
@@ -1459,6 +1462,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 */
 
 	KnK_insert_envs( cluster_descriptors );
+	C_mat_insert_envs( cluster_descriptors );
 
 	PK_TIMER_STOP_2( XFLARE_update_Kuf );
 }
@@ -1625,6 +1629,7 @@ void CXF_SparseGP::add_training_structure(
 		for (int col = m_n_labels - n_struc_labels; col < m_n_labels; col++)
 			new_cols.push_back( col );
 		KnK_update_labels( new_cols, +1.0 );
+		C_mat_update_labels( new_cols, +1.0 );
 
 
 		#ifndef PK_XFLARE_NO_KUF
@@ -1641,8 +1646,9 @@ void CXF_SparseGP::add_training_structure(
 		m_n_stress_labels += n_stress;
 		m_n_labels += n_struc_labels;
 
-		// Kuf is not updated, so the KnK cache no longer matches it
+		// Kuf is not updated, so the KnK and C_mat caches no longer match it
 		KnK_cache_clear();
+		C_mat_cache_clear();
 	}
 
 	PK_TIMER_STOP_2( XFLARE_add_training_structure );
@@ -1783,6 +1789,53 @@ CPKLAMatrixD CXF_SparseGP::Kuu_jittered() const {
 
 
 
+// Sizes of the diagonal blocks of Kuu, kernel by kernel: one per type where the kernel is exactly zero
+// across types (NDP, DP, SE), else one for the whole kernel (ICM). Its Cholesky factor has the same blocks.
+std::vector<int> CXF_SparseGP::Kuu_diagonal_blocks() const {
+
+	std::vector<int> blocks;
+
+	for (int i = 0; i < m_n_kernels; i++) {
+
+		const int n = m_Kuu_kernels[ i ].GetRows();
+		const double *K = m_Kuu_kernels[ i ].GetRawPointer_CM_Const();
+		const std::vector<int> & n_types = m_sparse_descriptors[ i ].m_n_clusters_by_type;
+
+		int n_sum = 0;
+		for (int t = 0; t < (int)n_types.size(); t++)
+			n_sum += n_types[ t ];
+
+		// Each column of type t must be zero outside the rows of type t
+		bool by_type = (n_sum == n);
+		int first = 0;
+		for (int t = 0; by_type && (t < (int)n_types.size()); t++) {
+			const int last = first + n_types[ t ];
+			for (int c = first; by_type && (c < last); c++) {
+				const double *col = K + (size_t)c * n;
+				for (int r = 0; by_type && (r < first); r++)
+					by_type = (col[ r ] == 0.0);
+				for (int r = last; by_type && (r < n); r++)
+					by_type = (col[ r ] == 0.0);
+			}
+			first = last;
+		}
+
+		if (!by_type) {
+			blocks.push_back( n );
+			continue;
+		}
+
+		for (int t = 0; t < (int)n_types.size(); t++)
+			if (n_types[ t ] > 0)
+				blocks.push_back( n_types[ t ] );
+	}
+
+	return blocks;
+}
+
+
+
+
 #ifndef PK_XFLARE_NO_KUF
 
 
@@ -1905,18 +1958,20 @@ void CXF_SparseGP::update_matrices_QR( bool silent ) {
 
 
 /**
- * @brief One-pass Cholesky variant of update_matrices_QR().
+ * @brief Variant of update_matrices_QR() with the Cholesky of M = A^T A = Sigma^-1 in place of the QR of A.
  *
  * Instead of the QR of the tall matrix A, this factorizes M = A^T A = Sigma^-1 directly.
  * M << A (n_sparse × n_sparse) instead of (n_labels + n_sparse) × n_sparse,
- * but forming M squares the condition number, so the estimate is reported below and the
- * update_matrices_QR() serves as the fallback.
+ * but forming M squares the condition number, so update_matrices_Cholesky_C(), which never forms M,
+ * serves as the fallback.
+ * alpha is then refined with the residual of the tall system, which brings it to the QR level.
  *
- * @param silent  Whether to print the diagnostics.
+ * @param silent     Whether to print the diagnostics.
+ * @param use_cache  Whether to take Kuf D Kfu from the KnK cache, which the add/remove functions keep up to date.
  */
-void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
+void CXF_SparseGP::update_matrices_Cholesky_M( bool silent, bool use_cache ) {
 
-	PK_TIMER_START_2( XFLARE_update_matrices_Cholesky );
+	PK_TIMER_START_2( XFLARE_update_matrices_Cholesky_M );
 
 	// Get the inverse of Kuu from Cholesky decomposition.
 	const CPKLAMatrixD Kuu_eye = CPKLAMatrixD::Identity( m_IN, m_Kuu.GetRows(), m_Kuu.GetCols() );
@@ -1932,12 +1987,10 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	CPKLAMatrixD M( m_IN );
 
 	// Kuf * D * Kfu from the KnK cache if the kernels allow it, the add/remove functions keep it up to date
-	if (!KnK_cache_usable())
+	if (use_cache && !KnK_cache_usable())
 		precompute_KnK();
 
-	const bool from_cache = KnK_cache_usable();
-
-	if (from_cache) {
+	if (use_cache && KnK_cache_usable()) {
 
 		KnK_check_sizes();
 
@@ -1954,14 +2007,23 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 			}
 			count_i += m_Kuu_kernels[ i ].GetRows();
 		}
+
+	} else {
+
+		#ifdef PK_XFLARE_NO_KUF
+
+			// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
+
+			LA_Form_M_Matrix_SplitKuf( M, m_Kuu, m_Kuf_kernels, m_noise_vector, L );
+
+		#else
+
+			LA_Form_M_Matrix( M, m_Kuu, m_Kuf, m_noise_vector, L );
+
+		#endif
 	}
 
 	#ifdef PK_XFLARE_NO_KUF
-
-		// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
-
-		if (!from_cache)
-			LA_Form_M_Matrix_SplitKuf( M, m_Kuu, m_Kuf_kernels, m_noise_vector, L );
 
 		CPKLAVectorD b( m_IN, m_n_sparse ); // = sum of the m_Kuf_kernels rows
 
@@ -1974,23 +2036,20 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 
 	#else
 
-		if (!from_cache)
-			LA_Form_M_Matrix( M, m_Kuu, m_Kuf, m_noise_vector, L );
-
 		// Form b vector. This is A^T b of the QR path, i.e. Kuf * D * y.
 		const CPKLAVectorD b = LA_MatVecMul( m_Kuf, LA_VecVecCWMul( m_noise_vector, m_y ) );
 
 	#endif
 
 
-
 	// Cholesky decompose M.
 	CPKLAVectorD Q_b( m_IN );
 
-	if (!LA_Cholesky_Stuff( M, b, Q_b, Kuu_eye, m_R_inv, silent )) {
-		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky(): Warning: Cholesky of Sigma^-1 failed, falling back to the Householder QR path.\n" );
-		PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky );
-		update_matrices_QR( silent );
+	if (!LA_Cholesky_M_Stuff( M, b, Q_b, Kuu_eye, m_R_inv, silent )) {
+		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky_M(): Warning: Cholesky of Sigma^-1 failed, falling back to the Cholesky_C path.\n" );
+		PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky_M );
+		// Without the C_mat cache, which is maintained only when the Cholesky_C solver is configured
+		update_matrices_Cholesky_C( silent, false );
 		return;
 	}
 
@@ -1999,46 +2058,79 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	m_alpha = LA_MatVecMul( m_R_inv, Q_b );
 	//m_Sigma = LA_MatMatMul_NT( m_R_inv, m_R_inv ); // Formed in compute_likelihood_gradient_stable(), its only user
 
-	// Conditioning: for a triangular matrix the diagonal is the spectrum, and for any
-	// matrix σ_max >= |λ|_max and σ_min <= |λ|_min, hence
-	//   κ₂( R ) >= max|R_ii| / min|R_ii|,  and  κ₂( M ) = κ₂( R )^2.
-	// Because (R^-1)_ii = 1 / R_ii, the same ratio can be read off R_inv's diagonal.
-	// What is reported below is therefore a rigorous LOWER BOUND on the true condition
-	// number, obtained in O(n) from data already at hand.
-	//
-	// Forming M squares the conditioning, and the relative error left in Sigma and alpha
-	// then grows as eps * κ₂( M ). The Cholesky itself only breaks down near
-	//   κ₂( M ) ~ 1 / ( n * eps ),
-	// i.e. a few orders below 1/eps for a sparse set of size n, because the error growth
-	// of the factorization scales with the dimension. But that breakdown is already caught
-	// by the fallback above, and accuracy degrades continuously long before it. So the
-	// warning below is placed on the accuracy, at ~1.0e-4 relative error.
-	const double cond_warn_limit = 1.0e12;
 
-	double dmin = 1.0e300;
-	double dmax = 0.0;
+	// Refine alpha with the residual of the tall system of update_matrices_QR(),
+	// A^T ( b - A alpha ) = Kuf D ( y - Kfu alpha ) - L L^T alpha
+	// This corrects only alpha, i.e. the mean and the predicted energies/forces/stress. R_inv keeps its
+	// eps * cond2( M ) error, and with it the SOR/DTC variances and the likelihood (logdet, Sigma in the gradient).
+	// Each correction estimates the error of the alpha it is applied to: stop once it is negligible,
+	// and undo a step after which the corrections grew.
+	// Norms are taken after R: a prediction k^T alpha moves by at most sqrt( k^T Sigma k ) * |R dalpha|,
+	// and |R dalpha| shrinks monotonically down to the noise floor.
 
-	for (int z=0;z<m_R_inv_diag.GetDim();z++) {
-		const double d = fabs( m_R_inv_diag( z ) );
-		if (d < dmin)
-			dmin = d;
-		if (d > dmax)
-			dmax = d;
-	}
+	const double alpha_norm = sqrt( LA_DotP( Q_b, Q_b ) ); // |R alpha|
+	const double dalpha_norm_tol = 1.0e-9 * alpha_norm; // above the noise floor, far below what moves the predictions
+	double dalpha_norm_prev = 0.0;
 
-	const double cond_M = (dmin > 0.0) ? (dmax/dmin)*(dmax/dmin) : -1.0;
+	CPKLAVectorD alpha_prev( m_IN );
 
-	if (!silent)
-		m_IN.pkiprintf( PK_COL_GREY, "Cholesky: cond2( Sigma^-1 ) >= %.3E, relative error ~%.1E\n", cond_M, cond_M * DBL_EPSILON );
+	for (int step=0;step<m_alpha_refine_steps;step++) {
 
-	if (cond_M < 0.0) {
+		#ifdef PK_XFLARE_NO_KUF
 
-		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky(): Warning: The condition number of Sigma^-1 could not be estimated, R_inv has a zero on its diagonal.\n" );
+			CPKLAVectorD Kfu_alpha = CPKLAVectorD::Zero( m_IN, m_n_labels );
 
-	} else if (cond_M > cond_warn_limit) {
+			int count = 0;
+			for (int z=0;z<(int)m_Kuf_kernels.size();z++) {
+				Kfu_alpha = LA_VecAdd( Kfu_alpha, LA_MatVecMul_T( m_Kuf_kernels[ z ], m_alpha.GetSegment( count, m_Kuf_kernels[ z ].GetRows() ) ) );
+				count += m_Kuf_kernels[ z ].GetRows();
+			}
 
-		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky(): Warning: Estimated condition number of Sigma^-1 is large (%.3E, relative prediction errors ~%.1E).\n",
-			cond_M, cond_M * DBL_EPSILON );
+			const CPKLAVectorD noise_res = LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, Kfu_alpha ) );
+
+			CPKLAVectorD Kuf_noise_res( m_IN, m_n_sparse );
+
+			count = 0;
+			for (int z=0;z<(int)m_Kuf_kernels.size();z++) {
+				Kuf_noise_res.AssignSegment( LA_MatVecMul( m_Kuf_kernels[ z ], noise_res ), m_Kuf_kernels[ z ].GetRows(), 0, count );
+				count += m_Kuf_kernels[ z ].GetRows();
+			}
+
+		#else
+
+			const CPKLAVectorD Kuf_noise_res = LA_MatVecMul( m_Kuf, LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, LA_MatVecMul_T( m_Kuf, m_alpha ) ) ) );
+
+		#endif
+
+		// L^T is the lower block of A
+		const CPKLAVectorD r = LA_VecDiff( Kuf_noise_res, LA_MatVecMul( L, LA_MatVecMul_T( L, m_alpha ) ) );
+
+		const CPKLAVectorD R_dalpha = LA_MatVecMul_T( m_R_inv, r );
+		const CPKLAVectorD dalpha = LA_MatVecMul( m_R_inv, R_dalpha );
+
+		const double dalpha_norm = sqrt( LA_DotP( R_dalpha, R_dalpha ) ); // |R dalpha|
+
+		// Estimated relative error of alpha before this step, measured by how much it changes the predicted training labels
+		if (!silent)
+			m_IN.pkiprintf( PK_COL_GREY, "Cholesky: alpha refinement step %d, |R dalpha|/|R alpha| = %.1E\n",
+				step+1, (alpha_norm > 0.0) ? (dalpha_norm / alpha_norm) : 0.0 );
+
+		// Grew: the previous step made alpha worse, undo it
+		if ((step > 0) && (dalpha_norm >= dalpha_norm_prev)) {
+			// Already the first contraction: eps * cond2( M ) is near 1 or beyond
+			if (step == 1)
+				m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky_M(): Warning: Refinement of alpha did not converge, keeping the unrefined alpha.\n" );
+			m_alpha = alpha_prev;
+			break;
+		}
+
+		alpha_prev = m_alpha;
+		m_alpha = LA_VecAdd( m_alpha, dalpha );
+
+		if (dalpha_norm <= dalpha_norm_tol)
+			break;
+
+		dalpha_norm_prev = dalpha_norm;
 	}
 
 	InvalidateEnvCaches();
@@ -2049,7 +2141,124 @@ void CXF_SparseGP::update_matrices_Cholesky( bool silent ) {
 	Sigma.Print( 20, 20, "debug_cholesky.txt", "Sigma", 1.0 );
 	*/
 
-	PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky );
+	PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky_M );
+}
+
+
+
+
+/**
+ * @brief Variant of update_matrices_QR() with the Cholesky of C = I + B^T B in place of the QR of A.
+ *
+ * Sigma^-1 = M = L C L^T is split into the Kuu factor L (Kuu + jitter = L L^T) and
+ * C = L^-1 M L^-T = I + B^T B, with B = D^1/2 Kfu L^-T. M is never formed: L enters only through
+ * triangular solves, and only C is factorized. C >= I, so its Cholesky fails only when rounding reaches
+ * the margin of 1, near lambda_max( C ) ~ 1 / ( n^1.5 eps ), and alpha, R_inv and the logdet keep the
+ * accuracy of the Householder QR.
+ * GPflow's SGPR computes the same factors (its A is our B^T, its B our C):
+ * https://github.com/GPflow/GPflow/blob/develop/gpflow/models/sgpr.py#L201-L207
+ *
+ * @param silent     Whether to print the diagnostics.
+ * @param use_cache  Whether to take C from the C_mat cache, which the add/remove functions keep up to date.
+ */
+void CXF_SparseGP::update_matrices_Cholesky_C( bool silent, bool use_cache ) {
+
+	PK_TIMER_START_2( XFLARE_update_matrices_Cholesky_C );
+
+	if (use_cache && !C_mat_cache_usable())
+		precompute_C_mat();
+
+	// Form C = I + B^T B and c = B^T D^1/2 y = L^-1 Kuf D y.
+	CPKLAMatrixD C( m_IN );
+	CPKLAVectorD c( m_IN );
+
+	if (use_cache && C_mat_cache_usable()) {
+
+		C_mat_check_sizes();
+
+		// Only the lower triangle of C is filled, its Cholesky reads no more
+		C = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_sparse );
+		for (int k = 0; k < m_n_sparse; k++)
+			C( k, k ) = 1.0;
+		c = CPKLAVectorD::Zero( m_IN, m_n_sparse );
+
+		// L^-1 from the cached factors, as B^T was whitened with them: block-diagonal, L_it^-1 / sig_i
+		m_L_inv = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_sparse );
+
+		const double noise2[ 3 ] = { m_energy_noise * m_energy_noise, m_force_noise * m_force_noise, m_stress_noise * m_stress_noise };
+		const std::vector<CPKLAVectorD> *vecs[ 3 ] = { &m_C_vec_e, &m_C_vec_f, &m_C_vec_s };
+
+		// First row of kernel i in C
+		int count_i = 0;
+		for (int i = 0; i < m_n_kernels; i++) {
+
+			const double sig_i = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+			const int size_i = m_C_mat_BT[ i ].GetRows();
+
+			int pos = count_i;
+			for (int t = 0; t < (int)m_C_mat_L[ i ].size(); t++) {
+				const int n = m_C_mat_L[ i ][ t ].GetRows();
+				CPKLAMatrixD L_inv = CPKLAMatrixD::Identity( m_IN, n, n );
+				LA_SolveLowerTriangularInPlace( m_C_mat_L[ i ][ t ], L_inv, 0 );
+				m_L_inv.AssignBlock_Scale( L_inv, 1.0/sig_i, n, n, 0, 0, pos, pos );
+				pos += n;
+			}
+
+			// First column of kernel j in C, the blocks of the lower triangle only
+			int count_j = 0;
+			for (int j = 0; j <= i; j++) {
+				const double sig_j = m_kernels[ j ]->m_kernel_hyperparameters[ 0 ];
+				const double s = sig_i * sig_j;
+				const int ij = i * m_n_kernels + j;
+				LA_AddBlocks_Scale( C, count_i, count_j, { &m_C_mat_e[ ij ], &m_C_mat_f[ ij ], &m_C_mat_s[ ij ] },
+					{ s / noise2[ 0 ], s / noise2[ 1 ], s / noise2[ 2 ] }, j == i );
+				count_j += m_C_mat_BT[ j ].GetRows();
+			}
+
+			const CPKLAVectorD c_i = LA_VecAdd( LA_VecScale( sig_i / noise2[ 0 ], (*vecs[ 0 ])[ i ] ),
+			                                    LA_VecScale( sig_i / noise2[ 1 ], (*vecs[ 1 ])[ i ] ),
+			                                    LA_VecScale( sig_i / noise2[ 2 ], (*vecs[ 2 ])[ i ] ) );
+			c.AssignSegment( c_i, size_i, 0, count_i );
+
+			count_i += size_i;
+		}
+
+	} else {
+
+		// Get the inverse of Kuu from Cholesky decomposition.
+		const CPKLAMatrixD Kuu_eye = CPKLAMatrixD::Identity( m_IN, m_Kuu.GetRows(), m_Kuu.GetCols() );
+
+		// Cholesky decompose Kuu + jitter * sigma^2 * I.
+		CPKLAMatrixD L = Kuu_jittered(); // Overwritten by its Cholesky factor
+		LA_Cholesky_Solve( L, Kuu_eye, m_L_inv );
+
+		#ifdef PK_XFLARE_NO_KUF
+
+			// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
+
+			LA_Form_C_Matrix_SplitKuf( C, c, m_Kuf_kernels, m_noise_vector, m_y, L, Kuu_diagonal_blocks() );
+
+		#else
+
+			LA_Form_C_Matrix( C, c, m_Kuf, m_noise_vector, m_y, L, Kuu_diagonal_blocks() );
+
+		#endif
+	}
+
+	m_L_diag = m_L_inv.GetDiagonalVector();
+
+	// Cholesky decompose C.
+	CPKLAVectorD Q_b( m_IN );
+	LA_Cholesky_C_Stuff( C, c, Q_b, m_L_inv, m_R_inv, silent );
+
+	m_R_inv_diag = m_R_inv.GetDiagonalVector();
+
+	m_alpha = LA_MatVecMul( m_R_inv, Q_b );
+	//m_Sigma = LA_MatMatMul_NT( m_R_inv, m_R_inv ); // Formed in compute_likelihood_gradient_stable(), its only user
+
+	InvalidateEnvCaches();
+
+	PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky_C );
 }
 
 
@@ -3116,6 +3325,702 @@ void CXF_SparseGP::KnK_remove_envs( int ikernel, std::vector<int> & id_keep ) {
 	}
 
 	PK_TIMER_STOP_2( XFLARE_update_KnK );
+}
+
+
+
+
+bool CXF_SparseGP::C_mat_cache_usable() const {
+
+	// Normalized by sigma like the KnK cache, so the same condition holds
+	for (int i = 0; i < m_n_kernels; i++)
+		if (m_kernels[ i ]->m_kernel_hyperparameters.size() != 1)
+			return false;
+
+	return ((int)m_C_mat_e.size() == m_n_kernels * m_n_kernels);
+}
+
+
+
+
+// The diagonal blocks of the cache scaled as in update_matrices_Cholesky_C(), so it holds for any hyperparameters,
+// in the layout of set_hyperparameters(): sigma of every kernel, then the energy, force and stress noises
+double CXF_SparseGP::C_mat_max_diagonal( const std::vector<double> & hyps ) const {
+
+	const int nk = m_n_kernels;
+
+	if (!C_mat_cache_usable() || ((int)hyps.size() != nk + 3)) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_max_diagonal(): Error: No usable C_mat cache, or %d hyperparameters for %d kernels. This signals a bug!\n\n",
+			(int)hyps.size(), nk );
+		PKABORT;
+	}
+
+	const double noise2[ 3 ] = { hyps[ nk ] * hyps[ nk ], hyps[ nk + 1 ] * hyps[ nk + 1 ], hyps[ nk + 2 ] * hyps[ nk + 2 ] };
+	const std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_C_mat_e, &m_C_mat_f, &m_C_mat_s };
+
+	double c_max = 1.0;
+	for (int i = 0; i < nk; i++) {
+		const int ii = i * nk + i;
+		const double s = hyps[ i ] * hyps[ i ];
+		for (int k = 0; k < m_C_mat_e[ ii ].GetRows(); k++) {
+			double c_kk = 1.0;
+			for (int c = 0; c < 3; c++)
+				c_kk += s / noise2[ c ] * (*cache[ c ])[ ii ]( k, k );
+			c_max = std::max( c_max, c_kk );
+		}
+	}
+
+	return c_max;
+}
+
+
+
+
+// The C_mat cache must match the current sparse sets and labels. Called where the cache is read.
+void CXF_SparseGP::C_mat_check_sizes() const {
+
+	const std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_C_mat_e, &m_C_mat_f, &m_C_mat_s };
+	const std::vector<CPKLAVectorD> *vecs[ 3 ] = { &m_C_vec_e, &m_C_vec_f, &m_C_vec_s };
+
+	for (int i = 0; i < m_n_kernels; i++) {
+
+		const int size_i = m_Kuu_kernels[ i ].GetRows();
+
+		if ((m_C_mat_BT[ i ].GetRows() != size_i) || (m_C_mat_BT[ i ].GetCols() != m_n_labels)) {
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_check_sizes(): Error: C_mat cache B^T of kernel %d is %d x %d, but the sparse set and the labels are %d x %d. This signals a bug!\n\n",
+				i+1, m_C_mat_BT[ i ].GetRows(), m_C_mat_BT[ i ].GetCols(), size_i, m_n_labels );
+			PKABORT;
+		}
+
+		// One Kuu factor per type, at the size of its block
+		bool types_match = ((int)m_C_mat_L[ i ].size() == m_sparse_descriptors[ i ].m_n_types);
+		for (int t = 0; types_match && (t < (int)m_C_mat_L[ i ].size()); t++)
+			if (m_C_mat_L[ i ][ t ].GetRows() != m_sparse_descriptors[ i ].m_n_clusters_by_type[ t ])
+				types_match = false;
+
+		if (!types_match) {
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_check_sizes(): Error: The C_mat cache Kuu factors of kernel %d do not match its sparse set by type. This signals a bug!\n\n", i+1 );
+			PKABORT;
+		}
+
+		for (int c = 0; c < 3; c++) {
+
+			if ((*vecs[ c ])[ i ].GetDim() != size_i) {
+				m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_check_sizes(): Error: C_mat cache vector of kernel %d has %d entries, but the sparse set %d. This signals a bug!\n\n",
+					i+1, (*vecs[ c ])[ i ].GetDim(), size_i );
+				PKABORT;
+			}
+
+			for (int j = 0; j < m_n_kernels; j++) {
+				const CPKLAMatrixD & block = (*cache[ c ])[ i * m_n_kernels + j ];
+				if ((block.GetRows() != size_i) || (block.GetCols() != m_Kuu_kernels[ j ].GetRows())) {
+					m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_check_sizes(): Error: C_mat cache block (%d,%d) is %d x %d, but the sparse sets are %d x %d. This signals a bug!\n\n",
+						i+1, j+1, block.GetRows(), block.GetCols(), size_i, m_Kuu_kernels[ j ].GetRows() );
+					PKABORT;
+				}
+			}
+		}
+	}
+}
+
+
+
+
+// Empties the C_mat cache, the next Cholesky_C update builds it again
+void CXF_SparseGP::C_mat_cache_clear() {
+
+	m_C_mat_L.clear();
+	m_C_mat_BT.clear();
+	m_C_mat_e.clear();
+	m_C_mat_f.clear();
+	m_C_mat_s.clear();
+	m_C_vec_e.clear();
+	m_C_vec_f.clear();
+	m_C_vec_s.clear();
+}
+
+
+
+
+// Builds the C_mat cache from scratch. Per kernel and type the Cholesky factor L of Kuu / sig^2 + jitter,
+// then B^T = L^-1 Kuf / sig^2, and per noise type ( e, f, s ) the blocks B^T_i diag( noise_one ) B^T_j^T
+// and the vectors B^T_i ( noise_one * y )
+void CXF_SparseGP::precompute_C_mat() {
+
+	C_mat_cache_clear();
+	m_n_labels_dropped_last = m_n_labels_dropped;
+
+	// Leave the cache empty for kernels the scheme does not apply to
+	for (int i = 0; i < m_n_kernels; i++)
+		if (m_kernels[ i ]->m_kernel_hyperparameters.size() != 1)
+			return;
+
+	PK_TIMER_START_2( XFLARE_precompute_C_mat );
+
+	const int nk = m_n_kernels;
+
+	for (int i = 0; i < nk; i++) {
+
+		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+
+		m_C_mat_BT.push_back( LA_MatScale( 1.0/(sig*sig), m_Kuf_kernels[ i ] ) );
+		m_C_mat_L.push_back( std::vector<CPKLAMatrixD>() );
+
+		// Kuu is block-diagonal by type, and so is its factor
+		int pos = 0;
+		for (int t = 0; t < m_sparse_descriptors[ i ].m_n_types; t++) {
+
+			const int n = m_sparse_descriptors[ i ].m_n_clusters_by_type[ t ];
+
+			CPKLAMatrixD L = LA_MatAddDiagonalMat( LA_MatScale( 1.0/(sig*sig), m_Kuu_kernels[ i ].GetBlock( pos, pos, n, n ) ),
+				CPKLAVectorD::Constant( m_IN, n, m_Kuu_jitter ) ); // Overwritten by its Cholesky factor
+
+			// Only the factor is needed, B^T is whitened in place
+			CPKLAMatrixD unused( m_IN );
+			LA_Cholesky_Solve( L, CPKLAMatrixD::Zero( m_IN, n, 0 ), unused );
+			LA_SolveLowerTriangularInPlace( L, m_C_mat_BT[ i ], pos );
+
+			m_C_mat_L[ i ].push_back( L );
+			pos += n;
+		}
+	}
+
+	const CPKLAVectorD e_y = LA_VecVecCWMul( m_e_noise_one, m_y );
+	const CPKLAVectorD f_y = LA_VecVecCWMul( m_f_noise_one, m_y );
+	const CPKLAVectorD s_y = LA_VecVecCWMul( m_s_noise_one, m_y );
+
+	for (int i = 0; i < nk; i++) {
+
+		for (int j = 0; j < nk; j++) {
+
+			// Blocks below the diagonal are the transposes of the ones above
+			if (j < i) {
+				m_C_mat_e.push_back( m_C_mat_e[ j * nk + i ].Transpose() );
+				m_C_mat_f.push_back( m_C_mat_f[ j * nk + i ].Transpose() );
+				m_C_mat_s.push_back( m_C_mat_s[ j * nk + i ].Transpose() );
+				continue;
+			}
+
+			m_C_mat_e.push_back( KnK_noise_product( m_C_mat_BT[ i ], m_C_mat_BT[ j ], m_e_noise_one ) );
+			m_C_mat_f.push_back( KnK_noise_product( m_C_mat_BT[ i ], m_C_mat_BT[ j ], m_f_noise_one ) );
+			m_C_mat_s.push_back( KnK_noise_product( m_C_mat_BT[ i ], m_C_mat_BT[ j ], m_s_noise_one ) );
+		}
+
+		m_C_vec_e.push_back( LA_MatVecMul( m_C_mat_BT[ i ], e_y ) );
+		m_C_vec_f.push_back( LA_MatVecMul( m_C_mat_BT[ i ], f_y ) );
+		m_C_vec_s.push_back( LA_MatVecMul( m_C_mat_BT[ i ], s_y ) );
+	}
+
+	PK_TIMER_STOP_2( XFLARE_precompute_C_mat );
+}
+
+
+
+
+// C += sign * A * diag( noise_one ) * B^T, as KnK_noise_product() but accumulated into C
+void CXF_SparseGP::C_mat_noise_product_add( CPKLAMatrixD & C, double sign, const CPKLAMatrixD & A, const CPKLAMatrixD & B, const CPKLAVectorD & noise_one ) {
+
+	// Diagonal blocks pass the same matrix twice, so the product is symmetric
+	const bool same = (&A == &B);
+
+	std::vector<int> cols;
+	for (int z = 0; z < noise_one.GetDim(); z++)
+		if (noise_one( z ) != 0.0)
+			cols.push_back( z );
+
+	// E.g. no stress labels
+	if (cols.empty())
+		return;
+
+	// Most columns carry weight (forces): a gathered copy would need more memory than it saves
+	if (2 * (int)cols.size() > noise_one.GetDim()) {
+		if (same)
+			LA_MatDiagMatMul_NNT_Add( C, sign, A, noise_one );
+		else
+			LA_MatDiagMatMul_NNT_Add( C, sign, A, noise_one, B );
+		return;
+	}
+
+	// Few columns carry weight (energies, stresses): multiply only those
+	const CPKLAMatrixD A_cols = LA_MatKeepCols( A, cols );
+	const CPKLAVectorD v_cols = LA_VecKeepVals( noise_one, cols );
+
+	if (same)
+		LA_MatDiagMatMul_NNT_Add( C, sign, A_cols, v_cols );
+	else
+		LA_MatDiagMatMul_NNT_Add( C, sign, A_cols, v_cols, LA_MatKeepCols( B, cols ) );
+}
+
+
+
+
+// Adds ( sign = +1, new frame ) or subtracts ( sign = -1, dropped frames ) the label columns cols in the C_mat cache.
+// The columns of a new frame are appended to B^T, those of dropped frames are removed from it.
+void CXF_SparseGP::C_mat_update_labels( std::vector<int> & cols, double sign ) {
+
+	if (!C_mat_cache_usable())
+		return;
+
+	PK_TIMER_START_2( XFLARE_update_C_mat );
+
+	const int nk = m_n_kernels;
+	const int n_cols = m_C_mat_BT[ 0 ].GetCols();
+
+	// Subtracting cancels, so its rounding stays relative to the subtracted columns:
+	// once more were subtracted since the last build than are left, the next solve rebuilds the cache
+	if ((sign < 0.0) && (m_n_labels_dropped - m_n_labels_dropped_last > n_cols - (int)cols.size())) {
+		C_mat_cache_clear();
+		PK_TIMER_STOP_2( XFLARE_update_C_mat );
+		return;
+	}
+
+	// Whitened label columns: computed for a new frame, taken from B^T for dropped ones
+	std::vector<CPKLAMatrixD> BT_cols;
+
+	if (sign > 0.0) {
+
+		// add_training_structure() appends the frame, so its columns follow the cached ones
+		for (int z = 0; z < (int)cols.size(); z++) {
+			if (cols[ z ] != n_cols + z) {
+				m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_update_labels(): Error: New label column %d does not follow the %d cached ones. This signals a bug!\n\n",
+					cols[ z ], n_cols );
+				PKABORT;
+			}
+		}
+
+		for (int i = 0; i < nk; i++) {
+
+			const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+
+			BT_cols.push_back( LA_MatScale( 1.0/(sig*sig), LA_MatKeepCols( m_Kuf_kernels[ i ], cols ) ) );
+
+			int pos = 0;
+			for (int t = 0; t < (int)m_C_mat_L[ i ].size(); t++) {
+				LA_SolveLowerTriangularInPlace( m_C_mat_L[ i ][ t ], BT_cols[ i ], pos );
+				pos += m_C_mat_L[ i ][ t ].GetRows();
+			}
+
+			m_C_mat_BT[ i ].ConservativeResize( m_C_mat_BT[ i ].GetRows(), n_cols + (int)cols.size() );
+			m_C_mat_BT[ i ].AssignBlock( BT_cols[ i ], BT_cols[ i ].GetRows(), (int)cols.size(), 0, 0, 0, n_cols );
+		}
+
+	} else {
+
+		for (int i = 0; i < nk; i++)
+			BT_cols.push_back( LA_MatKeepCols( m_C_mat_BT[ i ], cols ) );
+	}
+
+	const CPKLAVectorD e_one = LA_VecKeepVals( m_e_noise_one, cols );
+	const CPKLAVectorD f_one = LA_VecKeepVals( m_f_noise_one, cols );
+	const CPKLAVectorD s_one = LA_VecKeepVals( m_s_noise_one, cols );
+	const CPKLAVectorD y_cols = LA_VecKeepVals( m_y, cols );
+
+	for (int i = 0; i < nk; i++) {
+
+		for (int j = i; j < nk; j++) {
+
+			const int count_ij = i * nk + j;
+
+			C_mat_noise_product_add( m_C_mat_e[ count_ij ], sign, BT_cols[ i ], BT_cols[ j ], e_one );
+			C_mat_noise_product_add( m_C_mat_f[ count_ij ], sign, BT_cols[ i ], BT_cols[ j ], f_one );
+			C_mat_noise_product_add( m_C_mat_s[ count_ij ], sign, BT_cols[ i ], BT_cols[ j ], s_one );
+
+			if (j > i) {
+				const int count_ji = j * nk + i;
+				m_C_mat_e[ count_ji ] = m_C_mat_e[ count_ij ].Transpose();
+				m_C_mat_f[ count_ji ] = m_C_mat_f[ count_ij ].Transpose();
+				m_C_mat_s[ count_ji ] = m_C_mat_s[ count_ij ].Transpose();
+			}
+		}
+
+		m_C_vec_e[ i ].AddScaled( LA_MatVecMul( BT_cols[ i ], LA_VecVecCWMul( e_one, y_cols ) ), sign );
+		m_C_vec_f[ i ].AddScaled( LA_MatVecMul( BT_cols[ i ], LA_VecVecCWMul( f_one, y_cols ) ), sign );
+		m_C_vec_s[ i ].AddScaled( LA_MatVecMul( BT_cols[ i ], LA_VecVecCWMul( s_one, y_cols ) ), sign );
+	}
+
+	// Dropped columns leave B^T last, the products above needed them
+	if (sign < 0.0) {
+
+		std::vector<int> keep;
+		int z = 0;
+		for (int col = 0; col < n_cols; col++) {
+			if ((z < (int)cols.size()) && (cols[ z ] == col)) {
+				z++;
+				continue;
+			}
+			keep.push_back( col );
+		}
+
+		for (int i = 0; i < nk; i++)
+			m_C_mat_BT[ i ] = LA_MatKeepCols( m_C_mat_BT[ i ], keep );
+	}
+
+	PK_TIMER_STOP_2( XFLARE_update_C_mat );
+}
+
+
+
+
+// Inserts the rows and columns of new sparse atom environments into the C_mat cache. Called at the end of update_Kuf(),
+// like KnK_insert_envs(), with the same layout: per type, the old atom environments first, then the new ones.
+// The Kuu factor of a type grows by a bordered Cholesky, so the old rows of B^T keep their values.
+void CXF_SparseGP::C_mat_insert_envs( const std::vector<CXF_ClusterDescriptor> & cluster_descriptors ) {
+
+	if (!C_mat_cache_usable())
+		return;
+
+	PK_TIMER_START_2( XFLARE_update_C_mat );
+
+	const int nk = m_n_kernels;
+
+	// Old and new counts per type, and the rows of the new environments in the new layout
+	std::vector<std::vector<int> > n_old( nk ), n_new( nk ), new_rows( nk );
+
+	for (int i = 0; i < nk; i++) {
+
+		int pos = 0;
+		for (int t = 0; t < cluster_descriptors[ i ].m_n_types; t++) {
+			n_old[ i ].push_back( m_sparse_descriptors[ i ].m_n_clusters_by_type[ t ] );
+			n_new[ i ].push_back(  cluster_descriptors[ i ].m_n_clusters_by_type[ t ] );
+			// Skip the old environments of type t, the new ones follow them
+			pos += n_old[ i ][ t ];
+			for (int k = 0; k < n_new[ i ][ t ]; k++)
+				new_rows[ i ].push_back( pos++ );
+		}
+
+		// The cache must still match the sparse set without the new environments, type by type
+		bool match = ((m_C_mat_BT[ i ].GetRows() == m_sparse_descriptors[ i ].m_n_clusters) && (m_C_mat_L[ i ].size() == n_old[ i ].size()));
+		for (int t = 0; match && (t < (int)n_old[ i ].size()); t++)
+			if (m_C_mat_L[ i ][ t ].GetRows() != n_old[ i ][ t ])
+				match = false;
+
+		if (!match) {
+			m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_insert_envs(): Error: The C_mat cache holds %d atom environments of kernel %d, but the sparse set %d (or other counts by type). This signals a bug!\n\n",
+				m_C_mat_BT[ i ].GetRows(), i+1, m_sparse_descriptors[ i ].m_n_clusters );
+			PKABORT;
+		}
+	}
+
+	int n_new_total = 0;
+	for (int i = 0; i < nk; i++)
+		n_new_total += (int)new_rows[ i ].size();
+
+	// Nothing new: the cache still matches
+	if (n_new_total == 0) {
+		PK_TIMER_STOP_2( XFLARE_update_C_mat );
+		return;
+	}
+
+	// Inserting k environments costs about 2 * k * N * M, a rebuild N * M^2 (M after the insert)
+	int n_sparse_total = 0;
+	for (int i = 0; i < nk; i++)
+		n_sparse_total += m_Kuf_kernels[ i ].GetRows();
+
+	if (2 * n_new_total > n_sparse_total) {
+		C_mat_cache_clear();
+		PK_TIMER_STOP_2( XFLARE_update_C_mat );
+		return;
+	}
+
+	// The new B^T rows of each kernel, type by type as in new_rows, for the noise products below
+	std::vector<CPKLAMatrixD> BT_new;
+
+	// Kuu factors and B^T rows of all kernels first, the noise products below need the new rows of every kernel
+	for (int i = 0; i < nk; i++) {
+
+		const int n_labels = m_C_mat_BT[ i ].GetCols();
+		BT_new.push_back( CPKLAMatrixD::Unset( m_IN, (int)new_rows[ i ].size(), n_labels ) );
+
+		if (new_rows[ i ].empty())
+			continue;
+
+		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+
+		// The old rows keep their values, the new rows of each type follow them, as in Kuf
+		m_C_mat_BT[ i ].InsertRows( n_old[ i ], n_new[ i ] );
+
+		int pos = 0; // First row of type t in the new layout
+		int r = 0;   // First row of type t in BT_new
+		for (int t = 0; t < (int)n_old[ i ].size(); t++) {
+
+			const int no = n_old[ i ][ t ];
+			const int nn = n_new[ i ][ t ];
+
+			if (nn == 0) {
+				pos += no;
+				continue;
+			}
+
+			// [ L 0 ; l21^T l22 ] with l21 = L^-1 k_on and l22 l22^T = S = k_nn + jitter - l21^T l21
+			CPKLAMatrixD S = LA_MatAddDiagonalMat( LA_MatScale( 1.0/(sig*sig), m_Kuu_kernels[ i ].GetBlock( pos + no, pos + no, nn, nn ) ),
+				CPKLAVectorD::Constant( m_IN, nn, m_Kuu_jitter ) ); // Overwritten by l22
+
+			CPKLAMatrixD L = CPKLAMatrixD::Zero( m_IN, no + nn, no + nn );
+
+			CPKLAMatrixD l21_BT( m_IN ); // l21^T B^T_old, empty without old environments
+
+			if (no > 0) {
+
+				CPKLAMatrixD l21 = LA_MatScale( 1.0/(sig*sig), m_Kuu_kernels[ i ].GetBlock( pos, pos + no, no, nn ) );
+				LA_SolveLowerTriangularInPlace( m_C_mat_L[ i ][ t ], l21, 0 );
+
+				S = LA_MatDiff( S, LA_MatMatMul_TN( l21, l21 ) );
+				l21_BT = LA_MatMatMul_TN_Rows( l21, m_C_mat_BT[ i ], pos );
+
+				L.AssignBlock( m_C_mat_L[ i ][ t ], no, no, 0, 0, 0, 0 );
+				L.AssignBlock_T( l21, no, nn, 0, 0, no, 0 );
+			}
+
+			// New B^T rows l22^-1 ( Kuf_new / sig^2 - l21^T B^T_old ), solved in place with the factor alone
+			LA_AssignRows_ScaleDiff( BT_new[ i ], r, m_Kuf_kernels[ i ], pos + no, nn, 1.0/(sig*sig), l21_BT );
+
+			CPKLAMatrixD unused( m_IN );
+			LA_Cholesky_Solve( S, CPKLAMatrixD::Zero( m_IN, nn, 0 ), unused );
+			LA_SolveLowerTriangularInPlace( S, BT_new[ i ], r );
+
+			L.AssignBlock( S, nn, nn, 0, 0, no, no );
+			m_C_mat_L[ i ][ t ] = L;
+
+			LA_AssignRows_ScaleDiff( m_C_mat_BT[ i ], pos + no, BT_new[ i ], r, nn, 1.0, CPKLAMatrixD( m_IN ) );
+
+			pos += no + nn;
+			r += nn;
+		}
+	}
+
+	const CPKLAVectorD e_y = LA_VecVecCWMul( m_e_noise_one, m_y );
+	const CPKLAVectorD f_y = LA_VecVecCWMul( m_f_noise_one, m_y );
+	const CPKLAVectorD s_y = LA_VecVecCWMul( m_s_noise_one, m_y );
+
+	std::vector<CPKLAVectorD> *vecs[ 3 ] = { &m_C_vec_e, &m_C_vec_f, &m_C_vec_s };
+	const CPKLAVectorD *noise_y[ 3 ] = { &e_y, &f_y, &s_y };
+
+	// Rows of the new environments of kernel i in block ( i, j ), at index i * nk + j
+	std::vector<CPKLAMatrixD> R_e, R_f, R_s;
+
+	for (int i = 0; i < nk; i++) {
+
+		// B^T rows of the new environments of kernel i only
+		const CPKLAMatrixD & BT_rows = BT_new[ i ];
+
+		for (int j = 0; j < nk; j++) {
+
+			// Against all environments of kernel j, old and new
+			R_e.push_back( KnK_noise_product( BT_rows, m_C_mat_BT[ j ], m_e_noise_one ) );
+			R_f.push_back( KnK_noise_product( BT_rows, m_C_mat_BT[ j ], m_f_noise_one ) );
+			R_s.push_back( KnK_noise_product( BT_rows, m_C_mat_BT[ j ], m_s_noise_one ) );
+		}
+
+		if (new_rows[ i ].empty())
+			continue;
+
+		// Vector entries of the new environments, after the old ones of their type
+		for (int c = 0; c < 3; c++) {
+
+			const CPKLAVectorD v_rows = LA_MatVecMul( BT_rows, *noise_y[ c ] );
+			CPKLAVectorD v = CPKLAVectorD::Unset( m_IN, m_C_mat_BT[ i ].GetRows() );
+
+			int src = 0, k = 0, dst = 0;
+			for (int t = 0; t < (int)n_old[ i ].size(); t++) {
+				v.AssignSegment( (*vecs[ c ])[ i ], n_old[ i ][ t ], src, dst );
+				v.AssignSegment( v_rows, n_new[ i ][ t ], k, dst + n_old[ i ][ t ] );
+				src += n_old[ i ][ t ];
+				k   += n_new[ i ][ t ];
+				dst += n_old[ i ][ t ] + n_new[ i ][ t ];
+			}
+
+			(*vecs[ c ])[ i ] = v;
+		}
+	}
+
+	// Rebuild the blocks ( i, j ) with i <= j for all three noise types, mirror the others
+	std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_C_mat_e, &m_C_mat_f, &m_C_mat_s };
+	const std::vector<CPKLAMatrixD> *rows[ 3 ] = { &R_e, &R_f, &R_s };
+
+	for (int c = 0; c < 3; c++) {
+
+		for (int i = 0; i < nk; i++) {
+
+			const int size_i = m_C_mat_BT[ i ].GetRows();
+
+			for (int j = i; j < nk; j++) {
+
+				const int size_j = m_C_mat_BT[ j ].GetRows();
+
+				// The old entries at their new rows and columns, with a gap for the new environments of each type.
+				// The two passes below write all of the gaps.
+				CPKLAMatrixD block = LA_MatInsertRowsCols( (*cache[ c ])[ i * nk + j ], n_old[ i ], n_new[ i ], n_old[ j ], n_new[ j ] );
+
+				// Columns of the new environments of kernel j, then the rows of those of kernel i
+				// R( j, i )^T: all environments of kernel i against the new ones of kernel j
+				const CPKLAMatrixD R_ji_T = (*rows[ c ])[ j * nk + i ].Transpose();
+				int k = 0, pos = 0;
+				for (int u = 0; u < (int)n_new[ j ].size(); u++) {
+					pos += n_old[ j ][ u ];
+					block.AssignBlock( R_ji_T, size_i, n_new[ j ][ u ], 0, k, 0, pos );
+					k   += n_new[ j ][ u ];
+					pos += n_new[ j ][ u ];
+				}
+
+				// Overwrites the new-new corner of the column pass with equal values (up to rounding)
+				k = 0, pos = 0;
+				for (int t = 0; t < (int)n_new[ i ].size(); t++) {
+					pos += n_old[ i ][ t ];
+					block.AssignBlock( (*rows[ c ])[ i * nk + j ], n_new[ i ][ t ], size_j, k, 0, pos, 0 );
+					k   += n_new[ i ][ t ];
+					pos += n_new[ i ][ t ];
+				}
+
+				// Block ( j, i ) is the exact transpose
+				if (j > i)
+					(*cache[ c ])[ j * nk + i ] = block.Transpose();
+				(*cache[ c ])[ i * nk + j ] = std::move( block );
+			}
+		}
+	}
+
+	PK_TIMER_STOP_2( XFLARE_update_C_mat );
+}
+
+
+
+
+// Rows of X by type, n_old[ t ] rows per type: the first n_lead[ t ] stay, the reflectors V[ t ], T[ t ] of QR_RemoveRows()
+// mix the others into keep[ t ].size() rows, in place. V[ t ] is empty for a type without kept rows after a removed one.
+void CXF_SparseGP::C_mat_transform_rows( CPKLAMatrixD & X, const std::vector<int> & n_old, const std::vector<int> & n_lead,
+		const std::vector<std::vector<int> > & keep, const std::vector<CPKLAMatrixD> & V, const std::vector<CPKLAMatrixD> & T ) {
+
+	std::vector<int> n_keep;
+	std::vector<CPKLAMatrixD> no_rows;
+	int src = 0;
+	for (int t = 0; t < (int)n_old.size(); t++) {
+		if (V[ t ].GetRows() > 0)
+			LA_QR_RemoveRows_Apply( V[ t ], T[ t ], keep[ t ], X, src + n_lead[ t ] );
+		n_keep.push_back( n_lead[ t ] + (int)keep[ t ].size() );
+		no_rows.push_back( CPKLAMatrixD( m_IN ) );
+		src += n_old[ t ];
+	}
+
+	X.ReplaceRows( n_old, n_keep, no_rows );
+}
+
+
+
+
+// Removes the discarded sparse atom environments of kernel ikernel from the C_mat cache, id_keep as in remove_sparse_envs().
+// Per type, the kept rows of the Kuu factor from the first removed one on are made triangular again by a QR, L_KS^T = Q R,
+// and Q^T mixes the same rows of B^T, of the C blocks and of the vectors. The rows before stay as they are.
+void CXF_SparseGP::C_mat_remove_envs( int ikernel, std::vector<int> & id_keep ) {
+
+	if (!C_mat_cache_usable())
+		return;
+
+	PK_TIMER_START_2( XFLARE_update_C_mat );
+
+	const int nk = m_n_kernels;
+	const int n_types = (int)m_C_mat_L[ ikernel ].size();
+
+	// Old counts by type from the cached factors, m_sparse_descriptors already holds the new ones
+	std::vector<int> n_old( n_types ), n_lead( n_types );
+	std::vector<std::vector<int> > keep_S( n_types );
+	std::vector<CPKLAMatrixD> V, T;
+
+	int first = 0; // First row of type t in the old layout
+	int z = 0;     // Position in id_keep
+
+	for (int t = 0; t < n_types; t++) {
+
+		const CPKLAMatrixD & L = m_C_mat_L[ ikernel ][ t ];
+		const int n = L.GetRows();
+
+		// Kept rows of type t, local to its block
+		std::vector<int> keep;
+		while ((z < (int)id_keep.size()) && (id_keep[ z ] < first + n))
+			keep.push_back( id_keep[ z++ ] - first );
+
+		// Rows before the first removed one
+		int p0 = 0;
+		while ((p0 < (int)keep.size()) && (keep[ p0 ] == p0))
+			p0++;
+
+		n_old[ t ] = n;
+		n_lead[ t ] = p0;
+		V.push_back( CPKLAMatrixD( m_IN ) );
+		T.push_back( CPKLAMatrixD( m_IN ) );
+		first += n;
+
+		// Nothing removed
+		if (p0 == n)
+			continue;
+
+		// Kept rows from p0 on, local to the trailing block S = p0 .. n - 1
+		for (int k = p0; k < (int)keep.size(); k++)
+			keep_S[ t ].push_back( keep[ k ] - p0 );
+
+		const int s = n - p0;
+		const int n_K = (int)keep_S[ t ].size();
+
+		CPKLAMatrixD L_new = CPKLAMatrixD::Zero( m_IN, p0 + n_K, p0 + n_K );
+		L_new.AssignBlock( L, p0, p0, 0, 0, 0, 0 );
+
+		if (n_K > 0) {
+
+			// Kept rows of L below the lead block: [ L_K,lead | L_KS ], with L_KS = R^T Q^T
+			CPKLAMatrixD R_T( m_IN );
+			LA_QR_RemoveRows( L, p0, keep_S[ t ], R_T, V[ t ], T[ t ] );
+
+			if (p0 > 0)
+				L_new.AssignBlock( LA_MatKeepRows( L.GetBlock( p0, 0, s, p0 ), keep_S[ t ] ), n_K, p0, 0, 0, p0, 0 );
+			L_new.AssignBlock( R_T, n_K, n_K, 0, 0, p0, p0 );
+		}
+
+		m_C_mat_L[ ikernel ][ t ] = L_new;
+	}
+
+	C_mat_transform_rows( m_C_mat_BT[ ikernel ], n_old, n_lead, keep_S, V, T );
+
+	std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_C_mat_e, &m_C_mat_f, &m_C_mat_s };
+	std::vector<CPKLAVectorD> *vecs[ 3 ] = { &m_C_vec_e, &m_C_vec_f, &m_C_vec_s };
+
+	for (int c = 0; c < 3; c++) {
+
+		for (int j = 0; j < nk; j++) {
+
+			const int count_ij = ikernel * nk + j;
+			const int count_ji = j * nk + ikernel;
+
+			CPKLAMatrixD & block = (*cache[ c ])[ count_ij ];
+			C_mat_transform_rows( block, n_old, n_lead, keep_S, V, T );
+
+			// The diagonal block also in its columns, as the rows of its transpose
+			if (j == ikernel) {
+				block = LA_MatTranspose( block );
+				C_mat_transform_rows( block, n_old, n_lead, keep_S, V, T );
+			} else
+				(*cache[ c ])[ count_ji ] = LA_MatTranspose( block );
+		}
+
+		// The vector the same way as the rows of B^T
+		CPKLAVectorD & v = (*vecs[ c ])[ ikernel ];
+		CPKLAVectorD v_new = CPKLAVectorD::Unset( m_IN, m_C_mat_BT[ ikernel ].GetRows() );
+
+		int src = 0, dst = 0;
+		for (int t = 0; t < n_types; t++) {
+
+			if (V[ t ].GetRows() > 0)
+				LA_QR_RemoveRows_Apply( V[ t ], T[ t ], keep_S[ t ], v, src + n_lead[ t ] );
+
+			const int n_keep = n_lead[ t ] + (int)keep_S[ t ].size();
+			v_new.AssignSegment( v, n_keep, src, dst );
+			dst += n_keep;
+
+			src += n_old[ t ];
+		}
+
+		(*vecs[ c ])[ ikernel ] = v_new;
+	}
+
+	PK_TIMER_STOP_2( XFLARE_update_C_mat );
 }
 
 
@@ -4711,8 +5616,9 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 	// reset CUR_buffer for this kernel
 	std::fill( m_CUR_buffer[ ikernel ].begin(), m_CUR_buffer[ ikernel ].end(), 0 );
 
-	// Slice the same environments out of the KnK cache
+	// Slice the same environments out of the KnK and C_mat caches
 	KnK_remove_envs( ikernel, id_keep );
+	C_mat_remove_envs( ikernel, id_keep );
 
 	// std::vector<int> structure_n_sparse( training_structures.size(), 0 );
 	// cumulative_training_type_count = *(new std::vector<std::vector<std::vector<int> > >( sparse_descriptors.size() ) );
@@ -4794,8 +5700,11 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 			keep.push_back( col );
 	}
 
-	// Subtract the dropped columns from the KnK cache, while Kuf and the noise vectors still hold them
+	m_n_labels_dropped += (int)dropped.size();
+
+	// Subtract the dropped columns from the KnK and C_mat caches, while Kuf and the noise vectors still hold them
 	KnK_update_labels( dropped, -1.0 );
+	C_mat_update_labels( dropped, -1.0 );
 
 	// Slice the label columns out of every per-kernel Kuf block,
 	// and out of the label-indexed vectors (shared across kernels)

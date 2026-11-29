@@ -22,12 +22,12 @@
 // ------------------------------------------------------------
 // Factorization Policies
 // ------------------------------------------------------------
-// SparseGP can solve for the posterior through more than one factorization. Each of them
-// gets a small policy carrying the call itself plus the two things that legitimately
+// SparseGP can solve for the posterior through more than one factorization, some with and without a cache.
+// Each solver path gets a small policy carrying the call itself plus the two things that legitimately
 // differ between them, so that the check_* helpers below stay method-agnostic.
 //
-// NOTE on solution_error(): the methods differ in their accuracy for ALPHA, which is a least
-// squares solution, and NOT for Sigma or R_inv.
+// NOTE on solution_error(): it bounds the error of ALPHA, a least squares solution, which depends on the
+// method. Sigma and R_inv are checked as residuals against inverse_tolerance(), whose bound holds for all methods.
 
 // Householder QR of the tall matrix A, with A^T A = Sigma^-1. The reference path.
 struct QRUpdate_Householder {
@@ -42,15 +42,39 @@ struct QRUpdate_Householder {
 };
 
 
-// One-pass CholeskyQR of M = A^T A = Sigma^-1.
-struct QRUpdate_Cholesky {
+// Cholesky of M = A^T A = Sigma^-1 from the KnK cache, alpha then refined with the residual of the tall system.
+struct QRUpdate_Cholesky_M {
 
-	void update( CXF_SparseGP & gp ) const { gp.update_matrices_Cholesky(); }
+	void update( CXF_SparseGP & gp ) const { gp.update_matrices_Cholesky_M(); }
 
-	// Forming Sigma^-1 explicitly costs the square root, so alpha lands at eps * cond2( Sigma^-1 ).
+	// Forming Sigma^-1 explicitly costs the square root, so alpha lands at eps * cond2( Sigma^-1 ) before the refinement.
 	double solution_error( double cond_M ) const { return DBL_EPSILON * cond_M; }
 
 	// Cholesky always produces a positive diagonal.
+	bool expects_positive_R_diagonal() const { return true; }
+};
+
+
+// Cholesky of C = I + B^T B with B = D^1/2 Kfu L^-T and L L^T = Kuu + jitter, from the C_mat cache.
+struct QRUpdate_Cholesky_C {
+
+	void update( CXF_SparseGP & gp ) const { gp.update_matrices_Cholesky_C(); }
+
+	// Without forming Sigma^-1, alpha keeps the accuracy of the Householder QR.
+	double solution_error( double cond_M ) const { return DBL_EPSILON * std::sqrt( cond_M ); }
+
+	// R = LB^T L^T, a product of two Cholesky factors, so its diagonal is positive.
+	bool expects_positive_R_diagonal() const { return true; }
+};
+
+
+// The same without the C_mat cache: C formed from Kuf, as for kernels the cache cannot hold and in the fallback of Cholesky_M.
+struct QRUpdate_Cholesky_C_uncached {
+
+	void update( CXF_SparseGP & gp ) const { gp.update_matrices_Cholesky_C( true, false ); }
+
+	double solution_error( double cond_M ) const { return DBL_EPSILON * std::sqrt( cond_M ); }
+
 	bool expects_positive_R_diagonal() const { return true; }
 };
 
@@ -311,7 +335,7 @@ protected:
 				Kuf.Transpose() ) );
 	}
 
-	// A lower bound on cond2( Sigma^-1 ), read off the diagonal of R_inv as update_matrices_Cholesky() does.
+	// A lower bound on cond2( Sigma^-1 ), read off the diagonal of R_inv as update_matrices_Cholesky_M() does.
 	// Returns -1 when the estimate is unavailable, i.e. a zero on the diagonal.
 	double condition_estimate() const {
 
@@ -626,7 +650,7 @@ protected:
 	// ------------------------------------------------------------
 	// Incremental KnK Cache
 	// ------------------------------------------------------------
-	// The first update_matrices_Cholesky() builds the KnK cache, the add/remove functions keep
+	// The first update_matrices_Cholesky_M() builds the KnK cache, the add/remove functions keep
 	// it up to date from then on. After every step it must match a cache built from scratch.
 	// NOTE: Like the precomputed KnK, this only works with the DotProduct and NormalizedDotProduct kernels.
 
@@ -801,6 +825,392 @@ protected:
 
 
 	// ------------------------------------------------------------
+	// Incremental C_mat Cache
+	// ------------------------------------------------------------
+	// The first update_matrices_Cholesky_C() builds the C_mat cache, the add/remove functions keep it
+	// up to date from then on. Its Kuu factors differ from fresh ones by rounding, and B^T and C with them,
+	// so the solution is compared: Kfu alpha, Sigma = R_inv R_inv^T and the logdet, against a fresh cache.
+	// NOTE: Like the precomputed KnK, this only works with the DotProduct and NormalizedDotProduct kernels.
+
+	static double R_inv_logdet(const CXF_SparseGP& gp) {
+		double logdet = 0.0;
+		for (int i = 0; i < gp.m_R_inv_diag.GetDim(); i++)
+			logdet -= 2.0 * std::log(std::abs(gp.m_R_inv_diag(i)));
+		return logdet;
+	}
+
+	// Largest entry difference of a and b, relative to the largest entry of b
+	static double max_rel_diff(const CPKLAMatrixD& a, const CPKLAMatrixD& b) {
+		double scale = 0.0, diff = 0.0;
+		for (int i = 0; i < b.GetRows(); i++) {
+			for (int j = 0; j < b.GetCols(); j++) {
+				scale = std::max(scale, std::abs(b(i, j)));
+				diff  = std::max(diff,  std::abs(a(i, j) - b(i, j)));
+			}
+		}
+		return (scale > 0.0) ? (diff / scale) : diff;
+	}
+
+	// The solution from the kept cache against the one from a fresh cache. The kept cache is restored afterwards,
+	// so the following steps keep updating it.
+	template <typename UpdateMethod>
+	void check_C_mat_kept_vs_fresh(UpdateMethod& method, const char* where) {
+
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "No C_mat cache to compare " << where;
+
+		// The predicted training labels, as alpha itself is ill-determined where environments nearly repeat
+		const CPKLAMatrixD Kuf = stacked_Kuf(*sparse_gp);
+
+		method.update(*sparse_gp);
+		const CPKLAVectorD pred_kept = LA_MatVecMul_T(Kuf, sparse_gp->m_alpha);
+		const CPKLAMatrixD Sigma_kept = LA_MatMatMul_NT(sparse_gp->m_R_inv, sparse_gp->m_R_inv);
+		const double logdet_kept = R_inv_logdet(*sparse_gp);
+
+		const std::vector<std::vector<CPKLAMatrixD>> kept_L = sparse_gp->m_C_mat_L;
+		const std::vector<CPKLAMatrixD> kept_BT = sparse_gp->m_C_mat_BT;
+		const std::vector<CPKLAMatrixD> kept_e = sparse_gp->m_C_mat_e;
+		const std::vector<CPKLAMatrixD> kept_f = sparse_gp->m_C_mat_f;
+		const std::vector<CPKLAMatrixD> kept_s = sparse_gp->m_C_mat_s;
+		const std::vector<CPKLAVectorD> kept_ve = sparse_gp->m_C_vec_e;
+		const std::vector<CPKLAVectorD> kept_vf = sparse_gp->m_C_vec_f;
+		const std::vector<CPKLAVectorD> kept_vs = sparse_gp->m_C_vec_s;
+		const int kept_dropped_last = sparse_gp->m_n_labels_dropped_last;
+
+		sparse_gp->C_mat_cache_clear();
+		method.update(*sparse_gp);
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "The update did not rebuild the C_mat cache " << where;
+
+		const double tolerance = solution_tolerance(method);
+
+		const CPKLAVectorD pred_fresh = LA_MatVecMul_T(Kuf, sparse_gp->m_alpha);
+		ASSERT_EQ(pred_kept.GetDim(), pred_fresh.GetDim());
+		double scale = 0.0, diff = 0.0;
+		for (int i = 0; i < pred_fresh.GetDim(); i++) {
+			scale = std::max(scale, std::abs(pred_fresh(i)));
+			diff  = std::max(diff,  std::abs(pred_kept(i) - pred_fresh(i)));
+		}
+		EXPECT_LE(diff, tolerance * scale) << "Kfu alpha from the kept C_mat cache differs from the one from a fresh cache " << where;
+
+		EXPECT_LE(max_rel_diff(Sigma_kept, LA_MatMatMul_NT(sparse_gp->m_R_inv, sparse_gp->m_R_inv)), tolerance)
+			<< "Sigma from the kept C_mat cache differs from the one from a fresh cache " << where;
+
+		const double logdet_fresh = R_inv_logdet(*sparse_gp);
+		EXPECT_NEAR(logdet_kept, logdet_fresh, tolerance * std::max(1.0, std::abs(logdet_fresh)))
+			<< "logdet from the kept C_mat cache differs from the one from a fresh cache " << where;
+
+		sparse_gp->m_C_mat_L = kept_L;
+		sparse_gp->m_C_mat_BT = kept_BT;
+		sparse_gp->m_C_mat_e = kept_e;
+		sparse_gp->m_C_mat_f = kept_f;
+		sparse_gp->m_C_mat_s = kept_s;
+		sparse_gp->m_C_vec_e = kept_ve;
+		sparse_gp->m_C_vec_f = kept_vf;
+		sparse_gp->m_C_vec_s = kept_vs;
+		sparse_gp->m_n_labels_dropped_last = kept_dropped_last;
+	}
+
+	// ------------------------------------------------------------
+	// Diagonal Blocks of Kuu
+	// ------------------------------------------------------------
+	// The NDP kernels are zero across types, so Kuu has one diagonal block per type. The ICM kernels
+	// couple the types through their coefficients, so each kernel is one block, and the solve must still match QR.
+	template <typename UpdateMethod>
+	void check_Kuu_diagonal_blocks(UpdateMethod& method) {
+
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
+
+		std::vector<int> per_type;
+		for (size_t k = 0; k < kernels.size(); k++)
+			for (int c : counts((int)k))
+				if (c > 0)
+					per_type.push_back(c);
+		EXPECT_EQ(sparse_gp->Kuu_diagonal_blocks(), per_type) << "NDP kernels: one block per type";
+
+		double sigma = 2.0, power = 2.0;
+		CXF_NormalizedDotProduct_ICM icm_1(m_IN, sigma, power, icm_coeffs);
+		CXF_NormalizedDotProduct_ICM icm_2(m_IN, sigma, power, icm_coeffs);
+		CXF_SparseGP gp(m_IN, {&icm_1, &icm_2}, sigma_e, sigma_f, sigma_s);
+		gp.add_training_structure(*struc_1);
+		gp.add_all_environments(*struc_1, false); // No CUR
+
+		const std::vector<int> per_kernel = {gp.m_Kuu_kernels[0].GetRows(), gp.m_Kuu_kernels[1].GetRows()};
+		EXPECT_EQ(gp.Kuu_diagonal_blocks(), per_kernel) << "ICM kernels: one block per kernel";
+
+		method.update(gp);
+		const CPKLAVectorD alpha = gp.m_alpha;
+
+		// solution_tolerance() for gp instead of sparse_gp
+		double dmin = 1.0e300, dmax = 0.0;
+		for (int i = 0; i < gp.m_R_inv_diag.GetDim(); i++) {
+			dmin = std::min(dmin, std::abs(gp.m_R_inv_diag(i)));
+			dmax = std::max(dmax, std::abs(gp.m_R_inv_diag(i)));
+		}
+		const double tolerance = std::max(1.0e-12, 100.0 * method.solution_error((dmax/dmin) * (dmax/dmin)));
+
+		gp.update_matrices_QR();
+		ASSERT_EQ(alpha.GetDim(), gp.m_alpha.GetDim());
+		double scale = 0.0, diff = 0.0;
+		for (int i = 0; i < alpha.GetDim(); i++) {
+			scale = std::max(scale, std::abs(gp.m_alpha(i)));
+			diff  = std::max(diff,  std::abs(alpha(i) - gp.m_alpha(i)));
+		}
+		EXPECT_LE(diff, tolerance * scale) << "alpha of the ICM kernels differs from the one of QR";
+	}
+
+	// The same steps as check_incremental_KnK()
+	template <typename UpdateMethod>
+	void check_incremental_C_mat(UpdateMethod& method) {
+
+		std::vector<int> no_atoms;
+
+		// Frame 0: labels only, so that it can be dropped at the end
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_specific_environments(*struc_1, per_kernel(no_atoms), false); // No CUR
+
+		// Frame 1: all environments. The first update builds the cache.
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_all_environments(*struc_2, false); // No CUR
+		method.update(*sparse_gp);
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "The first update did not build the C_mat cache";
+
+		// Frame 2: labels only, so that frames 0 and 2 can be dropped together at the end
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_specific_environments(*struc_2, per_kernel(no_atoms), false); // No CUR
+		check_C_mat_kept_vs_fresh(method, "after add_training_structure() of a frame without atom environments");
+
+		// Frame 3: the labels first, then environments of several types, inserted between the old ones
+		sparse_gp->add_training_structure(*struc_1);
+		check_C_mat_kept_vs_fresh(method, "after add_training_structure()");
+
+		std::vector<int> atoms = {0, 3, 4};
+		sparse_gp->add_specific_environments(*struc_1, per_kernel(atoms), false); // No CUR
+		check_C_mat_kept_vs_fresh(method, "after add_specific_environments()");
+
+		// The cache is normalized by sigma and the noises, so new hyperparameters leave it valid
+		std::vector<double> hyps = sparse_gp->m_hyperparameters;
+		for (size_t i = 0; i < hyps.size(); i++)
+			hyps[i] *= 1.0 + 0.1 * (i + 1);
+		sparse_gp->set_hyperparameters(hyps);
+		check_C_mat_kept_vs_fresh(method, "after set_hyperparameters()");
+
+		// Discard a few environments of each kernel, then restack as CUR does
+		for (size_t k = 0; k < kernels.size(); k++)
+			sparse_gp->remove_sparse_envs({0, 2}, (int)k);
+		sparse_gp->stack_Kuu();
+		#ifndef PK_XFLARE_NO_KUF
+			sparse_gp->stack_Kuf();
+		#endif
+		check_C_mat_kept_vs_fresh(method, "after remove_sparse_envs()");
+
+		// Dropping frames 0 and 2, which are not adjacent, subtracts their label columns from the cache,
+		// as many as remain, so the cache is kept
+		sparse_gp->remove_reference_strucs({0, 2});
+		#ifndef PK_XFLARE_NO_KUF
+			sparse_gp->stack_Kuf();
+		#endif
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "remove_reference_strucs() cleared the C_mat cache";
+		check_C_mat_kept_vs_fresh(method, "after remove_reference_strucs()");
+
+		// Repeated additions and subtractions: the first drop subtracts more label columns than remain, which clears the cache
+		for (int cycle = 0; cycle < 5; cycle++) {
+			sparse_gp->add_training_structure(*struc_1);
+			sparse_gp->add_specific_environments(*struc_1, per_kernel(no_atoms), false); // No CUR
+			sparse_gp->remove_reference_strucs({sparse_gp->m_n_strucs - 1});
+		}
+		#ifndef PK_XFLARE_NO_KUF
+			sparse_gp->stack_Kuf();
+		#endif
+		EXPECT_FALSE(sparse_gp->C_mat_cache_usable()) << "Subtracting more label columns than remain must clear the C_mat cache";
+
+		method.update(*sparse_gp);
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "The update did not rebuild the C_mat cache";
+		check_C_mat_kept_vs_fresh(method, "after 5 add/drop cycles");
+
+		// Cut every kernel to 3 environments: the last rows of the first type, all of the others
+		for (size_t k = 0; k < kernels.size(); k++) {
+			std::vector<int> id_discard;
+			for (int i = 3; i < sparse_gp->m_Kuu_kernels[k].GetCols(); i++)
+				id_discard.push_back(i);
+			sparse_gp->remove_sparse_envs(id_discard, (int)k);
+		}
+		sparse_gp->stack_Kuu();
+		#ifndef PK_XFLARE_NO_KUF
+			sparse_gp->stack_Kuf();
+		#endif
+		check_C_mat_kept_vs_fresh(method, "after cutting the sparse sets");
+
+		// Inserting more than half of the sparse set clears the cache
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_all_environments(*struc_2, false); // No CUR
+		EXPECT_FALSE(sparse_gp->C_mat_cache_usable()) << "Inserting more than half of the sparse set must clear the C_mat cache";
+
+		method.update(*sparse_gp);
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "The update did not rebuild the C_mat cache";
+
+		// The hooks resume on the rebuilt cache: a small insert keeps it
+		std::vector<int> one_atom = {1};
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_specific_environments(*struc_1, per_kernel(one_atom), false); // No CUR
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "A small insert cleared the C_mat cache";
+		check_C_mat_kept_vs_fresh(method, "after a small insert into the rebuilt cache");
+	}
+
+	// max_k C_kk of C = I + B^T B with B^T = L^-1 Kuf D^1/2, from the stacked matrices at the current hyperparameters
+	double C_max_diagonal_reference(CXF_SparseGP& gp) {
+		CPKLAMatrixD L = gp.Kuu_jittered(), unused(m_IN);
+		LA_Cholesky_Solve(L, CPKLAMatrixD::Zero(m_IN, L.GetRows(), 0), unused);
+		CPKLAMatrixD BT = stacked_Kuf(gp);
+		LA_SolveLowerTriangularInPlace(L, BT, 0);
+		double c_max = 1.0;
+		for (int k = 0; k < BT.GetRows(); k++) {
+			double c_kk = 1.0;
+			for (int l = 0; l < BT.GetCols(); l++)
+				c_kk += gp.m_noise_vector(l) * BT(k, l) * BT(k, l);
+			c_max = std::max(c_max, c_kk);
+		}
+		return c_max;
+	}
+
+	// ------------------------------------------------------------
+	// Diagonal of C From the C_mat Cache
+	// ------------------------------------------------------------
+	// The optimizer asks the cache for max C_kk at a trial point before setting it. It must match C formed
+	// at those hyperparameters, also when sigma and a noise change.
+	template <typename UpdateMethod>
+	void check_C_mat_max_diagonal(UpdateMethod& method) {
+
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
+		method.update(*sparse_gp);
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "The update did not build the C_mat cache";
+
+		const double ref = C_max_diagonal_reference(*sparse_gp);
+		EXPECT_GT(ref, 1.0);
+		EXPECT_NEAR(sparse_gp->C_mat_max_diagonal(sparse_gp->m_hyperparameters), ref, 1e-10 * ref) << "at the current hyperparameters";
+
+		// Every sigma x 3 and the force noise x 0.1, asked for before they are set
+		std::vector<double> hyps = sparse_gp->m_hyperparameters;
+		const int nk = sparse_gp->m_n_kernels;
+		for (int i = 0; i < nk; i++)
+			hyps[i] *= 3.0;
+		hyps[nk + 1] *= 0.1;
+		const double predicted = sparse_gp->C_mat_max_diagonal(hyps);
+
+		sparse_gp->set_hyperparameters(hyps);
+		const double ref_new = C_max_diagonal_reference(*sparse_gp);
+		EXPECT_GT(ref_new, ref);
+		EXPECT_NEAR(predicted, ref_new, 1e-10 * ref_new) << "at new hyperparameters, asked for before they are set";
+	}
+
+	// max |p - p_ref| / max |p_ref| for the predicted training labels p = Kfu alpha of gp
+	double prediction_rel_diff(const CXF_SparseGP& gp, const CPKLAVectorD& p_ref) {
+		const CPKLAVectorD p = LA_MatVecMul_T(stacked_Kuf(gp), gp.m_alpha);
+		double scale = 0.0, diff = 0.0;
+		for (int i = 0; i < p_ref.GetDim(); i++) {
+			scale = std::max(scale, std::abs(p_ref(i)));
+			diff  = std::max(diff,  std::abs(p(i) - p_ref(i)));
+		}
+		return (scale > 0.0) ? (diff / scale) : diff;
+	}
+
+	// The cached per-type factors against Kuu_t / sig^2 + jitter
+	double C_mat_factor_error(const CXF_SparseGP& gp) {
+		double e = 0.0;
+		for (int i = 0; i < gp.m_n_kernels; i++) {
+			const double sig = gp.m_kernels[i]->m_kernel_hyperparameters[0];
+			int pos = 0;
+			for (const CPKLAMatrixD& L : gp.m_C_mat_L[i]) {
+				const int n = L.GetRows();
+				if (n > 0) {
+					const CPKLAMatrixD K = LA_MatAddDiagonalMat(LA_MatScale(1.0 / (sig * sig), gp.m_Kuu_kernels[i].GetBlock(pos, pos, n, n)),
+						CPKLAVectorD::Constant(m_IN, n, gp.m_Kuu_jitter));
+					e = std::max(e, max_rel_diff(LA_MatMatMul_NT(L, L), K));
+				}
+				pos += n;
+			}
+		}
+		return e;
+	}
+
+	// Kfu alpha from the kept cache, without the cache and from a fresh cache against QR, and the kept factors
+	void check_duplicates_vs_QR(CXF_SparseGP& fresh, const char* where) {
+
+		const double tolerance = 1.0e-10;
+
+		sparse_gp->update_matrices_QR();
+		const CPKLAVectorD p_qr = LA_MatVecMul_T(stacked_Kuf(*sparse_gp), sparse_gp->m_alpha);
+
+		sparse_gp->update_matrices_Cholesky_C();
+		EXPECT_LE(prediction_rel_diff(*sparse_gp, p_qr), tolerance) << "Kfu alpha from the kept C_mat cache differs from QR " << where;
+		EXPECT_LE(C_mat_factor_error(*sparse_gp), 1.0e-12) << "The kept factors do not reproduce Kuu / sigma^2 + jitter " << where;
+
+		sparse_gp->update_matrices_Cholesky_C(true, false);
+		EXPECT_LE(prediction_rel_diff(*sparse_gp, p_qr), tolerance) << "Kfu alpha without the C_mat cache differs from QR " << where;
+
+		fresh.C_mat_cache_clear();
+		fresh.update_matrices_Cholesky_C();
+		EXPECT_LE(prediction_rel_diff(fresh, p_qr), tolerance) << "Kfu alpha from a fresh C_mat cache differs from QR " << where;
+	}
+
+	// ------------------------------------------------------------
+	// Exact Duplicate Environments
+	// ------------------------------------------------------------
+	// Duplicates make Kuu singular up to the jitter: alpha is ill-determined, Kfu alpha is not. Cholesky_C must match QR
+	// through the cache build, further duplicates inserted into the kept cache and a CUR-like removal from it. The tolerance
+	// is fixed, as solution_tolerance() grows with the condition number and would check nothing here.
+	void check_duplicate_environments(double jitter) {
+
+		// The same calls as sparse_gp, but solved from a fresh cache each time
+		CXF_SparseGP fresh(m_IN, kernels, sigma_e, sigma_f, sigma_s);
+		CXF_SparseGP* gps[2] = {sparse_gp, &fresh};
+		std::vector<int> atoms = {0, 3, 4};
+
+		for (CXF_SparseGP* gp : gps) {
+			gp->m_Kuu_jitter = jitter;
+			gp->add_training_structure(*struc_1);
+			gp->add_all_environments(*struc_1, false); // No CUR
+			gp->add_training_structure(*struc_2);
+			gp->add_all_environments(*struc_2, false); // No CUR
+			gp->add_training_structure(*struc_2);
+			gp->add_specific_environments(*struc_2, per_kernel(atoms), false); // Duplicates, before the cache exists
+		}
+
+		bool duplicates = false;
+		for (int k = 0; k < sparse_gp->m_n_kernels; k++)
+			for (const CPKLAMatrixD& d : sparse_gp->m_sparse_descriptors[k].m_descriptors)
+				duplicates = duplicates || has_duplicate_rows(d);
+		ASSERT_TRUE(duplicates) << "The sparse set holds no exact duplicates";
+
+		check_duplicates_vs_QR(fresh, "after the cache build");
+
+		// A third copy of the same atoms, inserted into the kept cache by the bordered Cholesky
+		for (CXF_SparseGP* gp : gps) {
+			gp->add_training_structure(*struc_2);
+			gp->add_specific_environments(*struc_2, per_kernel(atoms), false); // No CUR
+		}
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "Inserting the duplicates cleared the C_mat cache";
+		check_duplicates_vs_QR(fresh, "after inserting duplicates into the kept cache");
+
+		// CUR-like removal of every third environment, duplicates among them, through QR_RemoveRows()
+		for (CXF_SparseGP* gp : gps) {
+			for (int k = 0; k < gp->m_n_kernels; k++) {
+				std::vector<int> id_discard;
+				for (int i = 1; i < gp->m_Kuu_kernels[k].GetCols(); i += 3)
+					id_discard.push_back(i);
+				gp->remove_sparse_envs(id_discard, k);
+			}
+			gp->stack_Kuu();
+			#ifndef PK_XFLARE_NO_KUF
+				gp->stack_Kuf();
+			#endif
+		}
+		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "The removal cleared the C_mat cache";
+		check_duplicates_vs_QR(fresh, "after removing environments from the kept cache");
+	}
+
+
+	// ------------------------------------------------------------
 	// CUR Scoring From the KnK Cache
 	// ------------------------------------------------------------
 	// CUR with KnK scoring takes KnK from the cache when it is kept. It must discard the same
@@ -970,8 +1380,7 @@ protected:
 					<< "R_inv^T * Sigma^-1 * R_inv is not the identity at (" << i << "," << j << ")";
 
 		// Cholesky always yields a positive diagonal, Householder does not normalize the sign.
-		// Mixed signs on a Cholesky run therefore mean Cholesky_Stuff() failed and
-		// update_matrices_Cholesky() silently fell back to the Householder path, which
+		// Mixed signs on a Cholesky run therefore mean the Householder path ran instead, which
 		// would leave every check above passing without the Cholesky path being exercised.
 		if (method.expects_positive_R_diagonal()) {
 			for (int i = 0; i < sparse_gp->m_R_inv_diag.GetDim(); i++)

@@ -1513,10 +1513,12 @@ int CPKModel_XFlare::UpdateModel() {
 
 	PK_TIMER_START_1( XFLARE_ML_UpdateModel );
 
-	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
-		m_pImpl->m_pSGPModel->update_matrices_Cholesky( true /* silent */ );
-	else if (m_iSolverMethod == XFLARE_SOLVER_QR)
+	if (m_iSolverMethod == XFLARE_SOLVER_QR)
 		m_pImpl->m_pSGPModel->update_matrices_QR( false /* silent */ );
+	else if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_M)
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky_M( true /* silent */ );
+	else if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_C)
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky_C( true /* silent */ );
 	else {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::UpdateModel(): Error: Unknown solver method %d.\n\n",
 			m_iSolverMethod );
@@ -2998,10 +3000,12 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 	t1 = PKGetTime();
 
-	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
-		m_pImpl->m_pSGPModel->update_matrices_Cholesky();
-	else if (m_iSolverMethod == XFLARE_SOLVER_QR)
+	if (m_iSolverMethod == XFLARE_SOLVER_QR)
 		m_pImpl->m_pSGPModel->update_matrices_QR();
+	else if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_M)
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky_M();
+	else if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_C)
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky_C();
 	else {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Unknown solver method %d.\n\n",
 			m_iSolverMethod );
@@ -3456,10 +3460,12 @@ int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
 
 	m_pImpl->m_pSGPModel->set_hyperparameters( hyps );
 
-	if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY)
-		m_pImpl->m_pSGPModel->update_matrices_Cholesky( true /* silent */ );
-	else if (m_iSolverMethod == XFLARE_SOLVER_QR)
+	if (m_iSolverMethod == XFLARE_SOLVER_QR)
 		m_pImpl->m_pSGPModel->update_matrices_QR( true /* silent */ );
+	else if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_M)
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky_M( true /* silent */ );
+	else if (m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_C)
+		m_pImpl->m_pSGPModel->update_matrices_Cholesky_C( true /* silent */ );
 	else {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetHyperparameters(): Error: Unknown solver method %d.\n\n",
 			m_iSolverMethod );
@@ -3571,6 +3577,11 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 
 		fn *= factor;
 	}
+
+	// Free the KnK cache, the add/remove functions would keep updating it for nothing
+	// The Cholesky_M solver keeps it up to date and uses it
+	if (m_iSolverMethod != XFLARE_SOLVER_CHOLESKY_M)
+		m_pImpl->m_pSGPModel->KnK_cache_clear();
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Scan <<<<<<\n\n\n" );
 

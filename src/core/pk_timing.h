@@ -46,172 +46,187 @@ class CPKInstance;
 // The individual timers.
 // Any gap between subsequent numbers prints an empty line in the output.
 
-#define PK_TIMER_ALL                                  0
-
-#define PK_TIMER_IN_ReadXYZ                           2
-#define PK_TIMER_IN_NextSnapshot                      3
-#define PK_TIMER_IN_ReceiveCanPredict                 4
-#define PK_TIMER_IN_Predict                           5
-#define PK_TIMER_IN_LoadSnapshot                      6
-#define PK_TIMER_IN_TrainOnSnapshot                   7
+#define PK_TIMER_ALL                                    0
 
 // Number gap here
 
-#define PK_TIMER_XFLARE_ML_AddTrainingStructure      12
-#define PK_TIMER_XFLARE_ML_AddEnvironments           13
-#define PK_TIMER_XFLARE_ML_Predict                   14
-#define PK_TIMER_XFLARE_ML_UpdateModel               15
-#define PK_TIMER_XFLARE_ML_WriteRestartData          16
-#define PK_TIMER_XFLARE_ML_ReadRestartFile           17
-#define PK_TIMER_XFLARE_ML_ReadTrajectory            18
-#define PK_TIMER_XFLARE_ML_ReadXYZ                   19
-#define PK_TIMER_XFLARE_ML_ExportClusters            20
-#define PK_TIMER_XFLARE_ML_OptimizeHyps              21
-#define PK_TIMER_XFLARE_ML_WriteStateFile            22
-#define PK_TIMER_XFLARE_ML_ReadStateFile             23
-#define PK_TIMER_XFLARE_ML_RestoreState              24
+#define PK_TIMER_IN_ReadXYZ                             2
+#define PK_TIMER_IN_NextSnapshot                        3
+#define PK_TIMER_IN_ReceiveCanPredict                   4
+#define PK_TIMER_IN_Predict                             5
+#define PK_TIMER_IN_LoadSnapshot                        6
+#define PK_TIMER_IN_TrainOnSnapshot                     7
 
 // Number gap here
 
-#define PK_TIMER_XFLARE_B1_compute_b1                30
-#define PK_TIMER_XFLARE_B1_compute_struc             31
-#define PK_TIMER_XFLARE_B1_compute_force_dot         32
-#define PK_TIMER_XFLARE_B1_compute_force_dervs       33
-
-#define PK_TIMER_XFLARE_B2_single_bond_mul_cut       34
-#define PK_TIMER_XFLARE_B2_compute_b2                35
-#define PK_TIMER_XFLARE_B2_compute_struc             36
-#define PK_TIMER_XFLARE_B2_compute_force_dot         37
-#define PK_TIMER_XFLARE_B2_compute_force_dervs       38
-#define PK_TIMER_XFLARE_B2_ComputeForceDotFast       39
-#define PK_TIMER_XFLARE_B2_BuildEnvCache             40
-
-#define PK_TIMER_XFLARE_B2_Norm_comp_b2_norm         41
-#define PK_TIMER_XFLARE_B2_Norm_compute_struc        42
-#define PK_TIMER_XFLARE_B2_Norm_comp_force_dot       43
-#define PK_TIMER_XFLARE_B2_Norm_comp_force_dervs     44
-
-#define PK_TIMER_XFLARE_B2_Simple_comp_b2_simple     45
-#define PK_TIMER_XFLARE_B2_Simple_compute_struc      46
-#define PK_TIMER_XFLARE_B2_Simple_comp_force_dot     47
-#define PK_TIMER_XFLARE_B2_Simple_comp_force_dervs   48
-
-#define PK_TIMER_XFLARE_B3_single_bond_mul_cut       49
-#define PK_TIMER_XFLARE_B3_compute_b3                50
-#define PK_TIMER_XFLARE_B3_compute_struc             51
-#define PK_TIMER_XFLARE_B3_compute_force_dot         52
-#define PK_TIMER_XFLARE_B3_compute_force_dervs       53
+#define PK_TIMER_XFLARE_ML_AddTrainingStructure        12
+#define PK_TIMER_XFLARE_ML_AddEnvironments             13
+#define PK_TIMER_XFLARE_ML_UpdateModel                 14
+#define PK_TIMER_XFLARE_ML_OptimizeHyps                15
+#define PK_TIMER_XFLARE_ML_Predict                     16
+#define PK_TIMER_XFLARE_ML_ReadXYZ                     17
+#define PK_TIMER_XFLARE_ML_ReadTrajectory              18
+#define PK_TIMER_XFLARE_ML_ExportClusters              19
+#define PK_TIMER_XFLARE_ML_WriteRestartData            20
+#define PK_TIMER_XFLARE_ML_ReadRestartFile             21
+#define PK_TIMER_XFLARE_ML_WriteStateFile              22
+#define PK_TIMER_XFLARE_ML_ReadStateFile               23
+#define PK_TIMER_XFLARE_ML_RestoreState                24
 
 // Number gap here
 
-#define PK_TIMER_XFLARE_calculate_radial             56
-#define PK_TIMER_XFLARE_get_Y                        57
-#define PK_TIMER_XFLARE_get_complex_Y                58
-#define PK_TIMER_XFLARE_compute_neighbors            59
-#define PK_TIMER_XFLARE_predict_mean                 60
-#define PK_TIMER_XFLARE_predict_local_uncert         61
-#define PK_TIMER_XFLARE_predict_SOR                  62
-#define PK_TIMER_XFLARE_predict_DTC                  63
-#define PK_TIMER_XFLARE_compute_lkh_stable           64
-#define PK_TIMER_XFLARE_compute_lkh_grad_stable      65
-#define PK_TIMER_XFLARE_update_Kuu                   66
-#define PK_TIMER_XFLARE_update_Kuf                   67
-#define PK_TIMER_XFLARE_add_training_structure       68
-#define PK_TIMER_XFLARE_stack_Kuu                    69
-#define PK_TIMER_XFLARE_stack_Kuf                    70
-#define PK_TIMER_XFLARE_add_specific_envs            71
-#define PK_TIMER_XFLARE_add_all_envs                 72
-#define PK_TIMER_XFLARE_add_uncertain_envs           73
-#define PK_TIMER_XFLARE_add_random_envs              74
-#define PK_TIMER_XFLARE_add_mix_envs                 75
-#define PK_TIMER_XFLARE_update_matrices_QR           76
-#define PK_TIMER_XFLARE_update_matrices_Cholesky     77
-#define PK_TIMER_XFLARE_STRUCT_constructor           78
-#define PK_TIMER_XFLARE_CUR_K                        79
-#define PK_TIMER_XFLARE_compute_cluster_uncert       80
-#define PK_TIMER_XFLARE_precompute_KnK               81
-#define PK_TIMER_XFLARE_update_KnK                   82
-#define PK_TIMER_XFLARE_keep_kernel_mat              83
+#define PK_TIMER_XFLARE_B1_compute_b1                  30
+#define PK_TIMER_XFLARE_B1_compute_struc               31
+#define PK_TIMER_XFLARE_B1_compute_force_dot           32
+#define PK_TIMER_XFLARE_B1_compute_force_dervs         33
+
+#define PK_TIMER_XFLARE_B2_single_bond_mul_cut         34
+#define PK_TIMER_XFLARE_B2_compute_b2                  35
+#define PK_TIMER_XFLARE_B2_compute_struc               36
+#define PK_TIMER_XFLARE_B2_compute_force_dot           37
+#define PK_TIMER_XFLARE_B2_compute_force_dervs         38
+#define PK_TIMER_XFLARE_B2_ComputeForceDotFast         39
+#define PK_TIMER_XFLARE_B2_BuildEnvCache               40
+
+#define PK_TIMER_XFLARE_B2_Norm_comp_b2_norm           41
+#define PK_TIMER_XFLARE_B2_Norm_compute_struc          42
+#define PK_TIMER_XFLARE_B2_Norm_comp_force_dot         43
+#define PK_TIMER_XFLARE_B2_Norm_comp_force_dervs       44
+
+#define PK_TIMER_XFLARE_B2_Simple_comp_b2_simple       45
+#define PK_TIMER_XFLARE_B2_Simple_compute_struc        46
+#define PK_TIMER_XFLARE_B2_Simple_comp_force_dot       47
+#define PK_TIMER_XFLARE_B2_Simple_comp_force_dervs     48
+
+#define PK_TIMER_XFLARE_B3_single_bond_mul_cut         49
+#define PK_TIMER_XFLARE_B3_compute_b3                  50
+#define PK_TIMER_XFLARE_B3_compute_struc               51
+#define PK_TIMER_XFLARE_B3_compute_force_dot           52
+#define PK_TIMER_XFLARE_B3_compute_force_dervs         53
 
 // Number gap here
 
-#define PK_TIMER_XFLARE_CLDESC_AddClusters           85
-#define PK_TIMER_XFLARE_CLDESC_AddClustersByType     86
-#define PK_TIMER_XFLARE_CLDESC_AddAllClusters        87
+#define PK_TIMER_XFLARE_STRUCT_constructor             60
+#define PK_TIMER_XFLARE_compute_neighbors              61
+#define PK_TIMER_XFLARE_calculate_radial               62
+#define PK_TIMER_XFLARE_get_Y                          63
+#define PK_TIMER_XFLARE_get_complex_Y                  64
+#define PK_TIMER_XFLARE_add_training_structure         65
+#define PK_TIMER_XFLARE_add_all_envs                   66
+#define PK_TIMER_XFLARE_add_specific_envs              67
+#define PK_TIMER_XFLARE_add_uncertain_envs             68
+#define PK_TIMER_XFLARE_add_mix_envs                   69
+#define PK_TIMER_XFLARE_add_random_envs                70
+#define PK_TIMER_XFLARE_CUR_K                          71
+#define PK_TIMER_XFLARE_update_Kuu                     72
+#define PK_TIMER_XFLARE_update_Kuf                     73
+#define PK_TIMER_XFLARE_stack_Kuu                      74
+#define PK_TIMER_XFLARE_stack_Kuf                      75
+#define PK_TIMER_XFLARE_update_matrices_QR             76
+#define PK_TIMER_XFLARE_update_matrices_Cholesky_M     77
+#define PK_TIMER_XFLARE_update_matrices_Cholesky_C     78
+#define PK_TIMER_XFLARE_precompute_KnK                 79
+#define PK_TIMER_XFLARE_update_KnK                     80
+#define PK_TIMER_XFLARE_precompute_C_mat               81
+#define PK_TIMER_XFLARE_update_C_mat                   82
+#define PK_TIMER_XFLARE_compute_lkh_stable             83
+#define PK_TIMER_XFLARE_compute_lkh_grad_stable        84
+#define PK_TIMER_XFLARE_predict_mean                   85
+#define PK_TIMER_XFLARE_predict_local_uncert           86
+#define PK_TIMER_XFLARE_compute_cluster_uncert         87
+#define PK_TIMER_XFLARE_predict_SOR                    88
+#define PK_TIMER_XFLARE_predict_DTC                    89
+#define PK_TIMER_XFLARE_keep_kernel_mat                90
 
 // Number gap here
 
-#define PK_TIMER_XFLARE_KERNEL_NDP_envs_envs         90
-#define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc        91
-#define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc_fast   92
-#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc       93
-#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc      94
-
-#define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs         95
-#define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc        96
-#define PK_TIMER_XFLARE_KERNEL_ICM_struc_struc       97
-#define PK_TIMER_XFLARE_KERNEL_ICM_self_k_struc      98
-
-#define PK_TIMER_XFLARE_KERNEL_SE_envs_envs          99
-#define PK_TIMER_XFLARE_KERNEL_SE_envs_struc        100
-#define PK_TIMER_XFLARE_KERNEL_SE_struc_struc       101
-#define PK_TIMER_XFLARE_KERNEL_SE_self_k_struc      102
+#define PK_TIMER_XFLARE_CLDESC_AddClusters             95
+#define PK_TIMER_XFLARE_CLDESC_AddClustersByType       96
+#define PK_TIMER_XFLARE_CLDESC_AddAllClusters          97
 
 // Number gap here
 
-#define PK_TIMER_XFLARE_FNDP_BuildLInvCache         105
-#define PK_TIMER_XFLARE_FNDP_BuildPredCache_B1      106
-#define PK_TIMER_XFLARE_FNDP_BuildPredCache_B2      107
-#define PK_TIMER_XFLARE_FNDP_BuildPredCache_B3      108
-#define PK_TIMER_XFLARE_FNDP_ComputeDotVals_B1      109
-#define PK_TIMER_XFLARE_FNDP_ComputeDotVals_B2      110
-#define PK_TIMER_XFLARE_FNDP_ComputeDotVals_B3      111
-#define PK_TIMER_XFLARE_FNDP_CompUncFromDots        112
-#define PK_TIMER_XFLARE_FNDP_CompUncertainties      113
-#define PK_TIMER_XFLARE_FNDP_EnvsStrucPredMean      114
-#define PK_TIMER_XFLARE_FNDP_EnvsStruc              115
-#define PK_TIMER_XFLARE_FNDP_EnvsStrucAdhoc         116
-#define PK_TIMER_XFLARE_FNDP_EnvsStrucAdhoc_Prep    117
+#define PK_TIMER_XFLARE_KERNEL_NDP_envs_envs          100
+#define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc         101
+#define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc_fast    102
+#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc        103
+#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc       104
+
+#define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs          105
+#define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc         106
+#define PK_TIMER_XFLARE_KERNEL_ICM_struc_struc        107
+#define PK_TIMER_XFLARE_KERNEL_ICM_self_k_struc       108
+
+#define PK_TIMER_XFLARE_KERNEL_SE_envs_envs           109
+#define PK_TIMER_XFLARE_KERNEL_SE_envs_struc          110
+#define PK_TIMER_XFLARE_KERNEL_SE_struc_struc         111
+#define PK_TIMER_XFLARE_KERNEL_SE_self_k_struc        112
 
 // Number gap here
 
-#define PK_TIMER_LINALG_Mat_Mat_Mul                 135
-#define PK_TIMER_LINALG_Mat_Vec_Mul                 136
-#define PK_TIMER_LINALG_DotP                        137
-#define PK_TIMER_LINALG_AssignBlock                 138
-#define PK_TIMER_LINALG_AddBlock                    139
-#define PK_TIMER_LINALG_QR_Stuff                    140
-#define PK_TIMER_LINALG_QR_Actual                   141
-#define PK_TIMER_LINALG_Cholesky_Stuff              142
-#define PK_TIMER_LINALG_Cholesky_Solve              143
-#define PK_TIMER_LINALG_Cholesky_Actual             144
-#define PK_TIMER_LINALG_SelfAdjointEigenSolver      145
-#define PK_TIMER_LINALG_DiagInverse                 146
-#define PK_TIMER_LINALG_SeqDiscard                  147
-#define PK_TIMER_LINALG_Mat_Identity                148
-#define PK_TIMER_LINALG_Mat_Constant                149
-#define PK_TIMER_LINALG_Mat_Zero                    150
-#define PK_TIMER_LINALG_Mat_Unset                   151
-#define PK_TIMER_LINALG_Mat_CopyConstruct           152
-#define PK_TIMER_LINALG_Mat_Construct               153
-#define PK_TIMER_LINALG_Mat_Destruct                154
-#define PK_TIMER_LINALG_Mat_Assign                  155
-#define PK_TIMER_LINALG_Mat_Resize                  156
-#define PK_TIMER_LINALG_Mat_ConsResize              157
-#define PK_TIMER_LINALG_Mat_Transpose               158
-#define PK_TIMER_LINALG_Mat_Inverse                 159
-#define PK_TIMER_LINALG_Mat_InsertRows              160
-#define PK_TIMER_LINALG_Form_A_Matrix               161
-#define PK_TIMER_LINALG_Mat_KeepRowsCols            162
-#define PK_TIMER_LINALG_Mat_KeepCols                163
-#define PK_TIMER_LINALG_Mat_KeepRows                164
-#define PK_TIMER_LINALG_Mat_Scale                   165
-#define PK_TIMER_LINALG_ToDiagonalMatrix            166
-#define PK_TIMER_LINALG_Mat_Add                     167
-#define PK_TIMER_LINALG_Mat_Diff                    168
-#define PK_TIMER_LINALG_Mat_ZeroFill                169
-#define PK_TIMER_LINALG_Mat_AssignRow               170
-#define PK_TIMER_LINALG_Mat_AppendRows              171
+#define PK_TIMER_XFLARE_FNDP_BuildLInvCache           120
+#define PK_TIMER_XFLARE_FNDP_BuildPredCache_B1        121
+#define PK_TIMER_XFLARE_FNDP_BuildPredCache_B2        122
+#define PK_TIMER_XFLARE_FNDP_BuildPredCache_B3        123
+#define PK_TIMER_XFLARE_FNDP_ComputeDotVals_B1        124
+#define PK_TIMER_XFLARE_FNDP_ComputeDotVals_B2        125
+#define PK_TIMER_XFLARE_FNDP_ComputeDotVals_B3        126
+#define PK_TIMER_XFLARE_FNDP_CompUncFromDots          127
+#define PK_TIMER_XFLARE_FNDP_CompUncertainties        128
+#define PK_TIMER_XFLARE_FNDP_EnvsStrucPredMean        129
+#define PK_TIMER_XFLARE_FNDP_EnvsStruc                130
+#define PK_TIMER_XFLARE_FNDP_EnvsStrucAdhoc           131
+#define PK_TIMER_XFLARE_FNDP_EnvsStrucAdhoc_Prep      132
+
+// Number gap here
+
+#define PK_TIMER_LINALG_Mat_Mat_Mul                   150
+#define PK_TIMER_LINALG_Mat_Vec_Mul                   151
+#define PK_TIMER_LINALG_DotP                          152
+#define PK_TIMER_LINALG_Form_A_Matrix                 153
+#define PK_TIMER_LINALG_Form_M_Matrix                 154
+#define PK_TIMER_LINALG_Form_C_Matrix                 155
+#define PK_TIMER_LINALG_QR_Stuff                      156
+#define PK_TIMER_LINALG_QR_Actual                     157
+#define PK_TIMER_LINALG_Cholesky_M_Stuff              158
+#define PK_TIMER_LINALG_Cholesky_C_Stuff              159
+#define PK_TIMER_LINALG_Cholesky_Actual               160
+#define PK_TIMER_LINALG_Cholesky_Solve                161
+#define PK_TIMER_LINALG_SolveLowerTriangular          162
+#define PK_TIMER_LINALG_QR_RemoveRows                 163
+#define PK_TIMER_LINALG_QR_RemoveRows_Apply           164
+#define PK_TIMER_LINALG_SelfAdjointEigenSolver        165
+#define PK_TIMER_LINALG_DiagInverse                   166
+#define PK_TIMER_LINALG_SeqDiscard                    167
+#define PK_TIMER_LINALG_ToDiagonalMatrix              168
+#define PK_TIMER_LINALG_AssignBlock                   169
+#define PK_TIMER_LINALG_AddBlock                      170
+#define PK_TIMER_LINALG_AddBlocks_Scale               171
+#define PK_TIMER_LINALG_Mat_AssignRow                 172
+#define PK_TIMER_LINALG_Mat_AssignRows                173
+#define PK_TIMER_LINALG_Mat_AppendRows                174
+#define PK_TIMER_LINALG_Mat_InsertRows                175
+#define PK_TIMER_LINALG_Mat_ReplaceRows               176
+#define PK_TIMER_LINALG_Mat_KeepRows                  177
+#define PK_TIMER_LINALG_Mat_KeepCols                  178
+#define PK_TIMER_LINALG_Mat_KeepRowsCols              179
+#define PK_TIMER_LINALG_Mat_InsertRowsCols            180
+#define PK_TIMER_LINALG_Mat_Add                       181
+#define PK_TIMER_LINALG_Mat_Diff                      182
+#define PK_TIMER_LINALG_Mat_Scale                     183
+#define PK_TIMER_LINALG_Mat_Transpose                 184
+#define PK_TIMER_LINALG_Mat_Inverse                   185
+#define PK_TIMER_LINALG_Mat_Identity                  186
+#define PK_TIMER_LINALG_Mat_Constant                  187
+#define PK_TIMER_LINALG_Mat_Zero                      188
+#define PK_TIMER_LINALG_Mat_ZeroFill                  189
+#define PK_TIMER_LINALG_Mat_Unset                     190
+#define PK_TIMER_LINALG_Mat_Construct                 191
+#define PK_TIMER_LINALG_Mat_Destruct                  192
+#define PK_TIMER_LINALG_Mat_CopyConstruct             193
+#define PK_TIMER_LINALG_Mat_Assign                    194
+#define PK_TIMER_LINALG_Mat_Resize                    195
+#define PK_TIMER_LINALG_Mat_ConsResize                196
 
 // End for the individual timers
 

@@ -65,6 +65,7 @@ const char *GetSourceVersion_pk_model_xflare_optimize() {
 #include <vector>
 #include <string>
 #include <cmath>
+#include <limits>
 
 
 
@@ -252,7 +253,7 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 	}
 
 
-	// The Cholesky solver keeps the cache up to date between the optimizations
+	// The Cholesky_M solver keeps the cache up to date between the optimizations
 	if (!gp->KnK_cache_usable())
 		gp->precompute_KnK();
 
@@ -382,6 +383,18 @@ _next:
 			for (z=0;z<n;z++)
 				g[ z ] = last_g[ z ];
 			goto _next;
+		}
+
+		// C >= I gives each pivot of its Cholesky a margin of 1, against a rounding error of about n eps C_kk.
+		// The cache gives max C_kk at the trial point before it is set, so a C too large to factorize safely is never formed
+		if ((m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_C) && gp->C_mat_cache_usable()) {
+			const double c_max = gp->C_mat_max_diagonal( trial_hyps );
+			if (gp->m_n_sparse * std::numeric_limits<double>::epsilon() * c_max > 1.0e-3) {
+				m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: L-BFGS requested hyperparameters at which C = I + B^T B would be too large to factorize safely (max C_kk %.1e), a noise far below sigma.\n",
+					c_max );
+				aborted = true;
+				goto _done;
+			}
 		}
 
 		steps++;
@@ -556,9 +569,9 @@ _done:
 		m_IN.pkiprintf( "%3d: %10s  %12.6f %s\n", z+1, salabels[ hypidx[ z ] ].c_str(),
 			gp->m_hyperparameters[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ], saunitstrings[ hypidx[ z ] ].c_str() );
 
-	// Free the KnK cache, it is only valid for the current training set
-	// The Cholesky solver keeps it up to date and uses it
-	if (m_iSolverMethod != XFLARE_SOLVER_CHOLESKY)
+	// Free the KnK cache, the add/remove functions would keep updating it for nothing
+	// The Cholesky_M solver keeps it up to date and uses it
+	if (m_iSolverMethod != XFLARE_SOLVER_CHOLESKY_M)
 		gp->KnK_cache_clear();
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Optimization <<<<<<\n\n" );

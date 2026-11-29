@@ -35,7 +35,8 @@ add_executable(pktests
 	xflare/test_kern_multicutoff.cpp
 	xflare/test_sparse_gp.cpp
 	xflare/test_sgp_qr.cpp
-	xflare/test_sgp_chol.cpp
+	xflare/test_sgp_chol_m.cpp
+	xflare/test_sgp_chol_c.cpp
 	xflare/test_selector.cpp
 )
 

@@ -35,8 +35,8 @@ restart = false
 # Settings of the xFlare model
 <xFlare>
 
-	# Decomposition used to update the model: {QR, Cholesky} (default: Cholesky)
-	solver_method = Cholesky
+	# Decomposition used to update the model: {QR, Cholesky_M, Cholesky_C} (default: Cholesky_C)
+	solver_method = Cholesky_C
 	# Sparsification method used to cap the number of sparse atom environments: {None, CUR} (default: CUR)
 	sparse_method = CUR
 	# CUR: covariance matrix used to score the sparse atom environments: {Kuu, KnK, Kuu_KnK} (default: Kuu)
