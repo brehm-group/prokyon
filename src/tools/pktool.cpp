@@ -696,6 +696,12 @@ int main( int argc, char *argv[] ) {
 
 		FILE *stats = OpenFileWrite( "pktool-statistics.csv" );
 		fprintf( stats, "# Step;  Type;  t_load;  t_pred;  t_train;  MAE;  RMSE;  Max;  Delta_E" );
+		#ifdef PK_XFLARE_COMPUTE_SOR
+			fprintf( stats, ";  RMS(SOR);  MAX(SOR)" );
+		#endif
+		#ifdef PK_XFLARE_COMPUTE_DTC
+			fprintf( stats, ";  RMS(DTC);  MAX(DTC)" );
+		#endif
 		#ifdef PK_MEMLOG
 			fprintf( stats, ";  Mem" );
 		#endif
@@ -939,6 +945,12 @@ _nopredict:
 
 				fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f",
 					stepidx+1, "ML", t_load, t_pred, 0.0, mae, rmse, maxe, delta_e );
+				#ifdef PK_XFLARE_COMPUTE_SOR
+					fprintf( stats, ";  %12.6f;  %12.6f", sor_rms, sor_max );
+				#endif
+				#ifdef PK_XFLARE_COMPUTE_DTC
+					fprintf( stats, ";  %12.6f;  %12.6f", dtc_rms, dtc_max );
+				#endif
 				#ifdef PK_MEMLOG
 					fprintf( stats, ";  %12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
 				#endif
@@ -1068,6 +1080,18 @@ _nopredict:
 				else
 					fprintf( stats, "%6d;  %6s;  %12.6f;  %12s;  %12.6f;  %12s;  %12s;  %12s;  %12s",
 						stepidx+1, "REF", t_load, "", t_train, "", "", "", "" );
+				#ifdef PK_XFLARE_COMPUTE_SOR
+					if (!nopredict)
+						fprintf( stats, ";  %12.6f;  %12.6f", sor_rms, sor_max );
+					else
+						fprintf( stats, ";  %12s;  %12s", "", "" );
+				#endif
+				#ifdef PK_XFLARE_COMPUTE_DTC
+					if (!nopredict)
+						fprintf( stats, ";  %12.6f;  %12.6f", dtc_rms, dtc_max );
+					else
+						fprintf( stats, ";  %12s;  %12s", "", "" );
+				#endif
 				#ifdef PK_MEMLOG
 					fprintf( stats, ";  %12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
 				#endif
