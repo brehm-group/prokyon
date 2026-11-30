@@ -304,7 +304,7 @@ public:
 	std::vector<const CXF_Structure*> m_training_structures;
 	std::vector<std::vector<std::vector<int> > > m_sparse_indices; //[kernel][frame][atom id]
 	std::vector<std::vector<int> > m_training_atom_indices;
-	std::vector<int> m_removed_frames; // frame ids dropped by the last run_CUR (ascending)
+	std::vector<int> m_removed_frames; // frame ids dropped by the last cur_Kuu (ascending)
 	std::vector<int> m_ref_frame_ids; // stable id per training frame (parallel to training_structures), assigned at add time
 	int m_frame_id_counter; // monotonic source of ref_frame_ids
 	//std::vector<std::vector<std::vector<int> > > m_cumulative_envs_count;  //[kernel][structure][count_per_type]

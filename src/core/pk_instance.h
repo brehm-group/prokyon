@@ -120,10 +120,10 @@ public:
 			m_bUseConsoleColor( true ), m_iPrintLevel( PK_PL_HIGH ), m_fLogFile( NULL ), m_fStreamOut( stdout ),
 			m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ), m_bNoConsoleColor( false ), m_fStreamError( stderr ),
 			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_iDoRestart( -1 ),
-			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_iHostOpenBLASThreadCount( 0 ), m_pModel( NULL ),
-			m_pSystem( NULL ), m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ),
-			m_bInsideProkyon( false ), m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ), m_bPosLimited( true ),
-			m_bRefFrcLimited( true ), m_bPredFrcLimited( true) {
+			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_pModel( NULL ), m_pSystem( NULL ),
+			m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ), m_bInsideProkyon( false ),
+			m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ), m_bPosLimited( true ), m_bRefFrcLimited( true ),
+			m_bPredFrcLimited( true) {
 	}
 
 
@@ -493,7 +493,6 @@ private:
 	int m_iDoRestart; // -1 = not set by the host
 	int m_iMaxThreadCount;
 	int m_iHostMaxThreadCount;
-	int m_iHostOpenBLASThreadCount;
 
 	std::string m_sPrintPrefix;
 

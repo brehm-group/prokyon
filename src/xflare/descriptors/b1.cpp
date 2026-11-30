@@ -79,7 +79,7 @@
 
 
 
-CXF_B1::CXF_B1( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
+CXF_B1::CXF_B1( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( false ) {
 
 	m_descriptor_name = "B1";
 }
@@ -93,7 +93,7 @@ CXF_B1::CXF_B1(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( false ) {
 
 	m_descriptor_name = "B1";
 
@@ -122,7 +122,7 @@ CXF_B1::CXF_B1(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( false ) {
 
 	m_descriptor_name = "B1";
 
@@ -409,29 +409,29 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_atoms     = single_bond_vals.GetCols();
 		const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
 		const int n_d         = nos * N;
-		const size_t n_atoms_sz = static_cast<size_t>(n_atoms);
-		const size_t n_f_tot    = static_cast<size_t>(n_neighbors) * 3;
+		const size_t n_atoms_sz = (size_t)n_atoms;
+		const size_t n_f_tot    = (size_t)n_neighbors * 3;
 
 		B1_vals        = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
 		B1_force_dervs = CPKLAMatrixD::Unset( inst, n_neighbors * 3, n_d );
-		B1_norms       = CPKLAVectorD::Zero( inst, n_atoms );
-		B1_force_dots  = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
+		B1_norms       = CPKLAVectorD::Zero(  inst, n_atoms );
+		B1_force_dots  = CPKLAVectorD::Zero(  inst, n_neighbors * 3 );
 
-		if (n_atoms == 0 || n_d == 0) {
+		if ((n_atoms == 0) || (n_d == 0)) {
 			PK_TIMER_STOP_2B( inst, XFLARE_B1_compute_b1 );
 			return;
 		}
 
 
-		const double * sbv  = single_bond_vals.GetRawPointer_CM_Const();
-		const double * sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		const size_t sbv_y  = static_cast<size_t>(single_bond_vals.GetRows());
-		const size_t sbfd_y = static_cast<size_t>(single_bond_force_dervs.GetRows());
-		double * b1_ptr     = B1_vals.GetRawPointer_CM_RW();
-		double * b1fd_ptr   = (n_f_tot > 0) ? B1_force_dervs.GetRawPointer_CM_RW() : nullptr;
+		const double *sbv   = single_bond_vals.GetRawPointer_CM_Const();
+		const double *sbfd  = single_bond_force_dervs.GetRawPointer_CM_Const();
+		const size_t sbv_y  = (size_t)single_bond_vals.GetRows();
+		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
+		double *b1_ptr      = B1_vals.GetRawPointer_CM_RW();
+		double *b1fd_ptr    = (n_f_tot > 0) ? B1_force_dervs.GetRawPointer_CM_RW() : nullptr;
 
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
-			const int use_threads = std::min(omp_get_max_threads(), std::max(1, std::max(n_atoms, n_d)));
+			const int use_threads = std::min( omp_get_max_threads(), std::max( 1, std::max( n_atoms, n_d ) ) );
 		#endif
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
@@ -440,16 +440,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			// 1. Transpose single_bond_vals -> B1_vals (column-parallel, unit-stride writes)
 			PK_PRAGMA_OMP( "omp for schedule(static)" )
-			for (int n1 = 0; n1 < n_d; ++n1) {
-				double * __restrict dst_col = b1_ptr + static_cast<size_t>(n1) * n_atoms_sz;
-				for (int atom = 0; atom < n_atoms; ++atom)
-					dst_col[atom] = sbv[static_cast<size_t>(n1) + static_cast<size_t>(atom) * sbv_y];
+			for (int n1 = 0; n1 < n_d; n1++) {
+				double * __restrict dst_col = b1_ptr + (size_t)n1 * n_atoms_sz;
+				for (int atom = 0; atom < n_atoms; atom++)
+					dst_col[ atom ] = sbv[ (size_t)n1 + (size_t)atom * sbv_y ];
 			}
 
 			// 2. Copy single_bond_force_dervs -> B1_force_dervs in parallel
 			if (n_f_tot > 0) {
 				if (sbfd_y == n_f_tot) {
-					const size_t total_elems = n_f_tot * static_cast<size_t>(n_d);
+					const size_t total_elems = n_f_tot * (size_t)n_d;
 					#if defined(PK_USE_OMP) && defined(_OPENMP)
 						const int tid = omp_get_thread_num();
 						const int nth = omp_get_num_threads();
@@ -457,50 +457,50 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						constexpr int tid = 0;
 						constexpr int nth = 1;
 					#endif
-					const size_t chunk = ((total_elems + static_cast<size_t>(nth) - 1) / static_cast<size_t>(nth) + 7) & ~size_t(7);
-					const size_t beg = std::min(total_elems, static_cast<size_t>(tid) * chunk);
-					const size_t end = std::min(total_elems, beg + chunk);
+					const size_t chunk = ((total_elems + (size_t)nth - 1) / (size_t)nth + 7) & ~size_t(7);
+					const size_t beg = std::min( total_elems, (size_t)tid * chunk );
+					const size_t end = std::min( total_elems, beg + chunk );
 					if (end > beg)
-						std::memcpy(b1fd_ptr + beg, sbfd + beg, (end - beg) * sizeof(double));
+						std::memcpy( b1fd_ptr + beg, sbfd + beg, (end - beg) * sizeof(double) );
 				} else {
 					PK_PRAGMA_OMP( "omp for schedule(static)" )
-					for (int n1 = 0; n1 < n_d; ++n1)
-						std::memcpy(b1fd_ptr + static_cast<size_t>(n1) * n_f_tot,
-							sbfd + static_cast<size_t>(n1) * sbfd_y,
-							n_f_tot * sizeof(double));
+					for (int n1 = 0; n1 < n_d; n1++)
+						std::memcpy( b1fd_ptr + (size_t)n1 * n_f_tot,
+							sbfd + (size_t)n1 * sbfd_y,
+							n_f_tot * sizeof(double) );
 				}
 			}
 
 			// 3. Norms and unit-stride force dot products directly from sbv and sbfd
 			PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
-			for (int atom = 0; atom < n_atoms; ++atom) {
-				const double * __restrict sbv_col = sbv + static_cast<size_t>(atom) * sbv_y;
+			for (int atom = 0; atom < n_atoms; atom++) {
+				const double * __restrict sbv_col = sbv + (size_t)atom * sbv_y;
 				double nsq = 0.0;
-				for (int n1 = 0; n1 < n_d; ++n1)
-					nsq += sbv_col[n1] * sbv_col[n1];
+				for (int n1 = 0; n1 < n_d; n1++)
+					nsq += sbv_col[ n1 ] * sbv_col[ n1 ];
 				B1_norms( atom ) = std::sqrt( nsq );
 
-				const int nf = unique_neighbor_count[atom] * 3;
+				const int nf = unique_neighbor_count[ atom ] * 3;
 				if (nf == 0)
 					continue;
 
-				const size_t fstart = static_cast<size_t>(cumulative_neighbor_count[atom]) * 3;
-				if (static_cast<int>(fdot_local.size()) < nf)
-					fdot_local.resize(nf);
-				std::memset(fdot_local.data(), 0, static_cast<size_t>(nf) * sizeof(double));
+				const size_t fstart = (size_t)cumulative_neighbor_count[ atom ] * 3;
+				if ((int)fdot_local.size() < nf)
+					fdot_local.resize( nf );
+				std::memset( fdot_local.data(), 0, (size_t)nf * sizeof(double) );
 
-				for (int n1 = 0; n1 < n_d; ++n1) {
-					const double val = sbv_col[n1];
+				for (int n1 = 0; n1 < n_d; n1++) {
+					const double val = sbv_col[ n1 ];
 					if (val == 0.0)
 						continue;
-					const double * __restrict s_col = sbfd + static_cast<size_t>(n1) * sbfd_y + fstart;
-					for (int k = 0; k < nf; ++k)
-						fdot_local[k] += s_col[k] * val;
+					const double * __restrict s_col = sbfd + (size_t)n1 * sbfd_y + fstart;
+					for (int k = 0; k < nf; k++)
+						fdot_local[ k ] += s_col[ k ] * val;
 				}
 
-				const int fstart_i = static_cast<int>(fstart);
-				for (int k = 0; k < nf; ++k)
-					B1_force_dots( fstart_i + k ) = fdot_local[k];
+				const int fstart_i = (int)fstart;
+				for (int k = 0; k < nf; k++)
+					B1_force_dots( fstart_i + k ) = fdot_local[ k ];
 			}
 		}
 
@@ -522,50 +522,50 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		PK_TIMER_START_2B( inst, XFLARE_B1_compute_b1 );
 
-	#ifdef CXF_PROFILE_B1
-		const double t0_wall = omp_get_wtime();
-	#endif
+		#ifdef CXF_PROFILE_B1
+			const double t0_wall = omp_get_wtime();
+		#endif
 
 		const int n_atoms = desc.m_n_atoms;
 		const int n_d     = nos * N;
 
-		if (n_atoms == 0 || n_d == 0) {
+		if ((n_atoms == 0) || (n_d == 0)) {
 			PK_TIMER_STOP_2B( inst, XFLARE_B1_compute_b1 );
 			return;
 		}
 
-		const double * sbv  = single_bond_vals.GetRawPointer_CM_Const();
-		const double * sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		const size_t sbv_y  = static_cast<size_t>(single_bond_vals.GetRows());
-		const size_t sbfd_y = static_cast<size_t>(single_bond_force_dervs.GetRows());
+		const double *sbv   = single_bond_vals.GetRawPointer_CM_Const();
+		const double *sbfd  = single_bond_force_dervs.GetRawPointer_CM_Const();
+		const size_t sbv_y  = (size_t)single_bond_vals.GetRows();
+		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
 
 		// Map global atom -> (species, local row) and collect species pointers
-		std::vector<int> atom_species(n_atoms, 0);
-		std::vector<int> atom_s_row(n_atoms, 0);
-		std::vector<double *> desc_ptrs(nos, nullptr);
-		std::vector<double *> fderv_ptrs(nos, nullptr);
+		std::vector<int> atom_species( n_atoms, 0 );
+		std::vector<int> atom_s_row( n_atoms, 0 );
+		std::vector<double*> desc_ptrs( nos, nullptr );
+		std::vector<double*> fderv_ptrs( nos, nullptr );
 		std::vector<int> species_order;
-		species_order.reserve(nos);
+		species_order.reserve( nos );
 
-		for (int s = 0; s < nos; ++s) {
-			const int n_s = desc.m_n_clusters_by_type[s];
+		for (int s = 0; s < nos; s++) {
+			const int n_s = desc.m_n_clusters_by_type[ s ];
 			if (n_s == 0)
 				continue;
-			species_order.push_back(s);
-			desc_ptrs[s] = desc.m_descriptors[s].GetRawPointer_CM_RW();
-			if (desc.m_n_neighbors_by_type[s] > 0)
-				fderv_ptrs[s] = desc.m_descriptor_force_dervs[s].GetRawPointer_CM_RW();
-			for (int r = 0; r < n_s; ++r) {
-				const int a     = desc.m_atom_indices[s][r];
-				atom_species[a] = s;
-				atom_s_row[a]   = r;
+			species_order.push_back( s );
+			desc_ptrs[ s ] = desc.m_descriptors[ s ].GetRawPointer_CM_RW();
+			if (desc.m_n_neighbors_by_type[ s ] > 0)
+				fderv_ptrs[ s ] = desc.m_descriptor_force_dervs[ s ].GetRawPointer_CM_RW();
+			for (int r = 0; r < n_s; r++) {
+				const int a       = desc.m_atom_indices[ s ][ r ];
+				atom_species[ a ] = s;
+				atom_s_row[ a ]   = r;
 			}
 		}
 
 		// Sort species heaviest-first (LPT) so large species columns start immediately
-		std::sort(species_order.begin(), species_order.end(), [&](int a, int b) {
-			return desc.m_n_neighbors_by_type[a] > desc.m_n_neighbors_by_type[b];
-		});
+		std::sort( species_order.begin(), species_order.end(), [&]( int a, int b ) {
+				return desc.m_n_neighbors_by_type[ a ] > desc.m_n_neighbors_by_type[ b ];
+			} );
 
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
 			const int max_threads = omp_get_max_threads();
@@ -579,31 +579,32 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			int r_beg;
 			int r_end;
 		};
+
 		std::vector<B1ColTask> tasks;
-		tasks.reserve(static_cast<size_t>(species_order.size()) * static_cast<size_t>(n_d));
+		tasks.reserve( species_order.size() * (size_t)n_d );
 
 		for (int s : species_order) {
-			const int n_s   = desc.m_n_clusters_by_type[s];
-			const int n_sub = (n_d >= max_threads) ? 1 : std::min(n_s, std::max(1, (max_threads + n_d - 1) / n_d));
-			for (int n1 = 0; n1 < n_d; ++n1) {
-				for (int sub = 0; sub < n_sub; ++sub) {
+			const int n_s   = desc.m_n_clusters_by_type[ s ];
+			const int n_sub = (n_d >= max_threads) ? 1 : std::min( n_s, std::max( 1, (max_threads + n_d - 1) / n_d ) );
+			for (int n1 = 0; n1 < n_d; n1++) {
+				for (int sub = 0; sub < n_sub; sub++) {
 					const int r_beg = (n_s * sub) / n_sub;
 					const int r_end = (n_s * (sub + 1)) / n_sub;
 					if (r_end > r_beg)
-						tasks.push_back({s, n1, r_beg, r_end});
+						tasks.push_back( { s, n1, r_beg, r_end } );
 				}
 			}
 		}
 
-		const int n_tasks = static_cast<int>(tasks.size());
+		const int n_tasks = (int)tasks.size();
 
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
-			const int use_threads = std::min(max_threads, std::max(1, std::max(n_tasks, n_atoms)));
+			const int use_threads = std::min( max_threads, std::max( 1, std::max( n_tasks, n_atoms ) ) );
 		#endif
 
-	#ifdef CXF_PROFILE_B1
-		double t_after_pass1 = t0_wall;
-	#endif
+		#ifdef CXF_PROFILE_B1
+			double t_after_pass1 = t0_wall;
+		#endif
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
@@ -611,88 +612,88 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			// Pass 1: Column-parallel scatter directly into desc.m_descriptors[s] and desc.m_descriptor_force_dervs[s]
 			PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
-			for (int t = 0; t < n_tasks; ++t) {
-				const int s     = tasks[t].s;
-				const int n1    = tasks[t].n1;
-				const int r_beg = tasks[t].r_beg;
-				const int r_end = tasks[t].r_end;
+			for (int t = 0; t < n_tasks; t++) {
+				const int s     = tasks[ t ].s;
+				const int n1    = tasks[ t ].n1;
+				const int r_beg = tasks[ t ].r_beg;
+				const int r_end = tasks[ t ].r_end;
 
-				const size_t n_s_sz = static_cast<size_t>(desc.m_n_clusters_by_type[s]);
-				const size_t n_f_s  = static_cast<size_t>(desc.m_n_neighbors_by_type[s]) * 3;
-				const int * atom_idx  = desc.m_atom_indices[s].data();
-				const int * neigh_cnt = desc.m_neighbor_counts[s].data();
-				const int * cum_local = desc.m_cumulative_neighbor_counts[s].data();
+				const size_t n_s_sz  = (size_t)desc.m_n_clusters_by_type[s];
+				const size_t n_f_s   = (size_t)desc.m_n_neighbors_by_type[s] * 3;
+				const int *atom_idx  = desc.m_atom_indices[ s ].data();
+				const int *neigh_cnt = desc.m_neighbor_counts[ s ].data();
+				const int *cum_local = desc.m_cumulative_neighbor_counts[ s ].data();
 
-				double * __restrict dst_b1 = desc_ptrs[s] + static_cast<size_t>(n1) * n_s_sz;
-				double * __restrict dst_fd = fderv_ptrs[s] ? (fderv_ptrs[s] + static_cast<size_t>(n1) * n_f_s) : nullptr;
-				const double * __restrict src_fd = sbfd + static_cast<size_t>(n1) * sbfd_y;
+				double * __restrict dst_b1 = desc_ptrs[ s ] + (size_t)n1 * n_s_sz;
+				double * __restrict dst_fd = fderv_ptrs[ s ] ? (fderv_ptrs[ s ] + (size_t)n1 * n_f_s) : nullptr;
+				const double * __restrict src_fd = sbfd + (size_t)n1 * sbfd_y;
 
-				for (int r = r_beg; r < r_end; ++r) {
-					const int atom = atom_idx[r];
-					dst_b1[r] = sbv[static_cast<size_t>(n1) + static_cast<size_t>(atom) * sbv_y];
+				for (int r = r_beg; r < r_end; r++) {
+					const int atom = atom_idx[ r ];
+					dst_b1[ r ] = sbv[ (size_t)n1 + (size_t)atom * sbv_y ];
 
-					const int nf = neigh_cnt[r] * 3;
+					const int nf = neigh_cnt[ r ] * 3;
 					if (nf > 0) {
-						const size_t src_off = static_cast<size_t>(cumulative_neighbor_count[atom]) * 3;
-						const size_t dst_off = static_cast<size_t>(cum_local[r]) * 3;
-						std::memcpy(dst_fd + dst_off, src_fd + src_off, static_cast<size_t>(nf) * sizeof(double));
+						const size_t src_off = (size_t)cumulative_neighbor_count[ atom ] * 3;
+						const size_t dst_off = (size_t)cum_local[ r ] * 3;
+						std::memcpy( dst_fd + dst_off, src_fd + src_off, (size_t)nf * sizeof(double) );
 					}
 				}
 			}
 
-	#ifdef CXF_PROFILE_B1
-			PK_PRAGMA_OMP( "omp master" )
-			{ t_after_pass1 = omp_get_wtime(); }
-	#endif
+			#ifdef CXF_PROFILE_B1
+				PK_PRAGMA_OMP( "omp master" )
+				{ t_after_pass1 = omp_get_wtime(); }
+			#endif
 
 			// Pass 2: Compute norms and unit-stride force dot products directly into species vectors
 			PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
-			for (int atom = 0; atom < n_atoms; ++atom) {
-				const int s     = atom_species[atom];
-				const int s_row = atom_s_row[atom];
-				const double * __restrict sbv_col = sbv + static_cast<size_t>(atom) * sbv_y;
+			for (int atom = 0; atom < n_atoms; atom++) {
+				const int s     = atom_species[ atom ];
+				const int s_row = atom_s_row[ atom ];
+				const double * __restrict sbv_col = sbv + (size_t)atom * sbv_y;
 
 				double nsq = 0.0;
-				for (int n1 = 0; n1 < n_d; ++n1)
-					nsq += sbv_col[n1] * sbv_col[n1];
-				desc.m_descriptor_norms[s]( s_row ) = std::sqrt( nsq );
+				for (int n1 = 0; n1 < n_d; n1++)
+					nsq += sbv_col[ n1 ] * sbv_col[ n1 ];
+				desc.m_descriptor_norms[ s ]( s_row ) = std::sqrt( nsq );
 
-				const int nf = unique_neighbor_count[atom] * 3;
+				const int nf = unique_neighbor_count[ atom ] * 3;
 				if (nf == 0)
 					continue;
 
-				const size_t fstart_global = static_cast<size_t>(cumulative_neighbor_count[atom]) * 3;
-				const int fstart_local     = desc.m_cumulative_neighbor_counts[s][s_row] * 3;
+				const size_t fstart_global = (size_t)cumulative_neighbor_count[ atom ] * 3;
+				const int fstart_local     = desc.m_cumulative_neighbor_counts[ s ][ s_row ] * 3;
 
-				if (static_cast<int>(fdot_local.size()) < nf)
-					fdot_local.resize(nf);
-				std::memset(fdot_local.data(), 0, static_cast<size_t>(nf) * sizeof(double));
+				if ((int)fdot_local.size() < nf)
+					fdot_local.resize( nf );
+				std::memset( fdot_local.data(), 0, (size_t)nf * sizeof(double) );
 
-				for (int n1 = 0; n1 < n_d; ++n1) {
-					const double val = sbv_col[n1];
+				for (int n1 = 0; n1 < n_d; n1++) {
+					const double val = sbv_col[ n1 ];
 					if (val == 0.0)
 						continue;
-					const double * __restrict s_col = sbfd + static_cast<size_t>(n1) * sbfd_y + fstart_global;
-					for (int k = 0; k < nf; ++k)
-						fdot_local[k] += s_col[k] * val;
+					const double * __restrict s_col = sbfd + (size_t)n1 * sbfd_y + fstart_global;
+					for (int k = 0; k < nf; k++)
+						fdot_local[ k ] += s_col[ k ] * val;
 				}
 
-				CPKLAVectorD & fd_vec = desc.m_descriptor_force_dots[s];
-				for (int k = 0; k < nf; ++k)
-					fd_vec( fstart_local + k ) = fdot_local[k];
+				CPKLAVectorD & fd_vec = desc.m_descriptor_force_dots[ s ];
+				for (int k = 0; k < nf; k++)
+					fd_vec( fstart_local + k ) = fdot_local[ k ];
 			}
 		}
 
-	#ifdef CXF_PROFILE_B1
-		const double t_end = omp_get_wtime();
-		std::printf(
-			"  compute_b1_by_species (thr=%d, tasks=%d): wall=%.2f ms | scatter=%.2f  norm_fdot=%.2f ms\n",
-			use_threads, n_tasks,
-			(t_end - t0_wall) * 1e3,
-			(t_after_pass1 - t0_wall) * 1e3,
-			(t_end - t_after_pass1) * 1e3
-		);
-	#endif
+		#ifdef CXF_PROFILE_B1
+			const double t_end = omp_get_wtime();
+			std::printf(
+				"  compute_b1_by_species (thr=%d, tasks=%d): wall=%.2f ms | scatter=%.2f  norm_fdot=%.2f ms\n",
+				use_threads, n_tasks,
+				(t_end - t0_wall) * 1e3,
+				(t_after_pass1 - t0_wall) * 1e3,
+				(t_end - t_after_pass1) * 1e3
+			);
+		#endif
 
 		PK_TIMER_STOP_2B( inst, XFLARE_B1_compute_b1 );
 	}
@@ -723,10 +724,6 @@ void compute_b1(
 
 	UNUSED(descriptor_indices); UNUSED(lmax);
 
-	// #ifdef PK_XFLARE_LOWMEM
-	// 	UNUSED(B1_force_dervs);
-	// #endif
-
 	PK_TIMER_START_2B( inst, XFLARE_B1_compute_b1 );
 
 	if (lmax != 0) { // for b1, lmax = m = 0
@@ -754,10 +751,7 @@ void compute_b1(
 
 	B1_norms = CPKLAVectorD::Zero( inst, n_atoms );
 	B1_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
-
-// #ifndef PK_XFLARE_LOWMEM
 	B1_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );
-// #endif
 
 	#ifdef PK_OPT_RS
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();

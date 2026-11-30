@@ -79,7 +79,7 @@
 
 
 
-CXF_B2::CXF_B2( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
+CXF_B2::CXF_B2( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( false )
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		, m_bEnvCacheChanged( true )
 	#endif
@@ -97,7 +97,7 @@ CXF_B2::CXF_B2(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( false )
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		, m_bEnvCacheChanged( true )
 	#endif
@@ -130,7 +130,7 @@ CXF_B2::CXF_B2(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( false )
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		, m_bEnvCacheChanged( true )
 	#endif
@@ -253,7 +253,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 		#ifdef PK_XFLARE_LOWMEM
 
 			compute_b2(
-				m_IN, B2_vals, /*B2_force_dervs,*/ B2_norms, B2_force_dots, desc.m_single_bond_vals,
+				m_IN, B2_vals, B2_norms, B2_force_dots, desc.m_single_bond_vals,
 				desc.m_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
 				descriptor_indices, nos, N, lmax
 			);
@@ -439,19 +439,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	struct B2GroupDesc {
 		int n_rows;
-		const int * atom_indices; // nullptr => identity mapping r -> r
-		double * b2_ptr;          // column-major (n_rows x n_d)
-		CPKLAVectorD * norms;     // length n_rows
+		const int *atom_indices; // nullptr => identity mapping r -> r
+		double *b2_ptr;          // column-major (n_rows x n_d)
+		CPKLAVectorD *norms;     // length n_rows
 	};
 
 
 
 	static void compute_b2_core(
 			const std::vector<B2GroupDesc> & groups,
-			const int * atom_group,   // length n_atoms (nullptr if single identity group)
-			const int * atom_row,     // length n_atoms (nullptr if single identity group)
-			CPKLAVectorD * const * group_force_dots, // per-group force_dots vectors
-			const int * const * group_cum_neigh,     // per-group local cumulative neighbor counts (nullptr => global)
+			const int *atom_group,   // length n_atoms (nullptr if single identity group)
+			const int *atom_row,     // length n_atoms (nullptr if single identity group)
+			CPKLAVectorD * const *group_force_dots, // per-group force_dots vectors
+			const int * const *group_cum_neigh,     // per-group local cumulative neighbor counts (nullptr => global)
 			const CPKLAMatrixD & single_bond_vals,
 			const CPKLAMatrixD & single_bond_force_dervs,
 			const std::vector<int> & unique_neighbor_count,
@@ -460,9 +460,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			bool with_force_dervs
 		) {
 
-	#ifdef CXF_PROFILE_B2
-		const double t0_wall = omp_get_wtime();
-	#endif
+		#ifdef CXF_PROFILE_B2
+			const double t0_wall = omp_get_wtime();
+		#endif
 
 		const int n_atoms     = single_bond_vals.GetCols();
 		const int n_radial    = nos * N;
@@ -472,58 +472,59 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_pairs     = n_radial * (n_radial + 1) / 2;
 		const int n_d         = n_pairs * n_l;
 
-		if (n_atoms == 0 || n_d == 0 || groups.empty())
+		if ((n_atoms == 0) || (n_d == 0) || groups.empty())
 			return;
 
 		int max_n_rows = 0;
 		for (const auto & gr : groups)
-			max_n_rows = std::max(max_n_rows, gr.n_rows);
+			max_n_rows = std::max( max_n_rows, gr.n_rows );
 		if (max_n_rows == 0)
 			return;
 
-		const double * sbv  = single_bond_vals.GetRawPointer_CM_Const();
-		const double * sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		const size_t sbv_y  = static_cast<size_t>(single_bond_vals.GetRows());
-		const size_t sbfd_y = static_cast<size_t>(single_bond_force_dervs.GetRows());
-		const size_t n_atoms_sz = static_cast<size_t>(n_atoms);
+		const double *sbv   = single_bond_vals.GetRawPointer_CM_Const();
+		const double *sbfd  = single_bond_force_dervs.GetRawPointer_CM_Const();
+		const size_t sbv_y  = (size_t)single_bond_vals.GetRows();
+		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
+		const size_t n_atoms_sz = (size_t)n_atoms;
 
 		// Precompute pair index tables: pair(n1, n2) for 0 <= n1 <= n2 < n_radial
-		std::vector<int> row_start(n_radial, 0);
-		std::vector<int> pair_n1(n_pairs);
-		std::vector<int> pair_n2(n_pairs);
+		std::vector<int> row_start( n_radial, 0 );
+		std::vector<int> pair_n1( n_pairs );
+		std::vector<int> pair_n2( n_pairs );
 		{
 			int p = 0;
-			for (int n1 = 0; n1 < n_radial; ++n1) {
-				row_start[n1] = p;
-				for (int n2 = n1; n2 < n_radial; ++n2) {
-					pair_n1[p] = n1;
-					pair_n2[p] = n2;
+			for (int n1 = 0; n1 < n_radial; n1++) {
+				row_start[ n1 ] = p;
+				for (int n2 = n1; n2 < n_radial; n2++) {
+					pair_n1[ p ] = n1;
+					pair_n2[ p ] = n2;
 					++p;
 				}
 			}
 		}
 
 		const int max_stride_r = (max_n_rows + 7) & ~7;
+
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
-			const int use_threads = std::min(omp_get_max_threads(), std::max(1, n_pairs));
+			const int use_threads = std::min( omp_get_max_threads(), std::max( 1, n_pairs ) );
 		#else
 			constexpr int use_threads = 1;
 		#endif
 
-		std::vector<double> V_blk(static_cast<size_t>(n_bond) * static_cast<size_t>(max_stride_r));
-		std::vector<int> rad_active(n_radial, 0);
-		std::vector<double> norm_thr(static_cast<size_t>(use_threads) * static_cast<size_t>(max_stride_r), 0.0);
-		std::vector<double> G_all(with_force_dervs ? static_cast<size_t>(n_bond) * n_atoms_sz : 0);
+		std::vector<double> V_blk( (size_t)n_bond * (size_t)max_stride_r );
+		std::vector<int>    rad_active( n_radial, 0 );
+		std::vector<double> norm_thr( (size_t)use_threads * (size_t)max_stride_r, 0.0 );
+		std::vector<double> G_all( with_force_dervs ? (size_t)n_bond * n_atoms_sz : 0 );
 
 		constexpr int RB      = 128; // L1 tile over atoms in Pass 2
 		constexpr int CHUNK_A = 4;   // Contiguous global atoms per task in Pass 3
 		const int n_chunks    = (n_atoms + CHUNK_A - 1) / CHUNK_A;
 		const int n_nl_tasks  = n_radial * n_l;
 
-	#ifdef CXF_PROFILE_B2
-		double t_pack = 0.0, t_pass1 = 0.0, t_pass2 = 0.0, t_pass3 = 0.0;
-		double t_mark = omp_get_wtime();
-	#endif
+		#ifdef CXF_PROFILE_B2
+			double t_pack = 0.0, t_pass1 = 0.0, t_pass2 = 0.0, t_pass3 = 0.0;
+			double t_mark = omp_get_wtime();
+		#endif
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
@@ -532,418 +533,420 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			#else
 				constexpr int tid = 0;
 			#endif
-			double * my_normsq = norm_thr.data() + static_cast<size_t>(tid) * static_cast<size_t>(max_stride_r);
+			double *my_normsq = norm_thr.data() + (size_t)tid * (size_t)max_stride_r;
 			std::vector<double> gt_gen;
 			std::vector<double> fdot_buf;
 
 			if (with_force_dervs) {
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
-				for (int p = 0; p < n_bond; ++p)
-					std::memset(G_all.data() + static_cast<size_t>(p) * n_atoms_sz, 0, n_atoms_sz * sizeof(double));
+				for (int p = 0; p < n_bond; p++)
+					std::memset( G_all.data() + (size_t)p * n_atoms_sz, 0, n_atoms_sz * sizeof(double) );
 			}
 
-			for (size_t g = 0; g < groups.size(); ++g) {
-				const int n_rows = groups[g].n_rows;
+			for (size_t g = 0; g < groups.size(); g++) {
+
+				const int n_rows = groups[ g ].n_rows;
+
 				if (n_rows == 0)
 					continue;
 
-				const int stride_r        = (n_rows + 7) & ~7;
-				const size_t n_rows_sz    = static_cast<size_t>(n_rows);
-				const int * atom_idx      = groups[g].atom_indices;
-				double * b2_ptr           = groups[g].b2_ptr;
-				CPKLAVectorD & norms_vec  = *groups[g].norms;
+				const int stride_r       = (n_rows + 7) & ~7;
+				const size_t n_rows_sz   = (size_t)n_rows;
+				const int *atom_idx      = groups[ g ].atom_indices;
+				double *b2_ptr           = groups[ g ].b2_ptr;
+				CPKLAVectorD & norms_vec = *groups[ g ].norms;
 
-				std::memset(my_normsq, 0, n_rows_sz * sizeof(double));
+				std::memset( my_normsq, 0, n_rows_sz * sizeof(double) );
 
-	#ifdef CXF_PROFILE_B2
-				PK_PRAGMA_OMP( "omp master" )
-				{ t_mark = omp_get_wtime(); }
-	#endif
+				#ifdef CXF_PROFILE_B2
+					PK_PRAGMA_OMP( "omp master" )
+					{ t_mark = omp_get_wtime(); }
+				#endif
 
 				// Pass 0: Pack sbv for this group into V_blk[p * stride_r + r]
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
-				for (int n_rad = 0; n_rad < n_radial; ++n_rad) {
+				for (int n_rad = 0; n_rad < n_radial; n_rad++) {
 					const int p_base = n_rad * n_harmonics;
 					bool any_nz = false;
-					for (int r = 0; r < n_rows; ++r) {
-						const int atom = atom_idx ? atom_idx[r] : r;
-						const double * src = sbv + static_cast<size_t>(atom) * sbv_y + p_base;
-						for (int h = 0; h < n_harmonics; ++h) {
-							const double val = src[h];
-							V_blk[static_cast<size_t>(p_base + h) * static_cast<size_t>(stride_r) + r] = val;
-							if (val != 0.0) any_nz = true;
+					for (int r = 0; r < n_rows; r++) {
+						const int atom = atom_idx ? atom_idx[ r ] : r;
+						const double *src = sbv + (size_t)atom * sbv_y + p_base;
+						for (int h = 0; h < n_harmonics; h++) {
+							const double val = src[ h ];
+							V_blk[ (size_t)(p_base + h) * (size_t)(stride_r) + r ] = val;
+							if (val != 0.0)
+								any_nz = true;
 						}
 					}
-					rad_active[n_rad] = any_nz ? 1 : 0;
+					rad_active[ n_rad ] = any_nz ? 1 : 0;
 				}
 
-	#ifdef CXF_PROFILE_B2
-				PK_PRAGMA_OMP( "omp master" )
-				{ const double now = omp_get_wtime(); t_pack += now - t_mark; t_mark = now; }
-	#endif
+				#ifdef CXF_PROFILE_B2
+					PK_PRAGMA_OMP( "omp master" )
+					{ const double now = omp_get_wtime(); t_pack += now - t_mark; t_mark = now; }
+				#endif
 
 				// Pass 1: Column-parallel B2_vals (contiguous unit-stride writes per thread) + norm_sq
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
-				for (int p = 0; p < n_pairs; ++p) {
-					const int n1 = pair_n1[p];
-					const int n2 = pair_n2[p];
-					const size_t col0 = static_cast<size_t>(p) * static_cast<size_t>(n_l);
+				for (int p = 0; p < n_pairs; p++) {
+					const int n1 = pair_n1[ p ];
+					const int n2 = pair_n2[ p ];
+					const size_t col0 = (size_t)p * (size_t)n_l;
 
-					if (!rad_active[n1] || !rad_active[n2]) {
+					if (!rad_active[ n1 ] || !rad_active[ n2 ]) {
 						std::memset(
 							b2_ptr + col0 * n_rows_sz,
 							0,
-							static_cast<size_t>(n_l) * n_rows_sz * sizeof(double)
+							(size_t)n_l * n_rows_sz * sizeof(double)
 						);
 						continue;
 					}
 
-					const double * v1_base = V_blk.data() + static_cast<size_t>(n1 * n_harmonics) * static_cast<size_t>(stride_r);
-					const double * v2_base = V_blk.data() + static_cast<size_t>(n2 * n_harmonics) * static_cast<size_t>(stride_r);
+					const double *v1_base = V_blk.data() + (size_t)(n1 * n_harmonics) * (size_t)stride_r;
+					const double *v2_base = V_blk.data() + (size_t)(n2 * n_harmonics) * (size_t)stride_r;
 
-					for (int l = 0; l < n_l; ++l) {
-						double * __restrict dst = b2_ptr + (col0 + static_cast<size_t>(l)) * n_rows_sz;
+					for (int l = 0; l < n_l; l++) {
+						double * __restrict dst = b2_ptr + (col0 + (size_t)l) * n_rows_sz;
 						const int h0 = l * l;
 
 						if (l == 0) {
 							const double * __restrict v1_0 = v1_base;
 							const double * __restrict v2_0 = v2_base;
-							for (int r = 0; r < n_rows; ++r) {
-								const double a = v1_0[r] * v2_0[r];
-								dst[r]        = a;
-								my_normsq[r] += a * a;
+							for (int r = 0; r < n_rows; r++) {
+								const double a = v1_0[ r ] * v2_0[ r ];
+								dst[ r ]        = a;
+								my_normsq[ r ] += a * a;
 							}
 						} else if (l == 1) {
-							const double * __restrict v1_0 = v1_base + static_cast<size_t>(1) * stride_r;
-							const double * __restrict v1_1 = v1_base + static_cast<size_t>(2) * stride_r;
-							const double * __restrict v1_2 = v1_base + static_cast<size_t>(3) * stride_r;
-							const double * __restrict v2_0 = v2_base + static_cast<size_t>(1) * stride_r;
-							const double * __restrict v2_1 = v2_base + static_cast<size_t>(2) * stride_r;
-							const double * __restrict v2_2 = v2_base + static_cast<size_t>(3) * stride_r;
-							for (int r = 0; r < n_rows; ++r) {
-								const double a = v1_0[r] * v2_0[r]
-											   + v1_1[r] * v2_1[r]
-											   + v1_2[r] * v2_2[r];
-								dst[r]        = a;
-								my_normsq[r] += a * a;
+							const double * __restrict v1_0 = v1_base + (size_t)1 * stride_r;
+							const double * __restrict v1_1 = v1_base + (size_t)2 * stride_r;
+							const double * __restrict v1_2 = v1_base + (size_t)3 * stride_r;
+							const double * __restrict v2_0 = v2_base + (size_t)1 * stride_r;
+							const double * __restrict v2_1 = v2_base + (size_t)2 * stride_r;
+							const double * __restrict v2_2 = v2_base + (size_t)3 * stride_r;
+							for (int r = 0; r < n_rows; r++) {
+								const double a = v1_0[ r ] * v2_0[ r ]
+											   + v1_1[ r ] * v2_1[ r ]
+											   + v1_2[ r ] * v2_2[ r ];
+								dst[ r ]        = a;
+								my_normsq[ r ] += a * a;
 							}
 						} else if (l == 2) {
-							const double * __restrict v1_0 = v1_base + static_cast<size_t>(4) * stride_r;
-							const double * __restrict v1_1 = v1_base + static_cast<size_t>(5) * stride_r;
-							const double * __restrict v1_2 = v1_base + static_cast<size_t>(6) * stride_r;
-							const double * __restrict v1_3 = v1_base + static_cast<size_t>(7) * stride_r;
-							const double * __restrict v1_4 = v1_base + static_cast<size_t>(8) * stride_r;
-							const double * __restrict v2_0 = v2_base + static_cast<size_t>(4) * stride_r;
-							const double * __restrict v2_1 = v2_base + static_cast<size_t>(5) * stride_r;
-							const double * __restrict v2_2 = v2_base + static_cast<size_t>(6) * stride_r;
-							const double * __restrict v2_3 = v2_base + static_cast<size_t>(7) * stride_r;
-							const double * __restrict v2_4 = v2_base + static_cast<size_t>(8) * stride_r;
-							for (int r = 0; r < n_rows; ++r) {
-								const double a = v1_0[r] * v2_0[r]
-											   + v1_1[r] * v2_1[r]
-											   + v1_2[r] * v2_2[r]
-											   + v1_3[r] * v2_3[r]
-											   + v1_4[r] * v2_4[r];
-								dst[r]        = a;
-								my_normsq[r] += a * a;
+							const double * __restrict v1_0 = v1_base + (size_t)4 * stride_r;
+							const double * __restrict v1_1 = v1_base + (size_t)5 * stride_r;
+							const double * __restrict v1_2 = v1_base + (size_t)6 * stride_r;
+							const double * __restrict v1_3 = v1_base + (size_t)7 * stride_r;
+							const double * __restrict v1_4 = v1_base + (size_t)8 * stride_r;
+							const double * __restrict v2_0 = v2_base + (size_t)4 * stride_r;
+							const double * __restrict v2_1 = v2_base + (size_t)5 * stride_r;
+							const double * __restrict v2_2 = v2_base + (size_t)6 * stride_r;
+							const double * __restrict v2_3 = v2_base + (size_t)7 * stride_r;
+							const double * __restrict v2_4 = v2_base + (size_t)8 * stride_r;
+							for (int r = 0; r < n_rows; r++) {
+								const double a = v1_0[ r ] * v2_0[ r ]
+											   + v1_1[ r ] * v2_1[ r ]
+											   + v1_2[ r ] * v2_2[ r ]
+											   + v1_3[ r ] * v2_3[ r ]
+											   + v1_4[ r ] * v2_4[ r ];
+								dst[ r ]        = a;
+								my_normsq[ r ] += a * a;
 							}
 						} else if (l == 3) {
-							const double * __restrict v1_0 = v1_base + static_cast<size_t>(9)  * stride_r;
-							const double * __restrict v1_1 = v1_base + static_cast<size_t>(10) * stride_r;
-							const double * __restrict v1_2 = v1_base + static_cast<size_t>(11) * stride_r;
-							const double * __restrict v1_3 = v1_base + static_cast<size_t>(12) * stride_r;
-							const double * __restrict v1_4 = v1_base + static_cast<size_t>(13) * stride_r;
-							const double * __restrict v1_5 = v1_base + static_cast<size_t>(14) * stride_r;
-							const double * __restrict v1_6 = v1_base + static_cast<size_t>(15) * stride_r;
-							const double * __restrict v2_0 = v2_base + static_cast<size_t>(9)  * stride_r;
-							const double * __restrict v2_1 = v2_base + static_cast<size_t>(10) * stride_r;
-							const double * __restrict v2_2 = v2_base + static_cast<size_t>(11) * stride_r;
-							const double * __restrict v2_3 = v2_base + static_cast<size_t>(12) * stride_r;
-							const double * __restrict v2_4 = v2_base + static_cast<size_t>(13) * stride_r;
-							const double * __restrict v2_5 = v2_base + static_cast<size_t>(14) * stride_r;
-							const double * __restrict v2_6 = v2_base + static_cast<size_t>(15) * stride_r;
-							for (int r = 0; r < n_rows; ++r) {
-								const double a = v1_0[r] * v2_0[r]
-											   + v1_1[r] * v2_1[r]
-											   + v1_2[r] * v2_2[r]
-											   + v1_3[r] * v2_3[r]
-											   + v1_4[r] * v2_4[r]
-											   + v1_5[r] * v2_5[r]
-											   + v1_6[r] * v2_6[r];
-								dst[r]        = a;
-								my_normsq[r] += a * a;
+							const double * __restrict v1_0 = v1_base + (size_t)9  * stride_r;
+							const double * __restrict v1_1 = v1_base + (size_t)10 * stride_r;
+							const double * __restrict v1_2 = v1_base + (size_t)11 * stride_r;
+							const double * __restrict v1_3 = v1_base + (size_t)12 * stride_r;
+							const double * __restrict v1_4 = v1_base + (size_t)13 * stride_r;
+							const double * __restrict v1_5 = v1_base + (size_t)14 * stride_r;
+							const double * __restrict v1_6 = v1_base + (size_t)15 * stride_r;
+							const double * __restrict v2_0 = v2_base + (size_t)9  * stride_r;
+							const double * __restrict v2_1 = v2_base + (size_t)10 * stride_r;
+							const double * __restrict v2_2 = v2_base + (size_t)11 * stride_r;
+							const double * __restrict v2_3 = v2_base + (size_t)12 * stride_r;
+							const double * __restrict v2_4 = v2_base + (size_t)13 * stride_r;
+							const double * __restrict v2_5 = v2_base + (size_t)14 * stride_r;
+							const double * __restrict v2_6 = v2_base + (size_t)15 * stride_r;
+							for (int r = 0; r < n_rows; r++) {
+								const double a = v1_0[ r ] * v2_0[ r ]
+											   + v1_1[ r ] * v2_1[ r ]
+											   + v1_2[ r ] * v2_2[ r ]
+											   + v1_3[ r ] * v2_3[ r ]
+											   + v1_4[ r ] * v2_4[ r ]
+											   + v1_5[ r ] * v2_5[ r ]
+											   + v1_6[ r ] * v2_6[ r ];
+								dst[ r ]        = a;
+								my_normsq[ r ] += a * a;
 							}
 						} else {
 							const int nm = 2 * l + 1;
-							std::memset(dst, 0, n_rows_sz * sizeof(double));
-							for (int m = 0; m < nm; ++m) {
-								const double * __restrict v1_m = v1_base + static_cast<size_t>(h0 + m) * stride_r;
-								const double * __restrict v2_m = v2_base + static_cast<size_t>(h0 + m) * stride_r;
-								for (int r = 0; r < n_rows; ++r)
-									dst[r] += v1_m[r] * v2_m[r];
+							std::memset( dst, 0, n_rows_sz * sizeof(double) );
+							for (int m = 0; m < nm; m++) {
+								const double * __restrict v1_m = v1_base + (size_t)(h0 + m) * stride_r;
+								const double * __restrict v2_m = v2_base + (size_t)(h0 + m) * stride_r;
+								for (int r = 0; r < n_rows; r++)
+									dst[ r ] += v1_m[ r ] * v2_m[ r ];
 							}
-							for (int r = 0; r < n_rows; ++r)
-								my_normsq[r] += dst[r] * dst[r];
+							for (int r = 0; r < n_rows; r++)
+								my_normsq[ r ] += dst[ r ] * dst[ r ];
 						}
 					}
 				}
 
 				// Reduce per-thread norm_sq for this group
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
-				for (int r = 0; r < n_rows; ++r) {
+				for (int r = 0; r < n_rows; r++) {
 					double nsq = 0.0;
-					for (int th = 0; th < use_threads; ++th)
-						nsq += norm_thr[static_cast<size_t>(th) * static_cast<size_t>(max_stride_r) + r];
+					for (int th = 0; th < use_threads; th++)
+						nsq += norm_thr[ (size_t)th * (size_t)max_stride_r + r ];
 					norms_vec( r ) = std::sqrt( nsq );
 				}
 
-	#ifdef CXF_PROFILE_B2
-				PK_PRAGMA_OMP( "omp master" )
-				{ const double now = omp_get_wtime(); t_pass1 += now - t_mark; t_mark = now; }
-	#endif
+				#ifdef CXF_PROFILE_B2
+					PK_PRAGMA_OMP( "omp master" )
+					{ const double now = omp_get_wtime(); t_pass1 += now - t_mark; t_mark = now; }
+				#endif
 
 				if (!with_force_dervs)
 					continue;
 
 				// Pass 2: Compute G_all[p * n_atoms + atom] via independent (n, l) tasks (zero G reduction)
 				PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
-				for (int nl = 0; nl < n_nl_tasks; ++nl) {
+				for (int nl = 0; nl < n_nl_tasks; nl++) {
 					const int n = nl / n_l;
 					const int l = nl % n_l;
-					if (!rad_active[n])
+					if (!rad_active[ n ])
 						continue;
 
 					const int h0 = l * l;
 					const int nm = 2 * l + 1;
-					alignas(64) double gt[7][RB];
+					alignas(64) double gt[ 7 ][ RB ];
 
 					for (int r0 = 0; r0 < n_rows; r0 += RB) {
-						const int rb = std::min(RB, n_rows - r0);
+						const int rb = std::min( RB, n_rows - r0 );
 
 						if (l <= 3) {
-							for (int m = 0; m < nm; ++m)
-								std::memset(gt[m], 0, static_cast<size_t>(rb) * sizeof(double));
+							for (int m = 0; m < nm; m++)
+								std::memset( gt[ m ], 0, (size_t)rb * sizeof(double) );
 
 							for (int n2 = 0; n2 < n_radial; ++n2) {
-								if (!rad_active[n2])
+								if (!rad_active[ n2 ])
 									continue;
 
 								const int p_idx = (n2 < n)
-									? (row_start[n2] + (n - n2))
-									: (row_start[n]  + (n2 - n));
-								const size_t col = static_cast<size_t>(p_idx) * static_cast<size_t>(n_l) + static_cast<size_t>(l);
+									? (row_start[ n2 ] + (n - n2))
+									: (row_start[ n ]  + (n2 - n));
+								const size_t col = (size_t)p_idx * (size_t)n_l + (size_t)l;
 								const double * __restrict a_ptr  = b2_ptr + col * n_rows_sz + r0;
-								const double * v2_base = V_blk.data()
-									+ static_cast<size_t>(n2 * n_harmonics + h0) * static_cast<size_t>(stride_r) + r0;
+								const double *v2_base = V_blk.data()
+									+ (size_t)(n2 * n_harmonics + h0) * (size_t)stride_r + r0;
 								const double scale = (n2 == n) ? 2.0 : 1.0;
 
 								if (l == 0) {
 									const double * __restrict v0 = v2_base;
-									double * __restrict g0 = gt[0];
-									for (int u = 0; u < rb; ++u)
-										g0[u] += (scale * a_ptr[u]) * v0[u];
+									double * __restrict g0 = gt[ 0 ];
+									for (int u = 0; u < rb; u++)
+										g0[ u ] += (scale * a_ptr[ u ]) * v0[ u ];
 								} else if (l == 1) {
 									const double * __restrict v0 = v2_base;
-									const double * __restrict v1 = v2_base + static_cast<size_t>(1) * stride_r;
-									const double * __restrict v2 = v2_base + static_cast<size_t>(2) * stride_r;
-									double * __restrict g0 = gt[0];
-									double * __restrict g1 = gt[1];
-									double * __restrict g2 = gt[2];
-									for (int u = 0; u < rb; ++u) {
-										const double au = scale * a_ptr[u];
-										g0[u] += au * v0[u];
-										g1[u] += au * v1[u];
-										g2[u] += au * v2[u];
+									const double * __restrict v1 = v2_base + (size_t)1 * stride_r;
+									const double * __restrict v2 = v2_base + (size_t)2 * stride_r;
+									double * __restrict g0 = gt[ 0 ];
+									double * __restrict g1 = gt[ 1 ];
+									double * __restrict g2 = gt[ 2 ];
+									for (int u = 0; u < rb; u++) {
+										const double au = scale * a_ptr[ u ];
+										g0[ u ] += au * v0[ u ];
+										g1[ u ] += au * v1[ u ];
+										g2[ u ] += au * v2[ u ];
 									}
 								} else if (l == 2) {
 									const double * __restrict v0 = v2_base;
-									const double * __restrict v1 = v2_base + static_cast<size_t>(1) * stride_r;
-									const double * __restrict v2 = v2_base + static_cast<size_t>(2) * stride_r;
-									const double * __restrict v3 = v2_base + static_cast<size_t>(3) * stride_r;
-									const double * __restrict v4 = v2_base + static_cast<size_t>(4) * stride_r;
-									double * __restrict g0 = gt[0];
-									double * __restrict g1 = gt[1];
-									double * __restrict g2 = gt[2];
-									double * __restrict g3 = gt[3];
-									double * __restrict g4 = gt[4];
-									for (int u = 0; u < rb; ++u) {
-										const double au = scale * a_ptr[u];
-										g0[u] += au * v0[u];
-										g1[u] += au * v1[u];
-										g2[u] += au * v2[u];
-										g3[u] += au * v3[u];
-										g4[u] += au * v4[u];
+									const double * __restrict v1 = v2_base + (size_t)1 * stride_r;
+									const double * __restrict v2 = v2_base + (size_t)2 * stride_r;
+									const double * __restrict v3 = v2_base + (size_t)3 * stride_r;
+									const double * __restrict v4 = v2_base + (size_t)4 * stride_r;
+									double * __restrict g0 = gt[ 0 ];
+									double * __restrict g1 = gt[ 1 ];
+									double * __restrict g2 = gt[ 2 ];
+									double * __restrict g3 = gt[ 3 ];
+									double * __restrict g4 = gt[ 4 ];
+									for (int u = 0; u < rb; u++) {
+										const double au = scale * a_ptr[ u ];
+										g0[ u ] += au * v0[ u ];
+										g1[ u ] += au * v1[ u ];
+										g2[ u ] += au * v2[ u ];
+										g3[ u ] += au * v3[ u ];
+										g4[ u ] += au * v4[ u ];
 									}
 								} else {
 									const double * __restrict v0 = v2_base;
-									const double * __restrict v1 = v2_base + static_cast<size_t>(1) * stride_r;
-									const double * __restrict v2 = v2_base + static_cast<size_t>(2) * stride_r;
-									const double * __restrict v3 = v2_base + static_cast<size_t>(3) * stride_r;
-									const double * __restrict v4 = v2_base + static_cast<size_t>(4) * stride_r;
-									const double * __restrict v5 = v2_base + static_cast<size_t>(5) * stride_r;
-									const double * __restrict v6 = v2_base + static_cast<size_t>(6) * stride_r;
-									double * __restrict g0 = gt[0];
-									double * __restrict g1 = gt[1];
-									double * __restrict g2 = gt[2];
-									double * __restrict g3 = gt[3];
-									double * __restrict g4 = gt[4];
-									double * __restrict g5 = gt[5];
-									double * __restrict g6 = gt[6];
-									for (int u = 0; u < rb; ++u) {
-										const double au = scale * a_ptr[u];
-										g0[u] += au * v0[u];
-										g1[u] += au * v1[u];
-										g2[u] += au * v2[u];
-										g3[u] += au * v3[u];
-										g4[u] += au * v4[u];
-										g5[u] += au * v5[u];
-										g6[u] += au * v6[u];
+									const double * __restrict v1 = v2_base + (size_t)1 * stride_r;
+									const double * __restrict v2 = v2_base + (size_t)2 * stride_r;
+									const double * __restrict v3 = v2_base + (size_t)3 * stride_r;
+									const double * __restrict v4 = v2_base + (size_t)4 * stride_r;
+									const double * __restrict v5 = v2_base + (size_t)5 * stride_r;
+									const double * __restrict v6 = v2_base + (size_t)6 * stride_r;
+									double * __restrict g0 = gt[ 0 ];
+									double * __restrict g1 = gt[ 1 ];
+									double * __restrict g2 = gt[ 2 ];
+									double * __restrict g3 = gt[ 3 ];
+									double * __restrict g4 = gt[ 4 ];
+									double * __restrict g5 = gt[ 5 ];
+									double * __restrict g6 = gt[ 6 ];
+									for (int u = 0; u < rb; u++) {
+										const double au = scale * a_ptr[ u ];
+										g0[ u ] += au * v0[ u ];
+										g1[ u ] += au * v1[ u ];
+										g2[ u ] += au * v2[ u ];
+										g3[ u ] += au * v3[ u ];
+										g4[ u ] += au * v4[ u ];
+										g5[ u ] += au * v5[ u ];
+										g6[ u ] += au * v6[ u ];
 									}
 								}
 							}
 
-							for (int m = 0; m < nm; ++m) {
-								double * __restrict g_row = G_all.data()
-									+ static_cast<size_t>(n * n_harmonics + h0 + m) * n_atoms_sz;
-								if (!atom_idx) {
-									std::memcpy(g_row + r0, gt[m], static_cast<size_t>(rb) * sizeof(double));
-								} else {
-									for (int u = 0; u < rb; ++u)
-										g_row[atom_idx[r0 + u]] = gt[m][u];
-								}
+							for (int m = 0; m < nm; m++) {
+								double * __restrict g_row = G_all.data() + (size_t)(n * n_harmonics + h0 + m) * n_atoms_sz;
+								if (!atom_idx)
+									std::memcpy( g_row + r0, gt[ m ], (size_t)rb * sizeof(double) );
+								else for (int u = 0; u < rb; u++)
+									g_row[ atom_idx[ r0 + u ] ] = gt[ m ][ u ];
 							}
 						} else {
-							const size_t need = static_cast<size_t>(nm) * RB;
-							if (gt_gen.size() < need) gt_gen.resize(need);
-							std::memset(gt_gen.data(), 0, need * sizeof(double));
+							const size_t need = (size_t)nm * RB;
+							if (gt_gen.size() < need)
+								gt_gen.resize( need );
+							std::memset( gt_gen.data(), 0, need * sizeof(double) );
 
-							for (int n2 = 0; n2 < n_radial; ++n2) {
-								if (!rad_active[n2])
+							for (int n2 = 0; n2 < n_radial; n2++) {
+								if (!rad_active[ n2 ])
 									continue;
 
 								const int p_idx = (n2 < n)
-									? (row_start[n2] + (n - n2))
-									: (row_start[n]  + (n2 - n));
-								const size_t col = static_cast<size_t>(p_idx) * static_cast<size_t>(n_l) + static_cast<size_t>(l);
+									? (row_start[ n2 ] + (n - n2))
+									: (row_start[ n ]  + (n2 - n));
+								const size_t col = (size_t)p_idx * (size_t)n_l + (size_t)l;
 								const double * __restrict a_ptr = b2_ptr + col * n_rows_sz + r0;
-								const double * v2_base = V_blk.data()
-									+ static_cast<size_t>(n2 * n_harmonics + h0) * static_cast<size_t>(stride_r) + r0;
+								const double *v2_base = V_blk.data() + (size_t)(n2 * n_harmonics + h0) * (size_t)stride_r + r0;
 								const double scale = (n2 == n) ? 2.0 : 1.0;
 
 								for (int m = 0; m < nm; ++m) {
-									const double * __restrict vm = v2_base + static_cast<size_t>(m) * stride_r;
-									double * __restrict gm = gt_gen.data() + static_cast<size_t>(m) * RB;
-									for (int u = 0; u < rb; ++u)
-										gm[u] += (scale * a_ptr[u]) * vm[u];
+									const double * __restrict vm = v2_base + (size_t)m * stride_r;
+									double * __restrict gm = gt_gen.data() + (size_t)m * RB;
+									for (int u = 0; u < rb; u++)
+										gm[ u ] += (scale * a_ptr[ u ]) * vm[ u ];
 								}
 							}
 
-							for (int m = 0; m < nm; ++m) {
-								double * __restrict g_row = G_all.data()
-									+ static_cast<size_t>(n * n_harmonics + h0 + m) * n_atoms_sz;
-								const double * __restrict gm = gt_gen.data() + static_cast<size_t>(m) * RB;
-								if (!atom_idx) {
-									std::memcpy(g_row + r0, gm, static_cast<size_t>(rb) * sizeof(double));
-								} else {
-									for (int u = 0; u < rb; ++u)
-										g_row[atom_idx[r0 + u]] = gm[u];
-								}
+							for (int m = 0; m < nm; m++) {
+								double * __restrict g_row = G_all.data() + (size_t)(n * n_harmonics + h0 + m) * n_atoms_sz;
+								const double * __restrict gm = gt_gen.data() + (size_t)m * RB;
+								if (!atom_idx)
+									std::memcpy( g_row + r0, gm, (size_t)rb * sizeof(double) );
+								else for (int u = 0; u < rb; u++)
+									g_row[ atom_idx[ r0 + u ] ] = gm[ u ];
 							}
 						}
 					}
 				}
 
-	#ifdef CXF_PROFILE_B2
-				PK_PRAGMA_OMP( "omp master" )
-				{ const double now = omp_get_wtime(); t_pass2 += now - t_mark; t_mark = now; }
-	#endif
+				#ifdef CXF_PROFILE_B2
+					PK_PRAGMA_OMP( "omp master" )
+					{ const double now = omp_get_wtime(); t_pass2 += now - t_mark; t_mark = now; }
+				#endif
 			}
 
 			// Pass 3: Contract G_all with sbfd across all global atoms in contiguous chunks
 			if (with_force_dervs) {
-	#ifdef CXF_PROFILE_B2
-				PK_PRAGMA_OMP( "omp master" )
-				{ t_mark = omp_get_wtime(); }
-	#endif
+
+				#ifdef CXF_PROFILE_B2
+					PK_PRAGMA_OMP( "omp master" )
+					{ t_mark = omp_get_wtime(); }
+				#endif
+
 				PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
-				for (int ch = 0; ch < n_chunks; ++ch) {
+				for (int ch = 0; ch < n_chunks; ch++) {
 					const int a0 = ch * CHUNK_A;
-					const int a1 = std::min(n_atoms, a0 + CHUNK_A);
+					const int a1 = std::min( n_atoms, a0 + CHUNK_A );
 					const int cb = a1 - a0;
 
-					const int f_base  = cumulative_neighbor_count[a0] * 3;
-					const int f_end   = cumulative_neighbor_count[a1] * 3;
+					const int f_base  = cumulative_neighbor_count[ a0 ] * 3;
+					const int f_end   = cumulative_neighbor_count[ a1 ] * 3;
 					const int n_f_tot = f_end - f_base;
 					if (n_f_tot == 0)
 						continue;
 
-					if (static_cast<int>(fdot_buf.size()) < n_f_tot)
-						fdot_buf.resize(n_f_tot);
-					std::memset(fdot_buf.data(), 0, static_cast<size_t>(n_f_tot) * sizeof(double));
+					if ((int)fdot_buf.size() < n_f_tot)
+						fdot_buf.resize( n_f_tot );
+					std::memset( fdot_buf.data(), 0, (size_t)n_f_tot * sizeof(double) );
 
-					for (int p = 0; p < n_bond; ++p) {
-						const double * g_row = G_all.data() + static_cast<size_t>(p) * n_atoms_sz + a0;
+					for (int p = 0; p < n_bond; p++) {
+						const double *g_row = G_all.data() + (size_t)p * n_atoms_sz + a0;
 						bool any_nz = false;
-						for (int u = 0; u < cb; ++u) {
-							if (g_row[u] != 0.0) { any_nz = true; break; }
+						for (int u = 0; u < cb; u++) {
+							if (g_row[ u ] != 0.0) {
+								any_nz = true;
+								break;
+							}
 						}
 						if (!any_nz)
 							continue;
 
-						const double * s_col = sbfd + static_cast<size_t>(p) * sbfd_y;
-						for (int u = 0; u < cb; ++u) {
-							const double gp = g_row[u];
+						const double *s_col = sbfd + (size_t)p * sbfd_y;
+						for (int u = 0; u < cb; u++) {
+							const double gp = g_row[ u ];
 							if (gp == 0.0)
 								continue;
 							const int atom = a0 + u;
-							const int nf   = unique_neighbor_count[atom] * 3;
+							const int nf   = unique_neighbor_count[ atom ] * 3;
 							if (nf == 0)
 								continue;
-							const int f0 = cumulative_neighbor_count[atom] * 3;
+							const int f0 = cumulative_neighbor_count[ atom ] * 3;
 							double * __restrict dst       = fdot_buf.data() + (f0 - f_base);
 							const double * __restrict src = s_col + f0;
-							for (int k = 0; k < nf; ++k)
-								dst[k] += src[k] * gp;
+							for (int k = 0; k < nf; k++)
+								dst[ k ] += src[ k ] * gp;
 						}
 					}
 
-					for (int u = 0; u < cb; ++u) {
+					for (int u = 0; u < cb; u++) {
 						const int atom = a0 + u;
-						const int nf   = unique_neighbor_count[atom] * 3;
+						const int nf   = unique_neighbor_count[ atom ] * 3;
 						if (nf == 0)
 							continue;
-						const int f0 = cumulative_neighbor_count[atom] * 3;
-						const double * src = fdot_buf.data() + (f0 - f_base);
+						const int f0 = cumulative_neighbor_count[ atom ] * 3;
+						const double *src = fdot_buf.data() + (f0 - f_base);
 						if (!atom_group) {
-							CPKLAVectorD & fd = *group_force_dots[0];
-							for (int k = 0; k < nf; ++k)
-								fd( f0 + k ) = src[k];
+							CPKLAVectorD & fd = *group_force_dots[ 0 ];
+							for (int k = 0; k < nf; k++)
+								fd( f0 + k ) = src[ k ];
 						} else {
-							const int g_id     = atom_group[atom];
-							const int g_r      = atom_row[atom];
-							const int f_local  = group_cum_neigh[g_id][g_r] * 3;
-							CPKLAVectorD & fd  = *group_force_dots[g_id];
-							for (int k = 0; k < nf; ++k)
-								fd( f_local + k ) = src[k];
+							const int g_id     = atom_group[ atom ];
+							const int g_r      = atom_row[ atom ];
+							const int f_local  = group_cum_neigh[ g_id ][ g_r ] * 3;
+							CPKLAVectorD & fd  = *group_force_dots[ g_id ];
+							for (int k = 0; k < nf; k++)
+								fd( f_local + k ) = src[ k ];
 						}
 					}
 				}
 
-	#ifdef CXF_PROFILE_B2
-				PK_PRAGMA_OMP( "omp master" )
-				{ t_pass3 = omp_get_wtime() - t_mark; }
-	#endif
+				#ifdef CXF_PROFILE_B2
+					PK_PRAGMA_OMP( "omp master" )
+					{ t_pass3 = omp_get_wtime() - t_mark; }
+				#endif
 			}
 		}
 
-	#ifdef CXF_PROFILE_B2
-		const double t_tot = omp_get_wtime() - t0_wall;
-		std::printf(
-			"  compute_b2_core (thr=%d, groups=%zu): wall=%.2f ms | packV=%.2f  pass1_B2=%.2f  pass2_G=%.2f  pass3_fdot=%.2f ms\n",
-			use_threads, groups.size(),
-			t_tot * 1e3, t_pack * 1e3, t_pass1 * 1e3, t_pass2 * 1e3, t_pass3 * 1e3
-		);
-	#endif
+		#ifdef CXF_PROFILE_B2
+			const double t_tot = omp_get_wtime() - t0_wall;
+			std::printf(
+				"  compute_b2_core (thr=%d, groups=%zu): wall=%.2f ms | packV=%.2f  pass1_B2=%.2f  pass2_G=%.2f  pass3_fdot=%.2f ms\n",
+				use_threads, groups.size(),
+				t_tot * 1e3, t_pack * 1e3, t_pass1 * 1e3, t_pass2 * 1e3, t_pass3 * 1e3
+			);
+		#endif
 	}
 
 
@@ -973,17 +976,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_d         = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
 		B2_vals       = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
-		B2_norms      = CPKLAVectorD::Zero( inst, n_atoms );
-		B2_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
+		B2_norms      = CPKLAVectorD::Zero(  inst, n_atoms );
+		B2_force_dots = CPKLAVectorD::Zero(  inst, n_neighbors * 3 );
 
-		if (n_atoms == 0 || n_d == 0) {
+		if ((n_atoms == 0) || (n_d == 0)) {
 			PK_TIMER_STOP_2B( inst, XFLARE_B2_compute_b2 );
 			return;
 		}
 
-		std::vector<B2GroupDesc> groups(1);
-		groups[0] = { n_atoms, nullptr, B2_vals.GetRawPointer_CM_RW(), &B2_norms };
-		CPKLAVectorD * fd_ptrs[1] = { &B2_force_dots };
+		std::vector<B2GroupDesc> groups( 1 );
+		groups[ 0 ] = { n_atoms, nullptr, B2_vals.GetRawPointer_CM_RW(), &B2_norms };
+		CPKLAVectorD *fd_ptrs[ 1 ] = { &B2_force_dots };
 
 		compute_b2_core(
 			groups, nullptr, nullptr, fd_ptrs, nullptr,
@@ -1012,32 +1015,32 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		const int n_atoms = desc.m_n_atoms;
 
-		if (n_atoms == 0 || desc.m_n_descriptors == 0) {
+		if ((n_atoms == 0) || (desc.m_n_descriptors == 0)) {
 			PK_TIMER_STOP_2B( inst, XFLARE_B2_compute_b2 );
 			return;
 		}
 
-		std::vector<B2GroupDesc> groups(nos);
-		std::vector<CPKLAVectorD *> fd_ptrs(nos, nullptr);
-		std::vector<const int *> cum_neigh_ptrs(nos, nullptr);
-		std::vector<int> atom_group(n_atoms, 0);
-		std::vector<int> atom_row(n_atoms, 0);
+		std::vector<B2GroupDesc> groups( nos );
+		std::vector<CPKLAVectorD *> fd_ptrs( nos, nullptr );
+		std::vector<const int *> cum_neigh_ptrs( nos, nullptr );
+		std::vector<int> atom_group( n_atoms, 0 );
+		std::vector<int> atom_row( n_atoms, 0 );
 
-		for (int s = 0; s < nos; ++s) {
+		for (int s = 0; s < nos; s++) {
 			const int n_s = desc.m_n_clusters_by_type[ s ];
-			groups[s] = {
+			groups[ s ] = {
 				n_s,
 				n_s > 0 ? desc.m_atom_indices[ s ].data() : nullptr,
 				n_s > 0 ? desc.m_descriptors[ s ].GetRawPointer_CM_RW() : nullptr,
 				&desc.m_descriptor_norms[ s ]
 			};
-			fd_ptrs[s]        = &desc.m_descriptor_force_dots[ s ];
-			cum_neigh_ptrs[s] = n_s > 0 ? desc.m_cumulative_neighbor_counts[ s ].data() : nullptr;
+			fd_ptrs[ s ]        = &desc.m_descriptor_force_dots[ s ];
+			cum_neigh_ptrs[ s ] = n_s > 0 ? desc.m_cumulative_neighbor_counts[ s ].data() : nullptr;
 
-			for (int r = 0; r < n_s; ++r) {
-				const int a   = desc.m_atom_indices[ s ][ r ];
-				atom_group[a] = s;
-				atom_row[a]   = r;
+			for (int r = 0; r < n_s; r++) {
+				const int a     = desc.m_atom_indices[ s ][ r ];
+				atom_group[ a ] = s;
+				atom_row[ a ]   = r;
 			}
 		}
 
@@ -1634,7 +1637,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	}
 }
 
-#endif // UNUSED_CODE
+#endif
 
 
 

@@ -85,7 +85,7 @@
 
 
 CXF_B3::CXF_B3( CPKInstance & inst ) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ),
-		m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
+		m_cutoffs( inst ), m_bFastBranch( false ) {
 
 	m_descriptor_name = "B3";
 }
@@ -99,7 +99,7 @@ CXF_B3::CXF_B3(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
+	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( false ) {
 
 	m_descriptor_name = "B3";
 
@@ -133,7 +133,7 @@ CXF_B3::CXF_B3(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
+	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( false ) {
 
 	m_descriptor_name = "B3";
 
@@ -474,129 +474,130 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			double * __restrict norm_sq,
 			double * __restrict b3_ptr
 	) {
+
 		const int ab = (AB_FIXED > 0) ? AB_FIXED : ab_runtime;
-		const uint32_t m23 = active_mask[n2] & active_mask[n3];
-		const size_t ab_bytes = static_cast<size_t>(ab) * sizeof(double);
+		const uint32_t m23 = active_mask[ n2 ] & active_mask[ n3 ];
+		const size_t ab_bytes = (size_t)ab * sizeof(double);
 
 		// Fast zero path when no atom in this block has both n2 and n3 active
 		if (m23 == 0) {
-			for (int n1 = 0; n1 <= n2; ++n1) {
-				const size_t col0 = static_cast<size_t>(pair12_off[n1 * n_radial + n2] + (n3 - n2))
-								  * static_cast<size_t>(n_ls);
-				for (int l_idx = 0; l_idx < n_ls; ++l_idx)
-					std::memset(b3_ptr + (col0 + static_cast<size_t>(l_idx)) * n_atoms + a0, 0, ab_bytes);
+			for (int n1 = 0; n1 <= n2; n1++) {
+				const size_t col0 = (size_t)(pair12_off[ n1 * n_radial + n2 ] + (n3 - n2))
+								  * (size_t)n_ls;
+				for (int l_idx = 0; l_idx < n_ls; l_idx++)
+					std::memset( b3_ptr + (col0 + (size_t)l_idx) * n_atoms + a0, 0, ab_bytes );
 			}
 			return;
 		}
 
-		const double * __restrict v2_re_base = V_re + static_cast<size_t>(n2 * n_harmonics) * ab;
-		const double * __restrict v2_im_base = V_im + static_cast<size_t>(n2 * n_harmonics) * ab;
-		const double * __restrict v3_re_base = V_re + static_cast<size_t>(n3 * n_harmonics) * ab;
-		const double * __restrict v3_im_base = V_im + static_cast<size_t>(n3 * n_harmonics) * ab;
+		const double * __restrict v2_re_base = V_re + (size_t)(n2 * n_harmonics) * ab;
+		const double * __restrict v2_im_base = V_im + (size_t)(n2 * n_harmonics) * ab;
+		const double * __restrict v3_re_base = V_re + (size_t)(n3 * n_harmonics) * ab;
+		const double * __restrict v3_im_base = V_im + (size_t)(n3 * n_harmonics) * ab;
 
 		// 1. Build M1(ch, u) = sum_{(h2,h3,w)} w * v(n2, h2, u) * v(n3, h3, u) and zero C(ch, u)
-		const size_t ch_ab = static_cast<size_t>(total_ch) * static_cast<size_t>(ab);
-		std::memset(M1_re, 0, ch_ab * sizeof(double));
-		std::memset(M1_im, 0, ch_ab * sizeof(double));
-		std::memset(C_re,  0, ch_ab * sizeof(double));
-		std::memset(C_im,  0, ch_ab * sizeof(double));
+		const size_t ch_ab = (size_t)total_ch * (size_t)ab;
+		std::memset( M1_re, 0, ch_ab * sizeof(double) );
+		std::memset( M1_im, 0, ch_ab * sizeof(double) );
+		std::memset( C_re,  0, ch_ab * sizeof(double) );
+		std::memset( C_im,  0, ch_ab * sizeof(double) );
 
-		for (int ch = 0; ch < total_ch; ++ch) {
-			double * __restrict mr = M1_re + static_cast<size_t>(ch) * ab;
-			double * __restrict mi = M1_im + static_cast<size_t>(ch) * ab;
-			const int t0 = ch_trip_off[ch];
-			const int t1 = ch_trip_off[ch + 1];
-			for (int t = t0; t < t1; ++t) {
-				const double w = trip_w[t];
-				const double * __restrict v2r = v2_re_base + static_cast<size_t>(trip_h2[t]) * ab;
-				const double * __restrict v2i = v2_im_base + static_cast<size_t>(trip_h2[t]) * ab;
-				const double * __restrict v3r = v3_re_base + static_cast<size_t>(trip_h3[t]) * ab;
-				const double * __restrict v3i = v3_im_base + static_cast<size_t>(trip_h3[t]) * ab;
-				for (int u = 0; u < ab; ++u) {
-					mr[u] += w * (v2r[u] * v3r[u] - v2i[u] * v3i[u]);
-					mi[u] += w * (v2r[u] * v3i[u] + v2i[u] * v3r[u]);
+		for (int ch = 0; ch < total_ch; ch++) {
+			double * __restrict mr = M1_re + (size_t)ch * ab;
+			double * __restrict mi = M1_im + (size_t)ch * ab;
+			const int t0 = ch_trip_off[ ch ];
+			const int t1 = ch_trip_off[ ch + 1 ];
+			for (int t = t0; t < t1; t++) {
+				const double w = trip_w[ t ];
+				const double * __restrict v2r = v2_re_base + (size_t)trip_h2[ t ] * ab;
+				const double * __restrict v2i = v2_im_base + (size_t)trip_h2[ t ] * ab;
+				const double * __restrict v3r = v3_re_base + (size_t)trip_h3[ t ] * ab;
+				const double * __restrict v3i = v3_im_base + (size_t)trip_h3[ t ] * ab;
+				for (int u = 0; u < ab; u++) {
+					mr[ u ] += w * (v2r[ u ] * v3r[ u ] - v2i[ u ] * v3i[ u ]);
+					mi[ u ] += w * (v2r[ u ] * v3i[ u ] + v2i[ u ] * v3r[ u ]);
 				}
 			}
 		}
 
 		// 2. Sweep n1 = 0..n2: compute B3_vals, accumulate norm_sq, Term-1 G[n1], and shared C
-		alignas(64) double b_vec[32];
+		alignas(64) double b_vec[ 32 ];
 
-		for (int n1 = 0; n1 <= n2; ++n1) {
-			const size_t col0 = static_cast<size_t>(pair12_off[n1 * n_radial + n2] + (n3 - n2))
-							  * static_cast<size_t>(n_ls);
+		for (int n1 = 0; n1 <= n2; n1++) {
+			const size_t col0 = (size_t)(pair12_off[ n1 * n_radial + n2 ] + (n3 - n2))
+							  * (size_t)n_ls;
 
-			if ((active_mask[n1] & m23) == 0) {
-				for (int l_idx = 0; l_idx < n_ls; ++l_idx)
-					std::memset(b3_ptr + (col0 + static_cast<size_t>(l_idx)) * n_atoms + a0, 0, ab_bytes);
+			if ((active_mask[ n1 ] & m23) == 0) {
+				for (int l_idx = 0; l_idx < n_ls; l_idx++)
+					std::memset( b3_ptr + (col0 + (size_t)l_idx) * n_atoms + a0, 0, ab_bytes );
 				continue;
 			}
 
-			const double * __restrict v1_re_base = V_re + static_cast<size_t>(n1 * n_harmonics) * ab;
-			const double * __restrict v1_im_base = V_im + static_cast<size_t>(n1 * n_harmonics) * ab;
-			double * __restrict g1_re_base       = G_re + static_cast<size_t>(n1 * n_harmonics) * ab;
-			double * __restrict g1_im_base       = G_im + static_cast<size_t>(n1 * n_harmonics) * ab;
+			const double * __restrict v1_re_base = V_re + (size_t)(n1 * n_harmonics) * ab;
+			const double * __restrict v1_im_base = V_im + (size_t)(n1 * n_harmonics) * ab;
+			double * __restrict g1_re_base       = G_re + (size_t)(n1 * n_harmonics) * ab;
+			double * __restrict g1_im_base       = G_im + (size_t)(n1 * n_harmonics) * ab;
 
-			for (int l_idx = 0; l_idx < n_ls; ++l_idx) {
-				const int c0 = l_ch_off[l_idx];
-				const int c1 = l_ch_off[l_idx + 1];
+			for (int l_idx = 0; l_idx < n_ls; l_idx++) {
+				const int c0 = l_ch_off[ l_idx ];
+				const int c1 = l_ch_off[ l_idx + 1 ];
 
-				for (int u = 0; u < ab; ++u)
-					b_vec[u] = 0.0;
+				for (int u = 0; u < ab; u++)
+					b_vec[ u ] = 0.0;
 
-				for (int ch = c0; ch < c1; ++ch) {
-					const size_t h_off = static_cast<size_t>(ch_h1[ch]) * ab;
+				for (int ch = c0; ch < c1; ch++) {
+					const size_t h_off = (size_t)ch_h1[ ch ] * ab;
 					const double * __restrict v1r = v1_re_base + h_off;
 					const double * __restrict v1i = v1_im_base + h_off;
-					const double * __restrict mr  = M1_re + static_cast<size_t>(ch) * ab;
-					const double * __restrict mi  = M1_im + static_cast<size_t>(ch) * ab;
-					for (int u = 0; u < ab; ++u)
-						b_vec[u] += v1r[u] * mr[u] - v1i[u] * mi[u];
+					const double * __restrict mr  = M1_re + (size_t)ch * ab;
+					const double * __restrict mi  = M1_im + (size_t)ch * ab;
+					for (int u = 0; u < ab; u++)
+						b_vec[ u ] += v1r[ u ] * mr[ u ] - v1i[ u ] * mi[ u ];
 				}
 
-				double * __restrict dst = b3_ptr + (col0 + static_cast<size_t>(l_idx)) * n_atoms + a0;
-				for (int u = 0; u < ab; ++u) {
-					const double bu = b_vec[u];
-					dst[u]      = bu;
-					norm_sq[u] += bu * bu;
+				double * __restrict dst = b3_ptr + (col0 + (size_t)l_idx) * n_atoms + a0;
+				for (int u = 0; u < ab; u++) {
+					const double bu = b_vec[ u ];
+					dst[ u ]      = bu;
+					norm_sq[ u ] += bu * bu;
 				}
 
-				for (int ch = c0; ch < c1; ++ch) {
-					const size_t h_off = static_cast<size_t>(ch_h1[ch]) * ab;
+				for (int ch = c0; ch < c1; ch++) {
+					const size_t h_off = (size_t)ch_h1[ ch ] * ab;
 					const double * __restrict v1r = v1_re_base + h_off;
 					const double * __restrict v1i = v1_im_base + h_off;
-					const double * __restrict mr  = M1_re + static_cast<size_t>(ch) * ab;
-					const double * __restrict mi  = M1_im + static_cast<size_t>(ch) * ab;
+					const double * __restrict mr  = M1_re + (size_t)ch * ab;
+					const double * __restrict mi  = M1_im + (size_t)ch * ab;
 					double * __restrict g1r       = g1_re_base + h_off;
 					double * __restrict g1i       = g1_im_base + h_off;
-					double * __restrict cr        = C_re + static_cast<size_t>(ch) * ab;
-					double * __restrict ci        = C_im + static_cast<size_t>(ch) * ab;
-					for (int u = 0; u < ab; ++u) {
-						const double bu = b_vec[u];
-						g1r[u] += bu * mr[u];
-						g1i[u] += bu * mi[u];
-						cr[u]  += bu * v1r[u];
-						ci[u]  += bu * v1i[u];
+					double * __restrict cr        = C_re + (size_t)ch * ab;
+					double * __restrict ci        = C_im + (size_t)ch * ab;
+					for (int u = 0; u < ab; u++) {
+						const double bu = b_vec[ u ];
+						g1r[ u ] += bu * mr[ u ];
+						g1i[ u ] += bu * mi[ u ];
+						cr[ u ]  += bu * v1r[ u ];
+						ci[ u ]  += bu * v1i[ u ];
 					}
 				}
 			}
 		}
 
 		// 3. Contract shared C(ch, u) into Term-2 G[n2, h2] and Term-3 G[n3, h3]
-		double * __restrict g2_re_base = G_re + static_cast<size_t>(n2 * n_harmonics) * ab;
-		double * __restrict g2_im_base = G_im + static_cast<size_t>(n2 * n_harmonics) * ab;
-		double * __restrict g3_re_base = G_re + static_cast<size_t>(n3 * n_harmonics) * ab;
-		double * __restrict g3_im_base = G_im + static_cast<size_t>(n3 * n_harmonics) * ab;
+		double * __restrict g2_re_base = G_re + (size_t)(n2 * n_harmonics) * ab;
+		double * __restrict g2_im_base = G_im + (size_t)(n2 * n_harmonics) * ab;
+		double * __restrict g3_re_base = G_re + (size_t)(n3 * n_harmonics) * ab;
+		double * __restrict g3_im_base = G_im + (size_t)(n3 * n_harmonics) * ab;
 
-		for (int ch = 0; ch < total_ch; ++ch) {
-			const double * __restrict cr = C_re + static_cast<size_t>(ch) * ab;
-			const double * __restrict ci = C_im + static_cast<size_t>(ch) * ab;
-			const int t0 = ch_trip_off[ch];
-			const int t1 = ch_trip_off[ch + 1];
-			for (int t = t0; t < t1; ++t) {
-				const double w = trip_w[t];
-				const size_t h2_off = static_cast<size_t>(trip_h2[t]) * ab;
-				const size_t h3_off = static_cast<size_t>(trip_h3[t]) * ab;
+		for (int ch = 0; ch < total_ch; ch++) {
+			const double * __restrict cr = C_re + (size_t)ch * ab;
+			const double * __restrict ci = C_im + (size_t)ch * ab;
+			const int t0 = ch_trip_off[ ch ];
+			const int t1 = ch_trip_off[ ch + 1 ];
+			for (int t = t0; t < t1; t++) {
+				const double w = trip_w[ t ];
+				const size_t h2_off = (size_t)trip_h2[ t ] * ab;
+				const size_t h3_off = (size_t)trip_h3[ t ] * ab;
 
 				const double * __restrict v2r = v2_re_base + h2_off;
 				const double * __restrict v2i = v2_im_base + h2_off;
@@ -607,13 +608,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				double * __restrict g3r       = g3_re_base + h3_off;
 				double * __restrict g3i       = g3_im_base + h3_off;
 
-				for (int u = 0; u < ab; ++u) {
-					const double wcr = w * cr[u];
-					const double wci = w * ci[u];
-					g2r[u] += wcr * v3r[u] - wci * v3i[u];
-					g2i[u] += wcr * v3i[u] + wci * v3r[u];
-					g3r[u] += wcr * v2r[u] - wci * v2i[u];
-					g3i[u] += wcr * v2i[u] + wci * v2r[u];
+				for (int u = 0; u < ab; u++) {
+					const double wcr = w * cr[ u ];
+					const double wci = w * ci[ u ];
+					g2r[ u ] += wcr * v3r[ u ] - wci * v3i[ u ];
+					g2i[ u ] += wcr * v3i[ u ] + wci * v3r[ u ];
+					g3r[ u ] += wcr * v2r[ u ] - wci * v2i[ u ];
+					g3i[ u ] += wcr * v2i[ u ] + wci * v2r[ u ];
 				}
 			}
 		}
@@ -645,7 +646,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
 
-		const int n_atoms     = (int)single_bond_vals.GetCols();
+		const int n_atoms     = single_bond_vals.GetCols();
 		const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
 		const int n_radial    = nos * N;
 		const int n_harmonics = (lmax + 1) * (lmax + 1);
@@ -654,110 +655,113 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_d         = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * n_ls;
 
 		B3_vals       = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
-		B3_norms      = CPKLAVectorD::Zero( inst, n_atoms );
-		B3_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
+		B3_norms      = CPKLAVectorD::Zero(  inst, n_atoms );
+		B3_force_dots = CPKLAVectorD::Zero(  inst, n_neighbors * 3 );
 
-		if (n_atoms == 0 || n_d == 0) {
+		if ((n_atoms == 0) || (n_d == 0)) {
 			PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
 			return;
 		}
 
-		const std::complex<double> * sbv  = single_bond_vals.GetRawPointer_CM_Const();
-		const std::complex<double> * sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		const std::complex<double> *sbv  = single_bond_vals.GetRawPointer_CM_Const();
+		const std::complex<double> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		const size_t sbv_y  = (size_t)single_bond_vals.GetRows();
 		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
-		double * b3_ptr     = B3_vals.GetRawPointer_CM_RW();
+		double *b3_ptr      = B3_vals.GetRawPointer_CM_RW();
 
 		// 1. Group each l_triplet's m-triplets by distinct h1 (preserves exact angular_basis)
-		std::vector<int> l_ch_off(n_ls + 1, 0);
+		std::vector<int> l_ch_off( n_ls + 1, 0 );
 		std::vector<int> ch_h1;
-		std::vector<int> ch_trip_off(1, 0);
+		std::vector<int> ch_trip_off( 1, 0 );
 		std::vector<int> trip_h2, trip_h3;
 		std::vector<double> trip_w;
 
-		std::vector<int> h1_to_local(n_harmonics, -1);
+		std::vector<int> h1_to_local( n_harmonics, -1 );
 		std::vector<int> used_h1;
 		std::vector<std::vector<int>> tmp_h2, tmp_h3;
 		std::vector<std::vector<double>> tmp_w;
 
-		for (int l_idx = 0; l_idx < n_ls; ++l_idx) {
+		for (int l_idx = 0; l_idx < n_ls; l_idx++) {
 			used_h1.clear();
 			tmp_h2.clear();
 			tmp_h3.clear();
 			tmp_w.clear();
 
-			for (const auto & tr : angular_basis[l_idx].triplets) {
-				int loc = h1_to_local[tr.h1];
+			for (const auto & tr : angular_basis[ l_idx ].triplets) {
+				int loc = h1_to_local[ tr.h1 ];
 				if (loc < 0) {
-					loc = static_cast<int>(used_h1.size());
-					h1_to_local[tr.h1] = loc;
-					used_h1.push_back(tr.h1);
+					loc = (int)used_h1.size();
+					h1_to_local[ tr.h1 ] = loc;
+					used_h1.push_back( tr.h1 );
 					tmp_h2.emplace_back();
 					tmp_h3.emplace_back();
 					tmp_w.emplace_back();
 				}
-				tmp_h2[loc].push_back(tr.h2);
-				tmp_h3[loc].push_back(tr.h3);
-				tmp_w[loc].push_back(tr.w3j);
+				tmp_h2[ loc ].push_back( tr.h2 );
+				tmp_h3[ loc ].push_back( tr.h3 );
+				tmp_w[ loc ].push_back( tr.w3j );
 			}
 
-			for (size_t loc = 0; loc < used_h1.size(); ++loc) {
-				h1_to_local[used_h1[loc]] = -1;
-				ch_h1.push_back(used_h1[loc]);
-				trip_h2.insert(trip_h2.end(), tmp_h2[loc].begin(), tmp_h2[loc].end());
-				trip_h3.insert(trip_h3.end(), tmp_h3[loc].begin(), tmp_h3[loc].end());
-				trip_w.insert(trip_w.end(), tmp_w[loc].begin(), tmp_w[loc].end());
-				ch_trip_off.push_back(static_cast<int>(trip_h2.size()));
+			for (size_t loc = 0; loc < used_h1.size(); loc++) {
+				h1_to_local[ used_h1[ loc ] ] = -1;
+				ch_h1.push_back( used_h1[ loc ] );
+				trip_h2.insert( trip_h2.end(), tmp_h2[ loc ].begin(), tmp_h2[ loc ].end() );
+				trip_h3.insert( trip_h3.end(), tmp_h3[ loc ].begin(), tmp_h3[ loc ].end() );
+				trip_w.insert(  trip_w.end(),  tmp_w[  loc ].begin(), tmp_w[  loc ].end() );
+				ch_trip_off.push_back( (int)trip_h2.size() );
 			}
-			l_ch_off[l_idx + 1] = static_cast<int>(ch_h1.size());
+			l_ch_off[l_idx + 1] = (int)ch_h1.size();
 		}
-		const int total_ch = static_cast<int>(ch_h1.size());
+		const int total_ch = (int)ch_h1.size();
 
 		// 2. Column offset table for (n1 <= n2 <= n3) and LPT-sorted (n2 <= n3) pair tasks
-		std::vector<int> pair12_off(static_cast<size_t>(n_radial) * n_radial, 0);
+		std::vector<int> pair12_off( (size_t)n_radial * n_radial, 0 );
 		{
 			int t = 0;
-			for (int n1 = 0; n1 < n_radial; ++n1) {
-				for (int n2 = n1; n2 < n_radial; ++n2) {
-					pair12_off[n1 * n_radial + n2] = t;
+			for (int n1 = 0; n1 < n_radial; n1++) {
+				for (int n2 = n1; n2 < n_radial; n2++) {
+					pair12_off[ n1 * n_radial + n2 ] = t;
 					t += (n_radial - n2);
 				}
 			}
 		}
 
-		struct Pair23 { int n2; int n3; };
+		struct Pair23 {
+			int n2;
+			int n3;
+		};
+
 		const int n_pairs23 = n_radial * (n_radial + 1) / 2;
 		std::vector<Pair23> pairs23;
-		pairs23.reserve(n_pairs23);
+		pairs23.reserve( n_pairs23 );
 		// Heaviest n2 first (n2 + 1 iterations of n1) for tight LPT load balancing
-		for (int n2 = n_radial - 1; n2 >= 0; --n2) {
-			for (int n3 = n2; n3 < n_radial; ++n3)
-				pairs23.push_back({n2, n3});
-		}
+		for (int n2 = n_radial - 1; n2 >= 0; n2--)
+			for (int n3 = n2; n3 < n_radial; n3++)
+				pairs23.push_back( { n2, n3 } );
 
 		// Keep per-thread G_re + G_im <= 512 KB (fits inside Zen 4 private L2)
 		int AB_block = 32;
-		if (static_cast<size_t>(n_bond) * 32 * 2 * sizeof(double) > 512ULL * 1024ULL)
+		if ((size_t)n_bond * 32 * 2 * sizeof(double) > 512ULL * 1024ULL)
 			AB_block = 16;
-		if (static_cast<size_t>(n_bond) * 16 * 2 * sizeof(double) > 512ULL * 1024ULL)
+		if ((size_t)n_bond * 16 * 2 * sizeof(double) > 512ULL * 1024ULL)
 			AB_block = 8;
 
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
 			const int max_threads = omp_get_max_threads();
-			const int use_threads = std::min(max_threads, std::max(1, n_pairs23));
+			const int use_threads = std::min( max_threads, std::max( 1, n_pairs23 ) );
 		#else
 			constexpr int use_threads = 1;
 		#endif
 
-		const size_t g_stride = static_cast<size_t>(n_bond) * static_cast<size_t>(AB_block);
-		std::vector<double> V_re(g_stride);
-		std::vector<double> V_im(g_stride);
-		std::vector<double> G_tot_re(g_stride);
-		std::vector<double> G_tot_im(g_stride);
-		std::vector<double> G_thr_re(static_cast<size_t>(use_threads) * g_stride);
-		std::vector<double> G_thr_im(static_cast<size_t>(use_threads) * g_stride);
-		std::vector<double> norm_thr(static_cast<size_t>(use_threads) * static_cast<size_t>(AB_block));
-		std::vector<uint32_t> active_mask(n_radial, 0);
+		const size_t g_stride = (size_t)n_bond * (size_t)AB_block;
+		std::vector<double> V_re( g_stride );
+		std::vector<double> V_im( g_stride );
+		std::vector<double> G_tot_re( g_stride );
+		std::vector<double> G_tot_im( g_stride );
+		std::vector<double> G_thr_re( (size_t)use_threads * g_stride );
+		std::vector<double> G_thr_im( (size_t)use_threads * g_stride );
+		std::vector<double> norm_thr( (size_t)use_threads * (size_t)AB_block );
+		std::vector<uint32_t> active_mask( n_radial, 0 );
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
@@ -766,55 +770,56 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			#else
 				constexpr int tid = 0;
 			#endif
-			const size_t ch_ab_max = static_cast<size_t>(total_ch) * static_cast<size_t>(AB_block);
-			std::vector<double> M1_re(ch_ab_max);
-			std::vector<double> M1_im(ch_ab_max);
-			std::vector<double> C_re(ch_ab_max);
-			std::vector<double> C_im(ch_ab_max);
+			const size_t ch_ab_max = (size_t)total_ch * (size_t)AB_block;
+			std::vector<double> M1_re( ch_ab_max );
+			std::vector<double> M1_im( ch_ab_max );
+			std::vector<double> C_re( ch_ab_max );
+			std::vector<double> C_im( ch_ab_max );
 			std::vector<double> fdot_local;
 
-			double * my_G_re   = G_thr_re.data() + static_cast<size_t>(tid) * g_stride;
-			double * my_G_im   = G_thr_im.data() + static_cast<size_t>(tid) * g_stride;
-			double * my_normsq = norm_thr.data() + static_cast<size_t>(tid) * AB_block;
+			double *my_G_re   = G_thr_re.data() + (size_t)tid * g_stride;
+			double *my_G_im   = G_thr_im.data() + (size_t)tid * g_stride;
+			double *my_normsq = norm_thr.data() + (size_t)tid * AB_block;
 
 			for (int a0 = 0; a0 < n_atoms; a0 += AB_block) {
-				const int ab = std::min(AB_block, n_atoms - a0);
-				const size_t cur_g_len = static_cast<size_t>(n_bond) * static_cast<size_t>(ab);
+				const int ab = std::min( AB_block, n_atoms - a0 );
+				const size_t cur_g_len = (size_t)n_bond * (size_t)ab;
 
 				// Zero this thread's L2-resident G and norm accumulators
-				std::memset(my_G_re, 0, cur_g_len * sizeof(double));
-				std::memset(my_G_im, 0, cur_g_len * sizeof(double));
-				std::memset(my_normsq, 0, static_cast<size_t>(ab) * sizeof(double));
+				std::memset( my_G_re, 0, cur_g_len * sizeof(double) );
+				std::memset( my_G_im, 0, cur_g_len * sizeof(double));
+				std::memset( my_normsq, 0, (size_t)ab * sizeof(double) );
 
 				// Unpack sbv for [a0, a0 + ab) into SoA V_re/V_im and build active bitmask
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
-				for (int n_rad = 0; n_rad < n_radial; ++n_rad) {
+				for (int n_rad = 0; n_rad < n_radial; n_rad++) {
 					uint32_t mask = 0;
-					for (int u = 0; u < ab; ++u) {
-						const std::complex<double> * src =
-							sbv + static_cast<size_t>(a0 + u) * sbv_y + static_cast<size_t>(n_rad) * n_harmonics;
+					for (int u = 0; u < ab; u++) {
+						const std::complex<double> *src =
+							sbv + (size_t)(a0 + u) * sbv_y + (size_t)n_rad * n_harmonics;
 						bool nz = false;
-						for (int h = 0; h < n_harmonics; ++h) {
-							const double re = src[h].real();
-							const double im = src[h].imag();
-							const size_t dst_idx = static_cast<size_t>(n_rad * n_harmonics + h) * ab + u;
-							V_re[dst_idx] = re;
-							V_im[dst_idx] = im;
-							if (re != 0.0 || im != 0.0) nz = true;
+						for (int h = 0; h < n_harmonics; h++) {
+							const double re = src[ h ].real();
+							const double im = src[ h ].imag();
+							const size_t dst_idx = (size_t)(n_rad * n_harmonics + h) * ab + u;
+							V_re[ dst_idx ] = re;
+							V_im[ dst_idx ] = im;
+							if ((re != 0.0) || (im != 0.0))
+								nz = true;
 						}
 						if (nz) mask |= (uint32_t{1} << u);
 					}
-					active_mask[n_rad] = mask;
+					active_mask[ n_rad ] = mask;
 				} // implicit barrier: V_re, V_im, active_mask ready
 
 				// Compute B3_vals, norm_sq, and per-thread G across all 1,596 (n2 <= n3) pairs
 				PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
-				for (int p = 0; p < n_pairs23; ++p) {
-					const int n2 = pairs23[p].n2;
-					const int n3 = pairs23[p].n3;
+				for (int p = 0; p < n_pairs23; p++) {
+					const int n2 = pairs23[ p ].n2;
+					const int n3 = pairs23[ p ].n3;
 					if (ab == 32) {
 						compute_b3_pair_kernel<32>(
-							n2, n3, 32, a0, static_cast<size_t>(n_atoms),
+							n2, n3, 32, a0, (size_t)n_atoms,
 							n_radial, n_harmonics, n_ls, total_ch,
 							pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
 							trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
@@ -823,7 +828,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						);
 					} else if (ab == 16) {
 						compute_b3_pair_kernel<16>(
-							n2, n3, 16, a0, static_cast<size_t>(n_atoms),
+							n2, n3, 16, a0, (size_t)n_atoms,
 							n_radial, n_harmonics, n_ls, total_ch,
 							pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
 							trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
@@ -832,7 +837,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						);
 					} else if (ab == 8) {
 						compute_b3_pair_kernel<8>(
-							n2, n3, 8, a0, static_cast<size_t>(n_atoms),
+							n2, n3, 8, a0, (size_t)n_atoms,
 							n_radial, n_harmonics, n_ls, total_ch,
 							pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
 							trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
@@ -841,7 +846,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						);
 					} else {
 						compute_b3_pair_kernel<0>(
-							n2, n3, ab, a0, static_cast<size_t>(n_atoms),
+							n2, n3, ab, a0, (size_t)n_atoms,
 							n_radial, n_harmonics, n_ls, total_ch,
 							pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
 							trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
@@ -853,51 +858,53 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 				// Reduce per-thread G into G_tot (parallel across n_bond = 896 channels)
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
-				for (int p = 0; p < n_bond; ++p) {
-					const size_t off = static_cast<size_t>(p) * ab;
+				for (int p = 0; p < n_bond; p++) {
+					const size_t off = (size_t)p * ab;
 					double * __restrict dr = G_tot_re.data() + off;
 					double * __restrict di = G_tot_im.data() + off;
-					std::memset(dr, 0, static_cast<size_t>(ab) * sizeof(double));
-					std::memset(di, 0, static_cast<size_t>(ab) * sizeof(double));
-					for (int th = 0; th < use_threads; ++th) {
-						const double * __restrict sr = G_thr_re.data() + static_cast<size_t>(th) * g_stride + off;
-						const double * __restrict si = G_thr_im.data() + static_cast<size_t>(th) * g_stride + off;
-						for (int u = 0; u < ab; ++u) {
-							dr[u] += sr[u];
-							di[u] += si[u];
+					std::memset( dr, 0, (size_t)ab * sizeof(double) );
+					std::memset( di, 0, (size_t)ab * sizeof(double) );
+					for (int th = 0; th < use_threads; th++) {
+						const double * __restrict sr = G_thr_re.data() + (size_t)th * g_stride + off;
+						const double * __restrict si = G_thr_im.data() + (size_t)th * g_stride + off;
+						for (int u = 0; u < ab; u++) {
+							dr[ u ] += sr[ u ];
+							di[ u ] += si[ u ];
 						}
 					}
 				} // implicit barrier: G_tot ready
 
 				// Reduce B3_norms and contract unit-stride B3_force_dots for [a0, a0 + ab)
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
-				for (int u = 0; u < ab; ++u) {
+				for (int u = 0; u < ab; u++) {
 					const int atom = a0 + u;
 					double nsq = 0.0;
-					for (int th = 0; th < use_threads; ++th)
-						nsq += norm_thr[static_cast<size_t>(th) * AB_block + u];
+					for (int th = 0; th < use_threads; th++)
+						nsq += norm_thr[ (size_t)th * AB_block + u ];
 					B3_norms( atom ) = std::sqrt( nsq );
 
 					const int n_f = unique_neighbor_count[ atom ] * 3;
-					if (n_f == 0) continue;
+					if (n_f == 0)
+						continue;
 
-					const size_t fstart = static_cast<size_t>(cumulative_neighbor_count[ atom ]) * 3;
-					if (static_cast<int>(fdot_local.size()) < n_f)
-						fdot_local.resize(n_f);
-					std::memset(fdot_local.data(), 0, static_cast<size_t>(n_f) * sizeof(double));
+					const size_t fstart = (size_t)cumulative_neighbor_count[ atom ] * 3;
+					if ((int)fdot_local.size() < n_f)
+						fdot_local.resize( n_f );
+					std::memset( fdot_local.data(), 0, (size_t)n_f * sizeof(double) );
 
-					for (int p = 0; p < n_bond; ++p) {
-						const double gr = G_tot_re[static_cast<size_t>(p) * ab + u];
-						const double gi = G_tot_im[static_cast<size_t>(p) * ab + u];
-						if (gr == 0.0 && gi == 0.0) continue;
+					for (int p = 0; p < n_bond; p++) {
+						const double gr = G_tot_re[ (size_t)p * ab + u ];
+						const double gi = G_tot_im[ (size_t)p * ab + u ];
+						if ((gr == 0.0) && (gi == 0.0))
+							continue;
 						const std::complex<double> * __restrict s_col =
-							sbfd + static_cast<size_t>(p) * sbfd_y + fstart;
-						for (int k = 0; k < n_f; ++k)
-							fdot_local[k] += s_col[k].real() * gr - s_col[k].imag() * gi;
+							sbfd + (size_t)p * sbfd_y + fstart;
+						for (int k = 0; k < n_f; k++)
+							fdot_local[ k ] += s_col[ k ].real() * gr - s_col[ k ].imag() * gi;
 					}
 
-					for (int k = 0; k < n_f; ++k)
-						B3_force_dots( static_cast<int>(fstart) + k ) = fdot_local[k];
+					for (int k = 0; k < n_f; k++)
+						B3_force_dots( (int)fstart + k ) = fdot_local[k];
 				} // implicit barrier before next atom block reuses V_re/V_im/G_tot
 			}
 		}
@@ -926,7 +933,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_ls        = (int)angular_basis.size();
 		const int n_d         = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * n_ls;
 
-		if (desc.m_n_atoms == 0 || n_d == 0) {
+		if ((desc.m_n_atoms == 0) || (n_d == 0)) {
 			PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
 			return;
 		}
@@ -937,94 +944,98 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
 
 		// 1. Group each l_triplet's m-triplets by distinct h1
-		std::vector<int> l_ch_off(n_ls + 1, 0);
+		std::vector<int> l_ch_off( n_ls + 1, 0 );
 		std::vector<int> ch_h1;
-		std::vector<int> ch_trip_off(1, 0);
+		std::vector<int> ch_trip_off( 1, 0 );
 		std::vector<int> trip_h2, trip_h3;
 		std::vector<double> trip_w;
 
-		std::vector<int> h1_to_local(n_harmonics, -1);
+		std::vector<int> h1_to_local( n_harmonics, -1 );
 		std::vector<int> used_h1;
 		std::vector<std::vector<int>> tmp_h2, tmp_h3;
 		std::vector<std::vector<double>> tmp_w;
 
-		for (int l_idx = 0; l_idx < n_ls; ++l_idx) {
+		for (int l_idx = 0; l_idx < n_ls; l_idx++) {
 			used_h1.clear();
 			tmp_h2.clear();
 			tmp_h3.clear();
 			tmp_w.clear();
 
-			for (const auto & tr : angular_basis[l_idx].triplets) {
-				int loc = h1_to_local[tr.h1];
+			for (const auto & tr : angular_basis[ l_idx ].triplets) {
+				int loc = h1_to_local[ tr.h1 ];
 				if (loc < 0) {
-					loc = static_cast<int>(used_h1.size());
-					h1_to_local[tr.h1] = loc;
-					used_h1.push_back(tr.h1);
+					loc = (int)used_h1.size();
+					h1_to_local[ tr.h1 ] = loc;
+					used_h1.push_back( tr.h1 );
 					tmp_h2.emplace_back();
 					tmp_h3.emplace_back();
 					tmp_w.emplace_back();
 				}
-				tmp_h2[loc].push_back(tr.h2);
-				tmp_h3[loc].push_back(tr.h3);
-				tmp_w[loc].push_back(tr.w3j);
+				tmp_h2[ loc ].push_back( tr.h2 );
+				tmp_h3[ loc ].push_back( tr.h3 );
+				tmp_w[ loc ].push_back( tr.w3j );
 			}
 
-			for (size_t loc = 0; loc < used_h1.size(); ++loc) {
-				h1_to_local[used_h1[loc]] = -1;
-				ch_h1.push_back(used_h1[loc]);
-				trip_h2.insert(trip_h2.end(), tmp_h2[loc].begin(), tmp_h2[loc].end());
-				trip_h3.insert(trip_h3.end(), tmp_h3[loc].begin(), tmp_h3[loc].end());
-				trip_w.insert(trip_w.end(), tmp_w[loc].begin(), tmp_w[loc].end());
-				ch_trip_off.push_back(static_cast<int>(trip_h2.size()));
+			for (size_t loc = 0; loc < used_h1.size(); loc++) {
+				h1_to_local[ used_h1[ loc ] ] = -1;
+				ch_h1.push_back( used_h1[ loc ] );
+				trip_h2.insert( trip_h2.end(), tmp_h2[ loc ].begin(), tmp_h2[ loc ].end() );
+				trip_h3.insert( trip_h3.end(), tmp_h3[ loc ].begin(), tmp_h3[ loc ].end() );
+				trip_w.insert( trip_w.end(), tmp_w[ loc ].begin(), tmp_w[ loc ].end() );
+				ch_trip_off.push_back( (int)trip_h2.size() );
 			}
-			l_ch_off[l_idx + 1] = static_cast<int>(ch_h1.size());
+			l_ch_off[ l_idx + 1 ] = (int)ch_h1.size();
 		}
-		const int total_ch = static_cast<int>(ch_h1.size());
+
+		const int total_ch = (int)ch_h1.size();
 
 		// 2. Column offset table for (n1 <= n2 <= n3) and LPT-sorted (n2 <= n3) pair tasks
-		std::vector<int> pair12_off(static_cast<size_t>(n_radial) * n_radial, 0);
+		std::vector<int> pair12_off( (size_t)n_radial * n_radial, 0 );
 		{
 			int t = 0;
-			for (int n1 = 0; n1 < n_radial; ++n1) {
-				for (int n2 = n1; n2 < n_radial; ++n2) {
-					pair12_off[n1 * n_radial + n2] = t;
+			for (int n1 = 0; n1 < n_radial; n1++) {
+				for (int n2 = n1; n2 < n_radial; n2++) {
+					pair12_off[ n1 * n_radial + n2 ] = t;
 					t += (n_radial - n2);
 				}
 			}
 		}
 
-		struct Pair23 { int n2; int n3; };
+		struct Pair23 {
+			int n2;
+			int n3;
+		};
+
 		const int n_pairs23 = n_radial * (n_radial + 1) / 2;
 		std::vector<Pair23> pairs23;
-		pairs23.reserve(n_pairs23);
-		for (int n2 = n_radial - 1; n2 >= 0; --n2) {
-			for (int n3 = n2; n3 < n_radial; ++n3)
-				pairs23.push_back({n2, n3});
-		}
+		pairs23.reserve( n_pairs23 );
+		for (int n2 = n_radial - 1; n2 >= 0; n2--)
+			for (int n3 = n2; n3 < n_radial; n3++)
+				pairs23.push_back( { n2, n3 } );
 
 		// Keep per-thread G_re + G_im <= 512 KB (L2-resident)
 		int AB_block = 32;
-		if (static_cast<size_t>(n_bond) * 32 * 2 * sizeof(double) > 512ULL * 1024ULL)
+		if ((size_t)n_bond * 32 * 2 * sizeof(double) > 512ULL * 1024ULL)
 			AB_block = 16;
-		if (static_cast<size_t>(n_bond) * 16 * 2 * sizeof(double) > 512ULL * 1024ULL)
+		if ((size_t)n_bond * 16 * 2 * sizeof(double) > 512ULL * 1024ULL)
 			AB_block = 8;
 
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
 			const int max_threads = omp_get_max_threads();
-			const int use_threads = std::min(max_threads, std::max(1, n_pairs23));
+			const int use_threads = std::min( max_threads, std::max( 1, n_pairs23 ) );
 		#else
 			constexpr int use_threads = 1;
 		#endif
 
-		const size_t g_stride = static_cast<size_t>(n_bond) * static_cast<size_t>(AB_block);
-		std::vector<double> V_re(g_stride);
-		std::vector<double> V_im(g_stride);
-		std::vector<double> G_tot_re(g_stride);
-		std::vector<double> G_tot_im(g_stride);
-		std::vector<double> G_thr_re(static_cast<size_t>(use_threads) * g_stride);
-		std::vector<double> G_thr_im(static_cast<size_t>(use_threads) * g_stride);
-		std::vector<double> norm_thr(static_cast<size_t>(use_threads) * static_cast<size_t>(AB_block));
-		std::vector<uint32_t> active_mask(n_radial, 0);
+		const size_t g_stride = (size_t)n_bond * (size_t)AB_block;
+		std::vector<double> V_re( g_stride );
+		std::vector<double> V_im( g_stride );
+		std::vector<double> G_tot_re( g_stride );
+		std::vector<double> G_tot_im( g_stride );
+		std::vector<double> G_thr_re( (size_t)use_threads * g_stride );
+		std::vector<double> G_thr_im( (size_t)use_threads * g_stride );
+		std::vector<double> norm_thr( (size_t)use_threads * (size_t)AB_block );
+		std::vector<uint32_t> active_mask( n_radial, 0 );
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
@@ -1033,63 +1044,66 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			#else
 				constexpr int tid = 0;
 			#endif
-			const size_t ch_ab_max = static_cast<size_t>(total_ch) * static_cast<size_t>(AB_block);
-			std::vector<double> M1_re(ch_ab_max);
-			std::vector<double> M1_im(ch_ab_max);
-			std::vector<double> C_re(ch_ab_max);
-			std::vector<double> C_im(ch_ab_max);
+			const size_t ch_ab_max = (size_t)total_ch * (size_t)AB_block;
+			std::vector<double> M1_re( ch_ab_max );
+			std::vector<double> M1_im( ch_ab_max );
+			std::vector<double> C_re( ch_ab_max );
+			std::vector<double> C_im( ch_ab_max );
 			std::vector<double> fdot_local;
 
-			double * my_G_re   = G_thr_re.data() + static_cast<size_t>(tid) * g_stride;
-			double * my_G_im   = G_thr_im.data() + static_cast<size_t>(tid) * g_stride;
-			double * my_normsq = norm_thr.data() + static_cast<size_t>(tid) * AB_block;
+			double *my_G_re   = G_thr_re.data() + (size_t)tid * g_stride;
+			double *my_G_im   = G_thr_im.data() + (size_t)tid * g_stride;
+			double *my_normsq = norm_thr.data() + (size_t)tid * AB_block;
 
-			for (int s = 0; s < nos; ++s) {
+			for (int s = 0; s < nos; s++) {
+
 				const int n_s = desc.m_n_clusters_by_type[ s ];
 				if (n_s == 0)
 					continue;
 
-				double * b3_s_ptr = desc.m_descriptors[ s ].GetRawPointer_CM_RW();
-				const int * atom_idx_s = desc.m_atom_indices[ s ].data();
+				double *b3_s_ptr = desc.m_descriptors[ s ].GetRawPointer_CM_RW();
+				const int *atom_idx_s = desc.m_atom_indices[ s ].data();
 
 				for (int r0 = 0; r0 < n_s; r0 += AB_block) {
-					const int ab = std::min(AB_block, n_s - r0);
-					const size_t cur_g_len = static_cast<size_t>(n_bond) * static_cast<size_t>(ab);
+					const int ab = std::min( AB_block, n_s - r0 );
+					const size_t cur_g_len = (size_t)n_bond * (size_t)ab;
 
-					std::memset(my_G_re, 0, cur_g_len * sizeof(double));
-					std::memset(my_G_im, 0, cur_g_len * sizeof(double));
-					std::memset(my_normsq, 0, static_cast<size_t>(ab) * sizeof(double));
+					std::memset( my_G_re, 0, cur_g_len * sizeof(double) );
+					std::memset( my_G_im, 0, cur_g_len * sizeof(double) );
+					std::memset( my_normsq, 0, (size_t)ab * sizeof(double) );
 
 					// Unpack sbv for species s rows [r0, r0 + ab)
 					PK_PRAGMA_OMP( "omp for schedule(static)" )
-					for (int n_rad = 0; n_rad < n_radial; ++n_rad) {
+					for (int n_rad = 0; n_rad < n_radial; n_rad++) {
 						uint32_t mask = 0;
-						for (int u = 0; u < ab; ++u) {
+						for (int u = 0; u < ab; u++) {
 							const int atom = atom_idx_s[ r0 + u ];
-							const std::complex<double> * src =
-								sbv + static_cast<size_t>(atom) * sbv_y + static_cast<size_t>(n_rad) * n_harmonics;
+							const std::complex<double> *src =
+								sbv + (size_t)atom * sbv_y + (size_t)n_rad * n_harmonics;
 							bool nz = false;
-							for (int h = 0; h < n_harmonics; ++h) {
-								const double re = src[h].real();
-								const double im = src[h].imag();
-								const size_t dst_idx = static_cast<size_t>(n_rad * n_harmonics + h) * ab + u;
-								V_re[dst_idx] = re;
-								V_im[dst_idx] = im;
-								if (re != 0.0 || im != 0.0) nz = true;
+							for (int h = 0; h < n_harmonics; h++) {
+								const double re = src[ h ].real();
+								const double im = src[ h ].imag();
+								const size_t dst_idx = (size_t)(n_rad * n_harmonics + h) * ab + u;
+								V_re[ dst_idx ] = re;
+								V_im[ dst_idx ] = im;
+								if ((re != 0.0) || (im != 0.0))
+									nz = true;
 							}
-							if (nz) mask |= (uint32_t{1} << u);
+							if (nz)
+								mask |= (uint32_t{1} << u);
 						}
-						active_mask[n_rad] = mask;
+						active_mask[ n_rad ] = mask;
 					}
 
 					// Write directly into desc.m_descriptors[s] rows [r0, r0 + ab)
 					PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
-					for (int p = 0; p < n_pairs23; ++p) {
-						const int n2 = pairs23[p].n2;
-						const int n3 = pairs23[p].n3;
+					for (int p = 0; p < n_pairs23; p++) {
+						const int n2 = pairs23[ p ].n2;
+						const int n3 = pairs23[ p ].n3;
 						if (ab == 32) {
 							compute_b3_pair_kernel<32>(
-								n2, n3, 32, r0, static_cast<size_t>(n_s),
+								n2, n3, 32, r0, (size_t)n_s,
 								n_radial, n_harmonics, n_ls, total_ch,
 								pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
 								trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
@@ -1098,7 +1112,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							);
 						} else if (ab == 16) {
 							compute_b3_pair_kernel<16>(
-								n2, n3, 16, r0, static_cast<size_t>(n_s),
+								n2, n3, 16, r0, (size_t)n_s,
 								n_radial, n_harmonics, n_ls, total_ch,
 								pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
 								trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
@@ -1107,7 +1121,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							);
 						} else if (ab == 8) {
 							compute_b3_pair_kernel<8>(
-								n2, n3, 8, r0, static_cast<size_t>(n_s),
+								n2, n3, 8, r0, (size_t)n_s,
 								n_radial, n_harmonics, n_ls, total_ch,
 								pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
 								trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
@@ -1116,7 +1130,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							);
 						} else {
 							compute_b3_pair_kernel<0>(
-								n2, n3, ab, r0, static_cast<size_t>(n_s),
+								n2, n3, ab, r0, (size_t)n_s,
 								n_radial, n_harmonics, n_ls, total_ch,
 								pair12_off.data(), l_ch_off.data(), ch_h1.data(), ch_trip_off.data(),
 								trip_h2.data(), trip_h3.data(), trip_w.data(), active_mask.data(),
@@ -1128,55 +1142,58 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 					// Reduce per-thread G into G_tot
 					PK_PRAGMA_OMP( "omp for schedule(static)" )
-					for (int p = 0; p < n_bond; ++p) {
-						const size_t off = static_cast<size_t>(p) * ab;
+					for (int p = 0; p < n_bond; p++) {
+						const size_t off = (size_t)p * ab;
 						double * __restrict dr = G_tot_re.data() + off;
 						double * __restrict di = G_tot_im.data() + off;
-						std::memset(dr, 0, static_cast<size_t>(ab) * sizeof(double));
-						std::memset(di, 0, static_cast<size_t>(ab) * sizeof(double));
-						for (int th = 0; th < use_threads; ++th) {
-							const double * __restrict sr = G_thr_re.data() + static_cast<size_t>(th) * g_stride + off;
-							const double * __restrict si = G_thr_im.data() + static_cast<size_t>(th) * g_stride + off;
-							for (int u = 0; u < ab; ++u) {
-								dr[u] += sr[u];
-								di[u] += si[u];
+						std::memset( dr, 0, (size_t)ab * sizeof(double) );
+						std::memset( di, 0, (size_t)ab * sizeof(double) );
+						for (int th = 0; th < use_threads; th++) {
+							const double * __restrict sr = G_thr_re.data() + (size_t)th * g_stride + off;
+							const double * __restrict si = G_thr_im.data() + (size_t)th * g_stride + off;
+							for (int u = 0; u < ab; u++) {
+								dr[ u ] += sr[ u ];
+								di[ u ] += si[ u ];
 							}
 						}
 					}
 
 					// Write desc.m_descriptor_norms[s] and desc.m_descriptor_force_dots[s] directly
 					PK_PRAGMA_OMP( "omp for schedule(static)" )
-					for (int u = 0; u < ab; ++u) {
+					for (int u = 0; u < ab; u++) {
+
 						const int s_row = r0 + u;
 						const int atom  = atom_idx_s[ s_row ];
 
 						double nsq = 0.0;
-						for (int th = 0; th < use_threads; ++th)
-							nsq += norm_thr[static_cast<size_t>(th) * AB_block + u];
+						for (int th = 0; th < use_threads; th++)
+							nsq += norm_thr[ (size_t)th * AB_block + u ];
 						desc.m_descriptor_norms[ s ]( s_row ) = std::sqrt( nsq );
 
 						const int n_f = desc.m_neighbor_counts[ s ][ s_row ] * 3;
-						if (n_f == 0) continue;
+						if (n_f == 0)
+							continue;
 
-						const size_t fstart_global = static_cast<size_t>(cumulative_neighbor_count[ atom ]) * 3;
+						const size_t fstart_global = (size_t)cumulative_neighbor_count[ atom ] * 3;
 						const int fstart_local     = desc.m_cumulative_neighbor_counts[ s ][ s_row ] * 3;
 
-						if (static_cast<int>(fdot_local.size()) < n_f)
-							fdot_local.resize(n_f);
-						std::memset(fdot_local.data(), 0, static_cast<size_t>(n_f) * sizeof(double));
+						if ((int)fdot_local.size() < n_f)
+							fdot_local.resize( n_f );
+						std::memset( fdot_local.data(), 0, (size_t)n_f * sizeof(double) );
 
-						for (int p = 0; p < n_bond; ++p) {
-							const double gr = G_tot_re[static_cast<size_t>(p) * ab + u];
-							const double gi = G_tot_im[static_cast<size_t>(p) * ab + u];
-							if (gr == 0.0 && gi == 0.0) continue;
+						for (int p = 0; p < n_bond; p++) {
+							const double gr = G_tot_re[ (size_t)p * ab + u ];
+							const double gi = G_tot_im[ (size_t)p * ab + u ];
+							if ((gr == 0.0) && (gi == 0.0))
+								continue;
 							const std::complex<double> * __restrict s_col =
-								sbfd + static_cast<size_t>(p) * sbfd_y + fstart_global;
-							for (int k = 0; k < n_f; ++k)
-								fdot_local[k] += s_col[k].real() * gr - s_col[k].imag() * gi;
+								sbfd + (size_t)p * sbfd_y + fstart_global;
+							for (int k = 0; k < n_f; k++)
+								fdot_local[ k ] += s_col[ k ].real() * gr - s_col[ k ].imag() * gi;
 						}
 
-						for (int k = 0; k < n_f; ++k)
-							desc.m_descriptor_force_dots[ s ]( fstart_local + k ) = fdot_local[k];
+						for (int k = 0; k < n_f; k++)
+							desc.m_descriptor_force_dots[ s ]( fstart_local + k ) = fdot_local[ k ];
 					}
 				}
 			}

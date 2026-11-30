@@ -477,9 +477,9 @@ int CPKModel_XFlare::QueryModelStatus_String( const char *s, int idx, std::strin
 	UNUSED(idx);
 
 
-	if (strcmp_nocase( s, "Model_Name" ) == 0) {
+	if (strcmp_nocase( s, "Bla" ) == 0) {
 
-		result = m_sModelName;
+		result = "";
 
 	} else {
 
@@ -616,6 +616,20 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 	m_pCurrentSnapshot = s;
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
+
+
+	// When the energy offset was never set, set it according to the first loaded frame.
+	// This is important, as an offset value of zero will lead to huge energy numbers and numeric precision loss.
+
+	if (m_bPredictEnergy && !m_bReferenceEnergyOffsetSet && pfs->m_bRefEnergySet) {
+
+		// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
+		SetEnergyOffset( pfs->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount() );
+
+		m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::LoadSnapshot(): Warning: Energy offset not set yet, using a value of %f kJ mol^-1.\n\n",
+			m_fReferenceEnergyOffset );
+	}
+
 
 	CXF_Structure *str;
 
@@ -999,19 +1013,6 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 	}
 
 
-	// When the energy offset was never set, set it according to the first trained frame (hosts send the energy after LoadSnapshot()).
-	// This is important, as an offset value of zero will lead to huge energy numbers and numeric precision loss.
-
-	if (m_bPredictEnergy && !m_bReferenceEnergyOffsetSet && pfs->m_bRefEnergySet) {
-
-		// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
-		SetEnergyOffset( pfs->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount() );
-
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::TrainOnSnapshot(): Warning: Energy offset not set, using a value of %f kJ mol^-1.\n\n",
-			m_fReferenceEnergyOffset );
-	}
-
-
 	if (m_oaTrainingStructures.size() == 0) {
 
 		// In the first frame, there is no prediction yet, and therefore also no real force error...
@@ -1296,7 +1297,7 @@ int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs ) {
 
 	if (m_pImpl->m_pSGPModel->m_new_restart == true) {
 
-		// Mirror any frames removed by run_CUR/remove_reference_strucs:
+		// Mirror any frames removed by cur_Kuu/remove_reference_strucs:
 		// erase the same training structures here (descending, pre-removal indices)
 		// so m_oaTrainingStructures stays parallel to the SparseGP arrays before the
 		// recompute loop below and WriteNewRestart
@@ -2381,6 +2382,16 @@ void CPKModel_XFlare::PrintCURTypeCaps() const {
 
 int CPKModel_XFlare::GetNumEnvironments() const {
 
+//	int z, z2, nenv;
+//
+//	nenv = 0;
+//
+//	for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++)
+//		for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++)
+//			nenv += (int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();
+//
+//	return nenv;
+
 	return m_pImpl->m_pSGPModel->m_n_sparse;
 }
 
@@ -2389,7 +2400,7 @@ int CPKModel_XFlare::GetNumEnvironments() const {
 
 void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int kernel ) const {
 
-	int z;
+	int z /*, z2, z3, idx*/;
 
 	res.resize( GetSystem()->m_iNSpecies );
 	for (z=0;z<GetSystem()->m_iNSpecies;z++)
@@ -2397,11 +2408,26 @@ void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int k
 
 	for (z=0;z<GetSystem()->m_iNSpecies;z++) {
 		if (kernel == -1) {
-			// Sum over all kernels, as QueryModelStatus_IntArray() with idx < 0
-			for (int k=0;k<KernelCount();k++)
-				res[ z ] += m_pImpl->m_pSGPModel->m_sparse_descriptors[ k ].m_n_clusters_by_type[ z ];
+			res[ z ] = m_pImpl->m_pSGPModel->m_sparse_descriptors[ 0 ].m_n_clusters_by_type[ z ];
+			//for (z=0;z<(int)m_pSGPModel->sparse_indices.size();z++) {
+			//	for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ z ].size();z2++) {
+			//		for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ z ][ z2 ].size();z3++) {
+			//			idx = m_pSGPModel->sparse_indices[ z ][ z2 ][ z3 ];
+			//			res[ m_pSystem->m_iaType[ idx ] ]++;
+			//		}
+			//		res[ z ] = m_pSGPModel->sparse_descriptors[ 0 ].n_clusters_by_type[ z ];
+			//	}
+			//}
 		} else {
 			res[ z ] = m_pImpl->m_pSGPModel->m_sparse_descriptors[ kernel ].m_n_clusters_by_type[ z ];
+			//for (z2=0;z2<(int)m_pSGPModel->sparse_indices[ kernel ].size();z2++) {
+			//	for (z3=0;z3<(int)m_pSGPModel->sparse_indices[ kernel ][ z2 ].size();z3++) {
+			//		idx = m_pSGPModel->sparse_indices[ kernel ][ z2 ][ z3 ];
+			//		res[ m_pSystem->m_iaType[ idx ] ]++;
+			//	}
+			//	//m_IN.pkiprintf( "NC0 %d %d\n", z2, res[ z 2] );
+			//	//m_IN.pkiprintf( "NC1 %d %d\n", z2, m_pSGPModel->sparse_descriptors[kernel].n_clusters_by_type[ z2 ] );
+			//}
 		}
 	}
 }
@@ -2688,6 +2714,15 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 	for (z=0;z<(int)snaparr.size();z++) {
 
+		/*
+		bool last;
+
+		if (z+1 == (int)snaparr.size())
+			last = true;
+		else
+			last = false;
+		*/
+
 		m_IN.pkiprintf( "     %5d", z+1 );
 
 		snap = snaparr[ z ];
@@ -2745,6 +2780,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 		std::vector<std::vector<int> > iaenvs( m_pImpl->m_pSGPModel->m_n_kernels );
 
+		//iaenvs.clear();
 		for (z2=0;z2<GetSystem()->GetAtomCount();z2++)
 			for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++)
 				if (bit_check( snap->m_iaEnvsAdded[ z2 ], ikernel+1 ))
@@ -2756,7 +2792,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 		// Add sparse envs
 
-		// Creates the empty sparse descriptors and index lists on the first frame, returns at once afterwards
+		//TODO call function only if sparse_set.size != 0
 		m_pImpl->m_pSGPModel->initialize_sparse_descriptors( *str );
 
 		// Gather clusters with central atom in the given list.
@@ -2768,6 +2804,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 			std::vector<std::vector<int> > indices_2;
 			for (int j = 0; j < n_types; j++) {
 				const int n_clusters = str->m_descriptors[ ikernel ].m_n_clusters_by_type[ j ];
+				//std::cout << "type " << j << " n_clusters " << n_clusters << std::endl;
 				std::vector<int> indices_3;
 				for (int k = 0; k < n_clusters; k++) {
 					const int atom_index_1 = str->m_descriptors[ ikernel ].m_atom_indices[ j ][ k ];
@@ -2783,6 +2820,11 @@ int CPKModel_XFlare::ReadRestartFile() {
 			}
 			indices_1.push_back( indices_2 );
 		}
+
+		//	// Create cluster descriptors.
+		//	std::vector<ClusterDescriptor> cluster_descriptors;
+		//	for (int i = 0; i < m_pSGPModel->n_kernels; i++)
+		//		cluster_descriptors.push_back( ClusterDescriptor( str->descriptors[ i ], indices_1[ i ] ) );
 
 		// Store sparse environments.
 		for (int i = 0; i < m_pImpl->m_pSGPModel->m_n_kernels; i++) {
@@ -2809,6 +2851,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 		// Add training data without kernel update
 		m_pImpl->m_pSGPModel->add_training_structure( *str, {-1}, 1.0, 1.0, 1.0, no_kernel_update );
 
+		//m_IN.pkiprintf( "  %7.3f   " PK_PFN_ST(4) "/%4d", PKGetTime()-t2, iaenvs[ 0 ].size(), m_pSystem->m_iNOA );
 		m_IN.pkiprintf( "    %7.3f     (", PKGetTime()-t2 ); // add_struc: stop
 		for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++) {
 			if (ikernel != 0)
@@ -2910,16 +2953,6 @@ int CPKModel_XFlare::ReadRestartFile() {
 							m_pImpl->m_pSGPModel->m_kernels[ i ]->m_kernel_hyperparameters
 						);
 				else
-			#elif defined(PK_NDP_FAST_BRANCH)
-				// A restored frame was never predicted, so there are no dot products to reuse
-				if (m_pImpl->m_pSGPModel->m_bBranchTrainFast && CXF_FastPredContext::is_supported( *m_pImpl->m_pSGPModel ))
-					envs_struc_kernels = m_pImpl->m_pSGPModel->m_fast_pred.envs_struc_cached(
-						*m_pImpl->m_pSGPModel,
-						i,
-						str->m_descriptors[ i ],
-						false /*reuse_dot*/
-					);
-				else
 			#endif
 					envs_struc_kernels =
 						m_pImpl->m_pSGPModel->m_kernels[ i ]->envs_struc(
@@ -2935,6 +2968,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 				// if n_energy=0 we can not use n_energy but 1
 				m_pImpl->m_pSGPModel->m_Kuf_kernels[ i ].AssignBlock( envs_struc_kernels, n_sparse, 3, 0, 1 + atom_indices[ ta ] * 3, 0, n_prev_labels + n_energy + ta * 3 );
 		}
+		//m_pSGPModel->stack_Kuf();
 
 		m_IN.pkiprintf( "." );
 		if (((i_str + 1) % 90) == 0)
@@ -2952,6 +2986,9 @@ int CPKModel_XFlare::ReadRestartFile() {
 		t_kuf = PKGetTime();
 
 		m_pImpl->m_pSGPModel->stack_Kuf();
+
+		//m_IN.pkiprintf( "Kuu %d %d\n", m_pSGPModel->Kuu.GetRows(), m_pSGPModel->Kuu.GetCols() );
+		//m_IN.pkiprintf( "Kuf %d %d\n", m_pSGPModel->Kuf.GetRows(), m_pSGPModel->Kuf.GetCols() );
 
 		m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t_kuf );
 
@@ -2973,7 +3010,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_IN.pkiprintf( "    Total number of restored atom environments per type:\n" );
 
 	for (int ikernel=0; ikernel < m_pImpl->m_pSGPModel->m_n_kernels; ikernel++) {
-		std::vector<int> iaenvs_kernel;
+		std::vector<int> iaenvs_kernel;// = iaenvs[ ikernel ];
 
 		GetNumEnvironmentsBySpecies( iaenvs_kernel, ikernel );
 		m_IN.pkiprintf( "        Kernel %d:  ", ikernel+1 );
@@ -3472,8 +3509,6 @@ int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
 
 
 
-#ifdef UNUSED_CODE
-
 int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 
 	int z, z2;
@@ -3584,8 +3619,6 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 	return PK_SUCCESS;
 }
 
-#endif // UNUSED_CODE
-
 
 
 
@@ -3598,8 +3631,6 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 
 
 
-
-#ifdef UNUSED_CODE
 
 int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
 
@@ -3618,7 +3649,7 @@ int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
 	f = OpenFileWrite( s );
 
 	if (f == NULL) {
-		m_IN.pkiprintf_err( "\nCPKSnapshot_XFlare::WritePDB_LocalUncertainty(): Error: Could not open \"%s\" for writing.\n\n", s );
+		m_IN.pkiprintf_err( "\nCSnapshot::WritePDB(): Error: Could not open \"%s\" for writing.\n\n", s );
 		return PK_ERR_ACCESS_DENIED;
 	}
 
@@ -3688,8 +3719,6 @@ int CPKSnapshot_XFlare::WritePDB_LocalUncertainty( const char *s ) const {
 
 	return PK_SUCCESS;
 }
-
-#endif // UNUSED_CODE
 
 
 

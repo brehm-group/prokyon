@@ -91,9 +91,8 @@ public:
 
 		m_faAtomForceErrors.resize( m_vaPositions.size() );
 
-		// Per-component RMS, as CPKSnapshot::CalcAtomForceDeviation() (the unit of high_err_thresh)
 		for (z=0;z<(int)m_vaPositions.size();z++)
-			m_faAtomForceErrors[ z ] = sqrt( (m_vaPredictedForces[ z ] - m_vaReferenceForces[ z ]).GetLengthSqr() / 3.0 );
+			m_faAtomForceErrors[ z ] = (m_vaPredictedForces[ z ] - m_vaReferenceForces[ z ]).GetLength();
 	}
 
 
@@ -159,6 +158,8 @@ bool ReadTrajectory(
 		int nsteps,
 		int nstride
 	) {
+
+	UNUSED(nstart); UNUSED(nsteps); UNUSED(nstride);
 
 	FILE *fpos, *ffrc;
 	int z, ret;
@@ -633,7 +634,21 @@ int main( int argc, char *argv[] ) {
 
 		m_IN.SetPredictEnergy( predict_energy );
 
-		// Without energy_offset in the input, the model takes it from the first trained frame
+		// The model reads the input file only in InitializeModel(), so look for the entry here
+		const CPKDatabaseSection *pdb_model = m_IN.DBRoot()->GetNextSubsectionByName( "xFlare" );
+
+		// Neither set before nor in the input file, and no restart (its state holds the offset)...
+		if (!m_IN.IsEnergyOffsetSet() && ((pdb_model == NULL) || !pdb_model->KeyExists( "energy_offset" )) &&
+				(m_IN.GetRestart() == 0)) {
+
+			// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
+			const double e0 = psnap->m_fReferenceEnergy + 70.0*m_IN.GetSystem()->GetAtomCount();
+
+			m_IN.SetEnergyOffset( e0 );
+
+			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy offset not yet set, using a value of %f kJ mol^-1.\n\n",
+				e0 );
+		}
 	}
 
 
@@ -881,7 +896,7 @@ int main( int argc, char *argv[] ) {
 					cali.AddTrainingPoint(
 						m_IN.GetSystem()->m_iaType[ z ], // Slot = Species
 						psnap_xf->m_faaLoc[ 0 ][ z ],    // independent variable = local uncertainty
-						psnap->m_faAtomForceErrors[ z ]  // dependent variable = force real error
+						(psnap->m_vaPredictedForces[ z ] - psnap->m_vaReferenceForces[ z ]).GetLength()  // dependent variable = force real error
 					);
 
 				// Print calibration

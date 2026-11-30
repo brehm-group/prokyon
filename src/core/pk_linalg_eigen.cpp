@@ -170,8 +170,10 @@ CPKLAVectorD_Eigen::~CPKLAVectorD_Eigen() {
 
 
 CPKLAVectorD_Eigen & CPKLAVectorD_Eigen::operator = ( const CPKLAVectorD_Eigen & vec ) {
-	if (&vec == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&vec == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAVectorD_Eigen::operator =: Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	if (m_pVector == NULL) {
 		m_IN.pkiprintf_err( "\nCPKLAVectorD_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
 		PKABORT;
@@ -287,8 +289,10 @@ CPKLAVectorD_Eigen CPKLAVectorD_Eigen::GetSegment( int i, int n ) const {
 
 
 void CPKLAVectorD_Eigen::AssignSegment( const CPKLAVectorD_Eigen & v, int n, int isrc, int idst ) {
-	if (&v == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&v == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAVectorD_Eigen::AssignSegment(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	((Eigen::VectorXd*)m_pVector)->segment( idst, n ).noalias() =
 		((Eigen::VectorXd*)v.m_pVector)->segment( isrc, n );
 }
@@ -297,8 +301,10 @@ void CPKLAVectorD_Eigen::AssignSegment( const CPKLAVectorD_Eigen & v, int n, int
 
 
 void CPKLAVectorD_Eigen::Add( const CPKLAVectorD_Eigen & v ) {
-	if (&v == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&v == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAVectorD_Eigen::Add(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	(*(Eigen::VectorXd*)m_pVector).noalias() += *(Eigen::VectorXd*)v.m_pVector;
 }
 
@@ -306,8 +312,10 @@ void CPKLAVectorD_Eigen::Add( const CPKLAVectorD_Eigen & v ) {
 
 
 void CPKLAVectorD_Eigen::AddScaled( const CPKLAVectorD_Eigen & v, double scale ) {
-	if (&v == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&v == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAVectorD_Eigen::AddScaled(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	(*(Eigen::VectorXd*)m_pVector).noalias() += scale * *(Eigen::VectorXd*)v.m_pVector;
 }
 
@@ -498,8 +506,10 @@ CPKLAVectorC_Eigen::~CPKLAVectorC_Eigen() {
 
 
 CPKLAVectorC_Eigen & CPKLAVectorC_Eigen::operator = ( const CPKLAVectorC_Eigen & vec ) {
-	if (&vec == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&vec == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAVectorC_Eigen::operator =: Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	if (m_pVector == NULL) {
 		m_IN.pkiprintf_err( "\nCPKLAVectorC_Eigen::operator =: Error: m_pVector == NULL.\n\n" );
 		PKABORT;
@@ -728,8 +738,10 @@ CPKLAMatrixD_Eigen::~CPKLAMatrixD_Eigen() {
 
 
 CPKLAMatrixD_Eigen & CPKLAMatrixD_Eigen::operator = ( const CPKLAMatrixD_Eigen & mat ) {
-	if (&mat == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&mat == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::operator =: Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	if (m_pMatrix == NULL) {
 		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
 		PKABORT;
@@ -815,8 +827,10 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::GetBlock( int r, int c, int nr, int nc ) 
 
 
 void CPKLAMatrixD_Eigen::AssignBlock( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::AssignBlock(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nr, nc ).noalias() =
 		((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
@@ -827,8 +841,10 @@ void CPKLAMatrixD_Eigen::AssignBlock( const CPKLAMatrixD_Eigen & src, int nr, in
 
 
 void CPKLAMatrixD_Eigen::AddBlock( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::AddBlock(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_4( LINALG_AddBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nr, nc ).noalias() +=
 		((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
@@ -839,8 +855,10 @@ void CPKLAMatrixD_Eigen::AddBlock( const CPKLAMatrixD_Eigen & src, int nr, int n
 
 
 void CPKLAMatrixD_Eigen::AssignBlock_T( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::AssignBlock_T(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nc, nr ).noalias() =
 		((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc ).transpose();
@@ -851,8 +869,10 @@ void CPKLAMatrixD_Eigen::AssignBlock_T( const CPKLAMatrixD_Eigen & src, int nr, 
 
 
 void CPKLAMatrixD_Eigen::AssignBlock_Scale( const CPKLAMatrixD_Eigen & src, double scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::AssignBlock_Scale(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXd*)m_pMatrix)->block( dst_r, dst_c, nr, nc ).noalias() =
 		scale * ((Eigen::MatrixXd*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
@@ -863,8 +883,10 @@ void CPKLAMatrixD_Eigen::AssignBlock_Scale( const CPKLAMatrixD_Eigen & src, doub
 
 
 void CPKLAMatrixD_Eigen::AssignRow( const CPKLAMatrixD_Eigen & src, int src_r, int dst_r ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::AssignRow(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_3( LINALG_Mat_AssignRow );
 	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ).noalias() = ((Eigen::MatrixXd*)src.m_pMatrix)->row( src_r );
 	PK_TIMER_STOP_3( LINALG_Mat_AssignRow );
@@ -883,8 +905,10 @@ void CPKLAMatrixD_Eigen::AssignRow( const CPKLAVectorD_Eigen & src, int dst_r ) 
 
 
 void CPKLAMatrixD_Eigen::AssignRow_Scale( const CPKLAMatrixD_Eigen & src, double scale, int src_r, int dst_r ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::AssignRow_Scale(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_3( LINALG_Mat_AssignRow );
 	((Eigen::MatrixXd*)m_pMatrix)->row( dst_r ).noalias() = scale * ((Eigen::MatrixXd*)src.m_pMatrix)->row( src_r );
 	PK_TIMER_STOP_3( LINALG_Mat_AssignRow );
@@ -897,8 +921,10 @@ void CPKLAMatrixD_Eigen::AppendRows( const CPKLAMatrixD_Eigen & src, const int *
 
 	// if src_rows == NULL, the first n_rows rows from src are appended
 
-	if (&src == this)
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::AppendRows(): Error: Self assignment.\n\n" );
 		PKABORT;
+	}
 	if (n_rows <= 0)
 		return;
 
@@ -914,8 +940,10 @@ void CPKLAMatrixD_Eigen::AppendRows( const CPKLAMatrixD_Eigen & src, const int *
 	const Eigen::Index new_rows = old_rows + (Eigen::Index)n_rows;
 	const Eigen::Index src_ld   = sm.rows();
 
-	if ((old_rows > 0 && dst.cols() != cols) || ((Eigen::Index)n_rows > src_ld))
+	if (((old_rows > 0) && (dst.cols() != cols)) || ((Eigen::Index)n_rows > src_ld)) {
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::AppendRows(): Error: Dimension mismatch.\n\n" );
 		PKABORT;
+	}
 
 	Eigen::MatrixXd tmp( new_rows, cols );
 	const double * __restrict old_ptr = dst.data();
@@ -1692,8 +1720,10 @@ CPKLAMatrixF_Eigen::~CPKLAMatrixF_Eigen() {
 
 
 CPKLAMatrixF_Eigen & CPKLAMatrixF_Eigen::operator = ( const CPKLAMatrixF_Eigen & mat ) {
-	if (&mat == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&mat == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixF_Eigen::operator =: Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	if (m_pMatrix == NULL) {
 		m_IN.pkiprintf_err( "\nCPKLAMatrixF_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
 		PKABORT;
@@ -1779,8 +1809,10 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::GetBlock( int r, int c, int nr, int nc ) 
 
 
 void CPKLAMatrixF_Eigen::AssignBlock( const CPKLAMatrixF_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixF_Eigen::AssignBlock(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXf*)m_pMatrix)->block( dst_r, dst_c, nr, nc ).noalias() =
 		((Eigen::MatrixXf*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
@@ -1791,8 +1823,10 @@ void CPKLAMatrixF_Eigen::AssignBlock( const CPKLAMatrixF_Eigen & src, int nr, in
 
 
 void CPKLAMatrixF_Eigen::AddBlock( const CPKLAMatrixF_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixF_Eigen::AddBlock(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_4( LINALG_AddBlock );
 	((Eigen::MatrixXf*)m_pMatrix)->block( dst_r, dst_c, nr, nc ).noalias() +=
 		((Eigen::MatrixXf*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
@@ -1803,8 +1837,10 @@ void CPKLAMatrixF_Eigen::AddBlock( const CPKLAMatrixF_Eigen & src, int nr, int n
 
 
 void CPKLAMatrixF_Eigen::AssignBlock_T( const CPKLAMatrixF_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixF_Eigen::AssignBlock_T(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXf*)m_pMatrix)->block( dst_r, dst_c, nc, nr ).noalias() =
 		((Eigen::MatrixXf*)src.m_pMatrix)->block( src_r, src_c, nr, nc ).transpose();
@@ -1815,8 +1851,10 @@ void CPKLAMatrixF_Eigen::AssignBlock_T( const CPKLAMatrixF_Eigen & src, int nr, 
 
 
 void CPKLAMatrixF_Eigen::AssignBlock_Scale( const CPKLAMatrixF_Eigen & src, float scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
-	if (&src == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixF_Eigen::AssignBlock_Scale(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	PK_TIMER_START_4( LINALG_AssignBlock );
 	((Eigen::MatrixXf*)m_pMatrix)->block( dst_r, dst_c, nr, nc ).noalias() =
 		scale * ((Eigen::MatrixXf*)src.m_pMatrix)->block( src_r, src_c, nr, nc );
@@ -2287,8 +2325,10 @@ CPKLAMatrixC_Eigen::~CPKLAMatrixC_Eigen() {
 
 
 CPKLAMatrixC_Eigen & CPKLAMatrixC_Eigen::operator = ( const CPKLAMatrixC_Eigen & mat ) {
-	if (&mat == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&mat == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixC_Eigen::operator =: Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	if (m_pMatrix == NULL) {
 		m_IN.pkiprintf_err( "\nCPKLAMatrixC_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
 		PKABORT;
@@ -2626,8 +2666,10 @@ CPKLAMatrixCF_Eigen::~CPKLAMatrixCF_Eigen() {
 
 
 CPKLAMatrixCF_Eigen & CPKLAMatrixCF_Eigen::operator = ( const CPKLAMatrixCF_Eigen & mat ) {
-	if (&mat == this)
-		PKABORT; // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+	if (&mat == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixCF_Eigen::operator =: Error: Self assignment.\n\n" );
+		PKABORT;
+	}
 	if (m_pMatrix == NULL) {
 		m_IN.pkiprintf_err( "\nCPKLAMatrixCF_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
 		PKABORT;
@@ -3439,6 +3481,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatScale( double f, const CPKLAMatrixD_Eigen
 
 double CPKLinAlg_Eigen::MatMaxAbsCWDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	if ((m1.GetRows() != m2.GetRows()) || (m1.GetCols() != m2.GetCols())) {
+		m_IN.pkiprintf_err( "\nMatMaxAbsCWDiff(): Error: Dimension mismatch.\n\n" );
 		PKABORT;
 	}
 	if ((m1.GetRows() == 0) || (m1.GetCols() == 0))
@@ -3453,6 +3496,7 @@ double CPKLinAlg_Eigen::MatMaxAbsCWDiff( const CPKLAMatrixD_Eigen & m1, const CP
 
 double CPKLinAlg_Eigen::MatMaxRelCWDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 ) {
 	if ((m1.GetRows() != m2.GetRows()) || (m1.GetCols() != m2.GetCols())) {
+		m_IN.pkiprintf_err( "\nMatMaxRelCWDiff(): Error: Dimension mismatch.\n\n" );
 		PKABORT;
 	}
 	if ((m1.GetRows() == 0) || (m1.GetCols() == 0))
@@ -3485,7 +3529,7 @@ int CPKLinAlg_Eigen::GetMaxThreads() {
 
 
 void CPKLinAlg_Eigen::SetMaxThreads( int n ) {
-	m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SetMaxThreads(): Error: This should never be called. Discuss with MB.\n\n" );
+	m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SetMaxThreads(): Error: This should never be called. Discuss with MB.\n\b" );
 	PKABORT;
 	Eigen::setNbThreads( n );
 }
@@ -4679,129 +4723,129 @@ std::vector<int> CPKLinAlg_Eigen::DiagRegInvSeqDiscard( const CPKLAMatrixD_Eigen
 
 
 
-CPKLAMatrixD_Workspace_Eigen::CPKLAMatrixD_Workspace_Eigen( CPKInstance & inst ) : m_IN( inst ), m_pMatrix( NULL ) {
-
-}
-
-
-
-
-CPKLAMatrixD_Workspace_Eigen::~CPKLAMatrixD_Workspace_Eigen() {
-
-	if (m_pMatrix != NULL) {
-		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;
-		m_pMatrix = NULL;
-	}
-}
-
-
-
-
-double & CPKLAMatrixD_Workspace_Eigen::operator () ( int r, int c ) {
-	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
-}
-
-
-
-
-double CPKLAMatrixD_Workspace_Eigen::operator () ( int r, int c ) const {
-	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
-}
-
-
-
-
-void CPKLAMatrixD_Workspace_Eigen::Resize( int rows, int cols ) {
-
-	if ((m_pMatrix != NULL) &&
-		(((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->rows() == rows) &&
-		(((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->cols() == cols))
-		return;
-
-	const size_t needed = (size_t)rows * (size_t)cols;
-	if (m_faBuffer.size() < needed) {
-		m_faBuffer.resize( needed );
-		#ifdef __linux__
-			if (needed*sizeof(double) >= 2 * 1024 * 1024)
-				madvise( m_faBuffer.data(), needed*sizeof(double), MADV_HUGEPAGE );
-		#endif
-		// Parallel first-touch to stripe pages across EPYC NPS NUMA domains
-		PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
-		for (size_t i = 0; i < needed; i += 512)
-			m_faBuffer[ i ] = 0.0;
-	}
-
-	if (m_pMatrix != NULL)
-		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;
-	m_pMatrix = (void*)new Eigen::Map<Eigen::MatrixXd>( m_faBuffer.data(), rows, cols );
-}
-
-
-
-
-// Get raw data pointer (read/write access) for column-major memory layout
-double* CPKLAMatrixD_Workspace_Eigen::GetRawPointer_CM_RW() {
-	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
-}
-
-
-
-
-// Get raw data pointer (constant read access) for column-major memory layout
-const double* CPKLAMatrixD_Workspace_Eigen::GetRawPointer_CM_Const() const {
-	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
-}
-
-
+//CPKLAMatrixD_Workspace_Eigen::CPKLAMatrixD_Workspace_Eigen( CPKInstance & inst ) : m_IN( inst ), m_pMatrix( NULL ) {
+//
+//}
+//
+//
+//
+//
+//CPKLAMatrixD_Workspace_Eigen::~CPKLAMatrixD_Workspace_Eigen() {
+//
+//	if (m_pMatrix != NULL) {
+//		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;
+//		m_pMatrix = NULL;
+//	}
+//}
+//
+//
+//
+//
+//double & CPKLAMatrixD_Workspace_Eigen::operator () ( int r, int c ) {
+//	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
+//}
+//
+//
+//
+//
+//double CPKLAMatrixD_Workspace_Eigen::operator () ( int r, int c ) const {
+//	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
+//}
+//
+//
+//
+//
+//void CPKLAMatrixD_Workspace_Eigen::Resize( int rows, int cols ) {
+//
+//	if ((m_pMatrix != NULL) &&
+//		(((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->rows() == rows) &&
+//		(((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->cols() == cols))
+//		return;
+//
+//	const size_t needed = (size_t)rows * (size_t)cols;
+//	if (m_faBuffer.size() < needed) {
+//		m_faBuffer.resize( needed );
+//		#ifdef __linux__
+//			if (needed*sizeof(double) >= 2 * 1024 * 1024)
+//				madvise( m_faBuffer.data(), needed*sizeof(double), MADV_HUGEPAGE );
+//		#endif
+//		// Parallel first-touch to stripe pages across EPYC NPS NUMA domains
+//		PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+//		for (size_t i = 0; i < needed; i += 512)
+//			m_faBuffer[ i ] = 0.0;
+//	}
+//
+//	if (m_pMatrix != NULL)
+//		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;
+//	m_pMatrix = (void*)new Eigen::Map<Eigen::MatrixXd>( m_faBuffer.data(), rows, cols );
+//}
+//
+//
+//
+//
+//// Get raw data pointer (read/write access) for column-major memory layout
+//double* CPKLAMatrixD_Workspace_Eigen::GetRawPointer_CM_RW() {
+//	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
+//}
+//
+//
+//
+//
+//// Get raw data pointer (constant read access) for column-major memory layout
+//const double* CPKLAMatrixD_Workspace_Eigen::GetRawPointer_CM_Const() const {
+//	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
+//}
 
 
 
 
 
-CPKLAMatrixD_Map_Eigen::CPKLAMatrixD_Map_Eigen( CPKInstance & inst ) : m_IN( inst ), m_pMatrix( NULL ) {
-
-}
 
 
-
-
-CPKLAMatrixD_Map_Eigen::~CPKLAMatrixD_Map_Eigen() {
-
-	if (m_pMatrix != NULL) {
-		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;
-		m_pMatrix = NULL;
-	}
-}
-
-
-
-
-double & CPKLAMatrixD_Map_Eigen::operator () ( int r, int c ) {
-	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
-}
-
-
-
-
-double CPKLAMatrixD_Map_Eigen::operator () ( int r, int c ) const {
-	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
-}
-
-
-
-
-// Get raw data pointer (read/write access) for column-major memory layout
-double* CPKLAMatrixD_Map_Eigen::GetRawPointer_CM_RW() {
-	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
-}
-
-
-
-
-// Get raw data pointer (constant read access) for column-major memory layout
-const double* CPKLAMatrixD_Map_Eigen::GetRawPointer_CM_Const() const {
-	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
-}
+//CPKLAMatrixD_Map_Eigen::CPKLAMatrixD_Map_Eigen( CPKInstance & inst ) : m_IN( inst ), m_pMatrix( NULL ) {
+//
+//}
+//
+//
+//
+//
+//CPKLAMatrixD_Map_Eigen::~CPKLAMatrixD_Map_Eigen() {
+//
+//	if (m_pMatrix != NULL) {
+//		delete (Eigen::Map<Eigen::MatrixXd>*)m_pMatrix;
+//		m_pMatrix = NULL;
+//	}
+//}
+//
+//
+//
+//
+//double & CPKLAMatrixD_Map_Eigen::operator () ( int r, int c ) {
+//	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
+//}
+//
+//
+//
+//
+//double CPKLAMatrixD_Map_Eigen::operator () ( int r, int c ) const {
+//	return (*(Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)( r, c );
+//}
+//
+//
+//
+//
+//// Get raw data pointer (read/write access) for column-major memory layout
+//double* CPKLAMatrixD_Map_Eigen::GetRawPointer_CM_RW() {
+//	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
+//}
+//
+//
+//
+//
+//// Get raw data pointer (constant read access) for column-major memory layout
+//const double* CPKLAMatrixD_Map_Eigen::GetRawPointer_CM_Const() const {
+//	return ((Eigen::Map<Eigen::MatrixXd>*)m_pMatrix)->data();
+//}
 
 
 

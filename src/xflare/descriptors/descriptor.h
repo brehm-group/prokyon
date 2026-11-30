@@ -44,14 +44,6 @@
 #include <vector>
 
 
-// Default of m_bFastBranch in CXF_B1/B2/B3, the default of the "branch" key, for descriptors built directly (e.g. the unit tests)
-#ifdef PK_NDP_FAST_BRANCH
-	constexpr bool fast_branch_default = true;
-#else
-	constexpr bool fast_branch_default = false;
-#endif
-
-
 class CXF_Structure;
 class CXF_DescriptorValues;
 
@@ -153,10 +145,11 @@ public:
 			CPKLAMatrixC m_complex_single_bond_force_dervs;
 		#endif
 		CPKLAMatrixC m_complex_single_bond_vals;
-		std::vector<int> m_descriptor_settings;
 
 	#endif
 
+
+	std::vector<int> m_descriptor_settings;
 
 	std::vector<CPKLAMatrixD> m_descriptor_force_dervs;
 
