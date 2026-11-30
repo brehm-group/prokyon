@@ -560,11 +560,7 @@ int CPKModel_XFlare::Parse_Input() {
 		#ifdef PK_NDP_FAST_BRANCH
 			if (Match( ts, "fast" ))
 				m_bBranchLoadFast = true;
-			else if (Match( ts, "orig" )) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: branch_load = orig in input line %d is not implemented yet. With PK_NDP_FAST_BRANCH, the descriptors always use the fast code.\n\n",
-					li );
-				return PK_ERR_NOT_IMPLEMENTED;
-			} else
+			else
 		#endif
 		if (Match( ts, "orig" ))
 			m_bBranchLoadFast = false;

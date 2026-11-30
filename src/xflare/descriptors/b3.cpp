@@ -85,7 +85,7 @@
 
 
 CXF_B3::CXF_B3( CPKInstance & inst ) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ),
-		m_cutoffs( inst ), m_bFastBranch( false ) {
+		m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
 
 	m_descriptor_name = "B3";
 }
@@ -99,7 +99,7 @@ CXF_B3::CXF_B3(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( false ) {
+	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
 
 	m_descriptor_name = "B3";
 
@@ -133,7 +133,7 @@ CXF_B3::CXF_B3(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( false ) {
+	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
 
 	m_descriptor_name = "B3";
 

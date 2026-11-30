@@ -83,7 +83,7 @@
 #define PK_USE_CONSOLECOLOR
 
 // Include the code tagged as unused
-#define UNUSED_CODE
+//#define UNUSED_CODE
 
 
 // Use BLAS as backend for Eigen? For manual builds only:
