@@ -119,6 +119,7 @@ public:
 	CPKLAVectorD m_wigner3j_coeffs;
 
 	CPKLAMatrixD m_cutoffs;
+	bool m_bFastBranch;
 };
 
 

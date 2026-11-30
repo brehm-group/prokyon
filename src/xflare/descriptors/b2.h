@@ -182,6 +182,7 @@ public:
 	* and j is the environment species.
 	*/
 	CPKLAMatrixD m_cutoffs;
+	bool m_bFastBranch;
 
 
 	#ifdef PK_MB_FAST_B2_FORCE_DOT

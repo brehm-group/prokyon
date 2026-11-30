@@ -79,7 +79,7 @@
 
 
 
-CXF_B2::CXF_B2( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst )
+CXF_B2::CXF_B2( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( false )
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		, m_bEnvCacheChanged( true )
 	#endif
@@ -97,7 +97,7 @@ CXF_B2::CXF_B2(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_cutoffs( inst )
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( false )
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		, m_bEnvCacheChanged( true )
 	#endif
@@ -130,7 +130,7 @@ CXF_B2::CXF_B2(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_cutoffs( inst )
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( false )
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		, m_bEnvCacheChanged( true )
 	#endif
@@ -237,11 +237,18 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 	#endif
 
 
-	#ifndef PK_NDP_FAST_BRANCH
+	// Compute descriptor values.
+	// These variables are all unused in the fast code branch.
+	CPKLAMatrixD B2_vals( m_IN );
+	CPKLAVectorD B2_norms( m_IN ), B2_force_dots( m_IN );
+	#ifndef PK_XFLARE_LOWMEM
+		CPKLAMatrixD B2_force_dervs( m_IN );
+	#endif
 
-		// Compute descriptor values.
-		CPKLAMatrixD B2_vals( m_IN );
-		CPKLAVectorD B2_norms( m_IN ), B2_force_dots( m_IN );
+
+	#ifdef PK_NDP_FAST_BRANCH
+		if (!m_bFastBranch) {
+	#endif
 
 		#ifdef PK_XFLARE_LOWMEM
 
@@ -253,8 +260,6 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 
 		#else
 
-			CPKLAMatrixD B2_force_dervs( m_IN );
-
 			compute_b2(
 				m_IN, B2_vals, B2_force_dervs, B2_norms, B2_force_dots, single_bond_vals,
 				force_dervs, unique_neighbor_count, cumulative_neighbor_count,
@@ -263,6 +268,8 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 
 		#endif
 
+	#ifdef PK_NDP_FAST_BRANCH
+		}
 	#endif
 
 
@@ -301,12 +308,13 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 
 
 		#ifdef PK_NDP_FAST_BRANCH
-			desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
-				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
-		#else
-			desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
-				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+			if (m_bFastBranch)
+				desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
+					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+			else
 		#endif
+				desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
+					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 
 		#ifndef PK_XFLARE_LOWMEM
@@ -364,11 +372,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_count = atom_n_count[ i ];
 		const int cum_neigh = cumulative_neighbor_count[ i ];
 
-		#ifndef PK_NDP_FAST_BRANCH
-			desc.m_descriptors[ s ].AssignRow( B2_vals, i, s_count );
-			desc.m_descriptor_norms[ s ]( s_count ) = B2_norms( i );
-			desc.m_descriptor_force_dots[ s ].AssignSegment( B2_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
+
+		#ifdef PK_NDP_FAST_BRANCH
+			if (!m_bFastBranch) {
 		#endif
+
+				desc.m_descriptors[ s ].AssignRow( B2_vals, i, s_count );
+				desc.m_descriptor_norms[ s ]( s_count ) = B2_norms( i );
+				desc.m_descriptor_force_dots[ s ].AssignSegment( B2_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
+
+		#ifdef PK_NDP_FAST_BRANCH
+			}
+		#endif
+
 
 		#ifndef PK_XFLARE_LOWMEM
 			desc.m_descriptor_force_dervs[ s ].AssignBlock( B2_force_dervs, n_neigh * 3, n_d,
@@ -387,16 +403,21 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 	#ifdef PK_NDP_FAST_BRANCH
-		// Compute B2 descriptors, norms, and force dot products directly into species-grouped arrays.
-		compute_b2_by_species(
-			m_IN,
-			desc,
-			desc.m_single_bond_vals,
-			desc.m_single_bond_force_dervs,
-			unique_neighbor_count,
-			cumulative_neighbor_count,
-			nos, N, lmax
-		);
+
+		if (m_bFastBranch) {
+
+			// Compute B2 descriptors, norms, and force dot products directly into species-grouped arrays.
+			compute_b2_by_species(
+				m_IN,
+				desc,
+				desc.m_single_bond_vals,
+				desc.m_single_bond_force_dervs,
+				unique_neighbor_count,
+				cumulative_neighbor_count,
+				nos, N, lmax
+			);
+		}
+
 	#endif
 
 

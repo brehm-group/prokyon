@@ -84,7 +84,8 @@
 
 
 
-CXF_B3::CXF_B3( CPKInstance & inst ) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ) {
+CXF_B3::CXF_B3( CPKInstance & inst ) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ),
+		m_cutoffs( inst ), m_bFastBranch( false ) {
 
 	m_descriptor_name = "B3";
 }
@@ -98,7 +99,7 @@ CXF_B3::CXF_B3(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ) {
+	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( false ) {
 
 	m_descriptor_name = "B3";
 
@@ -132,7 +133,7 @@ CXF_B3::CXF_B3(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ) {
+	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( false ) {
 
 	m_descriptor_name = "B3";
 
@@ -242,36 +243,41 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 	#endif
 
 
-	#ifndef PK_NDP_FAST_BRANCH
+	// Compute descriptor values.
+	// These variables are all unused in the fast code branch.
+	CPKLAMatrixD B3_vals( m_IN );
+	CPKLAVectorD B3_norms( m_IN ), B3_force_dots( m_IN );
+	#ifndef PK_XFLARE_LOWMEM
+		CPKLAMatrixD B3_force_dervs( m_IN );
+	#endif
 
-		// In the new optimized code, we save a lot of temporary memory usage
 
-		// Compute descriptor values.
-		CPKLAMatrixD B3_vals( m_IN );
-		CPKLAVectorD B3_norms( m_IN ), B3_force_dots( m_IN );
+	#ifdef PK_NDP_FAST_BRANCH
+		if (!m_bFastBranch) {
+	#endif
 
-		#ifdef PK_XFLARE_LOWMEM
+			#ifdef PK_XFLARE_LOWMEM
 
-			compute_B3(
-				m_IN, m_IN.m_LA,
-				B3_vals, /*B3_force_dervs,*/ B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
-				desc.m_complex_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-				descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
-			);
+				compute_B3(
+					m_IN, m_IN.m_LA,
+					B3_vals, /*B3_force_dervs,*/ B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
+					desc.m_complex_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+					descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
+				);
 
-		#else
+			#else
 
-			CPKLAMatrixD B3_force_dervs( m_IN );
+				compute_B3(
+					m_IN, m_IN.m_LA,
+					B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
+					force_dervs, unique_neighbor_count, cumulative_neighbor_count,
+					descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
+				);
 
-			compute_B3(
-				m_IN, m_IN.m_LA,
-				B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
-				force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-				descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
-			);
+			#endif
 
-		#endif
-
+	#ifdef PK_NDP_FAST_BRANCH
+		}
 	#endif
 
 
@@ -310,12 +316,13 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 
 
 		#ifdef PK_NDP_FAST_BRANCH
-			desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
-				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
-		#else
-			desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
-				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+			if (m_bFastBranch)
+				desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
+					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+			else
 		#endif
+				desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
+					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 
 
 		#ifndef PK_XFLARE_LOWMEM
@@ -368,23 +375,27 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int cum_neigh = cumulative_neighbor_count[ i ];
 
 
-		#ifndef PK_NDP_FAST_BRANCH
+		#ifdef PK_NDP_FAST_BRANCH
+			if (!m_bFastBranch) {
+		#endif
 
-			//desc.descriptors[s].row(s_count) = B3_vals.row(i);
-			desc.m_descriptors[ s ].AssignRow( B3_vals, i, s_count );
+				//desc.descriptors[s].row(s_count) = B3_vals.row(i);
+				desc.m_descriptors[ s ].AssignRow( B3_vals, i, s_count );
 
-			desc.m_descriptor_norms[ s ]( s_count ) = B3_norms( i );
+				desc.m_descriptor_norms[ s ]( s_count ) = B3_norms( i );
 
-			//desc.descriptor_force_dots[s].segment(n_count * 3, n_neigh * 3) = B3_force_dots.segment(cum_neigh * 3, n_neigh * 3);
-			desc.m_descriptor_force_dots[ s ].AssignSegment( B3_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
+				//desc.descriptor_force_dots[s].segment(n_count * 3, n_neigh * 3) = B3_force_dots.segment(cum_neigh * 3, n_neigh * 3);
+				desc.m_descriptor_force_dots[ s ].AssignSegment( B3_force_dots, n_neigh * 3, cum_neigh * 3, n_count * 3 );
 
-			#ifndef PK_XFLARE_LOWMEM
-				//desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) =
-				// B3_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
-				desc.m_descriptor_force_dervs[ s ].AssignBlock( B3_force_dervs, n_neigh * 3, n_d, cum_neigh * 3,
-					0, n_count * 3, 0 );
-			#endif
+				#ifndef PK_XFLARE_LOWMEM
+					//desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) =
+					// B3_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
+					desc.m_descriptor_force_dervs[ s ].AssignBlock( B3_force_dervs, n_neigh * 3, n_d, cum_neigh * 3,
+						0, n_count * 3, 0 );
+				#endif
 
+		#ifdef PK_NDP_FAST_BRANCH
+			}
 		#endif
 
 
@@ -404,16 +415,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	#ifdef PK_NDP_FAST_BRANCH
 
-		// Compute B3 descriptors, norms, and force dot products directly into species-grouped arrays.
-		compute_B3_by_species(
-			m_IN,
-			desc,
-			desc.m_complex_single_bond_vals,
-			desc.m_complex_single_bond_force_dervs,
-			cumulative_neighbor_count,
-			m_angular_basis,
-			nos, N, lmax
-		);
+		if (m_bFastBranch) {
+
+			// Compute B3 descriptors, norms, and force dot products directly into species-grouped arrays.
+			compute_B3_by_species(
+				m_IN,
+				desc,
+				desc.m_complex_single_bond_vals,
+				desc.m_complex_single_bond_force_dervs,
+				cumulative_neighbor_count,
+				m_angular_basis,
+				nos, N, lmax
+			);
+		}
 
 	#endif
 

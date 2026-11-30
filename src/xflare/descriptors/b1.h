@@ -104,7 +104,7 @@ public:
 	std::vector<double> m_cutoff_hyps;
 	std::vector<int> m_descriptor_settings;
 	CPKLAMatrixD m_cutoffs;
-
+	bool m_bFastBranch;
 };
 
 

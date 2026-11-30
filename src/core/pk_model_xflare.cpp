@@ -1773,14 +1773,18 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad ) {
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B1(
+	CXF_B1 *pdesc = new CXF_B1(
 		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
-	) );
+	);
+
+	pdesc->m_bFastBranch = m_bBranchLoadFast;
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
@@ -1809,7 +1813,7 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad )
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B1(
+	CXF_B1 *pdesc = new CXF_B1(
 		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
@@ -1817,7 +1821,11 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad )
 		cutoff_hyps,
 		descriptor_settings,
 		cutoffs
-	) );
+	);
+
+	pdesc->m_bFastBranch = m_bBranchLoadFast;
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
@@ -1841,14 +1849,18 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B2(
+	CXF_B2 *pdesc = new CXF_B2(
 		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
-	) );
+	);
+
+	pdesc->m_bFastBranch = m_bBranchLoadFast;
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
@@ -1874,7 +1886,7 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, 
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B2(
+	CXF_B2 *pdesc = new CXF_B2(
 		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
@@ -1882,7 +1894,11 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, 
 		cutoff_hyps,
 		descriptor_settings,
 		cutoffs
-	) );
+	);
+
+	pdesc->m_bFastBranch = m_bBranchLoadFast;
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
@@ -2036,14 +2052,18 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B3(
+	CXF_B3 *pdesc = new CXF_B3(
 		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
-	) );
+	);
+
+	pdesc->m_bFastBranch = m_bBranchLoadFast;
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
@@ -2069,7 +2089,7 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, 
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B3(
+	CXF_B3 *pdesc = new CXF_B3(
 		m_IN,
 		"chebyshev", // Radial basis set
 		"quadratic", // Cutoff function
@@ -2077,7 +2097,11 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, 
 		cutoff_hyps,
 		descriptor_settings,
 		cutoffs
-	) );
+	);
+
+	pdesc->m_bFastBranch = m_bBranchLoadFast;
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
