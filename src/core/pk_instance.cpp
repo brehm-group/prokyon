@@ -327,6 +327,7 @@ void CPKInstance::InitParallelization() {
 		} else if (m_iMaxThreadCount == omp_get_max_threads()) {
 			pkiprintf( "  Prokyon max_threads:       %4d", m_iMaxThreadCount );
 			pkiprintf( PK_COL_GREEN, " --> matches" );
+			pkiprintf( "\n" );
 			pkiprintf( "  Will use the above values.\n" );
 		} else {
 			pkiprintf( "  Prokyon max_threads:       %4d", m_iMaxThreadCount );
