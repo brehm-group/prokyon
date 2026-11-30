@@ -158,10 +158,9 @@ public:
 	CPKSnapshot_XFlare & operator = ( const CPKSnapshot_XFlare & ) = delete;
 
 
-	//int ReadXYZ( FILE *f, bool force, bool restart );
-
-
-	int WritePDB_LocalUncertainty( const char *s ) const;
+	#ifdef UNUSED_CODE
+		int WritePDB_LocalUncertainty( const char *s ) const;
+	#endif
 
 
 	void FreeData();
@@ -433,7 +432,9 @@ private:
 	int SetHyperparameters( const std::vector<double> & hyps );
 
 
-	int Scan_Hyperparameters( CPKSnapshot_XFlare *snap );
+	#ifdef UNUSED_CODE
+		int Scan_Hyperparameters( CPKSnapshot_XFlare *snap );
+	#endif
 
 
 	int Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double trust_radius );

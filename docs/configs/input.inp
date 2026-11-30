@@ -78,7 +78,7 @@ restart = false
 	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 10)
 	optimize_hyps = 10
 	# Energy offset in kJ/mol: subtracted from the reference energies before training, added back to the predicted energies.
-	# Needed for raw reference total energies. If omitted, pktool uses its own estimate; other hosts use no offset.
+	# Needed for raw reference total energies. If omitted, it is estimated from the first trained frame.
 	# A value set by the host takes precedence
 	#energy_offset = 0.0
 	# Write each reference frame to structures.xyz (extended XYZ), including frames CUR drops later (default: false)
