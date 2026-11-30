@@ -479,6 +479,10 @@ void CPKInstance::HostToProkyon() {
 		// Saved even if m_iMaxThreadCount is still 0
 		m_iHostMaxThreadCount = omp_get_max_threads();
 
+		#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
+			m_iHostOpenBLASThreadCount = openblas_get_num_threads();
+		#endif
+
 		if (m_iMaxThreadCount > 0) {
 			#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
 				openblas_set_num_threads( m_iMaxThreadCount );
@@ -505,7 +509,7 @@ void CPKInstance::ProkyonToHost() {
 
 		if (m_iHostMaxThreadCount > 0) {
 			#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
-				openblas_set_num_threads( m_iHostMaxThreadCount );
+				openblas_set_num_threads( m_iHostOpenBLASThreadCount );
 			#endif
 			omp_set_num_threads( m_iHostMaxThreadCount );
 		}
