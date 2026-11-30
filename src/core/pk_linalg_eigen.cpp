@@ -3529,7 +3529,7 @@ int CPKLinAlg_Eigen::GetMaxThreads() {
 
 
 void CPKLinAlg_Eigen::SetMaxThreads( int n ) {
-	m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SetMaxThreads(): Error: This should never be called. Discuss with MB.\n\b" );
+	m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SetMaxThreads(): Error: This should never be called. Discuss with MB.\n\n" );
 	PKABORT;
 	Eigen::setNbThreads( n );
 }
