@@ -624,7 +624,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	// This is no longer used in the optimized code. Still keep for testing and other uses.
 	// It is also optimized and very fast now.
-	void compute_B3(
+	void compute_B3_fast(
 			CPKInstance & inst,
 			CPKLinAlg & la,
 			CPKLAMatrixD & B3_vals,
@@ -1186,236 +1186,235 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	}
 
 
-#else
+#endif
 
 
-	void compute_B3(
-			CPKInstance & inst,
-			CPKLinAlg & la,
-			CPKLAMatrixD & B3_vals,
-			#ifndef PK_XFLARE_LOWMEM
-				CPKLAMatrixD & B3_force_dervs,
-			#endif
-			CPKLAVectorD & B3_norms,
-			CPKLAVectorD & B3_force_dots,
-			const CPKLAMatrixC & single_bond_vals,
-			#ifdef PK_XFLARE_FORCE_DERVS_SP
-				const CPKLAMatrixCF & single_bond_force_dervs,
-			#else
-				const CPKLAMatrixC & single_bond_force_dervs,
-			#endif
-			const std::vector<int> & unique_neighbor_count,
-			const std::vector<int> & cumulative_neighbor_count,
-			const std::vector<int> & descriptor_indices,
-			const std::vector<CXF_B3::lTriplet> & angular_basis,
-			int nos, int N, int lmax, const CPKLAVectorD & wigner3j_coeffs
-		) {
 
-		UNUSED(descriptor_indices);
-		UNUSED(wigner3j_coeffs);
 
-		PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
-
-		#ifdef PK_OPT_RS
-			const int n_atoms = (int)single_bond_vals.GetCols();
-		#else
-			const int n_atoms = (int)single_bond_vals.GetRows();
-		#endif
-
-		const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-		const int n_radial = nos * N;
-		const int n_harmonics = (lmax + 1) * (lmax + 1);
-		//int n_bond = n_radial * n_harmonics;
-
-		// One entry per valid (l1, l2, l3) triple. This has to match the number of l-triplets
-		// the loops below iterate, so take it from angular_basis.
-		const int n_ls = (int)angular_basis.size();
-
-		const int n_d = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * n_ls;
-
-		// Initialize arrays.
-		#ifdef PK_OPT_RS
-			B3_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
-		#else
-			B3_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
-		#endif
-
-		B3_norms = CPKLAVectorD::Zero( inst, n_atoms );
-		B3_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
-
+void compute_B3(
+		CPKInstance & inst,
+		CPKLinAlg & la,
+		CPKLAMatrixD & B3_vals,
 		#ifndef PK_XFLARE_LOWMEM
-			B3_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );
+			CPKLAMatrixD & B3_force_dervs,
+		#endif
+		CPKLAVectorD & B3_norms,
+		CPKLAVectorD & B3_force_dots,
+		const CPKLAMatrixC & single_bond_vals,
+		#ifdef PK_XFLARE_FORCE_DERVS_SP
+			const CPKLAMatrixCF & single_bond_force_dervs,
+		#else
+			const CPKLAMatrixC & single_bond_force_dervs,
+		#endif
+		const std::vector<int> & unique_neighbor_count,
+		const std::vector<int> & cumulative_neighbor_count,
+		const std::vector<int> & descriptor_indices,
+		const std::vector<CXF_B3::lTriplet> & angular_basis,
+		int nos, int N, int lmax, const CPKLAVectorD & wigner3j_coeffs
+	) {
+
+	UNUSED(descriptor_indices);
+	UNUSED(wigner3j_coeffs);
+
+	PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
+
+	#ifdef PK_OPT_RS
+		const int n_atoms = (int)single_bond_vals.GetCols();
+	#else
+		const int n_atoms = (int)single_bond_vals.GetRows();
+	#endif
+
+	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	//int n_bond = n_radial * n_harmonics;
+
+	// One entry per valid (l1, l2, l3) triple. This has to match the number of l-triplets
+	// the loops below iterate, so take it from angular_basis.
+	const int n_ls = (int)angular_basis.size();
+
+	const int n_d = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * n_ls;
+
+	// Initialize arrays.
+	#ifdef PK_OPT_RS
+		B3_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+	#else
+		B3_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
+	#endif
+
+	B3_norms = CPKLAVectorD::Zero( inst, n_atoms );
+	B3_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
+
+	#ifndef PK_XFLARE_LOWMEM
+		B3_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );
+	#endif
+
+	#ifdef PK_OPT_RS
+		const std::complex<double> *sbv = single_bond_vals.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_FORCE_DERVS_SP
+			const std::complex<float> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#else
+			const std::complex<double> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#endif
+		const size_t sbv_y = (size_t)single_bond_vals.GetRows();
+		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
+	#endif
+
+PK_PRAGMA_OMP( "omp parallel for" )
+	for (int atom = 0; atom < n_atoms; atom++) {
+
+		const int n_atom_neighbors = unique_neighbor_count[ atom ];
+		const int force_start = cumulative_neighbor_count[ atom ] * 3;
+		//int n1, n2, n3, l1, l2, l3, m1, m2, m3, n1_l, n2_l, n3_l;
+		//int n1_l, n2_l, n3_l;
+
+		#ifdef PK_XFLARE_LOWMEM
+			// Instead of holding the whole (n_atom_neighbors*3 x n_d) block, keep one column
+			// and fold it into B3_force_dots as soon as its m-triplets have been summed.
+			std::vector<double> b_col( n_atom_neighbors * 3, 0.0 );
 		#endif
 
-		#ifdef PK_OPT_RS
-			const std::complex<double> *sbv = single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_FORCE_DERVS_SP
-				const std::complex<float> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-			#else
-				const std::complex<double> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-			#endif
-			const size_t sbv_y = (size_t)single_bond_vals.GetRows();
-			const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
+		int counter = 0;
+
+		for (int n1 = 0; n1 < n_radial; n1++) {
+			for (int n2 = n1; n2 < n_radial; n2++) {
+				for (int n3 = n2; n3 < n_radial; n3++) {
+
+					// Loop over pre-computed (l1, l2, l3) combinations
+					for (const auto & l_triplet : angular_basis) {
+
+						#ifdef PK_OPT_RS
+							double a = 0;
+						#endif
+
+						#ifdef PK_XFLARE_LOWMEM
+							for (int k = 0; k < n_atom_neighbors * 3; k++)
+								b_col[ k ] = 0.0;
+						#endif
+
+						// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
+						for (const auto & triplet : l_triplet.triplets) {
+
+							const int n1_l = n1 * n_harmonics + triplet.h1;
+							const int n2_l = n2 * n_harmonics + triplet.h2;
+							const int n3_l = n3 * n_harmonics + triplet.h3;
+
+							const double w3j = triplet.w3j;
+
+							#ifdef PK_OPT_RS
+
+								std::complex<double> v1 = sbv[ n1_l + atom * sbv_y ];
+								std::complex<double> v2 = sbv[ n2_l + atom * sbv_y ];
+								std::complex<double> v3 = sbv[ n3_l + atom * sbv_y ];
+
+								std::complex<double> w1 = w3j * v2 * v3;
+								std::complex<double> w2 = w3j * v1 * v3;
+								std::complex<double> w3 = w3j * v1 * v2;
+
+								// Since w1 = w3j * v2 * v3, then v1 * v2 * v3 * w3j = v1 * w1
+								// and real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
+								//a += std::real( v1 * v2 * v3 * w3j );
+								a += ( v1.real() * w1.real() - v1.imag() * w1.imag() );
+
+								for (int n = 0; n < n_atom_neighbors; n++) {
+									for (int comp = 0; comp < 3; comp++) {
+										const int ind = force_start + n * 3 + comp;
+
+										std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
+										std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
+										std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
+
+										// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
+										// This avoids unnecessary imaginary floating-point operations
+										double b =
+											(sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag()) +
+											(sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag()) +
+											(sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag());
+
+										#ifdef PK_XFLARE_LOWMEM
+											b_col[ n * 3 + comp ] += b;
+										#else
+											B3_force_dervs( ind, counter ) += b;
+										#endif
+									} // force component
+								} // neighbors
+
+							#else // Not PK_OPT_RS
+
+								B3_vals( atom, counter ) += std::real(
+									single_bond_vals( atom, n1_l ) *
+									single_bond_vals( atom, n2_l ) *
+									single_bond_vals( atom, n3_l ) *
+									w3j );
+
+								// Store force derivatives.
+								for (int n = 0; n < n_atom_neighbors; n++) {
+									for (int comp = 0; comp < 3; comp++) {
+										const int ind = force_start + n * 3 + comp;
+										#ifdef PK_XFLARE_FORCE_DERVS_SP
+											double b = std::real( w3j * (
+												std::complex<double>( single_bond_force_dervs( ind, n1_l ) ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
+												std::complex<double>( single_bond_force_dervs( ind, n2_l ) ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n3_l ) +
+												std::complex<double>( single_bond_force_dervs( ind, n3_l ) ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l )
+											));
+										#else
+											double b = std::real( w3j * (
+												single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
+												single_bond_force_dervs( ind, n2_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n3_l ) +
+												single_bond_force_dervs( ind, n3_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l )
+											));
+										#endif
+										#ifdef PK_XFLARE_LOWMEM
+											b_col[ n * 3 + comp ] += b;
+										#else
+											B3_force_dervs( ind, counter ) += b;
+										#endif
+									} // force component
+								} // neighbors
+
+							#endif
+
+						} // m-triplet
+
+						#ifdef PK_OPT_RS
+							B3_vals( atom, counter ) = a;
+						#endif
+
+						#ifdef PK_XFLARE_LOWMEM
+							// This column of the derivative block is complete, so add its contribution to the dot products.
+							const double b_val = B3_vals( atom, counter );
+							for (int k = 0; k < n_atom_neighbors * 3; k++)
+								B3_force_dots( force_start + k ) += b_col[ k ] * b_val;
+						#endif
+
+						counter++;
+					} // l-triplet
+				} // n3
+			} // n2
+		} // n1
+
+		// Compute descriptor norm and force dot products.
+
+		//B3_norms(atom) = sqrt(B3_vals.row(atom).dot(B3_vals.row(atom)));
+		B3_norms( atom ) = sqrt( la.DotP( B3_vals.GetRowVector( atom ), B3_vals.GetRowVector( atom ) ) );
+
+		// In the low-memory path B3_force_dots was accumulated column by column above.
+		#ifndef PK_XFLARE_LOWMEM
+			if (n_atom_neighbors > 0) {
+				//B3_force_dots.segment(force_start, n_atom_neighbors * 3) = B3_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d ) * B3_vals.row(atom).transpose();
+				B3_force_dots.AssignSegment(
+					inst.m_LA.MatVecMul(
+						B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
+						B3_vals.GetRowVector( atom )
+					),
+					n_atom_neighbors * 3, 0, force_start );
+			}
 		#endif
 
-	PK_PRAGMA_OMP( "omp parallel for" )
-		for (int atom = 0; atom < n_atoms; atom++) {
+	} // atom
 
-			const int n_atom_neighbors = unique_neighbor_count[ atom ];
-			const int force_start = cumulative_neighbor_count[ atom ] * 3;
-			//int n1, n2, n3, l1, l2, l3, m1, m2, m3, n1_l, n2_l, n3_l;
-			//int n1_l, n2_l, n3_l;
-
-			#ifdef PK_XFLARE_LOWMEM
-				// Instead of holding the whole (n_atom_neighbors*3 x n_d) block, keep one column
-				// and fold it into B3_force_dots as soon as its m-triplets have been summed.
-				std::vector<double> b_col( n_atom_neighbors * 3, 0.0 );
-			#endif
-
-			int counter = 0;
-
-			for (int n1 = 0; n1 < n_radial; n1++) {
-				for (int n2 = n1; n2 < n_radial; n2++) {
-					for (int n3 = n2; n3 < n_radial; n3++) {
-
-						// Loop over pre-computed (l1, l2, l3) combinations
-						for (const auto & l_triplet : angular_basis) {
-
-							#ifdef PK_OPT_RS
-								double a = 0;
-							#endif
-
-							#ifdef PK_XFLARE_LOWMEM
-								for (int k = 0; k < n_atom_neighbors * 3; k++)
-									b_col[ k ] = 0.0;
-							#endif
-
-							// Loop over pre-computed (m1, m2, m3) combinations for this l-triplet
-							for (const auto & triplet : l_triplet.triplets) {
-
-								const int n1_l = n1 * n_harmonics + triplet.h1;
-								const int n2_l = n2 * n_harmonics + triplet.h2;
-								const int n3_l = n3 * n_harmonics + triplet.h3;
-
-								const double w3j = triplet.w3j;
-
-								#ifdef PK_OPT_RS
-
-									std::complex<double> v1 = sbv[ n1_l + atom * sbv_y ];
-									std::complex<double> v2 = sbv[ n2_l + atom * sbv_y ];
-									std::complex<double> v3 = sbv[ n3_l + atom * sbv_y ];
-
-									std::complex<double> w1 = w3j * v2 * v3;
-									std::complex<double> w2 = w3j * v1 * v3;
-									std::complex<double> w3 = w3j * v1 * v2;
-
-									// Since w1 = w3j * v2 * v3, then v1 * v2 * v3 * w3j = v1 * w1
-									// and real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
-									//a += std::real( v1 * v2 * v3 * w3j );
-									a += ( v1.real() * w1.real() - v1.imag() * w1.imag() );
-
-									for (int n = 0; n < n_atom_neighbors; n++) {
-										for (int comp = 0; comp < 3; comp++) {
-											const int ind = force_start + n * 3 + comp;
-
-											std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
-											std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
-											std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
-
-											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
-											// This avoids unnecessary imaginary floating-point operations
-											double b =
-												(sbfd1.real() * w1.real() - sbfd1.imag() * w1.imag()) +
-												(sbfd2.real() * w2.real() - sbfd2.imag() * w2.imag()) +
-												(sbfd3.real() * w3.real() - sbfd3.imag() * w3.imag());
-
-											#ifdef PK_XFLARE_LOWMEM
-												b_col[ n * 3 + comp ] += b;
-											#else
-												B3_force_dervs( ind, counter ) += b;
-											#endif
-										} // force component
-									} // neighbors
-
-								#else // Not PK_OPT_RS
-
-									B3_vals( atom, counter ) += std::real(
-										single_bond_vals( atom, n1_l ) *
-										single_bond_vals( atom, n2_l ) *
-										single_bond_vals( atom, n3_l ) *
-										w3j );
-
-									// Store force derivatives.
-									for (int n = 0; n < n_atom_neighbors; n++) {
-										for (int comp = 0; comp < 3; comp++) {
-											const int ind = force_start + n * 3 + comp;
-											#ifdef PK_XFLARE_FORCE_DERVS_SP
-												double b = std::real( w3j * (
-													std::complex<double>( single_bond_force_dervs( ind, n1_l ) ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
-													std::complex<double>( single_bond_force_dervs( ind, n2_l ) ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n3_l ) +
-													std::complex<double>( single_bond_force_dervs( ind, n3_l ) ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l )
-												));
-											#else
-												double b = std::real( w3j * (
-													single_bond_force_dervs( ind, n1_l ) * single_bond_vals( atom, n2_l ) * single_bond_vals( atom, n3_l ) +
-													single_bond_force_dervs( ind, n2_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n3_l ) +
-													single_bond_force_dervs( ind, n3_l ) * single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l )
-												));
-											#endif
-											#ifdef PK_XFLARE_LOWMEM
-												b_col[ n * 3 + comp ] += b;
-											#else
-												B3_force_dervs( ind, counter ) += b;
-											#endif
-										} // force component
-									} // neighbors
-
-								#endif
-
-							} // m-triplet
-
-							#ifdef PK_OPT_RS
-								B3_vals( atom, counter ) = a;
-							#endif
-
-							#ifdef PK_XFLARE_LOWMEM
-								// This column of the derivative block is complete, so add its contribution to the dot products.
-								const double b_val = B3_vals( atom, counter );
-								for (int k = 0; k < n_atom_neighbors * 3; k++)
-									B3_force_dots( force_start + k ) += b_col[ k ] * b_val;
-							#endif
-
-							counter++;
-						} // l-triplet
-					} // n3
-				} // n2
-			} // n1
-
-			// Compute descriptor norm and force dot products.
-
-			//B3_norms(atom) = sqrt(B3_vals.row(atom).dot(B3_vals.row(atom)));
-			B3_norms( atom ) = sqrt( la.DotP( B3_vals.GetRowVector( atom ), B3_vals.GetRowVector( atom ) ) );
-
-			// In the low-memory path B3_force_dots was accumulated column by column above.
-			#ifndef PK_XFLARE_LOWMEM
-				if (n_atom_neighbors > 0) {
-					//B3_force_dots.segment(force_start, n_atom_neighbors * 3) = B3_force_dervs.block(force_start, 0, n_atom_neighbors * 3, n_d ) * B3_vals.row(atom).transpose();
-					B3_force_dots.AssignSegment(
-						inst.m_LA.MatVecMul(
-							B3_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
-							B3_vals.GetRowVector( atom )
-						),
-						n_atom_neighbors * 3, 0, force_start );
-				}
-			#endif
-
-		} // atom
-
-		PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
-	}
-
-
-#endif 
+	PK_TIMER_STOP_2B( inst, XFLARE_B3_compute_b3 );
+}
 
 
 

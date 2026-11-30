@@ -131,4 +131,25 @@ void compute_b1(
 
 
 
+#ifdef PK_NDP_FAST_BRANCH
+
+	void compute_b1_fast(
+			CPKInstance & inst,
+			CPKLAMatrixD & B1_vals,
+			CPKLAMatrixD & B1_force_dervs,
+			CPKLAVectorD & B1_norms,
+			CPKLAVectorD & B1_force_dots,
+			const CPKLAMatrixD & single_bond_vals,
+			const CPKLAMatrixD & single_bond_force_dervs,
+			const std::vector<int> & unique_neighbor_count,
+			const std::vector<int> & cumulative_neighbor_count,
+			const std::vector<int> & descriptor_indices,
+			int nos, int N, int lmax
+		);
+
+#endif
+
+
+
+
 #endif

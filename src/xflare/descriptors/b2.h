@@ -196,6 +196,7 @@ public:
 
 
 
+
 void compute_b2(
 	CPKInstance & inst,
 	CPKLAMatrixD & B2_vals,
@@ -216,6 +217,28 @@ void compute_b2(
 	int nos, int N, int lmax,
 	bool with_force_dervs = true
 );
+
+
+
+
+#ifdef PK_NDP_FAST_BRANCH
+
+	void compute_b2_fast(
+			CPKInstance & inst,
+			CPKLAMatrixD & B2_vals,
+			CPKLAVectorD & B2_norms,
+			CPKLAVectorD & B2_force_dots,
+			const CPKLAMatrixD & single_bond_vals,
+			const CPKLAMatrixD & single_bond_force_dervs,
+			const std::vector<int> & unique_neighbor_count,
+			const std::vector<int> & cumulative_neighbor_count,
+			const std::vector<int> & descriptor_indices,
+			int nos, int N, int lmax,
+			bool with_force_dervs
+		);
+
+#endif
+
 
 
 

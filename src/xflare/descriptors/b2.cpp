@@ -949,7 +949,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-	void compute_b2(
+	void compute_b2_fast(
 			CPKInstance & inst,
 			CPKLAMatrixD & B2_vals,
 			CPKLAVectorD & B2_norms,
@@ -1053,205 +1053,204 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	}
 
 
-#else
+#endif
 
 
-	void compute_b2(
-			CPKInstance & inst,
-			CPKLAMatrixD & B2_vals,
-			#ifndef PK_XFLARE_LOWMEM
-				CPKLAMatrixD & B2_force_dervs,
-			#endif
-			CPKLAVectorD & B2_norms,
-			CPKLAVectorD & B2_force_dots,
-			const CPKLAMatrixD & single_bond_vals,
-			#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
-				const CPKLAMatrixF & single_bond_force_dervs,
-			#else
-				const CPKLAMatrixD & single_bond_force_dervs,
-			#endif
-			const std::vector<int> & unique_neighbor_count,
-			const std::vector<int> & cumulative_neighbor_count,
-			const std::vector<int> & descriptor_indices,
-			int nos, int N, int lmax,
-			bool with_force_dervs
-		) {
 
-		UNUSED(descriptor_indices);
 
-		PK_TIMER_START_2B( inst, XFLARE_B2_compute_b2 );
-
-		#ifdef PK_OPT_RS // Matrix has been transposed to optimize access
-			const int n_atoms = single_bond_vals.GetCols();
-		#else
-			const int n_atoms = single_bond_vals.GetRows();
-		#endif
-		const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-		const int n_radial = nos * N;
-		const int n_harmonics = (lmax + 1) * (lmax + 1);
-		const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
-
-		// Initialize arrays.
-		#ifdef PK_OPT_RS
-			B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
-		#else
-			B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
-		#endif
-		B2_norms = CPKLAVectorD::Zero( inst, n_atoms );
-		B2_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
-
+void compute_b2(
+		CPKInstance & inst,
+		CPKLAMatrixD & B2_vals,
 		#ifndef PK_XFLARE_LOWMEM
-			if (with_force_dervs)
-				B2_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );
-			// Cannot use "Unset" here, because it is nowhere initialized below...
-			//B2_force_dervs = CPKLAMatrixD::Unset( inst, n_neighbors * 3, n_d );
+			CPKLAMatrixD & B2_force_dervs,
+		#endif
+		CPKLAVectorD & B2_norms,
+		CPKLAVectorD & B2_force_dots,
+		const CPKLAMatrixD & single_bond_vals,
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			const CPKLAMatrixF & single_bond_force_dervs,
+		#else
+			const CPKLAMatrixD & single_bond_force_dervs,
+		#endif
+		const std::vector<int> & unique_neighbor_count,
+		const std::vector<int> & cumulative_neighbor_count,
+		const std::vector<int> & descriptor_indices,
+		int nos, int N, int lmax,
+		bool with_force_dervs
+	) {
+
+	UNUSED(descriptor_indices);
+
+	PK_TIMER_START_2B( inst, XFLARE_B2_compute_b2 );
+
+	#ifdef PK_OPT_RS // Matrix has been transposed to optimize access
+		const int n_atoms = single_bond_vals.GetCols();
+	#else
+		const int n_atoms = single_bond_vals.GetRows();
+	#endif
+	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
+
+	// Initialize arrays.
+	#ifdef PK_OPT_RS
+		B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+	#else
+		B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
+	#endif
+	B2_norms = CPKLAVectorD::Zero( inst, n_atoms );
+	B2_force_dots = CPKLAVectorD::Zero( inst, n_neighbors * 3 );
+
+	#ifndef PK_XFLARE_LOWMEM
+		if (with_force_dervs)
+			B2_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );
+		// Cannot use "Unset" here, because it is nowhere initialized below...
+		//B2_force_dervs = CPKLAMatrixD::Unset( inst, n_neighbors * 3, n_d );
+	#endif
+
+	#ifdef PK_OPT_RS
+		// Moved raw pointer access into the interface
+		//double *sbv = ((Eigen::MatrixXd*)single_bond_vals.m_pMatrix)->data();
+		//double *sbfd = ((Eigen::MatrixXd*)single_bond_force_dervs.m_pMatrix)->data();
+		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#else
+			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#endif
+		const size_t sbv_y = (size_t)single_bond_vals.GetRows();
+		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
+	#endif
+
+PK_PRAGMA_OMP( "omp parallel for" )
+	for (int atom = 0; atom < n_atoms; atom++) {
+
+		const int n_atom_neighbors = unique_neighbor_count[ atom ];
+
+		// Callers that only need the descriptor values and their norms (e.g. compute_b2_norm, which recomputes
+		// the derivatives on demand) skip the force derivative loops below by zeroing their upper bound.
+		const int n_derv_neighbors = with_force_dervs ? n_atom_neighbors : 0;
+
+		#ifdef PK_XFLARE_LOWMEM
+
+			CPKLAMatrixD force_dervs_block( inst );
+			if (with_force_dervs) {
+				#ifdef PK_OPT_RS
+					force_dervs_block = CPKLAMatrixD::Unset( inst, n_atom_neighbors * 3, n_d );
+				#else
+					force_dervs_block = CPKLAMatrixD::Zero( inst, n_atom_neighbors * 3, n_d );
+				#endif
+			}
+
 		#endif
 
-		#ifdef PK_OPT_RS
-			// Moved raw pointer access into the interface
-			//double *sbv = ((Eigen::MatrixXd*)single_bond_vals.m_pMatrix)->data();
-			//double *sbfd = ((Eigen::MatrixXd*)single_bond_force_dervs.m_pMatrix)->data();
-			const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
-				const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-			#else
-				const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-			#endif
-			const size_t sbv_y = (size_t)single_bond_vals.GetRows();
-			const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
-		#endif
+		const int force_start = cumulative_neighbor_count[ atom ] * 3;
+		int counter = 0; // n_d
 
-	PK_PRAGMA_OMP( "omp parallel for" )
-		for (int atom = 0; atom < n_atoms; atom++) {
+		for (int n1 = 0; n1 < n_radial; n1++) {
+			for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
+				for (int l = 0; l < (lmax + 1); l++) {
 
-			const int n_atom_neighbors = unique_neighbor_count[ atom ];
-
-			// Callers that only need the descriptor values and their norms (e.g. compute_b2_norm, which recomputes
-			// the derivatives on demand) skip the force derivative loops below by zeroing their upper bound.
-			const int n_derv_neighbors = with_force_dervs ? n_atom_neighbors : 0;
-
-			#ifdef PK_XFLARE_LOWMEM
-
-				CPKLAMatrixD force_dervs_block( inst );
-				if (with_force_dervs) {
 					#ifdef PK_OPT_RS
-						force_dervs_block = CPKLAMatrixD::Unset( inst, n_atom_neighbors * 3, n_d );
-					#else
-						force_dervs_block = CPKLAMatrixD::Zero( inst, n_atom_neighbors * 3, n_d );
-					#endif
-				}
 
-			#endif
+						double a = 0;
+						const int n1_l = n1 * n_harmonics + l * l;
+						const int n2_l = n2 * n_harmonics + l * l;
 
-			const int force_start = cumulative_neighbor_count[ atom ] * 3;
-			int counter = 0; // n_d
+						for (int m = 0; m < (2 * l + 1); m++)
+							a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbv[ (n2_l+m)+(atom)*sbv_y ];
+							//single_bond_vals( n1_l+m,atom ) * single_bond_vals( n2_l+m,atom);
 
-			for (int n1 = 0; n1 < n_radial; n1++) {
-				for (int n2 = n1; n2 < n_radial; n2++) {  // can be simplified
-					for (int l = 0; l < (lmax + 1); l++) {
+						B2_vals( atom, counter ) = a;
 
-						#ifdef PK_OPT_RS
+						// Store force derivatives.
+						for (int n = 0; n < n_derv_neighbors; n++) {
+							for (int comp = 0; comp < 3; comp++) {
+								double b = 0;
+								const int ind = force_start + n * 3 + comp;
 
-							double a = 0;
-							const int n1_l = n1 * n_harmonics + l * l;
-							const int n2_l = n2 * n_harmonics + l * l;
+								for (int m = 0; m < (2 * l + 1); m++)
+									b += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+											sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
 
-							for (int m = 0; m < (2 * l + 1); m++)
-								a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbv[ (n2_l+m)+(atom)*sbv_y ];
-								//single_bond_vals( n1_l+m,atom ) * single_bond_vals( n2_l+m,atom);
+								#ifdef PK_XFLARE_LOWMEM
+									// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
+									//force_dervs_block( n * 3 + comp, counter ) +=
+									//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
+									//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
+									force_dervs_block( n * 3 + comp, counter ) = b;
+								#else
+									//B2_force_dervs( ind, counter ) +=
+									//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
+									//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
+									B2_force_dervs( ind, counter ) = b;
+								#endif
 
-							B2_vals( atom, counter ) = a;
+							} // comp
+						} // n
+
+					#else // Not PK_OPT_RS
+
+						for (int m = 0; m < (2 * l + 1); m++) {
+
+							const int n1_l = n1 * n_harmonics + l * l + m;
+							const int n2_l = n2 * n_harmonics + l * l + m;
+
+							B2_vals( atom, counter ) += single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l );
 
 							// Store force derivatives.
 							for (int n = 0; n < n_derv_neighbors; n++) {
 								for (int comp = 0; comp < 3; comp++) {
-									double b = 0;
-									const int ind = force_start + n * 3 + comp;
 
-									for (int m = 0; m < (2 * l + 1); m++)
-										b += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
+									const int ind = force_start + n * 3 + comp;
 
 									#ifdef PK_XFLARE_LOWMEM
 										// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
-										//force_dervs_block( n * 3 + comp, counter ) +=
-										//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
-										//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
-										force_dervs_block( n * 3 + comp, counter ) = b;
+										force_dervs_block( n * 3 + comp, counter ) +=
+											single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) +
+											single_bond_vals( atom, n2_l ) * single_bond_force_dervs( ind, n1_l );
 									#else
-										//B2_force_dervs( ind, counter ) +=
-										//	single_bond_vals( n1_l+m,atom ) * single_bond_force_dervs( ind, n2_l+m ) +
-										//	single_bond_vals( n2_l+m,atom ) * single_bond_force_dervs( ind, n1_l+m );
-										B2_force_dervs( ind, counter ) = b;
+										B2_force_dervs( ind, counter ) +=
+											single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) +
+											single_bond_vals( atom, n2_l ) * single_bond_force_dervs( ind, n1_l );
 									#endif
+								}
+							} // neighbors
+						} // m
 
-								} // comp
-							} // n
+					#endif
 
-						#else // Not PK_OPT_RS
+					counter++;
+				} // l
+			} // n2
+		} // n1
 
-							for (int m = 0; m < (2 * l + 1); m++) {
+		// Compute descriptor norm and force dot products.
+		//B2_norms( atom ) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
+		// MB 18.11.2026: Maybe slightly more efficient
+		B2_norms( atom ) = B2_vals.GetRowNorm( atom );
 
-								const int n1_l = n1 * n_harmonics + l * l + m;
-								const int n2_l = n2 * n_harmonics + l * l + m;
+		if (with_force_dervs && (n_atom_neighbors > 0)) {
 
-								B2_vals( atom, counter ) += single_bond_vals( atom, n1_l ) * single_bond_vals( atom, n2_l );
+			#ifdef PK_XFLARE_LOWMEM
+				B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( force_dervs_block, B2_vals.GetRowVector( atom ) ),
+					n_atom_neighbors * 3, 0, force_start );
+			#else
+				B2_force_dots.AssignSegment(
+					inst.m_LA.MatVecMul(
+						B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
+						B2_vals.GetRowVector( atom )
+					),
+					n_atom_neighbors * 3, 0, force_start
+				);
+			#endif
+		}
 
-								// Store force derivatives.
-								for (int n = 0; n < n_derv_neighbors; n++) {
-									for (int comp = 0; comp < 3; comp++) {
+	} // atom
 
-										const int ind = force_start + n * 3 + comp;
-
-										#ifdef PK_XFLARE_LOWMEM
-											// For LOWMEM we only fleetingly store the block required to compute the force_dot vector
-											force_dervs_block( n * 3 + comp, counter ) +=
-												single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) +
-												single_bond_vals( atom, n2_l ) * single_bond_force_dervs( ind, n1_l );
-										#else
-											B2_force_dervs( ind, counter ) +=
-												single_bond_vals( atom, n1_l ) * single_bond_force_dervs( ind, n2_l ) +
-												single_bond_vals( atom, n2_l ) * single_bond_force_dervs( ind, n1_l );
-										#endif
-									}
-								} // neighbors
-							} // m
-
-						#endif
-
-						counter++;
-					} // l
-				} // n2
-			} // n1
-
-			// Compute descriptor norm and force dot products.
-			//B2_norms( atom ) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
-			// MB 18.11.2026: Maybe slightly more efficient
-			B2_norms( atom ) = B2_vals.GetRowNorm( atom );
-
-			if (with_force_dervs && (n_atom_neighbors > 0)) {
-
-				#ifdef PK_XFLARE_LOWMEM
-					B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( force_dervs_block, B2_vals.GetRowVector( atom ) ),
-						n_atom_neighbors * 3, 0, force_start );
-				#else
-					B2_force_dots.AssignSegment(
-						inst.m_LA.MatVecMul(
-							B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
-							B2_vals.GetRowVector( atom )
-						),
-						n_atom_neighbors * 3, 0, force_start
-					);
-				#endif
-			}
-
-		} // atom
-
-		PK_TIMER_STOP_2B( inst, XFLARE_B2_compute_b2 );
-	}
-
-
-#endif
+	PK_TIMER_STOP_2B( inst, XFLARE_B2_compute_b2 );
+}
 
 
 

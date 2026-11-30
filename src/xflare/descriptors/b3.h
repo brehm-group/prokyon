@@ -150,6 +150,28 @@ void compute_B3(
 
 
 
+#ifdef PK_NDP_FAST_BRANCH
+
+	void compute_B3_fast(
+			CPKInstance & inst,
+			CPKLinAlg & la,
+			CPKLAMatrixD & B3_vals,
+			CPKLAVectorD & B3_norms,
+			CPKLAVectorD & B3_force_dots,
+			const CPKLAMatrixC & single_bond_vals,
+			const CPKLAMatrixC & single_bond_force_dervs,
+			const std::vector<int> & unique_neighbor_count,
+			const std::vector<int> & cumulative_neighbor_count,
+			const std::vector<int> & descriptor_indices,
+			const std::vector<CXF_B3::lTriplet> & angular_basis,
+			int nos, int N, int lmax, const CPKLAVectorD & wigner3j_coeffs
+		);
+
+#endif
+
+
+
+
 void complex_single_bond_multiple_cutoffs(
 	CPKInstance & inst,
 	CPKLAMatrixC & single_bond_vals,
