@@ -90,7 +90,17 @@ namespace internal {
 
 // Implementation.
 
-#if defined(EIGEN_USE_BLAS) || (!defined(EIGEN_HAS_OPENMP) && !defined(EIGEN_GEMM_THREADPOOL))
+
+
+
+
+
+
+
+
+
+
+#if !defined(EIGEN_HAS_OPENMP) && !defined(EIGEN_GEMM_THREADPOOL)
 
 inline void manage_multi_threading(Action action, int* v) {
   if (action == SetAction) {
@@ -102,34 +112,27 @@ inline void manage_multi_threading(Action action, int* v) {
     eigen_internal_assert(false);
   }
 }
-template <typename Index>
-struct GemmParallelInfo {};
-template <bool Condition, typename Functor, typename Index>
-EIGEN_STRONG_INLINE void parallelize_gemm(const Functor& func, Index rows, Index cols, Index /*unused*/,
-                                          bool /*unused*/) {
-  func(0, rows, 0, cols);
-}
 
 #else
 
-template <typename Index>
-struct GemmParallelTaskInfo {
-  GemmParallelTaskInfo() : sync(-1), users(0), lhs_start(0), lhs_length(0) {}
-  std::atomic<Index> sync;
-  std::atomic<int> users;
-  Index lhs_start;
-  Index lhs_length;
-};
-
-template <typename Index>
-struct GemmParallelInfo {
-  const int logical_thread_id;
-  const int num_threads;
-  GemmParallelTaskInfo<Index>* task_info;
-
-  GemmParallelInfo(int logical_thread_id_, int num_threads_, GemmParallelTaskInfo<Index>* task_info_)
-      : logical_thread_id(logical_thread_id_), num_threads(num_threads_), task_info(task_info_) {}
-};
+//template <typename Index>
+//struct GemmParallelTaskInfo {
+//  GemmParallelTaskInfo() : sync(-1), users(0), lhs_start(0), lhs_length(0) {}
+//  std::atomic<Index> sync;
+//  std::atomic<int> users;
+//  Index lhs_start;
+//  Index lhs_length;
+//};
+//
+//template <typename Index>
+//struct GemmParallelInfo {
+//  const int logical_thread_id;
+//  const int num_threads;
+//  GemmParallelTaskInfo<Index>* task_info;
+//
+//  GemmParallelInfo(int logical_thread_id_, int num_threads_, GemmParallelTaskInfo<Index>* task_info_)
+//      : logical_thread_id(logical_thread_id_), num_threads(num_threads_), task_info(task_info_) {}
+//};
 
 inline void manage_multi_threading(Action action, int* v) {
   static int m_maxThreads = -1;
@@ -165,6 +168,48 @@ inline void manage_multi_threading(Action action, int* v) {
     eigen_internal_assert(false);
   }
 }
+
+
+#endif
+
+
+
+
+
+
+
+
+#if defined(EIGEN_USE_BLAS) || (!defined(EIGEN_HAS_OPENMP) && !defined(EIGEN_GEMM_THREADPOOL))
+
+template <typename Index>
+struct GemmParallelInfo {};
+template <bool Condition, typename Functor, typename Index>
+EIGEN_STRONG_INLINE void parallelize_gemm(const Functor& func, Index rows, Index cols, Index /*unused*/,
+                                          bool /*unused*/) {
+  func(0, rows, 0, cols);
+}
+
+#else
+
+template <typename Index>
+struct GemmParallelTaskInfo {
+  GemmParallelTaskInfo() : sync(-1), users(0), lhs_start(0), lhs_length(0) {}
+  std::atomic<Index> sync;
+  std::atomic<int> users;
+  Index lhs_start;
+  Index lhs_length;
+};
+
+template <typename Index>
+struct GemmParallelInfo {
+  const int logical_thread_id;
+  const int num_threads;
+  GemmParallelTaskInfo<Index>* task_info;
+
+  GemmParallelInfo(int logical_thread_id_, int num_threads_, GemmParallelTaskInfo<Index>* task_info_)
+      : logical_thread_id(logical_thread_id_), num_threads(num_threads_), task_info(task_info_) {}
+};
+
 
 template <bool Condition, typename Functor, typename Index>
 EIGEN_STRONG_INLINE void parallelize_gemm(const Functor& func, Index rows, Index cols, Index depth, bool transpose) {
@@ -275,6 +320,22 @@ EIGEN_STRONG_INLINE void parallelize_gemm(const Functor& func, Index rows, Index
 }
 
 #endif
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 }  // end namespace internal
 }  // end namespace Eigen
