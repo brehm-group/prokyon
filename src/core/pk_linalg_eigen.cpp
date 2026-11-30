@@ -216,7 +216,10 @@ CPKLAVectorD_Eigen & CPKLAVectorD_Eigen::operator = ( CPKLAVectorD_Eigen && vec 
 
 void CPKLAVectorD_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
+		size_t size = ((Eigen::VectorXd*)m_pVector)->rows() * ((Eigen::VectorXd*)m_pVector)->cols()*sizeof(double);
+		PK_MEMLOG_FREE_VAR( m_iMemLogID, size );
 		m_iMemLogID = id;
+		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, size );
 	#else
 		UNUSED(id);
 	#endif
@@ -541,7 +544,10 @@ CPKLAVectorC_Eigen & CPKLAVectorC_Eigen::operator = ( CPKLAVectorC_Eigen && vec 
 
 void CPKLAVectorC_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
+		size_t size = ((Eigen::VectorXcd*)m_pVector)->rows() * ((Eigen::VectorXcd*)m_pVector)->cols()*2*sizeof(double);
+		PK_MEMLOG_FREE_VAR( m_iMemLogID, size );
 		m_iMemLogID = id;
+		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, size );
 	#else
 		UNUSED(id);
 	#endif
@@ -760,7 +766,10 @@ CPKLAMatrixD_Eigen & CPKLAMatrixD_Eigen::operator = ( CPKLAMatrixD_Eigen && mat 
 
 void CPKLAMatrixD_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
+		size_t size = ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double);
+		PK_MEMLOG_FREE_VAR( m_iMemLogID, size );
 		m_iMemLogID = id;
+		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, size );
 	#else
 		UNUSED(id);
 	#endif
@@ -1721,7 +1730,10 @@ CPKLAMatrixF_Eigen & CPKLAMatrixF_Eigen::operator = ( CPKLAMatrixF_Eigen && mat 
 
 void CPKLAMatrixF_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
+		size_t size = ((Eigen::MatrixXf*)m_pMatrix)->rows() * ((Eigen::MatrixXf*)m_pMatrix)->cols()*sizeof(float);
+		PK_MEMLOG_FREE_VAR( m_iMemLogID, size );
 		m_iMemLogID = id;
+		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, size );
 	#else
 		UNUSED(id);
 	#endif
@@ -2313,7 +2325,10 @@ CPKLAMatrixC_Eigen & CPKLAMatrixC_Eigen::operator = ( CPKLAMatrixC_Eigen && mat 
 
 void CPKLAMatrixC_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
+		size_t size = ((Eigen::MatrixXcd*)m_pMatrix)->rows() * ((Eigen::MatrixXcd*)m_pMatrix)->cols()*2*sizeof(double);
+		PK_MEMLOG_FREE_VAR( m_iMemLogID, size );
 		m_iMemLogID = id;
+		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, size );
 	#else
 		UNUSED(id);
 	#endif
@@ -2649,7 +2664,10 @@ CPKLAMatrixCF_Eigen & CPKLAMatrixCF_Eigen::operator = ( CPKLAMatrixCF_Eigen && m
 
 void CPKLAMatrixCF_Eigen::SetID( int id ) {
 	#ifdef PK_MEMLOG
+		size_t size = ((Eigen::MatrixXcf*)m_pMatrix)->rows() * ((Eigen::MatrixXcf*)m_pMatrix)->cols()*2*sizeof(float);
+		PK_MEMLOG_FREE_VAR( m_iMemLogID, size );
 		m_iMemLogID = id;
+		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, size );
 	#else
 		UNUSED(id);
 	#endif

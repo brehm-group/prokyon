@@ -3488,6 +3488,8 @@ void CXF_SparseGP::precompute_C_mat() {
 		m_C_mat_BT.push_back( LA_MatScale( 1.0/(sig*sig), m_Kuf_kernels[ i ] ) );
 		m_C_mat_L.push_back( std::vector<CPKLAMatrixD>() );
 
+		m_C_mat_BT.back().SetID( PK_MEMLOG_MAT_SGP_CMat_BT );
+
 		// Kuu is block-diagonal by type, and so is its factor
 		int pos = 0;
 		for (int t = 0; t < m_sparse_descriptors[ i ].m_n_types; t++) {
@@ -3502,6 +3504,8 @@ void CXF_SparseGP::precompute_C_mat() {
 			LA_Cholesky_Solve( L, CPKLAMatrixD::Zero( m_IN, n, 0 ), unused );
 			LA_SolveLowerTriangularInPlace( L, m_C_mat_BT[ i ], pos );
 
+			L.SetID( PK_MEMLOG_MAT_SGP_CMat_L );
+			
 			m_C_mat_L[ i ].push_back( L );
 			pos += n;
 		}
@@ -3520,12 +3524,18 @@ void CXF_SparseGP::precompute_C_mat() {
 				m_C_mat_e.push_back( m_C_mat_e[ j * nk + i ].Transpose() );
 				m_C_mat_f.push_back( m_C_mat_f[ j * nk + i ].Transpose() );
 				m_C_mat_s.push_back( m_C_mat_s[ j * nk + i ].Transpose() );
+				m_C_mat_e.back().SetID( PK_MEMLOG_MAT_SGP_CMat_e );
+				m_C_mat_f.back().SetID( PK_MEMLOG_MAT_SGP_CMat_f );
+				m_C_mat_s.back().SetID( PK_MEMLOG_MAT_SGP_CMat_s );
 				continue;
 			}
 
 			m_C_mat_e.push_back( KnK_noise_product( m_C_mat_BT[ i ], m_C_mat_BT[ j ], m_e_noise_one ) );
 			m_C_mat_f.push_back( KnK_noise_product( m_C_mat_BT[ i ], m_C_mat_BT[ j ], m_f_noise_one ) );
 			m_C_mat_s.push_back( KnK_noise_product( m_C_mat_BT[ i ], m_C_mat_BT[ j ], m_s_noise_one ) );
+			m_C_mat_e.back().SetID( PK_MEMLOG_MAT_SGP_CMat_e );
+			m_C_mat_f.back().SetID( PK_MEMLOG_MAT_SGP_CMat_f );
+			m_C_mat_s.back().SetID( PK_MEMLOG_MAT_SGP_CMat_s );
 		}
 
 		m_C_vec_e.push_back( LA_MatVecMul( m_C_mat_BT[ i ], e_y ) );

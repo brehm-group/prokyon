@@ -45,6 +45,7 @@
 														 
 #define PK_MEMLOG_VEC_OTHER                               4
 														 
+#define PK_MEMLOG_MAT_SGP_Other                           9
 #define PK_MEMLOG_MAT_SGP_Kuu_kernels                    10
 #define PK_MEMLOG_MAT_SGP_Kuf_kernels                    11
 #define PK_MEMLOG_MAT_SGP_Kuu                            12
@@ -53,20 +54,26 @@
 #define PK_MEMLOG_MAT_SGP_R_inv                          15
 #define PK_MEMLOG_MAT_SGP_L_inv                          16
 #define PK_MEMLOG_MAT_SGP_Sigma                          17
-#define PK_MEMLOG_MAT_SGP_Other                          18
-#define PK_MEMLOG_VEC_SGP_Other                          19
+
+#define PK_MEMLOG_MAT_SGP_CMat_BT                        20
+#define PK_MEMLOG_MAT_SGP_CMat_L                         21
+#define PK_MEMLOG_MAT_SGP_CMat_e                         22
+#define PK_MEMLOG_MAT_SGP_CMat_f                         23
+#define PK_MEMLOG_MAT_SGP_CMat_s                         24
+
+#define PK_MEMLOG_VEC_SGP_Other                          26
 														 
-#define PK_MEMLOG_MAT_DESCVALS_single_bond_vals          25
-#define PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs     26
-#define PK_MEMLOG_MAT_SP_DESCVALS_single_bond_frc_dervs  27
-#define PK_MEMLOG_MAT_DESCVALS_descriptors               28
-#define PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates      29
-#define PK_MEMLOG_MAT_DESCVALS_desc_force_dervs          30
+#define PK_MEMLOG_MAT_DESCVALS_single_bond_vals          30
+#define PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs     31
+#define PK_MEMLOG_MAT_SP_DESCVALS_single_bond_frc_dervs  32
+#define PK_MEMLOG_MAT_DESCVALS_descriptors               33
+#define PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates      34
+#define PK_MEMLOG_MAT_DESCVALS_desc_force_dervs          35
 														 
-#define PK_MEMLOG_MAT_CLDESC_descriptors                 35
+#define PK_MEMLOG_MAT_CLDESC_descriptors                 40
 														 
-#define PK_MEMLOG_MAT_STRUCTURE_relative_positions       40
-#define PK_MEMLOG_MAT_STRUCTURE_kernel_mat               41
+#define PK_MEMLOG_MAT_STRUCTURE_relative_positions       45
+#define PK_MEMLOG_MAT_STRUCTURE_kernel_mat               46
 
 
 
