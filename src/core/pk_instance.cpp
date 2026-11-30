@@ -314,25 +314,35 @@ void CPKInstance::InitParallelization() {
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		pkiprintf( PK_COL_WHITE, "  --> " );
 		pkiprintf( PK_COL_GREEN, "Will use OpenMP parallelization.\n\n" ); 
-		pkiprintf( "  Hardware threads avail.: %4d\n", omp_get_num_procs() );
-		pkiprintf( "  Host/Global max threads: %4d\n", omp_get_max_threads() );
+		pkiprintf( "  Original host values:\n" );
+		pkiprintf( "    Hardware threads avail.: %4d\n", omp_get_num_procs() );
+		pkiprintf( "    Host/Global max threads: %4d\n", omp_get_max_threads() );
+		pkiprintf( "    Eigen max threads:       %4d\n", m_LA.GetMaxThreads() );
+		#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
+			pkiprintf( "    OpenBLAS max threads:    %4d\n", openblas_get_num_threads() );
+		#endif
 		if (m_iMaxThreadCount < 1) {
 			m_iMaxThreadCount = omp_get_max_threads();
-			pkiprintf( "  Prokyon max threads:        unspecified --> using %d\n", m_iMaxThreadCount );
+			pkiprintf( "  Prokyon max_threads unspecified, will use the above values.\n" );
+		} else if (m_iMaxThreadCount == omp_get_max_threads()) {
+			pkiprintf( "  Prokyon max_threads:       %4d", m_iMaxThreadCount );
+			pkiprintf( PK_COL_GREEN, " --> matches" );
+			pkiprintf( "  Will use the above values.\n" );
 		} else {
-			if (m_iMaxThreadCount != omp_get_max_threads()) {
-				pkiprintf( "  Prokyon max threads:     %4d", m_iMaxThreadCount );
-				pkiprintf( PK_COL_RED, " --> overriding host value" );
-				pkiprintf( "\n" );
-			} else
-				pkiprintf( "  Prokyon max threads:     %4d\n", m_iMaxThreadCount );
-			omp_set_num_threads( m_iMaxThreadCount );
-			//m_LA.SetMaxThreads( m_iMaxThreadCount );
-			//#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
-			//	openblas_set_num_threads( m_iMaxThreadCount );
-			//#endif
+			pkiprintf( "  Prokyon max_threads:       %4d", m_iMaxThreadCount );
+			pkiprintf( PK_COL_RED, " --> overriding host value" );
+			pkiprintf( "\n" );
 			#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
-				pkiprintf( "  OpenBLAS max threads:    %4d\n", openblas_get_num_threads() );
+				openblas_set_num_threads( m_iMaxThreadCount );
+			#endif
+			omp_set_num_threads( m_iMaxThreadCount );
+			pkiprintf( "  New values:\n" );
+			pkiprintf( "    Host/Global max threads: %4d\n", omp_get_max_threads() );
+			pkiprintf( "    Eigen max threads:       %4d\n", m_LA.GetMaxThreads() );
+			#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
+				pkiprintf( "    OpenBLAS max threads:    %4d\n", openblas_get_num_threads() );
+				if (openblas_get_num_threads() < m_iMaxThreadCount)
+					pkiprintf_err( PK_COL_PINK, "  Warning: OpenBLAS capped the thread count at a lower number than specified.\n" );
 			#endif
 		}
 	#else
@@ -469,11 +479,10 @@ void CPKInstance::HostToProkyon() {
 		m_iHostMaxThreadCount = omp_get_max_threads();
 
 		if (m_iMaxThreadCount > 0) {
+			#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
+				openblas_set_num_threads( m_iMaxThreadCount );
+			#endif
 			omp_set_num_threads( m_iMaxThreadCount );
-			//m_LA.SetMaxThreads( m_iMaxThreadCount );
-			//#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
-			//	openblas_set_num_threads( m_iMaxThreadCount );
-			//#endif
 		}
 
 	#endif
@@ -493,8 +502,12 @@ void CPKInstance::ProkyonToHost() {
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 
-		if (m_iHostMaxThreadCount > 0)
+		if (m_iHostMaxThreadCount > 0) {
+			#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
+				openblas_set_num_threads( m_iHostMaxThreadCount );
+			#endif
 			omp_set_num_threads( m_iHostMaxThreadCount );
+		}
 
 	#endif
 

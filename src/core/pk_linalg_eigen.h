@@ -635,6 +635,8 @@ public:
 
 	double MatMaxRelCWDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
+	int GetMaxThreads();
+
 	void SetMaxThreads( int n );
 
 	CPKLAVectorD_Eigen VecKeepVals( const CPKLAVectorD_Eigen & v, std::vector<int> & i );

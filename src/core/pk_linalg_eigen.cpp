@@ -81,50 +81,13 @@ const char *GetSourceVersion_pk_linalg_eigen() {
 #include <cstring> // memmove
 
 #ifdef __linux__
-#include <sys/mman.h>
+	#include <sys/mman.h>
 #endif
 
 
 
 
 class CPKLAMatrixD_Eigen;
-
-
-
-
-// Some debug stuff by MB. Keep here for the moment.
-#if defined(PK_USE_OMP) && defined(_OPENMP) && 0
-
-	#include <iostream>
-	#include <thread>
-
-	extern "C" {
-		int openblas_get_num_threads(void);
-		int openblas_get_parallel(void);
-		char* openblas_get_config(void);
-	}
-
-	static void diagnose_here() {
-		int actual_omp_threads = 0;
-		#pragma omp parallel
-		{
-			#pragma omp single
-			actual_omp_threads = omp_get_num_threads();
-		}
-
-		std::cout << "thread_id               = " << std::this_thread::get_id() << "\n"
-				  << "omp_get_max_threads()   = " << omp_get_max_threads() << "\n"
-				  << "actual omp team size    = " << actual_omp_threads << "\n"
-				  << "openblas_get_parallel() = " << openblas_get_parallel() << "\n"
-				  << "openblas_get_num_threads= " << openblas_get_num_threads() << "\n"
-				  << "openblas_get_config()   = " << openblas_get_config() << "\n"
-				  << "Eigen::nbThreads()      = " << Eigen::nbThreads() << "\n";
-	}
-
-#endif
-
-
-
 
 
 
@@ -3496,7 +3459,16 @@ CPKLAMatrixD_Eigen CPKLAVectorD_Eigen::ToDiagonalMatrix() const {
 
 
 
+int CPKLinAlg_Eigen::GetMaxThreads() {
+	return Eigen::nbThreads();
+}
+
+
+
+
 void CPKLinAlg_Eigen::SetMaxThreads( int n ) {
+	m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SetMaxThreads(): Error: This should never be called. Discuss with MB.\n\b" );
+	PKABORT;
 	Eigen::setNbThreads( n );
 }
 
