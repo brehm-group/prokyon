@@ -331,6 +331,11 @@ public:
 	#ifdef PK_NDP_FAST_BRANCH
 		CXF_FastPredContext m_fast_pred;
 	#endif
+
+	bool m_bBranchLoadFast;
+	bool m_bBranchPredMeanFast;
+	bool m_bBranchPredVarFast;
+	bool m_bBranchTrainFast;
 };
 
 

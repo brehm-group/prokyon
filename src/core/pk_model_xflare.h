@@ -536,6 +536,11 @@ private:
 	// Exclude restart from timing measurement
 	bool m_bTimingNoRestart;
 
+	bool m_bBranchLoadFast;
+	bool m_bBranchPredMeanFast;
+	bool m_bBranchPredVarFast;
+	bool m_bBranchTrainFast;
+
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;
 };

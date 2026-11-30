@@ -429,14 +429,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef PK_NDP_FAST_BRANCH
 
 
-	#ifndef _OPENMP
-		inline int omp_get_max_threads() { return 1; }
-		inline int omp_get_thread_num()  { return 0; }
-		inline double omp_get_wtime()    { return 0.0; }
-	#endif
-
-
-
 	// Inner AVX-512-friendly kernel for one (n2, n3) pair over a contiguous block of `ab` atoms
 	template <int AB_FIXED>
 	static void compute_b3_pair_kernel(
@@ -736,8 +728,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		if (static_cast<size_t>(n_bond) * 16 * 2 * sizeof(double) > 512ULL * 1024ULL)
 			AB_block = 8;
 
-		const int max_threads = omp_get_max_threads();
-		const int use_threads = std::min(max_threads, std::max(1, n_pairs23));
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const int max_threads = omp_get_max_threads();
+			const int use_threads = std::min(max_threads, std::max(1, n_pairs23));
+		#else
+			constexpr int use_threads = 1;
+		#endif
 
 		const size_t g_stride = static_cast<size_t>(n_bond) * static_cast<size_t>(AB_block);
 		std::vector<double> V_re(g_stride);
@@ -751,7 +747,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
-			const int tid = omp_get_thread_num();
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				const int tid = omp_get_thread_num();
+			#else
+				constexpr int tid = 0;
+			#endif
 			const size_t ch_ab_max = static_cast<size_t>(total_ch) * static_cast<size_t>(AB_block);
 			std::vector<double> M1_re(ch_ab_max);
 			std::vector<double> M1_im(ch_ab_max);
@@ -995,8 +995,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		if (static_cast<size_t>(n_bond) * 16 * 2 * sizeof(double) > 512ULL * 1024ULL)
 			AB_block = 8;
 
-		const int max_threads = omp_get_max_threads();
-		const int use_threads = std::min(max_threads, std::max(1, n_pairs23));
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const int max_threads = omp_get_max_threads();
+			const int use_threads = std::min(max_threads, std::max(1, n_pairs23));
+		#else
+			constexpr int use_threads = 1;
+		#endif
 
 		const size_t g_stride = static_cast<size_t>(n_bond) * static_cast<size_t>(AB_block);
 		std::vector<double> V_re(g_stride);
@@ -1010,7 +1014,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
-			const int tid = omp_get_thread_num();
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				const int tid = omp_get_thread_num();
+			#else
+				constexpr int tid = 0;
+			#endif
 			const size_t ch_ab_max = static_cast<size_t>(total_ch) * static_cast<size_t>(AB_block);
 			std::vector<double> M1_re(ch_ab_max);
 			std::vector<double> M1_im(ch_ab_max);

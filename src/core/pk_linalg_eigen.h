@@ -181,12 +181,6 @@ public:
 	friend class CPKLAVectorD_Eigen;
 	friend class CPKLinAlg_Eigen;
 
-	// These are hacks...
-	friend class CXF_NormalizedDotProduct;
-	friend class CXF_SparseGP;
-	friend struct CXF_LInvSpeciesCache;
-	friend class CXF_Descriptor;
-
 
 	explicit CPKLAMatrixD_Eigen( CPKInstance & inst );
 
@@ -289,6 +283,12 @@ public:
 
 	// Get raw data pointer to column c (constant read access) for column-major memory layout
 	const double* GetRawPointer_Column_CM_Const( int c ) const;
+
+
+	// Temporary hack, only used one single time in sparse_gp_fast.cpp
+	const void* GetEigenMatrix_Const() const {
+		return m_pMatrix;
+	}
 
 
 	// The static members
@@ -634,6 +634,8 @@ public:
 	double MatMaxAbsCWDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
 
 	double MatMaxRelCWDiff( const CPKLAMatrixD_Eigen & m1, const CPKLAMatrixD_Eigen & m2 );
+
+	void SetMaxThreads( int n );
 
 	CPKLAVectorD_Eigen VecKeepVals( const CPKLAVectorD_Eigen & v, std::vector<int> & i );
 

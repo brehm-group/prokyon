@@ -51,6 +51,7 @@
 
 #include <algorithm> // std::fill_n
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <fstream> // File operations
 #include <iomanip> // setprecision
@@ -410,20 +411,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef PK_NDP_FAST_BRANCH
 
 
-	#ifndef _OPENMP
-		inline int omp_get_max_threads() { return 1; }
-		inline int omp_get_thread_num()  { return 0; }
-		inline double omp_get_wtime()    { return 0.0; }
-	#endif
-
-
 	// Measure detailed timing data
 	//#define CXF_PROFILE_B2
-
-
-	#ifdef CXF_PROFILE_B2
-	#include <cstdio>
-	#endif
 
 
 
@@ -494,7 +483,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 
 		const int max_stride_r = (max_n_rows + 7) & ~7;
-		const int use_threads  = std::min(omp_get_max_threads(), std::max(1, n_pairs));
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const int use_threads = std::min(omp_get_max_threads(), std::max(1, n_pairs));
+		#else
+			constexpr int use_threads = 1;
+		#endif
 
 		std::vector<double> V_blk(static_cast<size_t>(n_bond) * static_cast<size_t>(max_stride_r));
 		std::vector<int> rad_active(n_radial, 0);
@@ -513,7 +506,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
-			const int tid = omp_get_thread_num();
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				const int tid = omp_get_thread_num();
+			#else
+				constexpr int tid = 0;
+			#endif
 			double * my_normsq = norm_thr.data() + static_cast<size_t>(tid) * static_cast<size_t>(max_stride_r);
 			std::vector<double> gt_gen;
 			std::vector<double> fdot_buf;

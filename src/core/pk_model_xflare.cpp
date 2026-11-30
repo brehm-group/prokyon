@@ -102,7 +102,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_bStateStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ),
 		m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
 		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_bForcedML( false ),
-		m_bTimingNoRestart( false ), m_pImpl( NULL ) {
+		m_bTimingNoRestart( false ), m_bBranchLoadFast( false ), m_bBranchPredMeanFast( false ),
+		m_bBranchPredVarFast( false ), m_bBranchTrainFast( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -222,6 +223,11 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel->m_min_env_per_type = m_iMinEnvPerType;
 	m_pImpl->m_pSGPModel->m_counts_per_type = GetSystem()->m_iaTypeCount;
 	m_pImpl->m_pSGPModel->m_type_names = GetSystem()->m_saTypes;
+
+	m_pImpl->m_pSGPModel->m_bBranchLoadFast     = m_bBranchLoadFast;
+	m_pImpl->m_pSGPModel->m_bBranchPredMeanFast = m_bBranchPredMeanFast;
+	m_pImpl->m_pSGPModel->m_bBranchPredVarFast  = m_bBranchPredVarFast;
+	m_pImpl->m_pSGPModel->m_bBranchTrainFast    = m_bBranchTrainFast;
 
 	if (m_bCUR)
 		PrintCURTypeCaps();

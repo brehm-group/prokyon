@@ -85,10 +85,12 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		m_inv_s_noise_one(     inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
 		m_likelihood_gradient( inst, (CPKMemLogID)PK_MEMLOG_VEC_SGP_Other ),
 		m_kernels( kernels ),
-		m_oaDescriptors( descriptors )
+		m_oaDescriptors( descriptors ),
 	#ifdef PK_NDP_FAST_BRANCH
-		, m_fast_pred( inst )
+		m_fast_pred( inst ),
 	#endif
+		m_bBranchLoadFast( false ), m_bBranchPredMeanFast( false ),
+		m_bBranchPredVarFast( false ), m_bBranchTrainFast (false )
 {
 
 	m_new_restart = false;
@@ -1292,7 +1294,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 		m_Kuf_kernels[ i ].InsertRows( n_old, n_new );
 
 		#ifdef PK_NDP_FAST_BRANCH
-			if (m_fast_pred.is_supported( *this ))
+			if (m_bBranchTrainFast && m_fast_pred.is_supported( *this ))
 				m_fast_pred.prepare_adhoc_envs( *this, i, cluster_descriptors[ i ] );
 		#endif
 
@@ -1315,7 +1317,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 						m_kernels[ i ]->m_kernel_hyperparameters );
 				else
 			#elif defined(PK_NDP_FAST_BRANCH)
-				if (m_fast_pred.is_supported( *this ))
+				if (m_bBranchTrainFast && m_fast_pred.is_supported( *this ))
 					envs_struc_kernels = m_fast_pred.envs_struc_adhoc(
 						*this,
 						i,
@@ -1383,7 +1385,8 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 		} // END for j
 
 		#ifdef PK_NDP_FAST_BRANCH
-			m_fast_pred.clear_adhoc_envs( i );
+			if (m_bBranchTrainFast && m_fast_pred.is_supported( *this ))
+				m_fast_pred.clear_adhoc_envs( i );
 		#endif
 
 	} // END for i
@@ -1599,8 +1602,12 @@ void CXF_SparseGP::add_training_structure(
 					// right before (TrainOnSnapshot() does), as the stored ones are matched by atom counts only.
 					// TODO: give each structure's descriptor values a unique identifier, store it with the dot products,
 					// and reuse them only when the identifiers match.
-					if (m_fast_pred.is_supported( *this ))
-						envs_struc_kernels = m_fast_pred.envs_struc_cached( *this, i, structure.m_descriptors[ i ], true /*reuse_dot*/ );
+					if (m_bBranchTrainFast && m_fast_pred.is_supported( *this ))
+						envs_struc_kernels = m_fast_pred.envs_struc_cached(
+							*this,
+							i,
+							structure.m_descriptors[ i ],
+							true /*reuse_dot*/ );
 					else
 				#endif
 						envs_struc_kernels = m_kernels[ i ]->envs_struc(
@@ -2399,7 +2406,7 @@ void CXF_SparseGP::predict_mean( CXF_Structure & test_structure, bool loc_unc_al
 
 	#ifdef PK_NDP_FAST_BRANCH
 
-		if (CXF_FastPredContext::is_supported( *this ))
+		if (m_bBranchPredMeanFast && CXF_FastPredContext::is_supported( *this ))
 			m_fast_pred.predict_mean( *this, test_structure, loc_unc_already_computed );
 		else {
 
@@ -2441,7 +2448,7 @@ void CXF_SparseGP::predict_local_uncertainties( CXF_Structure & test_structure )
 	// Needs no kernel of the sparse set vs the structure
 
 	#ifdef PK_NDP_FAST_BRANCH
-		if (CXF_FastPredContext::is_supported(*this))
+		if (m_bBranchPredVarFast && CXF_FastPredContext::is_supported(*this))
 			test_structure.m_local_uncertainties = m_fast_pred.compute_cluster_uncertainties( *this, test_structure );
 		else
 	#endif

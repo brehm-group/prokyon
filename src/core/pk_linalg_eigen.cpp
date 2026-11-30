@@ -92,6 +92,43 @@ class CPKLAMatrixD_Eigen;
 
 
 
+// Some debug stuff by MB. Keep here for the moment.
+#if defined(PK_USE_OMP) && defined(_OPENMP) && 0
+
+	#include <iostream>
+	#include <thread>
+
+	extern "C" {
+		int openblas_get_num_threads(void);
+		int openblas_get_parallel(void);
+		char* openblas_get_config(void);
+	}
+
+	static void diagnose_here() {
+		int actual_omp_threads = 0;
+		#pragma omp parallel
+		{
+			#pragma omp single
+			actual_omp_threads = omp_get_num_threads();
+		}
+
+		std::cout << "thread_id               = " << std::this_thread::get_id() << "\n"
+				  << "omp_get_max_threads()   = " << omp_get_max_threads() << "\n"
+				  << "actual omp team size    = " << actual_omp_threads << "\n"
+				  << "openblas_get_parallel() = " << openblas_get_parallel() << "\n"
+				  << "openblas_get_num_threads= " << openblas_get_num_threads() << "\n"
+				  << "openblas_get_config()   = " << openblas_get_config() << "\n"
+				  << "Eigen::nbThreads()      = " << Eigen::nbThreads() << "\n";
+	}
+
+#endif
+
+
+
+
+
+
+
 
 
 CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst ) : m_IN( inst )
@@ -1120,7 +1157,7 @@ PK_PRAGMA_OMP( "omp for schedule(static)" )
 
 void CPKLAMatrixD_Eigen::ReplaceRows( const std::vector<int> & n_old, const std::vector<int> & n_keep, const std::vector<CPKLAMatrixD_Eigen> & rows ) {
 
-	PK_TIMER_START_4( LINALG_Mat_ReplaceRows );
+	PK_TIMER_START_3( LINALG_Mat_ReplaceRows );
 
 	Eigen::MatrixXd & m = *(Eigen::MatrixXd*)m_pMatrix;
 
@@ -1190,7 +1227,7 @@ PK_PRAGMA_OMP( "omp for schedule(static)" )
 
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, r_new * c * sizeof(double) );
 
-	PK_TIMER_STOP_4( LINALG_Mat_ReplaceRows );
+	PK_TIMER_STOP_3( LINALG_Mat_ReplaceRows );
 }
 
 
@@ -3459,6 +3496,13 @@ CPKLAMatrixD_Eigen CPKLAVectorD_Eigen::ToDiagonalMatrix() const {
 
 
 
+void CPKLinAlg_Eigen::SetMaxThreads( int n ) {
+	Eigen::setNbThreads( n );
+}
+
+
+
+
 CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecKeepVals( const CPKLAVectorD_Eigen & v, std::vector<int> & i ) {
 	CPKLAVectorD_Eigen tmp( m_IN );
 	(*(Eigen::VectorXd*)tmp.m_pVector).noalias() = (*(Eigen::VectorXd*)v.m_pVector)( i );
@@ -3511,7 +3555,7 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRowsCols( const CPKLAMatrixD_Eigen & 
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatInsertRowsCols( const CPKLAMatrixD_Eigen & m, const std::vector<int> & n_old_r, const std::vector<int> & n_new_r,
 		const std::vector<int> & n_old_c, const std::vector<int> & n_new_c ) {
 
-	PK_TIMER_START_4( LINALG_Mat_InsertRowsCols );
+	PK_TIMER_START_3( LINALG_Mat_InsertRowsCols );
 
 	const Eigen::MatrixXd & mm = *(Eigen::MatrixXd*)m.m_pMatrix;
 
@@ -3559,7 +3603,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
 	}
 
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, res.rows() * res.cols() * sizeof(double) );
-	PK_TIMER_STOP_4( LINALG_Mat_InsertRowsCols );
+	PK_TIMER_STOP_3( LINALG_Mat_InsertRowsCols );
 	return tmp;
 }
 

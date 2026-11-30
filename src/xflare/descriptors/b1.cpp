@@ -53,6 +53,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <fstream> // File operations
 #include <iomanip> // setprecision
@@ -360,22 +361,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef PK_NDP_FAST_BRANCH
 
 
-	#ifndef _OPENMP
-		inline int omp_get_max_threads() { return 1; }
-		inline int omp_get_num_threads() { return 1; }
-		inline int omp_get_thread_num()  { return 0; }
-		inline double omp_get_wtime()    { return 0.0; }
-	#endif
-
-
 	// Measure detailed timing data
 	//#define CXF_PROFILE_B1
-
-
-	#ifdef CXF_PROFILE_B1
-	#include <cstdio>
-	#endif
-
 
 
 	void compute_b1(
@@ -445,8 +432,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			if (n_f_tot > 0) {
 				if (sbfd_y == n_f_tot) {
 					const size_t total_elems = n_f_tot * static_cast<size_t>(n_d);
-					const int tid = omp_get_thread_num();
-					const int nth = omp_get_num_threads();
+					#if defined(PK_USE_OMP) && defined(_OPENMP)
+						const int tid = omp_get_thread_num();
+						const int nth = omp_get_num_threads();
+					#else
+						constexpr int tid = 0;
+						constexpr int nth = 1;
+					#endif
 					const size_t chunk = ((total_elems + static_cast<size_t>(nth) - 1) / static_cast<size_t>(nth) + 7) & ~size_t(7);
 					const size_t beg = std::min(total_elems, static_cast<size_t>(tid) * chunk);
 					const size_t end = std::min(total_elems, beg + chunk);
@@ -557,7 +549,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			return desc.m_n_neighbors_by_type[a] > desc.m_n_neighbors_by_type[b];
 		});
 
-		const int max_threads = omp_get_max_threads();
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const int max_threads = omp_get_max_threads();
+		#else
+			constexpr int max_threads = 1;
+		#endif
 
 		struct B1ColTask {
 			int s;

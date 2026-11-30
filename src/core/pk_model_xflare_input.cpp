@@ -127,6 +127,18 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Boolean( "write_clusters", false,         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "archive_unit",   "eV",          PK_DATABASE_SOURCE_DEFAULT );
 
+	#ifdef PK_NDP_FAST_BRANCH
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_load",       "fast",     PK_DATABASE_SOURCE_DEFAULT );
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_pred_mean",  "fast",     PK_DATABASE_SOURCE_DEFAULT );
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_pred_var",   "fast",     PK_DATABASE_SOURCE_DEFAULT );
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_train",      "fast",     PK_DATABASE_SOURCE_DEFAULT );
+	#else
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_load",       "orig",     PK_DATABASE_SOURCE_DEFAULT );
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_pred_mean",  "orig",     PK_DATABASE_SOURCE_DEFAULT );
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_pred_var",   "orig",     PK_DATABASE_SOURCE_DEFAULT );
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_train",      "orig",     PK_DATABASE_SOURCE_DEFAULT );
+	#endif
+
 
 	// No kernels set yet --> Add default kernel
 
@@ -512,6 +524,98 @@ int CPKModel_XFlare::Parse_Input() {
 	} else {
 
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown archive unit \"%s\" in input line %d (allowed: kJ, kcal, eV).\n\n",
+			ts.c_str(), li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+
+
+	if (m_pDBModelSection->KeyExists( "branch" )) {
+
+		if (!m_pDBModelSection->GetFlag( ts, "branch", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		#ifdef PK_NDP_FAST_BRANCH
+			if (Match( ts, "fast" )) {
+				m_bBranchLoadFast     = true;
+				m_bBranchPredMeanFast = true;
+				m_bBranchPredVarFast  = true;
+				m_bBranchTrainFast    = true;
+			} else
+		#endif	
+		if (Match( ts, "orig" )) {
+			m_bBranchLoadFast     = false;
+			m_bBranchPredMeanFast = false;
+			m_bBranchPredVarFast  = false;
+			m_bBranchTrainFast    = false;
+		} else {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+	}
+
+
+	if (!m_pDBModelSection->GetFlag( ts, "branch_load", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	#ifdef PK_NDP_FAST_BRANCH
+		if (Match( ts, "fast" ))
+			m_bBranchLoadFast = true;
+		else
+	#endif	
+	if (Match( ts, "orig" ))
+		m_bBranchLoadFast = false;
+	else {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	if (!m_pDBModelSection->GetFlag( ts, "branch_pred_mean", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	#ifdef PK_NDP_FAST_BRANCH
+		if (Match( ts, "fast" ))
+			m_bBranchPredMeanFast = true;
+		else
+	#endif	
+	if (Match( ts, "orig" ))
+		m_bBranchPredMeanFast = false;
+	else {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	if (!m_pDBModelSection->GetFlag( ts, "branch_pred_var", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	#ifdef PK_NDP_FAST_BRANCH
+		if (Match( ts, "fast" ))
+			m_bBranchPredVarFast = true;
+		else
+	#endif	
+	if (Match( ts, "orig" ))
+		m_bBranchPredVarFast = false;
+	else {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	if (!m_pDBModelSection->GetFlag( ts, "branch_train", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	#ifdef PK_NDP_FAST_BRANCH
+		if (Match( ts, "fast" ))
+			m_bBranchTrainFast = true;
+		else
+	#endif	
+	if (Match( ts, "orig" ))
+		m_bBranchTrainFast = false;
+	else {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
 			ts.c_str(), li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}

@@ -66,6 +66,17 @@ int gpk_iPKInitialized = 0; // 0 = no, 1 = early, 2 = initialized
 
 
 
+#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
+	// Function signature
+	extern "C" {
+		int openblas_get_num_threads();
+		void openblas_set_num_threads( int num_threads );
+	}
+#endif
+
+
+
+
 int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 	if (m_sLogFileName.length() == 0)
@@ -316,6 +327,13 @@ void CPKInstance::InitParallelization() {
 			} else
 				pkiprintf( "  Prokyon max threads:     %4d\n", m_iMaxThreadCount );
 			omp_set_num_threads( m_iMaxThreadCount );
+			//m_LA.SetMaxThreads( m_iMaxThreadCount );
+			//#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
+			//	openblas_set_num_threads( m_iMaxThreadCount );
+			//#endif
+			#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
+				pkiprintf( "  OpenBLAS max threads:    %4d\n", openblas_get_num_threads() );
+			#endif
 		}
 	#else
 		pkiprintf( PK_COL_WHITE, "  --> " );
@@ -450,8 +468,13 @@ void CPKInstance::HostToProkyon() {
 		// Saved even if m_iMaxThreadCount is still 0
 		m_iHostMaxThreadCount = omp_get_max_threads();
 
-		if (m_iMaxThreadCount > 0)
+		if (m_iMaxThreadCount > 0) {
 			omp_set_num_threads( m_iMaxThreadCount );
+			//m_LA.SetMaxThreads( m_iMaxThreadCount );
+			//#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
+			//	openblas_set_num_threads( m_iMaxThreadCount );
+			//#endif
+		}
 
 	#endif
 

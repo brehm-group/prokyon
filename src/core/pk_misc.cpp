@@ -184,8 +184,12 @@ int DestroyProkyonInstance( int instance ) {
 
 #if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS) 
 	// OpenBLAS functions to access info string
-	extern "C" char* openblas_get_config();
-	extern "C" int openblas_get_parallel();
+	extern "C" {
+		char* openblas_get_config();
+		int openblas_get_parallel();
+		int openblas_get_num_threads();
+		void openblas_set_num_threads( int num_threads );
+	}
 #endif
 
 
@@ -962,6 +966,7 @@ void WriteHeader( CPKInstance & inst ) {
 				case 2:  inst.pkiprintf( " (OpenMP parallelization)" ); break;
 				default: inst.pkiprintf( " (unknown)" );
 			}
+			inst.pkiprintf( "Num. of threads:  %d", openblas_get_num_threads() );
 		#else
 			inst.pkiprintf( PK_COL_WHITE, "  * " );
 			inst.pkiprintf( "However, it is not OpenBLAS.\n" );

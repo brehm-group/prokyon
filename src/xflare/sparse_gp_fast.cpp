@@ -105,79 +105,64 @@
 #include <sys/mman.h>
 #endif
 
-#ifdef _OPENMP
-#include <omp.h>
-#else
-inline int omp_get_max_threads() { return 1; }
-inline int omp_get_thread_num()  { return 0; }
-inline double omp_get_wtime()    { return 0.0; }
-#endif
+
+
+// Code which is local to this source file
 
 namespace {
 
-// -----------------------------------------------------------------------------
-// 1. Thin CPKLA* <-> Eigen::Map adapter layer
-//    (All wrapper API calls are isolated here for easy one-place adjustment.)
-// -----------------------------------------------------------------------------
-inline int mat_rows(const CPKLAMatrixD & m) { return static_cast<int>(m.GetRows()); }
-inline int mat_cols(const CPKLAMatrixD & m) { return static_cast<int>(m.GetCols()); }
-inline const double * mat_data(const CPKLAMatrixD & m) { return m.GetRawPointer_CM_Const(); }
-inline double * mat_data_rw(CPKLAMatrixD & m) { return m.GetRawPointer_CM_RW(); }
-
-inline int cmat_rows(const CPKLAMatrixC & m) { return static_cast<int>(m.GetRows()); }
-inline int cmat_cols(const CPKLAMatrixC & m) { return static_cast<int>(m.GetCols()); }
-inline const std::complex<double> * cmat_data(const CPKLAMatrixC & m) {
-	return m.GetRawPointer_CM_Const();
-}
-
-// Note: if CPKLAVectorD uses GetRows() instead of GetDim(), change only vec_size().
-inline int vec_size(const CPKLAVectorD & v) { return static_cast<int>(v.GetDim()); }
-inline const double * vec_data(const CPKLAVectorD & v) { return v.GetRawPointer_Const(); }
-inline double * vec_data_rw(CPKLAVectorD & v) { return v.GetRawPointer_RW(); }
-//inline CPKLAVectorD make_zero_vec(int n) { return CPKLAVectorD::Zero(n); }
-
-inline Eigen::Map<const Eigen::MatrixXd> map_mat(const CPKLAMatrixD & m) {
-	return Eigen::Map<const Eigen::MatrixXd>(mat_data(m), mat_rows(m), mat_cols(m));
-}
-
-inline Eigen::Map<const Eigen::VectorXd> map_vec(const CPKLAVectorD & v) {
-	return Eigen::Map<const Eigen::VectorXd>(vec_data(v), vec_size(v));
-}
 
 // -----------------------------------------------------------------------------
 // 2. Descriptor kind dispatch & error helper
 // -----------------------------------------------------------------------------
 constexpr double kEmptyThresh = 1.0e-8;
 
+
+
+
 enum class DescKind { Unknown = 0, B1, B2, B3 };
 
+
+
+
 inline DescKind parse_desc_kind(const std::string & name) {
-	if (strcmp_nocase( name.c_str(), "B1" ) == 0) return DescKind::B1;
-	if (strcmp_nocase( name.c_str(), "B2" ) == 0) return DescKind::B2;
-	if (strcmp_nocase( name.c_str(), "B3" ) == 0) return DescKind::B3;
+
+	if (strcmp_nocase( name.c_str(), "B1" ) == 0)
+		return DescKind::B1;
+
+	if (strcmp_nocase( name.c_str(), "B2" ) == 0)
+		return DescKind::B2;
+
+	if (strcmp_nocase( name.c_str(), "B3" ) == 0)
+		return DescKind::B3;
+
 	return DescKind::Unknown;
 }
 
-[[noreturn]] inline void fatal_pred_error(const char * msg) {
-	std::fprintf(stderr, "CXF_FastPredContext fatal error: %s\n", msg);
-	std::abort();
-}
+
+
+
 
 // -----------------------------------------------------------------------------
 // 3. 64-byte aligned, hugepage-backed reusable scratch buffer (movable)
 // -----------------------------------------------------------------------------
 struct UninitializedAlignedBuffer {
-	double * ptr = nullptr;
+
+	double *ptr = nullptr;
 	size_t cap   = 0;
 
 	UninitializedAlignedBuffer() = default;
-	~UninitializedAlignedBuffer() { release(); }
+
+	~UninitializedAlignedBuffer() {
+		release();
+	}
 
 	UninitializedAlignedBuffer(const UninitializedAlignedBuffer &) = delete;
+
 	UninitializedAlignedBuffer & operator=(const UninitializedAlignedBuffer &) = delete;
 
 	UninitializedAlignedBuffer(UninitializedAlignedBuffer && other) noexcept
-		: ptr(other.ptr), cap(other.cap) {
+			: ptr(other.ptr), cap(other.cap) {
 		other.ptr = nullptr;
 		other.cap = 0;
 	}
@@ -206,7 +191,7 @@ struct UninitializedAlignedBuffer {
 			release();
 			cap = needed + needed / 4;
 			const size_t bytes = cap * sizeof(double);
-			ptr = static_cast<double *>(::operator new(bytes, std::align_val_t{64}));
+			ptr = (double*)::operator new(bytes, std::align_val_t{64});
 #ifdef __linux__
 			if (bytes >= 2 * 1024 * 1024)
 				madvise(ptr, bytes, MADV_HUGEPAGE);
@@ -215,6 +200,9 @@ struct UninitializedAlignedBuffer {
 		return ptr;
 	}
 };
+
+
+
 
 // -----------------------------------------------------------------------------
 // 4. Species-block lower-triangular L_inv cache (descriptor-agnostic, multi-kernel)
@@ -251,17 +239,19 @@ struct LInvSpeciesCache {
 
 	std::vector<KernelBlock> by_kernel;
 
-	void clear() { by_kernel.clear(); }
+	void clear() {
+		by_kernel.clear();
+	}
 
 	void build(
-			const CPKLAMatrixD & L_inv,
-			const std::vector<CXF_ClusterDescriptor> & sparse_descriptors
+		const CPKLAMatrixD & L_inv,
+		const std::vector<CXF_ClusterDescriptor> & sparse_descriptors
 	) {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildLInvCache );
 
-		const auto L_map = map_mat(L_inv);
-		const int n_kernels = static_cast<int>(sparse_descriptors.size());
+		const Eigen::MatrixXd & L_map = *(Eigen::MatrixXd*)L_inv.GetEigenMatrix_Const();
+		const int n_kernels = (int)sparse_descriptors.size();
 		by_kernel.clear();
 		by_kernel.resize(n_kernels);
 
@@ -274,9 +264,10 @@ struct LInvSpeciesCache {
 			kb.c_sparse.resize(kb.n_types);
 			kb.by_species.resize(kb.n_types);
 
-			if (sparse_offset + kb.n_clusters > L_map.rows() ||
-				sparse_offset + kb.n_clusters > L_map.cols()) {
-				fatal_pred_error("L_inv dimensions smaller than total sparse cluster count.");
+			if ((sparse_offset + kb.n_clusters > L_map.rows()) ||
+				(sparse_offset + kb.n_clusters > L_map.cols())) {
+				m_IN.pkiprintf_err( "\nLInvSpeciesCache::build(): Error: L_inv dimensions smaller than total sparse cluster count.\n\n" );
+				PKABORT;
 			}
 
 			std::vector<int> row_species(kb.n_clusters, -1);
@@ -291,7 +282,7 @@ struct LInvSpeciesCache {
 
 			// One-time safety check (< 1 ms): confirm species-block lower-triangularity
 			double max_outside = 0.0;
-			#pragma omp parallel for reduction(max:max_outside) schedule(static)
+			PK_PRAGMA_OMP( "omp parallel for reduction(max:max_outside) schedule(static)" )
 			for (int col = 0; col < kb.n_clusters; ++col) {
 				const int sp_c = row_species[col];
 				const double * col_ptr = L_map.col(sparse_offset + col).data() + sparse_offset;
@@ -322,7 +313,7 @@ struct LInvSpeciesCache {
 				const int n_strips = (ns + MB - 1) / MB;
 				sb.strips.resize(n_strips);
 
-				#pragma omp parallel for schedule(dynamic, 1)
+				PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 				for (int st = 0; st < n_strips; ++st) {
 					RowStrip & rs = sb.strips[st];
 					rs.r0    = st * MB;
@@ -334,7 +325,7 @@ struct LInvSpeciesCache {
 						const int r_start = std::max(0, c - rs.r0);
 						const double * src = L_map.col(g0 + c).data() + g0 + rs.r0 + r_start;
 						double * dst       = rs.L_strip.col(c).data() + r_start;
-						std::memcpy(dst, src, static_cast<size_t>(rs.mr - r_start) * sizeof(double));
+						std::memcpy(dst, src, (size_t)(rs.mr - r_start) * sizeof(double));
 					}
 				}
 			}
@@ -343,12 +334,17 @@ struct LInvSpeciesCache {
 		}
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildLInvCache );
 	}
+
 };
+
+
+
 
 // -----------------------------------------------------------------------------
 // 5. Per-kernel dot-product slot & shared transient workspace
 // -----------------------------------------------------------------------------
 struct KernelDotSlot {
+
 	UninitializedAlignedBuffer dot_buf; // column-major (n_sparse x n_struc) per species
 
 	bool valid = false;
@@ -363,23 +359,28 @@ struct KernelDotSlot {
 	// Optional per-atom active-species bitmasks (populated by B2/B3)
 	std::vector<std::vector<uint64_t>> cached_sbv_mask;
 
-	void invalidate() { valid = false; }
+	void invalidate() {
+		valid = false;
+	}
 
 	// Safety check when reuse_dot == true
 	bool matches_structure(const CXF_DescriptorValues & struc) const {
 		if (!valid || cached_n_atoms != struc.m_n_atoms)
 			return false;
-		if (cached_n_types != static_cast<int>(struc.m_n_clusters_by_type.size()))
+		if (cached_n_types != (int)struc.m_n_clusters_by_type.size())
 			return false;
-		for (int s = 0; s < cached_n_types; ++s) {
+		for (int s = 0; s < cached_n_types; ++s)
 			if (cached_n_struc[s] != struc.m_n_clusters_by_type[s])
 				return false;
-		}
 		return true;
 	}
 };
 
+
+
+
 struct PredWorkspace {
+
 	std::vector<KernelDotSlot> dot_slots; // one slot per kernel (fixes multi-kernel reuse_dot)
 
 	// Shared transient scratch buffers (reused sequentially across kernels)
@@ -392,25 +393,30 @@ struct PredWorkspace {
 	UninitializedAlignedBuffer thr_q_buf;    // lock-free thread-local uncertainty Q_self
 
 	void ensure_kernels(int n_kernels) {
-		if (static_cast<int>(dot_slots.size()) != n_kernels)
+		if ((int)dot_slots.size() != n_kernels)
 			dot_slots.resize(n_kernels);
 	}
 
 	void invalidate_dots(int k = -1) {
-		if (k >= 0 && k < static_cast<int>(dot_slots.size())) {
+		if (k >= 0 && k < (int)dot_slots.size())
 			dot_slots[k].invalidate();
-		} else {
+		else
 			for (auto & slot : dot_slots)
 				slot.invalidate();
-		}
 	}
 };
+
+
+
 
 // Polymorphic base for private B1 / B2 / B3 sparse caches inside this TU
 struct DescCacheBase {
 	DescKind kind = DescKind::Unknown;
 	virtual ~DescCacheBase() = default;
 };
+
+
+
 
 // (Batch 2 appends directly here inside the anonymous namespace)
 
@@ -443,7 +449,6 @@ struct B1PredCache : DescCacheBase {
 	int N   = 0;
 	std::vector<SpeciesCache> by_species;
 
-	//B1PredCache() { kind = DescKind::B1; }
 
 	void build(const CXF_ClusterDescriptor & envs, int nos_, int N_) {
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B1 );
@@ -456,26 +461,26 @@ struct B1PredCache : DescCacheBase {
 		for (int s = 0; s < n_types; ++s) {
 			auto & sc = by_species[s];
 			const auto & E = envs.m_descriptors[s];
-			const int n_sp = mat_rows(E);
-			const int n_d  = mat_cols(E);
+			const int n_sp = E.GetRows();
+			const int n_d  = E.GetCols();
 			sc.n_sparse = n_sp;
 			sc.n_d      = n_d;
 			if (n_sp == 0 || n_d == 0)
 				continue;
 
 			sc.E_T.resize(n_d, n_sp);
-			const double * E_ptr = mat_data(E);
-			const size_t ld_E    = static_cast<size_t>(n_sp);
+			const double * E_ptr = E.GetRawPointer_CM_Const();
+			const size_t ld_E    = (size_t)n_sp;
 			double * dst_base    = sc.E_T.data();
 
 			// Cache-blocked transpose: E (n_sp x n_d) -> E_T (n_d x n_sp)
-			#pragma omp parallel for schedule(static)
+			PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
 			for (int r0 = 0; r0 < n_sp; r0 += 64) {
 				const int rb = std::min(64, n_sp - r0);
 				for (int c = 0; c < n_d; ++c) {
-					const double * src = E_ptr + static_cast<size_t>(c) * ld_E + r0;
+					const double * src = E_ptr + (size_t)c * ld_E + r0;
 					for (int r = 0; r < rb; ++r)
-						dst_base[static_cast<size_t>(r0 + r) * n_d + c] = src[r];
+						dst_base[(size_t)(r0 + r) * n_d + c] = src[r];
 				}
 			}
 		}
@@ -496,7 +501,7 @@ static void compute_b1_dot_vals(
 
 	PK_TIMER_START_3B( inst, XFLARE_FNDP_ComputeDotVals_B1 );
 
-	const int n_types     = static_cast<int>(pred_cache.by_species.size());
+	const int n_types = (int)pred_cache.by_species.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
@@ -530,7 +535,7 @@ static void compute_b1_dot_vals(
 
 		slot.cached_valid_atom[s].assign(n_struc, 0);
 		if (n_struc > 0) {
-			const double * norms = vec_data(struc.m_descriptor_norms[s]);
+			const double *norms = struc.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int j = 0; j < n_struc; ++j) {
 				if (norms[j] >= kEmptyThresh)
 					slot.cached_valid_atom[s][j] = 1;
@@ -540,14 +545,16 @@ static void compute_b1_dot_vals(
 		if (n_sparse == 0 || n_struc == 0 || sc.n_d == 0)
 			continue;
 
-		if (mat_cols(struc.m_descriptors[s]) != sc.n_d)
-			fatal_pred_error("B1 structure descriptor column count does not match sparse cache.");
+		if (struc.m_descriptors[s].GetCols() != sc.n_d) {
+			inst.pkiprintf_err( "\ncompute_b1_dot_vals(): Error: B1 structure descriptor column count does not match sparse cache.\n\n" );
+			PKABORT;
+		}
 
 		slot.cached_dot_off[s] = total_dot;
-		total_dot += static_cast<size_t>(n_sparse) * n_struc;
+		total_dot += (size_t)n_sparse * n_struc;
 
 		s_off[s] = total_S;
-		total_S += static_cast<size_t>(sc.n_d) * n_struc;
+		total_S += (size_t)sc.n_d * n_struc;
 
 		for (int j0 = 0; j0 < n_struc; j0 += 32)
 			packS_tasks.push_back({s, j0, std::min(32, n_struc - j0)});
@@ -564,7 +571,7 @@ static void compute_b1_dot_vals(
 			for (int j0 = 0; j0 < n_struc; j0 += nj_step) {
 				const int nj = std::min(nj_step, n_struc - j0);
 				dot_tasks.push_back({s, i0, ni, j0, nj,
-									 static_cast<int64_t>(ni) * nj * sc.n_d});
+									 (int64_t)ni * nj * sc.n_d});
 			}
 		}
 	}
@@ -580,46 +587,46 @@ static void compute_b1_dot_vals(
 		return x.weight > y.weight;
 	});
 
-	const int n_packS     = static_cast<int>(packS_tasks.size());
-	const int n_dot       = static_cast<int>(dot_tasks.size());
+	const int n_packS = (int)packS_tasks.size();
+	const int n_dot   = (int)dot_tasks.size();
+	double *dot_ptr   = slot.dot_buf.ensure(total_dot);
+	double *S_packed  = ws.S_buf.ensure(std::max<size_t>(1, total_S));
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min(max_threads, std::max({1, n_packS, n_dot}));
 	#endif
 
-	double * dot_ptr  = slot.dot_buf.ensure(total_dot);
-	double * S_packed = ws.S_buf.ensure(std::max<size_t>(1, total_S));
 
-	#pragma omp parallel num_threads(use_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		// Pack S^T (n_d x n_struc) for contiguous TN DGEMM
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packS; ++t) {
-			const auto & pt   = packS_tasks[t];
-			const int n_d     = pred_cache.by_species[pt.s].n_d;
-			const auto & S    = struc.m_descriptors[pt.s];
-			const double * Sp = mat_data(S);
-			const size_t ld_S = static_cast<size_t>(mat_rows(S));
+			const PackSTask & pt = packS_tasks[t];
+			const int n_d = pred_cache.by_species[pt.s].n_d;
+			const CPKLAMatrixD & S = struc.m_descriptors[pt.s];
+			const double * Sp = S.GetRawPointer_CM_Const();
+			const size_t ld_S = (size_t)S.GetRows();
 			double * dst_base = S_packed + s_off[pt.s];
 
 			for (int c = 0; c < n_d; ++c) {
-				const double * src = Sp + static_cast<size_t>(c) * ld_S + pt.j0;
+				const double * src = Sp + (size_t)c * ld_S + pt.j0;
 				for (int k = 0; k < pt.jb; ++k)
-					dst_base[static_cast<size_t>(pt.j0 + k) * n_d + c] = src[k];
+					dst_base[(size_t)(pt.j0 + k) * n_d + c] = src[k];
 			}
 		}
 
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_dot; ++t) {
-			const auto & dt = dot_tasks[t];
-			const auto & sc = pred_cache.by_species[dt.s];
+			const DotTask & dt = dot_tasks[t];
+			const B1PredCache::SpeciesCache & sc = pred_cache.by_species[dt.s];
 			const int n_sp  = slot.cached_n_sparse[dt.s];
 			const int n_st  = slot.cached_n_struc[dt.s];
 
 			Eigen::Map<Eigen::MatrixXd> dot_vals(dot_ptr + slot.cached_dot_off[dt.s], n_sp, n_st);
 			const auto E_slice = sc.E_T.middleCols(dt.i0, dt.ni);
 			Eigen::Map<const Eigen::MatrixXd> S_slice(
-				S_packed + s_off[dt.s] + static_cast<size_t>(dt.j0) * sc.n_d, sc.n_d, dt.nj
+				S_packed + s_off[dt.s] + (size_t)dt.j0 * sc.n_d, sc.n_d, dt.nj
 			);
 			dot_vals.block(dt.i0, dt.j0, dt.ni, dt.nj).noalias() = E_slice.transpose() * S_slice;
 		}
@@ -648,8 +655,12 @@ static void compute_b1_force_dot_adjoint(
 #endif
 	const int nos         = pred_cache.nos;
 	const int N           = pred_cache.N;
-	const int n_types     = static_cast<int>(pred_cache.by_species.size());
-	const int max_threads = omp_get_max_threads();
+	const int n_types     = (int)pred_cache.by_species.size();
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int max_threads = omp_get_max_threads();
+	#else
+		constexpr int max_threads = 1;
+	#endif
 
 	struct VTask    { int s; int j0; int jb; int64_t weight; };
 	struct AtomSlot { int s; int j; };
@@ -673,14 +684,14 @@ static void compute_b1_force_dot_adjoint(
 			continue;
 
 		if (n_sparse == 0 || sc.n_d == 0) {
-			const size_t n_f1 = static_cast<size_t>(struc.m_n_neighbors_by_type[s]) * 3;
+			const size_t n_f1 = (size_t)struc.m_n_neighbors_by_type[s] * 3;
 			if (n_f1 > 0)
 				std::memset(f1_ptr + f1_off[s], 0, n_f1 * sizeof(double));
 			continue;
 		}
 
 		v_off[s] = total_V;
-		total_V += static_cast<size_t>(sc.n_d) * n_struc;
+		total_V += (size_t)sc.n_d * n_struc;
 
 		for (int j = 0; j < n_struc; ++j)
 			all_atoms.push_back({s, j});
@@ -694,7 +705,7 @@ static void compute_b1_force_dot_adjoint(
 				? rem
 				: std::min(rem, (rem + rem_st - 1) / rem_st);
 			if (jb <= 0) break;
-			v_tasks.push_back({s, j0, jb, static_cast<int64_t>(sc.n_d) * n_sparse * jb});
+			v_tasks.push_back({s, j0, jb, (int64_t)sc.n_d * n_sparse * jb});
 			j0 += jb;
 		}
 	}
@@ -706,8 +717,8 @@ static void compute_b1_force_dot_adjoint(
 		return x.weight > y.weight;
 	});
 
-	const int n_v         = static_cast<int>(v_tasks.size());
-	const int n_atoms     = static_cast<int>(all_atoms.size());
+	const int n_v     = (int)v_tasks.size();
+	const int n_atoms = (int)all_atoms.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min(max_threads, std::max({1, n_v, n_atoms}));
@@ -720,36 +731,36 @@ static void compute_b1_force_dot_adjoint(
 	double t2 = t1;
 #endif
 
-	#pragma omp parallel num_threads(use_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		thread_local std::vector<std::vector<int>> by_sp;
-		if (static_cast<int>(by_sp.size()) < nos)
+		if ((int)by_sp.size() < nos)
 			by_sp.resize(nos);
 
 		// 1. Dense NN DGEMM: V_strip (n_d x jb) = E_T * W_strip
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_v; ++t) {
 			const auto & vt = v_tasks[t];
 			const auto & sc = pred_cache.by_species[vt.s];
 			const int n_sp  = sc.n_sparse;
 
 			Eigen::Map<const Eigen::MatrixXd> W_strip(
-				W_ptr + slot.cached_dot_off[vt.s] + static_cast<size_t>(vt.j0) * n_sp,
+				W_ptr + slot.cached_dot_off[vt.s] + (size_t)vt.j0 * n_sp,
 				n_sp, vt.jb
 			);
 			Eigen::Map<Eigen::MatrixXd> V_strip(
-				V_ptr + v_off[vt.s] + static_cast<size_t>(vt.j0) * sc.n_d,
+				V_ptr + v_off[vt.s] + (size_t)vt.j0 * sc.n_d,
 				sc.n_d, vt.jb
 			);
 			V_strip.noalias() = sc.E_T * W_strip;
 		}
 #ifdef CXF_PROFILE_PRED
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ t2 = omp_get_wtime(); }
 #endif
 
 		// 2. Species-sparse column-major contraction: f1_atom = D_atom * V.col(j)
-		#pragma omp for schedule(dynamic, 4)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
 		for (int idx = 0; idx < n_atoms; ++idx) {
 			const int s = all_atoms[idx].s;
 			const int j = all_atoms[idx].j;
@@ -759,18 +770,18 @@ static void compute_b1_force_dot_adjoint(
 			if (n_rows_atom == 0)
 				continue;
 
-			double * f1_atom = f1_ptr + f1_off[s] + static_cast<size_t>(c_neigh) * 3;
-			std::memset(f1_atom, 0, static_cast<size_t>(n_rows_atom) * sizeof(double));
+			double * f1_atom = f1_ptr + f1_off[s] + (size_t)c_neigh * 3;
+			std::memset(f1_atom, 0, (size_t)n_rows_atom * sizeof(double));
 
 			if (!slot.cached_valid_atom[s][j])
 				continue;
 
 			const auto & sc   = pred_cache.by_species[s];
 			const auto & D    = struc.m_descriptor_force_dervs[s];
-			const double * Dp = mat_data(D);
-			const size_t ld_D = static_cast<size_t>(mat_rows(D));
-			const size_t r0   = static_cast<size_t>(c_neigh) * 3;
-			const double * vc = V_ptr + v_off[s] + static_cast<size_t>(j) * sc.n_d;
+			const double * Dp = D.GetRawPointer_CM_Const();
+			const size_t ld_D = (size_t)D.GetRows();
+			const size_t r0   = (size_t)c_neigh * 3;
+			const double * vc = V_ptr + v_off[s] + (size_t)j * sc.n_d;
 
 			if (sc.n_d == nos * N && nos > 1 && !atom_species.empty()) {
 				for (int sp = 0; sp < nos; ++sp)
@@ -789,7 +800,7 @@ static void compute_b1_force_dot_adjoint(
 					for (int n_loc = 0; n_loc < N; ++n_loc) {
 						const double vd = vc_sp[n_loc];
 						if (vd == 0.0) continue;
-						const double * d_col = Dp + static_cast<size_t>(col_base + n_loc) * ld_D + r0;
+						const double * d_col = Dp + (size_t)(col_base + n_loc) * ld_D + r0;
 						for (int k : kvec) {
 							const int r3 = 3 * k;
 							f1_atom[r3 + 0] += vd * d_col[r3 + 0];
@@ -802,7 +813,7 @@ static void compute_b1_force_dot_adjoint(
 				for (int d = 0; d < sc.n_d; ++d) {
 					const double vd = vc[d];
 					if (vd == 0.0) continue;
-					const double * d_col = Dp + static_cast<size_t>(d) * ld_D + r0;
+					const double * d_col = Dp + (size_t)d * ld_D + r0;
 					for (int r = 0; r < n_rows_atom; ++r)
 						f1_atom[r] += vd * d_col[r];
 				}
@@ -819,6 +830,7 @@ static void compute_b1_force_dot_adjoint(
 
 
 
+
 // =============================================================================
 // SECTION B: ACE B2 (3-body real descriptor, pair-block sparsity)
 // =============================================================================
@@ -827,10 +839,16 @@ inline int b2_pair_block_id(int s1, int s2, int nos) {
 	return s1 * nos - (s1 * (s1 - 1)) / 2 + (s2 - s1);
 }
 
+
+
+
 inline size_t b2_orig_desc_col(int n1, int n2, int l, int n_radial, int n_l) {
 	const int pair_idx = n1 * n_radial - (n1 * (n1 - 1)) / 2 + (n2 - n1);
-	return static_cast<size_t>(pair_idx) * n_l + l;
+	return (size_t)pair_idx * n_l + l;
 }
+
+
+
 
 struct B2PredCache : DescCacheBase {
 
@@ -859,7 +877,6 @@ struct B2PredCache : DescCacheBase {
 	int nos = 0, N = 0, lmax = 0, n_l = 0, n_radial = 0, n_blocks = 0;
 	std::vector<SpeciesCache> by_species;
 
-	//B2PredCache() { kind = DescKind::B2; }
 
 	void build(const CXF_ClusterDescriptor & envs, int nos_, int N_, int lmax_) {
 
@@ -892,8 +909,7 @@ struct B2PredCache : DescCacheBase {
 						for (int n2_loc = n1_loc; n2_loc < N; ++n2_loc) {
 							const int n2 = s2 * N + n2_loc;
 							for (int l = 0; l < n_l; ++l)
-								cols.push_back(static_cast<int>(
-									b2_orig_desc_col(n1, n2, l, n_radial, n_l)));
+								cols.push_back( (int)b2_orig_desc_col( n1, n2, l, n_radial, n_l ) );
 						}
 					}
 				} else {
@@ -903,8 +919,7 @@ struct B2PredCache : DescCacheBase {
 						for (int n2_loc = 0; n2_loc < N; ++n2_loc) {
 							const int n2 = s2 * N + n2_loc;
 							for (int l = 0; l < n_l; ++l)
-								cols.push_back(static_cast<int>(
-									b2_orig_desc_col(n1, n2, l, n_radial, n_l)));
+								cols.push_back( (int)b2_orig_desc_col( n1, n2, l, n_radial, n_l ) );
 						}
 					}
 				}
@@ -914,29 +929,31 @@ struct B2PredCache : DescCacheBase {
 		for (int s = 0; s < n_types; ++s) {
 			auto & sc = by_species[s];
 			const auto & E = envs.m_descriptors[s];
-			const int n_sp = mat_rows(E);
-			const int n_c  = mat_cols(E);
+			const int n_sp = E.GetRows();
+			const int n_c  = E.GetCols();
 			sc.n_sparse = n_sp;
 			if (n_sp == 0 || n_c == 0)
 				continue;
-			if (n_c != expected_nd)
-				fatal_pred_error("B2 sparse descriptor column count does not match settings.");
+			if (n_c != expected_nd) {
+				m_IN.pkiprintf_err( "\nB2PredCache::build(): Error: B2 sparse descriptor column count does not match settings.\n\n" );
+				PKABORT;
+			}
 
 			sc.blocks.resize(n_blocks);
-			const double * E_ptr = mat_data(E);
-			const size_t ld_E    = static_cast<size_t>(n_sp);
+			const double * E_ptr = E.GetRawPointer_CM_Const();
+			const size_t ld_E    = (size_t)n_sp;
 
-			#pragma omp parallel for schedule(dynamic, 1)
+			PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 			for (int b = 0; b < n_blocks; ++b) {
 				PairBlock & pb = sc.blocks[b];
 				pb.s1        = blk_s1[b];
 				pb.s2        = blk_s2[b];
 				pb.orig_cols = blk_orig_cols[b];
-				pb.n_cols    = static_cast<int>(pb.orig_cols.size());
+				pb.n_cols    = (int)pb.orig_cols.size();
 
 				std::vector<uint8_t> row_nz(n_sp, 0);
 				for (int c = 0; c < pb.n_cols; ++c) {
-					const double * src = E_ptr + static_cast<size_t>(pb.orig_cols[c]) * ld_E;
+					const double * src = E_ptr + (size_t)pb.orig_cols[c] * ld_E;
 					for (int i = 0; i < n_sp; ++i) {
 						if (src[i] != 0.0) row_nz[i] = 1;
 					}
@@ -946,7 +963,7 @@ struct B2PredCache : DescCacheBase {
 					if (row_nz[i]) pb.e_rows.push_back(i);
 				}
 
-				const int mb = static_cast<int>(pb.e_rows.size());
+				const int mb = (int)pb.e_rows.size();
 				pb.E_sub_T.resize(pb.n_cols, mb);
 				if (mb == 0) continue;
 
@@ -954,13 +971,13 @@ struct B2PredCache : DescCacheBase {
 				for (int r0 = 0; r0 < mb; r0 += 64) {
 					const int rb = std::min(64, mb - r0);
 					for (int c = 0; c < pb.n_cols; ++c) {
-						const double * src = E_ptr + static_cast<size_t>(pb.orig_cols[c]) * ld_E;
+						const double * src = E_ptr + (size_t)pb.orig_cols[c] * ld_E;
 						if (mb == n_sp) {
 							for (int r = 0; r < rb; ++r)
-								dst_base[static_cast<size_t>(r0 + r) * pb.n_cols + c] = src[r0 + r];
+								dst_base[(size_t)(r0 + r) * pb.n_cols + c] = src[r0 + r];
 						} else {
 							for (int r = 0; r < rb; ++r)
-								dst_base[static_cast<size_t>(r0 + r) * pb.n_cols + c] = src[pb.e_rows[r0 + r]];
+								dst_base[(size_t)(r0 + r) * pb.n_cols + c] = src[pb.e_rows[r0 + r]];
 						}
 					}
 				}
@@ -974,20 +991,20 @@ struct B2PredCache : DescCacheBase {
 		if (total_sparse > 0 && total_sparse <= 1024) {
 			struct PreTask { int s; int sp; };
 			std::vector<PreTask> pre_tasks;
-			pre_tasks.reserve(static_cast<size_t>(n_types) * static_cast<size_t>(nos));
+			pre_tasks.reserve((size_t)n_types * (size_t)nos);
 
 			for (int s = 0; s < n_types; ++s) {
 				auto & sc = by_species[s];
 				if (sc.n_sparse == 0 || sc.blocks.empty())
 					continue;
 				sc.has_pre_E = true;
-				sc.E_pre.resize(static_cast<size_t>(nos) * static_cast<size_t>(n_l));
+				sc.E_pre.resize((size_t)nos * (size_t)n_l);
 				for (int sp = 0; sp < nos; ++sp)
 					pre_tasks.push_back({s, sp});
 			}
 
-			const int n_pre = static_cast<int>(pre_tasks.size());
-			#pragma omp parallel for schedule(dynamic, 1)
+			const int n_pre = (int)pre_tasks.size();
+			PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 			for (int t = 0; t < n_pre; ++t) {
 				const int s  = pre_tasks[t].s;
 				const int sp = pre_tasks[t].sp;
@@ -997,7 +1014,7 @@ struct B2PredCache : DescCacheBase {
 				const int cols = nos * N;
 
 				for (int l = 0; l < n_l; ++l)
-					sc.E_pre[static_cast<size_t>(sp) * n_l + l].setZero(rows, cols);
+					sc.E_pre[(size_t)sp * n_l + l].setZero(rows, cols);
 
 				for (int s_other = 0; s_other < nos; ++s_other) {
 					int b = 0, mode = 0;
@@ -1006,7 +1023,7 @@ struct B2PredCache : DescCacheBase {
 					else                   { b = b2_pair_block_id(s_other, sp, nos); mode = 2; }
 
 					const auto & pb = sc.blocks[b];
-					const int mb    = static_cast<int>(pb.e_rows.size());
+					const int mb    = (int)pb.e_rows.size();
 					if (mb == 0) continue;
 
 					const int col_base = s_other * N;
@@ -1022,12 +1039,12 @@ struct B2PredCache : DescCacheBase {
 								for (int n2 = n1; n2 < N; ++n2) {
 									if (n1 == n2) {
 										for (int l = 0; l < n_l; ++l)
-											sc.E_pre[static_cast<size_t>(sp) * n_l + l](
+											sc.E_pre[(size_t)sp * n_l + l](
 												row_base + n1, col_base + n1) = 2.0 * col[ci++];
 									} else {
 										for (int l = 0; l < n_l; ++l) {
 											const double val = col[ci++];
-											auto & M = sc.E_pre[static_cast<size_t>(sp) * n_l + l];
+											auto & M = sc.E_pre[(size_t)sp * n_l + l];
 											M(row_base + n1, col_base + n2) = val;
 											M(row_base + n2, col_base + n1) = val;
 										}
@@ -1044,7 +1061,7 @@ struct B2PredCache : DescCacheBase {
 							for (int n1 = 0; n1 < N; ++n1) {
 								for (int n2 = 0; n2 < N; ++n2) {
 									for (int l = 0; l < n_l; ++l)
-										sc.E_pre[static_cast<size_t>(sp) * n_l + l](
+										sc.E_pre[(size_t)sp * n_l + l](
 											row_base + n1, col_base + n2) = col[ci++];
 								}
 							}
@@ -1058,7 +1075,7 @@ struct B2PredCache : DescCacheBase {
 							for (int n1 = 0; n1 < N; ++n1) {
 								for (int n2 = 0; n2 < N; ++n2) {
 									for (int l = 0; l < n_l; ++l)
-										sc.E_pre[static_cast<size_t>(sp) * n_l + l](
+										sc.E_pre[(size_t)sp * n_l + l](
 											row_base + n2, col_base + n1) = col[ci++];
 								}
 							}
@@ -1094,10 +1111,10 @@ static void compute_b2_dot_vals(
 	const int n_harmonics  = n_l * n_l;
 	const int no_bond_vals = N * n_harmonics;
 	const int n_blocks     = pred_cache.n_blocks;
-	const int n_types      = static_cast<int>(pred_cache.by_species.size());
+	const int n_types      = (int)pred_cache.by_species.size();
 
-	const double * sbv   = mat_data(struc.m_single_bond_vals);
-	const size_t   sbv_y = static_cast<size_t>(mat_rows(struc.m_single_bond_vals));
+	const double * sbv   = struc.m_single_bond_vals.GetRawPointer_CM_Const();
+	const size_t   sbv_y = (size_t)struc.m_single_bond_vals.GetRows();
 
 	const bool use_bitmask   = (nos <= 64);
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
@@ -1158,7 +1175,7 @@ static void compute_b2_dot_vals(
 		slot.cached_sbv_mask[s].assign(n_struc, full_mask);
 
 		if (n_struc > 0) {
-			const double * norms = vec_data(struc.m_descriptor_norms[s]);
+			const double * norms = struc.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int j = 0; j < n_struc; ++j) {
 				if (norms[j] < kEmptyThresh)
 					continue;
@@ -1166,10 +1183,10 @@ static void compute_b2_dot_vals(
 				if (!use_bitmask) continue;
 
 				const int atom = struc.m_atom_indices[s][j];
-				const double * sbv_atom = sbv + static_cast<size_t>(atom) * sbv_y;
+				const double * sbv_atom = sbv + (size_t)atom * sbv_y;
 				uint64_t bm = 0;
 				for (int sp = 0; sp < nos; ++sp) {
-					const double * blk = sbv_atom + static_cast<size_t>(sp) * no_bond_vals;
+					const double * blk = sbv_atom + (size_t)sp * no_bond_vals;
 					for (int p = 0; p < no_bond_vals; ++p) {
 						if (blk[p] != 0.0) { bm |= (uint64_t{1} << sp); break; }
 					}
@@ -1182,13 +1199,13 @@ static void compute_b2_dot_vals(
 			continue;
 
 		slot.cached_dot_off[s] = total_dot;
-		total_dot += static_cast<size_t>(n_sparse) * static_cast<size_t>(n_struc);
+		total_dot += (size_t)n_sparse * (size_t)n_struc;
 
 		s_atoms[s].resize(n_blocks);
 
 		for (int b = 0; b < n_blocks; ++b) {
 			const auto & pb = sc.blocks[b];
-			const int mb    = static_cast<int>(pb.e_rows.size());
+			const int mb    = (int)pb.e_rows.size();
 			if (mb == 0) continue;
 
 			const uint64_t bit1 = use_bitmask ? (uint64_t{1} << pb.s1) : 0;
@@ -1206,7 +1223,7 @@ static void compute_b2_dot_vals(
 				}
 			}
 
-			const int ns = static_cast<int>(s_atoms[s][b].size());
+			const int ns = (int)s_atoms[s][b].size();
 			if (ns == 0) continue;
 
 			// Keep thread-local S_tile <= ~300 KB (L2-resident) while saturating all cores
@@ -1221,7 +1238,7 @@ static void compute_b2_dot_vals(
 				if (nc <= 0) break;
 				dot_tasks.push_back({
 					s, b, c0, nc,
-					static_cast<int64_t>(pb.n_cols) * static_cast<int64_t>(mb) * static_cast<int64_t>(nc)
+					(int64_t)pb.n_cols * (int64_t)mb * (int64_t)nc
 				});
 				c0 += nc;
 			}
@@ -1239,7 +1256,7 @@ static void compute_b2_dot_vals(
 		return x.weight > y.weight;
 	});
 
-	const int n_dot       = static_cast<int>(dot_tasks.size());
+	const int n_dot       = (int)dot_tasks.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min(max_threads, std::max(1, n_dot));
@@ -1248,14 +1265,14 @@ static void compute_b2_dot_vals(
 	double * dot_ptr = slot.dot_buf.ensure(total_dot);
 	std::unique_ptr<DotSpinLock[]> col_locks(new DotSpinLock[std::max(1, total_struc)]);
 
-	#pragma omp parallel num_threads(use_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		thread_local std::vector<double> s_tile_buf;
 		thread_local std::vector<double> tmp_dot_buf;
 		alignas(64) double tile[8][32];
 
 		// 1. Zero dot_ptr in parallel
-		#pragma omp for schedule(static)
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int c_idx = 0; c_idx < total_struc; ++c_idx) {
 			int s = 0;
 			while (s + 1 < n_types && c_idx >= c_struc[s + 1]) ++s;
@@ -1263,14 +1280,14 @@ static void compute_b2_dot_vals(
 			const int n_sp = slot.cached_n_sparse[s];
 			if (n_sp > 0) {
 				std::memset(
-					dot_ptr + slot.cached_dot_off[s] + static_cast<size_t>(j) * n_sp,
-					0, static_cast<size_t>(n_sp) * sizeof(double)
+					dot_ptr + slot.cached_dot_off[s] + (size_t)j * n_sp,
+					0, (size_t)n_sp * sizeof(double)
 				);
 			}
 		}
 
 		// 2. L2-fused packS_tile + TN DGEMM + per-atom locked scatter
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_dot; ++t) {
 			const auto & dt     = dot_tasks[t];
 			const int s         = dt.s;
@@ -1279,19 +1296,19 @@ static void compute_b2_dot_vals(
 			const auto & satom  = s_atoms[s][b];
 			const int n_sp      = slot.cached_n_sparse[s];
 			const int n_st      = slot.cached_n_struc[s];
-			const int ns        = static_cast<int>(satom.size());
-			const int mb        = static_cast<int>(pb.e_rows.size());
+			const int ns        = (int)satom.size();
+			const int mb        = (int)pb.e_rows.size();
 			const int n_cols    = pb.n_cols;
-			const size_t ld_p   = static_cast<size_t>(padded_ld(n_cols));
+			const size_t ld_p   = (int)padded_ld(n_cols);
 
-			const size_t need_s = ld_p * static_cast<size_t>(dt.nc);
+			const size_t need_s = ld_p * (size_t)dt.nc;
 			if (s_tile_buf.size() < need_s)
 				s_tile_buf.resize(need_s);
 
 			// Pack S_tile (n_cols x dt.nc, stride ld_p) directly into L2 using 8x32 stack tile
 			const auto & S    = struc.m_descriptors[s];
-			const double * Sp = mat_data(S);
-			const size_t ld_S = static_cast<size_t>(mat_rows(S));
+			const double * Sp = S.GetRawPointer_CM_Const();
+			const size_t ld_S = (size_t)S.GetRows();
 			const bool dense_j = (ns == n_st);
 
 			for (int cc0 = 0; cc0 < n_cols; cc0 += 32) {
@@ -1301,23 +1318,23 @@ static void compute_b2_dot_vals(
 					if (dense_j) {
 						const int j_base = dt.c0 + jj0;
 						for (int cc = 0; cc < cb; ++cc) {
-							const double * src = Sp + static_cast<size_t>(pb.orig_cols[cc0 + cc]) * ld_S + j_base;
+							const double * src = Sp + (size_t)pb.orig_cols[cc0 + cc] * ld_S + j_base;
 							for (int k = 0; k < jb; ++k)
 								tile[k][cc] = src[k];
 						}
 					} else {
 						const int * j_ptr = satom.data() + dt.c0 + jj0;
 						for (int cc = 0; cc < cb; ++cc) {
-							const double * src = Sp + static_cast<size_t>(pb.orig_cols[cc0 + cc]) * ld_S;
+							const double * src = Sp + (size_t)pb.orig_cols[cc0 + cc] * ld_S;
 							for (int k = 0; k < jb; ++k)
 								tile[k][cc] = src[j_ptr[k]];
 						}
 					}
 					for (int k = 0; k < jb; ++k) {
 						std::memcpy(
-							s_tile_buf.data() + static_cast<size_t>(jj0 + k) * ld_p + cc0,
+							s_tile_buf.data() + (size_t)(jj0 + k) * ld_p + cc0,
 							tile[k],
-							static_cast<size_t>(cb) * sizeof(double)
+							(size_t)cb * sizeof(double)
 						);
 					}
 				}
@@ -1325,7 +1342,7 @@ static void compute_b2_dot_vals(
 
 			Eigen::Map<const Eigen::MatrixXd, 0, Eigen::OuterStride<>> S_slice(
 				s_tile_buf.data(), n_cols, dt.nc,
-				Eigen::OuterStride<>(static_cast<Eigen::Index>(ld_p))
+				Eigen::OuterStride<>((Eigen::Index)ld_p)
 			);
 
 			double * dot_s_base = dot_ptr + slot.cached_dot_off[s];
@@ -1334,7 +1351,7 @@ static void compute_b2_dot_vals(
 
 			for (int r0 = 0; r0 < mb; r0 += mr_step) {
 				const int mr = std::min(mr_step, mb - r0);
-				const size_t need_tmp = static_cast<size_t>(mr) * static_cast<size_t>(dt.nc);
+				const size_t need_tmp = (size_t)mr * (size_t)dt.nc;
 				if (tmp_dot_buf.size() < need_tmp)
 					tmp_dot_buf.resize(need_tmp);
 
@@ -1345,7 +1362,7 @@ static void compute_b2_dot_vals(
 				const int * erows = pb.e_rows.data() + r0;
 				for (int cc = 0; cc < dt.nc; ++cc) {
 					const int j            = satom[dt.c0 + cc];
-					double * dst_col       = dot_s_base + static_cast<size_t>(j) * n_sp;
+					double * dst_col       = dot_s_base + (size_t)j * n_sp;
 					const double * src_col = tmp_dot.col(cc).data();
 
 					col_locks[c_struc[s] + j].lock();
@@ -1398,12 +1415,12 @@ static void compute_b2_force_dot_adjoint(
 	const int n_harmonics  = n_l * n_l;
 	const int no_bond_vals = N * n_harmonics;
 	const int n_blocks     = pred_cache.n_blocks;
-	const int n_types      = static_cast<int>(pred_cache.by_species.size());
+	const int n_types      = (int)pred_cache.by_species.size();
 
-	const double * sbv    = mat_data(struc.m_single_bond_vals);
-	const double * sbfd   = mat_data(struc.m_single_bond_force_dervs);
-	const size_t   sbv_y  = static_cast<size_t>(mat_rows(struc.m_single_bond_vals));
-	const size_t   sbfd_y = static_cast<size_t>(mat_rows(struc.m_single_bond_force_dervs));
+	const double * sbv    = struc.m_single_bond_vals.GetRawPointer_CM_Const();
+	const double * sbfd   = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	const size_t   sbv_y  = (size_t)struc.m_single_bond_vals.GetRows();
+	const size_t   sbfd_y = (size_t)struc.m_single_bond_force_dervs.GetRows();
 
 	const bool use_bitmask   = (nos <= 64);
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
@@ -1443,7 +1460,7 @@ static void compute_b2_force_dot_adjoint(
 			continue;
 
 		if (n_sparse == 0 || sc.blocks.empty()) {
-			const size_t n_f1 = static_cast<size_t>(struc.m_n_neighbors_by_type[s]) * 3;
+			const size_t n_f1 = (size_t)struc.m_n_neighbors_by_type[s] * 3;
 			if (n_f1 > 0)
 				std::memset(f1_ptr + f1_off[s], 0, n_f1 * sizeof(double));
 			continue;
@@ -1475,11 +1492,11 @@ static void compute_b2_force_dot_adjoint(
 		w.v_atoms.resize(n_blocks);
 		w.v_off.assign(n_blocks, 0);
 		w.wsub_off.assign(n_blocks, 0);
-		w.v_pos.assign(static_cast<size_t>(n_blocks) * n_struc, -1);
+		w.v_pos.assign((size_t)n_blocks * n_struc, -1);
 
 		for (int b = 0; b < n_blocks; ++b) {
 			const auto & pb = sc.blocks[b];
-			const int mb    = static_cast<int>(pb.e_rows.size());
+			const int mb    = (int)pb.e_rows.size();
 			if (mb == 0) continue;
 
 			const uint64_t bit1 = use_bitmask ? (uint64_t{1} << pb.s1) : 0;
@@ -1497,22 +1514,22 @@ static void compute_b2_force_dot_adjoint(
 					active = (n1 && b2) || (n2 && b1);
 				}
 				if (active) {
-					w.v_pos[static_cast<size_t>(b) * n_struc + j] = static_cast<int>(w.v_atoms[b].size());
+					w.v_pos[(size_t)b * n_struc + j] = (int)w.v_atoms[b].size();
 					w.v_atoms[b].push_back(j);
 				}
 			}
 
-			const int nv = static_cast<int>(w.v_atoms[b].size());
+			const int nv = (int)w.v_atoms[b].size();
 			if (nv > 0) {
 				w.v_off[b] = total_V;
-				total_V += static_cast<size_t>(pb.n_cols) * nv;
+				total_V += (size_t)pb.n_cols * nv;
 				if (!(mb == n_sparse && nv == n_struc)) {
 					w.wsub_off[b] = total_Wsub;
-					total_Wsub += static_cast<size_t>(mb) * nv;
+					total_Wsub += (size_t)mb * nv;
 					for (int jj0 = 0; jj0 < nv; jj0 += 32)
 						packW_tasks.push_back({s, b, jj0, std::min(32, nv - jj0)});
 				}
-				v_blocks.push_back({s, b, static_cast<int64_t>(pb.n_cols) * mb * nv});
+				v_blocks.push_back({s, b, (int64_t)pb.n_cols * mb * nv});
 			}
 		}
 	}
@@ -1527,7 +1544,7 @@ static void compute_b2_force_dot_adjoint(
 	constexpr int jb_target = 48;
 	v_tasks.reserve(v_blocks.size() * 4);
 	for (const auto & vb : v_blocks) {
-		const int nv       = static_cast<int>(sw[vb.s].v_atoms[vb.b].size());
+		const int nv       = (int)sw[vb.s].v_atoms[vb.b].size();
 		const int n_strips = std::max(1, (nv + jb_target - 1) / jb_target);
 		int j0 = 0;
 		for (int st = 0; st < n_strips; ++st) {
@@ -1542,9 +1559,9 @@ static void compute_b2_force_dot_adjoint(
 		}
 	}
 
-	const int n_atoms     = static_cast<int>(all_atoms.size());
-	const int n_packW     = static_cast<int>(packW_tasks.size());
-	const int n_v         = static_cast<int>(v_tasks.size());
+	const int n_atoms     = (int)all_atoms.size();
+	const int n_packW     = (int)packW_tasks.size();
+	const int n_v         = (int)v_tasks.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min(max_threads, std::max({1, n_v, n_atoms}));
@@ -1558,29 +1575,29 @@ static void compute_b2_force_dot_adjoint(
 	double t2 = t1, t3 = t1;
 #endif
 
-	#pragma omp parallel num_threads(use_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		thread_local std::vector<double> w_bond;
-		if (w_bond.size() < static_cast<size_t>(n_radial) * n_harmonics)
-			w_bond.resize(static_cast<size_t>(n_radial) * n_harmonics);
+		if (w_bond.size() < (size_t)n_radial * n_harmonics)
+			w_bond.resize((size_t)n_radial * n_harmonics);
 
 		// 1. Pack W_sub in 32-atom chunks across all sparse blocks
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packW; ++t) {
 			const auto & pt  = packW_tasks[t];
 			const auto & pb  = pred_cache.by_species[pt.s].blocks[pt.b];
 			const auto & w   = sw[pt.s];
 			const int n_sp   = w.n_sparse;
-			const int mb     = static_cast<int>(pb.e_rows.size());
+			const int mb     = (int)pb.e_rows.size();
 			const auto & va  = w.v_atoms[pt.b];
 			double * dst_blk = Wsub_ptr + w.wsub_off[pt.b];
 
 			for (int k = 0; k < pt.jjb; ++k) {
 				const int jj = pt.jj0 + k;
-				const double * src = W_ptr + w.dot_off + static_cast<size_t>(va[jj]) * n_sp;
-				double * dst       = dst_blk + static_cast<size_t>(jj) * mb;
+				const double * src = W_ptr + w.dot_off + (size_t)va[jj] * n_sp;
+				double * dst       = dst_blk + (size_t)jj * mb;
 				if (mb == n_sp) {
-					std::memcpy(dst, src, static_cast<size_t>(mb) * sizeof(double));
+					std::memcpy(dst, src, (size_t)mb * sizeof(double));
 				} else {
 					for (int r = 0; r < mb; ++r)
 						dst[r] = src[pb.e_rows[r]];
@@ -1588,37 +1605,37 @@ static void compute_b2_force_dot_adjoint(
 			}
 		}
 #ifdef CXF_PROFILE_PRED
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ t2 = omp_get_wtime(); }
 #endif
 
 		// 2. Contiguous NN DGEMM: V_strip = E_sub_T * W_strip
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_v; ++t) {
 			const auto & vt = v_tasks[t];
 			const auto & pb = pred_cache.by_species[vt.s].blocks[vt.b];
 			const auto & w  = sw[vt.s];
-			const int mb    = static_cast<int>(pb.e_rows.size());
-			const int nv    = static_cast<int>(w.v_atoms[vt.b].size());
+			const int mb    = (int)pb.e_rows.size();
+			const int nv    = (int)w.v_atoms[vt.b].size();
 			const double * Wb_p = (mb == w.n_sparse && nv == w.n_struc)
 									  ? (W_ptr + w.dot_off)
 									  : (Wsub_ptr + w.wsub_off[vt.b]);
 
 			Eigen::Map<const Eigen::MatrixXd> W_strip(
-				Wb_p + static_cast<size_t>(vt.j0) * mb, mb, vt.jb
+				Wb_p + (size_t)vt.j0 * mb, mb, vt.jb
 			);
 			Eigen::Map<Eigen::MatrixXd> V_strip(
-				V_packed + w.v_off[vt.b] + static_cast<size_t>(vt.j0) * pb.n_cols, pb.n_cols, vt.jb
+				V_packed + w.v_off[vt.b] + (size_t)vt.j0 * pb.n_cols, pb.n_cols, vt.jb
 			);
 			V_strip.noalias() = pb.E_sub_T * W_strip;
 		}
 #ifdef CXF_PROFILE_PRED
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ t3 = omp_get_wtime(); }
 #endif
 
 		// 3. Bond contraction (V -> w_bond -> real f1 per neighbor)
-		#pragma omp for schedule(dynamic, 2)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
 		for (int idx = 0; idx < n_atoms; ++idx) {
 			const int s       = all_atoms[idx].s;
 			const int j       = all_atoms[idx].j;
@@ -1627,32 +1644,32 @@ static void compute_b2_force_dot_adjoint(
 			if (n_neigh == 0)
 				continue;
 
-			double * f1_atom = f1_ptr + f1_off[s] + static_cast<size_t>(c_neigh) * 3;
+			double * f1_atom = f1_ptr + f1_off[s] + (size_t)c_neigh * 3;
 			if (!slot.cached_valid_atom[s][j]) {
-				std::memset(f1_atom, 0, static_cast<size_t>(n_neigh) * 3 * sizeof(double));
+				std::memset(f1_atom, 0, (size_t)n_neigh * 3 * sizeof(double));
 				continue;
 			}
 
 			const auto & w    = sw[s];
 			const auto & sc   = pred_cache.by_species[s];
 			const int atom    = struc.m_atom_indices[s][j];
-			const double * sbv_atom = sbv + static_cast<size_t>(atom) * sbv_y;
+			const double * sbv_atom = sbv + (size_t)atom * sbv_y;
 			const uint64_t nm = w.neigh_mask[j];
 			const uint64_t bm = slot.cached_sbv_mask[s][j];
 
 			for (int sp = 0; sp < nos; ++sp) {
 				if (!use_bitmask || (nm & (uint64_t{1} << sp))) {
-					std::memset(&w_bond[static_cast<size_t>(sp) * no_bond_vals], 0,
-								static_cast<size_t>(no_bond_vals) * sizeof(double));
+					std::memset(&w_bond[(size_t)sp * no_bond_vals], 0,
+								(size_t)no_bond_vals * sizeof(double));
 				}
 			}
 
 			for (int b = 0; b < n_blocks; ++b) {
-				const int jj = w.v_pos[static_cast<size_t>(b) * w.n_struc + j];
+				const int jj = w.v_pos[(size_t)b * w.n_struc + j];
 				if (jj < 0) continue;
 
 				const auto & pb     = sc.blocks[b];
-				const double * vcol = V_packed + w.v_off[b] + static_cast<size_t>(jj) * pb.n_cols;
+				const double * vcol = V_packed + w.v_off[b] + (size_t)jj * pb.n_cols;
 				const int s1 = pb.s1, s2 = pb.s2;
 				int ci = 0;
 
@@ -1713,22 +1730,22 @@ static void compute_b2_force_dot_adjoint(
 				}
 			}
 
-			const size_t fstart_a = static_cast<size_t>(force_start[atom]);
+			const size_t fstart_a = (size_t)force_start[atom];
 			for (int k = 0; k < n_neigh; ++k) {
 				const int neigh_idx = struc.m_neighbor_indices[s][c_neigh + k];
 				const int k0        = atom_species[neigh_idx] * no_bond_vals;
-				const size_t frow   = fstart_a + static_cast<size_t>(k) * 3;
+				const size_t frow   = fstart_a + (size_t)k * 3;
 
 				double f1_0 = 0.0, f1_1 = 0.0, f1_2 = 0.0;
 				for (int p = 0; p < no_bond_vals; ++p) {
 					const double wp    = w_bond[k0 + p];
-					const double * col = sbfd + static_cast<size_t>(k0 + p) * sbfd_y + frow;
+					const double * col = sbfd + (size_t)(k0 + p) * sbfd_y + frow;
 					f1_0 += wp * col[0];
 					f1_1 += wp * col[1];
 					f1_2 += wp * col[2];
 				}
 
-				double * dst = f1_atom + static_cast<size_t>(k) * 3;
+				double * dst = f1_atom + (size_t)k * 3;
 				dst[0] = f1_0;
 				dst[1] = f1_1;
 				dst[2] = f1_2;
@@ -1760,6 +1777,7 @@ static void compute_b2_force_dot_adjoint(
 //   - Block-parallel B3Dot DGEMM + single-read conflict-free tiled packS
 // =============================================================================
 
+
 // Cache-line-padded spinlock (C++17-compatible; held for ~100-300 ns)
 struct alignas(64) PaddedSpinLock {
 	std::atomic<uint8_t> locked{0};
@@ -1777,6 +1795,9 @@ struct alignas(64) PaddedSpinLock {
 	}
 };
 
+
+
+
 // Pad S_packed leading dimension to 64 B alignment and away from 4 KB (512-double)
 // Zen 4 L1D set-associativity multiples.
 inline int padded_b3_ld(int n_cols) {
@@ -1787,6 +1808,9 @@ inline int padded_b3_ld(int n_cols) {
 	return ld;
 }
 
+
+
+
 // Standard textbook Wigner-3j symbol via Racah formula (Condon-Shortley phase)
 static double compute_wigner3j(int j1, int j2, int j3, int m1, int m2, int m3) {
 	if (m1 + m2 + m3 != 0) return 0.0;
@@ -1794,14 +1818,14 @@ static double compute_wigner3j(int j1, int j2, int j3, int m1, int m2, int m3) {
 	if (j3 < std::abs(j1 - j2) || j3 > j1 + j2) return 0.0;
 
 	const int max_n = j1 + j2 + j3 + 1;
-	std::vector<double> fact(static_cast<size_t>(max_n) + 1, 1.0);
+	std::vector<double> fact((size_t)max_n + 1, 1.0);
 	const bool use_log = (max_n > 170);
 	if (use_log) {
 		for (int n = 0; n <= max_n; ++n)
-			fact[n] = std::lgamma(static_cast<double>(n + 1));
+			fact[n] = std::lgamma((double)(n + 1));
 	} else {
 		for (int n = 2; n <= max_n; ++n)
-			fact[n] = fact[n - 1] * static_cast<double>(n);
+			fact[n] = fact[n - 1] * (double)n;
 	}
 
 	const int k_min = std::max({0, j2 - j3 - m1, j1 - j3 + m2});
@@ -1852,8 +1876,12 @@ static double compute_wigner3j(int j1, int j2, int j3, int m1, int m2, int m3) {
 	}
 }
 
+
+
+
 // Per-l_idx angular basis structured for separable U1/U3 cube contraction
 struct B3AngularBasis {
+
 	struct MTriplet {
 		int m1_off = 0; // in [0, l1]       (h1 = h1_base + m1_off)
 		int h1     = 0;
@@ -1938,9 +1966,12 @@ struct B3AngularBasis {
 				}
 			}
 		}
-		n_ls = static_cast<int>(l_blocks.size());
+		n_ls = (int)l_blocks.size();
 	}
 };
+
+
+
 
 struct B3PredCache : DescCacheBase {
 
@@ -1977,7 +2008,6 @@ struct B3PredCache : DescCacheBase {
 	std::vector<int> tri_dst_idx[4];
 	std::vector<SpeciesCache> by_species;
 
-	//B3PredCache() { kind = DescKind::B3; }
 
 	void build(const CXF_ClusterDescriptor & envs, int nos_, int N_, int lmax_) {
 
@@ -2073,13 +2103,15 @@ struct B3PredCache : DescCacheBase {
 		for (int s = 0; s < n_types; ++s) {
 			auto & sc      = by_species[s];
 			const auto & E = envs.m_descriptors[s];
-			const int n_sp = mat_rows(E);
-			const int n_c  = mat_cols(E);
+			const int n_sp = E.GetRows();
+			const int n_c  = E.GetCols();
 			sc.n_sparse    = n_sp;
 			if (n_sp == 0 || n_c == 0)
 				continue;
-			if (n_c != n_d)
-				fatal_pred_error("B3 sparse descriptor column count does not match settings / angular basis.");
+			if (n_c != n_d) {
+				m_IN.pkiprintf_err( "\nB3PredCache::build(): Error: B3 sparse descriptor column count does not match settings / angular basis.\n\n" );
+				PKABORT;
+			}
 
 			sc.blocks.resize(n_blocks);
 			for (int b = 0; b < n_blocks; ++b)
@@ -2091,7 +2123,7 @@ struct B3PredCache : DescCacheBase {
 		});
 
 		const int n_tasks = static_cast<int>(tasks.size());
-		#pragma omp parallel for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_tasks; ++t) {
 			const int s       = tasks[t].s;
 			const int b       = tasks[t].b;
@@ -2099,7 +2131,7 @@ struct B3PredCache : DescCacheBase {
 			const int n_sp    = by_species[s].n_sparse;
 			const auto & bm   = block_meta[b];
 			auto & tb         = by_species[s].blocks[b];
-			const double * Ep = mat_data(E);
+			const double * Ep = E.GetRawPointer_CM_Const();
 			const size_t ld_E = static_cast<size_t>(n_sp);
 
 			std::vector<uint8_t> row_nz(n_sp, 0);
@@ -2167,8 +2199,8 @@ static void compute_b3_dot_vals(
 	const int n_blocks     = pred_cache.n_blocks;
 	const int n_types      = static_cast<int>(pred_cache.by_species.size());
 
-	const std::complex<double> * sbv = cmat_data(struc.m_complex_single_bond_vals);
-	const size_t sbv_y = static_cast<size_t>(cmat_rows(struc.m_complex_single_bond_vals));
+	const std::complex<double> * sbv = struc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
+	const size_t sbv_y = static_cast<size_t>(struc.m_complex_single_bond_vals.GetRows());
 
 	const bool use_bitmask   = (nos <= 64);
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
@@ -2216,7 +2248,7 @@ static void compute_b3_dot_vals(
 		slot.cached_sbv_mask[s].assign(n_struc, full_mask);
 
 		if (n_struc > 0) {
-			const double * norms = vec_data(struc.m_descriptor_norms[s]);
+			const double * norms = struc.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int j = 0; j < n_struc; ++j) {
 				if (norms[j] < kEmptyThresh)
 					continue;
@@ -2242,8 +2274,10 @@ static void compute_b3_dot_vals(
 		if (n_sparse == 0 || n_struc == 0 || sc.blocks.empty())
 			continue;
 
-		if (mat_cols(struc.m_descriptors[s]) != pred_cache.n_d)
-			fatal_pred_error("B3 structure descriptor column count does not match sparse cache.");
+		if (struc.m_descriptors[s].GetCols() != pred_cache.n_d) {
+			inst.pkiprintf_err( "\ncompute_b3_dot_vals(): Error: B3 structure descriptor column count does not match sparse cache.\n\n" );
+			PKABORT;
+		}
 
 		slot.cached_dot_off[s] = total_dot;
 		total_dot += static_cast<size_t>(n_sparse) * n_struc;
@@ -2298,7 +2332,7 @@ static void compute_b3_dot_vals(
 		return;
 	}
 
-// Check max active sparse rows per block: for Regime 2 (max_mb <= 128),
+	// Check max active sparse rows per block: for Regime 2 (max_mb <= 128),
 	// L2-fused packS_tile + gemm eliminates the ~2.5 GB DRAM round-trip of S_packed.
 	int max_mb = 0;
 	for (const auto & db : dot_blocks) {
@@ -2350,13 +2384,13 @@ static void compute_b3_dot_vals(
 		const double td1 = omp_get_wtime();
 #endif
 
-		#pragma omp parallel num_threads(use_threads)
+		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
 			thread_local std::vector<double> s_tile_buf;
 			thread_local std::vector<double> tmp_dot_buf;
 			alignas(64) double tile[8][32];
 
-			#pragma omp for schedule(static)
+			PK_PRAGMA_OMP( "omp for schedule(static)" )
 			for (int c_idx = 0; c_idx < total_struc; ++c_idx) {
 				int s = 0;
 				while (s + 1 < n_types && c_idx >= c_struc[s + 1]) ++s;
@@ -2370,7 +2404,7 @@ static void compute_b3_dot_vals(
 				}
 			}
 
-			#pragma omp for schedule(dynamic, 1)
+			PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 			for (int t = 0; t < n_fused; ++t) {
 				const auto & ft      = fused_tasks[t];
 				const int s          = ft.s;
@@ -2390,8 +2424,8 @@ static void compute_b3_dot_vals(
 					s_tile_buf.resize(need_s);
 
 				const auto & S     = struc.m_descriptors[s];
-				const double * Sp  = mat_data(S);
-				const size_t ld_S  = static_cast<size_t>(mat_rows(S));
+				const double * Sp  = S.GetRawPointer_CM_Const();
+				const size_t ld_S  = static_cast<size_t>(S.GetRows());
 				const bool dense_j = (ns == n_st);
 
 				for (int cc0 = 0; cc0 < n_cols; cc0 += 32) {
@@ -2521,12 +2555,12 @@ static void compute_b3_dot_vals(
 	double td2 = td1;
 #endif
 
-	#pragma omp parallel num_threads(use_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		thread_local std::vector<double> tmp_dot_buf;
 		alignas(64) double tile[8][32];
 
-		#pragma omp for schedule(static)
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int c_idx = 0; c_idx < total_struc; ++c_idx) {
 			int s = 0;
 			while (s + 1 < n_types && c_idx >= c_struc[s + 1]) ++s;
@@ -2540,7 +2574,7 @@ static void compute_b3_dot_vals(
 			}
 		}
 
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packS; ++t) {
 			const auto & pt      = packS_tasks[t];
 			const auto & bm      = pred_cache.block_meta[pt.b];
@@ -2548,8 +2582,8 @@ static void compute_b3_dot_vals(
 			const int ns         = static_cast<int>(satom.size());
 			const int n_struc    = slot.cached_n_struc[pt.s];
 			const auto & S       = struc.m_descriptors[pt.s];
-			const double * Sp    = mat_data(S);
-			const size_t ld_S    = static_cast<size_t>(mat_rows(S));
+			const double * Sp    = S.GetRawPointer_CM_Const();
+			const size_t ld_S    = static_cast<size_t>(S.GetRows());
 			const size_t ld_pack = static_cast<size_t>(s_ld[pt.s][pt.b]);
 			double * dst_base    = S_packed + s_off[pt.s][pt.b];
 
@@ -2582,11 +2616,11 @@ static void compute_b3_dot_vals(
 			}
 		}
 #if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ td2 = omp_get_wtime(); }
 #endif
 
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_dot; ++t) {
 			const auto & dt      = dot_tasks[t];
 			const int s          = dt.s;
@@ -2651,6 +2685,7 @@ static void compute_b3_dot_vals(
 // Separable AVX-512-friendly L1D cube contraction kernels for B3
 // -----------------------------------------------------------------------------
 
+
 // U_re[m][0..N2-1] = sum_{a=0..N-1} v_re[(h_base+m)*N + a] * M[a*N2 + 0..N2-1]
 static inline void b3_contract_outer_dim(
 		const double * __restrict M,
@@ -2692,6 +2727,9 @@ static inline void b3_contract_outer_dim(
 		}
 	}
 }
+
+
+
 
 // Accumulates w_out[h_out*N + 0..N-1] += w3j * sum_{k=0..N-1} U[u_off][k*N + 0..N-1] * v[h_v*N + k]
 static inline void b3_contract_pair_to_w(
@@ -2740,6 +2778,7 @@ static inline void b3_contract_pair_to_w(
 
 
 static void compute_b3_force_dot_adjoint(
+		CPKInstance & inst,
 		const B3PredCache & pred_cache,
 		const CXF_DescriptorValues & struc,
 		const KernelDotSlot & slot,
@@ -2766,13 +2805,15 @@ static void compute_b3_force_dot_adjoint(
 	const int n_types      = static_cast<int>(pred_cache.by_species.size());
 	const int n_atoms_tot  = struc.m_n_atoms;
 
-	if (N > 64)
-		fatal_pred_error("B3 fast contraction supports N <= 64 radial functions per species.");
+	if (N > 64) {
+		inst.pkiprintf_err( "\ncompute_b3_force_dot_adjoint(): Error: B3 fast contraction supports N <= 64 radial functions per species.\n\n" );
+		PKABORT;
+	}
 
-	const std::complex<double> * sbv  = cmat_data(struc.m_complex_single_bond_vals);
-	const std::complex<double> * sbfd = cmat_data(struc.m_complex_single_bond_force_dervs);
-	const size_t sbv_y  = static_cast<size_t>(cmat_rows(struc.m_complex_single_bond_vals));
-	const size_t sbfd_y = static_cast<size_t>(cmat_rows(struc.m_complex_single_bond_force_dervs));
+	const std::complex<double> * sbv  = struc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
+	const std::complex<double> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+	const size_t sbv_y  = static_cast<size_t>(struc.m_complex_single_bond_vals.GetRows());
+	const size_t sbfd_y = static_cast<size_t>(struc.m_complex_single_bond_force_dervs.GetRows());
 
 	const bool use_bitmask   = (nos <= 64);
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
@@ -2936,7 +2977,7 @@ static void compute_b3_force_dot_adjoint(
 	std::vector<double> prof_lock(use_threads, 0.0);
 #endif
 
-	#pragma omp parallel num_threads(use_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 #ifdef CXF_PROFILE_PRED
 		const int tid = omp_get_thread_num();
@@ -2972,7 +3013,7 @@ static void compute_b3_force_dot_adjoint(
 		}
 
 		// 0. Zero w_bond_all in parallel
-		#pragma omp for schedule(static)
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int a = 0; a < n_atoms_tot; ++a) {
 			const size_t off = static_cast<size_t>(a) * static_cast<size_t>(n_rad_harm);
 			std::memset(w_bond_re_all + off, 0, static_cast<size_t>(n_rad_harm) * sizeof(double));
@@ -2980,7 +3021,7 @@ static void compute_b3_force_dot_adjoint(
 		}
 
 		// 1. Pack W_sub in 32-atom chunks across all sparse blocks
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packW; ++t) {
 			const auto & pt  = packW_tasks[t];
 			const auto & tb  = pred_cache.by_species[pt.s].blocks[pt.b];
@@ -3003,12 +3044,12 @@ static void compute_b3_force_dot_adjoint(
 			}
 		}
 #ifdef CXF_PROFILE_PRED
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ t2 = omp_get_wtime(); }
 #endif
 
 		// 2. Fused NN DGEMM (V_strip = E_sub_T * W_strip) + L1D separable cube contraction
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_v; ++t) {
 			const auto & vt  = v_tasks[t];
 			const int s      = vt.s;
@@ -3275,12 +3316,12 @@ static void compute_b3_force_dot_adjoint(
 		prof_vgemm[tid]  = my_vgemm;
 		prof_tcontr[tid] = my_tcontr;
 		prof_lock[tid]   = my_lock;
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ t3 = omp_get_wtime(); }
 #endif
 
 		// 3. Neighbor contraction: f1(k, c) = sum_p Re(sbfd(k, c, p) * w_bond(atom, sp_k, p))
-		#pragma omp for schedule(dynamic, 2)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
 		for (int idx = 0; idx < n_atoms; ++idx) {
 			const int s       = all_atoms[idx].s;
 			const int j       = all_atoms[idx].j;
@@ -3366,6 +3407,7 @@ static void compute_b3_force_dot_adjoint(
 //   (Appends directly inside the anonymous namespace from Part 3)
 // =============================================================================
 
+
 // -----------------------------------------------------------------------------
 // 1. Descriptor cache construction & dot-product dispatch
 // -----------------------------------------------------------------------------
@@ -3374,8 +3416,10 @@ static std::unique_ptr<DescCacheBase> build_desc_cache(
 		const CXF_Descriptor * desc,
 		const CXF_ClusterDescriptor & envs
 ) {
-	if (desc == nullptr)
-		fatal_pred_error("Null CXF_Descriptor pointer while building prediction cache.");
+	if (desc == nullptr) {
+		inst.pkiprintf_err( "\nbuild_desc_cache(): Error: Null CXF_Descriptor pointer while building prediction cache.\n\n" );
+		PKABORT;
+	}
 
 	const DescKind kind = parse_desc_kind(desc->m_descriptor_name);
 
@@ -3383,8 +3427,10 @@ static std::unique_ptr<DescCacheBase> build_desc_cache(
 		case DescKind::B1: {
 			const CXF_B1 *pdesc = (CXF_B1*)desc;
 			const auto & cfg    = pdesc->m_descriptor_settings;
-			if (cfg.size() < 2)
-				fatal_pred_error("B1 descriptor requires at least 2 settings (nos, N).");
+			if (cfg.size() < 2) {
+				inst.pkiprintf_err( "\nbuild_desc_cache(): Error: B1 descriptor requires at least 2 settings (nos, N).\n\n" );
+				PKABORT;
+			}
 			auto cache = std::make_unique<B1PredCache>( inst );
 			cache->build(envs, cfg[0], cfg[1]);
 			return cache;
@@ -3392,8 +3438,10 @@ static std::unique_ptr<DescCacheBase> build_desc_cache(
 		case DescKind::B2: {
 			const CXF_B2 *pdesc = (CXF_B2*)desc;
 			const auto & cfg    = pdesc->m_descriptor_settings;
-			if (cfg.size() < 3)
-				fatal_pred_error("B2 descriptor requires at least 3 settings (nos, N, lmax).");
+			if (cfg.size() < 3) {
+				inst.pkiprintf_err( "\nbuild_desc_cache(): Error: B2 descriptor requires at least 3 settings (nos, N, lmax).\n\n" );
+				PKABORT;
+			}
 			auto cache = std::make_unique<B2PredCache>( inst );
 			cache->build(envs, cfg[0], cfg[1], cfg[2]);
 			return cache;
@@ -3401,16 +3449,22 @@ static std::unique_ptr<DescCacheBase> build_desc_cache(
 		case DescKind::B3: {
 			const CXF_B3 *pdesc = (CXF_B3*)desc;
 			const auto & cfg    = pdesc->m_descriptor_settings;
-			if (cfg.size() < 3)
-				fatal_pred_error("B3 descriptor requires at least 3 settings (nos, N, lmax).");
+			if (cfg.size() < 3) {
+				inst.pkiprintf_err( "\nbuild_desc_cache(): Error: B3 descriptor requires at least 3 settings (nos, N, lmax).\n\n" );
+				PKABORT;
+			}
 			auto cache = std::make_unique<B3PredCache>( inst );
 			cache->build(envs, cfg[0], cfg[1], cfg[2]);
 			return cache;
 		}
 		default:
-			fatal_pred_error("Unsupported descriptor type in fast prediction path (expected B1, B2, or B3).");
+			inst.pkiprintf_err( "\nbuild_desc_cache(): Error: Unsupported descriptor type in fast prediction path (expected B1, B2, or B3).\n\n" );
+			PKABORT;
 	}
 }
+
+
+
 
 static void dispatch_compute_dot_vals(
 		CPKInstance & inst,
@@ -3430,9 +3484,13 @@ static void dispatch_compute_dot_vals(
 			compute_b3_dot_vals( inst, static_cast<const B3PredCache &>(cache), struc, slot, ws);
 			break;
 		default:
-			fatal_pred_error("Invalid DescKind in dispatch_compute_dot_vals.");
+			inst.pkiprintf_err( "\ndispatch_compute_dot_vals(): Error: Invalid DescKind in dispatch_compute_dot_vals.\n\n" );
+			PKABORT;
 	}
 }
+
+
+
 
 // -----------------------------------------------------------------------------
 // 2. Shared uncertainty computation from cached dot_vals (descriptor-agnostic)
@@ -3465,7 +3523,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 		return rho;
 	}
 
-	double * rho_ptr       = vec_data_rw(rho);
+	double * rho_ptr       = rho.GetRawPointer_RW();
 	const size_t total_dot = slot.cached_total_dot;
 	const double * dot_ptr = (total_dot > 0) ? slot.dot_buf.ptr : nullptr;
 	const auto & dot_off   = slot.cached_dot_off;
@@ -3476,7 +3534,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 		const int n_sp = envs.m_n_clusters_by_type[s];
 		inv_nr2[s].resize(n_sp);
 		if (n_sp > 0) {
-			const double * en = vec_data(envs.m_descriptor_norms[s]);
+			const double * en = envs.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int i = 0; i < n_sp; ++i) {
 				const double ni = en[i];
 				inv_nr2[s][i] = (ni < kEmptyThresh) ? 0.0 : (sig_sq / (ni * ni));
@@ -3495,9 +3553,9 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 				if (n_sp == 0 || n_st == 0) continue;
 				const int cs_env     = envs.m_cumulative_type_count[s];
 				const int cs_st      = c_struc[s];
-				const double * snorm = vec_data(struc.m_descriptor_norms[s]);
+				const double * snorm = struc.m_descriptor_norms[s].GetRawPointer_Const();
 
-				#pragma omp parallel for schedule(static)
+				PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
 				for (int j = 0; j < n_st; ++j) {
 					const double nj = snorm[j];
 					if (nj < kEmptyThresh) continue;
@@ -3518,7 +3576,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 		for (int s = 0; s < n_types; ++s) {
 			const int n_st = struc.m_n_clusters_by_type[s];
 			if (n_st == 0) continue;
-			const double * snorm = vec_data(struc.m_descriptor_norms[s]);
+			const double * snorm = struc.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int j = 0; j < n_st; ++j) {
 				if (snorm[j] >= kEmptyThresh) {
 					const int idx = c_struc[s] + j;
@@ -3580,28 +3638,36 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 
 	const int n_k_atoms   = static_cast<int>(k_atoms.size());
 	const int n_q_tasks   = static_cast<int>(q_tasks.size());
-	const int use_threads = std::min(omp_get_max_threads(), std::max({1, n_q_tasks, n_k_atoms}));
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int use_threads = std::min(omp_get_max_threads(), std::max({1, n_q_tasks, n_k_atoms}));
+	#else
+		constexpr int use_threads = 1;
+	#endif
 
 	// Reuse ws.W_buf for K_s^T so slot.dot_buf remains untouched for predict_mean(reuse_dot=true)
 	double * K_ptr     = (total_dot > 0) ? ws.W_buf.ensure(total_dot) : nullptr;
 	double * thr_q_all = ws.thr_q_buf.ensure(static_cast<size_t>(use_threads) * total_clusters);
 
-	#pragma omp parallel num_threads(use_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
-		const int tid = omp_get_thread_num();
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const int tid = omp_get_thread_num();
+		#else
+			constexpr int tid = 0;
+		#endif
 		thread_local std::vector<double> q_strip_buf;
 		double * my_q = thr_q_all + static_cast<size_t>(tid) * total_clusters;
 		std::memset(my_q, 0, static_cast<size_t>(total_clusters) * sizeof(double));
 
 		// 1. Build K_s^T(i, j) = (sig_sq / norm_i^2) * (1 / norm_j^2) * dot(i, j)^2
-		#pragma omp for schedule(static)
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int idx = 0; idx < n_k_atoms; ++idx) {
 			const int s    = k_atoms[idx].s;
 			const int j    = k_atoms[idx].j;
 			const int n_sp = kb.by_species[s].n_sparse;
 			double * k_col = K_ptr + dot_off[s] + static_cast<size_t>(j) * n_sp;
 
-			const double nj = vec_data(struc.m_descriptor_norms[s])[j];
+			const double nj = struc.m_descriptor_norms[s](j);
 			if (nj < kEmptyThresh) {
 				std::memset(k_col, 0, static_cast<size_t>(n_sp) * sizeof(double));
 				continue;
@@ -3616,7 +3682,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 		} // implicit barrier: K_ptr ready
 
 		// 2. Lower-triangular row-strip DGEMM + on-the-fly column-wise sum of squares
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_q_tasks; ++t) {
 			const auto & qt = q_tasks[t];
 			const int s     = qt.s;
@@ -3646,12 +3712,12 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 
 		// 3. Reduce Q_self and compute normalized spilling factor rho
 		const double inv_sig_sq = 1.0 / sig_sq;
-		#pragma omp for schedule(static)
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int s = 0; s < n_types; ++s) {
 			const int n_st = struc.m_n_clusters_by_type[s];
 			if (n_st == 0) continue;
 			const int base       = c_struc[s];
-			const double * snorm = vec_data(struc.m_descriptor_norms[s]);
+			const double * snorm = struc.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int j = 0; j < n_st; ++j) {
 				if (snorm[j] < kEmptyThresh)
 					continue; // rho stays 0.0
@@ -3693,8 +3759,10 @@ static void accumulate_ndp_predict_mean(
 #ifdef CXF_PROFILE_PRED
 	const double t0 = omp_get_wtime();
 #endif
-	if (hyps.empty())
-		fatal_pred_error("NormalizedDotProduct kernel has empty hyperparameter vector.");
+	if (hyps.empty()) {
+		inst.pkiprintf_err( "\naccumulate_ndp_predict_mean(): Error: NormalizedDotProduct kernel has empty hyperparameter vector.\n\n" );
+		PKABORT;
+	}
 
 	// 1. Reuse dot_vals from compute_cluster_uncertainties(), or compute them now
 	const bool did_reuse = reuse_dot && slot.matches_structure(struc);
@@ -3755,7 +3823,7 @@ static void accumulate_ndp_predict_mean(
 			all_atoms.push_back({s, j});
 
 		const int c_sparse = envs.m_cumulative_type_count[s];
-		const double * en  = vec_data(envs.m_descriptor_norms[s]);
+		const double * en  = envs.m_descriptor_norms[s].GetRawPointer_Const();
 		w_a[s].resize(n_sp);
 		for (int i = 0; i < n_sp; ++i) {
 			const double ni = en[i];
@@ -3769,9 +3837,9 @@ static void accumulate_ndp_predict_mean(
 		return;
 
 	const int n_act_atoms = static_cast<int>(all_atoms.size());
-	const int max_threads = omp_get_max_threads();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int max_threads = omp_get_max_threads();
 		const int w_threads   = std::min(max_threads, std::max(1, n_act_atoms));
 	#endif
 
@@ -3782,7 +3850,7 @@ static void accumulate_ndp_predict_mean(
 	double energy_total = 0.0;
 
 	// 2. Build adjoint weights W(i, j), energy_total, and f2_coeff[s][j]
-	#pragma omp parallel for num_threads(w_threads) reduction(+:energy_total) schedule(static)
+	PK_PRAGMA_OMP( "omp parallel for num_threads(w_threads) reduction(+:energy_total) schedule(static)" )
 	for (int idx = 0; idx < n_act_atoms; ++idx) {
 		const int s    = all_atoms[idx].s;
 		const int j    = all_atoms[idx].j;
@@ -3795,7 +3863,7 @@ static void accumulate_ndp_predict_mean(
 			continue;
 		}
 
-		const double nj      = vec_data(struc.m_descriptor_norms[s])[j];
+		const double nj      = struc.m_descriptor_norms[s](j);
 		const double inv_nj2 = 1.0 / (nj * nj);
 		const double * d_col = dot_ptr + off;
 		const double * a_ptr = w_a[s].data();
@@ -3831,12 +3899,13 @@ static void accumulate_ndp_predict_mean(
 			break;
 		case DescKind::B3:
 			compute_b3_force_dot_adjoint(
-				static_cast<const B3PredCache &>(cache), struc, slot,
+				inst, static_cast<const B3PredCache &>(cache), struc, slot,
 				W_ptr, atom_species, force_start, f1_ptr, f1_off, ws
 			);
 			break;
 		default:
-			fatal_pred_error("Invalid DescKind in accumulate_ndp_predict_mean.");
+			inst.pkiprintf_err( "\naccumulate_ndp_predict_mean(): Error: Invalid DescKind in accumulate_ndp_predict_mean.\n\n" );
+			PKABORT;
 	}
 
 #ifdef CXF_PROFILE_PRED
@@ -3844,7 +3913,11 @@ static void accumulate_ndp_predict_mean(
 #endif
 
 	// 4. Shared lock-free force + optional stress accumulation and reduction into pred_acc
-	const int acc_threads = std::min(max_threads, std::max(1, n_act_atoms));
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int acc_threads = std::min(max_threads, std::max(1, n_act_atoms));
+	#else
+		constexpr int acc_threads = 1;
+	#endif
 	double * thr_pred_all = ws.thr_pred_buf.ensure(static_cast<size_t>(acc_threads) * pred_size);
 
 	const int stress_base = 1 + 3 * n_atoms;
@@ -3852,13 +3925,17 @@ static void accumulate_ndp_predict_mean(
 	const double vol_inv = 1.0 / struc.m_volume;
 #endif
 
-	#pragma omp parallel num_threads(acc_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(acc_threads)" )
 	{
-		const int tid    = omp_get_thread_num();
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const int tid = omp_get_thread_num();
+		#else
+			constexpr int tid = 0;
+		#endif
 		double * my_pred = thr_pred_all + static_cast<size_t>(tid) * pred_size;
 		std::memset(my_pred, 0, static_cast<size_t>(pred_size) * sizeof(double));
 
-		#pragma omp for schedule(dynamic, 4)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
 		for (int idx = 0; idx < n_act_atoms; ++idx) {
 			const int s = all_atoms[idx].s;
 			const int j = all_atoms[idx].j;
@@ -3870,7 +3947,7 @@ static void accumulate_ndp_predict_mean(
 			const int c_neigh     = struc.m_cumulative_neighbor_counts[s][j];
 			const int atom_idx3   = 1 + 3 * struc.m_atom_indices[s][j];
 			const double f2_c     = f2_coeff[s][j];
-			const double * sfd    = vec_data(struc.m_descriptor_force_dots[s]);
+			const double * sfd    = struc.m_descriptor_force_dots[s].GetRawPointer_Const();
 			const double * f1_s   = f1_ptr + f1_off[s];
 			const auto & neigh_id = struc.m_neighbor_indices[s];
 #ifdef PREDICT_STRESS
@@ -3911,7 +3988,7 @@ static void accumulate_ndp_predict_mean(
 		} // implicit barrier: all thread-local predictions ready
 
 		// Lock-free parallel reduction, accumulating (+=) into pred_acc
-		#pragma omp for schedule(static)
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int p = 1; p < stress_base; ++p) {
 			double sum = 0.0;
 			for (int t = 0; t < acc_threads; ++t)
@@ -3920,7 +3997,7 @@ static void accumulate_ndp_predict_mean(
 		}
 
 #ifdef PREDICT_STRESS
-		#pragma omp single
+		PK_PRAGMA_OMP( "omp single" )
 		{
 			for (int c = 0; c < 6; ++c) {
 				const int p = stress_base + c;
@@ -3958,7 +4035,9 @@ static void accumulate_ndp_predict_mean(
 //   - Regime 2 (small n_sparse): automatic strip + atom-chunk splitting
 // =============================================================================
 
+
 constexpr int kEnvsStrucMaxIB = 64;
+
 
 
 
@@ -3967,6 +4046,7 @@ struct EnvsStrucStrip {
 	int i0 = 0;
 	int ib = 0;
 };
+
 
 
 
@@ -3982,7 +4062,11 @@ struct EnvsStrucTask {
 	int64_t weight   = 0;
 };
 
+
+
+
 struct EnvsStrucSchedule {
+
 	std::vector<std::vector<double>> a_coeff;
 	std::vector<std::vector<double>> inv_nj2;
 	std::vector<int> c_sparse;
@@ -4030,14 +4114,14 @@ struct EnvsStrucSchedule {
 			total_active_sparse += n_sp;
 
 			a_coeff[s].resize(n_sp);
-			const double * en = vec_data(envs.m_descriptor_norms[s]);
+			const double * en = envs.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int i = 0; i < n_sp; ++i) {
 				const double ni = en[i];
 				a_coeff[s][i] = (ni < kEmptyThresh) ? 0.0 : (2.0 * sig_sq / (ni * ni));
 			}
 
 			inv_nj2[s].assign(n_st, 0.0);
-			const double * sn = vec_data(struc.m_descriptor_norms[s]);
+			const double * sn = struc.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int j = 0; j < n_st; ++j) {
 				if (slot.cached_valid_atom[s][j]) {
 					const double nj = sn[j];
@@ -4197,6 +4281,9 @@ static inline void build_atom_species_and_force_start(
 		force_start[a + 1] += force_start[a];
 }
 
+
+
+
 // Computes c1[r] = a[r]*d[r]/norm_j^2, c2[r] = c1[r]*d[r]/norm_j^2, and
 // accumulates energy contribution 0.5*c1[r]*d[r] into e_acc[r].
 static inline void compute_atom_c1_c2_and_energy(
@@ -4216,6 +4303,9 @@ static inline void compute_atom_c1_c2_and_energy(
 		e_acc[r] += 0.5 * c1r * d;
 	}
 }
+
+
+
 
 // Scales fd_atom (ib x 3*n_neigh, col-major) in-place into force_kern_val (fv),
 // accumulates central-atom forces & optional stress outside the lock, and commits
@@ -4240,7 +4330,7 @@ static inline void scatter_atom_fd_strip(
 
 	const int c_neigh     = struc.m_cumulative_neighbor_counts[s][j];
 	const int atom_idx3   = 1 + 3 * struc.m_atom_indices[s][j];
-	const double * sfd    = vec_data(struc.m_descriptor_force_dots[s]);
+	const double * sfd    = struc.m_descriptor_force_dots[s].GetRawPointer_Const();
 	const auto & neigh_id = struc.m_neighbor_indices[s];
 #ifdef PREDICT_STRESS
 	const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
@@ -4335,6 +4425,9 @@ static inline void scatter_atom_fd_strip(
 	if (strip_lock) strip_lock->unlock();
 }
 
+
+
+
 static inline void commit_energy_and_stress_strip(
 		const double * __restrict e_acc,
 		const double * __restrict s_acc,
@@ -4366,9 +4459,13 @@ static inline void commit_energy_and_stress_strip(
 	if (strip_lock) strip_lock->unlock();
 }
 
+
+
+
 // =============================================================================
 // SECTION D1: envs_struc_b1 (2-body radial descriptor)
 // =============================================================================
+
 
 // Fused unit-stride column-major scatter for one atom's neighbors of species `sp` in B1
 static inline void scatter_b1_sp_fd_strip(
@@ -4388,7 +4485,7 @@ static inline void scatter_b1_sp_fd_strip(
 		double * __restrict a_acc2,
 		double * __restrict s_acc
 ) {
-	const double * sfd    = vec_data(struc.m_descriptor_force_dots[s]);
+	const double * sfd    = struc.m_descriptor_force_dots[s].GetRawPointer_Const();
 	const auto & neigh_id = struc.m_neighbor_indices[s];
 #ifdef PREDICT_STRESS
 	const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
@@ -4448,7 +4545,11 @@ static inline void scatter_b1_sp_fd_strip(
 	}
 }
 
+
+
+
 static void envs_struc_b1(
+		CPKInstance & inst,
 		const CXF_ClusterDescriptor & envs,
 		const B1PredCache & pred_cache,
 		const CXF_DescriptorValues & struc,
@@ -4465,7 +4566,11 @@ static void envs_struc_b1(
 	const int nos         = pred_cache.nos;
 	const int N           = pred_cache.N;
 	const int n_types     = static_cast<int>(pred_cache.by_species.size());
-	const int max_threads = omp_get_max_threads();
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int max_threads = omp_get_max_threads();
+	#else
+		constexpr int max_threads = 1;
+	#endif
 	const int n_out       = 1 + 3 * struc.m_n_atoms + 6;
 
 	// Use 2 waves in Regime 2 to keep lock-free partial buffer compact
@@ -4493,11 +4598,14 @@ static void envs_struc_b1(
 		if (n_sp == 0 || n_st == 0 || sc.n_d == 0)
 			continue;
 
-		if (sc.n_d != nos * N)
-			fatal_pred_error("B1 envs_struc expects n_d == nos * N.");
-		if (mat_rows(struc.m_descriptor_force_dervs[s]) > 0 &&
-			mat_cols(struc.m_descriptor_force_dervs[s]) != sc.n_d) {
-			fatal_pred_error("B1 m_descriptor_force_dervs column count does not match sparse cache.");
+		if (sc.n_d != nos * N) {
+			inst.pkiprintf_err( "\nenvs_struc_b1(): Error: B1 envs_struc expects n_d == nos * N.\n\n" );
+			PKABORT;
+		}
+		if (struc.m_descriptor_force_dervs[s].GetRows() > 0 &&
+			struc.m_descriptor_force_dervs[s].GetCols() != sc.n_d) {
+			inst.pkiprintf_err( "\nenvs_struc_b1(): Error: B1 m_descriptor_force_dervs column count does not match sparse cache.\n\n" );
+			PKABORT;
 		}
 
 		sp_j_off[s].assign(nos, std::vector<int>(n_st + 1, 0));
@@ -4585,7 +4693,7 @@ static void envs_struc_b1(
 	std::vector<double> prof_fl(use_threads, 0.0);
 #endif
 
-	#pragma omp parallel num_threads(use_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 #ifdef CXF_PROFILE_ENVS_STRUC
 		const int tid = omp_get_thread_num();
@@ -4599,12 +4707,12 @@ static void envs_struc_b1(
 		alignas(64) double tile[24][32];
 
 		// 1. Parallel 8x32 tiled species-sparse packD (reads & writes only active N cols/neighbor)
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packD; ++t) {
 			const auto & pt   = packD_tasks[t];
 			const auto & D    = struc.m_descriptor_force_dervs[pt.s];
-			const double * Dp = mat_data(D);
-			const size_t ld_D = static_cast<size_t>(mat_rows(D));
+			const double * Dp = D.GetRawPointer_CM_Const();
+			const size_t ld_D = static_cast<size_t>(D.GetRows());
 			const int col_base = pt.sp * N;
 			const int * inds   = pair_ind[pt.s][pt.sp].data() + pt.p0;
 			double * dst_base  = DT_sp_ptr + dt_sp_off[static_cast<size_t>(pt.s) * nos + pt.sp];
@@ -4635,12 +4743,12 @@ static void envs_struc_b1(
 			}
 		}
 #ifdef CXF_PROFILE_ENVS_STRUC
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ t2 = omp_get_wtime(); }
 #endif
 
 		// 2. 100% Lock-Free Species-Block K=N DGEMM + Fused Unit-Stride Scatter
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_tasks; ++t) {
 			const auto & tk = sched.tasks[t];
 			const int s     = tk.s;
@@ -4808,13 +4916,13 @@ static void envs_struc_b1(
 		} // implicit barrier
 
 #ifdef CXF_PROFILE_ENVS_STRUC
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ t3_mid = omp_get_wtime(); }
 #endif
 
 		// 3. 100% Lock-Free parallel column-wise reduction (Regime 2 only)
 		if (sched.n_partial_slots > 0) {
-			#pragma omp for schedule(static)
+			PK_PRAGMA_OMP( "omp for schedule(static)" )
 			for (int c = 0; c < n_out; ++c) {
 				double * __restrict col_dst_base = kern_ptr + static_cast<size_t>(c) * ld_K;
 				for (int sid = 0; sid < n_strips; ++sid) {
@@ -4871,7 +4979,9 @@ static void envs_struc_b1(
 // Shared Per-Species Neighbor Index & Per-Species Scatter (used by B2 and B3)
 // =============================================================================
 
+
 struct AtomSpNeighIndex {
+
 	int nos         = 0;
 	int n_types     = 0;
 	int total_struc = 0;
@@ -4958,6 +5068,9 @@ struct AtomSpNeighIndex {
 	}
 };
 
+
+
+
 // Transforms fd_sp (ib x 3*n_k, col-major) -> fv_sp (or computes -c2*sfd if !has_fd),
 // accumulates central-atom forces (a_acc0..2) and optional stress (s_acc) lock-free,
 // and commits unit-stride neighbor force columns (-fv_sp) into kern_ptr.
@@ -4985,7 +5098,7 @@ static inline void scatter_atom_sp_fd_strip(
 		return;
 
 	const int c_neigh     = struc.m_cumulative_neighbor_counts[s][j];
-	const double * sfd    = vec_data(struc.m_descriptor_force_dots[s]);
+	const double * sfd    = struc.m_descriptor_force_dots[s].GetRawPointer_Const();
 	const auto & neigh_id = struc.m_neighbor_indices[s];
 #ifdef PREDICT_STRESS
 	const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
@@ -5087,6 +5200,9 @@ static inline void scatter_atom_sp_fd_strip(
 	if (strip_lock) strip_lock->unlock();
 }
 
+
+
+
 static inline void commit_batch_central_forces(
 		const int * batch_j,
 		const int n_batch,
@@ -5126,9 +5242,13 @@ static inline void commit_batch_central_forces(
 	if (strip_lock) strip_lock->unlock();
 }
 
+
+
+
 // =============================================================================
 // SECTION D2: envs_struc_b2 (3-body real descriptor, bond-space factorization)
 // =============================================================================
+
 
 // Packs SBFD for one atom's neighbors of species `sp` into (no_bond_vals x 3*n_k),
 // column-major, with row index = h * N + n_loc to match G_atom without transposition.
@@ -5168,6 +5288,7 @@ static inline void pack_b2_sbfd_atom_sp(
 
 
 static void envs_struc_b2(
+		CPKInstance & inst,
 		const CXF_ClusterDescriptor & envs,
 		const B2PredCache & pred_cache,
 		const CXF_DescriptorValues & struc,
@@ -5187,18 +5308,24 @@ static void envs_struc_b2(
 	const int n_harmonics  = n_l * n_l;
 	const int no_bond_vals = N * n_harmonics;
 	const int n_types      = static_cast<int>(pred_cache.by_species.size());
-	const int max_threads  = omp_get_max_threads();
 	const int n_out        = 1 + 3 * struc.m_n_atoms + 6;
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int max_threads = omp_get_max_threads();
+	#else
+		constexpr int max_threads = 1;
+	#endif
 
 	const bool use_bitmask = (nos <= 64);
 
-	const double * sbv    = mat_data(struc.m_single_bond_vals);
-	const double * sbfd   = mat_data(struc.m_single_bond_force_dervs);
-	const size_t   sbv_y  = static_cast<size_t>(mat_rows(struc.m_single_bond_vals));
-	const size_t   sbfd_y = static_cast<size_t>(mat_rows(struc.m_single_bond_force_dervs));
+	const double * sbv    = struc.m_single_bond_vals.GetRawPointer_CM_Const();
+	const double * sbfd   = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	const size_t   sbv_y  = static_cast<size_t>(struc.m_single_bond_vals.GetRows());
+	const size_t   sbfd_y = static_cast<size_t>(struc.m_single_bond_force_dervs.GetRows());
 
-	if (mat_cols(struc.m_single_bond_force_dervs) < nos * no_bond_vals)
-		fatal_pred_error("B2 m_single_bond_force_dervs column count smaller than nos * N * n_harmonics.");
+	if (struc.m_single_bond_force_dervs.GetCols() < nos * no_bond_vals) {
+		inst.pkiprintf_err( "\nenvs_struc_b2(): Error: B2 m_single_bond_force_dervs column count smaller than nos * N * n_harmonics.\n\n" );
+		PKABORT;
+	}
 
 	EnvsStrucSchedule sched;
 	sched.build(envs, struc, slot, sig_sq, max_threads, 3);
@@ -5290,7 +5417,7 @@ static void envs_struc_b2(
 	std::vector<int64_t> prof_nk_le2(use_threads, 0);
 #endif
 
-	#pragma omp parallel num_threads(use_threads)
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 #ifdef CXF_PROFILE_ENVS_STRUC
 		const int tid = omp_get_thread_num();
@@ -5314,7 +5441,7 @@ static void envs_struc_b2(
 			G_sp_l.resize(n_l);
 
 		// 1. Optional parallel SBFD pre-packing (Regime 1)
-		#pragma omp for schedule(dynamic, 4)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
 		for (int t = 0; t < n_pack_atoms; ++t) {
 			const int s        = pack_sbfd_atoms[t].s;
 			const int j        = pack_sbfd_atoms[t].j;
@@ -5335,12 +5462,12 @@ static void envs_struc_b2(
 			}
 		}
 #ifdef CXF_PROFILE_ENVS_STRUC
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ t2 = omp_get_wtime(); }
 #endif
 
 		// 2. 100% Lock-Free Bond-Space DGEMMs + Scatter
-		#pragma omp for schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_tasks; ++t) {
 			const auto & tk = sched.tasks[t];
 			const int s     = tk.s;
@@ -5758,13 +5885,13 @@ static void envs_struc_b2(
 		} // implicit barrier: all tasks finished
 
 #ifdef CXF_PROFILE_ENVS_STRUC
-		#pragma omp master
+		PK_PRAGMA_OMP( "omp master" )
 		{ t3_mid = omp_get_wtime(); }
 #endif
 
 		// 3. 100% Lock-Free parallel column-wise reduction (Regime 2 only)
 		if (sched.n_partial_slots > 0) {
-			#pragma omp for schedule(static)
+			PK_PRAGMA_OMP( "omp for schedule(static)" )
 			for (int c = 0; c < n_out; ++c) {
 				double * __restrict col_dst_base = kern_ptr + static_cast<size_t>(c) * ld_K;
 				for (int sid = 0; sid < n_strips; ++sid) {
@@ -5961,6 +6088,12 @@ static inline void pack_b3_sbfd_atom_sp(
 
 // S3-canonical folded 2-bond plan grouped by l_out (99 unique channels vs 297).
 struct B3CanonPlan {
+
+	explicit B3CanonPlan( CPKInstance & inst ) : m_IN( inst ) {
+	}
+
+	CPKInstance & m_IN;
+
 	struct Entry {
 		int h_a   = 0;
 		int h_b   = 0;
@@ -6009,8 +6142,10 @@ struct B3CanonPlan {
 					if (i0 < 0) continue;
 					const int i1 = l_lookup[(l_a * n_l + l_out) * n_l + l_b];
 					const int i2 = l_lookup[(l_a * n_l + l_b) * n_l + l_out];
-					if (i1 < 0 || i2 < 0)
-						fatal_pred_error("B3CanonPlan: angular basis is not closed under S3 permutations.");
+					if (i1 < 0 || i2 < 0) {
+						m_IN.pkiprintf( "\nB3CanonPlan::build(): Error: Angular basis is not closed under S3 permutations.\n\n" );
+						PKABORT;
+					}
 
 					grp.l_idx_for_term[0].push_back(i0);
 					grp.l_idx_for_term[1].push_back(i1);
@@ -6137,6 +6272,7 @@ static inline void build_b3_canon_m_atom_lo(
 
 
 static void envs_struc_b3(
+		CPKInstance & inst,
 		const CXF_ClusterDescriptor & envs,
 		const B3PredCache & pred_cache,
 		const CXF_DescriptorValues & struc,
@@ -6164,17 +6300,23 @@ static void envs_struc_b3(
 	const int no_bond_vals = N * n_harmonics;
 	const int n_blocks     = pred_cache.n_blocks;
 	const int n_types      = static_cast<int>(pred_cache.by_species.size());
-	const int max_threads  = omp_get_max_threads();
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int max_threads = omp_get_max_threads();
+	#else
+		constexpr int max_threads = 1;
+	#endif
 
 	const bool use_bitmask = (nos <= 64);
 
-	const std::complex<double> * sbv  = cmat_data(struc.m_complex_single_bond_vals);
-	const std::complex<double> * sbfd = cmat_data(struc.m_complex_single_bond_force_dervs);
-	const size_t sbv_y  = static_cast<size_t>(cmat_rows(struc.m_complex_single_bond_vals));
-	const size_t sbfd_y = static_cast<size_t>(cmat_rows(struc.m_complex_single_bond_force_dervs));
+	const std::complex<double> * sbv  = struc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
+	const std::complex<double> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+	const size_t sbv_y  = static_cast<size_t>(struc.m_complex_single_bond_vals.GetRows());
+	const size_t sbfd_y = static_cast<size_t>(struc.m_complex_single_bond_force_dervs.GetRows());
 
-	if (cmat_cols(struc.m_complex_single_bond_force_dervs) < nos * no_bond_vals)
-		fatal_pred_error("B3 m_complex_single_bond_force_dervs column count smaller than nos * N * n_harmonics.");
+	if (struc.m_complex_single_bond_force_dervs.GetCols() < nos * no_bond_vals) {
+		inst.pkiprintf_err( "\nenvs_struc_b3(): Error: B3 m_complex_single_bond_force_dervs column count smaller than nos * N * n_harmonics.\n\n" );
+		PKABORT;
+	}
 
 	// Compute total active sparse environments and per-species scaling vectors
 	std::vector<std::vector<double>> a_coeff(n_types);
@@ -6191,14 +6333,14 @@ static void envs_struc_b3(
 
 		total_active_sparse += n_sp;
 		a_coeff[s].resize(n_sp);
-		const double * en = vec_data(envs.m_descriptor_norms[s]);
+		const double * en = envs.m_descriptor_norms[s].GetRawPointer_Const();
 		for (int i = 0; i < n_sp; ++i) {
 			const double ni = en[i];
 			a_coeff[s][i] = (ni < kEmptyThresh) ? 0.0 : (2.0 * sig_sq / (ni * ni));
 		}
 
 		inv_nj2[s].assign(n_st, 0.0);
-		const double * sn = vec_data(struc.m_descriptor_norms[s]);
+		const double * sn = struc.m_descriptor_norms[s].GetRawPointer_Const();
 		for (int j = 0; j < n_st; ++j) {
 			if (slot.cached_valid_atom[s][j]) {
 				const double nj = sn[j];
@@ -6209,7 +6351,7 @@ static void envs_struc_b3(
 	if (total_active_sparse == 0)
 		return;
 
-	B3CanonPlan cplan;
+	B3CanonPlan cplan( inst );
 	cplan.build(pred_cache.ang, N);
 
 	// Lookup tables: (s1 <= s2 <= s3) -> block id, and tri(a, b)
@@ -6532,7 +6674,7 @@ static void envs_struc_b3(
 		std::vector<int> prof_zc_h(use_threads, 0), prof_zc_t(use_threads, 0);
 #endif
 
-		#pragma omp parallel num_threads(use_threads)
+		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
 #ifdef CXF_PROFILE_ENVS_STRUC
 			const int tid = omp_get_thread_num();
@@ -6561,7 +6703,7 @@ static void envs_struc_b3(
 				G_lo_buf.resize(n_l);
 
 			// Step 1: Build contiguous M_pair[s][pid][lo] across all 64 cores
-			#pragma omp for schedule(dynamic, 2)
+			PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
 			for (int t = 0; t < n_m_atoms; ++t) {
 				const int s          = m_build_atoms[t].s;
 				const int j          = m_build_atoms[t].j;
@@ -6611,12 +6753,12 @@ static void envs_struc_b3(
 				}
 			}
 #ifdef CXF_PROFILE_ENVS_STRUC
-			#pragma omp master
+			PK_PRAGMA_OMP( "omp master" )
 			{ tp_mc = omp_get_wtime(); }
 #endif
 
 			// Step 2: Parallel real-folded SBFD pre-packing
-			#pragma omp for schedule(dynamic, 4)
+			PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
 			for (int t = 0; t < n_pack_atoms; ++t) {
 				const int s        = pack_sbfd_atoms[t].s;
 				const int j        = pack_sbfd_atoms[t].j;
@@ -6637,12 +6779,12 @@ static void envs_struc_b3(
 				}
 			}
 #ifdef CXF_PROFILE_ENVS_STRUC
-			#pragma omp master
+			PK_PRAGMA_OMP( "omp master" )
 			{ tp2 = omp_get_wtime(); }
 #endif
 
 			// Step 3: Unified (strip, sp_out) tasks — zero-copy M_pair, 100% stacked BLAS-3
-			#pragma omp for schedule(dynamic, 1)
+			PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 			for (int t = 0; t < n_tasks; ++t) {
 				const auto & tk  = tasks[t];
 				const int s      = tk.s;
@@ -7311,8 +7453,10 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 #ifdef CXF_PROFILE_ENVS_STRUC
 	const double t0 = omp_get_wtime();
 #endif
-	if (hyps.empty())
-		fatal_pred_error("NormalizedDotProduct kernel has empty hyperparameter vector.");
+	if (hyps.empty()) {
+		inst.pkiprintf_err( "\ncompute_ndp_envs_struc(): Error: NormalizedDotProduct kernel has empty hyperparameter vector.\n\n" );
+		PKABORT;
+	}
 
 	const int n_sparse_tot = envs.m_n_clusters;
 	const int n_out        = 1 + 3 * struc.m_n_atoms + 6;
@@ -7344,30 +7488,31 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 	if (slot.cached_total_dot == 0)
 		return kern_mat;
 
-	double * kern_ptr = mat_data_rw(kern_mat);
+	double * kern_ptr = kern_mat.GetRawPointer_CM_RW();
 	const size_t ld_K = static_cast<size_t>(n_sparse_tot);
 
 	switch (cache.kind) {
 		case DescKind::B1:
 			envs_struc_b1(
-				envs, static_cast<const B1PredCache &>(cache), struc,
+				inst, envs, static_cast<const B1PredCache &>(cache), struc,
 				slot, sig_sq, kern_ptr, ld_K, ws.V_buf, ws.W_buf
 			);
 			break;
 		case DescKind::B2:
 			envs_struc_b2(
-				envs, static_cast<const B2PredCache &>(cache), struc,
+				inst, envs, static_cast<const B2PredCache &>(cache), struc,
 				slot, sig_sq, kern_ptr, ld_K, ws.V_buf, ws.W_buf
 			);
 			break;		
 		case DescKind::B3:
 			envs_struc_b3(
-				envs, static_cast<const B3PredCache &>(cache), struc,
+				inst, envs, static_cast<const B3PredCache &>(cache), struc,
 				slot, sig_sq, kern_ptr, ld_K, ws.V_buf, ws.W_buf, ws.S_buf
 			);
 			break;
 		default:
-			fatal_pred_error("Invalid DescKind in compute_ndp_envs_struc.");
+			inst.pkiprintf_err( "\ncompute_ndp_envs_struc(): Error: Invalid DescKind in compute_ndp_envs_struc.\n\n" );
+			PKABORT;
 	}
 
 #ifdef CXF_PROFILE_ENVS_STRUC
@@ -7574,7 +7719,11 @@ CXF_FastPredContext::CXF_FastPredContext( CPKInstance & inst ) : m_IN( inst ),
 }
 
 
+
+
 CXF_FastPredContext::~CXF_FastPredContext() = default;
+
+
 
 
 // Copying creates a fresh, empty/dirty context (never deep-copies multi-GB caches)
@@ -7583,7 +7732,11 @@ CXF_FastPredContext::CXF_FastPredContext(const CXF_FastPredContext & other)
 }
 
 
+
+
 CXF_FastPredContext::CXF_FastPredContext(CXF_FastPredContext && other) noexcept = default;
+
+
 
 
 bool CXF_FastPredContext::is_supported(const CXF_SparseGP & gp) {
@@ -7609,17 +7762,29 @@ bool CXF_FastPredContext::is_supported(const CXF_SparseGP & gp) {
 	return true;
 }
 
+
+
+
 void CXF_FastPredContext::invalidate_sparse_cache(int k) {
 	if (m_impl) m_impl->invalidate_sparse_cache(k);
 }
+
+
+
 
 void CXF_FastPredContext::invalidate_linv_cache() {
 	if (m_impl) m_impl->invalidate_linv_cache();
 }
 
+
+
+
 void CXF_FastPredContext::invalidate_all() {
 	if (m_impl) m_impl->invalidate_all();
 }
+
+
+
 
 void CXF_FastPredContext::clear_caches() {
 	if (m_impl) m_impl->clear_caches();
@@ -7636,14 +7801,18 @@ std::vector<CPKLAVectorD> CXF_FastPredContext::compute_cluster_uncertainties(
 
 	PK_TIMER_START_3( XFLARE_FNDP_CompUncertainties );
 
-	if (!is_supported(gp))
-		fatal_pred_error("compute_cluster_uncertainties() called on unsupported kernel/descriptor combination.");
+	if (!is_supported(gp)) {
+		m_IN.pkiprintf_err( "\nCXF_FastPredContext::compute_cluster_uncertainties(): Error: Called on unsupported kernel/descriptor combination.\n\n" );
+		PKABORT;
+	}
 	if (!m_impl)
 		m_impl = std::make_unique<Impl>( m_IN );
 
 	const int n_kernels = gp.m_n_kernels;
-	if (static_cast<int>(structure.m_descriptors.size()) < n_kernels)
-		fatal_pred_error("structure.m_descriptors has fewer entries than gp.m_n_kernels.");
+	if (static_cast<int>(structure.m_descriptors.size()) < n_kernels) {
+		m_IN.pkiprintf_err( "\nCXF_FastPredContext::compute_cluster_uncertainties(): Error: structure.m_descriptors has fewer entries than gp.m_n_kernels.\n\n" );
+		PKABORT;
+	}
 
 	m_impl->ensure_desc_caches(gp);
 	m_impl->ensure_linv_cache(gp);
@@ -7658,8 +7827,10 @@ std::vector<CPKLAVectorD> CXF_FastPredContext::compute_cluster_uncertainties(
 		const auto & envs   = gp.m_sparse_descriptors[k];
 		const auto & struc  = structure.m_descriptors[k];
 		const auto & hyps   = gp.m_kernels[k]->m_kernel_hyperparameters;
-		if (hyps.empty())
-			fatal_pred_error("NormalizedDotProduct kernel has empty hyperparameter vector.");
+		if (hyps.empty()) {
+			m_IN.pkiprintf_err( "\nCXF_FastPredContext::compute_cluster_uncertainties(): Error: NormalizedDotProduct kernel has empty hyperparameter vector.\n\n" );
+			PKABORT;
+		}
 		const double sig_sq = hyps[0] * hyps[0];
 
 		auto & slot = m_impl->ws.dot_slots[k];
@@ -7694,14 +7865,18 @@ void CXF_FastPredContext::predict_mean(
 
 	PK_TIMER_START_3( XFLARE_FNDP_EnvsStrucPredMean );
 
-	if (!is_supported(gp))
-		fatal_pred_error("predict_mean() called on unsupported kernel/descriptor combination.");
+	if (!is_supported(gp)) {
+		m_IN.pkiprintf_err( "\nCXF_FastPredContext::predict_mean(): Error: Called on unsupported kernel/descriptor combination.\n\n" );
+		PKABORT;
+	}
 	if (!m_impl)
 		m_impl = std::make_unique<Impl>( m_IN );
 
 	const int n_kernels = gp.m_n_kernels;
-	if (static_cast<int>(test_structure.m_descriptors.size()) < n_kernels)
-		fatal_pred_error("test_structure.m_descriptors has fewer entries than gp.m_n_kernels.");
+	if (static_cast<int>(test_structure.m_descriptors.size()) < n_kernels) {
+		m_IN.pkiprintf_err( "\nCXF_FastPredContext::predict_mean(): Error: test_structure.m_descriptors has fewer entries than gp.m_n_kernels.\n\n" );
+		PKABORT;
+	}
 
 	m_impl->ensure_desc_caches(gp);
 
@@ -7710,18 +7885,22 @@ void CXF_FastPredContext::predict_mean(
 	//test_structure.m_mean_efs = make_zero_vec(pred_size);
 	test_structure.m_mean_efs = CPKLAVectorD::Zero( m_IN, pred_size );
 
-	double * pred_acc        = vec_data_rw(test_structure.m_mean_efs);
-	const double * alpha_ptr = vec_data(gp.m_alpha);
-	const int alpha_len      = vec_size(gp.m_alpha);
+	double * pred_acc        = test_structure.m_mean_efs.GetRawPointer_RW();
+	const double * alpha_ptr = gp.m_alpha.GetRawPointer_Const();
+	const int alpha_len      = gp.m_alpha.GetDim();
 
 	int alpha_offset = 0;
 	for (int k = 0; k < n_kernels; ++k) {
 		const auto & envs  = gp.m_sparse_descriptors[k];
 		const auto & struc = test_structure.m_descriptors[k];
-		if (struc.m_n_atoms != n_atoms)
-			fatal_pred_error("Descriptor atom count mismatch with test_structure.m_noa.");
-		if (alpha_offset + envs.m_n_clusters > alpha_len)
-			fatal_pred_error("gp.m_alpha is smaller than total sparse cluster count.");
+		if (struc.m_n_atoms != n_atoms) {
+			m_IN.pkiprintf_err( "\nCXF_FastPredContext::predict_mean(): Error: Descriptor atom count mismatch with test_structure.m_noa.\n\n" );
+			PKABORT;
+		}
+		if (alpha_offset + envs.m_n_clusters > alpha_len) {
+			m_IN.pkiprintf_err( "\nCXF_FastPredContext::predict_mean(): Error: gp.m_alpha is smaller than total sparse cluster count.\n\n" );
+			PKABORT;
+		}
 
 		accumulate_ndp_predict_mean(
 			m_IN,
@@ -7756,8 +7935,10 @@ CPKLAMatrixD CXF_FastPredContext::envs_struc_cached(
 
 	PK_TIMER_START_3( XFLARE_FNDP_EnvsStruc );
 
-	if (!is_single_kernel_supported(gp, k))
-		fatal_pred_error("envs_struc_cached() called on unsupported kernel/descriptor index.");
+	if (!is_single_kernel_supported(gp, k)) {
+		m_IN.pkiprintf_err( "\nCXF_FastPredContext::envs_struc_cached(): Error: Called on unsupported kernel/descriptor index.\n\n" );
+		PKABORT;
+	}
 	if (!m_impl)
 		m_impl = std::make_unique<Impl>( m_IN );
 
@@ -7791,8 +7972,10 @@ void CXF_FastPredContext::prepare_adhoc_envs(
 ) {
 	PK_TIMER_START_3( XFLARE_FNDP_EnvsStrucAdhoc_Prep );
 
-	if (!is_single_kernel_supported(gp, k))
-		fatal_pred_error("prepare_adhoc_envs() called on unsupported kernel/descriptor index.");
+	if (!is_single_kernel_supported(gp, k)) {
+		m_IN.pkiprintf_err( "\nCXF_FastPredContext::prepare_adhoc_envs(): Error: Called on unsupported kernel/descriptor index.\n\n" );
+		PKABORT;
+	}
 	if (!m_impl)
 		m_impl = std::make_unique<Impl>( m_IN );
 
@@ -7812,14 +7995,16 @@ CPKLAMatrixD CXF_FastPredContext::envs_struc_adhoc(
 ) {
 	PK_TIMER_START_3( XFLARE_FNDP_EnvsStrucAdhoc );
 
-	if (!is_single_kernel_supported(gp, k))
-		fatal_pred_error("envs_struc_adhoc() called on unsupported kernel/descriptor index.");
+	if (!is_single_kernel_supported(gp, k)) {
+		m_IN.pkiprintf_err( "\nCXF_FastPredContext::envs_struc_adhoc(): Error: Called on unsupported kernel/descriptor index.\n\n" );
+		PKABORT;
+	}
 	if (!m_impl)
 		m_impl = std::make_unique<Impl>( m_IN );
 
 	m_impl->ensure_adhoc_cache(gp, k, new_envs);
 
-	auto result = compute_ndp_envs_struc(
+	const CPKLAMatrixD & result = compute_ndp_envs_struc(
 		k,
 		new_envs,
 		*m_impl->adhoc_caches[k],
@@ -8016,7 +8201,7 @@ void diagnose_b3_sparsity(
 		const size_t ld_E = static_cast<size_t>(n_sp);
 
 		size_t s_blk_elems = 0, s_nz_elems = 0;
-		#pragma omp parallel for reduction(+:s_blk_elems, s_nz_elems) schedule(dynamic, 1)
+		PK_PRAGMA_OMP( "omp parallel for reduction(+:s_blk_elems, s_nz_elems) schedule(dynamic, 1)" )
 		for (int b = 0; b < n_blocks; ++b) {
 			const auto & cols = blk_cols[b];
 			const int nc = static_cast<int>(cols.size());
