@@ -127,16 +127,11 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Boolean( "write_clusters", false,         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "archive_unit",   "eV",          PK_DATABASE_SOURCE_DEFAULT );
 
+	// branch_load, branch_pred_mean, branch_pred_var and branch_train have no default: if not set, "branch" applies
 	#ifdef PK_NDP_FAST_BRANCH
-		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_load",       "fast",     PK_DATABASE_SOURCE_DEFAULT );
-		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_pred_mean",  "fast",     PK_DATABASE_SOURCE_DEFAULT );
-		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_pred_var",   "fast",     PK_DATABASE_SOURCE_DEFAULT );
-		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_train",      "fast",     PK_DATABASE_SOURCE_DEFAULT );
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch",         "fast",        PK_DATABASE_SOURCE_DEFAULT );
 	#else
-		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_load",       "orig",     PK_DATABASE_SOURCE_DEFAULT );
-		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_pred_mean",  "orig",     PK_DATABASE_SOURCE_DEFAULT );
-		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_pred_var",   "orig",     PK_DATABASE_SOURCE_DEFAULT );
-		m_pDBModelSection->CreateMissingEntry_Flag(    "branch_train",      "orig",     PK_DATABASE_SOURCE_DEFAULT );
+		m_pDBModelSection->CreateMissingEntry_Flag(    "branch",         "orig",        PK_DATABASE_SOURCE_DEFAULT );
 	#endif
 
 
@@ -556,68 +551,85 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	if (!m_pDBModelSection->GetFlag( ts, "branch_load", "CPKModel_XFlare::Parse_Input()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
+	// Each of these overrides "branch" for one code path, only if set
+	if (m_pDBModelSection->KeyExists( "branch_load" )) {
 
-	#ifdef PK_NDP_FAST_BRANCH
-		if (Match( ts, "fast" ))
-			m_bBranchLoadFast = true;
-		else
-	#endif	
-	if (Match( ts, "orig" ))
-		m_bBranchLoadFast = false;
-	else {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
-			ts.c_str(), li );
-		return PK_ERR_INVALID_FILE_FORMAT;
+		if (!m_pDBModelSection->GetFlag( ts, "branch_load", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		#ifdef PK_NDP_FAST_BRANCH
+			if (Match( ts, "fast" ))
+				m_bBranchLoadFast = true;
+			else if (Match( ts, "orig" )) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: branch_load = orig in input line %d is not implemented yet. With PK_NDP_FAST_BRANCH, the descriptors always use the fast code.\n\n",
+					li );
+				return PK_ERR_NOT_IMPLEMENTED;
+			} else
+		#endif
+		if (Match( ts, "orig" ))
+			m_bBranchLoadFast = false;
+		else {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 	}
 
-	if (!m_pDBModelSection->GetFlag( ts, "branch_pred_mean", "CPKModel_XFlare::Parse_Input()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
+	if (m_pDBModelSection->KeyExists( "branch_pred_mean" )) {
 
-	#ifdef PK_NDP_FAST_BRANCH
-		if (Match( ts, "fast" ))
-			m_bBranchPredMeanFast = true;
-		else
-	#endif	
-	if (Match( ts, "orig" ))
-		m_bBranchPredMeanFast = false;
-	else {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
-			ts.c_str(), li );
-		return PK_ERR_INVALID_FILE_FORMAT;
+		if (!m_pDBModelSection->GetFlag( ts, "branch_pred_mean", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		#ifdef PK_NDP_FAST_BRANCH
+			if (Match( ts, "fast" ))
+				m_bBranchPredMeanFast = true;
+			else
+		#endif
+		if (Match( ts, "orig" ))
+			m_bBranchPredMeanFast = false;
+		else {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 	}
 
-	if (!m_pDBModelSection->GetFlag( ts, "branch_pred_var", "CPKModel_XFlare::Parse_Input()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
+	if (m_pDBModelSection->KeyExists( "branch_pred_var" )) {
 
-	#ifdef PK_NDP_FAST_BRANCH
-		if (Match( ts, "fast" ))
-			m_bBranchPredVarFast = true;
-		else
-	#endif	
-	if (Match( ts, "orig" ))
-		m_bBranchPredVarFast = false;
-	else {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
-			ts.c_str(), li );
-		return PK_ERR_INVALID_FILE_FORMAT;
+		if (!m_pDBModelSection->GetFlag( ts, "branch_pred_var", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		#ifdef PK_NDP_FAST_BRANCH
+			if (Match( ts, "fast" ))
+				m_bBranchPredVarFast = true;
+			else
+		#endif
+		if (Match( ts, "orig" ))
+			m_bBranchPredVarFast = false;
+		else {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 	}
 
-	if (!m_pDBModelSection->GetFlag( ts, "branch_train", "CPKModel_XFlare::Parse_Input()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
+	if (m_pDBModelSection->KeyExists( "branch_train" )) {
 
-	#ifdef PK_NDP_FAST_BRANCH
-		if (Match( ts, "fast" ))
-			m_bBranchTrainFast = true;
-		else
-	#endif	
-	if (Match( ts, "orig" ))
-		m_bBranchTrainFast = false;
-	else {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
-			ts.c_str(), li );
-		return PK_ERR_INVALID_FILE_FORMAT;
+		if (!m_pDBModelSection->GetFlag( ts, "branch_train", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		#ifdef PK_NDP_FAST_BRANCH
+			if (Match( ts, "fast" ))
+				m_bBranchTrainFast = true;
+			else
+		#endif
+		if (Match( ts, "orig" ))
+			m_bBranchTrainFast = false;
+		else {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 	}
 
 

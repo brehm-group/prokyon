@@ -1299,7 +1299,7 @@ static void compute_b2_dot_vals(
 			const int ns        = (int)satom.size();
 			const int mb        = (int)pb.e_rows.size();
 			const int n_cols    = pb.n_cols;
-			const size_t ld_p   = (int)padded_ld(n_cols);
+			const size_t ld_p   = (size_t)padded_ld(n_cols);
 
 			const size_t need_s = ld_p * (size_t)dt.nc;
 			if (s_tile_buf.size() < need_s)
@@ -8004,7 +8004,7 @@ CPKLAMatrixD CXF_FastPredContext::envs_struc_adhoc(
 
 	m_impl->ensure_adhoc_cache(gp, k, new_envs);
 
-	const CPKLAMatrixD & result = compute_ndp_envs_struc(
+	CPKLAMatrixD result = compute_ndp_envs_struc(
 		k,
 		new_envs,
 		*m_impl->adhoc_caches[k],

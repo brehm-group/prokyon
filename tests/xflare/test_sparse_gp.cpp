@@ -2170,6 +2170,8 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsAfterPrune) {
 TEST_F(SparseGPTest, KeptKernelMatAddTrainingStructure) {
 
 	CXF_SparseGP sparse_gp_2(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
+	// The kept kernel is used only by the original training code
+	sparse_gp_2.m_bBranchTrainFast = false;
 
 	for (CXF_SparseGP* gp : {sparse_gp, &sparse_gp_2}) {
 		gp->add_training_structure(*struc_1);

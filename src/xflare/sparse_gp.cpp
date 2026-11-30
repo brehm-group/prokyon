@@ -88,9 +88,13 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		m_oaDescriptors( descriptors ),
 	#ifdef PK_NDP_FAST_BRANCH
 		m_fast_pred( inst ),
-	#endif
+		// The default of the "branch" key, which code building the GP directly (e.g. the unit tests) never reads
+		m_bBranchLoadFast( true ), m_bBranchPredMeanFast( true ),
+		m_bBranchPredVarFast( true ), m_bBranchTrainFast( true )
+	#else
 		m_bBranchLoadFast( false ), m_bBranchPredMeanFast( false ),
-		m_bBranchPredVarFast( false ), m_bBranchTrainFast (false )
+		m_bBranchPredVarFast( false ), m_bBranchTrainFast( false )
+	#endif
 {
 
 	m_new_restart = false;
@@ -1576,7 +1580,12 @@ void CXF_SparseGP::add_training_structure(
 		CPKLAMatrixD envs_struc_kernels( m_IN );
 
 		// Kept from the prediction of this structure: the same envs_struc, stacked over the kernels
-		const bool kept = has_kernel_mat( structure );
+		#ifdef PK_NDP_FAST_BRANCH
+			// Computed by the original code, so not used when the fast branch computes the training kernel
+			const bool kept = has_kernel_mat( structure ) && !(m_bBranchTrainFast && m_fast_pred.is_supported( *this ));
+		#else
+			const bool kept = has_kernel_mat( structure );
+		#endif
 		const CPKLAMatrixD & src = kept ? structure.m_kernel_mat : envs_struc_kernels;
 		int count = 0;
 
@@ -2406,8 +2415,9 @@ void CXF_SparseGP::predict_mean( CXF_Structure & test_structure, bool loc_unc_al
 
 	#ifdef PK_NDP_FAST_BRANCH
 
+		// Only the fast uncertainties store the dot products that the fast mean reuses
 		if (m_bBranchPredMeanFast && CXF_FastPredContext::is_supported( *this ))
-			m_fast_pred.predict_mean( *this, test_structure, loc_unc_already_computed );
+			m_fast_pred.predict_mean( *this, test_structure, loc_unc_already_computed && m_bBranchPredVarFast );
 		else {
 
 	#endif

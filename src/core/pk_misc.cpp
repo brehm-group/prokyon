@@ -966,6 +966,8 @@ void WriteHeader( CPKInstance & inst ) {
 				case 2:  inst.pkiprintf( " (OpenMP parallelization)" ); break;
 				default: inst.pkiprintf( " (unknown)" );
 			}
+			inst.pkiprintf( "\n" );
+			inst.pkiprintf( PK_COL_WHITE, "  * " );
 			inst.pkiprintf( "Num. of threads:  %d", openblas_get_num_threads() );
 		#else
 			inst.pkiprintf( PK_COL_WHITE, "  * " );

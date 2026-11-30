@@ -798,8 +798,9 @@ int CPKModel_XFlare::Predict() {
 
 	#ifdef PK_NDP_FAST_BRANCH
 
-		// In the special case of the quick branch, we don't need a kernel matrix at all
-		if (!CXF_FastPredContext::is_supported(*m_pImpl->m_pSGPModel))
+		// The kernel matrix is kept only for the original mean.
+		// On a reference step, add_training_structure() computes its own kernel when none is kept.
+		if (!(m_pImpl->m_pSGPModel->m_bBranchPredMeanFast && CXF_FastPredContext::is_supported( *m_pImpl->m_pSGPModel )))
 			m_pImpl->m_pSGPModel->keep_kernel_mat( *str );
 
 	#else
