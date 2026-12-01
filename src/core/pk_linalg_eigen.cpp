@@ -1389,6 +1389,72 @@ PK_PRAGMA_OMP( "omp parallel" )
 
 
 
+void CPKLAMatrixD_Eigen::PrintValueRange() const {
+	Eigen::MatrixXd & pmat = *(Eigen::MatrixXd*)m_pMatrix;
+	const double *pdata = pmat.data();
+	const size_t count = pmat.rows() * pmat.cols();
+	double mi=1.0e30, ma=-1.0e30, absmi=1.0e30;
+	for (size_t z=0;z<count;z++) {
+		if (pdata[ z ] < mi)
+			mi = pdata[ z ];
+		if (pdata[ z ] > ma)
+			ma = pdata[ z ];
+		if ((pdata[ z ] != 0) && (fabs( pdata[ z ] ) < absmi))
+			absmi = fabs( pdata[ z ] );
+	}
+	m_IN.pkiprintf( "Matrix ( %d x %d ), Value range: Min %.10E, Max %.10E, AbsMin %.10E\n",
+		(int)pmat.rows(), (int)pmat.cols(), mi, ma, absmi );
+}
+
+
+
+
+void CPKLAMatrixD_Eigen::ExportValueHistogram( const char *s ) const {
+	Eigen::MatrixXd & pmat = *(Eigen::MatrixXd*)m_pMatrix;
+	const double *pdata = pmat.data();
+	const size_t count = pmat.rows() * pmat.cols();
+	double mi=1.0e30, ma=-1.0e30, absmi=1.0e30;
+	for (size_t z=0;z<count;z++) {
+		if (pdata[ z ] < mi)
+			mi = pdata[ z ];
+		if (pdata[ z ] > ma)
+			ma = pdata[ z ];
+		if ((pdata[ z ] != 0) && (fabs( pdata[ z ] ) < absmi))
+			absmi = fabs( pdata[ z ] );
+	}
+	m_IN.pkiprintf( "Matrix ( %d x %d ), Value range: Min %.10E, Max %.10E, AbsMin %.10E\n",
+		(int)pmat.rows(), (int)pmat.cols(), mi, ma, absmi );
+	m_IN.pkiprintf( "Exporting histogram to \"%s\" ... ", s );
+	FILE *a = fopen( s, "wb" );
+	if (a == NULL)
+		PKABORT;
+	const double logmi = log10( absmi );
+	const double logma = log10( std::max( fabs( ma ), fabs( mi ) ) );
+	const double logrange = logma - logmi;
+	const int bins = (int)(logrange * 20.0) + 1;
+	std::vector<double> fabin( bins+1, 0.0 );
+	for (size_t z=0;z<count;z++) {
+		if (pdata[ z ] == 0.0) {
+			fabin[ 0 ]++;
+			continue;
+		}
+		const double logval = log10( fabs( pdata[ z ] ) );
+		fabin[ (int)((logval-logmi)/(logma-logmi)*(bins-1)) ]++;
+	}
+	for (int i=0;i<(int)fabin.size();i++) {
+		if (i == 0)
+			fprintf( a, "0.0;  " );
+		else
+			fprintf( a, "%.10E;  ", pow( 10.0, (((double)i/(bins-1))*(logma-logmi)+logmi) ) );
+		fprintf( a, "%.10E\n", fabin[ i ] );
+	}
+	fclose( a );
+	m_IN.pkiprintf( "Done.\n" );
+}
+
+
+
+
 // The static members
 
 

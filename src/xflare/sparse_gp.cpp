@@ -1472,6 +1472,21 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 	KnK_insert_envs( cluster_descriptors );
 	C_mat_insert_envs( cluster_descriptors );
 
+	#define MB_EXPORT_HISTOGRAMS
+
+	#ifdef MB_EXPORT_HISTOGRAMS
+
+		// Export histogram of the largest matrices to judge their value range
+		m_Kuf_kernels[ 0 ].ExportValueHistogram( "histo_kuf.csv" );
+		m_training_structures.back()->m_descriptors[ 0 ].m_single_bond_force_dervs.ExportValueHistogram( "histo_sbfd.csv" );
+		for (int i=0;i<(int)m_training_structures.back()->m_descriptors[ 0 ].m_descriptors.size();i++) {
+			char buf[256];
+			sprintf( buf, "histo_desc%d.csv", i+1 );
+			m_training_structures.back()->m_descriptors[ 0 ].m_descriptors[ i ].ExportValueHistogram( buf );
+		}
+
+	#endif
+
 	PK_TIMER_STOP_2( XFLARE_update_Kuf );
 }
 

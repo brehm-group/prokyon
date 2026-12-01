@@ -272,6 +272,10 @@ public:
 
 	void ZeroFill();
 
+	void PrintValueRange() const;
+
+	void ExportValueHistogram( const char *s ) const;
+
 	// Get raw data pointer (read/write access) for column-major memory layout
 	double* GetRawPointer_CM_RW();
 
