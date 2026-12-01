@@ -33,6 +33,7 @@
 #include "pk_tools.h"
 
 #include <math.h>
+#include <complex>
 
 
 
@@ -1892,6 +1893,349 @@ private:
 
 void PK_TestClosestPairSolvers();
 
+
+
+
+
+
+
+/******************************************************************************
+*******************************************************************************
+****                                                                       ****
+****    Custom Floating Point Type for 16 Bit Floats                       ****
+****      (c) Martin Brehm, 2026                                           ****
+****                                                                       ****
+****    - No arithmetic, just storage and conversion                       ****
+****    - Adjustable number of exponent bits and scaling pre-factor 2^k    ****
+****    - Implements also the FP32 standard "float" case                   ****
+****    - Loop free conversion is fast and vectorization friendly          ****
+****                                                                       ****
+*******************************************************************************
+******************************************************************************/
+
+
+
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+
+
+
+namespace custom_float_detail {
+
+	constexpr double sq(double x) noexcept { return x * x; }
+
+	constexpr double pow2_constexpr(int e) noexcept {
+		return (e == 0) ? 1.0
+			 : (e > 0)  ? ((e % 2 != 0) ? 2.0 * pow2_constexpr(e - 1)
+										: sq(pow2_constexpr(e / 2)))
+						: ((e % 2 != 0) ? 0.5 * pow2_constexpr(e + 1)
+										: sq(pow2_constexpr(e / 2)));
+	}
+
+	constexpr int min_eff_bias_for(int exp_bits) noexcept {
+		return (((1 << exp_bits) - 1) - 1024 > -970 - (15 - exp_bits))
+				   ? (((1 << exp_bits) - 1) - 1024)
+				   : (-970 - (15 - exp_bits));
+	}
+
+	inline int floor_log2_exact(double x) noexcept {
+		int exp = 0;
+		std::frexp(x, &exp);
+		return exp - 1;
+	}
+
+	inline int required_top_exp(double max_abs, int mant_bits) noexcept {
+		int exp = 0;
+		const double f = std::frexp(max_abs, &exp);
+		const double max_frac = 1.0 - std::ldexp(1.0, -(mant_bits + 1));
+		return (f <= max_frac) ? (exp - 1) : exp;
+	}
+
+} // namespace custom_float_detail
+
+
+
+
+// Primary template (Bits must be 16 or 32)
+template <int Bits, int ExpBits = (Bits == 32 ? 8 : 5), int ScaleExp = 0>
+struct CPKCustomFloat {
+    static_assert(Bits == 16 || Bits == 32, "CPKCustomFloat Bits must be 16 or 32");
+};
+
+
+
+
+// -----------------------------------------------------------------------------
+// 16-bit custom floating-point specialization
+// -----------------------------------------------------------------------------
+template <int ExpBits, int ScaleExp>
+struct CPKCustomFloat<16, ExpBits, ScaleExp> {
+    static_assert(std::numeric_limits<double>::is_iec559 && sizeof(double) == 8,
+                  "Requires 64-bit IEEE 754 double");
+    static_assert(ExpBits >= 2 && ExpBits <= 11,
+                  "ExpBits must be in [2, 11] (leaving 4..13 mantissa bits)");
+
+    static constexpr int      MantBits    = 15 - ExpBits;
+    static constexpr int      Shift       = 52 - MantBits;
+    static constexpr int      ExpMax      = (1 << ExpBits) - 1;
+    static constexpr int      Bias        = (1 << (ExpBits - 1)) - 1;
+    static constexpr int      MinEffBias  = custom_float_detail::min_eff_bias_for(ExpBits);
+    static constexpr int      MaxEffBias  = 1023;
+    static constexpr int      MinScaleExp = MinEffBias - Bias;
+    static constexpr int      MaxScaleExp = MaxEffBias - Bias;
+
+    static_assert(ScaleExp >= MinScaleExp && ScaleExp <= MaxScaleExp,
+                  "ScaleExp pushes format outside valid IEEE 754 double exponent range");
+
+    static constexpr int      EffBias     = Bias + ScaleExp;
+    static constexpr uint16_t InfBits     = static_cast<uint16_t>(ExpMax << MantBits);
+
+    uint16_t raw = 0;
+
+    constexpr CPKCustomFloat() noexcept = default;
+
+    static constexpr double min_subnormal() noexcept {
+        return custom_float_detail::pow2_constexpr(1 - EffBias - MantBits);
+    }
+
+    static constexpr double min_normal() noexcept {
+        return custom_float_detail::pow2_constexpr(1 - EffBias);
+    }
+
+    static constexpr double max_value() noexcept {
+        return (2.0 - custom_float_detail::pow2_constexpr(-MantBits)) *
+               custom_float_detail::pow2_constexpr((ExpMax - 1) - EffBias);
+    }
+
+    static void print_limits(std::ostream& os = std::cout) {
+        const std::ios::fmtflags old_flags = os.flags();
+        const std::streamsize    old_prec  = os.precision();
+
+        os << "CustomFloat<16, " << ExpBits << ", " << ScaleExp << "> "
+           << "(MantBits=" << MantBits << ", EffBias=" << EffBias << ")\n"
+           << std::scientific << std::setprecision(6)
+           << "  min_subnormal : " << min_subnormal() << "\n"
+           << "  min_normal    : " << min_normal()    << "\n"
+           << "  max_value     : " << max_value()     << "\n";
+
+        os.flags(old_flags);
+        os.precision(old_prec);
+    }
+
+    explicit inline CPKCustomFloat(double v) noexcept {
+        constexpr uint64_t ExpOffset    = static_cast<uint64_t>(1023 - EffBias) << 52;
+        constexpr uint64_t MinNormalU64 = static_cast<uint64_t>(1024 - EffBias) << 52;
+        constexpr uint64_t MagicSubU64  = static_cast<uint64_t>(1076 - EffBias - MantBits) << 52;
+        constexpr uint64_t RoundBase    = (1ULL << (Shift - 1)) - 1ULL;
+
+        constexpr int      UnderflowExp = 1023 - EffBias - MantBits;
+        constexpr uint64_t UnderflowU64 =
+            (UnderflowExp >= 1)
+                ? (static_cast<uint64_t>(UnderflowExp >= 1 ? UnderflowExp : 1) << 52)
+                : (1ULL << (51 + (UnderflowExp <= 0 ? UnderflowExp : 0)));
+
+        const uint64_t u     = double_to_u64(v);
+        const uint16_t sign  = static_cast<uint16_t>((u >> 48) & 0x8000ULL);
+        const uint64_t abs_u = u & 0x7FFFFFFFFFFFFFFFULL;
+
+        const uint64_t shifted  = abs_u - ExpOffset;
+        const uint64_t lsb      = (shifted >> Shift) & 1ULL;
+        const uint64_t norm_u64 = (shifted + RoundBase + lsb) >> Shift;
+        uint16_t       res      = (norm_u64 >= InfBits) ? InfBits : static_cast<uint16_t>(norm_u64);
+
+        const bool     is_sub  = (abs_u < MinNormalU64);
+        const uint64_t sub_in  = (is_sub && abs_u > UnderflowU64) ? abs_u : 0ULL;
+        const double   sub_d   = u64_to_double(sub_in) + u64_to_double(MagicSubU64);
+        const uint16_t sub_res = static_cast<uint16_t>(double_to_u64(sub_d));
+
+        res = is_sub ? sub_res : res;
+        raw = static_cast<uint16_t>(sign | res);
+    }
+
+    explicit inline operator double() const noexcept {
+        constexpr uint64_t ExpOffset    = static_cast<uint64_t>(1023 - EffBias) << 52;
+        constexpr uint64_t SubMagicBits = static_cast<uint64_t>(1024 - EffBias) << 52;
+        constexpr uint16_t MinNormal    = static_cast<uint16_t>(1u << MantBits);
+
+        const uint64_t sign   = static_cast<uint64_t>(raw & 0x8000u) << 48;
+        const uint16_t mag    = static_cast<uint16_t>(raw & 0x7FFFu);
+        const bool     is_sub = (mag < MinNormal);
+        const bool     is_inf = (mag >= InfBits);
+
+        uint64_t bits = (static_cast<uint64_t>(mag) << Shift) + ExpOffset;
+        bits += is_sub ? (1ULL << 52) : 0ULL;
+        bits |= is_inf ? 0x7FF0000000000000ULL : 0ULL;
+
+        const double val = u64_to_double(bits) - u64_to_double(is_sub ? SubMagicBits : 0ULL);
+        return u64_to_double(double_to_u64(val) | sign);
+    }
+
+private:
+    static inline uint64_t double_to_u64(double d) noexcept {
+        uint64_t u = 0;
+        std::memcpy(&u, &d, sizeof(u));
+        return u;
+    }
+
+    static inline double u64_to_double(uint64_t u) noexcept {
+        double d = 0.0;
+        std::memcpy(&d, &u, sizeof(d));
+        return d;
+    }
+};
+
+
+
+
+// -----------------------------------------------------------------------------
+// 32-bit standard IEEE 754 float specialization
+// -----------------------------------------------------------------------------
+template <int ExpBits, int ScaleExp>
+struct CPKCustomFloat<32, ExpBits, ScaleExp> {
+    static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == 4,
+                  "Requires 32-bit IEEE 754 float");
+    static_assert(ExpBits == 8 && ScaleExp == 0,
+                  "32-bit CustomFloat uses standard IEEE 754 float (ExpBits=8, ScaleExp=0)");
+
+    static constexpr int MantBits = 23;
+    static constexpr int Bias     = 127;
+    static constexpr int EffBias  = 127;
+
+    float val = 0.0f;
+
+    constexpr CPKCustomFloat() noexcept = default;
+
+    explicit inline CPKCustomFloat(double v) noexcept
+        : val(static_cast<float>(v)) {}
+
+    explicit inline operator double() const noexcept {
+        return static_cast<double>(val);
+    }
+
+    static constexpr double min_subnormal() noexcept {
+        return static_cast<double>(std::numeric_limits<float>::denorm_min());
+    }
+
+    static constexpr double min_normal() noexcept {
+        return static_cast<double>(std::numeric_limits<float>::min());
+    }
+
+    static constexpr double max_value() noexcept {
+        return static_cast<double>(std::numeric_limits<float>::max());
+    }
+
+    static void print_limits(std::ostream& os = std::cout) {
+        const std::ios::fmtflags old_flags = os.flags();
+        const std::streamsize    old_prec  = os.precision();
+
+        os << "CustomFloat<32> (standard IEEE 754 float, MantBits=23)\n"
+           << std::scientific << std::setprecision(6)
+           << "  min_subnormal : " << min_subnormal() << "\n"
+           << "  min_normal    : " << min_normal()    << "\n"
+           << "  max_value     : " << max_value()     << "\n";
+
+        os.flags(old_flags);
+        os.precision(old_prec);
+    }
+};
+
+
+
+
+// Layout & triviality checks
+static_assert(sizeof(CPKCustomFloat<16>) == 2, "Must be 2 bytes");
+static_assert(sizeof(CPKCustomFloat<16, 5, 16>) == 2, "Must be 2 bytes");
+static_assert(sizeof(CPKCustomFloat<32>) == 4, "Must be 4 bytes");
+static_assert(std::is_trivially_copyable<CPKCustomFloat<16, 5, 16>>::value, "Must be trivially copyable");
+static_assert(std::is_trivially_copyable<CPKCustomFloat<32>>::value, "Must be trivially copyable");
+
+
+
+
+
+
+template <typename FloatT>
+struct CPKCustomComplex {
+    FloatT re;
+    FloatT im;
+
+    constexpr CPKCustomComplex() noexcept = default;
+
+    constexpr CPKCustomComplex(FloatT r, FloatT i = FloatT()) noexcept
+        : re(r), im(i) {}
+
+    // Supports Eigen::Matrix::Zero() / setZero() via Scalar(0)
+    explicit inline CPKCustomComplex(double r, double i = 0.0) noexcept
+        : re(r), im(i) {}
+
+    // Implicit conversion from std::complex<double>
+    inline CPKCustomComplex(const std::complex<double>& z) noexcept
+        : re(z.real()), im(z.imag()) {}
+
+    // Implicit conversion to std::complex<double>
+    inline operator std::complex<double>() const noexcept {
+        return std::complex<double>(static_cast<double>(re),
+                                    static_cast<double>(im));
+    }
+
+    constexpr FloatT real() const noexcept { return re; }
+    constexpr FloatT imag() const noexcept { return im; }
+};
+
+
+
+
+// ADL-discoverable helpers so Eigen's mat.real() / mat.imag() work out of the box
+template <typename FloatT>
+constexpr FloatT real(const CPKCustomComplex<FloatT>& z) noexcept { return z.re; }
+
+template <typename FloatT>
+constexpr FloatT imag(const CPKCustomComplex<FloatT>& z) noexcept { return z.im; }
+
+
+
+
+// Optional stream operators for debugging / printing Eigen matrices
+template <int Bits, int ExpBits, int ScaleExp>
+inline std::ostream& operator<<(std::ostream& os,
+                                const CPKCustomFloat<Bits, ExpBits, ScaleExp>& x) {
+    return os << static_cast<double>(x);
+}
+
+template <typename FloatT>
+inline std::ostream& operator<<(std::ostream& os, const CPKCustomComplex<FloatT>& z) {
+    return os << static_cast<std::complex<double>>(z);
+}
+
+
+
+
+// Layout & triviality checks
+using ComplexF16 = CPKCustomComplex<CPKCustomFloat<16, 5, 16>>;
+using ComplexF32 = CPKCustomComplex<CPKCustomFloat<32>>;
+
+static_assert(sizeof(ComplexF16) == 4, "Must be 4 bytes");
+static_assert(sizeof(ComplexF32) == 8, "Must be 8 bytes");
+static_assert(std::is_trivially_copyable<ComplexF16>::value, "Must be trivially copyable");
+static_assert(std::is_trivially_copyable<ComplexF32>::value, "Must be trivially copyable");
+
+
+
+
+
+
+
+// Suggests optimal <ExpBits, ScaleExp> parameters for a desired [min_abs, max_abs] range,
+// printing both the full-precision (all-normal) and subnormal-assisted options.
+void PK_Suggest_custom_float16_params( double min_abs, double max_abs, std::ostream & os = std::cout );
+
+
+void PK_test_custom_float();
 
 
 
