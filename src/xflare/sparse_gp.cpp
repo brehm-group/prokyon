@@ -1472,7 +1472,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 	KnK_insert_envs( cluster_descriptors );
 	C_mat_insert_envs( cluster_descriptors );
 
-	#define MB_EXPORT_HISTOGRAMS
+	//#define MB_EXPORT_HISTOGRAMS
 
 	#ifdef MB_EXPORT_HISTOGRAMS
 
