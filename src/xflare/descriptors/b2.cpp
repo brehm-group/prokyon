@@ -831,7 +831,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								const double *v2_base = V_blk.data() + (size_t)(n2 * n_harmonics + h0) * (size_t)stride_r + r0;
 								const double scale = (n2 == n) ? 2.0 : 1.0;
 
-								for (int m = 0; m < nm; ++m) {
+								for (int m = 0; m < nm; m++) {
 									const double * __restrict vm = v2_base + (size_t)m * stride_r;
 									double * __restrict gm = gt_gen.data() + (size_t)m * RB;
 									for (int u = 0; u < rb; u++)
