@@ -280,7 +280,6 @@ public:
 	std::vector<CPKLAMatrixD> m_Kuf_e_noise_Kfu, m_Kuf_f_noise_Kfu, m_Kuf_s_noise_Kfu;
 	// C_mat cache of update_matrices_Cholesky_C(), normalized by sigma and noise like the KnK cache
 	std::vector<std::vector<CPKLAMatrixD> > m_C_mat_L;            //[kernel][type] chol( Kuu / sig^2 + jitter I )
-	std::vector<CPKLAMatrixD> m_C_mat_BT;                         //[kernel] L^-1 Kuf / sig^2, per type block
 	std::vector<CPKLAMatrixD> m_C_mat_e, m_C_mat_f, m_C_mat_s;    //[i * nk + j] B^T_i diag( noise_one ) B^T_j^T
 	std::vector<CPKLAVectorD> m_C_vec_e, m_C_vec_f, m_C_vec_s;    //[kernel] B^T_i ( noise_one * y )
 	int m_n_kernels;
@@ -315,6 +314,7 @@ public:
 	int m_n_energy_labels, m_n_force_labels, m_n_stress_labels, m_n_sparse, m_n_labels, m_n_strucs;
 	int m_n_labels_dropped; // label columns dropped by remove_reference_strucs() so far
 	int m_n_labels_dropped_last; // m_n_labels_dropped at the last build of the C_mat cache
+	int m_n_labels_cached; // label columns in the C_mat cache
 	double m_energy_noise, m_force_noise, m_stress_noise;
 
 	// Likelihood attributes.

@@ -55,11 +55,10 @@
 #define PK_MEMLOG_MAT_SGP_L_inv                          16
 #define PK_MEMLOG_MAT_SGP_Sigma                          17
 
-#define PK_MEMLOG_MAT_SGP_CMat_BT                        20
-#define PK_MEMLOG_MAT_SGP_CMat_L                         21
-#define PK_MEMLOG_MAT_SGP_CMat_e                         22
-#define PK_MEMLOG_MAT_SGP_CMat_f                         23
-#define PK_MEMLOG_MAT_SGP_CMat_s                         24
+#define PK_MEMLOG_MAT_SGP_CMat_L                         20
+#define PK_MEMLOG_MAT_SGP_CMat_e                         21
+#define PK_MEMLOG_MAT_SGP_CMat_f                         22
+#define PK_MEMLOG_MAT_SGP_CMat_s                         23
 
 #define PK_MEMLOG_VEC_SGP_Other                          26
 														 

@@ -876,7 +876,6 @@ protected:
 		const double logdet_kept = R_inv_logdet(*sparse_gp);
 
 		const std::vector<std::vector<CPKLAMatrixD>> kept_L = sparse_gp->m_C_mat_L;
-		const std::vector<CPKLAMatrixD> kept_BT = sparse_gp->m_C_mat_BT;
 		const std::vector<CPKLAMatrixD> kept_e = sparse_gp->m_C_mat_e;
 		const std::vector<CPKLAMatrixD> kept_f = sparse_gp->m_C_mat_f;
 		const std::vector<CPKLAMatrixD> kept_s = sparse_gp->m_C_mat_s;
@@ -884,6 +883,7 @@ protected:
 		const std::vector<CPKLAVectorD> kept_vf = sparse_gp->m_C_vec_f;
 		const std::vector<CPKLAVectorD> kept_vs = sparse_gp->m_C_vec_s;
 		const int kept_dropped_last = sparse_gp->m_n_labels_dropped_last;
+		const int kept_labels_cached = sparse_gp->m_n_labels_cached;
 
 		sparse_gp->C_mat_cache_clear();
 		method.update(*sparse_gp);
@@ -908,7 +908,6 @@ protected:
 			<< "logdet from the kept C_mat cache differs from the one from a fresh cache " << where;
 
 		sparse_gp->m_C_mat_L = kept_L;
-		sparse_gp->m_C_mat_BT = kept_BT;
 		sparse_gp->m_C_mat_e = kept_e;
 		sparse_gp->m_C_mat_f = kept_f;
 		sparse_gp->m_C_mat_s = kept_s;
@@ -916,6 +915,7 @@ protected:
 		sparse_gp->m_C_vec_f = kept_vf;
 		sparse_gp->m_C_vec_s = kept_vs;
 		sparse_gp->m_n_labels_dropped_last = kept_dropped_last;
+		sparse_gp->m_n_labels_cached = kept_labels_cached;
 	}
 
 	// ------------------------------------------------------------
