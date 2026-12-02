@@ -1076,6 +1076,19 @@ std::vector<CPKLAMatrixD> CXF_NormalizedDotProduct::Kuf_grad(
 
 
 
+bool CXF_NormalizedDotProduct::rescale_Kuu_Kuf( CPKLAMatrixD & Kuu, CPKLAMatrixD & Kuf, const std::vector<double> & new_hyps ) {
+
+	// The kernel is proportional to sigma^2; m_sig2 is still the old value
+	const double f = new_hyps[ 0 ] * new_hyps[ 0 ] / m_sig2;
+	Kuu.Scale( f );
+	Kuf.Scale( f );
+
+	return true;
+}
+
+
+
+
 void CXF_NormalizedDotProduct::set_hyperparameters( std::vector<double> new_hyps ) {
 
 	m_sigma = new_hyps[ 0 ];

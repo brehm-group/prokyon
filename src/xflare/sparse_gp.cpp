@@ -4273,11 +4273,15 @@ void CXF_SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 		for (int z=0;z<n_hyps;z++)
 			new_hyps[ z ] = hyps[ hyp_index + z ];
 
-		Kuu_grad = m_kernels[ i ]->Kuu_grad( m_sparse_descriptors[ i ], m_Kuu_kernels[ i ], new_hyps );
-		Kuf_grad = m_kernels[ i ]->Kuf_grad( m_sparse_descriptors[ i ], m_training_structures, i, m_Kuf_kernels[ i ], new_hyps );
+		// In place for kernels whose matrices only scale with the new hyperparameters
+		if (!m_kernels[ i ]->rescale_Kuu_Kuf( m_Kuu_kernels[ i ], m_Kuf_kernels[ i ], new_hyps )) {
 
-		m_Kuu_kernels[ i ] = Kuu_grad[ 0 ];
-		m_Kuf_kernels[ i ] = Kuf_grad[ 0 ];
+			Kuu_grad = m_kernels[ i ]->Kuu_grad( m_sparse_descriptors[ i ], m_Kuu_kernels[ i ], new_hyps );
+			Kuf_grad = m_kernels[ i ]->Kuf_grad( m_sparse_descriptors[ i ], m_training_structures, i, m_Kuf_kernels[ i ], new_hyps );
+
+			m_Kuu_kernels[ i ] = Kuu_grad[ 0 ];
+			m_Kuf_kernels[ i ] = Kuf_grad[ 0 ];
+		}
 
 		m_kernels[ i ]->set_hyperparameters( new_hyps );
 		hyp_index += n_hyps;

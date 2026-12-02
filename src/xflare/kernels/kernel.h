@@ -93,6 +93,9 @@ public:
 	virtual std::vector<CPKLAMatrixD> Kuf_grad( const CXF_ClusterDescriptor & envs, const std::vector<const CXF_Structure*> & strucs,
 		int kernel_index, const CPKLAMatrixD & Kuf, const std::vector<double> & hyps );
 
+	// Rescales Kuu and Kuf in place to new_hyps if these only scale the kernel (false: not done); call before set_hyperparameters()
+	virtual bool rescale_Kuu_Kuf( CPKLAMatrixD & Kuu, CPKLAMatrixD & Kuf, const std::vector<double> & new_hyps );
+
 	virtual void set_hyperparameters( std::vector<double> hyps ) = 0;
 
 	// Does this kernel put non-zero entries in the cross-species blocks of Kuu?
