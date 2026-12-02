@@ -106,6 +106,7 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	m_n_labels = 0;
 	m_n_labels_dropped = 0;
 	m_n_labels_dropped_last = 0;
+	m_n_labels_cached = 0;
 	m_n_strucs = 0;
 	m_frame_id_counter = 0;
 	m_CUR_method = XFLARE_CUR_KUU; // default: Kuu-based CUR
@@ -2229,7 +2230,7 @@ void CXF_SparseGP::update_matrices_Cholesky_C( bool silent, bool use_cache ) {
 		for (int i = 0; i < m_n_kernels; i++) {
 
 			const double sig_i = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
-			const int size_i = m_C_mat_BT[ i ].GetRows();
+			const int size_i = m_Kuu_kernels[ i ].GetRows();
 
 			int pos = count_i;
 			for (int t = 0; t < (int)m_C_mat_L[ i ].size(); t++) {
@@ -2248,7 +2249,7 @@ void CXF_SparseGP::update_matrices_Cholesky_C( bool silent, bool use_cache ) {
 				const int ij = i * m_n_kernels + j;
 				LA_AddBlocks_Scale( C, count_i, count_j, { &m_C_mat_e[ ij ], &m_C_mat_f[ ij ], &m_C_mat_s[ ij ] },
 					{ s / noise2[ 0 ], s / noise2[ 1 ], s / noise2[ 2 ] }, j == i );
-				count_j += m_C_mat_BT[ j ].GetRows();
+				count_j += m_Kuu_kernels[ j ].GetRows();
 			}
 
 			const CPKLAVectorD c_i = LA_VecAdd( LA_VecScale( sig_i / noise2[ 0 ], (*vecs[ 0 ])[ i ] ),
@@ -3419,15 +3420,16 @@ void CXF_SparseGP::C_mat_check_sizes() const {
 	const std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_C_mat_e, &m_C_mat_f, &m_C_mat_s };
 	const std::vector<CPKLAVectorD> *vecs[ 3 ] = { &m_C_vec_e, &m_C_vec_f, &m_C_vec_s };
 
+	// The cache must hold the current label columns
+	if (m_n_labels_cached != m_n_labels) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_check_sizes(): Error: C_mat cache holds %d label columns, but the model %d. This signals a bug!\n\n",
+			m_n_labels_cached, m_n_labels );
+		PKABORT;
+	}
+
 	for (int i = 0; i < m_n_kernels; i++) {
 
 		const int size_i = m_Kuu_kernels[ i ].GetRows();
-
-		if ((m_C_mat_BT[ i ].GetRows() != size_i) || (m_C_mat_BT[ i ].GetCols() != m_n_labels)) {
-			m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_check_sizes(): Error: C_mat cache B^T of kernel %d is %d x %d, but the sparse set and the labels are %d x %d. This signals a bug!\n\n",
-				i+1, m_C_mat_BT[ i ].GetRows(), m_C_mat_BT[ i ].GetCols(), size_i, m_n_labels );
-			PKABORT;
-		}
 
 		// One Kuu factor per type, at the size of its block
 		bool types_match = ((int)m_C_mat_L[ i ].size() == m_sparse_descriptors[ i ].m_n_types);
@@ -3467,13 +3469,14 @@ void CXF_SparseGP::C_mat_check_sizes() const {
 void CXF_SparseGP::C_mat_cache_clear() {
 
 	m_C_mat_L.clear();
-	m_C_mat_BT.clear();
 	m_C_mat_e.clear();
 	m_C_mat_f.clear();
 	m_C_mat_s.clear();
 	m_C_vec_e.clear();
 	m_C_vec_f.clear();
 	m_C_vec_s.clear();
+
+	m_n_labels_cached = 0;
 }
 
 
@@ -3481,11 +3484,12 @@ void CXF_SparseGP::C_mat_cache_clear() {
 
 // Builds the C_mat cache from scratch. Per kernel and type the Cholesky factor L of Kuu / sig^2 + jitter,
 // then B^T = L^-1 Kuf / sig^2, and per noise type ( e, f, s ) the blocks B^T_i diag( noise_one ) B^T_j^T
-// and the vectors B^T_i ( noise_one * y )
+// and the vectors B^T_i ( noise_one * y ). B^T is formed by blocks of label columns and not kept.
 void CXF_SparseGP::precompute_C_mat() {
 
 	C_mat_cache_clear();
 	m_n_labels_dropped_last = m_n_labels_dropped;
+	m_n_labels_cached = m_Kuf_kernels[ 0 ].GetCols();
 
 	// Leave the cache empty for kernels the scheme does not apply to
 	for (int i = 0; i < m_n_kernels; i++)
@@ -3500,10 +3504,7 @@ void CXF_SparseGP::precompute_C_mat() {
 
 		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
 
-		m_C_mat_BT.push_back( LA_MatScale( 1.0/(sig*sig), m_Kuf_kernels[ i ] ) );
 		m_C_mat_L.push_back( std::vector<CPKLAMatrixD>() );
-
-		m_C_mat_BT.back().SetID( PK_MEMLOG_MAT_SGP_CMat_BT );
 
 		// Kuu is block-diagonal by type, and so is its factor
 		int pos = 0;
@@ -3514,10 +3515,9 @@ void CXF_SparseGP::precompute_C_mat() {
 			CPKLAMatrixD L = LA_MatAddDiagonalMat( LA_MatScale( 1.0/(sig*sig), m_Kuu_kernels[ i ].GetBlock( pos, pos, n, n ) ),
 				CPKLAVectorD::Constant( m_IN, n, m_Kuu_jitter ) ); // Overwritten by its Cholesky factor
 
-			// Only the factor is needed, B^T is whitened in place
+			// Only the factor is needed
 			CPKLAMatrixD unused( m_IN );
 			LA_Cholesky_Solve( L, CPKLAMatrixD::Zero( m_IN, n, 0 ), unused );
-			LA_SolveLowerTriangularInPlace( L, m_C_mat_BT[ i ], pos );
 
 			L.SetID( PK_MEMLOG_MAT_SGP_CMat_L );
 			
@@ -3530,33 +3530,69 @@ void CXF_SparseGP::precompute_C_mat() {
 	const CPKLAVectorD f_y = LA_VecVecCWMul( m_f_noise_one, m_y );
 	const CPKLAVectorD s_y = LA_VecVecCWMul( m_s_noise_one, m_y );
 
-	for (int i = 0; i < nk; i++) {
+	// B^T by blocks of label columns, as in Form_C_Matrix_SplitKuf(), so it is never held whole
+	const CPKLAVectorD *noise_one[ 3 ] = { &m_e_noise_one, &m_f_noise_one, &m_s_noise_one };
+	const CPKLAVectorD *noise_y[ 3 ] = { &e_y, &f_y, &s_y };
+	std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_C_mat_e, &m_C_mat_f, &m_C_mat_s };
+	std::vector<CPKLAVectorD> *vecs[ 3 ] = { &m_C_vec_e, &m_C_vec_f, &m_C_vec_s };
+	const int ids[ 3 ] = { PK_MEMLOG_MAT_SGP_CMat_e, PK_MEMLOG_MAT_SGP_CMat_f, PK_MEMLOG_MAT_SGP_CMat_s };
 
-		for (int j = 0; j < nk; j++) {
-
-			// Blocks below the diagonal are the transposes of the ones above
-			if (j < i) {
-				m_C_mat_e.push_back( m_C_mat_e[ j * nk + i ].Transpose() );
-				m_C_mat_f.push_back( m_C_mat_f[ j * nk + i ].Transpose() );
-				m_C_mat_s.push_back( m_C_mat_s[ j * nk + i ].Transpose() );
-				m_C_mat_e.back().SetID( PK_MEMLOG_MAT_SGP_CMat_e );
-				m_C_mat_f.back().SetID( PK_MEMLOG_MAT_SGP_CMat_f );
-				m_C_mat_s.back().SetID( PK_MEMLOG_MAT_SGP_CMat_s );
-				continue;
+	// The blocks ( i, j ) with i <= j and the vectors accumulate from zero, the others are their transposes
+	for (int c = 0; c < 3; c++) {
+		for (int i = 0; i < nk; i++) {
+			for (int j = 0; j < nk; j++) {
+				if (j < i) {
+					cache[ c ]->push_back( CPKLAMatrixD( m_IN ) ); // Set at the end
+					continue;
+				}
+				cache[ c ]->push_back( CPKLAMatrixD::Zero( m_IN, m_Kuu_kernels[ i ].GetRows(), m_Kuu_kernels[ j ].GetRows() ) );
+				cache[ c ]->back().SetID( ids[ c ] );
 			}
+			vecs[ c ]->push_back( CPKLAVectorD::Zero( m_IN, m_Kuu_kernels[ i ].GetRows() ) );
+		}
+	}
 
-			m_C_mat_e.push_back( KnK_noise_product( m_C_mat_BT[ i ], m_C_mat_BT[ j ], m_e_noise_one ) );
-			m_C_mat_f.push_back( KnK_noise_product( m_C_mat_BT[ i ], m_C_mat_BT[ j ], m_f_noise_one ) );
-			m_C_mat_s.push_back( KnK_noise_product( m_C_mat_BT[ i ], m_C_mat_BT[ j ], m_s_noise_one ) );
-			m_C_mat_e.back().SetID( PK_MEMLOG_MAT_SGP_CMat_e );
-			m_C_mat_f.back().SetID( PK_MEMLOG_MAT_SGP_CMat_f );
-			m_C_mat_s.back().SetID( PK_MEMLOG_MAT_SGP_CMat_s );
+	const int n_labels = m_Kuf_kernels[ 0 ].GetCols();
+	const int block = 4096;
+
+	for (int j0 = 0; j0 < n_labels; j0 += block) {
+
+		const int nb = std::min( block, n_labels - j0 );
+
+		// Columns j0 .. j0 + nb - 1 of L^-1 Kuf per kernel, the products below take the 1 / sig^2
+		std::vector<CPKLAMatrixD> W;
+		for (int i = 0; i < nk; i++) {
+			W.push_back( m_Kuf_kernels[ i ].GetBlock( 0, j0, m_Kuf_kernels[ i ].GetRows(), nb ) );
+			int pos = 0;
+			for (int t = 0; t < (int)m_C_mat_L[ i ].size(); t++) {
+				LA_SolveLowerTriangularInPlace( m_C_mat_L[ i ][ t ], W[ i ], pos );
+				pos += m_C_mat_L[ i ][ t ].GetRows();
+			}
 		}
 
-		m_C_vec_e.push_back( LA_MatVecMul( m_C_mat_BT[ i ], e_y ) );
-		m_C_vec_f.push_back( LA_MatVecMul( m_C_mat_BT[ i ], f_y ) );
-		m_C_vec_s.push_back( LA_MatVecMul( m_C_mat_BT[ i ], s_y ) );
+		for (int c = 0; c < 3; c++) {
+
+			const CPKLAVectorD one_b = noise_one[ c ]->GetSegment( j0, nb );
+			const CPKLAVectorD y_b = noise_y[ c ]->GetSegment( j0, nb );
+
+			for (int i = 0; i < nk; i++) {
+				const double sig_i = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+				// W[ i ] twice for j == i, so the product takes its symmetric path
+				for (int j = i; j < nk; j++) {
+					const double sig_j = m_kernels[ j ]->m_kernel_hyperparameters[ 0 ];
+					C_mat_noise_product_add( (*cache[ c ])[ i * nk + j ], 1.0/(sig_i*sig_i*sig_j*sig_j), W[ i ], W[ j ], one_b );
+				}
+				(*vecs[ c ])[ i ].AddScaled( LA_MatVecMul( W[ i ], y_b ), 1.0/(sig_i*sig_i) );
+			}
+		}
 	}
+
+	for (int c = 0; c < 3; c++)
+		for (int i = 0; i < nk; i++)
+			for (int j = 0; j < i; j++) {
+				(*cache[ c ])[ i * nk + j ] = (*cache[ c ])[ j * nk + i ].Transpose();
+				(*cache[ c ])[ i * nk + j ].SetID( ids[ c ] );
+			}
 
 	PK_TIMER_STOP_2( XFLARE_precompute_C_mat );
 }
@@ -3602,7 +3638,6 @@ void CXF_SparseGP::C_mat_noise_product_add( CPKLAMatrixD & C, double sign, const
 
 
 // Adds ( sign = +1, new frame ) or subtracts ( sign = -1, dropped frames ) the label columns cols in the C_mat cache.
-// The columns of a new frame are appended to B^T, those of dropped frames are removed from it.
 void CXF_SparseGP::C_mat_update_labels( std::vector<int> & cols, double sign ) {
 
 	if (!C_mat_cache_usable())
@@ -3611,7 +3646,8 @@ void CXF_SparseGP::C_mat_update_labels( std::vector<int> & cols, double sign ) {
 	PK_TIMER_START_2( XFLARE_update_C_mat );
 
 	const int nk = m_n_kernels;
-	const int n_cols = m_C_mat_BT[ 0 ].GetCols();
+	// The label columns in the cache
+	const int n_cols = m_n_labels_cached;
 
 	// Subtracting cancels, so its rounding stays relative to the subtracted columns:
 	// once more were subtracted since the last build than are left, the next solve rebuilds the cache
@@ -3620,9 +3656,6 @@ void CXF_SparseGP::C_mat_update_labels( std::vector<int> & cols, double sign ) {
 		PK_TIMER_STOP_2( XFLARE_update_C_mat );
 		return;
 	}
-
-	// Whitened label columns: computed for a new frame, taken from B^T for dropped ones
-	std::vector<CPKLAMatrixD> BT_cols;
 
 	if (sign > 0.0) {
 
@@ -3634,27 +3667,22 @@ void CXF_SparseGP::C_mat_update_labels( std::vector<int> & cols, double sign ) {
 				PKABORT;
 			}
 		}
+	}
 
-		for (int i = 0; i < nk; i++) {
+	// Whitened label columns from Kuf, with the current factors: Kuf already holds those of a new frame, and still those of dropped ones
+	std::vector<CPKLAMatrixD> BT_cols;
 
-			const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+	for (int i = 0; i < nk; i++) {
 
-			BT_cols.push_back( LA_MatScale( 1.0/(sig*sig), LA_MatKeepCols( m_Kuf_kernels[ i ], cols ) ) );
+		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
 
-			int pos = 0;
-			for (int t = 0; t < (int)m_C_mat_L[ i ].size(); t++) {
-				LA_SolveLowerTriangularInPlace( m_C_mat_L[ i ][ t ], BT_cols[ i ], pos );
-				pos += m_C_mat_L[ i ][ t ].GetRows();
-			}
+		BT_cols.push_back( LA_MatScale( 1.0/(sig*sig), LA_MatKeepCols( m_Kuf_kernels[ i ], cols ) ) );
 
-			m_C_mat_BT[ i ].ConservativeResize( m_C_mat_BT[ i ].GetRows(), n_cols + (int)cols.size() );
-			m_C_mat_BT[ i ].AssignBlock( BT_cols[ i ], BT_cols[ i ].GetRows(), (int)cols.size(), 0, 0, 0, n_cols );
+		int pos = 0;
+		for (int t = 0; t < (int)m_C_mat_L[ i ].size(); t++) {
+			LA_SolveLowerTriangularInPlace( m_C_mat_L[ i ][ t ], BT_cols[ i ], pos );
+			pos += m_C_mat_L[ i ][ t ].GetRows();
 		}
-
-	} else {
-
-		for (int i = 0; i < nk; i++)
-			BT_cols.push_back( LA_MatKeepCols( m_C_mat_BT[ i ], cols ) );
 	}
 
 	const CPKLAVectorD e_one = LA_VecKeepVals( m_e_noise_one, cols );
@@ -3685,22 +3713,7 @@ void CXF_SparseGP::C_mat_update_labels( std::vector<int> & cols, double sign ) {
 		m_C_vec_s[ i ].AddScaled( LA_MatVecMul( BT_cols[ i ], LA_VecVecCWMul( s_one, y_cols ) ), sign );
 	}
 
-	// Dropped columns leave B^T last, the products above needed them
-	if (sign < 0.0) {
-
-		std::vector<int> keep;
-		int z = 0;
-		for (int col = 0; col < n_cols; col++) {
-			if ((z < (int)cols.size()) && (cols[ z ] == col)) {
-				z++;
-				continue;
-			}
-			keep.push_back( col );
-		}
-
-		for (int i = 0; i < nk; i++)
-			m_C_mat_BT[ i ] = LA_MatKeepCols( m_C_mat_BT[ i ], keep );
-	}
+	m_n_labels_cached += (sign > 0.0) ? (int)cols.size() : -(int)cols.size();
 
 	PK_TIMER_STOP_2( XFLARE_update_C_mat );
 }
@@ -3736,14 +3749,15 @@ void CXF_SparseGP::C_mat_insert_envs( const std::vector<CXF_ClusterDescriptor> &
 		}
 
 		// The cache must still match the sparse set without the new environments, type by type
-		bool match = ((m_C_mat_BT[ i ].GetRows() == m_sparse_descriptors[ i ].m_n_clusters) && (m_C_mat_L[ i ].size() == n_old[ i ].size()));
+		const int n_cached = m_C_vec_e[ i ].GetDim(); // The vectors get the new entries below
+		bool match = ((n_cached == m_sparse_descriptors[ i ].m_n_clusters) && (m_C_mat_L[ i ].size() == n_old[ i ].size()));
 		for (int t = 0; match && (t < (int)n_old[ i ].size()); t++)
 			if (m_C_mat_L[ i ][ t ].GetRows() != n_old[ i ][ t ])
 				match = false;
 
 		if (!match) {
 			m_IN.pkiprintf_err( "\nCXF_SparseGP::C_mat_insert_envs(): Error: The C_mat cache holds %d atom environments of kernel %d, but the sparse set %d (or other counts by type). This signals a bug!\n\n",
-				m_C_mat_BT[ i ].GetRows(), i+1, m_sparse_descriptors[ i ].m_n_clusters );
+				n_cached, i+1, m_sparse_descriptors[ i ].m_n_clusters );
 			PKABORT;
 		}
 	}
@@ -3775,16 +3789,13 @@ void CXF_SparseGP::C_mat_insert_envs( const std::vector<CXF_ClusterDescriptor> &
 	// Kuu factors and B^T rows of all kernels first, the noise products below need the new rows of every kernel
 	for (int i = 0; i < nk; i++) {
 
-		const int n_labels = m_C_mat_BT[ i ].GetCols();
+		const int n_labels = m_Kuf_kernels[ i ].GetCols();
 		BT_new.push_back( CPKLAMatrixD::Unset( m_IN, (int)new_rows[ i ].size(), n_labels ) );
 
 		if (new_rows[ i ].empty())
 			continue;
 
 		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
-
-		// The old rows keep their values, the new rows of each type follow them, as in Kuf
-		m_C_mat_BT[ i ].InsertRows( n_old[ i ], n_new[ i ] );
 
 		int pos = 0; // First row of type t in the new layout
 		int r = 0;   // First row of type t in BT_new
@@ -3812,7 +3823,9 @@ void CXF_SparseGP::C_mat_insert_envs( const std::vector<CXF_ClusterDescriptor> &
 				LA_SolveLowerTriangularInPlace( m_C_mat_L[ i ][ t ], l21, 0 );
 
 				S = LA_MatDiff( S, LA_MatMatMul_TN( l21, l21 ) );
-				l21_BT = LA_MatMatMul_TN_Rows( l21, m_C_mat_BT[ i ], pos );
+				// ( L^-T l21 )^T Kuf_old / sig^2, with the old factor
+				const CPKLAMatrixD y = LA_MatScale( 1.0/(sig*sig), m_C_mat_L[ i ][ t ].Transpose().SolveUpperTriangular( l21 ) );
+				l21_BT = LA_MatMatMul_TN_Rows( y, m_Kuf_kernels[ i ], pos );
 
 				L.AssignBlock( m_C_mat_L[ i ][ t ], no, no, 0, 0, 0, 0 );
 				L.AssignBlock_T( l21, no, nn, 0, 0, no, 0 );
@@ -3827,8 +3840,6 @@ void CXF_SparseGP::C_mat_insert_envs( const std::vector<CXF_ClusterDescriptor> &
 
 			L.AssignBlock( S, nn, nn, 0, 0, no, no );
 			m_C_mat_L[ i ][ t ] = L;
-
-			LA_AssignRows_ScaleDiff( m_C_mat_BT[ i ], pos + no, BT_new[ i ], r, nn, 1.0, CPKLAMatrixD( m_IN ) );
 
 			pos += no + nn;
 			r += nn;
@@ -3853,9 +3864,20 @@ void CXF_SparseGP::C_mat_insert_envs( const std::vector<CXF_ClusterDescriptor> &
 		for (int j = 0; j < nk; j++) {
 
 			// Against all environments of kernel j, old and new
-			R_e.push_back( KnK_noise_product( BT_rows, m_C_mat_BT[ j ], m_e_noise_one ) );
-			R_f.push_back( KnK_noise_product( BT_rows, m_C_mat_BT[ j ], m_f_noise_one ) );
-			R_s.push_back( KnK_noise_product( BT_rows, m_C_mat_BT[ j ], m_s_noise_one ) );
+			// ( BT_rows diag( noise_one ) Kfu_j / sig_j^2 ) L_j^-T, with the new factors of kernel j
+			const double sig_j = m_kernels[ j ]->m_kernel_hyperparameters[ 0 ];
+			const CPKLAVectorD *noise_one[ 3 ] = { &m_e_noise_one, &m_f_noise_one, &m_s_noise_one };
+			std::vector<CPKLAMatrixD> *R[ 3 ] = { &R_e, &R_f, &R_s };
+
+			for (int c = 0; c < 3; c++) {
+				CPKLAMatrixD RT = LA_MatScale( 1.0/(sig_j*sig_j), KnK_noise_product( BT_rows, m_Kuf_kernels[ j ], *noise_one[ c ] ) ).Transpose();
+				int pos = 0;
+				for (int t = 0; t < (int)m_C_mat_L[ j ].size(); t++) {
+					LA_SolveLowerTriangularInPlace( m_C_mat_L[ j ][ t ], RT, pos );
+					pos += m_C_mat_L[ j ][ t ].GetRows();
+				}
+				R[ c ]->push_back( RT.Transpose() );
+			}
 		}
 
 		if (new_rows[ i ].empty())
@@ -3865,7 +3887,7 @@ void CXF_SparseGP::C_mat_insert_envs( const std::vector<CXF_ClusterDescriptor> &
 		for (int c = 0; c < 3; c++) {
 
 			const CPKLAVectorD v_rows = LA_MatVecMul( BT_rows, *noise_y[ c ] );
-			CPKLAVectorD v = CPKLAVectorD::Unset( m_IN, m_C_mat_BT[ i ].GetRows() );
+			CPKLAVectorD v = CPKLAVectorD::Unset( m_IN, m_Kuu_kernels[ i ].GetRows() );
 
 			int src = 0, k = 0, dst = 0;
 			for (int t = 0; t < (int)n_old[ i ].size(); t++) {
@@ -3888,11 +3910,11 @@ void CXF_SparseGP::C_mat_insert_envs( const std::vector<CXF_ClusterDescriptor> &
 
 		for (int i = 0; i < nk; i++) {
 
-			const int size_i = m_C_mat_BT[ i ].GetRows();
+			const int size_i = m_Kuu_kernels[ i ].GetRows();
 
 			for (int j = i; j < nk; j++) {
 
-				const int size_j = m_C_mat_BT[ j ].GetRows();
+				const int size_j = m_Kuu_kernels[ j ].GetRows();
 
 				// The old entries at their new rows and columns, with a gap for the new environments of each type.
 				// The two passes below write all of the gaps.
@@ -3956,7 +3978,7 @@ void CXF_SparseGP::C_mat_transform_rows( CPKLAMatrixD & X, const std::vector<int
 
 // Removes the discarded sparse atom environments of kernel ikernel from the C_mat cache, id_keep as in remove_sparse_envs().
 // Per type, the kept rows of the Kuu factor from the first removed one on are made triangular again by a QR, L_KS^T = Q R,
-// and Q^T mixes the same rows of B^T, of the C blocks and of the vectors. The rows before stay as they are.
+// and Q^T mixes the same rows of the C blocks and of the vectors. The rows before stay as they are.
 void CXF_SparseGP::C_mat_remove_envs( int ikernel, std::vector<int> & id_keep ) {
 
 	if (!C_mat_cache_usable())
@@ -4024,8 +4046,6 @@ void CXF_SparseGP::C_mat_remove_envs( int ikernel, std::vector<int> & id_keep ) 
 		m_C_mat_L[ ikernel ][ t ] = L_new;
 	}
 
-	C_mat_transform_rows( m_C_mat_BT[ ikernel ], n_old, n_lead, keep_S, V, T );
-
 	std::vector<CPKLAMatrixD> *cache[ 3 ] = { &m_C_mat_e, &m_C_mat_f, &m_C_mat_s };
 	std::vector<CPKLAVectorD> *vecs[ 3 ] = { &m_C_vec_e, &m_C_vec_f, &m_C_vec_s };
 
@@ -4049,7 +4069,7 @@ void CXF_SparseGP::C_mat_remove_envs( int ikernel, std::vector<int> & id_keep ) 
 
 		// The vector the same way as the rows of B^T
 		CPKLAVectorD & v = (*vecs[ c ])[ ikernel ];
-		CPKLAVectorD v_new = CPKLAVectorD::Unset( m_IN, m_C_mat_BT[ ikernel ].GetRows() );
+		CPKLAVectorD v_new = CPKLAVectorD::Unset( m_IN, m_sparse_descriptors[ ikernel ].m_n_clusters );
 
 		int src = 0, dst = 0;
 		for (int t = 0; t < n_types; t++) {
@@ -4273,11 +4293,15 @@ void CXF_SparseGP::set_hyperparameters( std::vector<double> hyps ) {
 		for (int z=0;z<n_hyps;z++)
 			new_hyps[ z ] = hyps[ hyp_index + z ];
 
-		Kuu_grad = m_kernels[ i ]->Kuu_grad( m_sparse_descriptors[ i ], m_Kuu_kernels[ i ], new_hyps );
-		Kuf_grad = m_kernels[ i ]->Kuf_grad( m_sparse_descriptors[ i ], m_training_structures, i, m_Kuf_kernels[ i ], new_hyps );
+		// In place for kernels whose matrices only scale with the new hyperparameters
+		if (!m_kernels[ i ]->rescale_Kuu_Kuf( m_Kuu_kernels[ i ], m_Kuf_kernels[ i ], new_hyps )) {
 
-		m_Kuu_kernels[ i ] = Kuu_grad[ 0 ];
-		m_Kuf_kernels[ i ] = Kuf_grad[ 0 ];
+			Kuu_grad = m_kernels[ i ]->Kuu_grad( m_sparse_descriptors[ i ], m_Kuu_kernels[ i ], new_hyps );
+			Kuf_grad = m_kernels[ i ]->Kuf_grad( m_sparse_descriptors[ i ], m_training_structures, i, m_Kuf_kernels[ i ], new_hyps );
+
+			m_Kuu_kernels[ i ] = Kuu_grad[ 0 ];
+			m_Kuf_kernels[ i ] = Kuf_grad[ 0 ];
+		}
 
 		m_kernels[ i ]->set_hyperparameters( new_hyps );
 		hyp_index += n_hyps;

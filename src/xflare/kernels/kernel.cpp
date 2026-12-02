@@ -150,6 +150,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
+bool CXF_Kernel::rescale_Kuu_Kuf( CPKLAMatrixD & Kuu, CPKLAMatrixD & Kuf, const std::vector<double> & new_hyps ) {
+
+	UNUSED(Kuu); UNUSED(Kuf); UNUSED(new_hyps);
+
+	return false;
+}
+
+
+
+
 // END  #ifdef PK_BUILD_xxx
 #endif
 

@@ -103,7 +103,6 @@ void CPKMemLogEngine::Initialize() {
 	ADD_MEMLOG( MAT_SGP_R_inv );
 	ADD_MEMLOG( MAT_SGP_L_inv );
 	ADD_MEMLOG( MAT_SGP_Sigma );
-	ADD_MEMLOG( MAT_SGP_CMat_BT );
 	ADD_MEMLOG( MAT_SGP_CMat_L );
 	ADD_MEMLOG( MAT_SGP_CMat_e );
 	ADD_MEMLOG( MAT_SGP_CMat_f );

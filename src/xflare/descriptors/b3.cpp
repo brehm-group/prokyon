@@ -807,7 +807,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							if ((re != 0.0) || (im != 0.0))
 								nz = true;
 						}
-						if (nz) mask |= (uint32_t{1} << u);
+						if (nz)
+							mask |= (uint32_t{1} << u);
 					}
 					active_mask[ n_rad ] = mask;
 				} // implicit barrier: V_re, V_im, active_mask ready

@@ -94,6 +94,8 @@ public:
 		const CPKLAMatrixD & Kuf, const std::vector<double> & new_hyps
 	) override;
 
+	bool rescale_Kuu_Kuf( CPKLAMatrixD & Kuu, CPKLAMatrixD & Kuf, const std::vector<double> & new_hyps ) override;
+
 	void set_hyperparameters( std::vector<double> new_hyps ) override;
 
 	CPKLAMatrixD compute_mapping_coefficients( const CXF_SparseGP & gp_model, int kernel_index ) override;
