@@ -197,7 +197,9 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 
 	CPKLAMatrixD single_bond_vals( m_IN );
 
-	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> force_dervs( m_IN );
+	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 		CPKLAMatrixF force_dervs( m_IN );
 	#else
 		CPKLAMatrixD force_dervs( m_IN );
@@ -711,7 +713,9 @@ void compute_b1(
 		CPKLAVectorD & B1_norms,
 		CPKLAVectorD & B1_force_dots,
 		const CPKLAMatrixD & single_bond_vals,
-		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 			const CPKLAMatrixF & single_bond_force_dervs,
 		#else
 			const CPKLAMatrixD & single_bond_force_dervs,
@@ -755,7 +759,9 @@ void compute_b1(
 
 	#ifdef PK_OPT_RS
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
-		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			const CPKCustomFloat_ForceDervs *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 			const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#else
 			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
@@ -790,7 +796,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				for (int n = 0; n < n_atom_neighbors; n++) {
 					for (int comp = 0; comp < 3; comp++) {
 						const int ind = force_start + n * 3 + comp;
-						const double derv_val = sbfd[ ind + n1 * sbfd_y ];
+						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+							const double derv_val = (double)sbfd[ ind + n1 * sbfd_y ];
+						#else
+							const double derv_val = sbfd[ ind + n1 * sbfd_y ];
+						#endif
 						// #ifdef PK_XFLARE_LOWMEM
 						// 	force_dervs_block( n * 3 + comp, n1 ) = derv_val;
 						// #else

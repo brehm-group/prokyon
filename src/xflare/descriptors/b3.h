@@ -135,7 +135,9 @@ void compute_B3(
 	CPKLAVectorD & B3_norms,
 	CPKLAVectorD & B3_force_dots,
 	const CPKLAMatrixC & single_bond_vals,
-	#ifdef PK_XFLARE_FORCE_DERVS_SP
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		const CPKLAMatrixCustom<CPKCustomComplex_ForceDervs> & single_bond_force_dervs,
+	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 		const CPKLAMatrixCF & single_bond_force_dervs,
 	#else
 		const CPKLAMatrixC & single_bond_force_dervs,
@@ -175,7 +177,9 @@ void compute_B3(
 void complex_single_bond_multiple_cutoffs(
 	CPKInstance & inst,
 	CPKLAMatrixC & single_bond_vals,
-	#ifdef PK_XFLARE_FORCE_DERVS_SP
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		CPKLAMatrixCustom<CPKCustomComplex_ForceDervs> & force_dervs,
+	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 		CPKLAMatrixCF & force_dervs,
 	#else
 		CPKLAMatrixC & force_dervs,

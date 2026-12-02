@@ -175,7 +175,9 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 
 	CPKLAMatrixD single_bond_vals( m_IN );
 	
-	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> force_dervs( m_IN );
+	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 		CPKLAMatrixF force_dervs( m_IN );
 	#else
 		CPKLAMatrixD force_dervs( m_IN );
@@ -310,7 +312,9 @@ void compute_b2_simple(
 		CPKLAVectorD & B2_norms,
 		CPKLAVectorD & B2_force_dots,
 		const CPKLAMatrixD & single_bond_vals,
-		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 			const CPKLAMatrixF & single_bond_force_dervs,
 		#else
 			const CPKLAMatrixD & single_bond_force_dervs,
@@ -350,7 +354,9 @@ void compute_b2_simple(
 
 	#ifdef PK_OPT_RS
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
-		#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			const CPKCustomFloat_ForceDervs *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 			const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#else
 			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
@@ -387,7 +393,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							const int ind = force_start + n * 3 + comp;
 
 							for (int m = 0; m < (2 * l + 1); m++)
-								b += 2 * sbv[ (n1_l + m) + atom * sbv_y ] * sbfd[ ind + (n1_l + m) * sbfd_y ];
+								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+									b += 2 * sbv[ (n1_l + m) + atom * sbv_y ] * (double)sbfd[ ind + (n1_l + m) * sbfd_y ];
+								#else
+									b += 2 * sbv[ (n1_l + m) + atom * sbv_y ] * sbfd[ ind + (n1_l + m) * sbfd_y ];
+								#endif
 
 							B2_force_dervs( ind, counter ) = b;
 						}

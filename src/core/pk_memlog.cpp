@@ -122,6 +122,10 @@ void CPKMemLogEngine::Initialize() {
 	ADD_MEMLOG( MAT_STRUCTURE_relative_positions );
 	ADD_MEMLOG( MAT_STRUCTURE_kernel_mat );
 
+	ADD_MEMLOG( LPMAT_OTHER );
+	ADD_MEMLOG( LPMAT_DESCVALS_single_bond_frc_dervs );
+	ADD_MEMLOG( LPMAT_DESCVALS_descriptors );
+
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		omp_init_lock( &m_pMemlogOMPLock );
 	#endif

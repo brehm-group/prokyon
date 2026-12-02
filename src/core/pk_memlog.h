@@ -74,6 +74,9 @@
 #define PK_MEMLOG_MAT_STRUCTURE_relative_positions       45
 #define PK_MEMLOG_MAT_STRUCTURE_kernel_mat               46
 
+#define PK_MEMLOG_LPMAT_OTHER                            50
+#define PK_MEMLOG_LPMAT_DESCVALS_single_bond_frc_dervs   51
+#define PK_MEMLOG_LPMAT_DESCVALS_descriptors             52
 
 
 

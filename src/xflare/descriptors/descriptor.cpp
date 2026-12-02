@@ -112,7 +112,10 @@ void CXF_Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size )
 CXF_DescriptorValues::CXF_DescriptorValues( CPKInstance & inst, CXF_Descriptor *desc ) : m_IN( inst ), m_pDescriptor( desc ),
 	#ifdef PK_XFLARE_LOWMEM
 		m_single_bond_vals( inst, (CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_single_bond_vals ),
-		#ifdef PK_XFLARE_FORCE_DERVS_SP
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			m_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_single_bond_frc_dervs ),
+			m_complex_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_single_bond_frc_dervs ),
+		#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 			m_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_SP_DESCVALS_single_bond_frc_dervs ),
 			m_complex_single_bond_force_dervs( inst, (CPKMemLogID)PK_MEMLOG_MAT_SP_DESCVALS_single_bond_frc_dervs ),
 		#else

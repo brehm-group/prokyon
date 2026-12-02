@@ -107,6 +107,57 @@
 
 
 
+
+
+// -----------------------------------------------------------------------------
+// Eigen NumTraits specializations for custom float types
+// -----------------------------------------------------------------------------
+namespace Eigen {
+
+	template <int Bits, int ExpBits, int ScaleExp>
+	struct NumTraits<CPKCustomFloat<Bits, ExpBits, ScaleExp>>
+		: GenericNumTraits<CPKCustomFloat<Bits, ExpBits, ScaleExp>> {
+		typedef CPKCustomFloat<Bits, ExpBits, ScaleExp> Real;
+		typedef CPKCustomFloat<Bits, ExpBits, ScaleExp> NonInteger;
+		typedef CPKCustomFloat<Bits, ExpBits, ScaleExp> Nested;
+
+		enum {
+			IsComplex             = 0,
+			IsInteger             = 0,
+			IsSigned              = 1,
+			RequireInitialization = 0, // Skip zero-fill loop on matrix allocation
+			ReadCost              = 1,
+			AddCost               = 1,
+			MulCost               = 1
+		};
+	};
+
+	template <typename FloatT>
+	struct NumTraits<CPKCustomComplex<FloatT>>
+		: GenericNumTraits<CPKCustomComplex<FloatT>> {
+		typedef FloatT                Real;
+		typedef CPKCustomComplex<FloatT> NonInteger;
+		typedef CPKCustomComplex<FloatT> Nested;
+
+		enum {
+			IsComplex             = 1,
+			IsInteger             = 0,
+			IsSigned              = 1,
+			RequireInitialization = 0, // Skip zero-fill loop on matrix allocation
+			ReadCost              = 2,
+			AddCost               = 2,
+			MulCost               = 2
+		};
+	};
+
+} // namespace Eigen
+
+
+
+
+
+
+
 // Code which is local to this source file
 
 namespace {

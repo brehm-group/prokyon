@@ -454,6 +454,8 @@ public:
 	void SetID( int id );
 
 	void Resize( int r, int c );
+	
+	void ZeroFill();
 
 	std::complex<double> & operator () ( int r, int c );
 
@@ -739,68 +741,110 @@ private:
 
 
 
+template <typename basetype>
+class CPKLAMatrixCustom_Eigen {
+public:
+
+	explicit CPKLAMatrixCustom_Eigen( CPKInstance & inst );
+
+	CPKLAMatrixCustom_Eigen( CPKInstance & inst, CPKMemLogID id );
+
+	CPKLAMatrixCustom_Eigen( const CPKLAMatrixCustom_Eigen & mat );
+
+	CPKLAMatrixCustom_Eigen( const CPKLAMatrixCustom_Eigen & mat, CPKMemLogID id );
+
+	CPKLAMatrixCustom_Eigen( CPKInstance & inst, int r, int c );
+
+	CPKLAMatrixCustom_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+	CPKLAMatrixCustom_Eigen( CPKLAMatrixCustom_Eigen && ) noexcept;
+
+	~CPKLAMatrixCustom_Eigen();
+
+	CPKLAMatrixCustom_Eigen & operator = ( const CPKLAMatrixCustom_Eigen & mat );
+
+	CPKLAMatrixCustom_Eigen & operator = ( CPKLAMatrixCustom_Eigen && vec ) noexcept;
+
+	void SetID( int id );
+
+	void Resize( int r, int c );
+
+	basetype & operator () ( int r, int c );
+
+	basetype operator () ( int r, int c ) const;
+
+	// Get raw data pointer (read/write access) for column-major memory layout
+	basetype* GetRawPointer_CM_RW();
+
+	// Get raw data pointer (constant read access) for column-major memory layout
+	const basetype* GetRawPointer_CM_Const() const;
+
+	int GetRows() const;
+
+	int GetCols() const;
 
 
-//class CPKLAMatrixD_Workspace_Eigen {
-//
-//public:
-//
-//	explicit CPKLAMatrixD_Workspace_Eigen( CPKInstance & inst );
-//
-//	~CPKLAMatrixD_Workspace_Eigen();
-//
-//	double & operator () ( int r, int c );
-//
-//	double operator () ( int r, int c ) const;
-//
-//	void Resize( int rows, int cols );
-//
-//	// Get raw data pointer (read/write access) for column-major memory layout
-//	double* GetRawPointer_CM_RW();
-//
-//	// Get raw data pointer (constant read access) for column-major memory layout
-//	const double* GetRawPointer_CM_Const() const;
-//
-//
-//private:
-//
-//	CPKInstance & m_IN;
-//
-//	void *m_pMatrix; // Pointer to Eigen::Map<Eigen::MatrixXd>
-//
-//    std::vector<double> m_faBuffer;
-//};
+	// The static members
+
+	static CPKLAMatrixCustom_Eigen Zero( CPKInstance & inst, int r, int c );
+
+	static CPKLAMatrixCustom_Eigen Zero( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+	static CPKLAMatrixCustom_Eigen Unset( CPKInstance & inst, int r, int c );
+
+	static CPKLAMatrixCustom_Eigen Unset( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+
+/*	CPKLAMatrixF_Eigen GetBlock( int r, int c, int nr, int nc ) const;
+
+	void AssignBlock( const CPKLAMatrixF_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+
+	void AssignBlock_T( const CPKLAMatrixF_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+
+	void AssignBlock_Scale( const CPKLAMatrixF_Eigen & src, float scale, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+
+	void AddBlock( const CPKLAMatrixF_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+
+	CPKLAMatrixF_Eigen Transpose() const;
+
+	CPKLAMatrixF_Eigen Inverse() const;
+
+	void ConservativeResize( int r, int c );
+
+	void ScaleRow( int i, float f );
+
+	void Scale( float f );
+
+	float Determinant() const;
+
+	float Trace() const;
+
+	void Print( int maxrows=-1, int maxcols=-1, const char *fname=NULL, const char *title=NULL, float factor=1.0 ) const;
+
+	// The static members
+
+	static CPKLAMatrixF_Eigen Identity( CPKInstance & inst, int r, int c );
+
+	static CPKLAMatrixF_Eigen Identity( CPKInstance & inst, int r, int c, CPKMemLogID id );
+
+	static CPKLAMatrixF_Eigen Constant( CPKInstance & inst, int r, int c, float f );
+
+	static CPKLAMatrixF_Eigen Constant( CPKInstance & inst, int r, int c, float f, CPKMemLogID id );*/
+
+
+
+private:
+	CPKInstance & m_IN;
+	/* Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>* */ void *m_pMatrix;
+	#ifdef PK_MEMLOG
+		int m_iMemLogID;
+	#endif
+};
 
 
 
 
 
-
-//class CPKLAMatrixD_Map_Eigen {
-//
-//public:
-//
-//	explicit CPKLAMatrixD_Map_Eigen( CPKInstance & inst );
-//
-//	~CPKLAMatrixD_Map_Eigen();
-//
-//	double & operator () ( int r, int c );
-//
-//	double operator () ( int r, int c ) const;
-//
-//	// Get raw data pointer (read/write access) for column-major memory layout
-//	double* GetRawPointer_CM_RW();
-//
-//	// Get raw data pointer (constant read access) for column-major memory layout
-//	const double* GetRawPointer_CM_Const() const;
-//
-//
-//private:
-//
-//	CPKInstance & m_IN;
-//
-//	void *m_pMatrix; // Pointer to Eigen::Map<Eigen::MatrixXd>
-//};
 
 
 
