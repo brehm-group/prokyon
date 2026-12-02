@@ -454,6 +454,8 @@ public:
 	void SetID( int id );
 
 	void Resize( int r, int c );
+	
+	void ZeroFill();
 
 	std::complex<double> & operator () ( int r, int c );
 

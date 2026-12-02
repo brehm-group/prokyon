@@ -118,7 +118,9 @@ void compute_b2_simple(
 	CPKLAVectorD & B2_norms,
 	CPKLAVectorD & B2_force_dots,
 	const CPKLAMatrixD & single_bond_vals,
-	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 		const CPKLAMatrixF & single_bond_force_dervs,
 	#else
 		const CPKLAMatrixD & single_bond_force_dervs,

@@ -2505,6 +2505,53 @@ void CPKLAMatrixC_Eigen::Resize( int r, int c ) {
 
 
 
+void CPKLAMatrixC_Eigen::ZeroFill() {
+	PK_TIMER_START_3( LINALG_Mat_ZeroFill );
+	Eigen::MatrixXcd & mat = *(Eigen::MatrixXcd*)m_pMatrix;
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const Eigen::Index rows = mat.rows();
+		const Eigen::Index cols = mat.cols();
+		const std::size_t total_bytes =
+			static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols) * 2 * sizeof(double);
+
+		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
+		constexpr std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
+		if ((total_bytes < kParallelThresholdBytes) || (cols == 0) || (rows == 0)) {
+			//std::memset( mat.data(), 0, total_bytes );
+			std::memset( (double*)mat.data(), 0, total_bytes );
+			goto _end;
+		}
+
+PK_PRAGMA_OMP( "omp parallel" )
+		{
+			const int tid = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+
+			// Static contiguous column partitioning (matches schedule(static) loops)
+			const Eigen::Index col_begin  = (cols * tid) / nthreads;
+			const Eigen::Index col_end    = (cols * (tid + 1)) / nthreads;
+			const Eigen::Index local_cols = col_end - col_begin;
+
+			if (local_cols > 0) {
+				//std::complex<double> *ptr = mat.data() + col_begin * rows;
+				double *ptr = (double*)(mat.data() + col_begin * rows);
+				const std::size_t bytes =
+					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(rows) * 2 * sizeof(double);
+				std::memset( ptr, 0, bytes );
+				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
+				// mat.middleCols(col_begin, local_cols).setZero();
+			}
+		}	
+		_end:;
+	#else
+		mat.setZero();
+	#endif
+	PK_TIMER_STOP_3( LINALG_Mat_ZeroFill );
+}
+
+
+
+
 std::complex<double> & CPKLAMatrixC_Eigen::operator () ( int r, int c ) {
 	return (*(Eigen::MatrixXcd*)m_pMatrix)( r, c );
 }
@@ -5142,26 +5189,31 @@ CPKLAMatrixCustom_Eigen<basetype> CPKLAMatrixCustom_Eigen<basetype>::Unset( CPKI
 
 
 
+// Explicitly instantiate the template class for all parameters we are using
+
+
+namespace detail {
+
+	struct DummyTag {
+	};
+}
 
 
 
 
-
-
-
-
-
-
-
-
-
+template<>
+class CPKLAMatrixCustom_Eigen<detail::DummyTag> {
+};
 
 
 
 
 // Explicitly instantiate the types we need
 template class CPKLAMatrixCustom_Eigen<CPKCustomFloat_ForceDervs>;
-//template class CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals>;
+template class CPKLAMatrixCustom_Eigen<CPKCustomComplex_ForceDervs>;
+
+// Trick to avoid duplicate instantiation if both types are identical
+template class CPKLAMatrixCustom_Eigen< std::conditional_t< std::is_same_v< CPKCustomFloat_ForceDervs, CPKCustomFloat_DescVals >, detail::DummyTag,  CPKCustomFloat_DescVals > >;
 
 
 

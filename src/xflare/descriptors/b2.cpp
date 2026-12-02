@@ -1349,7 +1349,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	#endif
 
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-		force_dervs = CPKLAMatrixCustom<CPKCustomFloat_ForceDervs>::Zero( inst, bond_neighbors * 3, single_bond_size );
+		CPKLAMatrixD force_dervs_rows = CPKLAMatrixD::Unset( inst, 3, single_bond_size );
+		force_dervs = CPKLAMatrixCustom<CPKCustomFloat_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
 	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 		force_dervs = CPKLAMatrixF::Zero( inst, bond_neighbors * 3, single_bond_size );
 	#else
@@ -1383,6 +1384,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		int descriptor_counter;
 
 		for (int j = 0; j < i_neighbors; j++) {
+
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				force_dervs_rows.ZeroFill();
+			#endif
 
 			const int neigh_index = rel_index + j;
 			const int neighbor_species = structure.m_neighbor_species[ neigh_index ];
@@ -1441,9 +1446,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					#endif
 
 					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-						force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
-						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
-						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
+						// First, accumulate three rows in full precision
+						force_dervs_rows( 0, descriptor_counter ) += bond_x;
+						force_dervs_rows( 1, descriptor_counter ) += bond_y;
+						force_dervs_rows( 2, descriptor_counter ) += bond_z;
 					#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 						force_dervs( neighbor_index * 3,     descriptor_counter ) += (float)bond_x;
 						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += (float)bond_y;
@@ -1458,9 +1464,24 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				}
 			}
 
+
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+
+				// Transfer the three full-precision rows to the lower-precision output matrix
+				for (int k=0;k<single_bond_size;k++) {
+					force_dervs( neighbor_index * 3,     k ).store( force_dervs_rows( 0, k ) );
+					force_dervs( neighbor_index * 3 + 1, k ).store( force_dervs_rows( 1, k ) );
+					force_dervs( neighbor_index * 3 + 2, k ).store( force_dervs_rows( 2, k ) );
+				}
+
+			#endif
+
+
 			neighbor_index++;
-		}
-	}
+
+		} // END for j < i_neighbors
+
+	} // END for i < n_atoms
 
 
 	if (structure.m_bStoreClusters) {

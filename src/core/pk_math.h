@@ -1925,6 +1925,7 @@ void PK_TestClosestPairSolvers();
 
 
 
+
 namespace custom_float_detail {
 
 	constexpr double sq(double x) noexcept { return x * x; }
@@ -1961,10 +1962,10 @@ namespace custom_float_detail {
 
 
 
-// Primary template (Bits must be 16 or 32)
-template <int Bits, int ExpBits = (Bits == 32 ? 8 : 5), int ScaleExp = 0>
+// Primary template (Bits must be 16, 32, or 64)
+template <int Bits, int ExpBits = (Bits == 64 ? 11 : (Bits == 32 ? 8 : 5)), int ScaleExp = 0>
 struct CPKCustomFloat {
-    static_assert(Bits == 16 || Bits == 32, "CPKCustomFloat Bits must be 16 or 32");
+    static_assert(Bits == 16 || Bits == 32 || Bits == 64, "CPKCustomFloat Bits must be 16, 32, or 64");
 };
 
 
@@ -1975,10 +1976,16 @@ struct CPKCustomFloat {
 // -----------------------------------------------------------------------------
 template <int ExpBits, int ScaleExp>
 struct CPKCustomFloat<16, ExpBits, ScaleExp> {
+
     static_assert(std::numeric_limits<double>::is_iec559 && sizeof(double) == 8,
                   "Requires 64-bit IEEE 754 double");
+
     static_assert(ExpBits >= 2 && ExpBits <= 11,
                   "ExpBits must be in [2, 11] (leaving 4..13 mantissa bits)");
+
+	static constexpr int _p1 = 16;
+    static constexpr int _p2 = ExpBits;
+    static constexpr int _p3 = ScaleExp;
 
     static constexpr int      MantBits    = 15 - ExpBits;
     static constexpr int      Shift       = 52 - MantBits;
@@ -2075,6 +2082,16 @@ struct CPKCustomFloat<16, ExpBits, ScaleExp> {
         return u64_to_double(double_to_u64(val) | sign);
     }
 
+	// With implicit assignment, it would not become clear that we reduce precision...
+	//inline CPKCustomFloat & operator = ( double v ) noexcept {
+    //    *this = CPKCustomFloat( v );
+    //    return *this;
+    //}
+
+	inline void store(double v) noexcept {
+        *this = CPKCustomFloat(v);
+    }
+
 private:
     static inline uint64_t double_to_u64(double d) noexcept {
         uint64_t u = 0;
@@ -2102,6 +2119,10 @@ struct CPKCustomFloat<32, ExpBits, ScaleExp> {
     static_assert(ExpBits == 8 && ScaleExp == 0,
                   "32-bit CustomFloat uses standard IEEE 754 float (ExpBits=8, ScaleExp=0)");
 
+	static constexpr int _p1 = 32;
+    static constexpr int _p2 = ExpBits;
+    static constexpr int _p3 = ScaleExp;
+
     static constexpr int MantBits = 23;
     static constexpr int Bias     = 127;
     static constexpr int EffBias  = 127;
@@ -2115,6 +2136,16 @@ struct CPKCustomFloat<32, ExpBits, ScaleExp> {
 
     explicit inline operator double() const noexcept {
         return static_cast<double>(val);
+    }
+
+	// With implicit assignment, it would not become clear that we reduce precision...
+	//inline CPKCustomFloat & operator = ( double v ) noexcept {
+    //    *this = CPKCustomFloat( v );
+    //    return *this;
+    //}
+
+	inline void store(double v) noexcept {
+        *this = CPKCustomFloat(v);
     }
 
     static constexpr double min_subnormal() noexcept {
@@ -2147,12 +2178,83 @@ struct CPKCustomFloat<32, ExpBits, ScaleExp> {
 
 
 
+// -----------------------------------------------------------------------------
+// 64-bit standard IEEE 754 float specialization
+// -----------------------------------------------------------------------------
+template <int ExpBits, int ScaleExp>
+struct CPKCustomFloat<64, ExpBits, ScaleExp> {
+    static_assert(std::numeric_limits<double>::is_iec559 && sizeof(double) == 8,
+                  "Requires 64-bit IEEE 754 float");
+    static_assert(ExpBits == 11 && ScaleExp == 0,
+                  "64-bit CustomFloat uses standard IEEE 754 float (ExpBits=11, ScaleExp=0)");
+
+	static constexpr int _p1 = 64;
+    static constexpr int _p2 = ExpBits;
+    static constexpr int _p3 = ScaleExp;
+
+    static constexpr int MantBits = 52;
+    static constexpr int Bias     = 1023;
+    static constexpr int EffBias  = 1023;
+
+    double val = 0.0;
+
+    constexpr CPKCustomFloat() noexcept = default;
+
+    explicit inline CPKCustomFloat(double v) noexcept
+        : val( v ) {}
+
+    explicit inline operator double() const noexcept {
+        return val;
+    }
+
+	// With implicit assignment, it would not become clear that we reduce precision...
+	//inline CPKCustomFloat & operator = ( double v ) noexcept {
+    //    *this = CPKCustomFloat( v );
+    //    return *this;
+    //}
+
+	inline void store(double v) noexcept {
+        *this = CPKCustomFloat(v);
+    }
+
+    static constexpr double min_subnormal() noexcept {
+        return std::numeric_limits<double>::denorm_min();
+    }
+
+    static constexpr double min_normal() noexcept {
+        return std::numeric_limits<double>::min();
+    }
+
+    static constexpr double max_value() noexcept {
+        return std::numeric_limits<double>::max();
+    }
+
+    static void print_limits(std::ostream& os = std::cout) {
+        const std::ios::fmtflags old_flags = os.flags();
+        const std::streamsize    old_prec  = os.precision();
+
+        os << "CustomFloat<64> (standard IEEE 754 float, MantBits=23)\n"
+           << std::scientific << std::setprecision(6)
+           << "  min_subnormal : " << min_subnormal() << "\n"
+           << "  min_normal    : " << min_normal()    << "\n"
+           << "  max_value     : " << max_value()     << "\n";
+
+        os.flags(old_flags);
+        os.precision(old_prec);
+    }
+};
+
+
+
+
 // Layout & triviality checks
 static_assert(sizeof(CPKCustomFloat<16>) == 2, "Must be 2 bytes");
 static_assert(sizeof(CPKCustomFloat<16, 5, 16>) == 2, "Must be 2 bytes");
 static_assert(sizeof(CPKCustomFloat<32>) == 4, "Must be 4 bytes");
+static_assert(sizeof(CPKCustomFloat<64>) == 8, "Must be 8 bytes");
 static_assert(std::is_trivially_copyable<CPKCustomFloat<16, 5, 16>>::value, "Must be trivially copyable");
 static_assert(std::is_trivially_copyable<CPKCustomFloat<32>>::value, "Must be trivially copyable");
+static_assert(std::is_trivially_copyable<CPKCustomFloat<64>>::value, "Must be trivially copyable");
 
 
 
@@ -2181,6 +2283,10 @@ struct CPKCustomComplex {
     explicit inline operator std::complex<double>() const noexcept {
         return std::complex<double>(static_cast<double>(re),
                                     static_cast<double>(im));
+    }
+
+	inline void store(const std::complex<double>& z) noexcept {
+        *this = CPKCustomComplex(z);
     }
 
     constexpr FloatT real() const noexcept { return re; }
@@ -2218,19 +2324,34 @@ inline std::ostream& operator<<(std::ostream& os, const CPKCustomComplex<FloatT>
 // Layout & triviality checks
 using ComplexF16 = CPKCustomComplex<CPKCustomFloat<16, 5, 16>>;
 using ComplexF32 = CPKCustomComplex<CPKCustomFloat<32>>;
+using ComplexF64 = CPKCustomComplex<CPKCustomFloat<64>>;
 
-static_assert(sizeof(ComplexF16) == 4, "Must be 4 bytes");
-static_assert(sizeof(ComplexF32) == 8, "Must be 8 bytes");
+static_assert(sizeof(ComplexF16) ==  4, "Must be 4 bytes");
+static_assert(sizeof(ComplexF32) ==  8, "Must be 8 bytes");
+static_assert(sizeof(ComplexF64) == 16, "Must be 16 bytes");
 static_assert(std::is_trivially_copyable<ComplexF16>::value, "Must be trivially copyable");
 static_assert(std::is_trivially_copyable<ComplexF32>::value, "Must be trivially copyable");
+static_assert(std::is_trivially_copyable<ComplexF64>::value, "Must be trivially copyable");
 
 
 
 
+// Decide which reduced-precision types to use, separatels for force dervs and desc values
+
+// FP64 (not reduced)
+//using CPKCustomFloat_ForceDervs = CPKCustomFloat<64>;
+//using CPKCustomComplex_ForceDervs = CPKCustomComplex<CPKCustomFloat<64>>;
+//using CPKCustomFloat_DescVals = CPKCustomFloat<64>;
+
+// FP32
 using CPKCustomFloat_ForceDervs = CPKCustomFloat<32>;
 using CPKCustomComplex_ForceDervs = CPKCustomComplex<CPKCustomFloat<32>>;
 using CPKCustomFloat_DescVals = CPKCustomFloat<32>;
 
+// FP16
+//using CPKCustomFloat_ForceDervs = CPKCustomFloat<16,5,9>;
+//using CPKCustomComplex_ForceDervs = CPKCustomComplex<CPKCustomFloat<16,5,9>>;
+//using CPKCustomFloat_DescVals = CPKCustomFloat<16,5,6>;
 
 
 

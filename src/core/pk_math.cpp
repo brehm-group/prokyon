@@ -2726,6 +2726,39 @@ void PK_TestClosestPairSolvers() {
 
 
 
+// Explicitly instanciate all template types we use
+
+
+// Empty sentinel partial specialization
+template <int Id>
+struct CPKCustomFloat<-1, Id, -1> {};
+
+
+// Trick to avoid duplicate instantiation if both types are identical...
+constexpr bool isDup2 = std::is_same_v<CPKCustomFloat_ForceDervs, CPKCustomFloat_DescVals>;
+
+
+template struct CPKCustomFloat<
+	CPKCustomFloat_ForceDervs::_p1,
+	CPKCustomFloat_ForceDervs::_p2,
+	CPKCustomFloat_ForceDervs::_p3
+>;
+
+
+template struct CPKCustomFloat<
+	isDup2 ? -1 : CPKCustomFloat_DescVals::_p1,
+	isDup2 ? -1 : CPKCustomFloat_DescVals::_p2,
+	isDup2 ? -1 : CPKCustomFloat_DescVals::_p3
+>;
+
+
+template struct CPKCustomComplex< CPKCustomFloat_ForceDervs >;
+
+
+
+
+
+
 // Suggests optimal <ExpBits, ScaleExp> parameters for a desired [min_abs, max_abs] range,
 // printing both the full-precision (all-normal) and subnormal-assisted options.
 void PK_Suggest_custom_float16_params( double min_abs, double max_abs, std::ostream & os) {

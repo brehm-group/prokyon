@@ -302,7 +302,9 @@ void compute_b2_norm(
 	CPKLAVectorD & B2_force_dots,
 	CPKLAVectorD & B2_unnorm_norms,
 	const CPKLAMatrixD & single_bond_vals,
-	#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 		const CPKLAMatrixF & single_bond_force_dervs,
 	#else
 		const CPKLAMatrixD & single_bond_force_dervs,
@@ -443,7 +445,9 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
 		#ifdef PK_OPT_RS
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
 			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 				const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 			#else
 				const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
@@ -526,10 +530,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								double a = 0;
 
 								#ifdef PK_OPT_RS
-									for (int m = 0; m < (2 * l + 1); m++) {
-										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
-									}
+									for (int m = 0; m < (2 * l + 1); m++)
+										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+											a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
+												 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
+										#else
+											a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+												 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
+										#endif
 								#else
 									for (int m = 0; m < (2 * l + 1); m++) {
 										a += desc.m_single_bond_vals( atom, n1_l ) * desc.m_single_bond_force_dervs( ind, n2_l ) +
@@ -620,7 +628,9 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dervs(
 		#ifdef PK_OPT_RS
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
 			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 				const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 			#else
 				const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
@@ -685,10 +695,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								double a = 0;
 
 								#ifdef PK_OPT_RS
-									for (int m = 0; m < (2 * l + 1); m++) {
-										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
-									}
+									for (int m = 0; m < (2 * l + 1); m++)
+										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+											a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
+												 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
+										#else
+											a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+												 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
+										#endif
 								#else
 									for (int m = 0; m < (2 * l + 1); m++) {
 										a += desc.m_single_bond_vals( atom, n1_l ) * desc.m_single_bond_force_dervs( ind, n2_l ) +

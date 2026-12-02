@@ -260,7 +260,7 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 
 				compute_B3(
 					m_IN, m_IN.m_LA,
-					B3_vals, /*B3_force_dervs,*/ B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
+					B3_vals, B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
 					desc.m_complex_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
 					descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
 				);
@@ -1218,7 +1218,9 @@ void compute_B3(
 		CPKLAVectorD & B3_norms,
 		CPKLAVectorD & B3_force_dots,
 		const CPKLAMatrixC & single_bond_vals,
-		#ifdef PK_XFLARE_FORCE_DERVS_SP
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			const CPKLAMatrixCustom<CPKCustomComplex_ForceDervs> & single_bond_force_dervs,
+		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 			const CPKLAMatrixCF & single_bond_force_dervs,
 		#else
 			const CPKLAMatrixC & single_bond_force_dervs,
@@ -1268,7 +1270,9 @@ void compute_B3(
 
 	#ifdef PK_OPT_RS
 		const std::complex<double> *sbv = single_bond_vals.GetRawPointer_CM_Const();
-		#ifdef PK_XFLARE_FORCE_DERVS_SP
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			const CPKCustomComplex_ForceDervs *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 			const std::complex<float> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#else
 			const std::complex<double> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
@@ -1337,9 +1341,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									for (int comp = 0; comp < 3; comp++) {
 										const int ind = force_start + n * 3 + comp;
 
-										std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
-										std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
-										std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
+										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+											std::complex<double> sbfd1 = (std::complex<double>)sbfd[ ind + n1_l * sbfd_y ];
+											std::complex<double> sbfd2 = (std::complex<double>)sbfd[ ind + n2_l * sbfd_y ];
+											std::complex<double> sbfd3 = (std::complex<double>)sbfd[ ind + n3_l * sbfd_y ];
+										#else
+											std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
+											std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
+											std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
+										#endif
 
 										// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
 										// This avoids unnecessary imaginary floating-point operations
@@ -1647,7 +1657,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 void complex_single_bond_multiple_cutoffs(
 		CPKInstance & inst,
 		CPKLAMatrixC & single_bond_vals,
-		#ifdef PK_XFLARE_FORCE_DERVS_SP
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			CPKLAMatrixCustom<CPKCustomComplex_ForceDervs> & force_dervs,
+		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 			CPKLAMatrixCF & force_dervs,
 		#else
 			CPKLAMatrixC & force_dervs,
@@ -1722,7 +1734,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		single_bond_vals = CPKLAMatrixC::Zero( inst, n_atoms, single_bond_size );
 	#endif
 
-	#ifdef PK_XFLARE_FORCE_DERVS_SP
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		CPKLAMatrixC force_dervs_rows = CPKLAMatrixC::Unset( inst, 3, single_bond_size );
+		force_dervs = CPKLAMatrixCustom<CPKCustomComplex_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
+	#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 		force_dervs = CPKLAMatrixCF::Zero( inst, bond_neighbors * 3, single_bond_size );
 	#else
 		force_dervs = CPKLAMatrixC::Zero( inst, bond_neighbors * 3, single_bond_size );
@@ -1755,6 +1770,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		int descriptor_counter;
 
 		for (int j = 0; j < i_neighbors; j++) {
+
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				force_dervs_rows.ZeroFill();
+			#endif
 
 			const int neigh_index = rel_index + j;
 			const int neighbor_species = structure.m_neighbor_species[ neigh_index ];
@@ -1812,7 +1831,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						single_bond_vals( i, descriptor_counter ) += bond;
 					#endif
 
-					#ifdef PK_XFLARE_FORCE_DERVS_SP
+					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+						// First, accumulate three rows in full precision
+						force_dervs_rows( 0, descriptor_counter ) += bond_x;
+						force_dervs_rows( 1, descriptor_counter ) += bond_y;
+						force_dervs_rows( 2, descriptor_counter ) += bond_z;
+					#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 						force_dervs( neighbor_index * 3,     descriptor_counter ) += std::complex<float>( bond_x );
 						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += std::complex<float>( bond_y );
 						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += std::complex<float>( bond_z );
@@ -1825,9 +1849,25 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					descriptor_counter++;
 				}
 			}
+
+
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+
+				// Transfer the three full-precision rows to the lower-precision output matrix
+				for (int k=0;k<single_bond_size;k++) {
+					force_dervs( neighbor_index * 3,     k ).store( force_dervs_rows( 0, k ) );
+					force_dervs( neighbor_index * 3 + 1, k ).store( force_dervs_rows( 1, k ) );
+					force_dervs( neighbor_index * 3 + 2, k ).store( force_dervs_rows( 2, k ) );
+				}
+
+			#endif
+
+
 			neighbor_index++;
-		}
-	}
+
+		} // END for j < i_neighbors
+
+	} // END for i < n_atoms
 
 	PK_TIMER_STOP_2B( inst, XFLARE_B3_single_bond_mul_cut );
 }
@@ -1941,7 +1981,9 @@ CPKLAMatrixD CXF_B3::compute_force_dot(
 		#ifdef PK_OPT_RS
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
 			const std::complex<double> *sbv = desc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_FORCE_DERVS_SP
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKCustomComplex_ForceDervs *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 				const std::complex<float> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
 			#else
 				const std::complex<double> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
@@ -2021,9 +2063,15 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 											const int ind = force_start + n * 3 + comp;  // row of force_dervs
 
-											std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
-											std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
-											std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
+											#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+												std::complex<double> sbfd1 = (std::complex<double>)sbfd[ ind + n1_l * sbfd_y ];
+												std::complex<double> sbfd2 = (std::complex<double>)sbfd[ ind + n2_l * sbfd_y ];
+												std::complex<double> sbfd3 = (std::complex<double>)sbfd[ ind + n3_l * sbfd_y ];
+											#else
+												std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
+												std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
+												std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
+											#endif
 
 											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
 											const double b =
@@ -2295,7 +2343,9 @@ CPKLAMatrixD CXF_B3::compute_force_dervs(
 		#ifdef PK_OPT_RS
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d );
 			const std::complex<double> *sbv = desc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_FORCE_DERVS_SP
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKCustomComplex_ForceDervs *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+			#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 				const std::complex<float> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
 			#else
 				const std::complex<double> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
@@ -2374,9 +2424,15 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 											const int ind = force_start + n * 3 + comp;  // row of force_dervs
 
-											std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
-											std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
-											std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
+											#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+												std::complex<double> sbfd1 = (std::complex<double>)sbfd[ ind + n1_l * sbfd_y ];
+												std::complex<double> sbfd2 = (std::complex<double>)sbfd[ ind + n2_l * sbfd_y ];
+												std::complex<double> sbfd3 = (std::complex<double>)sbfd[ ind + n3_l * sbfd_y ];
+											#else
+												std::complex<double> sbfd1 = sbfd[ ind + n1_l * sbfd_y ];
+												std::complex<double> sbfd2 = sbfd[ ind + n2_l * sbfd_y ];
+												std::complex<double> sbfd3 = sbfd[ ind + n3_l * sbfd_y ];
+											#endif
 
 											// real(A_complex * B_complex) = (A_real * B_real - A_imaginary * B_imaginary)
 											const double b =
