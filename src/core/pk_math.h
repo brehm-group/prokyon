@@ -2177,8 +2177,8 @@ struct CPKCustomComplex {
     inline CPKCustomComplex(const std::complex<double>& z) noexcept
         : re(z.real()), im(z.imag()) {}
 
-    // Implicit conversion to std::complex<double>
-    inline operator std::complex<double>() const noexcept {
+    // Explicit conversion to std::complex<double>
+    explicit inline operator std::complex<double>() const noexcept {
         return std::complex<double>(static_cast<double>(re),
                                     static_cast<double>(im));
     }
@@ -2223,6 +2223,13 @@ static_assert(sizeof(ComplexF16) == 4, "Must be 4 bytes");
 static_assert(sizeof(ComplexF32) == 8, "Must be 8 bytes");
 static_assert(std::is_trivially_copyable<ComplexF16>::value, "Must be trivially copyable");
 static_assert(std::is_trivially_copyable<ComplexF32>::value, "Must be trivially copyable");
+
+
+
+
+using CPKCustomFloat_ForceDervs = CPKCustomFloat<32>;
+using CPKCustomComplex_ForceDervs = CPKCustomComplex<CPKCustomFloat<32>>;
+using CPKCustomFloat_DescVals = CPKCustomFloat<32>;
 
 
 
