@@ -4584,8 +4584,13 @@ void CXF_SparseGP::write_sparse_descriptors( std::string file_name, std::string 
 						coeff_file << 0.0 << " ";
 					} else {
 						if (m_kernels[ i ]->m_kernel_name.find( "NormalizedDotProduct" ) != std::string::npos)
-							coeff_file << m_sparse_descriptors[ i ].m_descriptors[ s ]( j, k ) /
-								m_sparse_descriptors[ i ].m_descriptor_norms[ s ]( j ) << " ";
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+								coeff_file << (double)m_sparse_descriptors[ i ].m_descriptors[ s ]( j, k ) /
+									m_sparse_descriptors[ i ].m_descriptor_norms[ s ]( j ) << " ";
+							#else
+								coeff_file << m_sparse_descriptors[ i ].m_descriptors[ s ]( j, k ) /
+									m_sparse_descriptors[ i ].m_descriptor_norms[ s ]( j ) << " ";
+							#endif
 						else
 							coeff_file << m_sparse_descriptors[ i ].m_descriptors[ s ]( j, k ) << " ";
 					}

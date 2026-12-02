@@ -2340,18 +2340,15 @@ static_assert(std::is_trivially_copyable<ComplexF64>::value, "Must be trivially 
 
 // FP64 (not reduced)
 //using CPKCustomFloat_ForceDervs = CPKCustomFloat<64>;
-//using CPKCustomComplex_ForceDervs = CPKCustomComplex<CPKCustomFloat<64>>;
 //using CPKCustomFloat_DescVals = CPKCustomFloat<64>;
 
 // FP32
-using CPKCustomFloat_ForceDervs = CPKCustomFloat<32>;
-using CPKCustomComplex_ForceDervs = CPKCustomComplex<CPKCustomFloat<32>>;
-using CPKCustomFloat_DescVals = CPKCustomFloat<32>;
+//using CPKCustomFloat_ForceDervs = CPKCustomFloat<32>;
+//using CPKCustomFloat_DescVals = CPKCustomFloat<32>;
 
 // FP16
-//using CPKCustomFloat_ForceDervs = CPKCustomFloat<16,5,9>;
-//using CPKCustomComplex_ForceDervs = CPKCustomComplex<CPKCustomFloat<16,5,9>>;
-//using CPKCustomFloat_DescVals = CPKCustomFloat<16,5,6>;
+using CPKCustomFloat_ForceDervs = CPKCustomFloat<16,5,9>;
+using CPKCustomFloat_DescVals = CPKCustomFloat<16,5,6>;
 
 
 

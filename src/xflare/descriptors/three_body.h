@@ -69,7 +69,12 @@ public:
 	#ifdef PK_XFLARE_LOWMEM
 
 		CPKLAMatrixD compute_force_dot(
-			const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
+			#else
+				const CPKLAMatrixD & env_descriptors,
+			#endif
+			const CXF_DescriptorValues & desc, const int species
 		) override;
 
 		CPKLAMatrixD compute_force_dervs(

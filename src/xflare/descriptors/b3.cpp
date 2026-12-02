@@ -245,7 +245,11 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 
 	// Compute descriptor values.
 	// These variables are all unused in the fast code branch.
-	CPKLAMatrixD B3_vals( m_IN );
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		CPKLAMatrixCustom<CPKCustomFloat_DescVals> B3_vals( m_IN );
+	#else
+		CPKLAMatrixD B3_vals( m_IN );
+	#endif
 	CPKLAVectorD B3_norms( m_IN ), B3_force_dots( m_IN );
 	#ifndef PK_XFLARE_LOWMEM
 		CPKLAMatrixD B3_force_dervs( m_IN );
@@ -321,8 +325,13 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 			else
 		#endif
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				desc.m_descriptors.push_back( CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Zero( m_IN, n_s, n_d,
+					(CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_descriptors ) );
+		#else
 				desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
 					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		#endif
 
 
 		#ifndef PK_XFLARE_LOWMEM
@@ -1212,7 +1221,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 void compute_B3(
 		CPKInstance & inst,
 		CPKLinAlg & la,
-		CPKLAMatrixD & B3_vals,
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			CPKLAMatrixCustom<CPKCustomFloat_DescVals> & B3_vals,
+		#else
+			CPKLAMatrixD & B3_vals,
+		#endif
 		#ifndef PK_XFLARE_LOWMEM
 			CPKLAMatrixD & B3_force_dervs,
 		#endif
@@ -1220,7 +1233,7 @@ void compute_B3(
 		CPKLAVectorD & B3_force_dots,
 		const CPKLAMatrixC & single_bond_vals,
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-			const CPKLAMatrixCustom<CPKCustomComplex_ForceDervs> & single_bond_force_dervs,
+			const CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
 		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 			const CPKLAMatrixCF & single_bond_force_dervs,
 		#else
@@ -1235,6 +1248,7 @@ void compute_B3(
 
 	UNUSED(descriptor_indices);
 	UNUSED(wigner3j_coeffs);
+	UNUSED(la);
 
 	PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
 
@@ -1257,7 +1271,12 @@ void compute_B3(
 
 	// Initialize arrays.
 	#ifdef PK_OPT_RS
-		B3_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			CPKLAVectorD B3_row = CPKLAVectorD::Unset( inst, n_d );
+			B3_vals = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( inst, n_atoms, n_d );
+		#else
+			B3_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		#endif
 	#else
 		B3_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
 	#endif
@@ -1272,7 +1291,7 @@ void compute_B3(
 	#ifdef PK_OPT_RS
 		const std::complex<double> *sbv = single_bond_vals.GetRawPointer_CM_Const();
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-			const CPKCustomComplex_ForceDervs *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+			const CPKCustomComplex<CPKCustomFloat_ForceDervs> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 			const std::complex<float> *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#else
@@ -1405,12 +1424,20 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						} // m-triplet
 
 						#ifdef PK_OPT_RS
-							B3_vals( atom, counter ) = a;
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+								B3_row( counter ) = a;
+							#else
+								B3_vals( atom, counter ) = a;
+							#endif
 						#endif
 
 						#ifdef PK_XFLARE_LOWMEM
 							// This column of the derivative block is complete, so add its contribution to the dot products.
-							const double b_val = B3_vals( atom, counter );
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+								const double b_val = B3_row( counter );
+							#else
+								const double b_val = B3_vals( atom, counter );
+							#endif
 							for (int k = 0; k < n_atom_neighbors * 3; k++)
 								B3_force_dots( force_start + k ) += b_col[ k ] * b_val;
 						#endif
@@ -1421,10 +1448,22 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			} // n2
 		} // n1
 
+
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			// Pack the full-precision row into the lower-precision matrix
+			for (int k=0;k<n_d;k++)
+				B3_vals( atom, k ).store( B3_row( k ) );
+		#endif
+
+
 		// Compute descriptor norm and force dot products.
 
 		//B3_norms(atom) = sqrt(B3_vals.row(atom).dot(B3_vals.row(atom)));
-		B3_norms( atom ) = sqrt( la.DotP( B3_vals.GetRowVector( atom ), B3_vals.GetRowVector( atom ) ) );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			B3_norms( atom ) = B3_row.GetNorm();
+		#else
+			B3_norms( atom ) = sqrt( la.DotP( B3_vals.GetRowVector( atom ), B3_vals.GetRowVector( atom ) ) );
+		#endif
 
 		// In the low-memory path B3_force_dots was accumulated column by column above.
 		#ifndef PK_XFLARE_LOWMEM
@@ -1659,7 +1698,7 @@ void complex_single_bond_multiple_cutoffs(
 		CPKInstance & inst,
 		CPKLAMatrixC & single_bond_vals,
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-			CPKLAMatrixCustom<CPKCustomComplex_ForceDervs> & force_dervs,
+			CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs> & force_dervs,
 		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 			CPKLAMatrixCF & force_dervs,
 		#else
@@ -1737,7 +1776,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		CPKLAMatrixC force_dervs_rows = CPKLAMatrixC::Unset( inst, 3, single_bond_size );
-		force_dervs = CPKLAMatrixCustom<CPKCustomComplex_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
+		force_dervs = CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
 	#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 		force_dervs = CPKLAMatrixCF::Zero( inst, bond_neighbors * 3, single_bond_size );
 	#else
@@ -1961,7 +2000,12 @@ void CXF_B3::precompute_angular_indices( int lmax ) {
 
 
 CPKLAMatrixD CXF_B3::compute_force_dot(
-		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
+		#else
+			const CPKLAMatrixD & env_descriptors,
+		#endif
+		const CXF_DescriptorValues & desc, const int species
 	) {
 
 	#ifdef LOWMEM_MATRIX
@@ -1983,7 +2027,7 @@ CPKLAMatrixD CXF_B3::compute_force_dot(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
 			const std::complex<double> *sbv = desc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
 			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-				const CPKCustomComplex_ForceDervs *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+				const CPKCustomComplex<CPKCustomFloat_ForceDervs> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
 			#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 				const std::complex<float> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
 			#else
@@ -2121,7 +2165,13 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 		} // cluster
 
-		const CPKLAMatrixD force_dot = LA_MatMatMul( env_descriptors, descriptor_force_dervs );
+
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixD force_dot = LA_MatMatMul_Custom( env_descriptors, descriptor_force_dervs );
+		#else
+			const CPKLAMatrixD force_dot = LA_MatMatMul( env_descriptors, descriptor_force_dervs );
+		#endif
+
 
 		PK_TIMER_STOP_2( XFLARE_B3_compute_force_dot );
 
@@ -2345,7 +2395,7 @@ CPKLAMatrixD CXF_B3::compute_force_dervs(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d );
 			const std::complex<double> *sbv = desc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
 			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-				const CPKCustomComplex_ForceDervs *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+				const CPKCustomComplex<CPKCustomFloat_ForceDervs> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
 			#elif defined(PK_XFLARE_FORCE_DERVS_SP)
 				const std::complex<float> *sbfd = desc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
 			#else

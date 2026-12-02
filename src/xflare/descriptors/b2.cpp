@@ -239,7 +239,11 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 
 	// Compute descriptor values.
 	// These variables are all unused in the fast code branch.
-	CPKLAMatrixD B2_vals( m_IN );
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		CPKLAMatrixCustom<CPKCustomFloat_DescVals> B2_vals( m_IN );
+	#else
+		CPKLAMatrixD B2_vals( m_IN );
+	#endif
 	CPKLAVectorD B2_norms( m_IN ), B2_force_dots( m_IN );
 	#ifndef PK_XFLARE_LOWMEM
 		CPKLAMatrixD B2_force_dervs( m_IN );
@@ -313,8 +317,13 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
 			else
 		#endif
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				desc.m_descriptors.push_back( CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Zero( m_IN, n_s, n_d,
+					(CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_descriptors ) );
+		#else
 				desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
 					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		#endif
 
 
 		#ifndef PK_XFLARE_LOWMEM
@@ -1063,7 +1072,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 void compute_b2(
 		CPKInstance & inst,
-		CPKLAMatrixD & B2_vals,
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			CPKLAMatrixCustom<CPKCustomFloat_DescVals> & B2_vals,
+		#else
+			CPKLAMatrixD & B2_vals,
+		#endif
 		#ifndef PK_XFLARE_LOWMEM
 			CPKLAMatrixD & B2_force_dervs,
 		#endif
@@ -1100,7 +1113,12 @@ void compute_b2(
 
 	// Initialize arrays.
 	#ifdef PK_OPT_RS
-		B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			CPKLAVectorD B2_row = CPKLAVectorD::Unset( inst, n_d );
+			B2_vals = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( inst, n_atoms, n_d );
+		#else
+			B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		#endif
 	#else
 		B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
 	#endif
@@ -1169,7 +1187,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbv[ (n2_l+m)+(atom)*sbv_y ];
 							//single_bond_vals( n1_l+m,atom ) * single_bond_vals( n2_l+m,atom);
 
-						B2_vals( atom, counter ) = a;
+						#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+							//B2_vals( atom, counter ).store( a );
+							B2_row( counter ) = a;
+						#else
+							B2_vals( atom, counter ) = a;
+						#endif
 
 						// Store force derivatives.
 						for (int n = 0; n < n_derv_neighbors; n++) {
@@ -1238,16 +1261,33 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			} // n2
 		} // n1
 
+
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			// Pack the full-precision row into the lower-precision matrix
+			for (int k=0;k<n_d;k++)
+				B2_vals( atom, k ).store( B2_row( k ) );
+		#endif
+
+
 		// Compute descriptor norm and force dot products.
 		//B2_norms( atom ) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
 		// MB 18.11.2026: Maybe slightly more efficient
-		B2_norms( atom ) = B2_vals.GetRowNorm( atom );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			B2_norms( atom ) = B2_row.GetNorm();
+		#else
+			B2_norms( atom ) = B2_vals.GetRowNorm( atom );
+		#endif
 
 		if (with_force_dervs && (n_atom_neighbors > 0)) {
 
 			#ifdef PK_XFLARE_LOWMEM
-				B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( force_dervs_block, B2_vals.GetRowVector( atom ) ),
-					n_atom_neighbors * 3, 0, force_start );
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( force_dervs_block, B2_row ),
+						n_atom_neighbors * 3, 0, force_start );
+				#else
+					B2_force_dots.AssignSegment( inst.m_LA.MatVecMul( force_dervs_block, B2_vals.GetRowVector( atom ) ),
+						n_atom_neighbors * 3, 0, force_start );
+				#endif
 			#else
 				B2_force_dots.AssignSegment(
 					inst.m_LA.MatVecMul(
@@ -1700,7 +1740,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 // of atom environments that keep the work array small enough for the cache.
 // The (n_d x n_neighbors*3) descriptor_force_dervs is never built.
 CPKLAMatrixD CXF_B2::compute_force_dot(
-		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
+		#else
+			const CPKLAMatrixD & env_descriptors,
+		#endif
+		const CXF_DescriptorValues & desc, const int species
 	) {
 
 	PK_TIMER_START_2( XFLARE_B2_compute_force_dot );
@@ -1729,7 +1774,11 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 
 	CPKLAMatrixD force_dot = CPKLAMatrixD::Unset( m_IN, n_envs, n_neighbors*3 );
 
-	const double *envd = env_descriptors.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		const CPKCustomFloat_DescVals *envd = env_descriptors.GetRawPointer_CM_Const();
+	#else
+		const double *envd = env_descriptors.GetRawPointer_CM_Const();
+	#endif
 	const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
@@ -1793,7 +1842,11 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 
 				// MB: Re-introduced __restrict, as it helps the compiler and does not hurt.
 				//     We should use this in all places in the code where applicable to help optimization.
-				const double * __restrict col = envd + e0;
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					const CPKCustomFloat_DescVals * __restrict col = envd + e0;
+				#else
+					const double * __restrict col = envd + e0;
+				#endif
 
 				for (int n1 = 0; n1 < n_radial; n1++) {
 
@@ -1807,7 +1860,11 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 							double * __restrict w1 = &work[ n1_l * ne ];
 							const double a = 2.0 * sbv_atom[ n1_l ];
 							for (int e = 0; e < ne; e++)
-								w1[ e ] += a * col[ e ];
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+									w1[ e ] += a * (double)col[ e ];
+								#else
+									w1[ e ] += a * col[ e ];
+								#endif
 						} // for m
 					} // for l
 
@@ -1824,8 +1881,13 @@ PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 								const double a1 = sbv_atom[ n1_l ];
 								const double a2 = sbv_atom[ n2_l ];
 								for (int e = 0; e < ne; e++) {
-									w1[ e ] += a2 * col[ e ];
-									w2[ e ] += a1 * col[ e ];
+									#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+										w1[ e ] += a2 * (double)col[ e ];
+										w2[ e ] += a1 * (double)col[ e ];
+									#else
+										w1[ e ] += a2 * col[ e ];
+										w2[ e ] += a1 * col[ e ];
+									#endif
 								}
 							} // for m
 						} // for l

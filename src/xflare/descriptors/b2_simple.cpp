@@ -192,7 +192,12 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 	);
 
 	// Compute descriptor values.
-	CPKLAMatrixD B2_vals( m_IN ), B2_force_dervs( m_IN );
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		CPKLAMatrixCustom<CPKCustomFloat_DescVals> B2_vals( m_IN );
+	#else
+		CPKLAMatrixD B2_vals( m_IN );
+	#endif
+	CPKLAMatrixD B2_force_dervs( m_IN );
 	CPKLAVectorD B2_norms( m_IN ), B2_force_dots( m_IN );
 
 	compute_b2_simple(
@@ -232,8 +237,13 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
-		desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
-			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			desc.m_descriptors.push_back( CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Zero( m_IN, n_s, n_d,
+				(CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_descriptors ) );
+		#else
+			desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
+				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		#endif
 
 		// Unset rather than Zero: the assignment loop below covers every row of this matrix
 		desc.m_descriptor_force_dervs.push_back( CPKLAMatrixD::Unset( m_IN, n_neigh * 3, n_d,
@@ -307,7 +317,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 void compute_b2_simple(
 		CPKInstance & inst,
-		CPKLAMatrixD & B2_vals,
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			CPKLAMatrixCustom<CPKCustomFloat_DescVals> & B2_vals,
+		#else
+			CPKLAMatrixD & B2_vals,
+		#endif
 		CPKLAMatrixD & B2_force_dervs,
 		CPKLAVectorD & B2_norms,
 		CPKLAVectorD & B2_force_dots,
@@ -342,7 +356,12 @@ void compute_b2_simple(
 
 	// Initialize arrays.
 	#ifdef PK_OPT_RS
-		B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			CPKLAVectorD B2_row = CPKLAVectorD::Unset( inst, n_d );
+			B2_vals = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( inst, n_atoms, n_d );
+		#else
+			B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		#endif
 	#else
 		B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
 	#endif
@@ -384,7 +403,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					for (int m = 0; m < (2 * l + 1); m++)
 						a += sbv[ (n1_l + m) + atom * sbv_y ] * sbv[ (n1_l + m) + atom * sbv_y ];
 
-					B2_vals( atom, counter ) = a;
+					#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+						B2_row( counter ) = a;
+					#else
+						B2_vals( atom, counter ) = a;
+					#endif
 
 					// Store force derivatives
 					for (int n = 0; n < n_atom_neighbors; n++) {
@@ -424,16 +447,37 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			}
 		}
 
+
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			// Pack the full-precision row into the lower-precision matrix
+			for (int k=0;k<n_d;k++)
+				B2_vals( atom, k ).store( B2_row( k ) );
+		#endif
+
+
 		// Compute descriptor norm and force dot products.
-		B2_norms( atom ) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			B2_norms( atom ) = B2_row.GetNorm();
+		#else
+			B2_norms( atom ) = sqrt( inst.m_LA.DotP( B2_vals.GetRowVector( atom ), B2_vals.GetRowVector( atom ) ) );
+		#endif
 
 		if (n_atom_neighbors > 0) {
-			B2_force_dots.AssignSegment(
-				inst.m_LA.MatVecMul(
-					B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
-					B2_vals.GetRowVector( atom )
-				),
-				n_atom_neighbors * 3, 0, force_start );
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				B2_force_dots.AssignSegment(
+					inst.m_LA.MatVecMul(
+						B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
+						B2_row
+					),
+					n_atom_neighbors * 3, 0, force_start );
+			#else
+				B2_force_dots.AssignSegment(
+					inst.m_LA.MatVecMul(
+						B2_force_dervs.GetBlock( force_start, 0, n_atom_neighbors * 3, n_d ),
+						B2_vals.GetRowVector( atom )
+					),
+					n_atom_neighbors * 3, 0, force_start );
+			#endif
 		}
 
 	}
@@ -451,12 +495,21 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 CPKLAMatrixD CXF_B2_Simple::compute_force_dot(
-		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
+		#else
+			const CPKLAMatrixD & env_descriptors,
+		#endif
+		const CXF_DescriptorValues & desc, const int species
 	) {
 
 	PK_TIMER_START_2( XFLARE_B2_Simple_comp_force_dot );
 
-	const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[ species ] );
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		const CPKLAMatrixD force_dot = LA_MatMatMul_NT_Custom( env_descriptors, desc.m_descriptor_force_dervs[ species ] );
+	#else
+		const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[ species ] );
+	#endif
 
 	PK_TIMER_STOP_2( XFLARE_B2_Simple_comp_force_dot );
 

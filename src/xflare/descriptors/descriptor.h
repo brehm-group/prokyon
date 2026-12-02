@@ -44,12 +44,14 @@
 #include <vector>
 
 
+
 // Default of m_bFastBranch in CXF_B1/B2/B3, the default of the "branch" key, for descriptors built directly (e.g. the unit tests)
 #ifdef PK_NDP_FAST_BRANCH
 	constexpr bool fast_branch_default = true;
 #else
 	constexpr bool fast_branch_default = false;
 #endif
+
 
 
 class CXF_Structure;
@@ -88,7 +90,12 @@ public:
 	#ifdef PK_XFLARE_LOWMEM
 
 		virtual CPKLAMatrixD compute_force_dot(
-			const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
+			#else
+				const CPKLAMatrixD & env_descriptors,
+			#endif
+			const CXF_DescriptorValues & desc, const int species
 		) = 0;
 
 		virtual CPKLAMatrixD compute_force_dervs(
@@ -132,7 +139,13 @@ public:
 	int m_n_neighbor_total;
 	double m_volume;
 
-	std::vector<CPKLAMatrixD> m_descriptors, m_neighbor_coordinates;
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		std::vector<CPKLAMatrixCustom<CPKCustomFloat_DescVals>> m_descriptors;
+	#else
+		std::vector<CPKLAMatrixD> m_descriptors;
+	#endif
+
+	std::vector<CPKLAMatrixD> m_neighbor_coordinates;
 
 	std::vector<CPKLAVectorD> m_descriptor_norms, m_descriptor_force_dots, m_cutoff_values, m_cutoff_dervs;
 
@@ -147,7 +160,7 @@ public:
 		CPKLAMatrixD m_single_bond_vals;
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 			CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> m_single_bond_force_dervs;
-			CPKLAMatrixCustom<CPKCustomComplex_ForceDervs> m_complex_single_bond_force_dervs;
+			CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs> m_complex_single_bond_force_dervs;
 		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 			CPKLAMatrixF m_single_bond_force_dervs;
 			CPKLAMatrixCF m_complex_single_bond_force_dervs;
@@ -203,7 +216,12 @@ public:
 
 	CPKInstance & m_IN;
 
-	std::vector<CPKLAMatrixD> m_descriptors;
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		std::vector<CPKLAMatrixCustom<CPKCustomFloat_DescVals>> m_descriptors;
+	#else
+		std::vector<CPKLAMatrixD> m_descriptors;
+	#endif
+
 	std::vector<CPKLAVectorD> m_descriptor_norms, m_cutoff_values;
 	std::vector<int> m_n_clusters_by_type, m_cumulative_type_count;
 	int m_n_descriptors, m_n_types;

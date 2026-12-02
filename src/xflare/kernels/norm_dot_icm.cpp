@@ -151,7 +151,11 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::envs_envs( const CXF_ClusterDescripto
 
 			// Compute dot products. (Should be done in parallel with MKL.)
 			//CPKLAMatrixD dot_vals = envs1.descriptors[s1] * envs2.descriptors[s2].transpose();
-			const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s1 ], envs2.m_descriptors[ s2 ] );
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixD dot_vals = LA_MatMatMul_NT_Custom( envs1.m_descriptors[ s1 ], envs2.m_descriptors[ s2 ] );
+			#else
+				const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s1 ], envs2.m_descriptors[ s2 ] );
+			#endif
 
 			// Compute kernels.
 			const int n_sparse_1 = envs1.m_n_clusters_by_type[ s1 ];
@@ -289,7 +293,11 @@ std::vector<CPKLAMatrixD> CXF_NormalizedDotProduct_ICM::envs_envs_grad( const CX
 			const double icm_val = hyps[ 1 + icm_index ];
 
 			// Compute dot products for this species block
-			CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s1 ], envs2.m_descriptors[ s2 ] );
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				CPKLAMatrixD dot_vals = LA_MatMatMul_NT_Custom( envs1.m_descriptors[ s1 ], envs2.m_descriptors[ s2 ] );
+			#else
+				CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s1 ], envs2.m_descriptors[ s2 ] );
+			#endif
 
 			// Compute kernels
 			const int n_sparse_1 = envs1.m_n_clusters_by_type[ s1 ];
@@ -423,8 +431,13 @@ std::vector<CPKLAMatrixD> CXF_NormalizedDotProduct_ICM::envs_struc_grad( const C
 			#endif
 
 			// Compute dot products. (Should be done in parallel with MKL.)
-			const CPKLAMatrixD dot_vals  = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
-			const CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], force_dervs_2 );
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixD dot_vals  = LA_MatMatMul_NT_Custom( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot = LA_MatMatMul_NT_Custom( envs.m_descriptors[ s1 ], force_dervs_2 );
+			#else
+				const CPKLAMatrixD dot_vals  = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], force_dervs_2 );
+			#endif
 
 			// Compute kernels. Can parallelize over environments.
 			const int n_sparse = envs.m_n_clusters_by_type[ s1 ];
@@ -605,8 +618,13 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::envs_struc( const CXF_ClusterDescript
 			#endif
 
 			// Compute dot products. (Should be done in parallel with MKL.)
-			const CPKLAMatrixD dot_vals  = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
-			const CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], force_dervs_2 );
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixD dot_vals  = LA_MatMatMul_NT_Custom( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot = LA_MatMatMul_NT_Custom( envs.m_descriptors[ s1 ], force_dervs_2 );
+			#else
+				const CPKLAMatrixD dot_vals  = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s1 ], force_dervs_2 );
+			#endif
 
 			// Compute kernels. Can parallelize over environments.
 			const int n_sparse = envs.m_n_clusters_by_type[ s1 ];
@@ -756,7 +774,11 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::struc_struc( const CXF_DescriptorValu
 			//CPKLAMatrixD force_dot_1 = struc1.descriptor_force_dervs[s1] * struc2.descriptors[s2].transpose();
 			//CPKLAMatrixD force_dot_2 = struc2.descriptor_force_dervs[s2] * struc1.descriptors[s1].transpose();
 			//CPKLAMatrixD force_force = struc1.descriptor_force_dervs[s1] * struc2.descriptor_force_dervs[s2].transpose();
-			const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc1.m_descriptors[ s1 ], struc2.m_descriptors[ s2 ] );
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixD dot_vals = LA_MatMatMul_NT_Custom( struc1.m_descriptors[ s1 ], struc2.m_descriptors[ s2 ] );
+			#else
+				const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc1.m_descriptors[ s1 ], struc2.m_descriptors[ s2 ] );
+			#endif
 			// CPKLAMatrixD force_dot_1 = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s1], struc2.descriptors[s2] );
 			// CPKLAMatrixD force_dot_2 = PK_MatMatMul_NT( struc2.descriptor_force_dervs[s2], struc1.descriptors[s1] );
 			// CPKLAMatrixD force_force = PK_MatMatMul_NT( struc1.descriptor_force_dervs[s1], struc2.descriptor_force_dervs[s2] );
@@ -767,8 +789,14 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::struc_struc( const CXF_DescriptorValu
 				const CPKLAMatrixD & force_dervs_2 = struc2.m_descriptor_force_dervs[ s2 ];
 			#endif
 
-			const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.m_descriptors[ s2 ] );
-			const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.m_descriptors[ s1 ] );
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT_Custom( force_dervs_1, struc2.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT_Custom( force_dervs_2, struc1.m_descriptors[ s1 ] );
+			#else
+				const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.m_descriptors[ s1 ] );
+			#endif
+
 			const CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );
 
 			const CPKLAVectorD struc_force_dot_1 = struc1.m_descriptor_force_dots[ s1 ];
@@ -1079,9 +1107,15 @@ CPKLAVectorD CXF_NormalizedDotProduct_ICM::self_kernel_struc( const CXF_Descript
 			#endif
 
 			// Compute dot products.
-			const CPKLAMatrixD dot_vals    = LA_MatMatMul_NT( struc.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
-			const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc.m_descriptors[ s2 ] );
-			const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc.m_descriptors[ s1 ] );
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixD dot_vals    = LA_MatMatMul_NT_Custom( struc.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT_Custom( force_dervs_1, struc.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT_Custom( force_dervs_2, struc.m_descriptors[ s1 ] );
+			#else
+				const CPKLAMatrixD dot_vals    = LA_MatMatMul_NT( struc.m_descriptors[ s1 ], struc.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc.m_descriptors[ s2 ] );
+				const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc.m_descriptors[ s1 ] );
+			#endif
 
 			#ifdef PK_XFLARE_STRESS
 				CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );

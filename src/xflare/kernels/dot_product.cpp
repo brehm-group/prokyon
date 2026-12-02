@@ -133,7 +133,11 @@ CPKLAMatrixD CXF_DotProduct::envs_envs( const CXF_ClusterDescriptor & envs1, con
 		// and then multiply them to get norm_dot matrix directly??
 		// Compute dot products. (Should be done in parallel with MKL.)
 		//CPKLAMatrixD dot_vals = envs1.descriptors[s] * envs2.descriptors[s].transpose();
-		CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s ], envs2.m_descriptors[ s ] );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			CPKLAMatrixD dot_vals = LA_MatMatMul_NT_Custom( envs1.m_descriptors[ s ], envs2.m_descriptors[ s ] );
+		#else
+			CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs1.m_descriptors[ s ], envs2.m_descriptors[ s ] );
+		#endif
 
 		// Compute kernels.
 		const int n_sparse_1 = envs1.m_n_clusters_by_type[ s ];
@@ -253,7 +257,11 @@ CPKLAMatrixD CXF_DotProduct::envs_struc( const CXF_ClusterDescriptor & envs, con
 		// Compute dot products. (Should be done in parallel with MKL.)
 		//CPKLAMatrixD dot_vals = envs.descriptors[s] * struc.descriptors[s].transpose();
 		//CPKLAMatrixD force_dot = envs.descriptors[s] * struc.descriptor_force_dervs[s].transpose();
-		const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs.m_descriptors[ s ], struc.m_descriptors[ s ] );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixD dot_vals = LA_MatMatMul_NT_Custom( envs.m_descriptors[ s ], struc.m_descriptors[ s ] );
+		#else
+			const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs.m_descriptors[ s ], struc.m_descriptors[ s ] );
+		#endif
 
 		#ifdef PK_XFLARE_LOWMEM
 			const CPKLAMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.m_descriptors[ s ], struc, s );
@@ -395,7 +403,11 @@ CPKLAMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, c
 		//CPKLAMatrixD force_dot_1 = struc1.descriptor_force_dervs[s] * struc2.descriptors[s].transpose();
 		//CPKLAMatrixD force_dot_2 = struc2.descriptor_force_dervs[s] * struc1.descriptors[s].transpose();
 		//CPKLAMatrixD force_force = struc1.descriptor_force_dervs[s] * struc2.descriptor_force_dervs[s].transpose();
-		CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc1.m_descriptors[ s ], struc2.m_descriptors[ s ] );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			CPKLAMatrixD dot_vals = LA_MatMatMul_NT_Custom( struc1.m_descriptors[ s ], struc2.m_descriptors[ s ] );
+		#else
+			CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc1.m_descriptors[ s ], struc2.m_descriptors[ s ] );
+		#endif
 
 		#ifdef PK_XFLARE_LOWMEM
 			const CPKLAMatrixD force_dervs_1 = struc1.m_pDescriptor->compute_force_dervs( struc1, s );
@@ -405,8 +417,14 @@ CPKLAMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, c
 			const CPKLAMatrixD & force_dervs_2 = struc2.m_descriptor_force_dervs[ s ];
 		#endif
 
-		const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.m_descriptors[ s ] );
-		const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.m_descriptors[ s ] );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT_Custom( force_dervs_1, struc2.m_descriptors[ s ] );
+			const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT_Custom( force_dervs_2, struc1.m_descriptors[ s ] );
+		#else
+			const CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( force_dervs_1, struc2.m_descriptors[ s ] );
+			const CPKLAMatrixD force_dot_2 = LA_MatMatMul_NT( force_dervs_2, struc1.m_descriptors[ s ] );
+		#endif
+
 		const CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs_1, force_dervs_2 );
 
 		// CPKLAMatrixD force_dot_1 = LA_MatMatMul_NT( struc1.descriptor_force_dervs[s], struc2.descriptors[s] );
@@ -672,7 +690,11 @@ CPKLAVectorD CXF_DotProduct::self_kernel_struc( const CXF_DescriptorValues & str
 		//CPKLAMatrixD force_dot = struc.descriptor_force_dervs[s] * struc.descriptors[s].transpose();
 		//CPKLAMatrixD force_force = struc.descriptor_force_dervs[s] * struc.descriptor_force_dervs[s].transpose();
 
-		const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc.m_descriptors[ s ], struc.m_descriptors[ s ] );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixD dot_vals = LA_MatMatMul_NT_Custom( struc.m_descriptors[ s ], struc.m_descriptors[ s ] );
+		#else
+			const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( struc.m_descriptors[ s ], struc.m_descriptors[ s ] );
+		#endif
 		// CPKLAMatrixD force_dot = PK_MatMatMul_NT( struc.descriptor_force_dervs[s], struc.descriptors[s] );
 		// CPKLAMatrixD force_force = PK_MatMatMul_NT( struc.descriptor_force_dervs[s], struc.descriptor_force_dervs[s] );
 
@@ -682,7 +704,12 @@ CPKLAVectorD CXF_DotProduct::self_kernel_struc( const CXF_DescriptorValues & str
 			const CPKLAMatrixD & force_dervs = struc.m_descriptor_force_dervs[ s ];
 		#endif
 
-		const CPKLAMatrixD force_dot   = LA_MatMatMul_NT( force_dervs, struc.m_descriptors[ s ] );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixD force_dot   = LA_MatMatMul_NT_Custom( force_dervs, struc.m_descriptors[ s ] );
+		#else
+			const CPKLAMatrixD force_dot   = LA_MatMatMul_NT( force_dervs, struc.m_descriptors[ s ] );
+		#endif
+
 		const CPKLAMatrixD force_force = LA_MatMatMul_NT( force_dervs, force_dervs );
 
 		//CPKLAVectorD struc_force_dot = struc.descriptor_force_dots[s];
@@ -1019,6 +1046,12 @@ CPKLAMatrixD CXF_DotProduct::compute_varmap_coefficients( const CXF_SparseGP & g
 
 	CPKLAMatrixD mapping_coeffs( m_IN );
 
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+
+		UNUSED(gp_model); UNUSED(kernel_index);
+
+	#else
+
 	if (m_power != 1) {
 		m_IN.pkiprintf_err( "\nCXF_DotProduct::compute_varmap_coefficients(): Error: Mapping coefficients of the normalized dot product kernel are implemented for power 1 only.\n\n" );
 		PKABORT;
@@ -1068,6 +1101,8 @@ CPKLAMatrixD CXF_DotProduct::compute_varmap_coefficients( const CXF_SparseGP & g
 			}
 		}
 	}
+
+	#endif
 
 	return mapping_coeffs;
 }

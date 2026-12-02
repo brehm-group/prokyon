@@ -77,6 +77,7 @@
 #define PK_MEMLOG_LPMAT_OTHER                            50
 #define PK_MEMLOG_LPMAT_DESCVALS_single_bond_frc_dervs   51
 #define PK_MEMLOG_LPMAT_DESCVALS_descriptors             52
+#define PK_MEMLOG_LPMAT_CLDESC_descriptors               53
 
 
 

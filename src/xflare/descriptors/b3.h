@@ -87,7 +87,12 @@ public:
 	#ifdef PK_XFLARE_LOWMEM
 
 		CPKLAMatrixD compute_force_dot(
-			const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
+			#else
+				const CPKLAMatrixD & env_descriptors,
+			#endif
+			const CXF_DescriptorValues & desc, const int species
 		) override;
 
 		CPKLAMatrixD compute_force_dervs(
@@ -128,7 +133,11 @@ public:
 void compute_B3(
 	CPKInstance & inst,
 	CPKLinAlg & la,
-	CPKLAMatrixD & B3_vals,
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		CPKLAMatrixCustom<CPKCustomFloat_DescVals> & B3_vals,
+	#else
+		CPKLAMatrixD & B3_vals,
+	#endif
 	#ifndef PK_XFLARE_LOWMEM
 		CPKLAMatrixD & B3_force_dervs,
 	#endif
@@ -136,7 +145,7 @@ void compute_B3(
 	CPKLAVectorD & B3_force_dots,
 	const CPKLAMatrixC & single_bond_vals,
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-		const CPKLAMatrixCustom<CPKCustomComplex_ForceDervs> & single_bond_force_dervs,
+		const CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
 	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 		const CPKLAMatrixCF & single_bond_force_dervs,
 	#else
@@ -178,7 +187,7 @@ void complex_single_bond_multiple_cutoffs(
 	CPKInstance & inst,
 	CPKLAMatrixC & single_bond_vals,
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-		CPKLAMatrixCustom<CPKCustomComplex_ForceDervs> & force_dervs,
+		CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs> & force_dervs,
 	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
 		CPKLAMatrixCF & force_dervs,
 	#else

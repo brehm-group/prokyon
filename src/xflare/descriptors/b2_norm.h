@@ -82,7 +82,12 @@ public:
 	#ifdef PK_XFLARE_LOWMEM
 
 		CPKLAMatrixD compute_force_dot(
-			const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
+			#else
+				const CPKLAMatrixD & env_descriptors,
+			#endif
+			const CXF_DescriptorValues & desc, const int species
 		) override;
 
 		CPKLAMatrixD compute_force_dervs(
@@ -97,7 +102,11 @@ public:
 
 void compute_b2_norm(
 	CPKInstance & inst,
-	CPKLAMatrixD & B2_vals,
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+		CPKLAMatrixCustom<CPKCustomFloat_DescVals> & B2_vals,
+	#else
+		CPKLAMatrixD & B2_vals,
+	#endif
 	#ifndef PK_XFLARE_LOWMEM
 		CPKLAMatrixD & B2_force_dervs,
 	#endif

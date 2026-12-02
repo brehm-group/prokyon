@@ -173,7 +173,11 @@ void CXF_ClusterDescriptor::initialize_cluster( int n_types, int n_descriptors )
 	m_n_descriptors = n_descriptors;
 
 	for (int s = 0; s < n_types; s++) {
-		m_descriptors.push_back( CPKLAMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_CLDESC_descriptors ) );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			m_descriptors.push_back( CPKLAMatrixCustom<CPKCustomFloat_DescVals>( m_IN, (CPKMemLogID)PK_MEMLOG_LPMAT_CLDESC_descriptors ) );
+		#else
+			m_descriptors.push_back( CPKLAMatrixD( m_IN, (CPKMemLogID)PK_MEMLOG_MAT_CLDESC_descriptors ) );
+		#endif
 		m_descriptor_norms.push_back( CPKLAVectorD( m_IN ) );
 		m_cutoff_values.push_back( CPKLAVectorD( m_IN ) );
 		m_n_clusters_by_type.push_back( 0 );

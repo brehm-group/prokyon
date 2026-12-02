@@ -316,7 +316,12 @@ CXF_DescriptorValues CXF_ThreeBody::compute_struc( CXF_Structure & structure ) {
 
 
 CPKLAMatrixD CXF_ThreeBody::compute_force_dot(
-		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
+		#else
+			const CPKLAMatrixD & env_descriptors,
+		#endif
+		const CXF_DescriptorValues & desc, const int species
 	) {
 
 	UNUSED(env_descriptors); UNUSED(desc); UNUSED(species);

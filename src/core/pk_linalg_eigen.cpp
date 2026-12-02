@@ -382,6 +382,13 @@ void CPKLAVectorD_Eigen::ZeroFill() {
 
 
 
+double CPKLAVectorD_Eigen::GetNorm() {
+	return ((Eigen::VectorXd*)m_pVector)->norm();
+}
+
+
+
+
 double* CPKLAVectorD_Eigen::GetRawPointer_RW() {
 	return ((Eigen::VectorXd*)m_pVector)->data();
 }
@@ -3735,6 +3742,19 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixD_Eigen & m, s
 
 
 
+template <typename basetype>
+CPKLAMatrixCustom_Eigen<basetype> CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixCustom_Eigen<basetype> & m, std::vector<int> & i ) {
+	PK_TIMER_START_4( LINALG_Mat_KeepRows );
+	CPKLAMatrixCustom_Eigen<basetype> tmp( m_IN );
+	(*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix).noalias() = (*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m.m_pMatrix)( i, Eigen::placeholders::all );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_LPMAT_OTHER, ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix)->rows() * ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix)->cols()*sizeof(basetype) );
+	PK_TIMER_STOP_4( LINALG_Mat_KeepRows );
+	return tmp;
+}
+
+
+
+
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepCols( const CPKLAMatrixD_Eigen & m, std::vector<int> & j ) {
 	PK_TIMER_START_4( LINALG_Mat_KeepCols );
 	CPKLAMatrixD_Eigen tmp( m_IN );
@@ -5130,6 +5150,46 @@ basetype CPKLAMatrixCustom_Eigen<basetype>::operator () ( int r, int c ) const {
 
 
 
+template <typename basetype>
+void CPKLAMatrixCustom_Eigen<basetype>::ConservativeResize( int r, int c ) {
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(double) );
+	PK_TIMER_START_4( LINALG_Mat_ConsResize );
+	((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->conservativeResize( r, c );
+	PK_TIMER_STOP_4( LINALG_Mat_ConsResize );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(double) );
+}
+
+
+
+
+template <typename basetype>
+void CPKLAMatrixCustom_Eigen<basetype>::AssignRow( const CPKLAMatrixCustom_Eigen & src, int src_r, int dst_r ) {
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixCustom_Eigen::AssignRow(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
+	PK_TIMER_START_3( LINALG_Mat_AssignRow );
+	((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->row( dst_r ).noalias() = ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)src.m_pMatrix)->row( src_r );
+	PK_TIMER_STOP_3( LINALG_Mat_AssignRow );
+}
+
+
+
+
+template <typename basetype>
+CPKLAVectorD_Eigen CPKLAMatrixCustom_Eigen<basetype>::GetRowVector( int i ) const {
+	Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
+	CPKLAVectorD_Eigen tmp( m_IN, (int)pmat.cols() );
+	for (int z=0;z<(int)pmat.cols();z++)
+		tmp( z ) = (double)pmat( i, z );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
+	return tmp;
+}
+
+
+
+
+
 // Get raw data pointer (read/write access) for column-major memory layout
 template <typename basetype>
 basetype* CPKLAMatrixCustom_Eigen<basetype>::GetRawPointer_CM_RW() {
@@ -5201,6 +5261,372 @@ CPKLAMatrixCustom_Eigen<basetype> CPKLAMatrixCustom_Eigen<basetype>::Unset( CPKI
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype>::CPKLAMatrixComplexCustom_Eigen( CPKInstance & inst ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( PK_MEMLOG_LPMAT_OTHER )
+	#endif
+{
+	m_pMatrix = new Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>();
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype>::CPKLAMatrixComplexCustom_Eigen( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	m_pMatrix = new Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>();
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype>::CPKLAMatrixComplexCustom_Eigen( const CPKLAMatrixComplexCustom_Eigen<basetype> & mat ) : m_IN( mat.m_IN )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( mat.m_iMemLogID )
+	#endif
+{
+	PK_TIMER_START_4( LINALG_Mat_CopyConstruct );
+	m_pMatrix = new Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>( *(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)mat.m_pMatrix );
+	PK_TIMER_STOP_4( LINALG_Mat_CopyConstruct );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype) );
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype>::CPKLAMatrixComplexCustom_Eigen( const CPKLAMatrixComplexCustom_Eigen<basetype> & mat, CPKMemLogID id ) : m_IN( mat.m_IN )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	PK_TIMER_START_4( LINALG_Mat_CopyConstruct );
+	m_pMatrix = new Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>( *(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)mat.m_pMatrix );
+	PK_TIMER_STOP_4( LINALG_Mat_CopyConstruct );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype) );
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype>::CPKLAMatrixComplexCustom_Eigen( CPKInstance & inst, int r, int c ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( PK_MEMLOG_LPMAT_OTHER )
+	#endif
+{
+	PK_TIMER_START_4( LINALG_Mat_Construct );
+	m_pMatrix = new Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>( r, c );
+	PK_TIMER_STOP_4( LINALG_Mat_Construct );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*sizeof(CPKCustomComplex<basetype>) );
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype>::CPKLAMatrixComplexCustom_Eigen( CPKInstance & inst, int r, int c, CPKMemLogID id ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( id.m_iID )
+	#endif
+{
+	#ifndef PK_MEMLOG
+		UNUSED(id);
+	#endif
+	PK_TIMER_START_4( LINALG_Mat_Construct );
+	m_pMatrix = new Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>( r, c );
+	PK_TIMER_STOP_4( LINALG_Mat_Construct );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)r*c*sizeof(CPKCustomComplex<basetype>) );
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype>::CPKLAMatrixComplexCustom_Eigen( CPKLAMatrixComplexCustom_Eigen<basetype> && mat ) noexcept : m_IN( mat.m_IN ) {
+	m_pMatrix = mat.m_pMatrix;
+	mat.m_pMatrix = nullptr;
+	#ifdef PK_MEMLOG
+		m_iMemLogID = mat.m_iMemLogID;
+		mat.m_iMemLogID = PK_MEMLOG_LPMAT_OTHER;
+	#endif
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype>::~CPKLAMatrixComplexCustom_Eigen() {
+	if (m_pMatrix != NULL) {
+		PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype) );
+		PK_TIMER_START_4( LINALG_Mat_Destruct );
+		delete (Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
+		PK_TIMER_STOP_4( LINALG_Mat_Destruct );
+		m_pMatrix = NULL;
+	}
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype> & CPKLAMatrixComplexCustom_Eigen<basetype>::operator = ( const CPKLAMatrixComplexCustom_Eigen<basetype> & mat ) {
+	if (&mat == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::operator =: Error: Self assignment.\n\n" );
+		PKABORT;
+	}
+	if (m_pMatrix == NULL) {
+		m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::operator =: Error: m_pMatrix == NULL.\n\n" );
+		PKABORT;
+	}
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype) );
+	PK_TIMER_START_4( LINALG_Mat_Assign );
+	(*(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix).noalias() = *(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)mat.m_pMatrix;
+	PK_TIMER_STOP_4( LINALG_Mat_Assign );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype) );
+	return *this;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype> & CPKLAMatrixComplexCustom_Eigen<basetype>::operator = ( CPKLAMatrixComplexCustom_Eigen<basetype> && mat ) noexcept {
+	PK_TIMER_START_4( LINALG_Mat_Assign );
+	if (this != &mat) {
+		if (m_pMatrix != NULL) {
+			PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype) );
+			delete (Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
+		}
+		PK_MEMLOG_FREE_VAR( mat.m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)mat.m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)mat.m_pMatrix)->cols()*sizeof(basetype) );
+		m_pMatrix = mat.m_pMatrix;
+		mat.m_pMatrix = nullptr;
+		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype) );
+	}
+	PK_TIMER_STOP_4( LINALG_Mat_Assign );
+	return *this;
+}
+
+
+
+
+template <typename basetype>
+void CPKLAMatrixComplexCustom_Eigen<basetype>::SetID( int id ) {
+	#ifdef PK_MEMLOG
+		size_t size = ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype);
+		PK_MEMLOG_FREE_VAR( m_iMemLogID, size );
+		m_iMemLogID = id;
+		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, size );
+	#else
+		UNUSED(id);
+	#endif
+}
+
+
+
+
+template <typename basetype>
+void CPKLAMatrixComplexCustom_Eigen<basetype>::Resize( int r, int c ) {
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype) );
+	PK_TIMER_START_4( LINALG_Mat_Resize );
+	*(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix = Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>( r, c );
+	PK_TIMER_STOP_4( LINALG_Mat_Resize );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype) );
+}
+
+
+
+
+template <typename basetype>
+int CPKLAMatrixComplexCustom_Eigen<basetype>::GetRows() const {
+	return (int)((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows();
+}
+
+
+
+
+template <typename basetype>
+int CPKLAMatrixComplexCustom_Eigen<basetype>::GetCols() const {
+	return (int)((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols();
+}
+
+
+
+
+template <typename basetype>
+CPKCustomComplex<basetype> & CPKLAMatrixComplexCustom_Eigen<basetype>::operator () ( int r, int c ) {
+	return (*(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)( r, c );
+}
+
+
+
+
+template <typename basetype>
+CPKCustomComplex<basetype> CPKLAMatrixComplexCustom_Eigen<basetype>::operator () ( int r, int c ) const {
+	return (*(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)( r, c );
+}
+
+
+
+
+template <typename basetype>
+void CPKLAMatrixComplexCustom_Eigen<basetype>::ConservativeResize( int r, int c ) {
+	PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(double) );
+	PK_TIMER_START_4( LINALG_Mat_ConsResize );
+	((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->conservativeResize( r, c );
+	PK_TIMER_STOP_4( LINALG_Mat_ConsResize );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(double) );
+}
+
+
+
+
+template <typename basetype>
+void CPKLAMatrixComplexCustom_Eigen<basetype>::AssignRow( const CPKLAMatrixComplexCustom_Eigen & src, int src_r, int dst_r ) {
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized funtion for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixCustom_Eigen::AssignRow(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
+	PK_TIMER_START_3( LINALG_Mat_AssignRow );
+	((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->row( dst_r ).noalias() = ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)src.m_pMatrix)->row( src_r );
+	PK_TIMER_STOP_3( LINALG_Mat_AssignRow );
+}
+
+
+
+
+template <typename basetype>
+CPKLAVectorC_Eigen CPKLAMatrixComplexCustom_Eigen<basetype>::GetRowVector( int i ) const {
+	Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
+	CPKLAVectorC_Eigen tmp( m_IN, (int)pmat.cols() );
+	for (int z=0;z<(int)pmat.cols();z++)
+		tmp( z ) = (std::complex<double>)pmat( i, z );
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
+	return tmp;
+}
+
+
+
+
+
+// Get raw data pointer (read/write access) for column-major memory layout
+template <typename basetype>
+CPKCustomComplex<basetype>* CPKLAMatrixComplexCustom_Eigen<basetype>::GetRawPointer_CM_RW() {
+	return ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->data();
+}
+
+
+
+
+// Get raw data pointer (constant read access) for column-major memory layout
+template <typename basetype>
+const CPKCustomComplex<basetype>* CPKLAMatrixComplexCustom_Eigen<basetype>::GetRawPointer_CM_Const() const {
+	return ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->data();
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype> CPKLAMatrixComplexCustom_Eigen<basetype>::Zero( CPKInstance & inst, int r, int c ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
+	CPKLAMatrixComplexCustom_Eigen<basetype> tmp( inst );
+	*(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix = Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>::Zero( r, c );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_LPMAT_OTHER, (PK_INT_TYPE)r*c*sizeof(CPKCustomComplex<basetype>) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
+	return tmp;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype> CPKLAMatrixComplexCustom_Eigen<basetype>::Zero( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Zero );
+	CPKLAMatrixComplexCustom_Eigen<basetype> tmp( inst, id );
+	*(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix = Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>::Zero( r, c );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(CPKCustomComplex<basetype>) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Zero );
+	return tmp;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype> CPKLAMatrixComplexCustom_Eigen<basetype>::Unset( CPKInstance & inst, int r, int c ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Unset );
+	CPKLAMatrixComplexCustom_Eigen<basetype> tmp( inst );
+	*(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix = Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>( r, c );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, PK_MEMLOG_LPMAT_OTHER, (PK_INT_TYPE)r*c*sizeof(CPKCustomComplex<basetype>) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Unset );
+	return tmp;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixComplexCustom_Eigen<basetype> CPKLAMatrixComplexCustom_Eigen<basetype>::Unset( CPKInstance & inst, int r, int c, CPKMemLogID id ) {
+	PK_TIMER_START_3B( inst, LINALG_Mat_Unset );
+	CPKLAMatrixComplexCustom_Eigen<basetype> tmp( inst, id );
+	*(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix = Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>( r, c );
+	PK_MEMLOG_ALLOCATE_VAR3( inst, id.m_iID, (PK_INT_TYPE)r*c*sizeof(CPKCustomComplex<basetype>) );
+	PK_TIMER_STOP_3B( inst, LINALG_Mat_Unset );
+	return tmp;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // Explicitly instantiate the template class for all parameters we are using
 
 
@@ -5222,7 +5648,7 @@ class CPKLAMatrixCustom_Eigen<detail::DummyTag> {
 
 // Explicitly instantiate the types we need
 template class CPKLAMatrixCustom_Eigen<CPKCustomFloat_ForceDervs>;
-template class CPKLAMatrixCustom_Eigen<CPKCustomComplex_ForceDervs>;
+template class CPKLAMatrixComplexCustom_Eigen<CPKCustomFloat_ForceDervs>;
 
 // Trick to avoid duplicate instantiation if both types are identical
 template class CPKLAMatrixCustom_Eigen< std::conditional_t< std::is_same_v< CPKCustomFloat_ForceDervs, CPKCustomFloat_DescVals >, detail::DummyTag,  CPKCustomFloat_DescVals > >;
@@ -5230,5 +5656,780 @@ template class CPKLAMatrixCustom_Eigen< std::conditional_t< std::is_same_v< CPKC
 
 
 
+
+
+
+
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <new>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+
+
+
+namespace skinny_gemm {
+
+
+
+namespace {
+
+template <typename T, std::size_t Alignment = 64>
+class AlignedBuffer {
+public:
+    AlignedBuffer() noexcept = default;
+    explicit AlignedBuffer(std::size_t count) { resize(count); }
+    ~AlignedBuffer() noexcept { reset(); }
+
+    AlignedBuffer(const AlignedBuffer&)            = delete;
+    AlignedBuffer& operator=(const AlignedBuffer&) = delete;
+
+    void resize(std::size_t count) {
+        if (count == size_) return;
+        reset();
+        if (count > 0) {
+            ptr_  = static_cast<T*>(::operator new(count * sizeof(T), std::align_val_t{Alignment}));
+            size_ = count;
+        }
+    }
+
+    void reset() noexcept {
+        if (ptr_) {
+            ::operator delete(ptr_, std::align_val_t{Alignment});
+            ptr_  = nullptr;
+            size_ = 0;
+        }
+    }
+
+    T* data() noexcept { return ptr_; }
+
+private:
+    T*          ptr_  = nullptr;
+    std::size_t size_ = 0;
+};
+
+
+
+
+// Overflow-safe, balanced partitioning of [0, total) across nthreads.
+inline std::pair<Eigen::Index, Eigen::Index> split_range(Eigen::Index total,
+                                                         int tid,
+                                                         int nthreads) noexcept {
+    const Eigen::Index q     = total / nthreads;
+    const Eigen::Index r     = total % nthreads;
+    const Eigen::Index begin = tid * q + std::min<Eigen::Index>(tid, r);
+    const Eigen::Index end   = begin + q + (tid < r ? 1 : 0);
+    return {begin, end};
+}
+
+
+
+
+// Decoupled batch conversion to double (auto-vectorizes to AVX-512 on Zen 4).
+template <typename Scalar>
+inline void convert_contiguous_to_double(const Scalar* __restrict src,
+                                         double* __restrict dst,
+                                         std::size_t count) noexcept {
+#if defined(__cpp_lib_assume_aligned) && __cpp_lib_assume_aligned >= 201811L
+    dst = std::assume_aligned<64>(dst);
+#endif
+#ifdef _OPENMP
+    #pragma omp simd
+#endif
+    for (std::size_t i = 0; i < count; ++i) {
+        dst[i] = static_cast<double>(src[i]);
+    }
+}
+
+
+
+
+template <typename Scalar>
+inline void convert_panel_to_double(const Scalar* src,
+                                    Eigen::Index rows,
+                                    Eigen::Index cols,
+                                    Eigen::Index src_outer_stride,
+                                    double* dst) noexcept {
+    if (src_outer_stride == rows) {
+        convert_contiguous_to_double(
+            src, dst, static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols));
+    } else {
+        for (Eigen::Index c = 0; c < cols; ++c) {
+            convert_contiguous_to_double(
+                src + c * src_outer_stride,
+                dst + c * rows,
+                static_cast<std::size_t>(rows));
+        }
+    }
+}
+
+
+
+
+inline Eigen::Index choose_k_block(Eigen::Index M,
+                                   Eigen::Index N,
+                                   bool convert_a,
+                                   bool convert_b,
+                                   Eigen::Index user_kb) noexcept {
+    if (user_kb > 0) return user_kb;
+
+    const Eigen::Index converted_rows = (convert_a ? M : 0) + (convert_b ? N : 0);
+    if (converted_rows == 0) return 0;
+
+    // Target ~1.5 MB converted panel footprint per thread (hot in Zen 4 L2/L3).
+    constexpr std::size_t TargetBytes = 1536ULL * 1024ULL;
+    Eigen::Index kb = static_cast<Eigen::Index>(
+        TargetBytes / (static_cast<std::size_t>(converted_rows) * sizeof(double)));
+    kb = std::clamp<Eigen::Index>(kb, 128, 512);
+    kb = (kb / 32) * 32;
+    return std::max<Eigen::Index>(kb, 32);
+}
+
+using StridedConstMatXd =
+    Eigen::Map<const Eigen::MatrixXd, Eigen::Unaligned, Eigen::OuterStride<>>;
+using StridedMutMatXd =
+    Eigen::Map<Eigen::MatrixXd, Eigen::Unaligned, Eigen::OuterStride<>>;
+
+template <typename ScalarA, typename ScalarB, typename OutMatrix>
+inline void accumulate_k_range(const ScalarA* a_base,
+                               Eigen::Index M,
+                               Eigen::Index a_stride,
+                               const ScalarB* b_base,
+                               Eigen::Index N,
+                               Eigen::Index b_stride,
+                               Eigen::Index k_begin,
+                               Eigen::Index k_end,
+                               Eigen::Index kb,
+                               OutMatrix& C_acc,
+                               double* a_buf_ptr,
+                               double* b_buf_ptr) {
+    constexpr bool ConvertA = !std::is_same_v<ScalarA, double>;
+    constexpr bool ConvertB = !std::is_same_v<ScalarB, double>;
+
+    if constexpr (!ConvertA && !ConvertB) {
+        const Eigen::Index w = k_end - k_begin;
+        StridedConstMatXd A_map(a_base + k_begin * a_stride, M, w, Eigen::OuterStride<>(a_stride));
+        StridedConstMatXd B_map(b_base + k_begin * b_stride, N, w, Eigen::OuterStride<>(b_stride));
+        C_acc.noalias() = A_map * B_map.transpose();
+        return;
+    }
+
+    bool first = true;
+    for (Eigen::Index k = k_begin; k < k_end; k += kb) {
+        const Eigen::Index w = std::min(kb, k_end - k);
+
+        if constexpr (ConvertA && ConvertB) {
+            convert_panel_to_double(a_base + k * a_stride, M, w, a_stride, a_buf_ptr);
+            convert_panel_to_double(b_base + k * b_stride, N, w, b_stride, b_buf_ptr);
+            Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> A_map(a_buf_ptr, M, w);
+            Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> B_map(b_buf_ptr, N, w);
+            if (first) {
+                C_acc.noalias() = A_map * B_map.transpose();
+                first = false;
+            } else {
+                C_acc.noalias() += A_map * B_map.transpose();
+            }
+        } else if constexpr (!ConvertA && ConvertB) {
+            convert_panel_to_double(b_base + k * b_stride, N, w, b_stride, b_buf_ptr);
+            StridedConstMatXd A_map(a_base + k * a_stride, M, w, Eigen::OuterStride<>(a_stride));
+            Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> B_map(b_buf_ptr, N, w);
+            if (first) {
+                C_acc.noalias() = A_map * B_map.transpose();
+                first = false;
+            } else {
+                C_acc.noalias() += A_map * B_map.transpose();
+            }
+        } else if constexpr (ConvertA && !ConvertB) {
+            convert_panel_to_double(a_base + k * a_stride, M, w, a_stride, a_buf_ptr);
+            Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> A_map(a_buf_ptr, M, w);
+            StridedConstMatXd B_map(b_base + k * b_stride, N, w, Eigen::OuterStride<>(b_stride));
+            if (first) {
+                C_acc.noalias() = A_map * B_map.transpose();
+                first = false;
+            } else {
+                C_acc.noalias() += A_map * B_map.transpose();
+            }
+        }
+    }
+}
+
+
+
+
+inline void reduce_strip(const std::vector<const double*>& locals,
+                         int nthreads,
+                         Eigen::Index src_offset,
+                         double* __restrict dst,
+                         Eigen::Index len,
+                         double* __restrict acc) noexcept {
+    bool initialized = false;
+    for (int t = 0; t < nthreads; ++t) {
+        const double* src_base = locals[static_cast<std::size_t>(t)];
+        if (!src_base) continue;
+        const double* __restrict src = src_base + src_offset;
+
+        if (!initialized) {
+#ifdef _OPENMP
+            #pragma omp simd
+#endif
+            for (Eigen::Index i = 0; i < len; ++i) {
+                acc[i] = src[i];
+            }
+            initialized = true;
+        } else {
+#ifdef _OPENMP
+            #pragma omp simd
+#endif
+            for (Eigen::Index i = 0; i < len; ++i) {
+                acc[i] += src[i];
+            }
+        }
+    }
+
+#ifdef _OPENMP
+    #pragma omp simd
+#endif
+    for (Eigen::Index i = 0; i < len; ++i) {
+        dst[i] = acc[i];
+    }
+}
+
+
+
+
+
+
+
+// Unaligned-safe SIMD conversion helper (for strided sub-blocks where column offsets
+// may not fall on 64-byte boundaries).
+template <typename Scalar>
+inline void convert_contiguous_unaligned(const Scalar* __restrict src,
+                                         double* __restrict dst,
+                                         std::size_t count) noexcept {
+#ifdef _OPENMP
+    #pragma omp simd
+#endif
+    for (std::size_t i = 0; i < count; ++i) {
+        dst[i] = static_cast<double>(src[i]);
+    }
+}
+
+// Converts an entire ColMajor matrix (rows x cols) into a densely packed,
+// 64-byte-aligned double buffer using OpenMP when large enough to amortize fork/join.
+template <typename Scalar>
+inline void convert_matrix_to_double_parallel(const Scalar* src,
+                                              Eigen::Index rows,
+                                              Eigen::Index cols,
+                                              Eigen::Index src_outer_stride,
+                                              double* dst) noexcept {
+    const Eigen::Index total = rows * cols;
+    constexpr Eigen::Index ParallelThreshold = 32768;
+
+    if (src_outer_stride == rows) {
+        if (total < ParallelThreshold) {
+            convert_contiguous_to_double(src, dst, static_cast<std::size_t>(total));
+            return;
+        }
+        // Partition on 64-byte cache-line boundaries (8 doubles) to preserve alignment
+        // and prevent false sharing across cores.
+        const Eigen::Index total_lines = (total + 7) / 8;
+#ifdef _OPENMP
+        #pragma omp parallel
+#endif
+        {
+#ifdef _OPENMP
+            const int tid      = omp_get_thread_num();
+            const int nthreads = omp_get_num_threads();
+#else
+            const int tid      = 0;
+            const int nthreads = 1;
+#endif
+            const auto [l_begin, l_end] = split_range(total_lines, tid, nthreads);
+            const Eigen::Index begin    = std::min(l_begin * 8, total);
+            const Eigen::Index end      = std::min(l_end * 8, total);
+            if (begin < end) {
+                convert_contiguous_to_double(
+                    src + begin, dst + begin, static_cast<std::size_t>(end - begin));
+            }
+        }
+    } else {
+        if (total < ParallelThreshold) {
+            for (Eigen::Index c = 0; c < cols; ++c) {
+                convert_contiguous_unaligned(
+                    src + c * src_outer_stride, dst + c * rows, static_cast<std::size_t>(rows));
+            }
+            return;
+        }
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(static)
+#endif
+        for (Eigen::Index c = 0; c < cols; ++c) {
+            convert_contiguous_unaligned(
+                src + c * src_outer_stride, dst + c * rows, static_cast<std::size_t>(rows));
+        }
+    }
+}
+
+
+
+
+
+
+
+
+// ============================================================================
+// Explicit template instantiations for non-transposed A * B
+// ============================================================================
+
+/*
+// FP16 * FP16, FP64 * FP16, FP16 * FP64 (adjust ExpBits to your project's types):
+template void matmul_fp64<CustomFloat16<5>, CustomFloat16<5>>(
+    ColMajorView<CustomFloat16<5>>, ColMajorView<CustomFloat16<5>>, ColMajorMutView);
+
+template void matmul_fp64<double, CustomFloat16<5>>(
+    ColMajorView<double>, ColMajorView<CustomFloat16<5>>, ColMajorMutView);
+
+template void matmul_fp64<CustomFloat16<5>, double>(
+    ColMajorView<CustomFloat16<5>>, ColMajorView<double>, ColMajorMutView);
+
+// Optional FP32 / pure FP64 instantiations:
+template void matmul_fp64<float, float>(
+    ColMajorView<float>, ColMajorView<float>, ColMajorMutView);
+template void matmul_fp64<double, float>(
+    ColMajorView<double>, ColMajorView<float>, ColMajorMutView);
+template void matmul_fp64<float, double>(
+    ColMajorView<float>, ColMajorView<double>, ColMajorMutView);
+*/
+
+
+
+} // namespace
+
+
+
+
+
+
+template <typename ScalarA, typename ScalarB>
+void matmul_transposed_fp64(ColMajorView<ScalarA> A,
+                            ColMajorView<ScalarB> B,
+                            ColMajorMutView C,
+                            const GemmConfig& cfg) {
+    if (A.rows < 0 || A.cols < 0 || B.rows < 0 || B.cols < 0 || C.rows < 0 || C.cols < 0) {
+        throw std::invalid_argument("matmul_transposed_fp64: negative matrix dimension");
+    }
+    if (A.cols != B.cols || C.rows != A.rows || C.cols != B.rows) {
+        throw std::invalid_argument("matmul_transposed_fp64: incompatible matrix dimensions");
+    }
+
+    const Eigen::Index M = A.rows;
+    const Eigen::Index N = B.rows;
+    const Eigen::Index K = A.cols;
+
+    const Eigen::Index a_stride = (A.outer_stride > 0) ? A.outer_stride : M;
+    const Eigen::Index b_stride = (B.outer_stride > 0) ? B.outer_stride : N;
+    const Eigen::Index c_stride = (C.outer_stride > 0) ? C.outer_stride : M;
+
+    if (a_stride < M || b_stride < N || c_stride < M) {
+        throw std::invalid_argument("matmul_transposed_fp64: outer_stride smaller than rows");
+    }
+    if (M == 0 || N == 0) return;
+    if (!C.data) {
+        throw std::invalid_argument("matmul_transposed_fp64: null output pointer");
+    }
+
+    StridedMutMatXd C_out_map(C.data, M, N, Eigen::OuterStride<>(c_stride));
+    if (K == 0) {
+        C_out_map.setZero();
+        return;
+    }
+    if (!A.data || !B.data) {
+        throw std::invalid_argument("matmul_transposed_fp64: null input pointer");
+    }
+
+    constexpr bool ConvertA = !std::is_same_v<ScalarA, double>;
+    constexpr bool ConvertB = !std::is_same_v<ScalarB, double>;
+    const Eigen::Index kb   = choose_k_block(M, N, ConvertA, ConvertB, cfg.k_block);
+
+#ifdef _OPENMP
+    const int req_threads = (cfg.num_threads > 0) ? cfg.num_threads : omp_get_max_threads();
+#else
+    const int req_threads = 1;
+#endif
+
+    const Eigen::Index min_k_per_thread = std::max<Eigen::Index>(kb, 64);
+    const int max_useful_threads = static_cast<int>(
+        std::max<Eigen::Index>(1, (K + min_k_per_thread - 1) / min_k_per_thread));
+    const int active_threads = std::min(std::max(1, req_threads), max_useful_threads);
+
+    // Single-threaded fast path (writes straight into C; BLAS/Eigen free to parallelize M/N).
+    if (active_threads == 1) {
+        AlignedBuffer<double, 64> a_buf(
+            ConvertA ? static_cast<std::size_t>(M) * static_cast<std::size_t>(kb) : 0);
+        AlignedBuffer<double, 64> b_buf(
+            ConvertB ? static_cast<std::size_t>(N) * static_cast<std::size_t>(kb) : 0);
+        accumulate_k_range(
+            A.data, M, a_stride, B.data, N, b_stride, 0, K, kb, C_out_map, a_buf.data(), b_buf.data());
+        return;
+    }
+
+    // Multi-threaded Split-K path (OpenBLAS/Eigen automatically run single-threaded inside OpenMP).
+    std::vector<const double*> locals(static_cast<std::size_t>(active_threads), nullptr);
+
+    const Eigen::Index total_elems = M * N;
+    const Eigen::Index total_lines = (total_elems + 7) / 8; // 8 doubles per 64-byte cache line
+
+#ifdef _OPENMP
+    #pragma omp parallel num_threads(active_threads)
+#endif
+    {
+#ifdef _OPENMP
+        const int tid      = omp_get_thread_num();
+        const int nthreads = omp_get_num_threads();
+#else
+        const int tid      = 0;
+        const int nthreads = 1;
+#endif
+        const auto [k_begin, k_end] = split_range(K, tid, nthreads);
+
+        // First-touch NUMA-local allocation inside the parallel region.
+        Eigen::MatrixXd C_local;
+        if (k_begin < k_end) {
+            C_local.resize(M, N);
+            AlignedBuffer<double, 64> a_buf(
+                ConvertA ? static_cast<std::size_t>(M) * static_cast<std::size_t>(kb) : 0);
+            AlignedBuffer<double, 64> b_buf(
+                ConvertB ? static_cast<std::size_t>(N) * static_cast<std::size_t>(kb) : 0);
+
+            accumulate_k_range(A.data, M, a_stride, B.data, N, b_stride,
+                               k_begin, k_end, kb, C_local, a_buf.data(), b_buf.data());
+            locals[static_cast<std::size_t>(tid)] = C_local.data();
+        }
+
+#ifdef _OPENMP
+        #pragma omp barrier
+#endif
+
+        constexpr Eigen::Index Strip = 512; // 4 KB L1d-resident stack buffer
+        alignas(64) double acc[Strip];
+
+        if (c_stride == M) {
+            // Fast path: densely packed output C, cache-line-aligned 1D parallel reduction.
+            const auto [line_begin, line_end] = split_range(total_lines, tid, nthreads);
+            const Eigen::Index elem_begin     = std::min(line_begin * 8, total_elems);
+            const Eigen::Index elem_end       = std::min(line_end * 8, total_elems);
+
+            for (Eigen::Index base = elem_begin; base < elem_end; base += Strip) {
+                const Eigen::Index len = std::min(Strip, elem_end - base);
+                reduce_strip(locals, nthreads, base, C.data + base, len, acc);
+            }
+        } else {
+            // General strided output C (e.g., writing into a sub-block): split by columns.
+            const auto [col_begin, col_end] = split_range(N, tid, nthreads);
+            for (Eigen::Index col = col_begin; col < col_end; ++col) {
+                for (Eigen::Index row = 0; row < M; row += Strip) {
+                    const Eigen::Index len = std::min(Strip, M - row);
+                    reduce_strip(locals, nthreads, col * M + row,
+                                 C.data + col * c_stride + row, len, acc);
+                }
+            }
+        }
+    }
+}
+
+
+
+template <typename ScalarA, typename ScalarB>
+void matmul_fp64(ColMajorView<ScalarA> A,
+                 ColMajorView<ScalarB> B,
+                 ColMajorMutView C) {
+    if (A.rows < 0 || A.cols < 0 || B.rows < 0 || B.cols < 0 || C.rows < 0 || C.cols < 0) {
+        throw std::invalid_argument("matmul_fp64: negative matrix dimension");
+    }
+    if (A.cols != B.rows || C.rows != A.rows || C.cols != B.cols) {
+        throw std::invalid_argument("matmul_fp64: incompatible matrix dimensions");
+    }
+
+    const Eigen::Index M = A.rows;
+    const Eigen::Index K = A.cols;
+    const Eigen::Index N = B.cols;
+
+    const Eigen::Index a_stride = (A.outer_stride > 0) ? A.outer_stride : M;
+    const Eigen::Index b_stride = (B.outer_stride > 0) ? B.outer_stride : K;
+    const Eigen::Index c_stride = (C.outer_stride > 0) ? C.outer_stride : M;
+
+    if (a_stride < M || b_stride < K || c_stride < M) {
+        throw std::invalid_argument("matmul_fp64: outer_stride smaller than rows");
+    }
+    if (M == 0 || N == 0) return;
+    if (!C.data) {
+        throw std::invalid_argument("matmul_fp64: null output pointer");
+    }
+
+    StridedMutMatXd C_out_map(C.data, M, N, Eigen::OuterStride<>(c_stride));
+    if (K == 0) {
+        C_out_map.setZero();
+        return;
+    }
+    if (!A.data || !B.data) {
+        throw std::invalid_argument("matmul_fp64: null input pointer");
+    }
+
+    constexpr bool ConvertA = !std::is_same_v<ScalarA, double>;
+    constexpr bool ConvertB = !std::is_same_v<ScalarB, double>;
+
+    if constexpr (ConvertA && ConvertB) {
+        AlignedBuffer<double, 64> a_buf(static_cast<std::size_t>(M) * static_cast<std::size_t>(K));
+        AlignedBuffer<double, 64> b_buf(static_cast<std::size_t>(K) * static_cast<std::size_t>(N));
+        convert_matrix_to_double_parallel(A.data, M, K, a_stride, a_buf.data());
+        convert_matrix_to_double_parallel(B.data, K, N, b_stride, b_buf.data());
+
+        Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> A_map(a_buf.data(), M, K);
+        Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> B_map(b_buf.data(), K, N);
+        C_out_map.noalias() = A_map * B_map;
+    } else if constexpr (!ConvertA && ConvertB) {
+        AlignedBuffer<double, 64> b_buf(static_cast<std::size_t>(K) * static_cast<std::size_t>(N));
+        convert_matrix_to_double_parallel(B.data, K, N, b_stride, b_buf.data());
+
+        StridedConstMatXd A_map(A.data, M, K, Eigen::OuterStride<>(a_stride));
+        Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> B_map(b_buf.data(), K, N);
+        C_out_map.noalias() = A_map * B_map;
+    } else if constexpr (ConvertA && !ConvertB) {
+        AlignedBuffer<double, 64> a_buf(static_cast<std::size_t>(M) * static_cast<std::size_t>(K));
+        convert_matrix_to_double_parallel(A.data, M, K, a_stride, a_buf.data());
+
+        Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> A_map(a_buf.data(), M, K);
+        StridedConstMatXd B_map(B.data, K, N, Eigen::OuterStride<>(b_stride));
+        C_out_map.noalias() = A_map * B_map;
+    } else {
+        StridedConstMatXd A_map(A.data, M, K, Eigen::OuterStride<>(a_stride));
+        StridedConstMatXd B_map(B.data, K, N, Eigen::OuterStride<>(b_stride));
+        C_out_map.noalias() = A_map * B_map;
+    }
+}
+
+
+
+// ============================================================================
+// Explicit template instantiations (add/remove scalar pairs as needed)
+// ============================================================================
+
+/*
+
+// Example with CustomFloat16<5> (adjust ExpBits to the values your project uses):
+template void matmul_transposed_fp64<CustomFloat16<5>, CustomFloat16<5>>(
+    ColMajorView<CustomFloat16<5>>, ColMajorView<CustomFloat16<5>>, ColMajorMutView, const GemmConfig&);
+
+template void matmul_transposed_fp64<double, CustomFloat16<5>>(
+    ColMajorView<double>, ColMajorView<CustomFloat16<5>>, ColMajorMutView, const GemmConfig&);
+
+template void matmul_transposed_fp64<CustomFloat16<5>, double>(
+    ColMajorView<CustomFloat16<5>>, ColMajorView<double>, ColMajorMutView, const GemmConfig&);
+
+// Example with standard float (FP32) storage:
+template void matmul_transposed_fp64<float, float>(
+    ColMajorView<float>, ColMajorView<float>, ColMajorMutView, const GemmConfig&);
+
+template void matmul_transposed_fp64<double, float>(
+    ColMajorView<double>, ColMajorView<float>, ColMajorMutView, const GemmConfig&);
+
+// Pure double * double^T (optional):
+template void matmul_transposed_fp64<double, double>(
+    ColMajorView<double>, ColMajorView<double>, ColMajorMutView, const GemmConfig&);
+
+*/
+
+template void matmul_transposed_fp64<double, CPKCustomFloat_DescVals>(
+    ColMajorView<double>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView, const GemmConfig&);
+
+template void matmul_transposed_fp64<CPKCustomFloat_DescVals, double>(
+    ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<double>, ColMajorMutView, const GemmConfig&);
+
+template void matmul_transposed_fp64<CPKCustomFloat_DescVals, CPKCustomFloat_DescVals>(
+    ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView, const GemmConfig&);
+
+
+template void matmul_fp64<double, CPKCustomFloat_DescVals>(
+    ColMajorView<double>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView);
+
+template void matmul_fp64<CPKCustomFloat_DescVals, double>(
+    ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<double>, ColMajorMutView);
+
+template void matmul_fp64<CPKCustomFloat_DescVals, CPKCustomFloat_DescVals>(
+    ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView);
+
+
+} // namespace skinny_gemm
+
+
+
+
+
+template <typename basetype>
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
+                                        const CPKLAMatrixCustom_Eigen<basetype> & B,
+                                        const skinny_gemm::GemmConfig& cfg) {
+
+    CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
+    const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
+    const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
+    Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
+
+    skinny_gemm::matmul_transposed_fp64(
+        skinny_gemm::ColMajorView<basetype>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
+        skinny_gemm::ColMajorView<basetype>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
+        skinny_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()},
+        cfg);
+    return C;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom( const CPKLAMatrixD_Eigen & A,
+                                        const CPKLAMatrixCustom_Eigen<basetype> & B,
+                                        const skinny_gemm::GemmConfig& cfg) {
+
+    CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
+    const Eigen::MatrixXd & ea = *(Eigen::MatrixXd*)A.m_pMatrix;
+    const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
+    Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
+
+    skinny_gemm::matmul_transposed_fp64(
+        skinny_gemm::ColMajorView<double>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
+        skinny_gemm::ColMajorView<basetype>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
+        skinny_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()},
+        cfg);
+    return C;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
+                                        const CPKLAMatrixD_Eigen & B,
+                                        const skinny_gemm::GemmConfig& cfg) {
+
+    CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
+    const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
+    const Eigen::MatrixXd & eb = *(Eigen::MatrixXd*)B.m_pMatrix;
+    Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
+
+    skinny_gemm::matmul_transposed_fp64(
+        skinny_gemm::ColMajorView<basetype>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
+        skinny_gemm::ColMajorView<double>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
+        skinny_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()},
+        cfg);
+    return C;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom( const CPKLAMatrixD_Eigen & A,
+                                        const CPKLAMatrixCustom_Eigen<basetype> & B) {
+
+    CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
+    const Eigen::MatrixXd & ea = *(Eigen::MatrixXd*)A.m_pMatrix;
+    const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
+    Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
+
+    skinny_gemm::matmul_fp64(
+        skinny_gemm::ColMajorView<double>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
+        skinny_gemm::ColMajorView<basetype>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
+        skinny_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()});
+    return C;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
+                                        const CPKLAMatrixD_Eigen & B) {
+
+    CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
+    const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
+    const Eigen::MatrixXd & eb = *(Eigen::MatrixXd*)B.m_pMatrix;
+    Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
+
+    skinny_gemm::matmul_fp64(
+        skinny_gemm::ColMajorView<basetype>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
+        skinny_gemm::ColMajorView<double>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
+        skinny_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()});
+    return C;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
+                                        const CPKLAMatrixCustom_Eigen<basetype> & B) {
+
+    CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
+    const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
+    const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
+    Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
+
+    skinny_gemm::matmul_fp64(
+        skinny_gemm::ColMajorView<basetype>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
+        skinny_gemm::ColMajorView<basetype>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
+        skinny_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()});
+    return C;
+}
+
+
+
+
+
+// Explicitly instantiate the same (ScalarA, ScalarB) pairs here.
+
+
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom<CPKCustomFloat_DescVals>( 
+		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & A,
+        const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & B,
+        const skinny_gemm::GemmConfig& cfg);
+
+
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom<CPKCustomFloat_DescVals>( 
+		const CPKLAMatrixD_Eigen & A,
+        const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & B,
+        const skinny_gemm::GemmConfig& cfg);
+
+
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom<CPKCustomFloat_DescVals>( 
+		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & A,
+        const CPKLAMatrixD_Eigen & B,
+        const skinny_gemm::GemmConfig& cfg);
+
+
+
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom<CPKCustomFloat_DescVals>( 
+		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & A,
+        const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & B);
+
+
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom<CPKCustomFloat_DescVals>( 
+		const CPKLAMatrixD_Eigen & A,
+        const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & B);
+
+
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom<CPKCustomFloat_DescVals>( 
+		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & A,
+        const CPKLAMatrixD_Eigen & B);
+
+
+
+template CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> CPKLinAlg_Eigen::MatKeepRows(
+		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & m, std::vector<int> & i );
 
 

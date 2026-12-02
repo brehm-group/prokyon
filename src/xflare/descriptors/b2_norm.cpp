@@ -140,14 +140,18 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 	#endif
 
 	// Compute descriptor values.
-	CPKLAMatrixD B2_vals( m_IN );
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+		CPKLAMatrixCustom<CPKCustomFloat_DescVals> B2_vals( m_IN );
+	#else
+		CPKLAMatrixD B2_vals( m_IN );
+	#endif
 	CPKLAVectorD B2_norms( m_IN ), B2_force_dots( m_IN ), B2_unnorm_norms( m_IN );
 
 	#ifdef PK_XFLARE_LOWMEM
 
 		compute_b2_norm(
 			m_IN,
-			B2_vals, /*B2_force_dervs,*/ B2_norms, B2_force_dots, B2_unnorm_norms,
+			B2_vals, B2_norms, B2_force_dots, B2_unnorm_norms,
 			desc.m_single_bond_vals, desc.m_single_bond_force_dervs, unique_neighbor_count,
 			cumulative_neighbor_count, descriptor_indices, nos, N, lmax
 		);
@@ -195,8 +199,13 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_clusters += n_s;
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
-		desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
-			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+			desc.m_descriptors.push_back( CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Zero( m_IN, n_s, n_d,
+				(CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_descriptors ) );
+		#else
+			desc.m_descriptors.push_back( CPKLAMatrixD::Zero( m_IN, n_s, n_d,
+				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+		#endif
 
 		#ifndef PK_XFLARE_LOWMEM
 			// Unset rather than Zero: the assignment loop below covers every row of this matrix
@@ -294,7 +303,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 void compute_b2_norm(
 	CPKInstance & inst,
-	CPKLAMatrixD & B2_vals,
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+		CPKLAMatrixCustom<CPKCustomFloat_DescVals> & B2_vals,
+	#else
+		CPKLAMatrixD & B2_vals,
+	#endif
 	#ifndef PK_XFLARE_LOWMEM
 		CPKLAMatrixD & B2_force_dervs,
 	#endif
@@ -330,7 +343,11 @@ void compute_b2_norm(
 	const double empty_thresh = 1.0e-8;
 
 	// Compute unnormalized B2 values.
-	CPKLAMatrixD B2_vals_1( inst );
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+		CPKLAMatrixCustom<CPKCustomFloat_DescVals> B2_vals_1( inst );
+	#else
+		CPKLAMatrixD B2_vals_1( inst );
+	#endif
 	CPKLAVectorD B2_norms_1( inst ), B2_force_dots_1( inst );
 
 	// In the low-memory path the unnormalized derivatives are never read here: the
@@ -349,7 +366,7 @@ void compute_b2_norm(
 	#ifdef PK_XFLARE_LOWMEM
 		compute_b2(
 			inst,
-			B2_vals_1, /*B2_force_dervs,*/ B2_norms_1, B2_force_dots_1,
+			B2_vals_1, B2_norms_1, B2_force_dots_1,
 			single_bond_vals, single_bond_force_dervs, unique_neighbor_count,
 			cumulative_neighbor_count, descriptor_indices, nos, N, lmax,
 			with_force_dervs
@@ -365,7 +382,11 @@ void compute_b2_norm(
 	#endif
 
 	// Normalize the descriptor values.
-	B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+		B2_vals = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Zero( inst, n_atoms, n_d );
+	#else
+		B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
+	#endif
 	B2_norms = CPKLAVectorD::Zero( inst, n_atoms );
 
 	// The force dot products of a normalized descriptor are identically zero: ||B_hat|| is 1
@@ -389,7 +410,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const double inv_norm = 1.0 / norm_val;
 
 		//B2_vals.row(i) = B2_vals_1.row(i) / norm_val;
-		B2_vals.AssignRow_Scale( B2_vals_1, inv_norm, i, i );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+			UNUSED(inv_norm);
+			//B2_vals.AssignRow_Scale( B2_vals_1, inv_norm, i, i );
+			// Not yet implemented
+			PKABORT;
+		#else
+			B2_vals.AssignRow_Scale( B2_vals_1, inv_norm, i, i );
+		#endif
 
 		B2_norms( i ) = 1.0;
 		B2_unnorm_norms( i ) = norm_val;
@@ -427,7 +455,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
-		const CPKLAMatrixD & env_descriptors, const CXF_DescriptorValues & desc, const int species
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
+		#else
+			const CPKLAMatrixD & env_descriptors,
+		#endif
+		const CXF_DescriptorValues & desc, const int species
 	) {
 
 	#ifdef LOWMEM_MATRIX
@@ -504,7 +537,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			std::vector<double> B_hat( n_d );
 			for (int c = 0; c < n_d; c++)
-				B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+					B_hat[ c ] = (double)desc.m_descriptors[ species ]( cluster, c );
+				#else
+					B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
+				#endif
 
 			// Reused by every (neighbor, component) below; each pass assigns all n_d
 			// entries before reading them, so no re-initialization is needed.
@@ -578,7 +615,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			} // neighbor
 		} // cluster
 
-		const CPKLAMatrixD force_dot = LA_MatMatMul( env_descriptors, descriptor_force_dervs );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixD force_dot = LA_MatMatMul_Custom( env_descriptors, descriptor_force_dervs );
+		#else
+			const CPKLAMatrixD force_dot = LA_MatMatMul( env_descriptors, descriptor_force_dervs );
+		#endif
 
 		PK_TIMER_STOP_2( XFLARE_B2_Norm_comp_force_dot );
 
@@ -670,7 +711,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			std::vector<double> B_hat( n_d );
 			for (int c = 0; c < n_d; c++)
-				B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+					B_hat[ c ] = (double)desc.m_descriptors[ species ]( cluster, c );
+				#else
+					B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
+				#endif
 
 			// Reused by every (neighbor, component) below
 			std::vector<double> J_col( n_d );

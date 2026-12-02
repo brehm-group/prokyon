@@ -48,6 +48,8 @@ typedef CPKLAMatrixCF_Eigen CPKLAMatrixCF;
 template <typename basetype>
 using CPKLAMatrixCustom = CPKLAMatrixCustom_Eigen<basetype>;
 
+template <typename basetype>
+using CPKLAMatrixComplexCustom = CPKLAMatrixComplexCustom_Eigen<basetype>;
 
 
 
