@@ -311,18 +311,11 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
 
-		//#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-		//	m_IN.pkiprintf( "@ DescVals ( %d x %d ), %s\n", n_s, n_d, FormatBytes( (double)n_s*n_d*sizeof(CPKCustomFloat_DescVals) ).c_str() );
-		//#else
-		//	m_IN.pkiprintf( "@ DescVals ( %d x %d ), %s\n", n_s, n_d, FormatBytes( (double)n_s*n_d*sizeof(double) ).c_str() );
-		//#endif
-
-
 		#ifdef PK_NDP_FAST_BRANCH
 			if (m_bFastBranch)
 				#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 					desc.m_descriptors.push_back( CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( m_IN, n_s, n_d,
-						(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+						(CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_descriptors ) );
 				#else
 					desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
 						(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
@@ -384,7 +377,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 	desc.m_n_neighbor_total = cumulative_neighbor_count[ noa ];
 
 
-PK_PRAGMA_OMP( "omp parallel for" )
+	PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < noa; i++) {
 
 		const int s = structure.m_species[ i ];
@@ -1457,7 +1450,7 @@ void single_bond_multiple_cutoffs(
 	neighbor_count = std::vector<int>( n_atoms, 0 );
 	std::vector<int> store_neighbors( n_neighbors, 0 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+	PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
 		const int i_neighbors = structure.m_neighbor_count[ i ];
 		const int rel_index = structure.m_cumulative_neighbor_count[ i ];
@@ -1488,7 +1481,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	const int bond_neighbors = cumulative_neighbor_count[ n_atoms ];
 	neighbor_indices = std::vector<int>( bond_neighbors, 0 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+	PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
 		const int i_neighbors = neighbor_count[ i ];
 		const int ind1 = cumulative_neighbor_count[ i ];
@@ -1517,7 +1510,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	neighbor_coordinates = CPKLAMatrixD::Zero( inst, bond_neighbors, 3 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+	PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
 
 		const int i_neighbors = structure.m_neighbor_count[ i ];
@@ -1694,7 +1687,7 @@ void compute_single_bond(
 	neighbor_count = std::vector<int>( n_atoms, 0 );
 	std::vector<int> store_neighbors( n_neighbors, 0 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+	PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
 		const int i_neighbors = structure.m_neighbor_count[ i ];
 		const int rel_index = structure.m_cumulative_neighbor_count[ i ];
@@ -1721,7 +1714,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	const int bond_neighbors = cumulative_neighbor_count[ n_atoms ];
 	neighbor_indices = std::vector<int>( bond_neighbors, 0 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+	PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
 		const int i_neighbors = neighbor_count[ i ];
 		const int ind1 = cumulative_neighbor_count[ i ];
@@ -1743,7 +1736,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	force_dervs = CPKLAMatrixD::Zero( inst, bond_neighbors * 3, single_bond_size );
 	neighbor_coordinates = CPKLAMatrixD::Zero( inst, bond_neighbors, 3 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+	PK_PRAGMA_OMP( "omp parallel for" )
 	for (int i = 0; i < n_atoms; i++) {
 
 		const int i_neighbors = structure.m_neighbor_count[ i ];
@@ -1917,13 +1910,13 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 	for (int i = 0; i < desc.m_n_atoms; i++)
 		force_start[ i + 1 ] += force_start[ i ];
 
-PK_PRAGMA_OMP( "omp parallel" )
+	PK_PRAGMA_OMP( "omp parallel" )
 	{
 		std::vector<double> work( (size_t)n_radial * n_harmonics * chunk );  // single bond values x chunk
 
 		// Chunk-major, so the threads share a chunk of env_descriptors,
 		// and species with fewer atoms than threads still keep all threads busy
-PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int it = 0; it < n_chunks * n_clusters; it++) {
 
 			const int e0 = (it / n_clusters) * chunk;
@@ -2127,7 +2120,7 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 		// Typical values n_radial = 100, lmax = 3, cluster_count = 800, n_atom_neighbors = 30
 		// Typical runtime of up to 250 ms
 
-PK_PRAGMA_OMP( "omp parallel for" )
+		PK_PRAGMA_OMP( "omp parallel for" )
 		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
 
 			const int atom = desc.m_atom_indices[ species ][ cluster ];
@@ -2237,7 +2230,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			CPKLAMatrixD force_dot = CPKLAMatrixD::Zero( m_IN, env_descriptors.GetRows(), n_neighbors*3 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+			PK_PRAGMA_OMP( "omp parallel for" )
 			for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
 
 				const int atom = desc.m_atom_indices[ species ][ cluster ];
@@ -2294,7 +2287,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			CPKLAMatrixD force_dot = CPKLAMatrixD::Zero( env_descriptors.GetRows(), n_neighbors*3 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+			PK_PRAGMA_OMP( "omp parallel for" )
 			for (int atom = 0; atom < n_atoms; atom++) {
 
 				if (species != str.species[ atom ])
@@ -2423,7 +2416,7 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 
 	// One item per cluster and n1: its columns of descriptor_force_dervs stay in cache,
 	// and species with fewer atoms than threads still keep all threads busy
-PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
+	PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 	for (int it = 0; it < n_clusters * n_radial; it++) {
 
 		const int cluster = it / n_radial;
@@ -2542,7 +2535,7 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 		//if (static_cast<size_t>( n_d ) * n_neighbors * 3 > static_cast<size_t>( m_IN.m_iLowMemMaxLocal ))
 		//	m_IN.m_iLowMemMaxLocal = static_cast<int>( static_cast<size_t>( n_d ) * n_neighbors * 3 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+		PK_PRAGMA_OMP( "omp parallel for" )
 		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
 
 			const int atom = desc.m_atom_indices[ species ][ cluster ];

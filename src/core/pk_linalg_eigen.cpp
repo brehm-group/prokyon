@@ -5103,7 +5103,9 @@ CPKLAMatrixCustom_Eigen<basetype> & CPKLAMatrixCustom_Eigen<basetype>::operator 
 template <typename basetype>
 void CPKLAMatrixCustom_Eigen<basetype>::SetID( int id ) {
 	#ifdef PK_MEMLOG
-		size_t size = ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype);
+		size_t size = 0;
+		if (m_pMatrix != NULL)
+			size = ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype);
 		PK_MEMLOG_FREE_VAR( m_iMemLogID, size );
 		m_iMemLogID = id;
 		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, size );
@@ -5507,7 +5509,9 @@ CPKLAMatrixComplexCustom_Eigen<basetype> & CPKLAMatrixComplexCustom_Eigen<basety
 template <typename basetype>
 void CPKLAMatrixComplexCustom_Eigen<basetype>::SetID( int id ) {
 	#ifdef PK_MEMLOG
-		size_t size = ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype);
+		size_t size = 0;
+		if (m_pMatrix != NULL)
+			size = ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->rows() * ((Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix)->cols()*sizeof(basetype);
 		PK_MEMLOG_FREE_VAR( m_iMemLogID, size );
 		m_iMemLogID = id;
 		PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, size );
@@ -5720,45 +5724,43 @@ namespace custom_gemm {
 
 // Optional runtime tuning (zeros select cache-aware defaults).
 struct GemmConfig {
-    std::ptrdiff_t k_block     = 0; // Panel width along K (auto: 128..512, multiple of 32)
-    int            num_threads = 0; // OpenMP threads (0 = omp_get_max_threads())
+	std::ptrdiff_t k_block     = 0; // Panel width along K (auto: 128..512, multiple of 32)
+	int            num_threads = 0; // OpenMP threads (0 = omp_get_max_threads())
 };
 
 
 // Non-owning read-only view of a ColMajor matrix (innerStride == 1).
 template <typename T>
 struct ColMajorView {
-    const T*       data         = nullptr;
-    std::ptrdiff_t rows         = 0;
-    std::ptrdiff_t cols         = 0;
-    std::ptrdiff_t outer_stride = 0; // 0 means densely packed (outer_stride == rows)
+	const T       *data         = nullptr;
+	std::ptrdiff_t rows         = 0;
+	std::ptrdiff_t cols         = 0;
+	std::ptrdiff_t outer_stride = 0; // 0 means densely packed (outer_stride == rows)
 };
+
 
 // Non-owning mutable view of a ColMajor double output matrix (innerStride == 1).
 struct ColMajorMutView {
-    double*        data         = nullptr;
-    std::ptrdiff_t rows         = 0;
-    std::ptrdiff_t cols         = 0;
-    std::ptrdiff_t outer_stride = 0; // 0 means densely packed (outer_stride == rows)
+	double        *data         = nullptr;
+	std::ptrdiff_t rows         = 0;
+	std::ptrdiff_t cols         = 0;
+	std::ptrdiff_t outer_stride = 0; // 0 means densely packed (outer_stride == rows)
 };
+
 
 // Computes C = A * B^T in double precision.
 // Preconditions: A.cols == B.cols, C.rows == A.rows, C.cols == B.rows, C does not alias A or B.
 // Explicit instantiations for the supported (ScalarA, ScalarB) pairs live in custom_gemm_fp64.cpp.
 template <typename ScalarA, typename ScalarB>
-void matmul_transposed_fp64(ColMajorView<ScalarA> A,
-                            ColMajorView<ScalarB> B,
-                            ColMajorMutView C,
-                            const GemmConfig& cfg = {});
+void matmul_transposed_fp64( ColMajorView<ScalarA> A, ColMajorView<ScalarB> B,
+		ColMajorMutView C, const GemmConfig & cfg = {} );
 
 
 // Computes C = A * B in double precision (non-transposed).
 // Preconditions: A.cols == B.rows, C.rows == A.rows, C.cols == B.cols, C does not alias A or B.
 // Explicit instantiations for the supported (ScalarA, ScalarB) pairs live in custom_gemm_fp64.cpp.
 template <typename ScalarA, typename ScalarB>
-void matmul_fp64(ColMajorView<ScalarA> A,
-                 ColMajorView<ScalarB> B,
-                 ColMajorMutView C);
+void matmul_fp64( ColMajorView<ScalarA> A, ColMajorView<ScalarB> B, ColMajorMutView C );
 
 
 
@@ -5768,15 +5770,24 @@ namespace {
 template <typename T, std::size_t Alignment = 64>
 class AlignedBuffer {
 public:
+
 	AlignedBuffer() noexcept = default;
-	explicit AlignedBuffer(std::size_t count) { resize(count); }
-	~AlignedBuffer() noexcept { reset(); }
 
-	AlignedBuffer(const AlignedBuffer&)            = delete;
-	AlignedBuffer& operator=(const AlignedBuffer&) = delete;
+	explicit AlignedBuffer( std::size_t count ) {
+		resize( count );
+	}
 
-	void resize(std::size_t count) {
-		if (count == size_) return;
+	~AlignedBuffer() noexcept {
+		reset();
+	}
+
+	AlignedBuffer( const AlignedBuffer & )               = delete;
+
+	AlignedBuffer & operator = ( const AlignedBuffer & ) = delete;
+
+	void resize( std::size_t count ) {
+		if (count == size_)
+			return;
 		reset();
 		if (count > 0) {
 			ptr_  = static_cast<T*>(::operator new(count * sizeof(T), std::align_val_t{Alignment}));
@@ -5792,10 +5803,12 @@ public:
 		}
 	}
 
-	T* data() noexcept { return ptr_; }
+	T* data() noexcept {
+		return ptr_;
+	}
 
 private:
-	T*          ptr_  = nullptr;
+	T          *ptr_  = nullptr;
 	std::size_t size_ = 0;
 };
 
@@ -5803,14 +5816,14 @@ private:
 
 
 // Overflow-safe, balanced partitioning of [0, total) across nthreads.
-inline std::pair<Eigen::Index, Eigen::Index> split_range(Eigen::Index total,
-														 int tid,
-														 int nthreads) noexcept {
+inline std::pair<Eigen::Index, Eigen::Index> split_range( Eigen::Index total,
+		int tid, int nthreads ) noexcept {
+
 	const Eigen::Index q     = total / nthreads;
 	const Eigen::Index r     = total % nthreads;
-	const Eigen::Index begin = tid * q + std::min<Eigen::Index>(tid, r);
+	const Eigen::Index begin = tid * q + std::min<Eigen::Index>( tid, r );
 	const Eigen::Index end   = begin + q + (tid < r ? 1 : 0);
-	return {begin, end};
+	return { begin, end };
 }
 
 
@@ -5818,62 +5831,59 @@ inline std::pair<Eigen::Index, Eigen::Index> split_range(Eigen::Index total,
 
 // Decoupled batch conversion to double (auto-vectorizes to AVX-512 on Zen 4).
 template <typename Scalar>
-inline void convert_contiguous_to_double(const Scalar* __restrict src,
-										 double* __restrict dst,
-										 std::size_t count) noexcept {
-#if defined(__cpp_lib_assume_aligned) && __cpp_lib_assume_aligned >= 201811L
-	dst = std::assume_aligned<64>(dst);
-#endif
-#ifdef _OPENMP
-	#pragma omp simd
-#endif
-	for (std::size_t i = 0; i < count; ++i) {
-		dst[i] = static_cast<double>(src[i]);
-	}
+inline void convert_contiguous_to_double( const Scalar * __restrict src,
+		double * __restrict dst, std::size_t count ) noexcept {
+
+	#if defined(__cpp_lib_assume_aligned) && __cpp_lib_assume_aligned >= 201811L
+		dst = std::assume_aligned<64>(dst);
+	#endif
+
+	PK_PRAGMA_OMP( "omp simd" )
+	for (std::size_t i = 0; i < count; ++i)
+		dst[ i ] = static_cast<double>( src[ i ] );
 }
 
 
 
 
 template <typename Scalar>
-inline void convert_panel_to_double(const Scalar* src,
-									Eigen::Index rows,
-									Eigen::Index cols,
-									Eigen::Index src_outer_stride,
-									double* dst) noexcept {
+inline void convert_panel_to_double( const Scalar *src, Eigen::Index rows,
+		Eigen::Index cols, Eigen::Index src_outer_stride, double *dst ) noexcept {
+
 	if (src_outer_stride == rows) {
 		convert_contiguous_to_double(
-			src, dst, static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols));
+			src, dst, static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols) );
 	} else {
-		for (Eigen::Index c = 0; c < cols; ++c) {
+		for (Eigen::Index c = 0; c < cols; c++)
 			convert_contiguous_to_double(
 				src + c * src_outer_stride,
 				dst + c * rows,
-				static_cast<std::size_t>(rows));
-		}
+				static_cast<std::size_t>(rows)
+			);
 	}
 }
 
 
 
 
-inline Eigen::Index choose_k_block(Eigen::Index M,
-								   Eigen::Index N,
-								   bool convert_a,
-								   bool convert_b,
-								   Eigen::Index user_kb) noexcept {
-	if (user_kb > 0) return user_kb;
+inline Eigen::Index choose_k_block( Eigen::Index M, Eigen::Index N,
+		bool convert_a, bool convert_b, Eigen::Index user_kb ) noexcept {
+
+	if (user_kb > 0)
+		return user_kb;
 
 	const Eigen::Index converted_rows = (convert_a ? M : 0) + (convert_b ? N : 0);
-	if (converted_rows == 0) return 0;
+
+	if (converted_rows == 0)
+		return 0;
 
 	// Target ~1.5 MB converted panel footprint per thread (hot in Zen 4 L2/L3).
 	constexpr std::size_t TargetBytes = 1536ULL * 1024ULL;
 	Eigen::Index kb = static_cast<Eigen::Index>(
 		TargetBytes / (static_cast<std::size_t>(converted_rows) * sizeof(double)));
-	kb = std::clamp<Eigen::Index>(kb, 128, 512);
+	kb = std::clamp<Eigen::Index>( kb, 128, 512 );
 	kb = (kb / 32) * 32;
-	return std::max<Eigen::Index>(kb, 32);
+	return std::max<Eigen::Index>( kb, 32 );
 }
 
 
@@ -5890,26 +5900,17 @@ using StridedMutMatXd =
 
 
 template <typename ScalarA, typename ScalarB, typename OutMatrix>
-inline void accumulate_k_range(const ScalarA* a_base,
-							   Eigen::Index M,
-							   Eigen::Index a_stride,
-							   const ScalarB* b_base,
-							   Eigen::Index N,
-							   Eigen::Index b_stride,
-							   Eigen::Index k_begin,
-							   Eigen::Index k_end,
-							   Eigen::Index kb,
-							   OutMatrix& C_acc,
-							   double* a_buf_ptr,
-							   double* b_buf_ptr) {
+inline void accumulate_k_range( const ScalarA *a_base, Eigen::Index M, Eigen::Index a_stride,
+		const ScalarB *b_base, Eigen::Index N, Eigen::Index b_stride, Eigen::Index k_begin,
+		Eigen::Index k_end, Eigen::Index kb, OutMatrix & C_acc, double *a_buf_ptr, double *b_buf_ptr ) {
 
 	constexpr bool ConvertA = !std::is_same_v<ScalarA, double>;
 	constexpr bool ConvertB = !std::is_same_v<ScalarB, double>;
 
 	if constexpr (!ConvertA && !ConvertB) {
 		const Eigen::Index w = k_end - k_begin;
-		StridedConstMatXd A_map(a_base + k_begin * a_stride, M, w, Eigen::OuterStride<>(a_stride));
-		StridedConstMatXd B_map(b_base + k_begin * b_stride, N, w, Eigen::OuterStride<>(b_stride));
+		StridedConstMatXd A_map( a_base + k_begin * a_stride, M, w, Eigen::OuterStride<>(a_stride) );
+		StridedConstMatXd B_map( b_base + k_begin * b_stride, N, w, Eigen::OuterStride<>(b_stride) );
 		C_acc.noalias() = A_map * B_map.transpose();
 		return;
 	}
@@ -5926,9 +5927,8 @@ inline void accumulate_k_range(const ScalarA* a_base,
 			if (first) {
 				C_acc.noalias() = A_map * B_map.transpose();
 				first = false;
-			} else {
+			} else
 				C_acc.noalias() += A_map * B_map.transpose();
-			}
 		} else if constexpr (!ConvertA && ConvertB) {
 			convert_panel_to_double(b_base + k * b_stride, N, w, b_stride, b_buf_ptr);
 			StridedConstMatXd A_map(a_base + k * a_stride, M, w, Eigen::OuterStride<>(a_stride));
@@ -5936,9 +5936,8 @@ inline void accumulate_k_range(const ScalarA* a_base,
 			if (first) {
 				C_acc.noalias() = A_map * B_map.transpose();
 				first = false;
-			} else {
+			} else
 				C_acc.noalias() += A_map * B_map.transpose();
-			}
 		} else if constexpr (ConvertA && !ConvertB) {
 			convert_panel_to_double(a_base + k * a_stride, M, w, a_stride, a_buf_ptr);
 			Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> A_map(a_buf_ptr, M, w);
@@ -5946,9 +5945,8 @@ inline void accumulate_k_range(const ScalarA* a_base,
 			if (first) {
 				C_acc.noalias() = A_map * B_map.transpose();
 				first = false;
-			} else {
+			} else
 				C_acc.noalias() += A_map * B_map.transpose();
-			}
 		}
 	}
 }
@@ -5956,43 +5954,31 @@ inline void accumulate_k_range(const ScalarA* a_base,
 
 
 
-inline void reduce_strip(const std::vector<const double*>& locals,
-						 int nthreads,
-						 Eigen::Index src_offset,
-						 double* __restrict dst,
-						 Eigen::Index len,
-						 double* __restrict acc) noexcept {
+inline void reduce_strip( const std::vector<const double*> & locals, int nthreads, Eigen::Index src_offset,
+		double * __restrict dst, Eigen::Index len, double * __restrict acc ) noexcept {
 
 	bool initialized = false;
-	for (int t = 0; t < nthreads; ++t) {
-		const double* src_base = locals[static_cast<std::size_t>(t)];
-		if (!src_base) continue;
+	for (int t = 0; t < nthreads; t++) {
+		const double* src_base = locals[ static_cast<std::size_t>(t) ];
+		if (!src_base)
+			continue;
 		const double* __restrict src = src_base + src_offset;
 
 		if (!initialized) {
-#ifdef _OPENMP
-			#pragma omp simd
-#endif
-			for (Eigen::Index i = 0; i < len; ++i) {
-				acc[i] = src[i];
-			}
+			PK_PRAGMA_OMP( "omp simd" )
+			for (Eigen::Index i = 0; i < len; i++)
+				acc[ i ] = src[ i ];
 			initialized = true;
 		} else {
-#ifdef _OPENMP
-			#pragma omp simd
-#endif
-			for (Eigen::Index i = 0; i < len; ++i) {
-				acc[i] += src[i];
-			}
+			PK_PRAGMA_OMP( "omp simd" )
+			for (Eigen::Index i = 0; i < len; i++)
+				acc[ i ] += src[ i ];
 		}
 	}
 
-#ifdef _OPENMP
-	#pragma omp simd
-#endif
-	for (Eigen::Index i = 0; i < len; ++i) {
-		dst[i] = acc[i];
-	}
+	PK_PRAGMA_OMP( "omp simd" )
+	for (Eigen::Index i = 0; i < len; i++)
+		dst[ i ] = acc[ i ];
 }
 
 
@@ -6004,71 +5990,62 @@ inline void reduce_strip(const std::vector<const double*>& locals,
 // Unaligned-safe SIMD conversion helper (for strided sub-blocks where column offsets
 // may not fall on 64-byte boundaries).
 template <typename Scalar>
-inline void convert_contiguous_unaligned(const Scalar* __restrict src,
-										 double* __restrict dst,
-										 std::size_t count) noexcept {
-#ifdef _OPENMP
-	#pragma omp simd
-#endif
-	for (std::size_t i = 0; i < count; ++i) {
-		dst[i] = static_cast<double>(src[i]);
-	}
+inline void convert_contiguous_unaligned( const Scalar * __restrict src,
+		double * __restrict dst, std::size_t count ) noexcept {
+
+	PK_PRAGMA_OMP( "omp simd" )
+	for (std::size_t i = 0; i < count; i++)
+		dst[ i ] = static_cast<double>( src[ i ] );
 }
+
+
+
 
 // Converts an entire ColMajor matrix (rows x cols) into a densely packed,
 // 64-byte-aligned double buffer using OpenMP when large enough to amortize fork/join.
 template <typename Scalar>
-inline void convert_matrix_to_double_parallel(const Scalar* src,
-											  Eigen::Index rows,
-											  Eigen::Index cols,
-											  Eigen::Index src_outer_stride,
-											  double* dst) noexcept {
+inline void convert_matrix_to_double_parallel( const Scalar *src, Eigen::Index rows,
+		Eigen::Index cols, Eigen::Index src_outer_stride, double *dst ) noexcept {
 
 	const Eigen::Index total = rows * cols;
 	constexpr Eigen::Index ParallelThreshold = 32768;
 
 	if (src_outer_stride == rows) {
 		if (total < ParallelThreshold) {
-			convert_contiguous_to_double(src, dst, static_cast<std::size_t>(total));
+			convert_contiguous_to_double( src, dst, static_cast<std::size_t>(total) );
 			return;
 		}
 		// Partition on 64-byte cache-line boundaries (8 doubles) to preserve alignment
 		// and prevent false sharing across cores.
 		const Eigen::Index total_lines = (total + 7) / 8;
-#ifdef _OPENMP
-		#pragma omp parallel
-#endif
+		PK_PRAGMA_OMP( "omp parallel" )
 		{
-#ifdef _OPENMP
-			const int tid      = omp_get_thread_num();
-			const int nthreads = omp_get_num_threads();
-#else
-			const int tid      = 0;
-			const int nthreads = 1;
-#endif
-			const auto [l_begin, l_end] = split_range(total_lines, tid, nthreads);
-			const Eigen::Index begin    = std::min(l_begin * 8, total);
-			const Eigen::Index end      = std::min(l_end * 8, total);
-			if (begin < end) {
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				const int tid      = omp_get_thread_num();
+				const int nthreads = omp_get_num_threads();
+			#else
+				constexpr int tid      = 0;
+				constexpr int nthreads = 1;
+			#endif
+
+			const auto [l_begin, l_end] = split_range( total_lines, tid, nthreads );
+			const Eigen::Index begin    = std::min( l_begin * 8, total );
+			const Eigen::Index end      = std::min( l_end * 8, total );
+			if (begin < end)
 				convert_contiguous_to_double(
 					src + begin, dst + begin, static_cast<std::size_t>(end - begin));
-			}
 		}
 	} else {
 		if (total < ParallelThreshold) {
-			for (Eigen::Index c = 0; c < cols; ++c) {
+			for (Eigen::Index c = 0; c < cols; c++)
 				convert_contiguous_unaligned(
 					src + c * src_outer_stride, dst + c * rows, static_cast<std::size_t>(rows));
-			}
 			return;
 		}
-#ifdef _OPENMP
-		#pragma omp parallel for schedule(static)
-#endif
-		for (Eigen::Index c = 0; c < cols; ++c) {
+		PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+		for (Eigen::Index c = 0; c < cols; c++)
 			convert_contiguous_unaligned(
 				src + c * src_outer_stride, dst + c * rows, static_cast<std::size_t>(rows));
-		}
 	}
 }
 
@@ -6081,14 +6058,13 @@ inline void convert_matrix_to_double_parallel(const Scalar* src,
 
 
 template <typename ScalarA, typename ScalarB>
-void matmul_transposed_fp64(ColMajorView<ScalarA> A,
-							ColMajorView<ScalarB> B,
-							ColMajorMutView C,
-							const GemmConfig& cfg) {
+void matmul_transposed_fp64( ColMajorView<ScalarA> A, ColMajorView<ScalarB> B,
+		ColMajorMutView C, const GemmConfig & cfg ) {
 
 	if (A.rows < 0 || A.cols < 0 || B.rows < 0 || B.cols < 0 || C.rows < 0 || C.cols < 0) {
 		throw std::invalid_argument("matmul_transposed_fp64: negative matrix dimension");
 	}
+
 	if (A.cols != B.cols || C.rows != A.rows || C.cols != B.rows) {
 		throw std::invalid_argument("matmul_transposed_fp64: incompatible matrix dimensions");
 	}
@@ -6104,29 +6080,34 @@ void matmul_transposed_fp64(ColMajorView<ScalarA> A,
 	if (a_stride < M || b_stride < N || c_stride < M) {
 		throw std::invalid_argument("matmul_transposed_fp64: outer_stride smaller than rows");
 	}
-	if (M == 0 || N == 0) return;
+
+	if (M == 0 || N == 0)
+		return;
+
 	if (!C.data) {
 		throw std::invalid_argument("matmul_transposed_fp64: null output pointer");
 	}
 
-	StridedMutMatXd C_out_map(C.data, M, N, Eigen::OuterStride<>(c_stride));
+	StridedMutMatXd C_out_map( C.data, M, N, Eigen::OuterStride<>(c_stride) );
+
 	if (K == 0) {
 		C_out_map.setZero();
 		return;
 	}
+
 	if (!A.data || !B.data) {
 		throw std::invalid_argument("matmul_transposed_fp64: null input pointer");
 	}
 
 	constexpr bool ConvertA = !std::is_same_v<ScalarA, double>;
 	constexpr bool ConvertB = !std::is_same_v<ScalarB, double>;
-	const Eigen::Index kb   = choose_k_block(M, N, ConvertA, ConvertB, cfg.k_block);
+	const Eigen::Index kb   = choose_k_block( M, N, ConvertA, ConvertB, cfg.k_block );
 
-#ifdef _OPENMP
-	const int req_threads = (cfg.num_threads > 0) ? cfg.num_threads : omp_get_max_threads();
-#else
-	const int req_threads = 1;
-#endif
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int req_threads = (cfg.num_threads > 0) ? cfg.num_threads : omp_get_max_threads();
+	#else
+		constexpr int req_threads = 1;
+	#endif
 
 	const Eigen::Index min_k_per_thread = std::max<Eigen::Index>(kb, 64);
 	const int max_useful_threads = static_cast<int>(
@@ -6150,17 +6131,16 @@ void matmul_transposed_fp64(ColMajorView<ScalarA> A,
 	const Eigen::Index total_elems = M * N;
 	const Eigen::Index total_lines = (total_elems + 7) / 8; // 8 doubles per 64-byte cache line
 
-#ifdef _OPENMP
-	#pragma omp parallel num_threads(active_threads)
-#endif
+	PK_PRAGMA_OMP( "omp parallel num_threads(active_threads)" )
 	{
-#ifdef _OPENMP
-		const int tid      = omp_get_thread_num();
-		const int nthreads = omp_get_num_threads();
-#else
-		const int tid      = 0;
-		const int nthreads = 1;
-#endif
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const int tid      = omp_get_thread_num();
+			const int nthreads = omp_get_num_threads();
+		#else
+			constexpr int tid      = 0;
+			constexpr int nthreads = 1;
+		#endif
+
 		const auto [k_begin, k_end] = split_range(K, tid, nthreads);
 
 		// First-touch NUMA-local allocation inside the parallel region.
@@ -6177,9 +6157,7 @@ void matmul_transposed_fp64(ColMajorView<ScalarA> A,
 			locals[static_cast<std::size_t>(tid)] = C_local.data();
 		}
 
-#ifdef _OPENMP
-		#pragma omp barrier
-#endif
+		PK_PRAGMA_OMP( "omp barrier" )
 
 		constexpr Eigen::Index Strip = 512; // 4 KB L1d-resident stack buffer
 		alignas(64) double acc[Strip];
@@ -6210,14 +6188,14 @@ void matmul_transposed_fp64(ColMajorView<ScalarA> A,
 
 
 
+
 template <typename ScalarA, typename ScalarB>
-void matmul_fp64(ColMajorView<ScalarA> A,
-				 ColMajorView<ScalarB> B,
-				 ColMajorMutView C) {
+void matmul_fp64( ColMajorView<ScalarA> A, ColMajorView<ScalarB> B, ColMajorMutView C ) {
 
 	if (A.rows < 0 || A.cols < 0 || B.rows < 0 || B.cols < 0 || C.rows < 0 || C.cols < 0) {
 		throw std::invalid_argument("matmul_fp64: negative matrix dimension");
 	}
+
 	if (A.cols != B.rows || C.rows != A.rows || C.cols != B.cols) {
 		throw std::invalid_argument("matmul_fp64: incompatible matrix dimensions");
 	}
@@ -6233,16 +6211,21 @@ void matmul_fp64(ColMajorView<ScalarA> A,
 	if (a_stride < M || b_stride < K || c_stride < M) {
 		throw std::invalid_argument("matmul_fp64: outer_stride smaller than rows");
 	}
-	if (M == 0 || N == 0) return;
+
+	if (M == 0 || N == 0)
+		return;
+
 	if (!C.data) {
 		throw std::invalid_argument("matmul_fp64: null output pointer");
 	}
 
 	StridedMutMatXd C_out_map(C.data, M, N, Eigen::OuterStride<>(c_stride));
+
 	if (K == 0) {
 		C_out_map.setZero();
 		return;
 	}
+
 	if (!A.data || !B.data) {
 		throw std::invalid_argument("matmul_fp64: null input pointer");
 	}
@@ -6282,27 +6265,28 @@ void matmul_fp64(ColMajorView<ScalarA> A,
 
 
 
+
 // ============================================================================
 // Explicit template instantiations (add/remove scalar pairs as needed)
 // ============================================================================
 
 template void matmul_transposed_fp64<double, CPKCustomFloat_DescVals>(
-	ColMajorView<double>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView, const GemmConfig&);
+	ColMajorView<double>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView, const GemmConfig & );
 
 template void matmul_transposed_fp64<CPKCustomFloat_DescVals, double>(
-	ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<double>, ColMajorMutView, const GemmConfig&);
+	ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<double>, ColMajorMutView, const GemmConfig & );
 
 template void matmul_transposed_fp64<CPKCustomFloat_DescVals, CPKCustomFloat_DescVals>(
-	ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView, const GemmConfig&);
+	ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView, const GemmConfig & );
 
 template void matmul_fp64<double, CPKCustomFloat_DescVals>(
-	ColMajorView<double>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView);
+	ColMajorView<double>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView );
 
 template void matmul_fp64<CPKCustomFloat_DescVals, double>(
-	ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<double>, ColMajorMutView);
+	ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<double>, ColMajorMutView );
 
 template void matmul_fp64<CPKCustomFloat_DescVals, CPKCustomFloat_DescVals>(
-	ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView);
+	ColMajorView<CPKCustomFloat_DescVals>, ColMajorView<CPKCustomFloat_DescVals>, ColMajorMutView );
 
 
 } // namespace custom_gemm
@@ -6315,17 +6299,20 @@ template <typename basetype>
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
 		const CPKLAMatrixCustom_Eigen<basetype> & B ) {
 
-	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
-	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
-	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
+	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows() );
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea =
+		*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb =
+		*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
 	Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
 	const custom_gemm::GemmConfig & cfg = {};
 
 	custom_gemm::matmul_transposed_fp64(
-		custom_gemm::ColMajorView<basetype>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
-		custom_gemm::ColMajorView<basetype>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
-		custom_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()},
-		cfg);
+		custom_gemm::ColMajorView<basetype>{ ea.data(), ea.rows(), ea.cols(), ea.outerStride() },
+		custom_gemm::ColMajorView<basetype>{ eb.data(), eb.rows(), eb.cols(), eb.outerStride() },
+		custom_gemm::ColMajorMutView{        ec.data(), ec.rows(), ec.cols(), ec.outerStride() },
+		cfg
+	);
 
 	return C;
 }
@@ -6337,17 +6324,19 @@ template <typename basetype>
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom( const CPKLAMatrixD_Eigen & A,
 		const CPKLAMatrixCustom_Eigen<basetype> & B ) {
 
-	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
+	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows() );
 	const Eigen::MatrixXd & ea = *(Eigen::MatrixXd*)A.m_pMatrix;
-	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb =
+		*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
 	Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
 	const custom_gemm::GemmConfig & cfg = {};
 
 	custom_gemm::matmul_transposed_fp64(
-		custom_gemm::ColMajorView<double>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
-		custom_gemm::ColMajorView<basetype>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
-		custom_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()},
-		cfg);
+		custom_gemm::ColMajorView<double>{   ea.data(), ea.rows(), ea.cols(), ea.outerStride() },
+		custom_gemm::ColMajorView<basetype>{ eb.data(), eb.rows(), eb.cols(), eb.outerStride() },
+		custom_gemm::ColMajorMutView{        ec.data(), ec.rows(), ec.cols(), ec.outerStride() },
+		cfg
+	);
 
 	return C;
 }
@@ -6359,17 +6348,19 @@ template <typename basetype>
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
 		const CPKLAMatrixD_Eigen & B ) {
 
-	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
-	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
+	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows() );
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea =
+		*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
 	const Eigen::MatrixXd & eb = *(Eigen::MatrixXd*)B.m_pMatrix;
 	Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
 	const custom_gemm::GemmConfig & cfg = {};
 
 	custom_gemm::matmul_transposed_fp64(
-		custom_gemm::ColMajorView<basetype>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
-		custom_gemm::ColMajorView<double>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
-		custom_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()},
-		cfg);
+		custom_gemm::ColMajorView<basetype>{ ea.data(), ea.rows(), ea.cols(), ea.outerStride() },
+		custom_gemm::ColMajorView<double>{   eb.data(), eb.rows(), eb.cols(), eb.outerStride() },
+		custom_gemm::ColMajorMutView{        ec.data(), ec.rows(), ec.cols(), ec.outerStride() },
+		cfg
+	);
 
 	return C;
 }
@@ -6381,15 +6372,17 @@ template <typename basetype>
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom( const CPKLAMatrixD_Eigen & A,
 		const CPKLAMatrixCustom_Eigen<basetype> & B ) {
 
-	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
+	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows() );
 	const Eigen::MatrixXd & ea = *(Eigen::MatrixXd*)A.m_pMatrix;
-	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb =
+		*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
 	Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
 
 	custom_gemm::matmul_fp64(
-		custom_gemm::ColMajorView<double>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
-		custom_gemm::ColMajorView<basetype>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
-		custom_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()});
+		custom_gemm::ColMajorView<double>{   ea.data(), ea.rows(), ea.cols(), ea.outerStride() },
+		custom_gemm::ColMajorView<basetype>{ eb.data(), eb.rows(), eb.cols(), eb.outerStride() },
+		custom_gemm::ColMajorMutView{        ec.data(), ec.rows(), ec.cols(), ec.outerStride() }
+	);
 
 	return C;
 }
@@ -6401,15 +6394,17 @@ template <typename basetype>
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
 		const CPKLAMatrixD_Eigen & B ) {
 
-	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
-	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
+	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows() );
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea =
+		*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
 	const Eigen::MatrixXd & eb = *(Eigen::MatrixXd*)B.m_pMatrix;
 	Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
 
 	custom_gemm::matmul_fp64(
-		custom_gemm::ColMajorView<basetype>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
-		custom_gemm::ColMajorView<double>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
-		custom_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()});
+		custom_gemm::ColMajorView<basetype>{ ea.data(), ea.rows(), ea.cols(), ea.outerStride() },
+		custom_gemm::ColMajorView<double>{   eb.data(), eb.rows(), eb.cols(), eb.outerStride() },
+		custom_gemm::ColMajorMutView{        ec.data(), ec.rows(), ec.cols(), ec.outerStride() }
+	);
 
 	return C;
 }
@@ -6421,15 +6416,18 @@ template <typename basetype>
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
 		const CPKLAMatrixCustom_Eigen<basetype> & B ) {
 
-	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows());
-	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
-	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
+	CPKLAMatrixD_Eigen C( m_IN, A.GetRows(), B.GetRows() );
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & ea =
+		*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)A.m_pMatrix;
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & eb =
+		*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)B.m_pMatrix;
 	Eigen::MatrixXd & ec = *(Eigen::MatrixXd*)C.m_pMatrix;
 
 	custom_gemm::matmul_fp64(
-		custom_gemm::ColMajorView<basetype>{ea.data(), ea.rows(), ea.cols(), ea.outerStride()},
-		custom_gemm::ColMajorView<basetype>{eb.data(), eb.rows(), eb.cols(), eb.outerStride()},
-		custom_gemm::ColMajorMutView{ec.data(), ec.rows(), ec.cols(), ec.outerStride()});
+		custom_gemm::ColMajorView<basetype>{ ea.data(), ea.rows(), ea.cols(), ea.outerStride() },
+		custom_gemm::ColMajorView<basetype>{ eb.data(), eb.rows(), eb.cols(), eb.outerStride() },
+		custom_gemm::ColMajorMutView{        ec.data(), ec.rows(), ec.cols(), ec.outerStride() }
+	);
 
 	return C;
 }

@@ -65,10 +65,10 @@
 #define PK_XFLARE_NO_KUF
 
 // Store force_dervs in lower precision to save memory; possible values are 64, 32, and 16
-//#define PK_XFLARE_LOWPREC_FORCE_DERVS 32
+#define PK_XFLARE_LOWPREC_FORCE_DERVS 32
 
 // Store descriptor values in lower precision to save memory; possible values are 64, 32, and 16
-//#define PK_XFLARE_LOWPREC_DESC_VALS 32
+#define PK_XFLARE_LOWPREC_DESC_VALS 32
 
 // Robert's performance optimizations from Jan 2026
 #define PK_OPT_RS

@@ -502,7 +502,9 @@ struct B1PredCache : DescCacheBase {
 
 
 	void build(const CXF_ClusterDescriptor & envs, int nos_, int N_) {
+
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B1 );
+
 		nos = nos_;
 		N   = N_;
 		const int n_types = envs.m_n_types;
@@ -547,6 +549,7 @@ struct B1PredCache : DescCacheBase {
 				}
 			}
 		}
+
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildPredCache_B1 );
 	}
 };
@@ -726,9 +729,11 @@ static void compute_b1_force_dot_adjoint(
 		const std::vector<size_t> & f1_off,
 		PredWorkspace & ws
 ) {
-#ifdef CXF_PROFILE_PRED
-	const double t0 = omp_get_wtime();
-#endif
+
+	#ifdef CXF_PROFILE_PRED
+		const double t0 = omp_get_wtime();
+	#endif
+
 	const int nos         = pred_cache.nos;
 	const int N           = pred_cache.N;
 	const int n_types     = (int)pred_cache.by_species.size();
@@ -802,10 +807,10 @@ static void compute_b1_force_dot_adjoint(
 
 	double * V_ptr = ws.V_buf.ensure(std::max<size_t>(1, total_V));
 
-#ifdef CXF_PROFILE_PRED
-	const double t1 = omp_get_wtime();
-	double t2 = t1;
-#endif
+	#ifdef CXF_PROFILE_PRED
+		const double t1 = omp_get_wtime();
+		double t2 = t1;
+	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
@@ -830,10 +835,11 @@ static void compute_b1_force_dot_adjoint(
 			);
 			V_strip.noalias() = sc.E_T * W_strip;
 		}
-#ifdef CXF_PROFILE_PRED
-		PK_PRAGMA_OMP( "omp master" )
-		{ t2 = omp_get_wtime(); }
-#endif
+
+		#ifdef CXF_PROFILE_PRED
+			PK_PRAGMA_OMP( "omp master" )
+			{ t2 = omp_get_wtime(); }
+		#endif
 
 		// 2. Species-sparse column-major contraction: f1_atom = D_atom * V.col(j)
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
@@ -897,11 +903,11 @@ static void compute_b1_force_dot_adjoint(
 		}
 	}
 
-#ifdef CXF_PROFILE_PRED
-	const double t3 = omp_get_wtime();
-	std::printf("  B1Adjoint: setup=%.2f  V=%.2f  contr=%.2f ms (n_v=%d)\n",
-				(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3, n_v);
-#endif
+	#ifdef CXF_PROFILE_PRED
+		const double t3 = omp_get_wtime();
+		std::printf("  B1Adjoint: setup=%.2f  V=%.2f  contr=%.2f ms (n_v=%d)\n",
+					(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3, n_v);
+	#endif
 }
 
 
@@ -1199,12 +1205,15 @@ static void compute_b2_dot_vals(
 		KernelDotSlot & slot,
 		PredWorkspace & ws
 ) {
+
+	UNUSED(ws);
+
 	PK_TIMER_START_3B( inst, XFLARE_FNDP_ComputeDotVals_B2 );
 
-	(void)ws;
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double td0 = omp_get_wtime();
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double td0 = omp_get_wtime();
+	#endif
+
 	const int nos          = pred_cache.nos;
 	const int N            = pred_cache.N;
 	const int n_l          = pred_cache.n_l;
@@ -1356,7 +1365,7 @@ static void compute_b2_dot_vals(
 		return x.weight > y.weight;
 	});
 
-	const int n_dot       = (int)dot_tasks.size();
+	const int n_dot = (int)dot_tasks.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min(max_threads, std::max(1, n_dot));
@@ -1500,11 +1509,11 @@ static void compute_b2_dot_vals(
 		}
 	}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double td1 = omp_get_wtime();
-	std::printf("  B2Dot: total=%.2f ms (n_dot=%d, thr=%d)\n",
-				(td1 - td0) * 1e3, n_dot, use_threads);
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double td1 = omp_get_wtime();
+		std::printf("  B2Dot: total=%.2f ms (n_dot=%d, thr=%d)\n",
+					(td1 - td0) * 1e3, n_dot, use_threads);
+	#endif
 
 	slot.valid = true;
 
@@ -1525,9 +1534,11 @@ static void compute_b2_force_dot_adjoint(
 		const std::vector<size_t> & f1_off,
 		PredWorkspace & ws
 ) {
-#ifdef CXF_PROFILE_PRED
-	const double t0 = omp_get_wtime();
-#endif
+
+	#ifdef CXF_PROFILE_PRED
+		const double t0 = omp_get_wtime();
+	#endif
+
 	const int nos          = pred_cache.nos;
 	const int N            = pred_cache.N;
 	const int n_l          = pred_cache.n_l;
@@ -1694,10 +1705,10 @@ static void compute_b2_force_dot_adjoint(
 	double * Wsub_ptr = ws.W_sub_buf.ensure(std::max<size_t>(1, total_Wsub));
 	double * V_packed = ws.V_buf.ensure(std::max<size_t>(1, total_V));
 
-#ifdef CXF_PROFILE_PRED
-	const double t1 = omp_get_wtime();
-	double t2 = t1, t3 = t1;
-#endif
+	#ifdef CXF_PROFILE_PRED
+		const double t1 = omp_get_wtime();
+		double t2 = t1, t3 = t1;
+	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
@@ -1728,10 +1739,11 @@ static void compute_b2_force_dot_adjoint(
 				}
 			}
 		}
-#ifdef CXF_PROFILE_PRED
-		PK_PRAGMA_OMP( "omp master" )
-		{ t2 = omp_get_wtime(); }
-#endif
+
+		#ifdef CXF_PROFILE_PRED
+			PK_PRAGMA_OMP( "omp master" )
+			{ t2 = omp_get_wtime(); }
+		#endif
 
 		// 2. Contiguous NN DGEMM: V_strip = E_sub_T * W_strip
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
@@ -1753,10 +1765,11 @@ static void compute_b2_force_dot_adjoint(
 			);
 			V_strip.noalias() = pb.E_sub_T * W_strip;
 		}
-#ifdef CXF_PROFILE_PRED
-		PK_PRAGMA_OMP( "omp master" )
-		{ t3 = omp_get_wtime(); }
-#endif
+
+		#ifdef CXF_PROFILE_PRED
+			PK_PRAGMA_OMP( "omp master" )
+			{ t3 = omp_get_wtime(); }
+		#endif
 
 		// 3. Bond contraction (V -> w_bond -> real f1 per neighbor)
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
@@ -1884,11 +1897,11 @@ static void compute_b2_force_dot_adjoint(
 		}
 	}
 
-#ifdef CXF_PROFILE_PRED
-	const double t4 = omp_get_wtime();
-	std::printf("  B2Adjoint: setup=%.2f  packW=%.2f  V=%.2f  contr=%.2f ms\n",
-				(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3, (t4 - t3) * 1e3);
-#endif
+	#ifdef CXF_PROFILE_PRED
+		const double t4 = omp_get_wtime();
+		std::printf("  B2Adjoint: setup=%.2f  packW=%.2f  V=%.2f  contr=%.2f ms\n",
+					(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3, (t4 - t3) * 1e3);
+	#endif
 }
 
 // (Batch 3 appends directly here inside the anonymous namespace)
@@ -1911,6 +1924,7 @@ static void compute_b2_force_dot_adjoint(
 
 // Cache-line-padded spinlock (C++17-compatible; held for ~100-300 ns)
 struct alignas(64) PaddedSpinLock {
+
 	std::atomic<uint8_t> locked{0};
 
 	void lock() noexcept {
@@ -2344,9 +2358,10 @@ static void compute_b3_dot_vals(
 
 	PK_TIMER_START_3B( inst, XFLARE_FNDP_ComputeDotVals_B3 );
 
-#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
-	const double td0 = omp_get_wtime();
-#endif
+	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+		const double td0 = omp_get_wtime();
+	#endif
+
 	const int nos          = pred_cache.nos;
 	const int N            = pred_cache.N;
 	const int n_harmonics  = pred_cache.n_harmonics;
@@ -2535,9 +2550,9 @@ static void compute_b3_dot_vals(
 		double * dot_ptr      = slot.dot_buf.ensure(total_dot);
 		std::unique_ptr<PaddedSpinLock[]> col_locks(new PaddedSpinLock[std::max(1, total_struc)]);
 
-#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
-		const double td1 = omp_get_wtime();
-#endif
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+			const double td1 = omp_get_wtime();
+		#endif
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
@@ -2665,11 +2680,12 @@ static void compute_b3_dot_vals(
 			}
 		}
 
-#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
-		const double td2 = omp_get_wtime();
-		std::printf("  B3Dot[fused]: setup=%.2f  fused=%.2f ms (n_tasks=%d, thr=%d)\n",
-					(td1 - td0) * 1e3, (td2 - td1) * 1e3, n_fused, use_threads);
-#endif
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+			const double td2 = omp_get_wtime();
+			std::printf("  B3Dot[fused]: setup=%.2f  fused=%.2f ms (n_tasks=%d, thr=%d)\n",
+						(td1 - td0) * 1e3, (td2 - td1) * 1e3, n_fused, use_threads);
+		#endif
+
 		slot.valid = true;
 		PK_TIMER_STOP_3B( inst, XFLARE_FNDP_ComputeDotVals_B3 );
 		return;
@@ -2725,10 +2741,10 @@ static void compute_b3_dot_vals(
 
 	std::unique_ptr<PaddedSpinLock[]> col_locks(new PaddedSpinLock[std::max(1, total_struc)]);
 
-#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
-	const double td1 = omp_get_wtime();
-	double td2 = td1;
-#endif
+	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+		const double td1 = omp_get_wtime();
+		double td2 = td1;
+	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
@@ -2810,10 +2826,11 @@ static void compute_b3_dot_vals(
 				}
 			}
 		}
-#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
-		PK_PRAGMA_OMP( "omp master" )
-		{ td2 = omp_get_wtime(); }
-#endif
+
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+			PK_PRAGMA_OMP( "omp master" )
+			{ td2 = omp_get_wtime(); }
+		#endif
 
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_dot; ++t) {
@@ -2862,11 +2879,11 @@ static void compute_b3_dot_vals(
 		}
 	}
 
-#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
-	const double td3 = omp_get_wtime();
-	std::printf("  B3Dot: setup=%.2f  packS=%.2f  gemm=%.2f ms (n_packS=%d, n_dot=%d)\n",
-				(td1 - td0) * 1e3, (td2 - td1) * 1e3, (td3 - td2) * 1e3, n_packS, n_dot);
-#endif
+	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+		const double td3 = omp_get_wtime();
+		std::printf("  B3Dot: setup=%.2f  packS=%.2f  gemm=%.2f ms (n_packS=%d, n_dot=%d)\n",
+					(td1 - td0) * 1e3, (td2 - td1) * 1e3, (td3 - td2) * 1e3, n_packS, n_dot);
+	#endif
 
 	slot.valid = true;
 
@@ -2984,9 +3001,11 @@ static void compute_b3_force_dot_adjoint(
 		const std::vector<size_t> & f1_off,
 		PredWorkspace & ws
 ) {
-#ifdef CXF_PROFILE_PRED
-	const double t0 = omp_get_wtime();
-#endif
+
+	#ifdef CXF_PROFILE_PRED
+		const double t0 = omp_get_wtime();
+	#endif
+
 	const int nos          = pred_cache.nos;
 	const int N            = pred_cache.N;
 	const int N2           = N * N;
@@ -3168,20 +3187,22 @@ static void compute_b3_force_dot_adjoint(
 	std::unique_ptr<PaddedSpinLock[]> atom_locks(new PaddedSpinLock[std::max(1, n_atoms_tot)]);
 	const auto & ang = pred_cache.ang;
 
-#ifdef CXF_PROFILE_PRED
-	const double t1 = omp_get_wtime();
-	double t2 = t1, t3 = t1;
-	std::vector<double> prof_vgemm(use_threads, 0.0);
-	std::vector<double> prof_tcontr(use_threads, 0.0);
-	std::vector<double> prof_lock(use_threads, 0.0);
-#endif
+	#ifdef CXF_PROFILE_PRED
+		const double t1 = omp_get_wtime();
+		double t2 = t1, t3 = t1;
+		std::vector<double> prof_vgemm(use_threads, 0.0);
+		std::vector<double> prof_tcontr(use_threads, 0.0);
+		std::vector<double> prof_lock(use_threads, 0.0);
+	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
-#ifdef CXF_PROFILE_PRED
-		const int tid = omp_get_thread_num();
-		double my_vgemm = 0.0, my_tcontr = 0.0, my_lock = 0.0;
-#endif
+
+		#ifdef CXF_PROFILE_PRED
+				const int tid = omp_get_thread_num();
+				double my_vgemm = 0.0, my_tcontr = 0.0, my_lock = 0.0;
+		#endif
+
 		thread_local std::vector<double> v_strip_buf;
 		// L1D-resident contraction workspaces
 		thread_local std::vector<double> C_buf, CT_buf;
@@ -3242,10 +3263,11 @@ static void compute_b3_force_dot_adjoint(
 				}
 			}
 		}
-#ifdef CXF_PROFILE_PRED
-		PK_PRAGMA_OMP( "omp master" )
-		{ t2 = omp_get_wtime(); }
-#endif
+
+		#ifdef CXF_PROFILE_PRED
+			PK_PRAGMA_OMP( "omp master" )
+			{ t2 = omp_get_wtime(); }
+		#endif
 
 		// 2. Fused NN DGEMM (V_strip = E_sub_T * W_strip) + L1D separable cube contraction
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
@@ -3274,15 +3296,17 @@ static void compute_b3_force_dot_adjoint(
 			);
 			Eigen::Map<Eigen::MatrixXd> V_strip(v_strip_buf.data(), n_cols, vt.jb);
 
-#ifdef CXF_PROFILE_PRED
-			const double a0 = omp_get_wtime();
-#endif
+			#ifdef CXF_PROFILE_PRED
+				const double a0 = omp_get_wtime();
+			#endif
+
 			V_strip.noalias() = tb.E_sub_T * W_strip;
-#ifdef CXF_PROFILE_PRED
-			const double a1 = omp_get_wtime();
-			my_vgemm += (a1 - a0);
-			double task_lock = 0.0;
-#endif
+
+			#ifdef CXF_PROFILE_PRED
+				const double a1 = omp_get_wtime();
+				my_vgemm += (a1 - a0);
+				double task_lock = 0.0;
+			#endif
 
 			const int s1        = bm.s1;
 			const int s2        = bm.s2;
@@ -3458,9 +3482,10 @@ static void compute_b3_force_dot_adjoint(
 				}
 
 				// Merge 1-3 tiny (2 KB) species slices into w_bond_all[atom] (transpose [h][n] -> [n][h])
-#ifdef CXF_PROFILE_PRED
-				const double l0 = omp_get_wtime();
-#endif
+				#ifdef CXF_PROFILE_PRED
+					const double l0 = omp_get_wtime();
+				#endif
+
 				const size_t base_a = static_cast<size_t>(atom) * static_cast<size_t>(n_rad_harm);
 				atom_locks[atom].lock();
 				if (do1) {
@@ -3500,24 +3525,27 @@ static void compute_b3_force_dot_adjoint(
 					}
 				}
 				atom_locks[atom].unlock();
-#ifdef CXF_PROFILE_PRED
-				task_lock += (omp_get_wtime() - l0);
-#endif
+
+				#ifdef CXF_PROFILE_PRED
+					task_lock += (omp_get_wtime() - l0);
+				#endif
 			}
-#ifdef CXF_PROFILE_PRED
-			const double a2 = omp_get_wtime();
-			my_lock   += task_lock;
-			my_tcontr += (a2 - a1) - task_lock;
-#endif
+
+			#ifdef CXF_PROFILE_PRED
+				const double a2 = omp_get_wtime();
+				my_lock   += task_lock;
+				my_tcontr += (a2 - a1) - task_lock;
+			#endif
+
 		} // implicit barrier: w_bond_all ready
 
-#ifdef CXF_PROFILE_PRED
-		prof_vgemm[tid]  = my_vgemm;
-		prof_tcontr[tid] = my_tcontr;
-		prof_lock[tid]   = my_lock;
-		PK_PRAGMA_OMP( "omp master" )
-		{ t3 = omp_get_wtime(); }
-#endif
+		#ifdef CXF_PROFILE_PRED
+			prof_vgemm[tid]  = my_vgemm;
+			prof_tcontr[tid] = my_tcontr;
+			prof_lock[tid]   = my_lock;
+			PK_PRAGMA_OMP( "omp master" )
+			{ t3 = omp_get_wtime(); }
+		#endif
 
 		// 3. Neighbor contraction: f1(k, c) = sum_p Re(sbfd(k, c, p) * w_bond(atom, sp_k, p))
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
@@ -3622,6 +3650,7 @@ static std::unique_ptr<DescCacheBase> build_desc_cache(
 		const CXF_Descriptor * desc,
 		const CXF_ClusterDescriptor & envs
 ) {
+
 	if (desc == nullptr) {
 		inst.pkiprintf_err( "\nbuild_desc_cache(): Error: Null CXF_Descriptor pointer while building prediction cache.\n\n" );
 		PKABORT;
@@ -3679,6 +3708,7 @@ static void dispatch_compute_dot_vals(
 		KernelDotSlot & slot,
 		PredWorkspace & ws
 ) {
+
 	switch (cache.kind) {
 		case DescKind::B1:
 			compute_b1_dot_vals( inst, static_cast<const B1PredCache &>(cache), struc, slot, ws);
@@ -3962,9 +3992,11 @@ static void accumulate_ndp_predict_mean(
 		double * pred_acc,
 		const int pred_size
 ) {
-#ifdef CXF_PROFILE_PRED
-	const double t0 = omp_get_wtime();
-#endif
+
+	#ifdef CXF_PROFILE_PRED
+		const double t0 = omp_get_wtime();
+	#endif
+
 	if (hyps.empty()) {
 		inst.pkiprintf_err( "\naccumulate_ndp_predict_mean(): Error: NormalizedDotProduct kernel has empty hyperparameter vector.\n\n" );
 		PKABORT;
@@ -3975,9 +4007,9 @@ static void accumulate_ndp_predict_mean(
 	if (!did_reuse)
 		dispatch_compute_dot_vals( inst, cache, struc, slot, ws);
 
-#ifdef CXF_PROFILE_PRED
-	const double t1 = omp_get_wtime();
-#endif
+	#ifdef CXF_PROFILE_PRED
+		const double t1 = omp_get_wtime();
+	#endif
 
 	const size_t total_dot = slot.cached_total_dot;
 	if (total_dot == 0)
@@ -4085,9 +4117,9 @@ static void accumulate_ndp_predict_mean(
 		f2_coeff[s][j] = sum_ad2 * inv_nj2 * inv_nj2;
 	}
 
-#ifdef CXF_PROFILE_PRED
-	const double t2 = omp_get_wtime();
-#endif
+	#ifdef CXF_PROFILE_PRED
+		const double t2 = omp_get_wtime();
+	#endif
 
 	// 3. Descriptor-specific adjoint contraction: W -> real f1(3 * total_neighbors)
 	switch (cache.kind) {
@@ -4114,9 +4146,9 @@ static void accumulate_ndp_predict_mean(
 			PKABORT;
 	}
 
-#ifdef CXF_PROFILE_PRED
-	const double t3 = omp_get_wtime();
-#endif
+	#ifdef CXF_PROFILE_PRED
+		const double t3 = omp_get_wtime();
+	#endif
 
 	// 4. Shared lock-free force + optional stress accumulation and reduction into pred_acc
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
@@ -4124,12 +4156,14 @@ static void accumulate_ndp_predict_mean(
 	#else
 		constexpr int acc_threads = 1;
 	#endif
+
 	double * thr_pred_all = ws.thr_pred_buf.ensure(static_cast<size_t>(acc_threads) * pred_size);
 
 	const int stress_base = 1 + 3 * n_atoms;
-#ifdef PREDICT_STRESS
-	const double vol_inv = 1.0 / struc.m_volume;
-#endif
+
+	#ifdef PREDICT_STRESS
+		const double vol_inv = 1.0 / struc.m_volume;
+	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(acc_threads)" )
 	{
@@ -4156,10 +4190,11 @@ static void accumulate_ndp_predict_mean(
 			const double * sfd    = struc.m_descriptor_force_dots[s].GetRawPointer_Const();
 			const double * f1_s   = f1_ptr + f1_off[s];
 			const auto & neigh_id = struc.m_neighbor_indices[s];
-#ifdef PREDICT_STRESS
-			const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
-			const size_t ld_nc     = static_cast<size_t>(mat_rows(struc.m_neighbor_coordinates[s]));
-#endif
+
+			#ifdef PREDICT_STRESS
+				const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
+				const size_t ld_nc     = static_cast<size_t>(mat_rows(struc.m_neighbor_coordinates[s]));
+			#endif
 
 			for (int k = 0; k < n_neigh; ++k) {
 				const int ind        = c_neigh + k;
@@ -4177,19 +4212,19 @@ static void accumulate_ndp_predict_mean(
 				my_pred[neigh_idx3 + 1] -= fv1;
 				my_pred[neigh_idx3 + 2] -= fv2;
 
-#ifdef PREDICT_STRESS
-				// Matches original_envs_struc_with_stress.cpp upper-triangular order:
-				// (xx, xy, xz, yy, yz, zz) with unsymmetrized fv[comp] * r[comp2]
-				const double rx = ncoords[ind];
-				const double ry = ncoords[ld_nc + ind];
-				const double rz = ncoords[2 * ld_nc + ind];
-				my_pred[stress_base + 0] += fv0 * rx;
-				my_pred[stress_base + 1] += fv0 * ry;
-				my_pred[stress_base + 2] += fv0 * rz;
-				my_pred[stress_base + 3] += fv1 * ry;
-				my_pred[stress_base + 4] += fv1 * rz;
-				my_pred[stress_base + 5] += fv2 * rz;
-#endif
+				#ifdef PREDICT_STRESS
+					// Matches original_envs_struc_with_stress.cpp upper-triangular order:
+					// (xx, xy, xz, yy, yz, zz) with unsymmetrized fv[comp] * r[comp2]
+					const double rx = ncoords[ind];
+					const double ry = ncoords[ld_nc + ind];
+					const double rz = ncoords[2 * ld_nc + ind];
+					my_pred[stress_base + 0] += fv0 * rx;
+					my_pred[stress_base + 1] += fv0 * ry;
+					my_pred[stress_base + 2] += fv0 * rz;
+					my_pred[stress_base + 3] += fv1 * ry;
+					my_pred[stress_base + 4] += fv1 * rz;
+					my_pred[stress_base + 5] += fv2 * rz;
+				#endif
 			}
 		} // implicit barrier: all thread-local predictions ready
 
@@ -4202,30 +4237,30 @@ static void accumulate_ndp_predict_mean(
 			pred_acc[p] += sum;
 		}
 
-#ifdef PREDICT_STRESS
-		PK_PRAGMA_OMP( "omp single" )
-		{
-			for (int c = 0; c < 6; ++c) {
-				const int p = stress_base + c;
-				double sum = 0.0;
-				for (int t = 0; t < acc_threads; ++t)
-					sum += thr_pred_all[static_cast<size_t>(t) * pred_size + p];
-				pred_acc[p] -= sum * vol_inv;
+		#ifdef PREDICT_STRESS
+			PK_PRAGMA_OMP( "omp single" )
+			{
+				for (int c = 0; c < 6; ++c) {
+					const int p = stress_base + c;
+					double sum = 0.0;
+					for (int t = 0; t < acc_threads; ++t)
+						sum += thr_pred_all[static_cast<size_t>(t) * pred_size + p];
+					pred_acc[p] -= sum * vol_inv;
+				}
 			}
-		}
-#endif
+		#endif
 	}
 
 	pred_acc[0] += energy_total;
 
-#ifdef CXF_PROFILE_PRED
-	const double t4 = omp_get_wtime();
-	std::printf("PredMean[k=%d, reuse=%d]: total=%.2f ms | dot=%.2f W=%.2f adj=%.2f acc=%.2f\n",
-				kernel_idx, did_reuse ? 1 : 0, (t4 - t0) * 1e3,
-				(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3, (t4 - t3) * 1e3);
-#else
-	(void)kernel_idx;
-#endif
+	#ifdef CXF_PROFILE_PRED
+		const double t4 = omp_get_wtime();
+		std::printf("PredMean[k=%d, reuse=%d]: total=%.2f ms | dot=%.2f W=%.2f adj=%.2f acc=%.2f\n",
+					kernel_idx, did_reuse ? 1 : 0, (t4 - t0) * 1e3,
+					(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3, (t4 - t3) * 1e3);
+	#else
+		(void)kernel_idx;
+	#endif
 }
 
 
@@ -4471,6 +4506,7 @@ static inline void build_atom_species_and_force_start(
 		std::vector<int> & atom_species,
 		std::vector<int> & force_start
 ) {
+
 	const int n_atoms = struc.m_n_atoms;
 	atom_species.assign(n_atoms, 0);
 	force_start.assign(n_atoms + 1, 0);
@@ -4501,6 +4537,7 @@ static inline void compute_atom_c1_c2_and_energy(
 		double * __restrict c2,
 		double * __restrict e_acc
 ) {
+
 	for (int r = 0; r < ib; ++r) {
 		const double d   = d_col[r];
 		const double c1r = (a_ptr[r] * d) * inv_nj2;
@@ -4530,6 +4567,7 @@ static inline void scatter_atom_fd_strip(
 		double * __restrict s_acc,
 		PaddedSpinLock * strip_lock
 ) {
+
 	const int n_neigh = struc.m_neighbor_counts[s][j];
 	if (n_neigh == 0)
 		return;
@@ -4538,18 +4576,19 @@ static inline void scatter_atom_fd_strip(
 	const int atom_idx3   = 1 + 3 * struc.m_atom_indices[s][j];
 	const double * sfd    = struc.m_descriptor_force_dots[s].GetRawPointer_Const();
 	const auto & neigh_id = struc.m_neighbor_indices[s];
-#ifdef PREDICT_STRESS
-	const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
-	const size_t ld_nc     = static_cast<size_t>(mat_rows(struc.m_neighbor_coordinates[s]));
-	double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
-	double * __restrict s1 = s_acc + 1 * kEnvsStrucMaxIB;
-	double * __restrict s2 = s_acc + 2 * kEnvsStrucMaxIB;
-	double * __restrict s3 = s_acc + 3 * kEnvsStrucMaxIB;
-	double * __restrict s4 = s_acc + 4 * kEnvsStrucMaxIB;
-	double * __restrict s5 = s_acc + 5 * kEnvsStrucMaxIB;
-#else
-	(void)s_acc;
-#endif
+
+	#ifdef PREDICT_STRESS
+		const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
+		const size_t ld_nc     = static_cast<size_t>(mat_rows(struc.m_neighbor_coordinates[s]));
+		double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
+		double * __restrict s1 = s_acc + 1 * kEnvsStrucMaxIB;
+		double * __restrict s2 = s_acc + 2 * kEnvsStrucMaxIB;
+		double * __restrict s3 = s_acc + 3 * kEnvsStrucMaxIB;
+		double * __restrict s4 = s_acc + 4 * kEnvsStrucMaxIB;
+		double * __restrict s5 = s_acc + 5 * kEnvsStrucMaxIB;
+	#else
+		(void)s_acc;
+	#endif
 
 	alignas(64) double a_acc0[kEnvsStrucMaxIB];
 	alignas(64) double a_acc1[kEnvsStrucMaxIB];
@@ -4572,11 +4611,12 @@ static inline void scatter_atom_fd_strip(
 		double * __restrict col1 = fd_atom + static_cast<size_t>(3 * k + 1) * ib;
 		double * __restrict col2 = fd_atom + static_cast<size_t>(3 * k + 2) * ib;
 
-#ifdef PREDICT_STRESS
-		const double rx = ncoords[ind];
-		const double ry = ncoords[ld_nc + ind];
-		const double rz = ncoords[2 * ld_nc + ind];
-#endif
+		#ifdef PREDICT_STRESS
+			const double rx = ncoords[ind];
+			const double ry = ncoords[ld_nc + ind];
+			const double rz = ncoords[2 * ld_nc + ind];
+		#endif
+
 		for (int r = 0; r < ib; ++r) {
 			const double c1r = c1[r];
 			const double c2r = c2[r];
@@ -4589,14 +4629,15 @@ static inline void scatter_atom_fd_strip(
 			a_acc0[r] += fv0;
 			a_acc1[r] += fv1;
 			a_acc2[r] += fv2;
-#ifdef PREDICT_STRESS
-			s0[r] += fv0 * rx;
-			s1[r] += fv0 * ry;
-			s2[r] += fv0 * rz;
-			s3[r] += fv1 * ry;
-			s4[r] += fv1 * rz;
-			s5[r] += fv2 * rz;
-#endif
+
+			#ifdef PREDICT_STRESS
+				s0[r] += fv0 * rx;
+				s1[r] += fv0 * ry;
+				s2[r] += fv0 * rz;
+				s3[r] += fv1 * ry;
+				s4[r] += fv1 * rz;
+				s5[r] += fv2 * rz;
+			#endif
 		}
 	}
 
@@ -4645,22 +4686,23 @@ static inline void commit_energy_and_stress_strip(
 		const size_t ld_K,
 		PaddedSpinLock * strip_lock
 ) {
+
 	if (strip_lock) strip_lock->lock();
 
 	double * __restrict dst_e = kern_ptr + g_i0;
 	for (int r = 0; r < ib; ++r)
 		dst_e[r] += e_acc[r];
 
-#ifdef PREDICT_STRESS
-	for (int c = 0; c < 6; ++c) {
-		const double * __restrict sc = s_acc + static_cast<size_t>(c) * kEnvsStrucMaxIB;
-		double * __restrict dst_s    = kern_ptr + static_cast<size_t>(stress_base + c) * ld_K + g_i0;
-		for (int r = 0; r < ib; ++r)
-			dst_s[r] -= sc[r] * vol_inv;
-	}
-#else
-	(void)s_acc; (void)stress_base; (void)vol_inv; (void)ld_K;
-#endif
+	#ifdef PREDICT_STRESS
+		for (int c = 0; c < 6; ++c) {
+			const double * __restrict sc = s_acc + static_cast<size_t>(c) * kEnvsStrucMaxIB;
+			double * __restrict dst_s    = kern_ptr + static_cast<size_t>(stress_base + c) * ld_K + g_i0;
+			for (int r = 0; r < ib; ++r)
+				dst_s[r] -= sc[r] * vol_inv;
+		}
+	#else
+		(void)s_acc; (void)stress_base; (void)vol_inv; (void)ld_K;
+	#endif
 
 	if (strip_lock) strip_lock->unlock();
 }
@@ -4691,20 +4733,22 @@ static inline void scatter_b1_sp_fd_strip(
 		double * __restrict a_acc2,
 		double * __restrict s_acc
 ) {
+
 	const double * sfd    = struc.m_descriptor_force_dots[s].GetRawPointer_Const();
 	const auto & neigh_id = struc.m_neighbor_indices[s];
-#ifdef PREDICT_STRESS
-	const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
-	const size_t ld_nc     = static_cast<size_t>(mat_rows(struc.m_neighbor_coordinates[s]));
-	double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
-	double * __restrict s1 = s_acc + 1 * kEnvsStrucMaxIB;
-	double * __restrict s2 = s_acc + 2 * kEnvsStrucMaxIB;
-	double * __restrict s3 = s_acc + 3 * kEnvsStrucMaxIB;
-	double * __restrict s4 = s_acc + 4 * kEnvsStrucMaxIB;
-	double * __restrict s5 = s_acc + 5 * kEnvsStrucMaxIB;
-#else
-	(void)s_acc;
-#endif
+
+	#ifdef PREDICT_STRESS
+		const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
+		const size_t ld_nc     = static_cast<size_t>(mat_rows(struc.m_neighbor_coordinates[s]));
+		double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
+		double * __restrict s1 = s_acc + 1 * kEnvsStrucMaxIB;
+		double * __restrict s2 = s_acc + 2 * kEnvsStrucMaxIB;
+		double * __restrict s3 = s_acc + 3 * kEnvsStrucMaxIB;
+		double * __restrict s4 = s_acc + 4 * kEnvsStrucMaxIB;
+		double * __restrict s5 = s_acc + 5 * kEnvsStrucMaxIB;
+	#else
+		(void)s_acc;
+	#endif
 
 	for (int kk = 0; kk < n_k; ++kk) {
 		const int ind        = pair_inds[kk];
@@ -4722,11 +4766,12 @@ static inline void scatter_b1_sp_fd_strip(
 		double * __restrict dst_n1 = kern_ptr + static_cast<size_t>(neigh_idx3 + 1) * ld_K + g_i0;
 		double * __restrict dst_n2 = kern_ptr + static_cast<size_t>(neigh_idx3 + 2) * ld_K + g_i0;
 
-#ifdef PREDICT_STRESS
-		const double rx = ncoords[ind];
-		const double ry = ncoords[ld_nc + ind];
-		const double rz = ncoords[2 * ld_nc + ind];
-#endif
+		#ifdef PREDICT_STRESS
+			const double rx = ncoords[ind];
+			const double ry = ncoords[ld_nc + ind];
+			const double rz = ncoords[2 * ld_nc + ind];
+		#endif
+
 		for (int r = 0; r < ib; ++r) {
 			const double c1r = c1[r];
 			const double c2r = c2[r];
@@ -4739,14 +4784,15 @@ static inline void scatter_b1_sp_fd_strip(
 			dst_n0[r] -= fv0;
 			dst_n1[r] -= fv1;
 			dst_n2[r] -= fv2;
-#ifdef PREDICT_STRESS
-			s0[r] += fv0 * rx;
-			s1[r] += fv0 * ry;
-			s2[r] += fv0 * rz;
-			s3[r] += fv1 * ry;
-			s4[r] += fv1 * rz;
-			s5[r] += fv2 * rz;
-#endif
+
+			#ifdef PREDICT_STRESS
+				s0[r] += fv0 * rx;
+				s1[r] += fv0 * ry;
+				s2[r] += fv0 * rz;
+				s3[r] += fv1 * ry;
+				s4[r] += fv1 * rz;
+				s5[r] += fv2 * rz;
+			#endif
 		}
 	}
 }
@@ -4766,9 +4812,11 @@ static void envs_struc_b1(
 		UninitializedAlignedBuffer & dt_pack_buf,
 		UninitializedAlignedBuffer & partial_kern_buf
 ) {
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t0 = omp_get_wtime();
-#endif
+
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t0 = omp_get_wtime();
+	#endif
+
 	const int nos         = pred_cache.nos;
 	const int N           = pred_cache.N;
 	const int n_types     = static_cast<int>(pred_cache.by_species.size());
@@ -4884,27 +4932,30 @@ static void envs_struc_b1(
 	#endif
 
 	const int stress_base = 1 + 3 * struc.m_n_atoms;
-#ifdef PREDICT_STRESS
-	const double vol_inv = 1.0 / struc.m_volume;
-#else
-	const double vol_inv = 0.0;
-#endif
+
+	#ifdef PREDICT_STRESS
+		const double vol_inv = 1.0 / struc.m_volume;
+	#else
+		const double vol_inv = 0.0;
+	#endif
+
 	const double * dot_ptr = slot.dot_buf.ptr;
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t1 = omp_get_wtime();
-	double t2 = t1, t3_mid = t1;
-	std::vector<double> prof_gemm(use_threads, 0.0);
-	std::vector<double> prof_scat(use_threads, 0.0);
-	std::vector<double> prof_fl(use_threads, 0.0);
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t1 = omp_get_wtime();
+		double t2 = t1, t3_mid = t1;
+		std::vector<double> prof_gemm(use_threads, 0.0);
+		std::vector<double> prof_scat(use_threads, 0.0);
+		std::vector<double> prof_fl(use_threads, 0.0);
+	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
-#ifdef CXF_PROFILE_ENVS_STRUC
-		const int tid = omp_get_thread_num();
-		double my_gemm = 0.0, my_scat = 0.0, my_fl = 0.0;
-#endif
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			const int tid = omp_get_thread_num();
+			double my_gemm = 0.0, my_scat = 0.0, my_fl = 0.0;
+		#endif
+
 		thread_local std::vector<double> E_sp_buf;
 		thread_local std::vector<double> fd_batch_buf;
 		thread_local std::vector<double> task_c1, task_c2;
@@ -4948,10 +4999,11 @@ static void envs_struc_b1(
 				}
 			}
 		}
-#ifdef CXF_PROFILE_ENVS_STRUC
-		PK_PRAGMA_OMP( "omp master" )
-		{ t2 = omp_get_wtime(); }
-#endif
+
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			PK_PRAGMA_OMP( "omp master" )
+			{ t2 = omp_get_wtime(); }
+		#endif
 
 		// 2. 100% Lock-Free Species-Block K=N DGEMM + Fused Unit-Stride Scatter
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
@@ -4995,9 +5047,10 @@ static void envs_struc_b1(
 			alignas(64) double e_acc[kEnvsStrucMaxIB];
 			alignas(64) double s_acc[6 * kEnvsStrucMaxIB];
 			std::memset(e_acc, 0, static_cast<size_t>(ib) * sizeof(double));
-#ifdef PREDICT_STRESS
-			std::memset(s_acc, 0, sizeof(s_acc));
-#endif
+
+			#ifdef PREDICT_STRESS
+				std::memset(s_acc, 0, sizeof(s_acc));
+			#endif
 
 			valid_j.clear();
 			for (int j = tk.j_begin; j < tk.j_end; ++j) {
@@ -5055,19 +5108,21 @@ static void envs_struc_b1(
 					if (fd_batch_buf.size() < need)
 						fd_batch_buf.resize(need);
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-					const double pg0 = omp_get_wtime();
-#endif
+					#ifdef CXF_PROFILE_ENVS_STRUC
+						const double pg0 = omp_get_wtime();
+					#endif
+
 					Eigen::Map<const Eigen::MatrixXd> DT_sub(
 						DT_sp + static_cast<size_t>(p0) * 3 * N, N, n_cols_fd
 					);
 					Eigen::Map<Eigen::MatrixXd> fd_batch(fd_batch_buf.data(), ib, n_cols_fd);
 					fd_batch.noalias() = E_sp_map * DT_sub;
-#ifdef CXF_PROFILE_ENVS_STRUC
-					const double pg1 = omp_get_wtime();
-					my_gemm += (pg1 - pg0);
-					my_fl   += 2.0 * static_cast<double>(ib) * N * n_cols_fd;
-#endif
+
+					#ifdef CXF_PROFILE_ENVS_STRUC
+						const double pg1 = omp_get_wtime();
+						my_gemm += (pg1 - pg0);
+						my_fl   += 2.0 * static_cast<double>(ib) * N * n_cols_fd;
+					#endif
 
 					for (int ja = j; ja < jb1; ++ja) {
 						const int pa0 = off[ja];
@@ -5086,16 +5141,19 @@ static void envs_struc_b1(
 							s_acc
 						);
 					}
-#ifdef CXF_PROFILE_ENVS_STRUC
-					my_scat += (omp_get_wtime() - pg1);
-#endif
+
+					#ifdef CXF_PROFILE_ENVS_STRUC
+						my_scat += (omp_get_wtime() - pg1);
+					#endif
+
 					j = jb1;
 				}
 			}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-			const double psc_end = omp_get_wtime();
-#endif
+			#ifdef CXF_PROFILE_ENVS_STRUC
+				const double psc_end = omp_get_wtime();
+			#endif
+
 			for (int ja : valid_j) {
 				if (struc.m_neighbor_counts[s][ja] == 0)
 					continue;
@@ -5116,15 +5174,17 @@ static void envs_struc_b1(
 			commit_energy_and_stress_strip(
 				e_acc, s_acc, dst_i0, ib, stress_base, vol_inv, dst_kern, dst_ld, nullptr
 			);
-#ifdef CXF_PROFILE_ENVS_STRUC
-			my_scat += (omp_get_wtime() - psc_end);
-#endif
+
+			#ifdef CXF_PROFILE_ENVS_STRUC
+				my_scat += (omp_get_wtime() - psc_end);
+			#endif
+
 		} // implicit barrier
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-		PK_PRAGMA_OMP( "omp master" )
-		{ t3_mid = omp_get_wtime(); }
-#endif
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			PK_PRAGMA_OMP( "omp master" )
+			{ t3_mid = omp_get_wtime(); }
+		#endif
 
 		// 3. 100% Lock-Free parallel column-wise reduction (Regime 2 only)
 		if (sched.n_partial_slots > 0) {
@@ -5147,34 +5207,34 @@ static void envs_struc_b1(
 			}
 		}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-		prof_gemm[tid] = my_gemm;
-		prof_scat[tid] = my_scat;
-		prof_fl[tid]   = my_fl;
-#endif
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			prof_gemm[tid] = my_gemm;
+			prof_scat[tid] = my_scat;
+			prof_fl[tid]   = my_fl;
+		#endif
 	}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t3 = omp_get_wtime();
-	double s_gm = 0.0, s_sc = 0.0, fl_tot = 0.0;
-	double min_tot = 1e30, max_tot = 0.0;
-	for (int tid = 0; tid < use_threads; ++tid) {
-		s_gm   += prof_gemm[tid];
-		s_sc   += prof_scat[tid];
-		fl_tot += prof_fl[tid];
-		const double tot = prof_gemm[tid] + prof_scat[tid];
-		if (tot < min_tot) min_tot = tot;
-		if (tot > max_tot) max_tot = tot;
-	}
-	const double avg_gm = s_gm / use_threads;
-	const double gm_tf  = (avg_gm > 0.0) ? (fl_tot / avg_gm * 1e-12) : 0.0;
-	std::printf("  B1EnvsStruc: setup=%.2f  packD=%.2f  dgemm+scat=%.2f  red=%.2f ms (strips=%d, tasks=%d, jsplit=%d)\n",
-				(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3_mid - t2) * 1e3, (t3 - t3_mid) * 1e3,
-				n_strips, n_tasks, sched.uses_j_split ? 1 : 0);
-	std::printf("    B1 split (thr=%d): avg[gemm=%.2f (%.2f TF/s)  scat=%.2f]  thr[min=%.2f  max=%.2f] ms\n",
-				use_threads, avg_gm * 1e3, gm_tf, (s_sc / use_threads) * 1e3,
-				min_tot * 1e3, max_tot * 1e3);
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t3 = omp_get_wtime();
+		double s_gm = 0.0, s_sc = 0.0, fl_tot = 0.0;
+		double min_tot = 1e30, max_tot = 0.0;
+		for (int tid = 0; tid < use_threads; ++tid) {
+			s_gm   += prof_gemm[tid];
+			s_sc   += prof_scat[tid];
+			fl_tot += prof_fl[tid];
+			const double tot = prof_gemm[tid] + prof_scat[tid];
+			if (tot < min_tot) min_tot = tot;
+			if (tot > max_tot) max_tot = tot;
+		}
+		const double avg_gm = s_gm / use_threads;
+		const double gm_tf  = (avg_gm > 0.0) ? (fl_tot / avg_gm * 1e-12) : 0.0;
+		std::printf("  B1EnvsStruc: setup=%.2f  packD=%.2f  dgemm+scat=%.2f  red=%.2f ms (strips=%d, tasks=%d, jsplit=%d)\n",
+					(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3_mid - t2) * 1e3, (t3 - t3_mid) * 1e3,
+					n_strips, n_tasks, sched.uses_j_split ? 1 : 0);
+		std::printf("    B1 split (thr=%d): avg[gemm=%.2f (%.2f TF/s)  scat=%.2f]  thr[min=%.2f  max=%.2f] ms\n",
+					use_threads, avg_gm * 1e3, gm_tf, (s_sc / use_threads) * 1e3,
+					min_tot * 1e3, max_tot * 1e3);
+	#endif
 }
 
 
@@ -5202,6 +5262,7 @@ struct AtomSpNeighIndex {
 			const std::vector<int> & atom_species,
 			const int nos_
 	) {
+
 		nos     = nos_;
 		n_types = static_cast<int>(struc.m_n_clusters_by_type.size());
 		c_struc.assign(n_types, 0);
@@ -5300,24 +5361,26 @@ static inline void scatter_atom_sp_fd_strip(
 		double * __restrict s_acc,
 		PaddedSpinLock * strip_lock
 ) {
+
 	if (n_k == 0)
 		return;
 
 	const int c_neigh     = struc.m_cumulative_neighbor_counts[s][j];
 	const double * sfd    = struc.m_descriptor_force_dots[s].GetRawPointer_Const();
 	const auto & neigh_id = struc.m_neighbor_indices[s];
-#ifdef PREDICT_STRESS
-	const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
-	const size_t ld_nc     = static_cast<size_t>(mat_rows(struc.m_neighbor_coordinates[s]));
-	double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
-	double * __restrict s1 = s_acc + 1 * kEnvsStrucMaxIB;
-	double * __restrict s2 = s_acc + 2 * kEnvsStrucMaxIB;
-	double * __restrict s3 = s_acc + 3 * kEnvsStrucMaxIB;
-	double * __restrict s4 = s_acc + 4 * kEnvsStrucMaxIB;
-	double * __restrict s5 = s_acc + 5 * kEnvsStrucMaxIB;
-#else
-	(void)s_acc;
-#endif
+
+	#ifdef PREDICT_STRESS
+		const double * ncoords = mat_data(struc.m_neighbor_coordinates[s]);
+		const size_t ld_nc     = static_cast<size_t>(mat_rows(struc.m_neighbor_coordinates[s]));
+		double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
+		double * __restrict s1 = s_acc + 1 * kEnvsStrucMaxIB;
+		double * __restrict s2 = s_acc + 2 * kEnvsStrucMaxIB;
+		double * __restrict s3 = s_acc + 3 * kEnvsStrucMaxIB;
+		double * __restrict s4 = s_acc + 4 * kEnvsStrucMaxIB;
+		double * __restrict s5 = s_acc + 5 * kEnvsStrucMaxIB;
+	#else
+		(void)s_acc;
+	#endif
 
 	// 1. Lock-free transform -> fv_sp + central-atom & stress accumulation
 	for (int kk = 0; kk < n_k; ++kk) {
@@ -5332,11 +5395,12 @@ static inline void scatter_atom_sp_fd_strip(
 		double * __restrict col1 = fd_sp + static_cast<size_t>(3 * kk + 1) * ib;
 		double * __restrict col2 = fd_sp + static_cast<size_t>(3 * kk + 2) * ib;
 
-#ifdef PREDICT_STRESS
-		const double rx = ncoords[ind];
-		const double ry = ncoords[ld_nc + ind];
-		const double rz = ncoords[2 * ld_nc + ind];
-#endif
+		#ifdef PREDICT_STRESS
+			const double rx = ncoords[ind];
+			const double ry = ncoords[ld_nc + ind];
+			const double rz = ncoords[2 * ld_nc + ind];
+		#endif
+
 		if (has_fd) {
 			for (int r = 0; r < ib; ++r) {
 				const double c1r = c1[r];
@@ -5350,14 +5414,15 @@ static inline void scatter_atom_sp_fd_strip(
 				a_acc0[r] += fv0;
 				a_acc1[r] += fv1;
 				a_acc2[r] += fv2;
-#ifdef PREDICT_STRESS
-				s0[r] += fv0 * rx;
-				s1[r] += fv0 * ry;
-				s2[r] += fv0 * rz;
-				s3[r] += fv1 * ry;
-				s4[r] += fv1 * rz;
-				s5[r] += fv2 * rz;
-#endif
+
+				#ifdef PREDICT_STRESS
+					s0[r] += fv0 * rx;
+					s1[r] += fv0 * ry;
+					s2[r] += fv0 * rz;
+					s3[r] += fv1 * ry;
+					s4[r] += fv1 * rz;
+					s5[r] += fv2 * rz;
+				#endif
 			}
 		} else {
 			for (int r = 0; r < ib; ++r) {
@@ -5371,14 +5436,15 @@ static inline void scatter_atom_sp_fd_strip(
 				a_acc0[r] += fv0;
 				a_acc1[r] += fv1;
 				a_acc2[r] += fv2;
-#ifdef PREDICT_STRESS
-				s0[r] += fv0 * rx;
-				s1[r] += fv0 * ry;
-				s2[r] += fv0 * rz;
-				s3[r] += fv1 * ry;
-				s4[r] += fv1 * rz;
-				s5[r] += fv2 * rz;
-#endif
+
+				#ifdef PREDICT_STRESS
+					s0[r] += fv0 * rx;
+					s1[r] += fv0 * ry;
+					s2[r] += fv0 * rz;
+					s3[r] += fv1 * ry;
+					s4[r] += fv1 * rz;
+					s5[r] += fv2 * rz;
+				#endif
 			}
 		}
 	}
@@ -5423,6 +5489,7 @@ static inline void commit_batch_central_forces(
 		const size_t ld_K,
 		PaddedSpinLock * strip_lock
 ) {
+
 	if (strip_lock) strip_lock->lock();
 
 	for (int a = 0; a < n_batch; ++a) {
@@ -5473,6 +5540,7 @@ static inline void pack_b2_sbfd_atom_sp(
 		const int n_k,
 		double * __restrict dst
 ) {
+
 	const int no_bond_vals = N * n_harmonics;
 	const int sp_col_base  = sp * no_bond_vals;
 
@@ -5520,9 +5588,11 @@ static void envs_struc_b2(
 		UninitializedAlignedBuffer & sbfd_pack_buf,
 		UninitializedAlignedBuffer & partial_kern_buf
 ) {
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t0 = omp_get_wtime();
-#endif
+
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t0 = omp_get_wtime();
+	#endif
+
 	const int nos          = pred_cache.nos;
 	const int N            = pred_cache.N;
 	const int n_l          = pred_cache.n_l;
@@ -5530,6 +5600,7 @@ static void envs_struc_b2(
 	const int no_bond_vals = N * n_harmonics;
 	const int n_types      = static_cast<int>(pred_cache.by_species.size());
 	const int n_out        = 1 + 3 * struc.m_n_atoms + 6;
+
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
 	#else
@@ -5539,11 +5610,13 @@ static void envs_struc_b2(
 	const bool use_bitmask = (nos <= 64);
 
 	const double * sbv    = struc.m_single_bond_vals.GetRawPointer_CM_Const();
+
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
 		const CPKCustomFloat_ForceDervs * sbfd = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#else
 		const double * sbfd   = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#endif
+
 	const size_t   sbv_y  = static_cast<size_t>(struc.m_single_bond_vals.GetRows());
 	const size_t   sbfd_y = static_cast<size_t>(struc.m_single_bond_force_dervs.GetRows());
 
@@ -5622,34 +5695,37 @@ static void envs_struc_b2(
 	#endif
 
 	const int stress_base  = 1 + 3 * struc.m_n_atoms;
-#ifdef PREDICT_STRESS
-	const double vol_inv = 1.0 / struc.m_volume;
-#else
-	const double vol_inv = 0.0;
-#endif
+
+	#ifdef PREDICT_STRESS
+		const double vol_inv = 1.0 / struc.m_volume;
+	#else
+		const double vol_inv = 0.0;
+	#endif
+
 	const double * dot_ptr = slot.dot_buf.ptr;
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t1 = omp_get_wtime();
-	double t2 = t1, t3_mid = t1;
-	std::vector<double> prof_unp(use_threads, 0.0);
-	std::vector<double> prof_s1(use_threads, 0.0);
-	std::vector<double> prof_s2(use_threads, 0.0);
-	std::vector<double> prof_scat(use_threads, 0.0);
-	std::vector<double> prof_s1_flops(use_threads, 0.0);
-	std::vector<double> prof_s2_flops(use_threads, 0.0);
-	std::vector<int64_t> prof_nk_tot(use_threads, 0);
-	std::vector<int64_t> prof_nk_le2(use_threads, 0);
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t1 = omp_get_wtime();
+		double t2 = t1, t3_mid = t1;
+		std::vector<double> prof_unp(use_threads, 0.0);
+		std::vector<double> prof_s1(use_threads, 0.0);
+		std::vector<double> prof_s2(use_threads, 0.0);
+		std::vector<double> prof_scat(use_threads, 0.0);
+		std::vector<double> prof_s1_flops(use_threads, 0.0);
+		std::vector<double> prof_s2_flops(use_threads, 0.0);
+		std::vector<int64_t> prof_nk_tot(use_threads, 0);
+		std::vector<int64_t> prof_nk_le2(use_threads, 0);
+	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
-#ifdef CXF_PROFILE_ENVS_STRUC
-		const int tid = omp_get_thread_num();
-		double my_unp = 0.0, my_s1 = 0.0, my_s2 = 0.0, my_scat = 0.0;
-		double my_s1_fl = 0.0, my_s2_fl = 0.0;
-		int64_t my_nk_tot = 0, my_nk_le2 = 0;
-#endif
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			const int tid = omp_get_thread_num();
+			double my_unp = 0.0, my_s1 = 0.0, my_s2 = 0.0, my_scat = 0.0;
+			double my_s1_fl = 0.0, my_s2_fl = 0.0;
+			int64_t my_nk_tot = 0, my_nk_le2 = 0;
+		#endif
+
 		thread_local std::vector<double> E_all_l;
 		thread_local std::vector<double> sbv_l_buf;
 		thread_local std::vector<double> G_atom_buf;
@@ -5686,10 +5762,11 @@ static void envs_struc_b2(
 				);
 			}
 		}
-#ifdef CXF_PROFILE_ENVS_STRUC
-		PK_PRAGMA_OMP( "omp master" )
-		{ t2 = omp_get_wtime(); }
-#endif
+
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			PK_PRAGMA_OMP( "omp master" )
+			{ t2 = omp_get_wtime(); }
+		#endif
 
 		// 2. 100% Lock-Free Bond-Space DGEMMs + Scatter
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
@@ -5746,9 +5823,10 @@ static void envs_struc_b2(
 			alignas(64) double e_acc[kEnvsStrucMaxIB];
 			alignas(64) double s_acc[6 * kEnvsStrucMaxIB];
 			std::memset(e_acc, 0, static_cast<size_t>(ib) * sizeof(double));
-#ifdef PREDICT_STRESS
-			std::memset(s_acc, 0, sizeof(s_acc));
-#endif
+
+			#ifdef PREDICT_STRESS
+				std::memset(s_acc, 0, sizeof(s_acc));
+			#endif
 
 			for (int a = 0; a < n_valid; ++a) {
 				const int ja = valid_j[a];
@@ -5825,9 +5903,11 @@ static void envs_struc_b2(
 				const bool zero_copy_E  = (use_pre_E && n_act == nos);
 
 				if (has_G && !zero_copy_E) {
-#ifdef CXF_PROFILE_ENVS_STRUC
-					const double pu0 = omp_get_wtime();
-#endif
+
+					#ifdef CXF_PROFILE_ENVS_STRUC
+						const double pu0 = omp_get_wtime();
+					#endif
+
 					const size_t E_all_need = static_cast<size_t>(n_l) * E_l_stride;
 					if (E_all_l.size() < E_all_need)
 						E_all_l.resize(E_all_need);
@@ -5920,9 +6000,10 @@ static void envs_struc_b2(
 							}
 						}
 					}
-#ifdef CXF_PROFILE_ENVS_STRUC
-					my_unp += (omp_get_wtime() - pu0);
-#endif
+
+					#ifdef CXF_PROFILE_ENVS_STRUC
+						my_unp += (omp_get_wtime() - pu0);
+					#endif
 				}
 
 				for (int pos0 = 0; pos0 < n_sp_atoms; pos0 += JB) {
@@ -5930,9 +6011,11 @@ static void envs_struc_b2(
 
 					// Stage 1: ONE wide K_act DGEMM per l
 					if (has_G) {
-#ifdef CXF_PROFILE_ENVS_STRUC
-						const double ps1 = omp_get_wtime();
-#endif
+
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							const double ps1 = omp_get_wtime();
+						#endif
+
 						for (int l = 0; l < n_l; ++l) {
 							const int n_m   = 2 * l + 1;
 							const int lm0   = l * l;
@@ -5983,14 +6066,16 @@ static void envs_struc_b2(
 								);
 								G_l_map.noalias() = E_l_map * SBV_l_map;
 							}
-#ifdef CXF_PROFILE_ENVS_STRUC
-							my_s1_fl += 2.0 * static_cast<double>(ib * N)
-									  * static_cast<double>(K_act) * static_cast<double>(n_rhs);
-#endif
+
+							#ifdef CXF_PROFILE_ENVS_STRUC
+								my_s1_fl += 2.0 * static_cast<double>(ib * N)
+										  * static_cast<double>(K_act) * static_cast<double>(n_rhs);
+							#endif
 						}
-#ifdef CXF_PROFILE_ENVS_STRUC
-						my_s1 += (omp_get_wtime() - ps1);
-#endif
+
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							my_s1 += (omp_get_wtime() - ps1);
+						#endif
 					}
 
 					// Stage 2: G_atom * SBFD_atom_sp -> fd_sp + lock-free scatter
@@ -6004,15 +6089,17 @@ static void envs_struc_b2(
 						if (fd_sp_buf.size() < fd_need)
 							fd_sp_buf.resize(fd_need);
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-						++my_nk_tot;
-						if (n_k <= 2) ++my_nk_le2;
-#endif
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							++my_nk_tot;
+							if (n_k <= 2) ++my_nk_le2;
+						#endif
 
 						if (has_G) {
-#ifdef CXF_PROFILE_ENVS_STRUC
-							const double ps2 = omp_get_wtime();
-#endif
+
+							#ifdef CXF_PROFILE_ENVS_STRUC
+								const double ps2 = omp_get_wtime();
+							#endif
+
 							if (use_pre_E) {
 								// Transpose tiny (N x ib) -> (ib x N) in L1D while filling G_atom_buf
 								for (int l = 0; l < n_l; ++l) {
@@ -6065,16 +6152,17 @@ static void envs_struc_b2(
 							Eigen::Map<Eigen::MatrixXd> fd_map(fd_sp_buf.data(), ib, n_cols_fd);
 							fd_map.noalias() = G_atom_map * SBFD_map;
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-							my_s2_fl += 2.0 * static_cast<double>(ib)
-									  * static_cast<double>(no_bond_vals) * static_cast<double>(n_cols_fd);
-							my_s2 += (omp_get_wtime() - ps2);
-#endif
+							#ifdef CXF_PROFILE_ENVS_STRUC
+								my_s2_fl += 2.0 * static_cast<double>(ib)
+										  * static_cast<double>(no_bond_vals) * static_cast<double>(n_cols_fd);
+								my_s2 += (omp_get_wtime() - ps2);
+							#endif
 						}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-						const double psc = omp_get_wtime();
-#endif
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							const double psc = omp_get_wtime();
+						#endif
+
 						scatter_atom_sp_fd_strip(
 							fd_sp_buf.data(), has_G,
 							task_c1.data() + static_cast<size_t>(a) * ib,
@@ -6086,33 +6174,38 @@ static void envs_struc_b2(
 							task_a2.data() + static_cast<size_t>(a) * ib,
 							s_acc, nullptr
 						);
-#ifdef CXF_PROFILE_ENVS_STRUC
-						my_scat += (omp_get_wtime() - psc);
-#endif
+
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							my_scat += (omp_get_wtime() - psc);
+						#endif
 					}
 				}
 			} // end sp loop
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-			const double psc_end = omp_get_wtime();
-#endif
+			#ifdef CXF_PROFILE_ENVS_STRUC
+				const double psc_end = omp_get_wtime();
+			#endif
+
 			commit_batch_central_forces(
 				valid_j.data(), n_valid, struc, s, dst_i0, ib,
 				task_a0.data(), task_a1.data(), task_a2.data(),
 				dst_kern, dst_ld, nullptr
 			);
+
 			commit_energy_and_stress_strip(
 				e_acc, s_acc, dst_i0, ib, stress_base, vol_inv, dst_kern, dst_ld, nullptr
 			);
-#ifdef CXF_PROFILE_ENVS_STRUC
-			my_scat += (omp_get_wtime() - psc_end);
-#endif
+
+			#ifdef CXF_PROFILE_ENVS_STRUC
+				my_scat += (omp_get_wtime() - psc_end);
+			#endif
+
 		} // implicit barrier: all tasks finished
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-		PK_PRAGMA_OMP( "omp master" )
-		{ t3_mid = omp_get_wtime(); }
-#endif
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			PK_PRAGMA_OMP( "omp master" )
+			{ t3_mid = omp_get_wtime(); }
+		#endif
 
 		// 3. 100% Lock-Free parallel column-wise reduction (Regime 2 only)
 		if (sched.n_partial_slots > 0) {
@@ -6135,50 +6228,50 @@ static void envs_struc_b2(
 			}
 		}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-		prof_unp[tid]      = my_unp;
-		prof_s1[tid]       = my_s1;
-		prof_s2[tid]       = my_s2;
-		prof_scat[tid]     = my_scat;
-		prof_s1_flops[tid] = my_s1_fl;
-		prof_s2_flops[tid] = my_s2_fl;
-		prof_nk_tot[tid]   = my_nk_tot;
-		prof_nk_le2[tid]   = my_nk_le2;
-#endif
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			prof_unp[tid]      = my_unp;
+			prof_s1[tid]       = my_s1;
+			prof_s2[tid]       = my_s2;
+			prof_scat[tid]     = my_scat;
+			prof_s1_flops[tid] = my_s1_fl;
+			prof_s2_flops[tid] = my_s2_fl;
+			prof_nk_tot[tid]   = my_nk_tot;
+			prof_nk_le2[tid]   = my_nk_le2;
+		#endif
 	}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t3 = omp_get_wtime();
-	double s_unp = 0.0, s_s1 = 0.0, s_s2 = 0.0, s_scat = 0.0;
-	double fl_s1 = 0.0, fl_s2 = 0.0;
-	double min_tot = 1e30, max_tot = 0.0;
-	int64_t nk_tot = 0, nk_le2 = 0;
-	for (int tid = 0; tid < use_threads; ++tid) {
-		s_unp  += prof_unp[tid];
-		s_s1   += prof_s1[tid];
-		s_s2   += prof_s2[tid];
-		s_scat += prof_scat[tid];
-		fl_s1  += prof_s1_flops[tid];
-		fl_s2  += prof_s2_flops[tid];
-		nk_tot += prof_nk_tot[tid];
-		nk_le2 += prof_nk_le2[tid];
-		const double tot = prof_unp[tid] + prof_s1[tid] + prof_s2[tid] + prof_scat[tid];
-		if (tot < min_tot) min_tot = tot;
-		if (tot > max_tot) max_tot = tot;
-	}
-	const double avg_s1 = s_s1 / use_threads;
-	const double avg_s2 = s_s2 / use_threads;
-	const double s1_tf  = (avg_s1 > 0.0) ? (fl_s1 / avg_s1 * 1e-12) : 0.0;
-	const double s2_tf  = (avg_s2 > 0.0) ? (fl_s2 / avg_s2 * 1e-12) : 0.0;
-	const double pct_le2 = (nk_tot > 0) ? (100.0 * static_cast<double>(nk_le2) / nk_tot) : 0.0;
-	std::printf("  B2EnvsStruc: setup=%.2f  packSBFD=%.2f  bond+scat=%.2f  red=%.2f ms (strips=%d, tasks=%d, jsplit=%d)\n",
-				(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3_mid - t2) * 1e3, (t3 - t3_mid) * 1e3,
-				n_strips, n_tasks, sched.uses_j_split ? 1 : 0);
-	std::printf("    B2 split (thr=%d): avg[unpE=%.2f  s1=%.2f (%.2f TF/s)  s2=%.2f (%.2f TF/s)  scat=%.2f]  thr[min=%.2f  max=%.2f]  nk<=2=%.1f%%\n",
-				use_threads, (s_unp / use_threads) * 1e3, avg_s1 * 1e3, s1_tf,
-				avg_s2 * 1e3, s2_tf, (s_scat / use_threads) * 1e3,
-				min_tot * 1e3, max_tot * 1e3, pct_le2);
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t3 = omp_get_wtime();
+		double s_unp = 0.0, s_s1 = 0.0, s_s2 = 0.0, s_scat = 0.0;
+		double fl_s1 = 0.0, fl_s2 = 0.0;
+		double min_tot = 1e30, max_tot = 0.0;
+		int64_t nk_tot = 0, nk_le2 = 0;
+		for (int tid = 0; tid < use_threads; ++tid) {
+			s_unp  += prof_unp[tid];
+			s_s1   += prof_s1[tid];
+			s_s2   += prof_s2[tid];
+			s_scat += prof_scat[tid];
+			fl_s1  += prof_s1_flops[tid];
+			fl_s2  += prof_s2_flops[tid];
+			nk_tot += prof_nk_tot[tid];
+			nk_le2 += prof_nk_le2[tid];
+			const double tot = prof_unp[tid] + prof_s1[tid] + prof_s2[tid] + prof_scat[tid];
+			if (tot < min_tot) min_tot = tot;
+			if (tot > max_tot) max_tot = tot;
+		}
+		const double avg_s1 = s_s1 / use_threads;
+		const double avg_s2 = s_s2 / use_threads;
+		const double s1_tf  = (avg_s1 > 0.0) ? (fl_s1 / avg_s1 * 1e-12) : 0.0;
+		const double s2_tf  = (avg_s2 > 0.0) ? (fl_s2 / avg_s2 * 1e-12) : 0.0;
+		const double pct_le2 = (nk_tot > 0) ? (100.0 * static_cast<double>(nk_le2) / nk_tot) : 0.0;
+		std::printf("  B2EnvsStruc: setup=%.2f  packSBFD=%.2f  bond+scat=%.2f  red=%.2f ms (strips=%d, tasks=%d, jsplit=%d)\n",
+					(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3_mid - t2) * 1e3, (t3 - t3_mid) * 1e3,
+					n_strips, n_tasks, sched.uses_j_split ? 1 : 0);
+		std::printf("    B2 split (thr=%d): avg[unpE=%.2f  s1=%.2f (%.2f TF/s)  s2=%.2f (%.2f TF/s)  scat=%.2f]  thr[min=%.2f  max=%.2f]  nk<=2=%.1f%%\n",
+					use_threads, (s_unp / use_threads) * 1e3, avg_s1 * 1e3, s1_tf,
+					avg_s2 * 1e3, s2_tf, (s_scat / use_threads) * 1e3,
+					min_tot * 1e3, max_tot * 1e3, pct_le2);
+	#endif
 }
 
 
@@ -6211,6 +6304,7 @@ static inline void b3_accum_stacked_R_to_Gl(
 		const int * __restrict local_rows,
 		double * __restrict G_l
 ) {
+
 	const size_t mrN = static_cast<size_t>(mr) * static_cast<size_t>(N);
 	const size_t ibN = static_cast<size_t>(ib) * static_cast<size_t>(N);
 	const size_t chunk_ib = ibN * static_cast<size_t>(n_ch);
@@ -6457,6 +6551,7 @@ static inline void build_b3_canon_m_atom_lo(
 		const double * __restrict vb_im,
 		double * __restrict dst
 ) {
+
 	const int K_pair = tri_only ? (N * (N + 1) / 2) : (N * N);
 	const size_t col_stride = static_cast<size_t>(grp.n_g) * static_cast<size_t>(K_pair);
 	std::memset(dst, 0, col_stride * static_cast<size_t>(grp.n_ch) * sizeof(double));
@@ -6538,10 +6633,13 @@ static void envs_struc_b3(
 		UninitializedAlignedBuffer & partial_kern_buf,
 		UninitializedAlignedBuffer & m_pair_buf
 ) {
-	(void)partial_kern_buf;
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t0 = omp_get_wtime();
-#endif
+
+	UNUSED(partial_kern_buf);
+
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t0 = omp_get_wtime();
+	#endif
+
 	const int nos          = pred_cache.nos;
 	const int N            = pred_cache.N;
 	const int N2           = N * N;
@@ -6554,6 +6652,7 @@ static void envs_struc_b3(
 	const int no_bond_vals = N * n_harmonics;
 	const int n_blocks     = pred_cache.n_blocks;
 	const int n_types      = static_cast<int>(pred_cache.by_species.size());
+
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
 	#else
@@ -6563,11 +6662,13 @@ static void envs_struc_b3(
 	const bool use_bitmask = (nos <= 64);
 
 	const std::complex<double> * sbv  = struc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
+
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
 		const CPKCustomComplex<CPKCustomFloat_ForceDervs> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#else
 		const std::complex<double> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#endif
+
 	const size_t sbv_y  = static_cast<size_t>(struc.m_complex_single_bond_vals.GetRows());
 	const size_t sbfd_y = static_cast<size_t>(struc.m_complex_single_bond_force_dervs.GetRows());
 
@@ -6694,22 +6795,24 @@ static void envs_struc_b3(
 	struct MBuildAtom { int s; int j; };
 
 	const int stress_base = 1 + 3 * struc.m_n_atoms;
-#ifdef PREDICT_STRESS
-	const double vol_inv = 1.0 / struc.m_volume;
-#else
-	const double vol_inv = 0.0;
-#endif
+
+	#ifdef PREDICT_STRESS
+		const double vol_inv = 1.0 / struc.m_volume;
+	#else
+		const double vol_inv = 0.0;
+	#endif
+
 	const double * dot_ptr = slot.dot_buf.ptr;
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-	double tot_setup = 0.0, tot_buildM = 0.0, tot_packSBFD = 0.0, tot_work = 0.0;
-	double tot_pe = 0.0, tot_gm = 0.0, tot_s1 = 0.0, tot_ag = 0.0, tot_s2 = 0.0, tot_sc = 0.0;
-	double tot_fl_s1 = 0.0, tot_fl_s2 = 0.0;
-	double tot_min = 0.0, tot_max = 0.0;
-	int tot_strips = 0, tot_tasks = 0, tot_zc_h = 0, tot_zc_t = 0;
-	const double t_setup_base = omp_get_wtime();
-	tot_setup += (t_setup_base - t0);
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		double tot_setup = 0.0, tot_buildM = 0.0, tot_packSBFD = 0.0, tot_work = 0.0;
+		double tot_pe = 0.0, tot_gm = 0.0, tot_s1 = 0.0, tot_ag = 0.0, tot_s2 = 0.0, tot_sc = 0.0;
+		double tot_fl_s1 = 0.0, tot_fl_s2 = 0.0;
+		double tot_min = 0.0, tot_max = 0.0;
+		int tot_strips = 0, tot_tasks = 0, tot_zc_h = 0, tot_zc_t = 0;
+		const double t_setup_base = omp_get_wtime();
+		tot_setup += (t_setup_base - t0);
+	#endif
 
 	const int n_passes = per_species_pass ? n_types : 1;
 
@@ -6717,9 +6820,9 @@ static void envs_struc_b3(
 		const int s_begin = per_species_pass ? pass : 0;
 		const int s_end   = per_species_pass ? (pass + 1) : n_types;
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-		const double tp0 = omp_get_wtime();
-#endif
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			const double tp0 = omp_get_wtime();
+		#endif
 
 		// 1. Build work-proportional strips (abundant species get finer ib >= 4, ~5-6 waves/pass)
 		int64_t pass_work = 0;
@@ -6922,24 +7025,26 @@ static void envs_struc_b3(
 			const int use_threads  = std::min(max_threads, std::max({1, n_m_atoms, n_pack_atoms, n_tasks}));
 		#endif
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-		const double tp1 = omp_get_wtime();
-		double tp_mc = tp1, tp2 = tp1;
-		std::vector<double> prof_pe(use_threads, 0.0), prof_gm(use_threads, 0.0);
-		std::vector<double> prof_s1(use_threads, 0.0), prof_ag(use_threads, 0.0);
-		std::vector<double> prof_s2(use_threads, 0.0), prof_sc(use_threads, 0.0);
-		std::vector<double> prof_fl1(use_threads, 0.0), prof_fl2(use_threads, 0.0);
-		std::vector<int> prof_zc_h(use_threads, 0), prof_zc_t(use_threads, 0);
-#endif
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			const double tp1 = omp_get_wtime();
+			double tp_mc = tp1, tp2 = tp1;
+			std::vector<double> prof_pe(use_threads, 0.0), prof_gm(use_threads, 0.0);
+			std::vector<double> prof_s1(use_threads, 0.0), prof_ag(use_threads, 0.0);
+			std::vector<double> prof_s2(use_threads, 0.0), prof_sc(use_threads, 0.0);
+			std::vector<double> prof_fl1(use_threads, 0.0), prof_fl2(use_threads, 0.0);
+			std::vector<int> prof_zc_h(use_threads, 0), prof_zc_t(use_threads, 0);
+		#endif
 
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
-#ifdef CXF_PROFILE_ENVS_STRUC
-			const int tid = omp_get_thread_num();
-			double my_pe = 0.0, my_gm = 0.0, my_s1 = 0.0, my_ag = 0.0, my_s2 = 0.0, my_sc = 0.0;
-			double my_fl1 = 0.0, my_fl2 = 0.0;
-			int my_zc_h = 0, my_zc_t = 0;
-#endif
+
+			#ifdef CXF_PROFILE_ENVS_STRUC
+				const int tid = omp_get_thread_num();
+				double my_pe = 0.0, my_gm = 0.0, my_s1 = 0.0, my_ag = 0.0, my_s2 = 0.0, my_sc = 0.0;
+				double my_fl1 = 0.0, my_fl2 = 0.0;
+				int my_zc_h = 0, my_zc_t = 0;
+			#endif
+
 			thread_local std::vector<double> sbv_re_atom, sbv_im_atom;
 			thread_local std::vector<double> E_grp_buf;
 			thread_local std::vector<double> M_buf;
@@ -7010,10 +7115,11 @@ static void envs_struc_b3(
 					}
 				}
 			}
-#ifdef CXF_PROFILE_ENVS_STRUC
-			PK_PRAGMA_OMP( "omp master" )
-			{ tp_mc = omp_get_wtime(); }
-#endif
+
+			#ifdef CXF_PROFILE_ENVS_STRUC
+				PK_PRAGMA_OMP( "omp master" )
+				{ tp_mc = omp_get_wtime(); }
+			#endif
 
 			// Step 2: Parallel real-folded SBFD pre-packing
 			PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
@@ -7036,10 +7142,11 @@ static void envs_struc_b3(
 					);
 				}
 			}
-#ifdef CXF_PROFILE_ENVS_STRUC
-			PK_PRAGMA_OMP( "omp master" )
-			{ tp2 = omp_get_wtime(); }
-#endif
+
+			#ifdef CXF_PROFILE_ENVS_STRUC
+				PK_PRAGMA_OMP( "omp master" )
+				{ tp2 = omp_get_wtime(); }
+			#endif
 
 			// Step 3: Unified (strip, sp_out) tasks — zero-copy M_pair, 100% stacked BLAS-3
 			PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
@@ -7154,9 +7261,10 @@ static void envs_struc_b3(
 						const size_t e_need = mrN * static_cast<size_t>(K_grp);
 						if (E_grp_buf.size() < e_need) E_grp_buf.resize(e_need);
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-						const double q0 = omp_get_wtime();
-#endif
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							const double q0 = omp_get_wtime();
+						#endif
+
 						// Pack merged E_grp ((mr*N) x (n_g*K_pair)) directly from E_sub_T
 						if (pd.mcase == 0) {
 							// Shape 0: merged T0 + T1 + T2 (K_pair = K_tri)
@@ -7395,11 +7503,12 @@ static void envs_struc_b3(
 								}
 							}
 						}
-#ifdef CXF_PROFILE_ENVS_STRUC
-						const double q1 = omp_get_wtime();
-						my_pe += (q1 - q0);
-						++my_zc_t;
-#endif
+
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							const double q1 = omp_get_wtime();
+							my_pe += (q1 - q0);
+							++my_zc_t;
+						#endif
 
 						// Zero-copy M_pair when n_sub == n_pa; else contiguous L3 memcpy of matching atoms
 						const size_t mp_idx   = (static_cast<size_t>(sl) * n_pairs + pid) * n_l + lo;
@@ -7420,11 +7529,12 @@ static void envs_struc_b3(
 							}
 							M_ptr = M_buf.data();
 						}
-#ifdef CXF_PROFILE_ENVS_STRUC
-						else { ++my_zc_h; }
-						const double q2 = omp_get_wtime();
-						my_gm += (q2 - q1);
-#endif
+
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							else { ++my_zc_h; }
+							const double q2 = omp_get_wtime();
+							my_gm += (q2 - q1);
+						#endif
 
 						Eigen::Map<const Eigen::MatrixXd> Em(E_grp_buf.data(), mr * N, K_grp);
 						Eigen::Map<const Eigen::MatrixXd> Mm(M_ptr, K_grp, n_rhs);
@@ -7433,28 +7543,33 @@ static void envs_struc_b3(
 						if (direct_G) {
 							Eigen::Map<Eigen::MatrixXd> Gl_map(Gl_ptr, ib * N, n_rhs);
 							Gl_map.noalias() += Em * Mm;
-#ifdef CXF_PROFILE_ENVS_STRUC
-							const double q3 = omp_get_wtime();
-							my_s1  += (q3 - q2);
-							my_fl1 += 2.0 * static_cast<double>(mr * N) * K_grp * n_rhs;
-#endif
+
+							#ifdef CXF_PROFILE_ENVS_STRUC
+								const double q3 = omp_get_wtime();
+								my_s1  += (q3 - q2);
+								my_fl1 += 2.0 * static_cast<double>(mr * N) * K_grp * n_rhs;
+							#endif
+
 						} else {
 							const size_t r_need = mrN * static_cast<size_t>(n_rhs);
 							if (R_buf.size() < r_need) R_buf.resize(r_need);
 							Eigen::Map<Eigen::MatrixXd> Rm(R_buf.data(), mr * N, n_rhs);
 							Rm.noalias() = Em * Mm;
-#ifdef CXF_PROFILE_ENVS_STRUC
-							const double q3 = omp_get_wtime();
-							my_s1  += (q3 - q2);
-							my_fl1 += 2.0 * static_cast<double>(mr * N) * K_grp * n_rhs;
-#endif
+
+							#ifdef CXF_PROFILE_ENVS_STRUC
+								const double q3 = omp_get_wtime();
+								my_s1  += (q3 - q2);
+								my_fl1 += 2.0 * static_cast<double>(mr * N) * K_grp * n_rhs;
+							#endif
+
 							b3_accum_stacked_R_to_Gl(
 								R_buf.data(), mr, ib, N, n_ch,
 								sub_spos.data(), n_sub, loc_r, Gl_ptr
 							);
-#ifdef CXF_PROFILE_ENVS_STRUC
-							my_ag += (omp_get_wtime() - q3);
-#endif
+
+							#ifdef CXF_PROFILE_ENVS_STRUC
+								my_ag += (omp_get_wtime() - q3);
+							#endif
 						}
 					} // end lo loop
 				} // end pid loop
@@ -7473,9 +7588,11 @@ static void envs_struc_b3(
 				std::memset(sp_a2.data(), 0, sp_ib * sizeof(double));
 
 				alignas(64) double s_acc[6 * kEnvsStrucMaxIB];
-#ifdef PREDICT_STRESS
-				std::memset(s_acc, 0, sizeof(s_acc));
-#endif
+
+				#ifdef PREDICT_STRESS
+					std::memset(s_acc, 0, sizeof(s_acc));
+				#endif
+
 				const size_t g_atom_need = static_cast<size_t>(ib) * static_cast<size_t>(no_bond_vals);
 				if (G_atom_buf.size() < g_atom_need) G_atom_buf.resize(g_atom_need);
 
@@ -7503,9 +7620,11 @@ static void envs_struc_b3(
 					}
 
 					if (has_G) {
-#ifdef CXF_PROFILE_ENVS_STRUC
-						const double ps2 = omp_get_wtime();
-#endif
+
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							const double ps2 = omp_get_wtime();
+						#endif
+
 						for (int lo = 0; lo < n_l; ++lo) {
 							const int n_ch     = 2 * lo + 1;
 							const size_t chunk = ibN * static_cast<size_t>(n_ch);
@@ -7535,15 +7654,16 @@ static void envs_struc_b3(
 						Eigen::Map<const Eigen::MatrixXd> SBFD_map(sbfd_sp_ptr, no_bond_vals, n_cols_fd);
 						Eigen::Map<Eigen::MatrixXd> fd_map(fd_sp_buf.data(), ib, n_cols_fd);
 						fd_map.noalias() = G_atom_map * SBFD_map;
-#ifdef CXF_PROFILE_ENVS_STRUC
-						my_s2  += (omp_get_wtime() - ps2);
-						my_fl2 += 2.0 * static_cast<double>(ib) * no_bond_vals * n_cols_fd;
-#endif
+
+						#ifdef CXF_PROFILE_ENVS_STRUC
+							my_s2  += (omp_get_wtime() - ps2);
+							my_fl2 += 2.0 * static_cast<double>(ib) * no_bond_vals * n_cols_fd;
+						#endif
 					}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-					const double psc = omp_get_wtime();
-#endif
+					#ifdef CXF_PROFILE_ENVS_STRUC
+						const double psc = omp_get_wtime();
+					#endif
 
 					// Neighbor forces for sp_out != s are disjoint from central-atom (species s) commits;
 					// only sp_out == s shares species-s columns with commit_batch_central_forces().
@@ -7558,101 +7678,105 @@ static void envs_struc_b3(
 						s_acc, neigh_lock
 					);
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-					my_sc += (omp_get_wtime() - psc);
-#endif
+					#ifdef CXF_PROFILE_ENVS_STRUC
+						my_sc += (omp_get_wtime() - psc);
+					#endif
 				}
 
 				// Single ~3 us locked commit of central-atom forces & stress for this strip
-#ifdef CXF_PROFILE_ENVS_STRUC
-				const double psc_e = omp_get_wtime();
-#endif
+				#ifdef CXF_PROFILE_ENVS_STRUC
+					const double psc_e = omp_get_wtime();
+				#endif
+
 				strip_locks[tk.strip_id].lock();
 				commit_batch_central_forces(
 					sp_atoms.data(), n_sp_atoms, struc, s, g_i0, ib,
 					sp_a0.data(), sp_a1.data(), sp_a2.data(),
 					kern_ptr, ld_K, nullptr
 				);
-#ifdef PREDICT_STRESS
-				for (int c = 0; c < 6; ++c) {
-					const double * __restrict sc_p = s_acc + static_cast<size_t>(c) * kEnvsStrucMaxIB;
-					double * __restrict dst_s = kern_ptr + static_cast<size_t>(stress_base + c) * ld_K + g_i0;
-					for (int r = 0; r < ib; ++r)
-						dst_s[r] -= sc_p[r] * vol_inv;
-				}
-#else
-				(void)stress_base; (void)vol_inv;
-#endif
+
+				#ifdef PREDICT_STRESS
+					for (int c = 0; c < 6; ++c) {
+						const double * __restrict sc_p = s_acc + static_cast<size_t>(c) * kEnvsStrucMaxIB;
+						double * __restrict dst_s = kern_ptr + static_cast<size_t>(stress_base + c) * ld_K + g_i0;
+						for (int r = 0; r < ib; ++r)
+							dst_s[r] -= sc_p[r] * vol_inv;
+					}
+				#else
+					(void)stress_base; (void)vol_inv;
+				#endif
+
 				strip_locks[tk.strip_id].unlock();
-#ifdef CXF_PROFILE_ENVS_STRUC
-				my_sc += (omp_get_wtime() - psc_e);
-#endif
+
+				#ifdef CXF_PROFILE_ENVS_STRUC
+					my_sc += (omp_get_wtime() - psc_e);
+				#endif
 			}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-			prof_pe[tid]   = my_pe;
-			prof_gm[tid]   = my_gm;
-			prof_s1[tid]   = my_s1;
-			prof_ag[tid]   = my_ag;
-			prof_s2[tid]   = my_s2;
-			prof_sc[tid]   = my_sc;
-			prof_fl1[tid]  = my_fl1;
-			prof_fl2[tid]  = my_fl2;
-			prof_zc_h[tid] = my_zc_h;
-			prof_zc_t[tid] = my_zc_t;
-#endif
+			#ifdef CXF_PROFILE_ENVS_STRUC
+				prof_pe[tid]   = my_pe;
+				prof_gm[tid]   = my_gm;
+				prof_s1[tid]   = my_s1;
+				prof_ag[tid]   = my_ag;
+				prof_s2[tid]   = my_s2;
+				prof_sc[tid]   = my_sc;
+				prof_fl1[tid]  = my_fl1;
+				prof_fl2[tid]  = my_fl2;
+				prof_zc_h[tid] = my_zc_h;
+				prof_zc_t[tid] = my_zc_t;
+			#endif
 		}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-		const double tp3 = omp_get_wtime();
-		tot_setup    += (tp1 - tp0);
-		tot_buildM   += (tp_mc - tp1);
-		tot_packSBFD += (tp2 - tp_mc);
-		tot_work     += (tp3 - tp2);
-		tot_strips   += static_cast<int>(strips.size());
-		tot_tasks    += n_tasks;
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			const double tp3 = omp_get_wtime();
+			tot_setup    += (tp1 - tp0);
+			tot_buildM   += (tp_mc - tp1);
+			tot_packSBFD += (tp2 - tp_mc);
+			tot_work     += (tp3 - tp2);
+			tot_strips   += static_cast<int>(strips.size());
+			tot_tasks    += n_tasks;
 
-		double p_pe = 0.0, p_gm = 0.0, p_s1 = 0.0, p_ag = 0.0, p_s2 = 0.0, p_sc = 0.0;
-		double p_min = 1e30, p_max = 0.0;
-		for (int tid = 0; tid < use_threads; ++tid) {
-			p_pe      += prof_pe[tid];
-			p_gm      += prof_gm[tid];
-			p_s1      += prof_s1[tid];
-			p_ag      += prof_ag[tid];
-			p_s2      += prof_s2[tid];
-			p_sc      += prof_sc[tid];
-			tot_fl_s1 += prof_fl1[tid];
-			tot_fl_s2 += prof_fl2[tid];
-			tot_zc_h  += prof_zc_h[tid];
-			tot_zc_t  += prof_zc_t[tid];
-			const double thr_t = prof_pe[tid] + prof_gm[tid] + prof_s1[tid]
-							   + prof_ag[tid] + prof_s2[tid] + prof_sc[tid];
-			if (thr_t < p_min) p_min = thr_t;
-			if (thr_t > p_max) p_max = thr_t;
-		}
-		tot_pe  += p_pe / use_threads;
-		tot_gm  += p_gm / use_threads;
-		tot_s1  += p_s1 / use_threads;
-		tot_ag  += p_ag / use_threads;
-		tot_s2  += p_s2 / use_threads;
-		tot_sc  += p_sc / use_threads;
-		tot_min += p_min;
-		tot_max += p_max;
-#endif
+			double p_pe = 0.0, p_gm = 0.0, p_s1 = 0.0, p_ag = 0.0, p_s2 = 0.0, p_sc = 0.0;
+			double p_min = 1e30, p_max = 0.0;
+			for (int tid = 0; tid < use_threads; ++tid) {
+				p_pe      += prof_pe[tid];
+				p_gm      += prof_gm[tid];
+				p_s1      += prof_s1[tid];
+				p_ag      += prof_ag[tid];
+				p_s2      += prof_s2[tid];
+				p_sc      += prof_sc[tid];
+				tot_fl_s1 += prof_fl1[tid];
+				tot_fl_s2 += prof_fl2[tid];
+				tot_zc_h  += prof_zc_h[tid];
+				tot_zc_t  += prof_zc_t[tid];
+				const double thr_t = prof_pe[tid] + prof_gm[tid] + prof_s1[tid]
+								   + prof_ag[tid] + prof_s2[tid] + prof_sc[tid];
+				if (thr_t < p_min) p_min = thr_t;
+				if (thr_t > p_max) p_max = thr_t;
+			}
+			tot_pe  += p_pe / use_threads;
+			tot_gm  += p_gm / use_threads;
+			tot_s1  += p_s1 / use_threads;
+			tot_ag  += p_ag / use_threads;
+			tot_s2  += p_s2 / use_threads;
+			tot_sc  += p_sc / use_threads;
+			tot_min += p_min;
+			tot_max += p_max;
+		#endif
 	} // end pass loop
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double s1_tf  = (tot_s1 > 0.0) ? (tot_fl_s1 / tot_s1 * 1e-12) : 0.0;
-	const double s2_tf  = (tot_s2 > 0.0) ? (tot_fl_s2 / tot_s2 * 1e-12) : 0.0;
-	const double zc_pct = (tot_zc_t > 0) ? (100.0 * static_cast<double>(tot_zc_h) / tot_zc_t) : 0.0;
-	std::printf("  B3EnvsStruc: setup=%.2f  buildM=%.2f  packSBFD=%.2f  bond+scat=%.2f ms (passes=%d, strips=%d, tasks=%d)\n",
-				tot_setup * 1e3, tot_buildM * 1e3, tot_packSBFD * 1e3, tot_work * 1e3,
-				n_passes, tot_strips, tot_tasks);
-	std::printf("    B3 split: avg[prepE=%.2f  gathM=%.2f (zc=%.0f%%)  s1=%.2f (%.2f TF/s, %.0f GF)  accG=%.2f  s2=%.2f (%.2f TF/s)  scat=%.2f]  thr[min=%.2f  max=%.2f] ms\n",
-				tot_pe * 1e3, tot_gm * 1e3, zc_pct, tot_s1 * 1e3, s1_tf, tot_fl_s1 * 1e-9,
-				tot_ag * 1e3, tot_s2 * 1e3, s2_tf, tot_sc * 1e3,
-				tot_min * 1e3, tot_max * 1e3);
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double s1_tf  = (tot_s1 > 0.0) ? (tot_fl_s1 / tot_s1 * 1e-12) : 0.0;
+		const double s2_tf  = (tot_s2 > 0.0) ? (tot_fl_s2 / tot_s2 * 1e-12) : 0.0;
+		const double zc_pct = (tot_zc_t > 0) ? (100.0 * static_cast<double>(tot_zc_h) / tot_zc_t) : 0.0;
+		std::printf("  B3EnvsStruc: setup=%.2f  buildM=%.2f  packSBFD=%.2f  bond+scat=%.2f ms (passes=%d, strips=%d, tasks=%d)\n",
+					tot_setup * 1e3, tot_buildM * 1e3, tot_packSBFD * 1e3, tot_work * 1e3,
+					n_passes, tot_strips, tot_tasks);
+		std::printf("    B3 split: avg[prepE=%.2f  gathM=%.2f (zc=%.0f%%)  s1=%.2f (%.2f TF/s, %.0f GF)  accG=%.2f  s2=%.2f (%.2f TF/s)  scat=%.2f]  thr[min=%.2f  max=%.2f] ms\n",
+					tot_pe * 1e3, tot_gm * 1e3, zc_pct, tot_s1 * 1e3, s1_tf, tot_fl_s1 * 1e-9,
+					tot_ag * 1e3, tot_s2 * 1e3, s2_tf, tot_sc * 1e3,
+					tot_min * 1e3, tot_max * 1e3);
+	#endif
 }
 
 
@@ -7673,6 +7797,7 @@ static void envs_struc_b3(
 // 4. Shared NormalizedDotProduct envs_struc() dispatcher (Regimes 1 & 2)
 // -----------------------------------------------------------------------------
 static bool is_single_kernel_supported(const CXF_SparseGP & gp, const int k) {
+
 	const int n_kernels = gp.m_n_kernels;
 	if (k < 0 || k >= n_kernels)
 		return false;
@@ -7708,9 +7833,11 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 		CPKInstance & inst,
 		const char * tag
 ) {
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t0 = omp_get_wtime();
-#endif
+
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t0 = omp_get_wtime();
+	#endif
+
 	if (hyps.empty()) {
 		inst.pkiprintf_err( "\ncompute_ndp_envs_struc(): Error: NormalizedDotProduct kernel has empty hyperparameter vector.\n\n" );
 		PKABORT;
@@ -7739,9 +7866,9 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 	if (!did_reuse)
 		dispatch_compute_dot_vals( inst, cache, struc, slot, ws);
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t1 = omp_get_wtime();
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t1 = omp_get_wtime();
+	#endif
 
 	if (slot.cached_total_dot == 0)
 		return kern_mat;
@@ -7773,15 +7900,15 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 			PKABORT;
 	}
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-	const double t2 = omp_get_wtime();
-	std::printf("EnvsStruc[%s, k=%d, reuse=%d, n_sp=%d]: total=%.2f ms | dot=%.2f  kern=%.2f\n",
-				tag, kernel_idx, did_reuse ? 1 : 0, n_sparse_tot,
-				(t2 - t0) * 1e3, (t1 - t0) * 1e3, (t2 - t1) * 1e3);
-#else
-	(void)kernel_idx;
-	(void)tag;
-#endif
+	#ifdef CXF_PROFILE_ENVS_STRUC
+		const double t2 = omp_get_wtime();
+		std::printf("EnvsStruc[%s, k=%d, reuse=%d, n_sp=%d]: total=%.2f ms | dot=%.2f  kern=%.2f\n",
+					tag, kernel_idx, did_reuse ? 1 : 0, n_sparse_tot,
+					(t2 - t0) * 1e3, (t1 - t0) * 1e3, (t2 - t1) * 1e3);
+	#else
+		UNUSED(kernel_idx);
+		UNUSED(tag);
+	#endif
 
 	return kern_mat;
 }
@@ -7916,9 +8043,11 @@ struct CXF_FastPredContext::Impl {
 			const int k,
 			const CXF_ClusterDescriptor & new_envs
 	) {
-#ifdef CXF_PROFILE_ENVS_STRUC
-		const double t0 = omp_get_wtime();
-#endif
+
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			const double t0 = omp_get_wtime();
+		#endif
+
 		const int n_kernels = gp.m_n_kernels;
 		ws.ensure_kernels(n_kernels);
 
@@ -7934,11 +8063,11 @@ struct CXF_FastPredContext::Impl {
 		adhoc_n_clusters[k] = new_envs.m_n_clusters;
 		adhoc_dot_slot.invalidate();
 
-#ifdef CXF_PROFILE_ENVS_STRUC
-		const double t1 = omp_get_wtime();
-		std::printf("PrepareAdhoc[k=%d, n_sp=%d]: %.2f ms\n",
-					k, new_envs.m_n_clusters, (t1 - t0) * 1e3);
-#endif
+		#ifdef CXF_PROFILE_ENVS_STRUC
+			const double t1 = omp_get_wtime();
+			std::printf("PrepareAdhoc[k=%d, n_sp=%d]: %.2f ms\n",
+						k, new_envs.m_n_clusters, (t1 - t0) * 1e3);
+		#endif
 	}
 
 	void ensure_adhoc_cache(
@@ -8079,9 +8208,11 @@ std::vector<CPKLAVectorD> CXF_FastPredContext::compute_cluster_uncertainties(
 	variances.reserve(n_kernels);
 
 	for (int k = 0; k < n_kernels; ++k) {
-#ifdef CXF_PROFILE_UNCERT
-		const double t0 = omp_get_wtime();
-#endif
+
+		#ifdef CXF_PROFILE_UNCERT
+			const double t0 = omp_get_wtime();
+		#endif
+
 		const auto & envs   = gp.m_sparse_descriptors[k];
 		const auto & struc  = structure.m_descriptors[k];
 		const auto & hyps   = gp.m_kernels[k]->m_kernel_hyperparameters;
@@ -8094,17 +8225,19 @@ std::vector<CPKLAVectorD> CXF_FastPredContext::compute_cluster_uncertainties(
 		auto & slot = m_impl->ws.dot_slots[k];
 		dispatch_compute_dot_vals( m_IN, *m_impl->desc_caches[k], struc, slot, m_impl->ws);
 
-#ifdef CXF_PROFILE_UNCERT
-		const double t1 = omp_get_wtime();
-#endif
+		#ifdef CXF_PROFILE_UNCERT
+			const double t1 = omp_get_wtime();
+		#endif
+
 		variances.push_back(compute_uncertainties_from_dots(
 			envs, struc, sig_sq, m_impl->linv_cache.by_kernel[k], slot, m_impl->ws, m_IN
 		));
-#ifdef CXF_PROFILE_UNCERT
-		const double t2 = omp_get_wtime();
-		std::printf("Uncert[k=%d]: dot=%.2f ms  L_inv*K=%.2f ms  total=%.2f ms\n",
-					k, (t1 - t0) * 1e3, (t2 - t1) * 1e3, (t2 - t0) * 1e3);
-#endif
+
+		#ifdef CXF_PROFILE_UNCERT
+			const double t2 = omp_get_wtime();
+			std::printf("Uncert[k=%d]: dot=%.2f ms  L_inv*K=%.2f ms  total=%.2f ms\n",
+						k, (t1 - t0) * 1e3, (t2 - t1) * 1e3, (t2 - t0) * 1e3);
+		#endif
 	}
 
 	PK_TIMER_STOP_3( XFLARE_FNDP_CompUncertainties );

@@ -340,12 +340,7 @@ void CPKTimerEngine::Report() {
 		double c1 = m_oaTimerSlots[ z ]->m_fCPUTime / m_oaTimerSlots[ z ]->m_fTime;
 		if (c1 > 999.999)
 			c1 = 999.999;
-		if (c1 < 0.5)
-			m_IN.pkiprintf( PK_COL_RED, " %7.3f", c1 );
-		else if (c1 < 0.9)
-			m_IN.pkiprintf( PK_COL_YELLOW, " %7.3f", c1 );
-		else
-			m_IN.pkiprintf( " %7.3f", c1 );
+		m_IN.pkiprintf( " %7.3f", c1 );
 
 		#ifdef PK_TIMING_SELF_TIME
 			m_IN.pkiprintf( " |" );
@@ -361,12 +356,7 @@ void CPKTimerEngine::Report() {
 				double c2 = m_oaTimerSlots[ z ]->m_fSelfCPUTime / m_oaTimerSlots[ z ]->m_fSelfTime;
 				if (c2 > 999.999)
 					c2 = 999.999;
-				if (c2 < 0.5)
-					m_IN.pkiprintf( PK_COL_RED, " %7.3f", c2 );
-				else if (c2 < 0.9)
-					m_IN.pkiprintf( PK_COL_YELLOW, " %7.3f", c2 );
-				else
-					m_IN.pkiprintf( " %7.3f", c2 );
+				m_IN.pkiprintf( " %7.3f", c2 );
 				m_IN.pkiprintf( " |" );
 				if (m_oaTimerSlots[ z ]->m_iCounter > 1)
 					m_IN.pkiprintf( col, "%13.7f", m_oaTimerSlots[ z ]->m_fSelfMin );

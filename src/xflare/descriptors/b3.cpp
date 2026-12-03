@@ -323,7 +323,7 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 			if (m_bFastBranch)
 				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 					desc.m_descriptors.push_back( CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( m_IN, n_s, n_d,
-						(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+						(CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_descriptors ) );
 				#else
 					desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
 						(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );

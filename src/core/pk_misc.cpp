@@ -367,6 +367,12 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_NDP_FAST_BRANCH
 		tsa.push_back( "NDP_FAST_BRANCH" );
 	#endif
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+		tsa.push_back( "FDERV_FP" TOSTRING( PK_XFLARE_LOWPREC_FORCE_DERVS ) );
+	#endif
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		tsa.push_back( "DVAL_FP" TOSTRING( PK_XFLARE_LOWPREC_DESC_VALS ) );
+	#endif
 
 	if (tsa.size() != 0) {
 		inst.pkiprintf( PK_COL_WHITE, "  * " );
