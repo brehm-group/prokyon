@@ -68,7 +68,11 @@
 			CPKInstance & inst,
 			CXF_DescriptorValues & desc,
 			const CPKLAMatrixD & single_bond_vals,
-			const CPKLAMatrixD & single_bond_force_dervs,
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+			#else
+				const CPKLAMatrixD & single_bond_force_dervs,
+			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			int nos, int N
@@ -199,8 +203,6 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> force_dervs( m_IN );
-	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-		CPKLAMatrixF force_dervs( m_IN );
 	#else
 		CPKLAMatrixD force_dervs( m_IN );
 	#endif
@@ -277,8 +279,13 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 
 		#ifdef PK_NDP_FAST_BRANCH
 			if (m_bFastBranch)
-				desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
-					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					desc.m_descriptors.push_back( CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( m_IN, n_s, n_d,
+						(CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_descriptors ) );
+				#else
+					desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
+						(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+				#endif
 			else
 		#endif
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
@@ -526,7 +533,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			CPKInstance & inst,
 			CXF_DescriptorValues & desc,
 			const CPKLAMatrixD & single_bond_vals,
-			const CPKLAMatrixD & single_bond_force_dervs,
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+			#else
+				const CPKLAMatrixD & single_bond_force_dervs,
+			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			int nos, int N
@@ -547,14 +558,22 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		}
 
 		const double *sbv   = single_bond_vals.GetRawPointer_CM_Const();
-		const double *sbfd  = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			const CPKCustomFloat_ForceDervs *sbfd  = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#else
+			const double *sbfd  = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#endif
 		const size_t sbv_y  = (size_t)single_bond_vals.GetRows();
 		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
 
 		// Map global atom -> (species, local row) and collect species pointers
 		std::vector<int> atom_species( n_atoms, 0 );
 		std::vector<int> atom_s_row( n_atoms, 0 );
-		std::vector<double*> desc_ptrs( nos, nullptr );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			std::vector<CPKCustomFloat_DescVals*> desc_ptrs( nos, nullptr );
+		#else
+			std::vector<double*> desc_ptrs( nos, nullptr );
+		#endif
 		std::vector<double*> fderv_ptrs( nos, nullptr );
 		std::vector<int> species_order;
 		species_order.reserve( nos );
@@ -636,19 +655,39 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				const int *neigh_cnt = desc.m_neighbor_counts[ s ].data();
 				const int *cum_local = desc.m_cumulative_neighbor_counts[ s ].data();
 
-				double * __restrict dst_b1 = desc_ptrs[ s ] + (size_t)n1 * n_s_sz;
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					CPKCustomFloat_DescVals * __restrict dst_b1 = desc_ptrs[ s ] + (size_t)n1 * n_s_sz;
+				#else
+					double * __restrict dst_b1 = desc_ptrs[ s ] + (size_t)n1 * n_s_sz;
+				#endif
+
 				double * __restrict dst_fd = fderv_ptrs[ s ] ? (fderv_ptrs[ s ] + (size_t)n1 * n_f_s) : nullptr;
-				const double * __restrict src_fd = sbfd + (size_t)n1 * sbfd_y;
+
+				#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+					const CPKCustomFloat_ForceDervs * __restrict src_fd = sbfd + (size_t)n1 * sbfd_y;
+				#else
+					const double * __restrict src_fd = sbfd + (size_t)n1 * sbfd_y;
+				#endif
 
 				for (int r = r_beg; r < r_end; r++) {
 					const int atom = atom_idx[ r ];
-					dst_b1[ r ] = sbv[ (size_t)n1 + (size_t)atom * sbv_y ];
+
+					#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+						dst_b1[ r ].store( sbv[ (size_t)n1 + (size_t)atom * sbv_y ] );
+					#else
+						dst_b1[ r ] = sbv[ (size_t)n1 + (size_t)atom * sbv_y ];
+					#endif
 
 					const int nf = neigh_cnt[ r ] * 3;
 					if (nf > 0) {
 						const size_t src_off = (size_t)cumulative_neighbor_count[ atom ] * 3;
 						const size_t dst_off = (size_t)cum_local[ r ] * 3;
-						std::memcpy( dst_fd + dst_off, src_fd + src_off, (size_t)nf * sizeof(double) );
+						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+							for (size_t z=0;z<(size_t)nf;z++)
+								dst_fd[ dst_off + z ] = (double)src_fd[ src_off + z ];
+						#else
+							std::memcpy( dst_fd + dst_off, src_fd + src_off, (size_t)nf * sizeof(double) );
+						#endif
 					}
 				}
 			}
@@ -685,9 +724,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					const double val = sbv_col[ n1 ];
 					if (val == 0.0)
 						continue;
-					const double * __restrict s_col = sbfd + (size_t)n1 * sbfd_y + fstart_global;
+					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+						const CPKCustomFloat_ForceDervs * __restrict s_col = sbfd + (size_t)n1 * sbfd_y + fstart_global;
+					#else
+						const double * __restrict s_col = sbfd + (size_t)n1 * sbfd_y + fstart_global;
+					#endif
 					for (int k = 0; k < nf; k++)
-						fdot_local[ k ] += s_col[ k ] * val;
+						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+							fdot_local[ k ] += (double)s_col[ k ] * val;
+						#else
+							fdot_local[ k ] += s_col[ k ] * val;
+						#endif
 				}
 
 				CPKLAVectorD & fd_vec = desc.m_descriptor_force_dots[ s ];
@@ -729,8 +776,6 @@ void compute_b1(
 		const CPKLAMatrixD & single_bond_vals,
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 			const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
-		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-			const CPKLAMatrixF & single_bond_force_dervs,
 		#else
 			const CPKLAMatrixD & single_bond_force_dervs,
 		#endif
@@ -780,8 +825,6 @@ void compute_b1(
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 			const CPKCustomFloat_ForceDervs *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-			const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#else
 			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#endif

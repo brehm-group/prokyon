@@ -611,6 +611,8 @@ public:
 
 	CPKLAVectorD_Eigen GetRowVector( int i ) const;
 
+	void AppendRows( const CPKLAMatrixCustom_Eigen & src, const int *src_rows, int n_rows );
+
 
 	// The static members
 
@@ -699,64 +701,11 @@ public:
 
 private:
 	CPKInstance & m_IN;
-	/* Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>* */ void *m_pMatrix;
+	/* Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>* */ void *m_pMatrix;
 	#ifdef PK_MEMLOG
 		int m_iMemLogID;
 	#endif
 };
-
-
-
-
-
-
-namespace skinny_gemm {
-
-
-// Optional runtime tuning (zeros select cache-aware defaults).
-struct GemmConfig {
-    std::ptrdiff_t k_block     = 0; // Panel width along K (auto: 128..512, multiple of 32)
-    int            num_threads = 0; // OpenMP threads (0 = omp_get_max_threads())
-};
-
-
-// Non-owning read-only view of a ColMajor matrix (innerStride == 1).
-template <typename T>
-struct ColMajorView {
-    const T*       data         = nullptr;
-    std::ptrdiff_t rows         = 0;
-    std::ptrdiff_t cols         = 0;
-    std::ptrdiff_t outer_stride = 0; // 0 means densely packed (outer_stride == rows)
-};
-
-// Non-owning mutable view of a ColMajor double output matrix (innerStride == 1).
-struct ColMajorMutView {
-    double*        data         = nullptr;
-    std::ptrdiff_t rows         = 0;
-    std::ptrdiff_t cols         = 0;
-    std::ptrdiff_t outer_stride = 0; // 0 means densely packed (outer_stride == rows)
-};
-
-// Computes C = A * B^T in double precision.
-// Preconditions: A.cols == B.cols, C.rows == A.rows, C.cols == B.rows, C does not alias A or B.
-// Explicit instantiations for the supported (ScalarA, ScalarB) pairs live in skinny_gemm_fp64.cpp.
-template <typename ScalarA, typename ScalarB>
-void matmul_transposed_fp64(ColMajorView<ScalarA> A,
-                            ColMajorView<ScalarB> B,
-                            ColMajorMutView C,
-                            const GemmConfig& cfg = {});
-
-
-// Computes C = A * B in double precision (non-transposed).
-// Preconditions: A.cols == B.rows, C.rows == A.rows, C.cols == B.cols, C does not alias A or B.
-// Explicit instantiations for the supported (ScalarA, ScalarB) pairs live in skinny_gemm_fp64.cpp.
-template <typename ScalarA, typename ScalarB>
-void matmul_fp64(ColMajorView<ScalarA> A,
-                 ColMajorView<ScalarB> B,
-                 ColMajorMutView C);
-
-
-} // namespace skinny_gemm
 
 
 
@@ -936,37 +885,34 @@ public:
 	std::vector<int> DiagRegInvSeqDiscard( const CPKLAMatrixD_Eigen & M, double shift,
 			const std::vector<int> & env_type, const std::vector<int> & caps, double tie_rel_tol );
 
+
+	// Six functions to multiply combinations of FP64 and reduced precision matrices.
+	// The arithmetics is always completely done in FP64.
+
 	template <typename basetype>
 	CPKLAMatrixD_Eigen MatMatMul_NT_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
-											const CPKLAMatrixCustom_Eigen<basetype> & B,
-											const skinny_gemm::GemmConfig& cfg= {} );
-
+			const CPKLAMatrixCustom_Eigen<basetype> & B );
 
 	template <typename basetype>
 	CPKLAMatrixD_Eigen MatMatMul_NT_Custom( const CPKLAMatrixD_Eigen & A,
-											const CPKLAMatrixCustom_Eigen<basetype> & B,
-											const skinny_gemm::GemmConfig& cfg= {});
-
+			const CPKLAMatrixCustom_Eigen<basetype> & B );
 
 	template <typename basetype>
 	CPKLAMatrixD_Eigen MatMatMul_NT_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
-											const CPKLAMatrixD_Eigen & B,
-											const skinny_gemm::GemmConfig& cfg= {});
-
+			const CPKLAMatrixD_Eigen & B );
 
 	template <typename basetype>
 	CPKLAMatrixD_Eigen MatMatMul_Custom( const CPKLAMatrixD_Eigen & A,
-											const CPKLAMatrixCustom_Eigen<basetype> & B);
-
-
-	template <typename basetype>
-	CPKLAMatrixD_Eigen MatMatMul_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
-											const CPKLAMatrixD_Eigen & B);
-
+			const CPKLAMatrixCustom_Eigen<basetype> & B );
 
 	template <typename basetype>
 	CPKLAMatrixD_Eigen MatMatMul_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
-											const CPKLAMatrixCustom_Eigen<basetype> & B);
+			const CPKLAMatrixD_Eigen & B );
+
+	template <typename basetype>
+	CPKLAMatrixD_Eigen MatMatMul_Custom( const CPKLAMatrixCustom_Eigen<basetype> & A,
+			const CPKLAMatrixCustom_Eigen<basetype> & B );
+
 
 private:
 

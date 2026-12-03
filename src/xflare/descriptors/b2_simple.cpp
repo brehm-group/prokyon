@@ -177,8 +177,6 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 	
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> force_dervs( m_IN );
-	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-		CPKLAMatrixF force_dervs( m_IN );
 	#else
 		CPKLAMatrixD force_dervs( m_IN );
 	#endif
@@ -328,8 +326,6 @@ void compute_b2_simple(
 		const CPKLAMatrixD & single_bond_vals,
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 			CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
-		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-			const CPKLAMatrixF & single_bond_force_dervs,
 		#else
 			const CPKLAMatrixD & single_bond_force_dervs,
 		#endif
@@ -375,8 +371,6 @@ void compute_b2_simple(
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 			const CPKCustomFloat_ForceDervs *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-			const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#else
 			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#endif

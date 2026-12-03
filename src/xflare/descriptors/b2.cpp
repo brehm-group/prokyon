@@ -68,7 +68,11 @@
 			CPKInstance & inst,
 			CXF_DescriptorValues & desc,
 			const CPKLAMatrixD & single_bond_vals,
-			const CPKLAMatrixD & single_bond_force_dervs,
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+			#else
+				const CPKLAMatrixD & single_bond_force_dervs,
+			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			int nos, int N, int lmax
@@ -221,11 +225,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 
 		CPKLAMatrixD single_bond_vals( m_IN );
 
-		#ifdef PK_XFLARE_FORCE_DERVS_SP
-			CPKLAMatrixF force_dervs( m_IN );
-		#else
-			CPKLAMatrixD force_dervs( m_IN );
-		#endif
+		CPKLAMatrixD force_dervs( m_IN );
 
 		single_bond_multiple_cutoffs(
 			m_IN, single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
@@ -311,10 +311,22 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 		desc.m_n_neighbors_by_type.push_back( n_neigh );
 
 
+		//#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		//	m_IN.pkiprintf( "@ DescVals ( %d x %d ), %s\n", n_s, n_d, FormatBytes( (double)n_s*n_d*sizeof(CPKCustomFloat_DescVals) ).c_str() );
+		//#else
+		//	m_IN.pkiprintf( "@ DescVals ( %d x %d ), %s\n", n_s, n_d, FormatBytes( (double)n_s*n_d*sizeof(double) ).c_str() );
+		//#endif
+
+
 		#ifdef PK_NDP_FAST_BRANCH
 			if (m_bFastBranch)
-				desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
-					(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+					desc.m_descriptors.push_back( CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( m_IN, n_s, n_d,
+						(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+				#else
+					desc.m_descriptors.push_back( CPKLAMatrixD::Unset( m_IN, n_s, n_d,
+						(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_descriptors ) );
+				#endif
 			else
 		#endif
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
@@ -449,7 +461,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	struct B2GroupDesc {
 		int n_rows;
 		const int *atom_indices; // nullptr => identity mapping r -> r
-		double *b2_ptr;          // column-major (n_rows x n_d)
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+			CPKCustomFloat_DescVals *b2_ptr;          // column-major (n_rows x n_d)
+		#else
+			double *b2_ptr;          // column-major (n_rows x n_d)
+		#endif
 		CPKLAVectorD *norms;     // length n_rows
 	};
 
@@ -462,7 +478,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			CPKLAVectorD * const *group_force_dots, // per-group force_dots vectors
 			const int * const *group_cum_neigh,     // per-group local cumulative neighbor counts (nullptr => global)
 			const CPKLAMatrixD & single_bond_vals,
-			const CPKLAMatrixD & single_bond_force_dervs,
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+			#else
+				const CPKLAMatrixD & single_bond_force_dervs,
+			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			int nos, int N, int lmax,
@@ -491,7 +511,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			return;
 
 		const double *sbv   = single_bond_vals.GetRawPointer_CM_Const();
-		const double *sbfd  = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			const CPKCustomFloat_ForceDervs *sbfd  = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#else
+			const double *sbfd  = single_bond_force_dervs.GetRawPointer_CM_Const();
+		#endif
 		const size_t sbv_y  = (size_t)single_bond_vals.GetRows();
 		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
 		const size_t n_atoms_sz = (size_t)n_atoms;
@@ -562,7 +586,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				const int stride_r       = (n_rows + 7) & ~7;
 				const size_t n_rows_sz   = (size_t)n_rows;
 				const int *atom_idx      = groups[ g ].atom_indices;
-				double *b2_ptr           = groups[ g ].b2_ptr;
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+					CPKCustomFloat_DescVals *b2_ptr = groups[ g ].b2_ptr;
+				#else
+					double *b2_ptr           = groups[ g ].b2_ptr;
+				#endif
 				CPKLAVectorD & norms_vec = *groups[ g ].norms;
 
 				std::memset( my_normsq, 0, n_rows_sz * sizeof(double) );
@@ -603,11 +631,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					const size_t col0 = (size_t)p * (size_t)n_l;
 
 					if (!rad_active[ n1 ] || !rad_active[ n2 ]) {
-						std::memset(
-							b2_ptr + col0 * n_rows_sz,
-							0,
-							(size_t)n_l * n_rows_sz * sizeof(double)
-						);
+						#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+							std::memset(
+								(void*)(b2_ptr + col0 * n_rows_sz),
+								0,
+								(size_t)n_l * n_rows_sz * sizeof(CPKCustomFloat_DescVals)
+							);
+						#else
+							std::memset(
+								b2_ptr + col0 * n_rows_sz,
+								0,
+								(size_t)n_l * n_rows_sz * sizeof(double)
+							);
+						#endif
 						continue;
 					}
 
@@ -615,7 +651,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					const double *v2_base = V_blk.data() + (size_t)(n2 * n_harmonics) * (size_t)stride_r;
 
 					for (int l = 0; l < n_l; l++) {
-						double * __restrict dst = b2_ptr + (col0 + (size_t)l) * n_rows_sz;
+						#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+							CPKCustomFloat_DescVals * __restrict dst = b2_ptr + (col0 + (size_t)l) * n_rows_sz;
+						#else
+							double * __restrict dst = b2_ptr + (col0 + (size_t)l) * n_rows_sz;
+						#endif
 						const int h0 = l * l;
 
 						if (l == 0) {
@@ -623,7 +663,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 							const double * __restrict v2_0 = v2_base;
 							for (int r = 0; r < n_rows; r++) {
 								const double a = v1_0[ r ] * v2_0[ r ];
-								dst[ r ]        = a;
+								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+									dst[ r ].store( a );
+								#else
+									dst[ r ] = a;
+								#endif
 								my_normsq[ r ] += a * a;
 							}
 						} else if (l == 1) {
@@ -637,7 +681,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								const double a = v1_0[ r ] * v2_0[ r ]
 											   + v1_1[ r ] * v2_1[ r ]
 											   + v1_2[ r ] * v2_2[ r ];
-								dst[ r ]        = a;
+								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+									dst[ r ].store( a );
+								#else
+									dst[ r ] = a;
+								#endif
 								my_normsq[ r ] += a * a;
 							}
 						} else if (l == 2) {
@@ -657,7 +705,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 											   + v1_2[ r ] * v2_2[ r ]
 											   + v1_3[ r ] * v2_3[ r ]
 											   + v1_4[ r ] * v2_4[ r ];
-								dst[ r ]        = a;
+								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+									dst[ r ].store( a );
+								#else
+									dst[ r ] = a;
+								#endif
 								my_normsq[ r ] += a * a;
 							}
 						} else if (l == 3) {
@@ -683,20 +735,38 @@ PK_PRAGMA_OMP( "omp parallel for" )
 											   + v1_4[ r ] * v2_4[ r ]
 											   + v1_5[ r ] * v2_5[ r ]
 											   + v1_6[ r ] * v2_6[ r ];
-								dst[ r ]        = a;
+								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+									dst[ r ].store( a );
+								#else
+									dst[ r ] = a;
+								#endif
 								my_normsq[ r ] += a * a;
 							}
 						} else {
 							const int nm = 2 * l + 1;
-							std::memset( dst, 0, n_rows_sz * sizeof(double) );
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+								std::memset( (void*)dst, 0, n_rows_sz * sizeof(CPKCustomFloat_DescVals) );
+							#else
+								std::memset( dst, 0, n_rows_sz * sizeof(double) );
+							#endif
 							for (int m = 0; m < nm; m++) {
 								const double * __restrict v1_m = v1_base + (size_t)(h0 + m) * stride_r;
 								const double * __restrict v2_m = v2_base + (size_t)(h0 + m) * stride_r;
 								for (int r = 0; r < n_rows; r++)
-									dst[ r ] += v1_m[ r ] * v2_m[ r ];
+									#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+										dst[ r ].store( v1_m[ r ] * v2_m[ r ] );
+									#else
+										dst[ r ] += v1_m[ r ] * v2_m[ r ];
+									#endif
 							}
-							for (int r = 0; r < n_rows; r++)
-								my_normsq[ r ] += dst[ r ] * dst[ r ];
+							for (int r = 0; r < n_rows; r++) {
+								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+									const double dst_dbl = (double)dst[ r ];
+									my_normsq[ r ] += dst_dbl * dst_dbl;
+								#else
+									my_normsq[ r ] += dst[ r ] * dst[ r ];
+								#endif
+							}
 						}
 					}
 				}
@@ -745,7 +815,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									? (row_start[ n2 ] + (n - n2))
 									: (row_start[ n ]  + (n2 - n));
 								const size_t col = (size_t)p_idx * (size_t)n_l + (size_t)l;
-								const double * __restrict a_ptr  = b2_ptr + col * n_rows_sz + r0;
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+									const CPKCustomFloat_DescVals * __restrict a_ptr  = b2_ptr + col * n_rows_sz + r0;
+								#else
+									const double * __restrict a_ptr  = b2_ptr + col * n_rows_sz + r0;
+								#endif
 								const double *v2_base = V_blk.data()
 									+ (size_t)(n2 * n_harmonics + h0) * (size_t)stride_r + r0;
 								const double scale = (n2 == n) ? 2.0 : 1.0;
@@ -754,7 +828,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									const double * __restrict v0 = v2_base;
 									double * __restrict g0 = gt[ 0 ];
 									for (int u = 0; u < rb; u++)
-										g0[ u ] += (scale * a_ptr[ u ]) * v0[ u ];
+										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+											g0[ u ] += (scale * (double)a_ptr[ u ]) * v0[ u ];
+										#else
+											g0[ u ] += (scale * a_ptr[ u ]) * v0[ u ];
+										#endif
 								} else if (l == 1) {
 									const double * __restrict v0 = v2_base;
 									const double * __restrict v1 = v2_base + (size_t)1 * stride_r;
@@ -763,7 +841,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									double * __restrict g1 = gt[ 1 ];
 									double * __restrict g2 = gt[ 2 ];
 									for (int u = 0; u < rb; u++) {
-										const double au = scale * a_ptr[ u ];
+										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+											const double au = scale * (double)a_ptr[ u ];
+										#else
+											const double au = scale * a_ptr[ u ];
+										#endif
 										g0[ u ] += au * v0[ u ];
 										g1[ u ] += au * v1[ u ];
 										g2[ u ] += au * v2[ u ];
@@ -780,7 +862,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									double * __restrict g3 = gt[ 3 ];
 									double * __restrict g4 = gt[ 4 ];
 									for (int u = 0; u < rb; u++) {
-										const double au = scale * a_ptr[ u ];
+										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+											const double au = scale * (double)a_ptr[ u ];
+										#else
+											const double au = scale * a_ptr[ u ];
+										#endif
 										g0[ u ] += au * v0[ u ];
 										g1[ u ] += au * v1[ u ];
 										g2[ u ] += au * v2[ u ];
@@ -803,7 +889,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									double * __restrict g5 = gt[ 5 ];
 									double * __restrict g6 = gt[ 6 ];
 									for (int u = 0; u < rb; u++) {
-										const double au = scale * a_ptr[ u ];
+										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+											const double au = scale * (double)a_ptr[ u ];
+										#else
+											const double au = scale * a_ptr[ u ];
+										#endif
 										g0[ u ] += au * v0[ u ];
 										g1[ u ] += au * v1[ u ];
 										g2[ u ] += au * v2[ u ];
@@ -836,7 +926,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									? (row_start[ n2 ] + (n - n2))
 									: (row_start[ n ]  + (n2 - n));
 								const size_t col = (size_t)p_idx * (size_t)n_l + (size_t)l;
-								const double * __restrict a_ptr = b2_ptr + col * n_rows_sz + r0;
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+									const CPKCustomFloat_DescVals * __restrict a_ptr = b2_ptr + col * n_rows_sz + r0;
+								#else
+									const double * __restrict a_ptr = b2_ptr + col * n_rows_sz + r0;
+								#endif
 								const double *v2_base = V_blk.data() + (size_t)(n2 * n_harmonics + h0) * (size_t)stride_r + r0;
 								const double scale = (n2 == n) ? 2.0 : 1.0;
 
@@ -844,7 +938,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 									const double * __restrict vm = v2_base + (size_t)m * stride_r;
 									double * __restrict gm = gt_gen.data() + (size_t)m * RB;
 									for (int u = 0; u < rb; u++)
-										gm[ u ] += (scale * a_ptr[ u ]) * vm[ u ];
+										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+											gm[ u ] += (scale * (double)a_ptr[ u ]) * vm[ u ];
+										#else
+											gm[ u ] += (scale * a_ptr[ u ]) * vm[ u ];
+										#endif
 								}
 							}
 
@@ -902,7 +1000,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						if (!any_nz)
 							continue;
 
-						const double *s_col = sbfd + (size_t)p * sbfd_y;
+						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+							const CPKCustomFloat_ForceDervs *s_col = sbfd + (size_t)p * sbfd_y;
+						#else
+							const double *s_col = sbfd + (size_t)p * sbfd_y;
+						#endif
 						for (int u = 0; u < cb; u++) {
 							const double gp = g_row[ u ];
 							if (gp == 0.0)
@@ -913,9 +1015,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 								continue;
 							const int f0 = cumulative_neighbor_count[ atom ] * 3;
 							double * __restrict dst       = fdot_buf.data() + (f0 - f_base);
-							const double * __restrict src = s_col + f0;
+							#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+								const CPKCustomFloat_ForceDervs * __restrict src = s_col + f0;
+							#else
+								const double * __restrict src = s_col + f0;
+							#endif
 							for (int k = 0; k < nf; k++)
-								dst[ k ] += src[ k ] * gp;
+								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+									dst[ k ] += (double)src[ k ] * gp;
+								#else
+									dst[ k ] += src[ k ] * gp;
+								#endif
 						}
 					}
 
@@ -963,11 +1073,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	void compute_b2_fast(
 			CPKInstance & inst,
-			CPKLAMatrixD & B2_vals,
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+				CPKLAMatrixCustom<CPKCustomFloat_DescVals> & B2_vals,
+			#else
+				CPKLAMatrixD & B2_vals,
+			#endif
 			CPKLAVectorD & B2_norms,
 			CPKLAVectorD & B2_force_dots,
 			const CPKLAMatrixD & single_bond_vals,
-			const CPKLAMatrixD & single_bond_force_dervs,
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+			#else
+				const CPKLAMatrixD & single_bond_force_dervs,
+			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			const std::vector<int> & descriptor_indices,
@@ -984,7 +1102,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int n_radial    = nos * N;
 		const int n_d         = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
-		B2_vals       = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+			B2_vals       = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( inst, n_atoms, n_d );
+		#else
+			B2_vals       = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
+		#endif
 		B2_norms      = CPKLAVectorD::Zero(  inst, n_atoms );
 		B2_force_dots = CPKLAVectorD::Zero(  inst, n_neighbors * 3 );
 
@@ -1014,7 +1136,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			CPKInstance & inst,
 			CXF_DescriptorValues & desc,
 			const CPKLAMatrixD & single_bond_vals,
-			const CPKLAMatrixD & single_bond_force_dervs,
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+			#else
+				const CPKLAMatrixD & single_bond_force_dervs,
+			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			int nos, int N, int lmax
@@ -1085,8 +1211,6 @@ void compute_b2(
 		const CPKLAMatrixD & single_bond_vals,
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 			const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
-		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-			const CPKLAMatrixF & single_bond_force_dervs,
 		#else
 			const CPKLAMatrixD & single_bond_force_dervs,
 		#endif
@@ -1139,8 +1263,6 @@ void compute_b2(
 		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 			const CPKCustomFloat_ForceDervs *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-			const float *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#else
 			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 		#endif
@@ -1312,8 +1434,6 @@ void single_bond_multiple_cutoffs(
 		CPKLAMatrixD & single_bond_vals,
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 			CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & force_dervs,
-		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-			CPKLAMatrixF & force_dervs,
 		#else
 			CPKLAMatrixD & force_dervs,
 		#endif
@@ -1391,8 +1511,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		CPKLAMatrixD force_dervs_rows = CPKLAMatrixD::Unset( inst, 3, single_bond_size );
 		force_dervs = CPKLAMatrixCustom<CPKCustomFloat_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
-	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-		force_dervs = CPKLAMatrixF::Zero( inst, bond_neighbors * 3, single_bond_size );
 	#else
 		force_dervs = CPKLAMatrixD::Zero( inst, bond_neighbors * 3, single_bond_size );
 	#endif
@@ -1490,10 +1608,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						force_dervs_rows( 0, descriptor_counter ) += bond_x;
 						force_dervs_rows( 1, descriptor_counter ) += bond_y;
 						force_dervs_rows( 2, descriptor_counter ) += bond_z;
-					#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-						force_dervs( neighbor_index * 3,     descriptor_counter ) += (float)bond_x;
-						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += (float)bond_y;
-						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += (float)bond_z;
 					#else
 						force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
 						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
@@ -1782,8 +1896,6 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 	const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-		const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#else
 		const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#endif
@@ -1996,11 +2108,7 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 			//double *sbv = ((Eigen::MatrixXd*)desc.single_bond_vals.m_pMatrix)->data();
 			//double *sbfd = ((Eigen::MatrixXd*)desc.single_bond_force_dervs.m_pMatrix)->data();
 			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
-				const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-			#else
-				const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-			#endif
+			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 			const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
 			const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
 			//double *dfd = ((Eigen::MatrixXd*)descriptor_force_dervs.m_pMatrix)->data();
@@ -2291,8 +2399,6 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 	const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-	#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-		const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#else
 		const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#endif
@@ -2424,11 +2530,7 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 		#ifdef PK_OPT_RS
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
 			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_FORCE_DERVS_SP // Store force_dervs in single precision?
-				const float *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-			#else
-				const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-			#endif
+			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 			const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
 			const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
 			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();

@@ -2338,18 +2338,44 @@ static_assert(std::is_trivially_copyable<ComplexF64>::value, "Must be trivially 
 
 // Decide which reduced-precision types to use, separatels for force dervs and desc values
 
-// FP64 (not reduced)
-//using CPKCustomFloat_ForceDervs = CPKCustomFloat<64>;
-//using CPKCustomFloat_DescVals = CPKCustomFloat<64>;
+#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
 
-// FP32
-//using CPKCustomFloat_ForceDervs = CPKCustomFloat<32>;
-//using CPKCustomFloat_DescVals = CPKCustomFloat<32>;
+	#if   PK_XFLARE_LOWPREC_FORCE_DERVS == 64
+		using CPKCustomFloat_ForceDervs = CPKCustomFloat<64>;
+	#elif PK_XFLARE_LOWPREC_FORCE_DERVS == 32
+		using CPKCustomFloat_ForceDervs = CPKCustomFloat<32>;
+	#elif PK_XFLARE_LOWPREC_FORCE_DERVS == 16
+		using CPKCustomFloat_ForceDervs = CPKCustomFloat<16,5,9>;
+	#else
+		#error Invalid value of PK_XFLARE_LOWPREC_FORCE_DERVS.
+	#endif
 
-// FP16
-using CPKCustomFloat_ForceDervs = CPKCustomFloat<16,5,9>;
-using CPKCustomFloat_DescVals = CPKCustomFloat<16,5,6>;
+#else
 
+	using CPKCustomFloat_ForceDervs = CPKCustomFloat<64>;
+
+#endif
+
+
+
+
+#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+
+	#if   PK_XFLARE_LOWPREC_DESC_VALS == 64
+		using CPKCustomFloat_DescVals = CPKCustomFloat<64>;
+	#elif PK_XFLARE_LOWPREC_DESC_VALS == 32
+		using CPKCustomFloat_DescVals = CPKCustomFloat<32>;
+	#elif PK_XFLARE_LOWPREC_DESC_VALS == 16
+		using CPKCustomFloat_DescVals = CPKCustomFloat<16,5,6>;
+	#else
+		#error Invalid value of PK_XFLARE_LOWPREC_DESC_VALS.
+	#endif
+
+#else
+
+	using CPKCustomFloat_DescVals = CPKCustomFloat<64>;
+
+#endif
 
 
 

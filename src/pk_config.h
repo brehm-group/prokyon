@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Dec 02 2026"
+#define PK_SOURCE_VERSION "Dec 03 2026"
 
 
 
@@ -64,12 +64,11 @@
 // MB 01.11.2026: Remove duplicate storage of Kuf and Kuf_kernels
 #define PK_XFLARE_NO_KUF
 
-// Store force_dervs in lower precision to save memory
-//#define PK_XFLARE_FORCE_DERVS_SP
-//#define PK_XFLARE_LOWPREC_FORCE_DERVS
+// Store force_dervs in lower precision to save memory; possible values are 64, 32, and 16
+//#define PK_XFLARE_LOWPREC_FORCE_DERVS 32
 
-// Store descriptor values in lower precision to save memory
-//#define PK_XFLARE_LOWPREC_DESC_VALS
+// Store descriptor values in lower precision to save memory; possible values are 64, 32, and 16
+//#define PK_XFLARE_LOWPREC_DESC_VALS 32
 
 // Robert's performance optimizations from Jan 2026
 #define PK_OPT_RS

@@ -520,7 +520,11 @@ struct B1PredCache : DescCacheBase {
 				continue;
 
 			sc.E_T.resize(n_d, n_sp);
-			const double * E_ptr = E.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKCustomFloat_DescVals * E_ptr = E.GetRawPointer_CM_Const();
+			#else
+				const double * E_ptr = E.GetRawPointer_CM_Const();
+			#endif
 			const size_t ld_E    = (size_t)n_sp;
 			double * dst_base    = sc.E_T.data();
 
@@ -529,9 +533,17 @@ struct B1PredCache : DescCacheBase {
 			for (int r0 = 0; r0 < n_sp; r0 += 64) {
 				const int rb = std::min(64, n_sp - r0);
 				for (int c = 0; c < n_d; ++c) {
-					const double * src = E_ptr + (size_t)c * ld_E + r0;
+					#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+						const CPKCustomFloat_DescVals * src = E_ptr + (size_t)c * ld_E + r0;
+					#else
+						const double * src = E_ptr + (size_t)c * ld_E + r0;
+					#endif
 					for (int r = 0; r < rb; ++r)
-						dst_base[(size_t)(r0 + r) * n_d + c] = src[r];
+						#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+							dst_base[(size_t)(r0 + r) * n_d + c] = (double)src[r];
+						#else
+							dst_base[(size_t)(r0 + r) * n_d + c] = src[r];
+						#endif
 				}
 			}
 		}
@@ -655,15 +667,28 @@ static void compute_b1_dot_vals(
 		for (int t = 0; t < n_packS; ++t) {
 			const PackSTask & pt = packS_tasks[t];
 			const int n_d = pred_cache.by_species[pt.s].n_d;
-			const CPKLAMatrixD & S = struc.m_descriptors[pt.s];
-			const double * Sp = S.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & S = struc.m_descriptors[pt.s];
+				const CPKCustomFloat_DescVals * Sp = S.GetRawPointer_CM_Const();
+			#else
+				const CPKLAMatrixD & S = struc.m_descriptors[pt.s];
+				const double * Sp = S.GetRawPointer_CM_Const();
+			#endif
 			const size_t ld_S = (size_t)S.GetRows();
 			double * dst_base = S_packed + s_off[pt.s];
 
 			for (int c = 0; c < n_d; ++c) {
-				const double * src = Sp + (size_t)c * ld_S + pt.j0;
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					const CPKCustomFloat_DescVals * src = Sp + (size_t)c * ld_S + pt.j0;
+				#else
+					const double * src = Sp + (size_t)c * ld_S + pt.j0;
+				#endif
 				for (int k = 0; k < pt.jb; ++k)
-					dst_base[(size_t)(pt.j0 + k) * n_d + c] = src[k];
+					#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+						dst_base[(size_t)(pt.j0 + k) * n_d + c] = (double)src[k];
+					#else
+						dst_base[(size_t)(pt.j0 + k) * n_d + c] = src[k];
+					#endif
 			}
 		}
 
@@ -991,7 +1016,11 @@ struct B2PredCache : DescCacheBase {
 			}
 
 			sc.blocks.resize(n_blocks);
-			const double * E_ptr = E.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKCustomFloat_DescVals * E_ptr = E.GetRawPointer_CM_Const();
+			#else
+				const double * E_ptr = E.GetRawPointer_CM_Const();
+			#endif
 			const size_t ld_E    = (size_t)n_sp;
 
 			PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
@@ -1004,9 +1033,17 @@ struct B2PredCache : DescCacheBase {
 
 				std::vector<uint8_t> row_nz(n_sp, 0);
 				for (int c = 0; c < pb.n_cols; ++c) {
-					const double * src = E_ptr + (size_t)pb.orig_cols[c] * ld_E;
+					#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+						const CPKCustomFloat_DescVals * src = E_ptr + (size_t)pb.orig_cols[c] * ld_E;
+					#else
+						const double * src = E_ptr + (size_t)pb.orig_cols[c] * ld_E;
+					#endif
 					for (int i = 0; i < n_sp; ++i) {
-						if (src[i] != 0.0) row_nz[i] = 1;
+						#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+							if ((double)src[i] != 0.0) row_nz[i] = 1;
+						#else
+							if (src[i] != 0.0) row_nz[i] = 1;
+						#endif
 					}
 				}
 				pb.e_rows.reserve(n_sp);
@@ -1022,13 +1059,25 @@ struct B2PredCache : DescCacheBase {
 				for (int r0 = 0; r0 < mb; r0 += 64) {
 					const int rb = std::min(64, mb - r0);
 					for (int c = 0; c < pb.n_cols; ++c) {
-						const double * src = E_ptr + (size_t)pb.orig_cols[c] * ld_E;
+						#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+							const CPKCustomFloat_DescVals * src = E_ptr + (size_t)pb.orig_cols[c] * ld_E;
+						#else
+							const double * src = E_ptr + (size_t)pb.orig_cols[c] * ld_E;
+						#endif
 						if (mb == n_sp) {
 							for (int r = 0; r < rb; ++r)
-								dst_base[(size_t)(r0 + r) * pb.n_cols + c] = src[r0 + r];
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+									dst_base[(size_t)(r0 + r) * pb.n_cols + c] = (double)src[r0 + r];
+								#else
+									dst_base[(size_t)(r0 + r) * pb.n_cols + c] = src[r0 + r];
+								#endif
 						} else {
 							for (int r = 0; r < rb; ++r)
-								dst_base[(size_t)(r0 + r) * pb.n_cols + c] = src[pb.e_rows[r0 + r]];
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+									dst_base[(size_t)(r0 + r) * pb.n_cols + c] = (double)src[pb.e_rows[r0 + r]];
+								#else
+									dst_base[(size_t)(r0 + r) * pb.n_cols + c] = src[pb.e_rows[r0 + r]];
+								#endif
 						}
 					}
 				}
@@ -1358,7 +1407,11 @@ static void compute_b2_dot_vals(
 
 			// Pack S_tile (n_cols x dt.nc, stride ld_p) directly into L2 using 8x32 stack tile
 			const auto & S    = struc.m_descriptors[s];
-			const double * Sp = S.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKCustomFloat_DescVals * Sp = S.GetRawPointer_CM_Const();
+			#else
+				const double * Sp = S.GetRawPointer_CM_Const();
+			#endif
 			const size_t ld_S = (size_t)S.GetRows();
 			const bool dense_j = (ns == n_st);
 
@@ -1369,16 +1422,32 @@ static void compute_b2_dot_vals(
 					if (dense_j) {
 						const int j_base = dt.c0 + jj0;
 						for (int cc = 0; cc < cb; ++cc) {
-							const double * src = Sp + (size_t)pb.orig_cols[cc0 + cc] * ld_S + j_base;
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+								const CPKCustomFloat_DescVals * src = Sp + (size_t)pb.orig_cols[cc0 + cc] * ld_S + j_base;
+							#else
+								const double * src = Sp + (size_t)pb.orig_cols[cc0 + cc] * ld_S + j_base;
+							#endif
 							for (int k = 0; k < jb; ++k)
-								tile[k][cc] = src[k];
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+									tile[k][cc] = (double)src[k];
+								#else
+									tile[k][cc] = src[k];
+								#endif
 						}
 					} else {
 						const int * j_ptr = satom.data() + dt.c0 + jj0;
 						for (int cc = 0; cc < cb; ++cc) {
-							const double * src = Sp + (size_t)pb.orig_cols[cc0 + cc] * ld_S;
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+								const CPKCustomFloat_DescVals * src = Sp + (size_t)pb.orig_cols[cc0 + cc] * ld_S;
+							#else
+								const double * src = Sp + (size_t)pb.orig_cols[cc0 + cc] * ld_S;
+							#endif
 							for (int k = 0; k < jb; ++k)
-								tile[k][cc] = src[j_ptr[k]];
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+									tile[k][cc] = (double)src[j_ptr[k]];
+								#else
+									tile[k][cc] = src[j_ptr[k]];
+								#endif
 						}
 					}
 					for (int k = 0; k < jb; ++k) {
@@ -1469,7 +1538,11 @@ static void compute_b2_force_dot_adjoint(
 	const int n_types      = (int)pred_cache.by_species.size();
 
 	const double * sbv    = struc.m_single_bond_vals.GetRawPointer_CM_Const();
-	const double * sbfd   = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+		const CPKCustomFloat_ForceDervs * sbfd = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#else
+		const double * sbfd   = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#endif
 	const size_t   sbv_y  = (size_t)struc.m_single_bond_vals.GetRows();
 	const size_t   sbfd_y = (size_t)struc.m_single_bond_force_dervs.GetRows();
 
@@ -1790,10 +1863,17 @@ static void compute_b2_force_dot_adjoint(
 				double f1_0 = 0.0, f1_1 = 0.0, f1_2 = 0.0;
 				for (int p = 0; p < no_bond_vals; ++p) {
 					const double wp    = w_bond[k0 + p];
-					const double * col = sbfd + (size_t)(k0 + p) * sbfd_y + frow;
-					f1_0 += wp * col[0];
-					f1_1 += wp * col[1];
-					f1_2 += wp * col[2];
+					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+						const CPKCustomFloat_ForceDervs * col = sbfd + (size_t)(k0 + p) * sbfd_y + frow;
+						f1_0 += wp * (double)col[0];
+						f1_1 += wp * (double)col[1];
+						f1_2 += wp * (double)col[2];
+					#else
+						const double * col = sbfd + (size_t)(k0 + p) * sbfd_y + frow;
+						f1_0 += wp * col[0];
+						f1_1 += wp * col[1];
+						f1_2 += wp * col[2];
+					#endif
 				}
 
 				double * dst = f1_atom + (size_t)k * 3;
@@ -2182,15 +2262,27 @@ struct B3PredCache : DescCacheBase {
 			const int n_sp    = by_species[s].n_sparse;
 			const auto & bm   = block_meta[b];
 			auto & tb         = by_species[s].blocks[b];
-			const double * Ep = E.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKCustomFloat_DescVals * Ep = E.GetRawPointer_CM_Const();
+			#else
+				const double * Ep = E.GetRawPointer_CM_Const();
+			#endif
 			const size_t ld_E = static_cast<size_t>(n_sp);
 
 			std::vector<uint8_t> row_nz(n_sp, 0);
 			int nz_count = 0;
 			for (int c = 0; c < bm.n_cols && nz_count < n_sp; ++c) {
-				const double * src = Ep + static_cast<size_t>(bm.orig_cols[c]) * ld_E;
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					const CPKCustomFloat_DescVals * src = Ep + static_cast<size_t>(bm.orig_cols[c]) * ld_E;
+				#else
+					const double * src = Ep + static_cast<size_t>(bm.orig_cols[c]) * ld_E;
+				#endif
 				for (int i = 0; i < n_sp; ++i) {
-					if (!row_nz[i] && src[i] != 0.0) {
+					#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+						if (!row_nz[i] && (double)src[i] != 0.0) {
+					#else
+						if (!row_nz[i] && src[i] != 0.0) {
+					#endif
 						row_nz[i] = 1;
 						++nz_count;
 					}
@@ -2211,13 +2303,25 @@ struct B3PredCache : DescCacheBase {
 			for (int r0 = 0; r0 < mb; r0 += 64) {
 				const int rb = std::min(64, mb - r0);
 				for (int c = 0; c < bm.n_cols; ++c) {
-					const double * src = Ep + static_cast<size_t>(bm.orig_cols[c]) * ld_E;
+					#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+						const CPKCustomFloat_DescVals * src = Ep + static_cast<size_t>(bm.orig_cols[c]) * ld_E;
+					#else
+						const double * src = Ep + static_cast<size_t>(bm.orig_cols[c]) * ld_E;
+					#endif
 					if (mb == n_sp) {
 						for (int r = 0; r < rb; ++r)
-							dst_base[static_cast<size_t>(r0 + r) * nc_sz + c] = src[r0 + r];
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+								dst_base[static_cast<size_t>(r0 + r) * nc_sz + c] = (double)src[r0 + r];
+							#else
+								dst_base[static_cast<size_t>(r0 + r) * nc_sz + c] = src[r0 + r];
+							#endif
 					} else {
 						for (int r = 0; r < rb; ++r)
-							dst_base[static_cast<size_t>(r0 + r) * nc_sz + c] = src[tb.e_rows[r0 + r]];
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+								dst_base[static_cast<size_t>(r0 + r) * nc_sz + c] = (double)src[tb.e_rows[r0 + r]];
+							#else
+								dst_base[static_cast<size_t>(r0 + r) * nc_sz + c] = src[tb.e_rows[r0 + r]];
+							#endif
 					}
 				}
 			}
@@ -2475,7 +2579,11 @@ static void compute_b3_dot_vals(
 					s_tile_buf.resize(need_s);
 
 				const auto & S     = struc.m_descriptors[s];
-				const double * Sp  = S.GetRawPointer_CM_Const();
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					const CPKCustomFloat_DescVals * Sp  = S.GetRawPointer_CM_Const();
+				#else
+					const double * Sp  = S.GetRawPointer_CM_Const();
+				#endif
 				const size_t ld_S  = static_cast<size_t>(S.GetRows());
 				const bool dense_j = (ns == n_st);
 
@@ -2486,16 +2594,32 @@ static void compute_b3_dot_vals(
 						if (dense_j) {
 							const int j_base = ft.c0 + jj0;
 							for (int cc = 0; cc < cb; ++cc) {
-								const double * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S + j_base;
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+									const CPKCustomFloat_DescVals * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S + j_base;
+								#else
+									const double * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S + j_base;
+								#endif
 								for (int k = 0; k < jb; ++k)
-									tile[k][cc] = src[k];
+									#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+										tile[k][cc] = (double)src[k];
+									#else
+										tile[k][cc] = src[k];
+									#endif
 							}
 						} else {
 							const int * j_ptr = satom.data() + ft.c0 + jj0;
 							for (int cc = 0; cc < cb; ++cc) {
-								const double * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S;
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+									const CPKCustomFloat_DescVals * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S;
+								#else
+									const double * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S;
+								#endif
 								for (int k = 0; k < jb; ++k)
-									tile[k][cc] = src[j_ptr[k]];
+									#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+										tile[k][cc] = (double)src[j_ptr[k]];
+									#else
+										tile[k][cc] = src[j_ptr[k]];
+									#endif
 							}
 						}
 						for (int k = 0; k < jb; ++k) {
@@ -2633,7 +2757,11 @@ static void compute_b3_dot_vals(
 			const int ns         = static_cast<int>(satom.size());
 			const int n_struc    = slot.cached_n_struc[pt.s];
 			const auto & S       = struc.m_descriptors[pt.s];
-			const double * Sp    = S.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+				const CPKCustomFloat_DescVals * Sp = S.GetRawPointer_CM_Const();
+			#else
+				const double * Sp    = S.GetRawPointer_CM_Const();
+			#endif
 			const size_t ld_S    = static_cast<size_t>(S.GetRows());
 			const size_t ld_pack = static_cast<size_t>(s_ld[pt.s][pt.b]);
 			double * dst_base    = S_packed + s_off[pt.s][pt.b];
@@ -2645,15 +2773,31 @@ static void compute_b3_dot_vals(
 					const int jb = std::min(8, ns - jj0);
 					if (ns == n_struc) {
 						for (int cc = 0; cc < cb; ++cc) {
-							const double * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S + jj0;
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+								const CPKCustomFloat_DescVals * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S + jj0;
+							#else
+								const double * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S + jj0;
+							#endif
 							for (int k = 0; k < jb; ++k)
-								tile[k][cc] = src[k];
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+									tile[k][cc] = (double)src[k];
+								#else
+									tile[k][cc] = src[k];
+								#endif
 						}
 					} else {
 						for (int cc = 0; cc < cb; ++cc) {
-							const double * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S;
+							#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+								const CPKCustomFloat_DescVals * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S;
+							#else
+								const double * src = Sp + static_cast<size_t>(bm.orig_cols[cc0 + cc]) * ld_S;
+							#endif
 							for (int k = 0; k < jb; ++k)
-								tile[k][cc] = src[satom[jj0 + k]];
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+									tile[k][cc] = (double)src[satom[jj0 + k]];
+								#else
+									tile[k][cc] = src[satom[jj0 + k]];
+								#endif
 						}
 					}
 					for (int k = 0; k < jb; ++k) {
@@ -2862,7 +3006,11 @@ static void compute_b3_force_dot_adjoint(
 	}
 
 	const std::complex<double> * sbv  = struc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
-	const std::complex<double> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+		const CPKCustomComplex<CPKCustomFloat_ForceDervs> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#else
+		const std::complex<double> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#endif
 	const size_t sbv_y  = static_cast<size_t>(struc.m_complex_single_bond_vals.GetRows());
 	const size_t sbfd_y = static_cast<size_t>(struc.m_complex_single_bond_force_dervs.GetRows());
 
@@ -3402,10 +3550,17 @@ static void compute_b3_force_dot_adjoint(
 				for (int p = 0; p < no_bond_vals; ++p) {
 					const double wr = wr_p[p];
 					const double wi = wi_p[p];
-					const std::complex<double> * col = sbfd + static_cast<size_t>(k0 + p) * sbfd_y + frow;
-					f1_0 += col[0].real() * wr - col[0].imag() * wi;
-					f1_1 += col[1].real() * wr - col[1].imag() * wi;
-					f1_2 += col[2].real() * wr - col[2].imag() * wi;
+					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+						const CPKCustomComplex<CPKCustomFloat_ForceDervs> * col = sbfd + static_cast<size_t>(k0 + p) * sbfd_y + frow;
+						f1_0 += (double)col[0].real() * wr - (double)col[0].imag() * wi;
+						f1_1 += (double)col[1].real() * wr - (double)col[1].imag() * wi;
+						f1_2 += (double)col[2].real() * wr - (double)col[2].imag() * wi;
+					#else
+						const std::complex<double> * col = sbfd + static_cast<size_t>(k0 + p) * sbfd_y + frow;
+						f1_0 += col[0].real() * wr - col[0].imag() * wi;
+						f1_1 += col[1].real() * wr - col[1].imag() * wi;
+						f1_2 += col[2].real() * wr - col[2].imag() * wi;
+					#endif
 				}
 
 				double * dst = f1_atom + static_cast<size_t>(k) * 3;
@@ -5304,7 +5459,11 @@ static inline void commit_batch_central_forces(
 // Packs SBFD for one atom's neighbors of species `sp` into (no_bond_vals x 3*n_k),
 // column-major, with row index = h * N + n_loc to match G_atom without transposition.
 static inline void pack_b2_sbfd_atom_sp(
-		const double * __restrict sbfd,
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+			const CPKCustomFloat_ForceDervs * __restrict sbfd,
+		#else
+			const double * __restrict sbfd,
+		#endif
 		const size_t sbfd_y,
 		const size_t fstart_a,
 		const int sp,
@@ -5320,15 +5479,26 @@ static inline void pack_b2_sbfd_atom_sp(
 	for (int n_loc = 0; n_loc < N; ++n_loc) {
 		const int col_n = sp_col_base + n_loc * n_harmonics;
 		for (int h = 0; h < n_harmonics; ++h) {
-			const double * __restrict src_col =
-				sbfd + static_cast<size_t>(col_n + h) * sbfd_y + fstart_a;
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+				const CPKCustomFloat_ForceDervs * __restrict src_col =
+					sbfd + static_cast<size_t>(col_n + h) * sbfd_y + fstart_a;
+			#else
+				const double * __restrict src_col =
+					sbfd + static_cast<size_t>(col_n + h) * sbfd_y + fstart_a;
+			#endif
 			const int row_hn = h * N + n_loc;
 			for (int kk = 0; kk < n_k; ++kk) {
 				const size_t k3  = static_cast<size_t>(neigh_k[kk]) * 3;
 				const size_t c0  = static_cast<size_t>(3 * kk) * no_bond_vals + row_hn;
-				dst[c0 + 0 * no_bond_vals] = src_col[k3 + 0];
-				dst[c0 + 1 * no_bond_vals] = src_col[k3 + 1];
-				dst[c0 + 2 * no_bond_vals] = src_col[k3 + 2];
+				#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+					dst[c0 + 0 * no_bond_vals] = (double)src_col[k3 + 0];
+					dst[c0 + 1 * no_bond_vals] = (double)src_col[k3 + 1];
+					dst[c0 + 2 * no_bond_vals] = (double)src_col[k3 + 2];
+				#else
+					dst[c0 + 0 * no_bond_vals] = src_col[k3 + 0];
+					dst[c0 + 1 * no_bond_vals] = src_col[k3 + 1];
+					dst[c0 + 2 * no_bond_vals] = src_col[k3 + 2];
+				#endif
 			}
 		}
 	}
@@ -5369,7 +5539,11 @@ static void envs_struc_b2(
 	const bool use_bitmask = (nos <= 64);
 
 	const double * sbv    = struc.m_single_bond_vals.GetRawPointer_CM_Const();
-	const double * sbfd   = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+		const CPKCustomFloat_ForceDervs * sbfd = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#else
+		const double * sbfd   = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#endif
 	const size_t   sbv_y  = static_cast<size_t>(struc.m_single_bond_vals.GetRows());
 	const size_t   sbfd_y = static_cast<size_t>(struc.m_single_bond_force_dervs.GetRows());
 
@@ -6074,7 +6248,11 @@ static inline void b3_accum_stacked_R_to_Gl(
 // Packs complex SBFD for one atom's neighbors of species `sp` into REAL (no_bond_vals x 3*n_k),
 // column-major, with row = folded_ch * N + n_loc (negating Im parts so Re(G*z) is a pure real DGEMM).
 static inline void pack_b3_sbfd_atom_sp(
-		const std::complex<double> * __restrict sbfd,
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+			const CPKCustomComplex<CPKCustomFloat_ForceDervs> * __restrict sbfd,
+		#else
+			const std::complex<double> * __restrict sbfd,
+		#endif
 		const size_t sbfd_y,
 		const size_t fstart_a,
 		const int sp,
@@ -6095,22 +6273,38 @@ static inline void pack_b3_sbfd_atom_sp(
 
 			// m == 0: purely real (h = l^2 + l -> folded channel l^2)
 			{
-				const std::complex<double> * __restrict src_col =
-					sbfd + static_cast<size_t>(col_n + l2 + l) * sbfd_y + fstart_a;
+				#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+					const CPKCustomComplex<CPKCustomFloat_ForceDervs> * __restrict src_col =
+						sbfd + static_cast<size_t>(col_n + l2 + l) * sbfd_y + fstart_a;
+				#else
+					const std::complex<double> * __restrict src_col =
+						sbfd + static_cast<size_t>(col_n + l2 + l) * sbfd_y + fstart_a;
+				#endif
 				const int row_re = l2 * N + n_loc;
 				for (int kk = 0; kk < n_k; ++kk) {
 					const size_t k3 = static_cast<size_t>(neigh_k[kk]) * 3;
 					const size_t c0 = static_cast<size_t>(3 * kk) * no_bond_vals + row_re;
-					dst[c0 + 0 * no_bond_vals] = src_col[k3 + 0].real();
-					dst[c0 + 1 * no_bond_vals] = src_col[k3 + 1].real();
-					dst[c0 + 2 * no_bond_vals] = src_col[k3 + 2].real();
+					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+						dst[c0 + 0 * no_bond_vals] = (double)src_col[k3 + 0].real();
+						dst[c0 + 1 * no_bond_vals] = (double)src_col[k3 + 1].real();
+						dst[c0 + 2 * no_bond_vals] = (double)src_col[k3 + 2].real();
+					#else
+						dst[c0 + 0 * no_bond_vals] = src_col[k3 + 0].real();
+						dst[c0 + 1 * no_bond_vals] = src_col[k3 + 1].real();
+						dst[c0 + 2 * no_bond_vals] = src_col[k3 + 2].real();
+					#endif
 				}
 			}
 
 			// m > 0: h = l^2 + l + m -> folded channels (l^2 + 2m - 1) [Re], (l^2 + 2m) [-Im]
 			for (int m = 1; m <= l; ++m) {
-				const std::complex<double> * __restrict src_col =
-					sbfd + static_cast<size_t>(col_n + l2 + l + m) * sbfd_y + fstart_a;
+				#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+					const CPKCustomComplex<CPKCustomFloat_ForceDervs> * __restrict src_col =
+						sbfd + static_cast<size_t>(col_n + l2 + l + m) * sbfd_y + fstart_a;
+				#else
+					const std::complex<double> * __restrict src_col =
+						sbfd + static_cast<size_t>(col_n + l2 + l + m) * sbfd_y + fstart_a;
+				#endif
 				const int row_re = (l2 + 2 * m - 1) * N + n_loc;
 				const int row_im = (l2 + 2 * m)     * N + n_loc;
 				for (int kk = 0; kk < n_k; ++kk) {
@@ -6120,12 +6314,21 @@ static inline void pack_b3_sbfd_atom_sp(
 					const auto z2 = src_col[k3 + 2];
 					const size_t c_re = static_cast<size_t>(3 * kk) * no_bond_vals + row_re;
 					const size_t c_im = static_cast<size_t>(3 * kk) * no_bond_vals + row_im;
-					dst[c_re + 0 * no_bond_vals] =  z0.real();
-					dst[c_re + 1 * no_bond_vals] =  z1.real();
-					dst[c_re + 2 * no_bond_vals] =  z2.real();
-					dst[c_im + 0 * no_bond_vals] = -z0.imag();
-					dst[c_im + 1 * no_bond_vals] = -z1.imag();
-					dst[c_im + 2 * no_bond_vals] = -z2.imag();
+					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+						dst[c_re + 0 * no_bond_vals] =  (double)z0.real();
+						dst[c_re + 1 * no_bond_vals] =  (double)z1.real();
+						dst[c_re + 2 * no_bond_vals] =  (double)z2.real();
+						dst[c_im + 0 * no_bond_vals] = -(double)z0.imag();
+						dst[c_im + 1 * no_bond_vals] = -(double)z1.imag();
+						dst[c_im + 2 * no_bond_vals] = -(double)z2.imag();
+					#else
+						dst[c_re + 0 * no_bond_vals] =  z0.real();
+						dst[c_re + 1 * no_bond_vals] =  z1.real();
+						dst[c_re + 2 * no_bond_vals] =  z2.real();
+						dst[c_im + 0 * no_bond_vals] = -z0.imag();
+						dst[c_im + 1 * no_bond_vals] = -z1.imag();
+						dst[c_im + 2 * no_bond_vals] = -z2.imag();
+					#endif
 				}
 			}
 		}
@@ -6360,7 +6563,11 @@ static void envs_struc_b3(
 	const bool use_bitmask = (nos <= 64);
 
 	const std::complex<double> * sbv  = struc.m_complex_single_bond_vals.GetRawPointer_CM_Const();
-	const std::complex<double> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+		const CPKCustomComplex<CPKCustomFloat_ForceDervs> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#else
+		const std::complex<double> * sbfd = struc.m_complex_single_bond_force_dervs.GetRawPointer_CM_Const();
+	#endif
 	const size_t sbv_y  = static_cast<size_t>(struc.m_complex_single_bond_vals.GetRows());
 	const size_t sbfd_y = static_cast<size_t>(struc.m_complex_single_bond_force_dervs.GetRows());
 

@@ -161,9 +161,6 @@ public:
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 			CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> m_single_bond_force_dervs;
 			CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs> m_complex_single_bond_force_dervs;
-		#elif defined(PK_XFLARE_FORCE_DERVS_SP) // Store force_dervs in single precision?
-			CPKLAMatrixF m_single_bond_force_dervs;
-			CPKLAMatrixCF m_complex_single_bond_force_dervs;
 		#else
 			CPKLAMatrixD m_single_bond_force_dervs;
 			CPKLAMatrixC m_complex_single_bond_force_dervs;

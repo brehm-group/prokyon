@@ -361,9 +361,6 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_XFLARE_NO_KUF
 		tsa.push_back( "NO_KUF" );
 	#endif
-	#ifdef PK_XFLARE_FORCE_DERVS_SP
-		tsa.push_back( "FORCE_DERVS_SP" );
-	#endif
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		tsa.push_back( "FAST_B2_FDOT" );
 	#endif
