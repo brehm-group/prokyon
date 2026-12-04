@@ -1055,7 +1055,11 @@ static void compute_b1_force_dot_adjoint(
 
 			const auto & sc   = pred_cache.by_species[s];
 			const auto & D    = struc.m_descriptor_force_dervs[s];
-			const double * Dp = D.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+				const CPKCustomFloat_ForceDervs * Dp = D.GetRawPointer_CM_Const();
+			#else
+				const double * Dp = D.GetRawPointer_CM_Const();
+			#endif
 			const size_t ld_D = (size_t)D.GetRows();
 			const size_t r0   = (size_t)c_neigh * 3;
 			const double * vc = V_ptr + v_off[s] + (size_t)j * sc.n_d;
@@ -1077,22 +1081,38 @@ static void compute_b1_force_dot_adjoint(
 					for (int n_loc = 0; n_loc < N; ++n_loc) {
 						const double vd = vc_sp[n_loc];
 						if (vd == 0.0) continue;
-						const double * d_col = Dp + (size_t)(col_base + n_loc) * ld_D + r0;
-						for (int k : kvec) {
-							const int r3 = 3 * k;
-							f1_atom[r3 + 0] += vd * d_col[r3 + 0];
-							f1_atom[r3 + 1] += vd * d_col[r3 + 1];
-							f1_atom[r3 + 2] += vd * d_col[r3 + 2];
-						}
+						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+							const CPKCustomFloat_ForceDervs * d_col = Dp + (size_t)(col_base + n_loc) * ld_D + r0;
+							for (int k : kvec) {
+								const int r3 = 3 * k;
+								f1_atom[r3 + 0] += vd * (double)d_col[r3 + 0];
+								f1_atom[r3 + 1] += vd * (double)d_col[r3 + 1];
+								f1_atom[r3 + 2] += vd * (double)d_col[r3 + 2];
+							}
+						#else
+							const double * d_col = Dp + (size_t)(col_base + n_loc) * ld_D + r0;
+							for (int k : kvec) {
+								const int r3 = 3 * k;
+								f1_atom[r3 + 0] += vd * d_col[r3 + 0];
+								f1_atom[r3 + 1] += vd * d_col[r3 + 1];
+								f1_atom[r3 + 2] += vd * d_col[r3 + 2];
+							}
+						#endif
 					}
 				}
 			} else {
 				for (int d = 0; d < sc.n_d; ++d) {
 					const double vd = vc[d];
 					if (vd == 0.0) continue;
-					const double * d_col = Dp + (size_t)d * ld_D + r0;
-					for (int r = 0; r < n_rows_atom; ++r)
-						f1_atom[r] += vd * d_col[r];
+					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+						const CPKCustomFloat_ForceDervs * d_col = Dp + (size_t)d * ld_D + r0;
+						for (int r = 0; r < n_rows_atom; ++r)
+							f1_atom[r] += vd * (double)d_col[r];
+					#else
+						const double * d_col = Dp + (size_t)d * ld_D + r0;
+						for (int r = 0; r < n_rows_atom; ++r)
+							f1_atom[r] += vd * d_col[r];
+					#endif
 				}
 			}
 		}
@@ -5416,7 +5436,11 @@ static void envs_struc_b1(
 		for (int t = 0; t < n_packD; ++t) {
 			const auto & pt   = packD_tasks[t];
 			const auto & D    = struc.m_descriptor_force_dervs[pt.s];
-			const double * Dp = D.GetRawPointer_CM_Const();
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+				const CPKCustomFloat_ForceDervs * Dp = D.GetRawPointer_CM_Const();
+			#else
+				const double * Dp = D.GetRawPointer_CM_Const();
+			#endif
 			const size_t ld_D = static_cast<size_t>(D.GetRows());
 			const int col_base = pt.sp * N;
 			const int * inds   = pair_ind[pt.s][pt.sp].data() + pt.p0;
@@ -5427,13 +5451,23 @@ static void envs_struc_b1(
 				for (int pp = 0; pp < pt.pb; pp += 8) {
 					const int pk = std::min(8, pt.pb - pp);
 					for (int nn = 0; nn < nb; ++nn) {
-						const double * src = Dp + static_cast<size_t>(col_base + n0 + nn) * ld_D;
-						for (int u = 0; u < pk; ++u) {
-							const size_t r3 = static_cast<size_t>(inds[pp + u]) * 3;
-							tile[3 * u + 0][nn] = src[r3 + 0];
-							tile[3 * u + 1][nn] = src[r3 + 1];
-							tile[3 * u + 2][nn] = src[r3 + 2];
-						}
+						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+							const CPKCustomFloat_ForceDervs * src = Dp + static_cast<size_t>(col_base + n0 + nn) * ld_D;
+							for (int u = 0; u < pk; ++u) {
+								const size_t r3 = static_cast<size_t>(inds[pp + u]) * 3;
+								tile[3 * u + 0][nn] = (double)src[r3 + 0];
+								tile[3 * u + 1][nn] = (double)src[r3 + 1];
+								tile[3 * u + 2][nn] = (double)src[r3 + 2];
+							}
+						#else
+							const double * src = Dp + static_cast<size_t>(col_base + n0 + nn) * ld_D;
+							for (int u = 0; u < pk; ++u) {
+								const size_t r3 = static_cast<size_t>(inds[pp + u]) * 3;
+								tile[3 * u + 0][nn] = src[r3 + 0];
+								tile[3 * u + 1][nn] = src[r3 + 1];
+								tile[3 * u + 2][nn] = src[r3 + 2];
+							}
+						#endif
 					}
 					for (int u = 0; u < pk; ++u) {
 						const size_t p_dst = static_cast<size_t>(pt.p0 + pp + u) * 3;

@@ -126,6 +126,7 @@ void CPKMemLogEngine::Initialize() {
 	ADD_MEMLOG( LPMAT_DESCVALS_single_bond_frc_dervs );
 	ADD_MEMLOG( LPMAT_DESCVALS_descriptors );
 	ADD_MEMLOG( LPMAT_CLDESC_descriptors );
+	ADD_MEMLOG( LPMAT_DESCVALS_desc_force_dervs );
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		omp_init_lock( &m_pMemlogOMPLock );

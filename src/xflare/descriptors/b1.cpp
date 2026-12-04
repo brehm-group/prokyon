@@ -298,8 +298,13 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 
 // #ifndef PK_XFLARE_LOWMEM
 		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.m_descriptor_force_dervs.push_back( CPKLAMatrixD::Unset( m_IN, n_neigh * 3, n_d,
-			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			desc.m_descriptor_force_dervs.push_back( CPKLAMatrixCustom<CPKCustomFloat_ForceDervs>::Unset( m_IN, n_neigh * 3, n_d,
+				(CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_desc_force_dervs ) );
+		#else
+			desc.m_descriptor_force_dervs.push_back( CPKLAMatrixD::Unset( m_IN, n_neigh * 3, n_d,
+				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		#endif
 // #endif
 
 		desc.m_neighbor_coordinates.push_back( CPKLAMatrixD::Zero( m_IN, n_neigh, 3,
@@ -574,7 +579,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		#else
 			std::vector<double*> desc_ptrs( nos, nullptr );
 		#endif
-		std::vector<double*> fderv_ptrs( nos, nullptr );
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			std::vector<CPKCustomFloat_ForceDervs*> fderv_ptrs( nos, nullptr );
+		#else
+			std::vector<double*> fderv_ptrs( nos, nullptr );
+		#endif
 		std::vector<int> species_order;
 		species_order.reserve( nos );
 
@@ -661,11 +670,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					double * __restrict dst_b1 = desc_ptrs[ s ] + (size_t)n1 * n_s_sz;
 				#endif
 
-				double * __restrict dst_fd = fderv_ptrs[ s ] ? (fderv_ptrs[ s ] + (size_t)n1 * n_f_s) : nullptr;
-
 				#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+					CPKCustomFloat_ForceDervs * __restrict dst_fd = fderv_ptrs[ s ] ? (fderv_ptrs[ s ] + (size_t)n1 * n_f_s) : nullptr;
 					const CPKCustomFloat_ForceDervs * __restrict src_fd = sbfd + (size_t)n1 * sbfd_y;
 				#else
+					double * __restrict dst_fd = fderv_ptrs[ s ] ? (fderv_ptrs[ s ] + (size_t)n1 * n_f_s) : nullptr;
 					const double * __restrict src_fd = sbfd + (size_t)n1 * sbfd_y;
 				#endif
 
@@ -683,8 +692,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						const size_t src_off = (size_t)cumulative_neighbor_count[ atom ] * 3;
 						const size_t dst_off = (size_t)cum_local[ r ] * 3;
 						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-							for (size_t z=0;z<(size_t)nf;z++)
-								dst_fd[ dst_off + z ] = (double)src_fd[ src_off + z ];
+							std::memcpy( (void*)(dst_fd + dst_off), (const void*)(src_fd + src_off), (size_t)nf * sizeof(CPKCustomFloat_ForceDervs) );
 						#else
 							std::memcpy( dst_fd + dst_off, src_fd + src_off, (size_t)nf * sizeof(double) );
 						#endif
@@ -960,10 +968,16 @@ CPKLAMatrixD CXF_B1::compute_force_dot(
 
 	PK_TIMER_START_2( XFLARE_B1_compute_force_dot );
 
-	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-		const CPKLAMatrixD force_dot = LA_MatMatMul_NT_Custom( env_descriptors, desc.m_descriptor_force_dervs[ species ] );
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		const CPKLAMatrixD force_dervs = desc.m_descriptor_force_dervs[ species ].ToMatrixD();
 	#else
-		const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[ species ] );
+		const CPKLAMatrixD & force_dervs = desc.m_descriptor_force_dervs[ species ];
+	#endif
+
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		const CPKLAMatrixD force_dot = LA_MatMatMul_NT_Custom( env_descriptors, force_dervs );
+	#else
+		const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, force_dervs );
 	#endif
 
 	PK_TIMER_STOP_2( XFLARE_B1_compute_force_dot );
@@ -980,7 +994,11 @@ CPKLAMatrixD CXF_B1::compute_force_dervs(
 
 	PK_TIMER_START_2( XFLARE_B1_compute_force_dervs );
 
-	const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[ species ];
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[ species ].ToMatrixD();
+	#else
+		const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[ species ];
+	#endif
 
 	PK_TIMER_STOP_2( XFLARE_B1_compute_force_dervs );
 

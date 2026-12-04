@@ -183,7 +183,11 @@ public:
 
 	std::vector<int> m_descriptor_settings;
 
-	std::vector<CPKLAMatrixD> m_descriptor_force_dervs;
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		std::vector<CPKLAMatrixCustom<CPKCustomFloat_ForceDervs>> m_descriptor_force_dervs;
+	#else
+		std::vector<CPKLAMatrixD> m_descriptor_force_dervs;
+	#endif
 
 	// neighbor_counts: a vector on integers for each chemical species
 	std::vector<std::vector<int> > m_neighbor_counts, m_cumulative_neighbor_counts, m_atom_indices, m_neighbor_indices;

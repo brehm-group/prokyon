@@ -5205,6 +5205,21 @@ void CPKLAMatrixCustom_Eigen<basetype>::AssignRow_Scale( const CPKLAMatrixCustom
 
 
 template <typename basetype>
+void CPKLAMatrixCustom_Eigen<basetype>::AssignBlock( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c ) {
+	PK_TIMER_START_4( LINALG_AssignBlock );
+	Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & dst = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
+	const double *sp = src.GetRawPointer_CM_Const();
+	const size_t ld = (size_t)src.GetRows();
+	for (int c=0;c<nc;c++)
+		for (int r=0;r<nr;r++)
+			dst( dst_r + r, dst_c + c ).store( sp[ (size_t)(src_c + c) * ld + (size_t)(src_r + r) ] );
+	PK_TIMER_STOP_4( LINALG_AssignBlock );
+}
+
+
+
+
+template <typename basetype>
 CPKLAVectorD_Eigen CPKLAMatrixCustom_Eigen<basetype>::GetRowVector( int i ) const {
 	Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
 	CPKLAVectorD_Eigen tmp( m_IN, (int)pmat.cols() );

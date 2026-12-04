@@ -599,6 +599,8 @@ public:
 
 	void AssignRow_Scale( const CPKLAMatrixCustom_Eigen & src, double scale, int src_r, int dst_r );
 
+	void AssignBlock( const CPKLAMatrixD_Eigen & src, int nr, int nc, int src_r, int src_c, int dst_r, int dst_c );
+
 	void ConservativeResize( int r, int c );
 
 	// Get raw data pointer (read/write access) for column-major memory layout

@@ -244,8 +244,13 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 		#endif
 
 		// Unset rather than Zero: the assignment loop below covers every row of this matrix
-		desc.m_descriptor_force_dervs.push_back( CPKLAMatrixD::Unset( m_IN, n_neigh * 3, n_d,
-			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			desc.m_descriptor_force_dervs.push_back( CPKLAMatrixCustom<CPKCustomFloat_ForceDervs>::Unset( m_IN, n_neigh * 3, n_d,
+				(CPKMemLogID)PK_MEMLOG_LPMAT_DESCVALS_desc_force_dervs ) );
+		#else
+			desc.m_descriptor_force_dervs.push_back( CPKLAMatrixD::Unset( m_IN, n_neigh * 3, n_d,
+				(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_desc_force_dervs ) );
+		#endif
 
 		desc.m_neighbor_coordinates.push_back( CPKLAMatrixD::Zero( m_IN, n_neigh, 3,
 			(CPKMemLogID)PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates ) );
@@ -503,10 +508,16 @@ CPKLAMatrixD CXF_B2_Simple::compute_force_dot(
 
 	PK_TIMER_START_2( XFLARE_B2_Simple_comp_force_dot );
 
-	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-		const CPKLAMatrixD force_dot = LA_MatMatMul_NT_Custom( env_descriptors, desc.m_descriptor_force_dervs[ species ] );
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		const CPKLAMatrixD force_dervs = desc.m_descriptor_force_dervs[ species ].ToMatrixD();
 	#else
-		const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, desc.m_descriptor_force_dervs[ species ] );
+		const CPKLAMatrixD & force_dervs = desc.m_descriptor_force_dervs[ species ];
+	#endif
+
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		const CPKLAMatrixD force_dot = LA_MatMatMul_NT_Custom( env_descriptors, force_dervs );
+	#else
+		const CPKLAMatrixD force_dot = LA_MatMatMul_NT( env_descriptors, force_dervs );
 	#endif
 
 	PK_TIMER_STOP_2( XFLARE_B2_Simple_comp_force_dot );
@@ -523,7 +534,11 @@ CPKLAMatrixD CXF_B2_Simple::compute_force_dervs(
 
 	PK_TIMER_START_2( XFLARE_B2_Simple_comp_force_dervs );
 
-	const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[ species ];
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[ species ].ToMatrixD();
+	#else
+		const CPKLAMatrixD descriptor_force_dervs = desc.m_descriptor_force_dervs[ species ];
+	#endif
 
 	PK_TIMER_STOP_2( XFLARE_B2_Simple_comp_force_dervs );
 

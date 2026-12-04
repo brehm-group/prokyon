@@ -152,6 +152,13 @@ void CXF_DescriptorValues::CheckLowPrecRange( int kernel ) const {
 					kernel, CPKCustomFloat_ForceDervs::max_value() );
 				PKABORT;
 			}
+			for (int s = 0; s < (int)m_descriptor_force_dervs.size(); s++) {
+				if (m_descriptor_force_dervs[ s ].HasNonFinite()) {
+					m_IN.pkiprintf_err( "\nCXF_DescriptorValues::CheckLowPrecRange(): Error: Descriptor force derivatives of kernel %d, species %d exceed the 16 bit range (max %g); use 32 for PK_XFLARE_LOWPREC_FORCE_DERVS.\n\n",
+						kernel, s, CPKCustomFloat_ForceDervs::max_value() );
+					PKABORT;
+				}
+			}
 		}
 	#endif
 }
