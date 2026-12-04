@@ -731,7 +731,7 @@ TEST_F(SparseGPTest, CURKuuDropsMostRedundantFirst) {
 	// Snapshot the distinct descriptor rows of the most populated type
 	std::vector<CPKLAMatrixD> before_descriptors;
 	for (size_t k = 0; k < kernels.size(); k++)
-		before_descriptors.push_back(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]);
+		before_descriptors.push_back(desc_to_d(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]));
 
 	// Re-add one environment of that type -> an exact duplicate
 	const int duplicate_atom = first_atom_of_type(*struc_1, tmax);
@@ -762,7 +762,7 @@ TEST_F(SparseGPTest, CURKuuDropsMostRedundantFirst) {
 
 		// The survivors must be exactly the original distinct envs, i.e. the
 		// duplicate was dropped and no unique environment was lost.
-		EXPECT_TRUE(same_row_multiset(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax],
+		EXPECT_TRUE(same_row_multiset(desc_to_d(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]),
 		                              before_descriptors[k]))
 			<< "CUR dropped a unique environment instead of the duplicate, kernel " << k;
 	}
@@ -1298,14 +1298,14 @@ TEST_F(SparseGPTest, CUROneShotScoresEraseWholeFamily) {
 	// environments have to be pairwise distinct (a structure with symmetry-equivalent
 	// sites would add families of its own and change which one the ranking empties first)
 	for (size_t k = 0; k < kernels.size(); k++)
-		if (has_duplicate_rows(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]))
+		if (has_duplicate_rows(desc_to_d(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax])))
 			GTEST_SKIP() << "The structure already holds duplicate atom environments of type " << tmax;
 
 	// Snapshot the distinct descriptor rows of the most populated type. Clusters are added
 	// in atom order, so X is local row 0 and Y local row 1 of this type block.
 	std::vector<CPKLAMatrixD> before_descriptors;
 	for (size_t k = 0; k < kernels.size(); k++)
-		before_descriptors.push_back(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]);
+		before_descriptors.push_back(desc_to_d(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]));
 
 	// X becomes a triplet (original + 2 copies), Y a pair (original + 1 copy)
 	sparse_gp->add_training_structure(*struc_1);
@@ -1342,7 +1342,7 @@ TEST_F(SparseGPTest, CUROneShotScoresEraseWholeFamily) {
 			EXPECT_EQ(after[t], before[t]) << "kernel " << k << ", type " << t;
 
 		// The whole triplet is gone, and the pair is untouched
-		const CPKLAMatrixD& rows = sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax];
+		const CPKLAMatrixD& rows = desc_to_d(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]);
 		EXPECT_EQ(count_rows_equal_to(rows, before_descriptors[k], 0), 0)
 			<< "One-shot CUR kept a copy of the triplet, kernel " << k;
 		EXPECT_EQ(count_rows_equal_to(rows, before_descriptors[k], 1), 2)
@@ -1378,13 +1378,13 @@ TEST_F(SparseGPTest, CURSeqScoresKeepsOneCopyPerFamily) {
 	// X and Y must become the ONLY duplicate families of this type, otherwise a base frame
 	// group would lose a member too and the surviving rows could not match the base set
 	for (size_t k = 0; k < kernels.size(); k++)
-		if (has_duplicate_rows(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]))
+		if (has_duplicate_rows(desc_to_d(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax])))
 			GTEST_SKIP() << "The structure already holds duplicate atom environments of type " << tmax;
 
 	// Snapshot the distinct descriptor rows of the most populated type
 	std::vector<CPKLAMatrixD> before_descriptors;
 	for (size_t k = 0; k < kernels.size(); k++)
-		before_descriptors.push_back(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]);
+		before_descriptors.push_back(desc_to_d(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]));
 
 	// X becomes a triplet (original + 2 copies), Y a pair (original + 1 copy)
 	sparse_gp->add_training_structure(*struc_1);
@@ -1416,7 +1416,7 @@ TEST_F(SparseGPTest, CURSeqScoresKeepsOneCopyPerFamily) {
 			EXPECT_EQ(after[t], before[t]) << "kernel " << k << ", type " << t;
 
 		// Every original env survives exactly once: no env erased, no duplicate kept
-		EXPECT_TRUE(same_row_multiset(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax],
+		EXPECT_TRUE(same_row_multiset(desc_to_d(sparse_gp->m_sparse_descriptors[k].m_descriptors[tmax]),
 		                              before_descriptors[k]))
 			<< "Sequential CUR erased an environment or kept a duplicate, kernel " << k;
 	}
@@ -1452,7 +1452,7 @@ TEST_F(SparseGPTest, CURSeqScoresMatchesOneShotOnPairs) {
 		gp.add_training_structure(*struc_1);
 		gp.add_all_environments(*struc_1, false); // No CUR
 
-		const CPKLAMatrixD before_rows = gp.m_sparse_descriptors[0].m_descriptors[tmax];
+		const CPKLAMatrixD before_rows = desc_to_d(gp.m_sparse_descriptors[0].m_descriptors[tmax]);
 
 		// Two duplicate pairs, each an original (frame 0) plus a re-add (frame 1)
 		gp.add_training_structure(*struc_1);
@@ -1463,7 +1463,7 @@ TEST_F(SparseGPTest, CURSeqScoresMatchesOneShotOnPairs) {
 
 		EXPECT_EQ(gp.m_sparse_descriptors[0].m_n_clusters_by_type[tmax], before[tmax])
 			<< "Mismatch for seq " << seq;
-		EXPECT_TRUE(same_row_multiset(gp.m_sparse_descriptors[0].m_descriptors[tmax], before_rows))
+		EXPECT_TRUE(same_row_multiset(desc_to_d(gp.m_sparse_descriptors[0].m_descriptors[tmax]), before_rows))
 			<< "One copy per pair was not restored, seq " << seq;
 	}
 }
@@ -1578,7 +1578,7 @@ TEST_F(SparseGPTest, RemoveSparseEnvsKeepsCorrectRows) {
 		id_discard.push_back(cum_t + i); // already ascending
 
 	// Snapshot containers before removing envs
-	const CPKLAMatrixD old_desc = sd.m_descriptors[t];
+	const CPKLAMatrixD old_desc = desc_to_d(sd.m_descriptors[t]);
 	const CPKLAVectorD old_norm = sd.m_descriptor_norms[t];
 	const CPKLAVectorD old_cut  = sd.m_cutoff_values[t];
 	const CPKLAMatrixD old_Kuu  = sparse_gp->m_Kuu_kernels[k];
@@ -1599,7 +1599,7 @@ TEST_F(SparseGPTest, RemoveSparseEnvsKeepsCorrectRows) {
 	for (int j = 0; j < (int)kept_local.size(); j++) {
 		const int src = kept_local[j];
 		for (int col = 0; col < sd.m_descriptors[t].GetCols(); col++)
-			EXPECT_DOUBLE_EQ(sd.m_descriptors[t](j, col), old_desc(src, col))
+			EXPECT_DOUBLE_EQ((double)sd.m_descriptors[t](j, col), old_desc(src, col))
 				<< "Wrong descriptor row kept (type " << t << ", new row " << j << ")";
 		EXPECT_DOUBLE_EQ(sd.m_descriptor_norms[t](j), old_norm(src));
 		EXPECT_DOUBLE_EQ(sd.m_cutoff_values[t](j), old_cut(src));

@@ -1,7 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <random>
+
+#ifdef _OPENMP
+	#include <omp.h>
+#endif
 
 #include "test_instance.h"
 #include "../src/core/pk_linalg.h"
@@ -920,5 +925,125 @@ TEST(LinalgQRRemoveRows, OneKeptRow) {
 
 TEST(LinalgQRRemoveRows, NoColumns) {
 	check_qr_remove_rows(30, 1, {1, 10}, 0, 229);
+}
+
+
+
+// Reduced Precision Storage --------------------------------------
+
+namespace {
+
+using CustomMat = CPKLAMatrixCustom<CPKCustomFloat_DescVals>;
+
+
+// The matrix rounded to the descriptor storage type
+CustomMat to_custom(const CPKLAMatrixD& a) {
+	CustomMat c(m_IN, a.GetRows(), a.GetCols());
+	for (int i = 0; i < a.GetRows(); i++)
+		for (int j = 0; j < a.GetCols(); j++)
+			c(i, j).store(a(i, j));
+	return c;
+}
+
+
+// The three overloads of A * B (transpose_b false) or A * B^T against the FP64 product of the rounded inputs
+void check_custom_products(const CustomMat& a, const CustomMat& b, bool transpose_b, double rel_tol) {
+	const CPKLAMatrixD ad = a.ToMatrixD();
+	const CPKLAMatrixD bd = b.ToMatrixD();
+	const CPKLAMatrixD ref = transpose_b ? LA_MatMatMul_NT(ad, bd) : LA_MatMatMul(ad, bd);
+
+	std::vector<CPKLAMatrixD> c;
+	if (transpose_b) {
+		c.push_back(LA_MatMatMul_NT_Custom(ad, b));
+		c.push_back(LA_MatMatMul_NT_Custom(a, bd));
+		c.push_back(LA_MatMatMul_NT_Custom(a, b));
+	} else {
+		c.push_back(LA_MatMatMul_Custom(ad, b));
+		c.push_back(LA_MatMatMul_Custom(a, bd));
+		c.push_back(LA_MatMatMul_Custom(a, b));
+	}
+	for (int i = 0; i < (int)c.size(); i++) {
+		ASSERT_EQ(c[i].GetRows(), ref.GetRows()) << "overload " << i;
+		ASSERT_EQ(c[i].GetCols(), ref.GetCols()) << "overload " << i;
+		EXPECT_LE(max_abs(LA_MatDiff(c[i], ref)), rel_tol * max_abs(ref)) << "overload " << i;
+	}
+}
+
+} // namespace
+
+
+TEST(LinalgCustomGemm, NonSquare) {
+	check_custom_products(to_custom(random_matrix(7, 5, 301)), to_custom(random_matrix(5, 3, 307)), false, 1e-14);
+	check_custom_products(to_custom(random_matrix(3, 5, 311)), to_custom(random_matrix(5, 7, 313)), false, 1e-14);
+}
+
+
+TEST(LinalgCustomGemm, TransposedSplitK) {
+	// K = 4200 spans nine k-blocks of 512, so up to 8 threads share K
+	const CustomMat a = to_custom(random_matrix(40, 4200, 317));
+	const CustomMat b = to_custom(random_matrix(30, 4200, 331));
+#ifdef _OPENMP
+	const int saved_threads = omp_get_max_threads();
+#endif
+	for (int threads : {1, 2, 8}) {
+#ifdef _OPENMP
+		omp_set_num_threads(threads);
+#endif
+		SCOPED_TRACE(testing::Message() << threads << " threads");
+		check_custom_products(a, b, true, 1e-12);
+	}
+#ifdef _OPENMP
+	omp_set_num_threads(saved_threads);
+#endif
+}
+
+
+TEST(LinalgCustomFloat, Fp16IsFinite) {
+	// The 16 bit descriptor type, largest value 1023.5
+	using F16 = CPKCustomFloat<16, 5, 6>;
+	F16 x;
+	x.store(F16::max_value());
+	EXPECT_TRUE(x.is_finite());
+	x.store(-F16::max_value());
+	EXPECT_TRUE(x.is_finite());
+	x.store(2.0 * F16::max_value());
+	EXPECT_FALSE(x.is_finite());
+	x.store(-2.0 * F16::max_value());
+	EXPECT_FALSE(x.is_finite());
+	x.store(std::numeric_limits<double>::infinity());
+	EXPECT_FALSE(x.is_finite());
+	x.store(std::numeric_limits<double>::quiet_NaN());
+	EXPECT_FALSE(x.is_finite());
+}
+
+
+TEST(LinalgCustomFloat, HasNonFinite) {
+	CustomMat a = to_custom(random_matrix(4, 3, 337));
+	EXPECT_FALSE(a.HasNonFinite());
+	a(2, 1).store(std::numeric_limits<double>::infinity());
+	EXPECT_TRUE(a.HasNonFinite());
+	a(2, 1).store(0.5);
+	a(3, 2).store(std::numeric_limits<double>::quiet_NaN());
+	EXPECT_TRUE(a.HasNonFinite());
+	a(3, 2).store(0.5);
+	EXPECT_FALSE(a.HasNonFinite());
+	if constexpr (CPKCustomFloat_DescVals::_p1 == 16) {
+		a(0, 0).store(2.0 * CPKCustomFloat_DescVals::max_value());
+		EXPECT_TRUE(a.HasNonFinite());
+	}
+
+	// Real or imaginary part
+	CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs> c(m_IN, 2, 2);
+	for (int i = 0; i < 2; i++)
+		for (int j = 0; j < 2; j++) {
+			c(i, j).re.store(0.25);
+			c(i, j).im.store(-0.25);
+		}
+	EXPECT_FALSE(c.HasNonFinite());
+	c(1, 0).im.store(std::numeric_limits<double>::quiet_NaN());
+	EXPECT_TRUE(c.HasNonFinite());
+	c(1, 0).im.store(0.0);
+	c(0, 1).re.store(std::numeric_limits<double>::infinity());
+	EXPECT_TRUE(c.HasNonFinite());
 }
 

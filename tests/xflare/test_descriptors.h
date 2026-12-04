@@ -22,6 +22,29 @@
 
 
 
+// Convert between CPKLAMatrixD and the storage type of m_descriptors
+#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+	inline CPKLAMatrixD desc_to_d( const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & m ) {
+		return m.ToMatrixD();
+	}
+	inline CPKLAMatrixCustom<CPKCustomFloat_DescVals> desc_from_d( const CPKLAMatrixD & m ) {
+		CPKLAMatrixCustom<CPKCustomFloat_DescVals> out( g_IN, m.GetRows(), m.GetCols() );
+		for (int r = 0; r < m.GetRows(); r++)
+			for (int c = 0; c < m.GetCols(); c++)
+				out( r, c ).store( m( r, c ) );
+		return out;
+	}
+#else
+	inline const CPKLAMatrixD & desc_to_d( const CPKLAMatrixD & m ) {
+		return m;
+	}
+	inline const CPKLAMatrixD & desc_from_d( const CPKLAMatrixD & m ) {
+		return m;
+	}
+#endif
+
+
+
 class DescriptorTest : public StructureTest {
 protected:
 	std::string radial_basis;
@@ -132,7 +155,7 @@ protected:
 
 				// Every single feature must be exactly zero
 				for (int n = 0; n < desc_vals.m_n_descriptors; n++) {
-					EXPECT_DOUBLE_EQ(desc_vals.m_descriptors[s](a, n), 0.0)
+					EXPECT_DOUBLE_EQ((double)desc_vals.m_descriptors[s](a, n), 0.0)
 						<< "Feature " << n << " is non-zero for isolated atom of species " << s;
 				} //n
 			} // cluster
@@ -174,7 +197,7 @@ protected:
 			for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
 				// out_file << desc_original.m_n_descriptors << "\n";
 				for (int n = 0; n < desc_original.m_n_descriptors; n++) {
-					EXPECT_NEAR(desc_original.m_descriptors[s](a, n), desc_shifted.m_descriptors[s](a, n), tolerance)
+					EXPECT_NEAR((double)desc_original.m_descriptors[s](a, n), (double)desc_shifted.m_descriptors[s](a, n), tolerance)
 						<< "Mismatch for species " << s << ", atom " << a << " at feature " << n;
 
 					// out_file << desc_original.m_descriptors[s](a, n) << ", " << desc_shifted.m_descriptors[s](a, n)
@@ -251,7 +274,7 @@ protected:
 		for (int s = 0; s < desc_original.m_n_types; s++) {
 			for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
 				for (int n = 0; n < desc_original.m_n_descriptors; n++) {
-					EXPECT_NEAR(desc_original.m_descriptors[s](a, n), desc_rotated.m_descriptors[s](a, n), tolerance)
+					EXPECT_NEAR((double)desc_original.m_descriptors[s](a, n), (double)desc_rotated.m_descriptors[s](a, n), tolerance)
 						<< "Mismatch for species " << s << ", atom " << a << " at feature " << n;
 
 					// out_file << desc_original.m_descriptors[s](a, n) << ", " << desc_rotated.m_descriptors[s](a, n)
@@ -287,7 +310,7 @@ protected:
 		int s = species[0];
 		for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
 			for (int n = 0; n < desc_original.m_n_descriptors; n++) {
-				EXPECT_NEAR(desc_original.m_descriptors[s](a, n), desc_swapped.m_descriptors[s](a, n), tolerance)
+				EXPECT_NEAR((double)desc_original.m_descriptors[s](a, n), (double)desc_swapped.m_descriptors[s](a, n), tolerance)
 					<< "Mismatch for atom " << a << " at feature " << n;
 			} // n
 		} // cluster
@@ -307,7 +330,7 @@ protected:
 		int n_d = desc_original.m_n_descriptors;
 
 		double delta     = 1e-6;
-#ifdef PK_XFLARE_FORCE_DERVS_SP
+#if defined(PK_XFLARE_LOWPREC_FORCE_DERVS) && (PK_XFLARE_LOWPREC_FORCE_DERVS == 32)
 		double tolerance = 1e-6; // Single-precision force_dervs: errors up to ~4e-8
 #else
 		double tolerance = 1e-8;
@@ -328,7 +351,7 @@ protected:
 			// Use size (n_descriptors x n_descriptors) to get all features
 			CPKLAMatrixD identity_env = CPKLAMatrixD::Identity(m_IN, n_d, n_d);
 			// The output will be a transposed matrix: (n_d) x (n_neighbors * 3)
-			CPKLAMatrixD lowmem_force_dot = desc.compute_force_dot(identity_env, desc_original, s);
+			CPKLAMatrixD lowmem_force_dot = desc.compute_force_dot(desc_from_d(identity_env), desc_original, s);
 #endif
 
 			for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
@@ -379,7 +402,7 @@ protected:
 						for (int n = 0; n < n_d; n++) {
 
 							// Compute numerical derivative using Central Finite Difference
-							double num_derv = (desc_frwd.m_descriptors[s](a, n) - desc_bkwd.m_descriptors[s](a, n)) / (2.0 * delta);
+							double num_derv = ((double)desc_frwd.m_descriptors[s](a, n) - (double)desc_bkwd.m_descriptors[s](a, n)) / (2.0 * delta);
 
 							// Aggregate analytical derivatives for all images of a neighbor
 							double anal_derv = 0.0;
@@ -444,7 +467,7 @@ protected:
 				continue;
 
 			CPKLAMatrixD force_dervs = desc.compute_force_dervs(desc_vals, s);
-			CPKLAMatrixD force_dot = desc.compute_force_dot(identity_env, desc_vals, s);
+			CPKLAMatrixD force_dot = desc.compute_force_dot(desc_from_d(identity_env), desc_vals, s);
 
 			ASSERT_EQ(force_dervs.GetRows(), force_dot.GetCols());
 			ASSERT_EQ(force_dervs.GetCols(), force_dot.GetRows());
@@ -512,7 +535,7 @@ protected:
 				// rather than trusted from descriptor_norms.
 				double raw_norm_sq = 0.0;
 				for (int n = 0; n < n_d; n++)
-					raw_norm_sq += desc_raw.m_descriptors[s](a, n) * desc_raw.m_descriptors[s](a, n);
+					raw_norm_sq += (double)desc_raw.m_descriptors[s](a, n) * (double)desc_raw.m_descriptors[s](a, n);
 				const double raw_norm = std::sqrt(raw_norm_sq);
 
 				// An atom with no neighbors has no direction to normalize. Both descriptors
@@ -524,7 +547,7 @@ protected:
 					EXPECT_DOUBLE_EQ(desc_norm.m_unnormalized_norms[s](a), 0.0)
 						<< "Empty environment reports a non-zero unnormalized norm, species " << s << ", cluster " << a;
 					for (int n = 0; n < n_d; n++)
-						EXPECT_DOUBLE_EQ(desc_norm.m_descriptors[s](a, n), 0.0)
+						EXPECT_DOUBLE_EQ((double)desc_norm.m_descriptors[s](a, n), 0.0)
 							<< "Empty environment has feature " << n << " non-zero, species " << s;
 					continue;
 				}
@@ -536,7 +559,7 @@ protected:
 				// 2. The stored features are a unit vector.
 				double norm_sq = 0.0;
 				for (int n = 0; n < n_d; n++)
-					norm_sq += desc_norm.m_descriptors[s](a, n) * desc_norm.m_descriptors[s](a, n);
+					norm_sq += (double)desc_norm.m_descriptors[s](a, n) * (double)desc_norm.m_descriptors[s](a, n);
 				EXPECT_NEAR(std::sqrt(norm_sq), 1.0, tolerance)
 					<< "Stored descriptor is not unit length, species " << s << ", cluster " << a;
 
@@ -549,8 +572,8 @@ protected:
 				// unnormalized descriptor feature by feature. Catches a normalization that
 				// used the wrong atom's norm, or that perturbed the direction.
 				for (int n = 0; n < n_d; n++) {
-					const double restored = desc_norm.m_descriptors[s](a, n) * desc_norm.m_unnormalized_norms[s](a);
-					EXPECT_NEAR(restored, desc_raw.m_descriptors[s](a, n), tolerance * raw_norm)
+					const double restored = (double)desc_norm.m_descriptors[s](a, n) * desc_norm.m_unnormalized_norms[s](a);
+					EXPECT_NEAR(restored, (double)desc_raw.m_descriptors[s](a, n), tolerance * raw_norm)
 						<< "Rescaled feature " << n << " does not reproduce the unnormalized "
 						<< "descriptor, species " << s << ", cluster " << a;
 				}
@@ -562,7 +585,7 @@ protected:
 #ifdef PK_XFLARE_LOWMEM
 			CPKLAMatrixD identity_env = CPKLAMatrixD::Identity(m_IN, n_d, n_d);
 			// Transposed layout: (n_d) x (n_neighbors * 3)
-			CPKLAMatrixD grad = norm_desc.compute_force_dot(identity_env, desc_norm, s);
+			CPKLAMatrixD grad = norm_desc.compute_force_dot(desc_from_d(identity_env), desc_norm, s);
 #endif
 			for (int a = 0; a < desc_norm.m_n_clusters_by_type[s]; a++) {
 
@@ -584,7 +607,7 @@ protected:
 #else
 							const double g = desc_norm.m_descriptor_force_dervs[s](force_row, n);
 #endif
-							dot += g * desc_norm.m_descriptors[s](a, n);
+							dot += g * (double)desc_norm.m_descriptors[s](a, n);
 							grad_norm_sq += g * g;
 						}
 

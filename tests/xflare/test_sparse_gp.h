@@ -1187,8 +1187,8 @@ protected:
 
 		bool duplicates = false;
 		for (int k = 0; k < sparse_gp->m_n_kernels; k++)
-			for (const CPKLAMatrixD& d : sparse_gp->m_sparse_descriptors[k].m_descriptors)
-				duplicates = duplicates || has_duplicate_rows(d);
+			for (const auto& d : sparse_gp->m_sparse_descriptors[k].m_descriptors)
+				duplicates = duplicates || has_duplicate_rows(desc_to_d(d));
 		ASSERT_TRUE(duplicates) << "The sparse set holds no exact duplicates";
 
 		check_duplicates_vs_QR(fresh, "after the cache build");

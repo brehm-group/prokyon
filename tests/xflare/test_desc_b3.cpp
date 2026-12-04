@@ -130,7 +130,7 @@ TEST_F(B3Test, ReducedAngularBasis) {
 					max_abs = std::max(max_abs, std::abs(r));
 
 				for (int c = 0; c < (int)ref.size(); c++)
-					EXPECT_NEAR(desc.m_descriptors[s](a, c), ref[c], 1e-13 * max_abs) << "lmax " << lm << ", species " << s << ", atom " << a << ", column " << c;
+					EXPECT_NEAR((double)desc.m_descriptors[s](a, c), ref[c], 1e-13 * max_abs) << "lmax " << lm << ", species " << s << ", atom " << a << ", column " << c;
 
 				for (int c = 0; c < (int)odd.size(); c++)
 					EXPECT_NEAR(odd[c], 0.0, 1e-13 * max_abs) << "lmax " << lm << ", species " << s << ", atom " << a << ", odd component " << c;

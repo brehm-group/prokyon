@@ -3,6 +3,7 @@
 #include "../test_instance.h"
 #include "../../src/core/pk_math.h"
 #include "../../src/xflare/descriptors/descriptor.h"
+#include "test_descriptors.h"
 
 
 
@@ -46,7 +47,7 @@ CXF_DescriptorValues create_mock_descriptor_values() {
 	CPKLAVectorD cutoffs_type1(g_IN, 3);
 	cutoffs_type1(0) = 1.0; cutoffs_type1(1) = 1.0; cutoffs_type1(2) = 1.0;
 
-	desc_val.m_descriptors = {desc_type0, desc_type1};
+	desc_val.m_descriptors = {desc_from_d(desc_type0), desc_from_d(desc_type1)};
 	desc_val.m_descriptor_norms = {norms_type0, norms_type1};
 	desc_val.m_cutoff_values = {cutoffs_type0, cutoffs_type1};
 
@@ -73,13 +74,13 @@ TEST(ClusterDescriptorTest, AddAllClusters) {
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[1], 3);
 
 	// Verify data copied correctly (check Cluster 1 from Type 0)
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[0](1, 0), 2.1);
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[0](1, 2), 2.3);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](1, 0), 2.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](1, 2), 2.3);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[0](1), 20.0);
 
 	// Verify data copied correctly (check Cluster 4 from Type 1)
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[1](2, 0), 5.1);
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[1](2, 2), 5.3);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](2, 0), 5.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](2, 2), 5.3);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](2), 50.0);
 }
 
@@ -100,15 +101,15 @@ TEST(ClusterDescriptorTest, AddClustersByIndex) {
 
 	// Verify the data mapped correctly
 	// The new index 0 of Type 0 should be the old Cluster 1
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[0](0, 0), 2.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](0, 0), 2.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[0](0), 20.0);
 
 	// The new index 0 of Type 1 should be the old Cluster 3
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[1](0, 0), 4.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](0, 0), 4.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](0), 40.0);
 
 	// The new index 1 of Type 1 should be the old Cluster 4
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[1](1, 0), 5.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](1, 0), 5.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](1), 50.0);
 }
 
@@ -134,15 +135,15 @@ TEST(ClusterDescriptorTest, AddClustersByType) {
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[1], 2);
 
 	// Verify Type 0
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[0](0, 0), 2.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](0, 0), 2.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[0](0), 20.0);
 
 	// Verify Type 1, first extracted cluster
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[1](0, 1), 3.2);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](0, 1), 3.2);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](0), 30.0);
 
 	// Verify Type 1, second extracted cluster
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[1](1, 1), 5.2);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](1, 1), 5.2);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](1), 50.0);
 }
 
@@ -158,7 +159,7 @@ TEST(ClusterDescriptorTest, AddClustersRepeatedly) {
 
 	// Type 0 should have 1 cluster (Cluster 0)
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[0], 1);
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[0](0, 0), 1.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](0, 0), 1.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[0](0), 10.0);
 
 	// Add cluster 4 (Type 1)
@@ -167,7 +168,7 @@ TEST(ClusterDescriptorTest, AddClustersRepeatedly) {
 
 	// Type 1 should have 1 cluster (Cluster 4)
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[1], 1);
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[1](0, 0), 5.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](0, 0), 5.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](0), 50.0);
 
 	// Add cluster 3 (Type 1)
@@ -176,8 +177,8 @@ TEST(ClusterDescriptorTest, AddClustersRepeatedly) {
 
 	// Type 1 should have 2 clusters now (Cluster 4 and 3)
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[1], 2);
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[1](0, 0), 5.1);
-	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptors[1](1, 0), 4.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](0, 0), 5.1);
+	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](1, 0), 4.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](0), 50.0);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](1), 40.0);
 }

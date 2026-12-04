@@ -51,7 +51,7 @@ protected:
 				}
 
 				for (int n = 0; n < a.m_n_descriptors; n++)
-					EXPECT_DOUBLE_EQ(a.m_descriptors[s](c, n), b.m_descriptors[s](c, n))
+					EXPECT_DOUBLE_EQ((double)a.m_descriptors[s](c, n), (double)b.m_descriptors[s](c, n))
 						<< "Mismatch for species " << s << ", cluster " << c << ", feature " << n;
 			}
 
@@ -164,10 +164,10 @@ TEST_F(MultiCutoffTest, ExcludedNeighborSpeciesZeroesItsBlocks) {
 						const bool touches_excluded = ((n1 / N) == excluded) || ((n2 / N) == excluded);
 
 						if (touches_excluded)
-							EXPECT_DOUBLE_EQ(desc_vals.m_descriptors[s](c, counter), 0.0)
+							EXPECT_DOUBLE_EQ((double)desc_vals.m_descriptors[s](c, counter), 0.0)
 								<< "Feature " << counter << " of species " << s << ", cluster " << c
 								<< " pairs the excluded species but is non-zero";
-						else if (desc_vals.m_descriptors[s](c, counter) != 0.0)
+						else if ((double)desc_vals.m_descriptors[s](c, counter) != 0.0)
 							nonzero_elsewhere++;
 
 						counter++;
