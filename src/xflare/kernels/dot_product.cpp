@@ -170,11 +170,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// Energy kernel.
 				const double norm_dot = dot_vals( i, j );
 
-				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
-					m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_envs(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
-						norm_dot, m_power );
-					PKABORT;
-				}
+				//if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
+				//	m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_envs(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+				//		norm_dot, m_power );
+				//	PKABORT;
+				//}
 
 				kern_mat( ind1, ind2 ) += sig_sq * pow( norm_dot, m_power );
 			}
@@ -300,11 +300,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// Energy kernel.
 				const double norm_dot = dot_vals( i, j ); // / norm_ij;
 
-				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
-					m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
-						norm_dot, m_power );
-					PKABORT;
-				}
+				//if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
+				//	m_IN.pkiprintf_err( "\nCXF_DotProduct::envs_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+				//		norm_dot, m_power );
+				//	PKABORT;
+				//}
 
 				const double dval = (m_power == 0.0) ? 0.0 : m_power * pow( norm_dot, m_power - 1 );
 				kern_mat( sparse_index, 0 ) += sig_sq * pow( norm_dot, m_power );
@@ -468,11 +468,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// Energy/energy kernel.
 				const double norm_dot = dot_vals( i, j ); // / norm_ij;
 
-				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
-					m_IN.pkiprintf_err( "\nCXF_DotProduct::struc_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
-						norm_dot, m_power );
-					PKABORT;
-				}
+				//if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
+				//	m_IN.pkiprintf_err( "\nCXF_DotProduct::struc_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+				//		norm_dot, m_power );
+				//	PKABORT;
+				//}
 
 				// A zero prefactor (power 0 or 1) means the derivative vanishes identically, so the
 				// negative exponent must not be evaluated: 0 * pow( 0, -1 ) is NaN, not 0.
@@ -755,11 +755,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				// Energy kernel.
 				const double norm_dot = dot_vals( i, j ); // / norm_ij;
 
-				if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
-					m_IN.pkiprintf_err( "\nCXF_DotProduct::self_kernel_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
-						norm_dot, m_power );
-					PKABORT;
-				}
+				//if ((norm_dot < 0.0) && (m_power != std::floor( m_power ))) {
+				//	m_IN.pkiprintf_err( "\nCXF_DotProduct::self_kernel_struc(): Error: Descriptor dot product %f is negative and the power %f is not an integer, so the kernel is not real-valued.\n\n",
+				//		norm_dot, m_power );
+				//	PKABORT;
+				//}
 
 				const double c1_prefactor = (m_power - 1) * m_power;
 

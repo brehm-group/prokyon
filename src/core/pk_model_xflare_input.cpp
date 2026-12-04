@@ -775,7 +775,7 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 
 			if (power <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"power\" must be positive, but %f was given in input line %d.\n\n",
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"power\" must be positive, but %d was given in input line %d.\n\n",
 					power, li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
