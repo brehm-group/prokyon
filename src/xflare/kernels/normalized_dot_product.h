@@ -113,7 +113,7 @@ public:
 
 
 	double m_sigma, m_sig2;
-	int m_power;
+	const int m_power;
 
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		CPKLAMatrixD_Workspace m_mForceDotWorkspace;

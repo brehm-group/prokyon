@@ -66,7 +66,7 @@
 
 
 
-CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst ) : CXF_Kernel( inst )
+CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst ) : CXF_Kernel( inst ), m_power( 2 )
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		, m_mForceDotWorkspace( inst )
 	#endif
@@ -77,7 +77,7 @@ CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst ) : CXF_K
 
 
 CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst, double sigma, int power )
-	: CXF_Kernel( inst )
+	: CXF_Kernel( inst ), m_power( power )
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		, m_mForceDotWorkspace( inst )
 	#endif
@@ -93,7 +93,6 @@ CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst, double s
 
 	m_sigma = sigma;
 	m_sig2 = sigma * sigma;
-	m_power = power;
 	m_kernel_name = "NormalizedDotProduct";
 
 	// Set kernel hyperparameters.
