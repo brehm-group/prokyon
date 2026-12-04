@@ -259,6 +259,8 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( LINALG_Mat_Assign                   );
 	ADD_TIMER( LINALG_Mat_Resize                   );
 	ADD_TIMER( LINALG_Mat_ConsResize               );
+	ADD_TIMER( LINALG_Mat_HasNonFinite             );
+	ADD_TIMER( LINALG_Mat_ToMatrixD                );
 }
 
 

@@ -227,6 +227,8 @@ class CPKInstance;
 #define PK_TIMER_LINALG_Mat_Assign                    194
 #define PK_TIMER_LINALG_Mat_Resize                    195
 #define PK_TIMER_LINALG_Mat_ConsResize                196
+#define PK_TIMER_LINALG_Mat_HasNonFinite              197
+#define PK_TIMER_LINALG_Mat_ToMatrixD                 198
 
 // End for the individual timers
 

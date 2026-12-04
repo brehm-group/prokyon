@@ -5234,6 +5234,7 @@ CPKLAVectorD_Eigen CPKLAMatrixCustom_Eigen<basetype>::GetRowVector( int i ) cons
 
 template <typename basetype>
 CPKLAMatrixD_Eigen CPKLAMatrixCustom_Eigen<basetype>::ToMatrixD() const {
+	PK_TIMER_START_3( LINALG_Mat_ToMatrixD );
 	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
 	CPKLAMatrixD_Eigen tmp( m_IN, (int)pmat.rows(), (int)pmat.cols() );
 	double *d = tmp.GetRawPointer_CM_RW();
@@ -5241,6 +5242,7 @@ CPKLAMatrixD_Eigen CPKLAMatrixCustom_Eigen<basetype>::ToMatrixD() const {
 	const size_t n = (size_t)pmat.rows() * (size_t)pmat.cols();
 	for (size_t z=0;z<n;z++)
 		d[ z ] = (double)p[ z ];
+	PK_TIMER_STOP_3( LINALG_Mat_ToMatrixD );
 	return tmp;
 }
 
@@ -5249,13 +5251,19 @@ CPKLAMatrixD_Eigen CPKLAMatrixCustom_Eigen<basetype>::ToMatrixD() const {
 
 template <typename basetype>
 bool CPKLAMatrixCustom_Eigen<basetype>::HasNonFinite() const {
+	PK_TIMER_START_3( LINALG_Mat_HasNonFinite );
 	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
 	const basetype *p = pmat.data();
 	const size_t n = (size_t)pmat.rows() * (size_t)pmat.cols();
-	for (size_t z=0;z<n;z++)
-		if (!p[ z ].is_finite())
-			return true;
-	return false;
+	bool result = false;
+	for (size_t z=0;z<n;z++) {
+		if (!p[ z ].is_finite()) {
+			result = true;
+			break;
+		}
+	}
+	PK_TIMER_STOP_3( LINALG_Mat_HasNonFinite );
+	return result;
 }
 
 
@@ -5669,13 +5677,19 @@ CPKLAVectorC_Eigen CPKLAMatrixComplexCustom_Eigen<basetype>::GetRowVector( int i
 
 template <typename basetype>
 bool CPKLAMatrixComplexCustom_Eigen<basetype>::HasNonFinite() const {
+	PK_TIMER_START_3( LINALG_Mat_HasNonFinite );
 	const Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
 	const CPKCustomComplex<basetype> *p = pmat.data();
 	const size_t n = (size_t)pmat.rows() * (size_t)pmat.cols();
-	for (size_t z=0;z<n;z++)
-		if (!p[ z ].re.is_finite() || !p[ z ].im.is_finite())
-			return true;
-	return false;
+	bool result = false;
+	for (size_t z=0;z<n;z++) {
+		if (!p[ z ].re.is_finite() || !p[ z ].im.is_finite()) {
+			result = true;
+			break;
+		}
+	}
+	PK_TIMER_STOP_3( LINALG_Mat_HasNonFinite );
+	return result;
 }
 
 
