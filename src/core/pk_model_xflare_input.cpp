@@ -153,7 +153,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
 
 		sec_kernel->CreateMissingEntry_Flag(       "type",               "NDP",               PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real(       "power",              2.0,                 PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel->CreateMissingEntry_Integer(    "power",              2,                   PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateMissingEntry_Real_Unit(  "sigma",              100.0, "kJ mol^-1",  PK_DATABASE_SOURCE_DEFAULT );
 
 		sec_kernel->CreateMissingEntry_Flag(       "env_selector",       "scaled_local",      PK_DATABASE_SOURCE_DEFAULT );
@@ -768,9 +768,10 @@ int CPKModel_XFlare::Parse_Input() {
 
 		if (Match( ts, "NDP" )) {
 
-			double sigma, power;
+			double sigma;
+			int power;
 
-			if (!sec_kernel->GetReal( power, "power", "CPKModel_XFlare::Parse_Input()", &li ))
+			if (!sec_kernel->GetInteger( power, "power", "CPKModel_XFlare::Parse_Input()", &li ))
 				return PK_ERR_INVALID_FILE_FORMAT;
 
 			if (power <= 0) {
@@ -791,7 +792,7 @@ int CPKModel_XFlare::Parse_Input() {
 			// sigma is given in kJ mol^-1
 			m_pImpl->m_oaKernels.push_back( new CXF_NormalizedDotProduct( m_IN, sigma * m_fUnitFactor, power ) );
 
-			fp.m_fKernelPower = power;
+			fp.m_iKernelPower = power;
 
 		} else {
 

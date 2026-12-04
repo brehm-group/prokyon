@@ -133,7 +133,7 @@ class CPKXFlareKernelFingerprint {
 public:
 
 	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode;
-	double m_fKernelPower;
+	int m_iKernelPower;
 	int m_iNBasRad, m_iLMax;
 	std::vector<double> m_faCutoff; // As given, before the expansion by cutoff_mode
 };

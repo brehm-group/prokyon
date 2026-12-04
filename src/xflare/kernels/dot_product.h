@@ -56,7 +56,7 @@ public:
 
 	explicit CXF_DotProduct( CPKInstance & inst );
 
-	CXF_DotProduct( CPKInstance & inst, double sigma, double power );
+	CXF_DotProduct( CPKInstance & inst, double sigma, int power );
 
 	CPKLAMatrixD envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
 		const std::vector<double> & hyps ) override;
@@ -100,7 +100,8 @@ public:
 	/*******************************************************/
 
 
-	double m_sigma, m_sig2, m_power;
+	double m_sigma, m_sig2;
+	int m_power;
 };
 
 

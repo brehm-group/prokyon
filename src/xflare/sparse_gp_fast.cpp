@@ -54,6 +54,7 @@
 #include "sparse_gp.h"
 #include "structure.h"
 #include "kernels/kernel.h"
+#include "kernels/normalized_dot_product.h"
 #include "descriptors/descriptor.h"
 #include "../core/pk_linalg.h"
 
@@ -166,6 +167,201 @@ namespace {
 // 2. Descriptor kind dispatch & error helper
 // -----------------------------------------------------------------------------
 constexpr double kEmptyThresh = 1.0e-8;
+
+
+
+
+// -----------------------------------------------------------------------------
+// 2b. Integer kernel-power helpers (NormalizedDotProduct::m_power >= 1),
+// using if constexpr for P = 1..4 and exponentiation-by-squaring for P >= 5 so std::pow is never called in hot loops
+// -----------------------------------------------------------------------------
+template <typename KernelPtr>
+inline int get_ndp_power(const KernelPtr kern) {
+	return static_cast<const CXF_NormalizedDotProduct *>(kern)->m_power;
+}
+
+
+
+
+template <int P>
+static inline double ipow_fixed(const double u) noexcept {
+	if constexpr (P == 0) {
+		return 1.0;
+	} else if constexpr (P == 1) {
+		return u;
+	} else if constexpr (P == 2) {
+		return u * u;
+	} else if constexpr (P == 3) {
+		return (u * u) * u;
+	} else if constexpr (P == 4) {
+		const double u2 = u * u;
+		return u2 * u2;
+	} else {
+		const double half = ipow_fixed<P / 2>(u);
+		return ((P & 1) != 0) ? ((half * half) * u) : (half * half);
+	}
+}
+
+
+
+
+static inline double ipow_runtime(const double u, const int p) noexcept {
+	double res  = 1.0;
+	double base = u;
+	int exp     = p;
+	while (exp > 0) {
+		if (exp & 1) res *= base;
+		exp >>= 1;
+		if (exp > 0) base *= base;
+	}
+	return res;
+}
+
+
+
+
+template <int P>
+static inline void fill_ndp_k_col_fixed(
+		const double * __restrict d_col,
+		const double * __restrict inv_ni,
+		const int n_sp,
+		const double inv_nj,
+		const double sig_sq,
+		double * __restrict k_col
+) noexcept {
+	if constexpr (P == 1) {
+		const double s_nj = sig_sq * inv_nj;
+		for (int i = 0; i < n_sp; ++i)
+			k_col[i] = (s_nj * inv_ni[i]) * d_col[i];
+	} else if constexpr (P == 2) {
+		const double s_nj2 = sig_sq * (inv_nj * inv_nj);
+		for (int i = 0; i < n_sp; ++i) {
+			const double di = d_col[i] * inv_ni[i];
+			k_col[i] = s_nj2 * (di * di);
+		}
+	} else {
+		for (int i = 0; i < n_sp; ++i) {
+			const double u = (d_col[i] * inv_ni[i]) * inv_nj;
+			k_col[i] = sig_sq * ipow_fixed<P>(u);
+		}
+	}
+}
+
+
+
+
+static inline void fill_ndp_k_col(
+		const double * __restrict d_col,
+		const double * __restrict inv_ni,
+		const int n_sp,
+		const double inv_nj,
+		const double sig_sq,
+		const int power,
+		double * __restrict k_col
+) noexcept {
+	switch (power) {
+		case 1: fill_ndp_k_col_fixed<1>(d_col, inv_ni, n_sp, inv_nj, sig_sq, k_col); break;
+		case 2: fill_ndp_k_col_fixed<2>(d_col, inv_ni, n_sp, inv_nj, sig_sq, k_col); break;
+		case 3: fill_ndp_k_col_fixed<3>(d_col, inv_ni, n_sp, inv_nj, sig_sq, k_col); break;
+		case 4: fill_ndp_k_col_fixed<4>(d_col, inv_ni, n_sp, inv_nj, sig_sq, k_col); break;
+		default:
+			for (int i = 0; i < n_sp; ++i) {
+				const double u = (d_col[i] * inv_ni[i]) * inv_nj;
+				k_col[i] = sig_sq * ipow_runtime(u, power);
+			}
+			break;
+	}
+}
+
+
+
+
+template <int P>
+static inline void compute_ndp_mean_weights_col_fixed(
+		const double * __restrict sa,
+		const double * __restrict inv_ni,
+		const double * __restrict d_col,
+		const int n_sp,
+		const double inv_nj,
+		double * __restrict w_col,
+		double & energy_j,
+		double & f2_coeff_j
+) noexcept {
+	const double inv_nj2 = inv_nj * inv_nj;
+	double sum_e = 0.0;
+
+	if constexpr (P == 1) {
+		for (int i = 0; i < n_sp; ++i) {
+			const double w = (sa[i] * inv_ni[i]) * inv_nj;
+			w_col[i] = w;
+			sum_e += w * d_col[i];
+		}
+		energy_j   = sum_e;
+		f2_coeff_j = sum_e * inv_nj2;
+	} else if constexpr (P == 2) {
+		const double two_inv_nj2 = 2.0 * inv_nj2;
+		for (int i = 0; i < n_sp; ++i) {
+			const double di = d_col[i] * inv_ni[i];
+			const double sd = sa[i] * di;
+			w_col[i] = (two_inv_nj2 * inv_ni[i]) * sd;
+			sum_e += sd * di;
+		}
+		energy_j   = sum_e * inv_nj2;
+		f2_coeff_j = two_inv_nj2 * energy_j;
+	} else {
+		constexpr double dp   = static_cast<double>(P);
+		const double p_inv_nj = dp * inv_nj;
+		for (int i = 0; i < n_sp; ++i) {
+			const double ini   = inv_ni[i];
+			const double u     = (d_col[i] * ini) * inv_nj;
+			const double u_pm1 = ipow_fixed<P - 1>(u);
+			const double su    = sa[i] * u_pm1;
+			w_col[i] = (p_inv_nj * ini) * su;
+			sum_e += su * u;
+		}
+		energy_j   = sum_e;
+		f2_coeff_j = (dp * inv_nj2) * sum_e;
+	}
+}
+
+
+
+
+static inline void compute_ndp_mean_weights_col(
+		const double * __restrict sa,
+		const double * __restrict inv_ni,
+		const double * __restrict d_col,
+		const int n_sp,
+		const double inv_nj,
+		const int power,
+		double * __restrict w_col,
+		double & energy_j,
+		double & f2_coeff_j
+) noexcept {
+	switch (power) {
+		case 1: compute_ndp_mean_weights_col_fixed<1>(sa, inv_ni, d_col, n_sp, inv_nj, w_col, energy_j, f2_coeff_j); break;
+		case 2: compute_ndp_mean_weights_col_fixed<2>(sa, inv_ni, d_col, n_sp, inv_nj, w_col, energy_j, f2_coeff_j); break;
+		case 3: compute_ndp_mean_weights_col_fixed<3>(sa, inv_ni, d_col, n_sp, inv_nj, w_col, energy_j, f2_coeff_j); break;
+		case 4: compute_ndp_mean_weights_col_fixed<4>(sa, inv_ni, d_col, n_sp, inv_nj, w_col, energy_j, f2_coeff_j); break;
+		default: {
+			const double dp       = static_cast<double>(power);
+			const double inv_nj2  = inv_nj * inv_nj;
+			const double p_inv_nj = dp * inv_nj;
+			double sum_e = 0.0;
+			for (int i = 0; i < n_sp; ++i) {
+				const double ini   = inv_ni[i];
+				const double u     = (d_col[i] * ini) * inv_nj;
+				const double u_pm1 = ipow_runtime(u, power - 1);
+				const double su    = sa[i] * u_pm1;
+				w_col[i] = (p_inv_nj * ini) * su;
+				sum_e += su * u;
+			}
+			energy_j   = sum_e;
+			f2_coeff_j = (dp * inv_nj2) * sum_e;
+			break;
+		}
+	}
+}
 
 
 
@@ -3734,6 +3930,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 		const CXF_ClusterDescriptor & envs,
 		const CXF_DescriptorValues & struc,
 		const double sig_sq,
+		const int power,
 		const LInvSpeciesCache::KernelBlock & kb,
 		const KernelDotSlot & slot,
 		PredWorkspace & ws,
@@ -3763,16 +3960,30 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 	const double * dot_ptr = (total_dot > 0) ? slot.dot_buf.ptr : nullptr;
 	const auto & dot_off   = slot.cached_dot_off;
 
-	// Precompute inv_nr2[s][i] = sig_sq / norm_i^2 (0 if norm_i < kEmptyThresh)
-	std::vector<std::vector<double>> inv_nr2(n_types);
+	//// Precompute inv_nr2[s][i] = sig_sq / norm_i^2 (0 if norm_i < kEmptyThresh)
+	//std::vector<std::vector<double>> inv_nr2(n_types);
+	//for (int s = 0; s < n_types; ++s) {
+	//	const int n_sp = envs.m_n_clusters_by_type[s];
+	//	inv_nr2[s].resize(n_sp);
+	//	if (n_sp > 0) {
+	//		const double * en = envs.m_descriptor_norms[s].GetRawPointer_Const();
+	//		for (int i = 0; i < n_sp; ++i) {
+	//			const double ni = en[i];
+	//			inv_nr2[s][i] = (ni < kEmptyThresh) ? 0.0 : (sig_sq / (ni * ni));
+	//		}
+	//	}
+	//}
+
+	// Precompute inv_ni[s][i] = 1 / norm_i (0 if norm_i < kEmptyThresh)
+	std::vector<std::vector<double>> inv_ni(n_types);
 	for (int s = 0; s < n_types; ++s) {
 		const int n_sp = envs.m_n_clusters_by_type[s];
-		inv_nr2[s].resize(n_sp);
+		inv_ni[s].resize(n_sp);
 		if (n_sp > 0) {
 			const double * en = envs.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int i = 0; i < n_sp; ++i) {
 				const double ni = en[i];
-				inv_nr2[s][i] = (ni < kEmptyThresh) ? 0.0 : (sig_sq / (ni * ni));
+				inv_ni[s][i] = (ni < kEmptyThresh) ? 0.0 : (1.0 / ni);
 			}
 		}
 	}
@@ -3794,13 +4005,17 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 				for (int j = 0; j < n_st; ++j) {
 					const double nj = snorm[j];
 					if (nj < kEmptyThresh) continue;
-					const double inv_nj2 = 1.0 / (nj * nj);
+					//const double inv_nj2 = 1.0 / (nj * nj);
+					//const double * d_col = dot_ptr + dot_off[s] + static_cast<size_t>(j) * n_sp;
+					//double * k_col       = K_T.col(cs_st + j).data() + cs_env;
+					//for (int i = 0; i < n_sp; ++i) {
+					//	const double d = d_col[i];
+					//	k_col[i] = (inv_nr2[s][i] * inv_nj2) * (d * d);
+					//}
+					const double inv_nj  = 1.0 / nj;
 					const double * d_col = dot_ptr + dot_off[s] + static_cast<size_t>(j) * n_sp;
 					double * k_col       = K_T.col(cs_st + j).data() + cs_env;
-					for (int i = 0; i < n_sp; ++i) {
-						const double d = d_col[i];
-						k_col[i] = (inv_nr2[s][i] * inv_nj2) * (d * d);
-					}
+					fill_ndp_k_col(d_col, inv_ni[s].data(), n_sp, inv_nj, sig_sq, power, k_col);
 				}
 			}
 			const Eigen::MatrixXd Q1 = kb.dense_fallback * K_T;
@@ -3907,13 +4122,16 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 				std::memset(k_col, 0, static_cast<size_t>(n_sp) * sizeof(double));
 				continue;
 			}
-			const double inv_nj2 = 1.0 / (nj * nj);
+			//const double inv_nj2 = 1.0 / (nj * nj);
+			//const double * d_col = dot_ptr + dot_off[s] + static_cast<size_t>(j) * n_sp;
+			//const double * nr2   = inv_nr2[s].data();
+			//for (int i = 0; i < n_sp; ++i) {
+			//	const double d = d_col[i];
+			//	k_col[i] = (nr2[i] * inv_nj2) * (d * d);
+			//}
+			const double inv_nj  = 1.0 / nj;
 			const double * d_col = dot_ptr + dot_off[s] + static_cast<size_t>(j) * n_sp;
-			const double * nr2   = inv_nr2[s].data();
-			for (int i = 0; i < n_sp; ++i) {
-				const double d = d_col[i];
-				k_col[i] = (nr2[i] * inv_nj2) * (d * d);
-			}
+			fill_ndp_k_col(d_col, inv_ni[s].data(), n_sp, inv_nj, sig_sq, power, k_col);
 		} // implicit barrier: K_ptr ready
 
 		// 2. Lower-triangular row-strip DGEMM + on-the-fly column-wise sum of squares
@@ -3984,6 +4202,7 @@ static void accumulate_ndp_predict_mean(
 		const DescCacheBase & cache,
 		const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps,
+		const int power,
 		const double * alpha_k,
 		KernelDotSlot & slot,
 		PredWorkspace & ws,
@@ -4041,7 +4260,9 @@ static void accumulate_ndp_predict_mean(
 	std::vector<AtomSlot> all_atoms;
 	all_atoms.reserve(n_atoms);
 
-	std::vector<std::vector<double>> w_a(n_types);
+	//std::vector<std::vector<double>> w_a(n_types);
+	std::vector<std::vector<double>> inv_ni(n_types);
+	std::vector<std::vector<double>> sa(n_types);
 	std::vector<std::vector<double>> f2_coeff(n_types);
 	std::vector<size_t> f1_off(n_types, 0);
 	size_t total_f1 = 0;
@@ -4059,15 +4280,29 @@ static void accumulate_ndp_predict_mean(
 		for (int j = 0; j < n_st; ++j)
 			all_atoms.push_back({s, j});
 
+		//const int c_sparse = envs.m_cumulative_type_count[s];
+		//const double * en  = envs.m_descriptor_norms[s].GetRawPointer_Const();
+		//w_a[s].resize(n_sp);
+		//for (int i = 0; i < n_sp; ++i) {
+		//	const double ni = en[i];
+		//	w_a[s][i] = (ni < kEmptyThresh)
+		//		? 0.0
+		//		: (2.0 * sig_sq * alpha_k[c_sparse + i] / (ni * ni));
+		//}
 		const int c_sparse = envs.m_cumulative_type_count[s];
 		const double * en  = envs.m_descriptor_norms[s].GetRawPointer_Const();
-		w_a[s].resize(n_sp);
+		inv_ni[s].resize(n_sp);
+		sa[s].resize(n_sp);
 		for (int i = 0; i < n_sp; ++i) {
 			const double ni = en[i];
-			w_a[s][i] = (ni < kEmptyThresh)
-				? 0.0
-				: (2.0 * sig_sq * alpha_k[c_sparse + i] / (ni * ni));
-		}
+			if (ni < kEmptyThresh) {
+				inv_ni[s][i] = 0.0;
+				sa[s][i]     = 0.0;
+			} else {
+				inv_ni[s][i] = 1.0 / ni;
+				sa[s][i]     = sig_sq * alpha_k[c_sparse + i];
+			}
+		}	
 	}
 
 	if (all_atoms.empty())
@@ -4100,20 +4335,29 @@ static void accumulate_ndp_predict_mean(
 			continue;
 		}
 
-		const double nj      = struc.m_descriptor_norms[s](j);
-		const double inv_nj2 = 1.0 / (nj * nj);
-		const double * d_col = dot_ptr + off;
-		const double * a_ptr = w_a[s].data();
+		//const double nj      = struc.m_descriptor_norms[s](j);
+		//const double inv_nj2 = 1.0 / (nj * nj);
+		//const double * d_col = dot_ptr + off;
+		//const double * a_ptr = w_a[s].data();
+		//
+		//double sum_ad2 = 0.0;
+		//for (int i = 0; i < n_sp; ++i) {
+		//	const double d  = d_col[i];
+		//	const double ad = a_ptr[i] * d;
+		//	w_col[i] = ad * inv_nj2;
+		//	sum_ad2 += ad * d;
+		//}
+		//energy_total  += 0.5 * sum_ad2 * inv_nj2;
+		//f2_coeff[s][j] = sum_ad2 * inv_nj2 * inv_nj2;
 
-		double sum_ad2 = 0.0;
-		for (int i = 0; i < n_sp; ++i) {
-			const double d  = d_col[i];
-			const double ad = a_ptr[i] * d;
-			w_col[i] = ad * inv_nj2;
-			sum_ad2 += ad * d;
-		}
-		energy_total  += 0.5 * sum_ad2 * inv_nj2;
-		f2_coeff[s][j] = sum_ad2 * inv_nj2 * inv_nj2;
+		const double inv_nj  = 1.0 / struc.m_descriptor_norms[s](j);
+		const double * d_col = dot_ptr + off;
+		double energy_j = 0.0;
+		compute_ndp_mean_weights_col(
+			sa[s].data(), inv_ni[s].data(), d_col, n_sp, inv_nj, power,
+			w_col, energy_j, f2_coeff[s][j]
+		);
+		energy_total += energy_j;	
 	}
 
 	#ifdef CXF_PROFILE_PRED
@@ -4307,8 +4551,10 @@ struct EnvsStrucTask {
 
 struct EnvsStrucSchedule {
 
-	std::vector<std::vector<double>> a_coeff;
-	std::vector<std::vector<double>> inv_nj2;
+	//std::vector<std::vector<double>> a_coeff;
+	//std::vector<std::vector<double>> inv_nj2;
+	std::vector<std::vector<double>> inv_ni;
+	std::vector<std::vector<double>> inv_nj;
 	std::vector<int> c_sparse;
 	std::vector<EnvsStrucStrip> strips;
 	std::vector<EnvsStrucTask>  tasks;
@@ -4325,14 +4571,16 @@ struct EnvsStrucSchedule {
 			const CXF_ClusterDescriptor & envs,
 			const CXF_DescriptorValues & struc,
 			const KernelDotSlot & slot,
-			const double sig_sq,
+			//const double sig_sq,
 			const int max_threads,
 			const int min_tasks_per_thread = 3
 	) {
 		const int n_types = envs.m_n_types;
 		const int n_out   = 1 + 3 * struc.m_n_atoms + 6;
-		a_coeff.assign(n_types, {});
-		inv_nj2.assign(n_types, {});
+		//a_coeff.assign(n_types, {});
+		//inv_nj2.assign(n_types, {});
+		inv_ni.assign(n_types, {});
+		inv_nj.assign(n_types, {});		
 		c_sparse.assign(n_types, 0);
 		strips_per_species.assign(n_types, 0);
 		strips.clear();
@@ -4353,20 +4601,34 @@ struct EnvsStrucSchedule {
 
 			total_active_sparse += n_sp;
 
-			a_coeff[s].resize(n_sp);
+			//a_coeff[s].resize(n_sp);
+			//const double * en = envs.m_descriptor_norms[s].GetRawPointer_Const();
+			//for (int i = 0; i < n_sp; ++i) {
+			//	const double ni = en[i];
+			//	a_coeff[s][i] = (ni < kEmptyThresh) ? 0.0 : (2.0 * sig_sq / (ni * ni));
+			//}
+			//
+			//inv_nj2[s].assign(n_st, 0.0);
+			//const double * sn = struc.m_descriptor_norms[s].GetRawPointer_Const();
+			//for (int j = 0; j < n_st; ++j) {
+			//	if (slot.cached_valid_atom[s][j]) {
+			//		const double nj = sn[j];
+			//		inv_nj2[s][j] = 1.0 / (nj * nj);
+			//	}
+			//}
+
+			inv_ni[s].resize(n_sp);
 			const double * en = envs.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int i = 0; i < n_sp; ++i) {
 				const double ni = en[i];
-				a_coeff[s][i] = (ni < kEmptyThresh) ? 0.0 : (2.0 * sig_sq / (ni * ni));
+				inv_ni[s][i] = (ni < kEmptyThresh) ? 0.0 : (1.0 / ni);
 			}
 
-			inv_nj2[s].assign(n_st, 0.0);
+			inv_nj[s].assign(n_st, 0.0);
 			const double * sn = struc.m_descriptor_norms[s].GetRawPointer_Const();
 			for (int j = 0; j < n_st; ++j) {
-				if (slot.cached_valid_atom[s][j]) {
-					const double nj = sn[j];
-					inv_nj2[s][j] = 1.0 / (nj * nj);
-				}
+				if (slot.cached_valid_atom[s][j])
+					inv_nj[s][j] = 1.0 / sn[j];
 			}
 		}
 
@@ -4527,22 +4789,207 @@ static inline void build_atom_species_and_force_start(
 
 // Computes c1[r] = a[r]*d[r]/norm_j^2, c2[r] = c1[r]*d[r]/norm_j^2, and
 // accumulates energy contribution 0.5*c1[r]*d[r] into e_acc[r].
-static inline void compute_atom_c1_c2_and_energy(
-		const double * __restrict a_ptr,
+//static inline void compute_atom_c1_c2_and_energy(
+//		const double * __restrict a_ptr,
+//		const double * __restrict d_col,
+//		const double inv_nj2,
+//		const int ib,
+//		double * __restrict c1,
+//		double * __restrict c2,
+//		double * __restrict e_acc
+//) {
+//
+//	for (int r = 0; r < ib; ++r) {
+//		const double d   = d_col[r];
+//		const double c1r = (a_ptr[r] * d) * inv_nj2;
+//		c1[r]     = c1r;
+//		c2[r]     = c1r * (d * inv_nj2);
+//		e_acc[r] += 0.5 * c1r * d;
+//	}
+//}
+
+
+
+
+template <int P, bool AccumEnergy>
+static inline void compute_atom_c1_c2_fixed(
+		const double * __restrict inv_ni,
 		const double * __restrict d_col,
-		const double inv_nj2,
+		const double inv_nj,
+		const double sig_sq,
 		const int ib,
 		double * __restrict c1,
 		double * __restrict c2,
 		double * __restrict e_acc
-) {
+) noexcept {
+	const double inv_nj2 = inv_nj * inv_nj;
 
-	for (int r = 0; r < ib; ++r) {
-		const double d   = d_col[r];
-		const double c1r = (a_ptr[r] * d) * inv_nj2;
-		c1[r]     = c1r;
-		c2[r]     = c1r * (d * inv_nj2);
-		e_acc[r] += 0.5 * c1r * d;
+	if constexpr (P == 1) {
+		const double s_nj = sig_sq * inv_nj;
+		for (int r = 0; r < ib; ++r) {
+			const double c1r = s_nj * inv_ni[r];
+			const double er  = c1r * d_col[r];
+			c1[r] = c1r;
+			c2[r] = er * inv_nj2;
+			if constexpr (AccumEnergy) e_acc[r] += er;
+		}
+	} else if constexpr (P == 2) {
+		const double s_nj2   = sig_sq * inv_nj2;
+		const double two_nj2 = 2.0 * inv_nj2;
+		for (int r = 0; r < ib; ++r) {
+			const double ini = inv_ni[r];
+			const double di  = d_col[r] * ini;
+			const double sdi = s_nj2 * di;
+			const double er  = sdi * di;
+			c1[r] = (2.0 * sdi) * ini;
+			c2[r] = two_nj2 * er;
+			if constexpr (AccumEnergy) e_acc[r] += er;
+		}
+	} else {
+		constexpr double dp   = static_cast<double>(P);
+		const double p_sig_nj = dp * sig_sq * inv_nj;
+		const double p_nj2    = dp * inv_nj2;
+		for (int r = 0; r < ib; ++r) {
+			const double ini   = inv_ni[r];
+			const double u     = (d_col[r] * ini) * inv_nj;
+			const double u_pm1 = ipow_fixed<P - 1>(u);
+			const double er    = (sig_sq * u_pm1) * u;
+			c1[r] = (p_sig_nj * ini) * u_pm1;
+			c2[r] = p_nj2 * er;
+			if constexpr (AccumEnergy) e_acc[r] += er;
+		}
+	}
+
+	if constexpr (!AccumEnergy) {
+		UNUSED(e_acc);
+	}
+}
+
+
+
+
+template <bool AccumEnergy>
+static inline void compute_atom_c1_c2_dispatch(
+		const double * __restrict inv_ni,
+		const double * __restrict d_col,
+		const double inv_nj,
+		const double sig_sq,
+		const int power,
+		const int ib,
+		double * __restrict c1,
+		double * __restrict c2,
+		double * __restrict e_acc
+) noexcept {
+	switch (power) {
+		case 1: compute_atom_c1_c2_fixed<1, AccumEnergy>(inv_ni, d_col, inv_nj, sig_sq, ib, c1, c2, e_acc); break;
+		case 2: compute_atom_c1_c2_fixed<2, AccumEnergy>(inv_ni, d_col, inv_nj, sig_sq, ib, c1, c2, e_acc); break;
+		case 3: compute_atom_c1_c2_fixed<3, AccumEnergy>(inv_ni, d_col, inv_nj, sig_sq, ib, c1, c2, e_acc); break;
+		case 4: compute_atom_c1_c2_fixed<4, AccumEnergy>(inv_ni, d_col, inv_nj, sig_sq, ib, c1, c2, e_acc); break;
+		default: {
+			const double dp       = static_cast<double>(power);
+			const double inv_nj2  = inv_nj * inv_nj;
+			const double p_sig_nj = dp * sig_sq * inv_nj;
+			const double p_nj2    = dp * inv_nj2;
+			for (int r = 0; r < ib; ++r) {
+				const double ini   = inv_ni[r];
+				const double u     = (d_col[r] * ini) * inv_nj;
+				const double u_pm1 = ipow_runtime(u, power - 1);
+				const double er    = (sig_sq * u_pm1) * u;
+				c1[r] = (p_sig_nj * ini) * u_pm1;
+				c2[r] = p_nj2 * er;
+				if constexpr (AccumEnergy) e_acc[r] += er;
+			}
+			if constexpr (!AccumEnergy) {
+				UNUSED(e_acc);
+			}
+			break;
+		}
+	}
+}
+
+
+
+
+static inline void compute_atom_c1_c2_and_energy(
+		const double * __restrict inv_ni,
+		const double * __restrict d_col,
+		const double inv_nj,
+		const double sig_sq,
+		const int power,
+		const int ib,
+		double * __restrict c1,
+		double * __restrict c2,
+		double * __restrict e_acc
+) noexcept {
+	compute_atom_c1_c2_dispatch<true>(inv_ni, d_col, inv_nj, sig_sq, power, ib, c1, c2, e_acc);
+}
+
+static inline void compute_atom_c1_c2(
+		const double * __restrict inv_ni,
+		const double * __restrict d_col,
+		const double inv_nj,
+		const double sig_sq,
+		const int power,
+		const int ib,
+		double * __restrict c1,
+		double * __restrict c2
+) noexcept {
+	compute_atom_c1_c2_dispatch<false>(inv_ni, d_col, inv_nj, sig_sq, power, ib, c1, c2, nullptr);
+}
+
+
+
+
+template <int P>
+static inline void accum_atom_energy_strip_fixed(
+		const double * __restrict inv_ni,
+		const double * __restrict d_col,
+		const double inv_nj,
+		const double sig_sq,
+		const int ib,
+		double * __restrict e_acc
+) noexcept {
+	if constexpr (P == 1) {
+		const double s_nj = sig_sq * inv_nj;
+		for (int r = 0; r < ib; ++r)
+			e_acc[r] += (s_nj * inv_ni[r]) * d_col[r];
+	} else if constexpr (P == 2) {
+		const double s_nj2 = sig_sq * (inv_nj * inv_nj);
+		for (int r = 0; r < ib; ++r) {
+			const double di = d_col[r] * inv_ni[r];
+			e_acc[r] += s_nj2 * (di * di);
+		}
+	} else {
+		for (int r = 0; r < ib; ++r) {
+			const double u = (d_col[r] * inv_ni[r]) * inv_nj;
+			e_acc[r] += sig_sq * ipow_fixed<P>(u);
+		}
+	}
+}
+
+
+
+
+static inline void accum_atom_energy_strip(
+		const double * __restrict inv_ni,
+		const double * __restrict d_col,
+		const double inv_nj,
+		const double sig_sq,
+		const int power,
+		const int ib,
+		double * __restrict e_acc
+) noexcept {
+	switch (power) {
+		case 1: accum_atom_energy_strip_fixed<1>(inv_ni, d_col, inv_nj, sig_sq, ib, e_acc); break;
+		case 2: accum_atom_energy_strip_fixed<2>(inv_ni, d_col, inv_nj, sig_sq, ib, e_acc); break;
+		case 3: accum_atom_energy_strip_fixed<3>(inv_ni, d_col, inv_nj, sig_sq, ib, e_acc); break;
+		case 4: accum_atom_energy_strip_fixed<4>(inv_ni, d_col, inv_nj, sig_sq, ib, e_acc); break;
+		default:
+			for (int r = 0; r < ib; ++r) {
+				const double u = (d_col[r] * inv_ni[r]) * inv_nj;
+				e_acc[r] += sig_sq * ipow_runtime(u, power);
+			}
+			break;
 	}
 }
 
@@ -4806,6 +5253,7 @@ static void envs_struc_b1(
 		const CXF_DescriptorValues & struc,
 		const KernelDotSlot & slot,
 		const double sig_sq,
+		const int power,
 		double * kern_ptr,
 		const size_t ld_K,
 		UninitializedAlignedBuffer & dt_pack_buf,
@@ -4828,7 +5276,8 @@ static void envs_struc_b1(
 
 	// Use 2 waves in Regime 2 to keep lock-free partial buffer compact
 	EnvsStrucSchedule sched;
-	sched.build(envs, struc, slot, sig_sq, max_threads, 2);
+	//sched.build(envs, struc, slot, sig_sq, max_threads, 2);
+	sched.build(envs, struc, slot, max_threads, 2);
 	if (sched.tasks.empty())
 		return;
 
@@ -5027,7 +5476,8 @@ static void envs_struc_b1(
 				std::memset(dst_kern, 0, static_cast<size_t>(ib) * static_cast<size_t>(n_out) * sizeof(double));
 			}
 
-			const double * a_ptr = sched.a_coeff[s].data() + i0;
+			//const double * a_ptr = sched.a_coeff[s].data() + i0;
+			const double * ini_ptr = sched.inv_ni[s].data() + i0;
 			const double * dot_s = dot_ptr + slot.cached_dot_off[s];
 
 			const int n_span = tk.j_end - tk.j_begin;
@@ -5057,9 +5507,16 @@ static void envs_struc_b1(
 					continue;
 				valid_j.push_back(j);
 				const int a = j - tk.j_begin;
+				//compute_atom_c1_c2_and_energy(
+				//	a_ptr, dot_s + static_cast<size_t>(j) * n_sp + i0,
+				//	sched.inv_nj2[s][j], ib,
+				//	task_c1.data() + static_cast<size_t>(a) * ib,
+				//	task_c2.data() + static_cast<size_t>(a) * ib,
+				//	e_acc
+				//);
 				compute_atom_c1_c2_and_energy(
-					a_ptr, dot_s + static_cast<size_t>(j) * n_sp + i0,
-					sched.inv_nj2[s][j], ib,
+					ini_ptr, dot_s + static_cast<size_t>(j) * n_sp + i0,
+					sched.inv_nj[s][j], sig_sq, power, ib,
 					task_c1.data() + static_cast<size_t>(a) * ib,
 					task_c2.data() + static_cast<size_t>(a) * ib,
 					e_acc
@@ -5582,6 +6039,7 @@ static void envs_struc_b2(
 		const CXF_DescriptorValues & struc,
 		const KernelDotSlot & slot,
 		const double sig_sq,
+		const int power,
 		double * kern_ptr,
 		const size_t ld_K,
 		UninitializedAlignedBuffer & sbfd_pack_buf,
@@ -5625,7 +6083,8 @@ static void envs_struc_b2(
 	}
 
 	EnvsStrucSchedule sched;
-	sched.build(envs, struc, slot, sig_sq, max_threads, 3);
+	//sched.build(envs, struc, slot, sig_sq, max_threads, 3);
+	sched.build(envs, struc, slot, max_threads, 3);
 	if (sched.tasks.empty())
 		return;
 
@@ -5780,7 +6239,8 @@ static void envs_struc_b2(
 			if (sc.blocks.empty())
 				continue;
 
-			const double * a_ptr   = sched.a_coeff[s].data() + i0;
+			//const double * a_ptr   = sched.a_coeff[s].data() + i0;
+			const double * ini_ptr = sched.inv_ni[s].data() + i0;
 			const double * dot_s   = dot_ptr + slot.cached_dot_off[s];
 			const bool packed_sbfd = (use_packed_sbfd[s] != 0);
 			const bool use_pre_E   = sc.has_pre_E;
@@ -5829,9 +6289,16 @@ static void envs_struc_b2(
 
 			for (int a = 0; a < n_valid; ++a) {
 				const int ja = valid_j[a];
+				//compute_atom_c1_c2_and_energy(
+				//	a_ptr, dot_s + static_cast<size_t>(ja) * n_sp + i0,
+				//	sched.inv_nj2[s][ja], ib,
+				//	task_c1.data() + static_cast<size_t>(a) * ib,
+				//	task_c2.data() + static_cast<size_t>(a) * ib,
+				//	e_acc
+				//);
 				compute_atom_c1_c2_and_energy(
-					a_ptr, dot_s + static_cast<size_t>(ja) * n_sp + i0,
-					sched.inv_nj2[s][ja], ib,
+					ini_ptr, dot_s + static_cast<size_t>(ja) * n_sp + i0,
+					sched.inv_nj[s][ja], sig_sq, power, ib,
 					task_c1.data() + static_cast<size_t>(a) * ib,
 					task_c2.data() + static_cast<size_t>(a) * ib,
 					e_acc
@@ -6626,6 +7093,7 @@ static void envs_struc_b3(
 		const CXF_DescriptorValues & struc,
 		const KernelDotSlot & slot,
 		const double sig_sq,
+		const int power,
 		double * kern_ptr,
 		const size_t ld_K,
 		UninitializedAlignedBuffer & sbfd_pack_buf,
@@ -6677,8 +7145,39 @@ static void envs_struc_b3(
 	}
 
 	// Compute total active sparse environments and per-species scaling vectors
-	std::vector<std::vector<double>> a_coeff(n_types);
-	std::vector<std::vector<double>> inv_nj2(n_types);
+
+	//std::vector<std::vector<double>> a_coeff(n_types);
+	//std::vector<std::vector<double>> inv_nj2(n_types);
+	//std::vector<int> c_sparse(n_types, 0);
+	//int total_active_sparse = 0;
+	//
+	//for (int s = 0; s < n_types; ++s) {
+	//	c_sparse[s] = envs.m_cumulative_type_count[s];
+	//	const int n_sp = slot.cached_n_sparse[s];
+	//	const int n_st = slot.cached_n_struc[s];
+	//	if (n_sp == 0 || n_st == 0 || pred_cache.by_species[s].blocks.empty())
+	//		continue;
+	//
+	//	total_active_sparse += n_sp;
+	//	a_coeff[s].resize(n_sp);
+	//	const double * en = envs.m_descriptor_norms[s].GetRawPointer_Const();
+	//	for (int i = 0; i < n_sp; ++i) {
+	//		const double ni = en[i];
+	//		a_coeff[s][i] = (ni < kEmptyThresh) ? 0.0 : (2.0 * sig_sq / (ni * ni));
+	//	}
+	//
+	//	inv_nj2[s].assign(n_st, 0.0);
+	//	const double * sn = struc.m_descriptor_norms[s].GetRawPointer_Const();
+	//	for (int j = 0; j < n_st; ++j) {
+	//		if (slot.cached_valid_atom[s][j]) {
+	//			const double nj = sn[j];
+	//			inv_nj2[s][j] = 1.0 / (nj * nj);
+	//		}
+	//	}
+	//}
+
+	std::vector<std::vector<double>> inv_ni(n_types);
+	std::vector<std::vector<double>> inv_nj(n_types);
 	std::vector<int> c_sparse(n_types, 0);
 	int total_active_sparse = 0;
 
@@ -6690,22 +7189,21 @@ static void envs_struc_b3(
 			continue;
 
 		total_active_sparse += n_sp;
-		a_coeff[s].resize(n_sp);
+		inv_ni[s].resize(n_sp);
 		const double * en = envs.m_descriptor_norms[s].GetRawPointer_Const();
 		for (int i = 0; i < n_sp; ++i) {
 			const double ni = en[i];
-			a_coeff[s][i] = (ni < kEmptyThresh) ? 0.0 : (2.0 * sig_sq / (ni * ni));
+			inv_ni[s][i] = (ni < kEmptyThresh) ? 0.0 : (1.0 / ni);
 		}
 
-		inv_nj2[s].assign(n_st, 0.0);
+		inv_nj[s].assign(n_st, 0.0);
 		const double * sn = struc.m_descriptor_norms[s].GetRawPointer_Const();
 		for (int j = 0; j < n_st; ++j) {
-			if (slot.cached_valid_atom[s][j]) {
-				const double nj = sn[j];
-				inv_nj2[s][j] = 1.0 / (nj * nj);
-			}
+			if (slot.cached_valid_atom[s][j])
+				inv_nj[s][j] = 1.0 / sn[j];
 		}
 	}
+
 	if (total_active_sparse == 0)
 		return;
 
@@ -7162,8 +7660,29 @@ static void envs_struc_b3(
 				const int n_st   = slot.cached_n_struc[s];
 				const size_t ibN = static_cast<size_t>(ib) * static_cast<size_t>(N);
 
-				const double * a_ptr = a_coeff[s].data() + i0;
-				const double * dot_s = dot_ptr + slot.cached_dot_off[s];
+				//const double * a_ptr = a_coeff[s].data() + i0;
+				//const double * dot_s = dot_ptr + slot.cached_dot_off[s];
+				//
+				//// Commit energy exactly once per strip (in the sp_out == 0 task)
+				//if (sp_out == 0) {
+				//	alignas(64) double e_acc[kEnvsStrucMaxIB];
+				//	std::memset(e_acc, 0, static_cast<size_t>(ib) * sizeof(double));
+				//	for (int j = 0; j < n_st; ++j) {
+				//		if (!slot.cached_valid_atom[s][j]) continue;
+				//		const double inj2   = inv_nj2[s][j];
+				//		const double * dcol = dot_s + static_cast<size_t>(j) * n_sp + i0;
+				//		for (int r = 0; r < ib; ++r) {
+				//			const double d = dcol[r];
+				//			e_acc[r] += 0.5 * a_ptr[r] * d * d * inj2;
+				//		}
+				//	}
+				//	double * dst_e = kern_ptr + g_i0;
+				//	for (int r = 0; r < ib; ++r)
+				//		dst_e[r] += e_acc[r];
+				//}
+
+				const double * ini_ptr = inv_ni[s].data() + i0;
+				const double * dot_s   = dot_ptr + slot.cached_dot_off[s];
 
 				// Commit energy exactly once per strip (in the sp_out == 0 task)
 				if (sp_out == 0) {
@@ -7171,12 +7690,8 @@ static void envs_struc_b3(
 					std::memset(e_acc, 0, static_cast<size_t>(ib) * sizeof(double));
 					for (int j = 0; j < n_st; ++j) {
 						if (!slot.cached_valid_atom[s][j]) continue;
-						const double inj2   = inv_nj2[s][j];
 						const double * dcol = dot_s + static_cast<size_t>(j) * n_sp + i0;
-						for (int r = 0; r < ib; ++r) {
-							const double d = dcol[r];
-							e_acc[r] += 0.5 * a_ptr[r] * d * d * inj2;
-						}
+						accum_atom_energy_strip(ini_ptr, dcol, inv_nj[s][j], sig_sq, power, ib, e_acc);
 					}
 					double * dst_e = kern_ptr + g_i0;
 					for (int r = 0; r < ib; ++r)
@@ -7606,17 +8121,23 @@ static void envs_struc_b3(
 					const size_t fd_need = static_cast<size_t>(ib) * static_cast<size_t>(n_cols_fd);
 					if (fd_sp_buf.size() < fd_need) fd_sp_buf.resize(fd_need);
 
+					//// c1, c2 for atom ja (energy already handled by sp_out == 0)
+					//const double inj2   = inv_nj2[s][ja];
+					//const double * dcol = dot_s + static_cast<size_t>(ja) * n_sp + i0;
+					//double * c1p        = sp_c1.data() + static_cast<size_t>(pos) * ib;
+					//double * c2p        = sp_c2.data() + static_cast<size_t>(pos) * ib;
+					//for (int r = 0; r < ib; ++r) {
+					//	const double d   = dcol[r];
+					//	const double c1r = (a_ptr[r] * d) * inj2;
+					//	c1p[r] = c1r;
+					//	c2p[r] = c1r * (d * inj2);
+					//}
+
 					// c1, c2 for atom ja (energy already handled by sp_out == 0)
-					const double inj2   = inv_nj2[s][ja];
 					const double * dcol = dot_s + static_cast<size_t>(ja) * n_sp + i0;
 					double * c1p        = sp_c1.data() + static_cast<size_t>(pos) * ib;
 					double * c2p        = sp_c2.data() + static_cast<size_t>(pos) * ib;
-					for (int r = 0; r < ib; ++r) {
-						const double d   = dcol[r];
-						const double c1r = (a_ptr[r] * d) * inj2;
-						c1p[r] = c1r;
-						c2p[r] = c1r * (d * inj2);
-					}
+					compute_atom_c1_c2(ini_ptr, dcol, inv_nj[s][ja], sig_sq, power, ib, c1p, c2p);
 
 					if (has_G) {
 
@@ -7809,6 +8330,9 @@ static bool is_single_kernel_supported(const CXF_SparseGP & gp, const int k) {
 		strcmp_nocase( gp.m_kernels[k]->m_kernel_name.c_str(), "NormalizedDotProduct" ) != 0) {
 		return false;
 	}
+	if (get_ndp_power(gp.m_kernels[k]) < 1) {
+		return false;
+	}	
 	if (gp.m_oaDescriptors[k] == nullptr ||
 		parse_desc_kind(gp.m_oaDescriptors[k]->m_descriptor_name) == DescKind::Unknown) {
 		return false;
@@ -7826,6 +8350,7 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 		const DescCacheBase & cache,
 		const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps,
+		const int power,
 		KernelDotSlot & slot,
 		PredWorkspace & ws,
 		const bool reuse_dot,
@@ -7879,19 +8404,19 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 		case DescKind::B1:
 			envs_struc_b1(
 				inst, envs, static_cast<const B1PredCache &>(cache), struc,
-				slot, sig_sq, kern_ptr, ld_K, ws.V_buf, ws.W_buf
+				slot, sig_sq, power, kern_ptr, ld_K, ws.V_buf, ws.W_buf
 			);
 			break;
 		case DescKind::B2:
 			envs_struc_b2(
 				inst, envs, static_cast<const B2PredCache &>(cache), struc,
-				slot, sig_sq, kern_ptr, ld_K, ws.V_buf, ws.W_buf
+				slot, sig_sq, power, kern_ptr, ld_K, ws.V_buf, ws.W_buf
 			);
 			break;		
 		case DescKind::B3:
 			envs_struc_b3(
 				inst, envs, static_cast<const B3PredCache &>(cache), struc,
-				slot, sig_sq, kern_ptr, ld_K, ws.V_buf, ws.W_buf, ws.S_buf
+				slot, sig_sq, power, kern_ptr, ld_K, ws.V_buf, ws.W_buf, ws.S_buf
 			);
 			break;
 		default:
@@ -8140,6 +8665,9 @@ bool CXF_FastPredContext::is_supported(const CXF_SparseGP & gp) {
 			gp.m_kernels[k]->m_kernel_name != "NormalizedDotProduct") {
 			return false;
 		}
+		if (get_ndp_power(gp.m_kernels[k]) < 1) {
+			return false;
+		}
 		if (gp.m_oaDescriptors[k] == nullptr ||
 			parse_desc_kind(gp.m_oaDescriptors[k]->m_descriptor_name) == DescKind::Unknown) {
 			return false;
@@ -8220,6 +8748,7 @@ std::vector<CPKLAVectorD> CXF_FastPredContext::compute_cluster_uncertainties(
 			PKABORT;
 		}
 		const double sig_sq = hyps[0] * hyps[0];
+		const int power = get_ndp_power(gp.m_kernels[k]);
 
 		auto & slot = m_impl->ws.dot_slots[k];
 		dispatch_compute_dot_vals( m_IN, *m_impl->desc_caches[k], struc, slot, m_impl->ws);
@@ -8229,7 +8758,7 @@ std::vector<CPKLAVectorD> CXF_FastPredContext::compute_cluster_uncertainties(
 		#endif
 
 		variances.push_back(compute_uncertainties_from_dots(
-			envs, struc, sig_sq, m_impl->linv_cache.by_kernel[k], slot, m_impl->ws, m_IN
+			envs, struc, sig_sq, power, m_impl->linv_cache.by_kernel[k], slot, m_impl->ws, m_IN
 		));
 
 		#ifdef CXF_PROFILE_UNCERT
@@ -8296,6 +8825,7 @@ void CXF_FastPredContext::predict_mean(
 			m_IN,
 			k, envs, *m_impl->desc_caches[k], struc,
 			gp.m_kernels[k]->m_kernel_hyperparameters,
+			get_ndp_power(gp.m_kernels[k]),
 			alpha_ptr + alpha_offset,
 			m_impl->ws.dot_slots[k], m_impl->ws,
 			reuse_dot, pred_acc, pred_size
@@ -8340,6 +8870,7 @@ CPKLAMatrixD CXF_FastPredContext::envs_struc_cached(
 		*m_impl->desc_caches[k],
 		struc,
 		gp.m_kernels[k]->m_kernel_hyperparameters,
+		get_ndp_power(gp.m_kernels[k]),
 		m_impl->ws.dot_slots[k],
 		m_impl->ws,
 		reuse_dot,
@@ -8400,6 +8931,7 @@ CPKLAMatrixD CXF_FastPredContext::envs_struc_adhoc(
 		*m_impl->adhoc_caches[k],
 		struc,
 		gp.m_kernels[k]->m_kernel_hyperparameters,
+		get_ndp_power(gp.m_kernels[k]),
 		m_impl->adhoc_dot_slot,
 		m_impl->ws,
 		/*reuse_dot=*/false,

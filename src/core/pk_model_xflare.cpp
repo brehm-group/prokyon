@@ -3140,7 +3140,7 @@ int CPKModel_XFlare::WriteStateFile() {
 		// The settings this kernel was trained with, in the layout of the input file
 		const CPKXFlareKernelFingerprint & fp = m_oaKernelFingerprints[ z ];
 		fprintf( a, "type = %s\n", fp.m_sKernelType.c_str() );
-		fprintf( a, "power = %.16e\n", fp.m_fKernelPower );
+		fprintf( a, "power = %d\n", fp.m_iKernelPower );
 		fprintf( a, "<Descriptor>\n" );
 		fprintf( a, "type = %s\n", fp.m_sDescriptorType.c_str() );
 		fprintf( a, "nbas_rad = %d\n", fp.m_iNBasRad );
@@ -3366,7 +3366,7 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 	std::vector<double> fa;
 	std::string ts;
 	char buf[ 1024 ];
-	double tf;
+	//double tf;
 	int z, ti;
 
 
@@ -3378,10 +3378,10 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 		sadiff.push_back( buf );
 	}
 
-	if (!pk->GetReal_Silent( tf, "power" ))
+	if (!pk->GetInteger_Silent( ti, "power" ))
 		sadiff.push_back( "power: not stored" );
-	else if (tf != fp.m_fKernelPower) {
-		snprintf( buf, sizeof(buf), "power: %g in the state file, %g in the input", tf, fp.m_fKernelPower );
+	else if (ti != fp.m_iKernelPower) {
+		snprintf( buf, sizeof(buf), "power: %d in the state file, %d in the input", ti, fp.m_iKernelPower );
 		sadiff.push_back( buf );
 	}
 

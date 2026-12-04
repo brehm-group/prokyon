@@ -83,7 +83,7 @@ CXF_NormalizedDotProduct_ICM::CXF_NormalizedDotProduct_ICM( CPKInstance & inst )
  *
  * [1] https://papers.nips.cc/paper/2007/hash/66368270ffd51418ec58bd793f2d9b1b-Abstract.html
  */
-CXF_NormalizedDotProduct_ICM::CXF_NormalizedDotProduct_ICM( CPKInstance & inst, double sigma, double power,
+CXF_NormalizedDotProduct_ICM::CXF_NormalizedDotProduct_ICM( CPKInstance & inst, double sigma, int power,
 		CPKLAMatrixD icm_coeffs ) : CXF_Kernel( inst ), m_icm_coeffs( m_IN ) {
 
 	m_sigma = sigma;

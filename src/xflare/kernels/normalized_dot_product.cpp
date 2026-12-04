@@ -48,7 +48,6 @@
 
 #include "../descriptors/b2.h"
 
-//#include <assert.h>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -60,7 +59,9 @@
 
 
 
-#define KERNEL_POWER_HARDCODED_2
+// We no longer hard-code the kernel power to 2, as other values (1, 3) might also be useful.
+// I recommend to still keep this branch (it is only ~ 20 lines).
+//#define KERNEL_POWER_HARDCODED_2
 
 
 
@@ -75,7 +76,7 @@ CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst ) : CXF_K
 
 
 
-CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst, double sigma, double power )
+CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst, double sigma, int power )
 	: CXF_Kernel( inst )
 	#ifdef PK_MB_FAST_B2_FORCE_DOT
 		, m_mForceDotWorkspace( inst )
@@ -83,8 +84,8 @@ CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst, double s
 		{
 
 	#ifdef KERNEL_POWER_HARDCODED_2
-		if (power != 2.0) {
-			m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::NormalizedDotProduct(): Error: KERNEL_POWER_HARDCODED_2 is defined, but %f was specified.\n\n",
+		if (power != 2) {
+			m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::NormalizedDotProduct(): Error: KERNEL_POWER_HARDCODED_2 is defined, but %d was specified.\n\n",
 				power );
 			PKABORT;
 		}
@@ -175,7 +176,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				#ifdef KERNEL_POWER_HARDCODED_2
 					kern_mat( ind1, c_sparse_2 + j ) += sig_sq * norm_dot * norm_dot;
 				#else
-					kern_mat( ind1, c_sparse_2 + j ) += sig_sq * pow( norm_dot, power );
+					// It is bad to call pow() in the inner loop, but as we have the fast branch, it does not matter here
+					kern_mat( ind1, c_sparse_2 + j ) += sig_sq * pow( norm_dot, m_power );
 				#endif
 			}
 		}
@@ -309,8 +311,9 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					const double dval = 2.0 * norm_dot;
 					row( 0 ) += sig_sq * norm_dot * norm_dot;
 				#else
-					const double dval = power * pow( norm_dot, power - 1 );
-					row( 0 ) += sig_sq * pow( norm_dot, power );
+					// It is bad to call pow() in the inner loop, but as we have the fast branch, it does not matter here
+					const double dval = m_power * pow( norm_dot, m_power - 1 );
+					row( 0 ) += sig_sq * pow( norm_dot, m_power );
 				#endif
 
 				const double sigsq_dval = sig_sq * dval;
@@ -464,6 +467,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 					const double dval = 2.0 * norm_dot;
 					row( 0 ) += sig_sq * norm_dot * norm_dot;
 				#else
+					// It is bad to call pow() in the inner loop, but as we have the fast branch, it does not matter here
 					const double dval = power * pow( norm_dot, power - 1 );
 					row( 0 ) += sig_sq * pow( norm_dot, power );
 				#endif
@@ -958,13 +962,14 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 					const double c2 = 2.0 * norm_dot;
 					par_mat( i, 0 ) += sig_sq * mult_fac * norm_dot * norm_dot;
 				#else
-					if ((abs( norm_dot ) < empty_thresh) && (power < 2)) {
+					if ((abs( norm_dot ) < empty_thresh) && (m_power < 2)) {
 						m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::self_kernel_struc(): Error: Dot product of descriptors is 0, and the negative power function in force-force kernel diverges.\n\n" );
 						PKABORT;
 					}
-					const double c1 = ( power - 1 ) * power * pow( norm_dot, power - 2 );
-					const double c2 = power * pow( norm_dot, power - 1 );
-					par_mat( i, 0 ) += sig_sq * mult_fac * pow( norm_dot, power );
+					// It is bad to call pow() in the inner loop, but as we have the fast branch, it does not matter here
+					const double c1 = ( m_power - 1 ) * m_power * pow( norm_dot, m_power - 2 );
+					const double c2 = m_power * pow( norm_dot, m_power - 1 );
+					par_mat( i, 0 ) += sig_sq * mult_fac * pow( norm_dot, m_power );
 				#endif
 
 				// Force kernel.

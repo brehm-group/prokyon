@@ -57,7 +57,7 @@ public:
 
 	explicit CXF_NormalizedDotProduct_ICM( CPKInstance & inst );
 
-	CXF_NormalizedDotProduct_ICM( CPKInstance & inst, double sigma, double power, CPKLAMatrixD icm_coeffs );
+	CXF_NormalizedDotProduct_ICM( CPKInstance & inst, double sigma, int power, CPKLAMatrixD icm_coeffs );
 
 	CPKLAMatrixD envs_envs( const CXF_ClusterDescriptor & envs1, const CXF_ClusterDescriptor & envs2,
 		const std::vector<double> & hyps ) override;
@@ -90,7 +90,8 @@ public:
 	/*******************************************************/
 
 
-	double m_sigma, m_sig2, m_power;
+	double m_sigma, m_sig2;
+	int m_power;
 	int m_no_types, m_n_icm_coeffs;
 	CPKLAMatrixD m_icm_coeffs;
 };

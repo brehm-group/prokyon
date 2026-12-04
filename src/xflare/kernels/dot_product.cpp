@@ -79,7 +79,7 @@ CXF_DotProduct::CXF_DotProduct( CPKInstance & inst ) : CXF_Kernel( inst ) {
 
 
 
-CXF_DotProduct::CXF_DotProduct( CPKInstance & inst, double sigma, double power ) : CXF_Kernel( inst ) {
+CXF_DotProduct::CXF_DotProduct( CPKInstance & inst, double sigma, int power ) : CXF_Kernel( inst ) {
 
 	m_sigma = sigma;
 	m_sig2 = sigma * sigma;
