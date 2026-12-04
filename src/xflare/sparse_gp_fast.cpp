@@ -109,55 +109,6 @@
 
 
 
-// -----------------------------------------------------------------------------
-// Eigen NumTraits specializations for custom float types
-// -----------------------------------------------------------------------------
-namespace Eigen {
-
-	template <int Bits, int ExpBits, int ScaleExp>
-	struct NumTraits<CPKCustomFloat<Bits, ExpBits, ScaleExp>>
-		: GenericNumTraits<CPKCustomFloat<Bits, ExpBits, ScaleExp>> {
-		typedef CPKCustomFloat<Bits, ExpBits, ScaleExp> Real;
-		typedef CPKCustomFloat<Bits, ExpBits, ScaleExp> NonInteger;
-		typedef CPKCustomFloat<Bits, ExpBits, ScaleExp> Nested;
-
-		enum {
-			IsComplex             = 0,
-			IsInteger             = 0,
-			IsSigned              = 1,
-			RequireInitialization = 0, // Skip zero-fill loop on matrix allocation
-			ReadCost              = 1,
-			AddCost               = 1,
-			MulCost               = 1
-		};
-	};
-
-	template <typename FloatT>
-	struct NumTraits<CPKCustomComplex<FloatT>>
-		: GenericNumTraits<CPKCustomComplex<FloatT>> {
-		typedef FloatT                Real;
-		typedef CPKCustomComplex<FloatT> NonInteger;
-		typedef CPKCustomComplex<FloatT> Nested;
-
-		enum {
-			IsComplex             = 1,
-			IsInteger             = 0,
-			IsSigned              = 1,
-			RequireInitialization = 0, // Skip zero-fill loop on matrix allocation
-			ReadCost              = 2,
-			AddCost               = 2,
-			MulCost               = 2
-		};
-	};
-
-} // namespace Eigen
-
-
-
-
-
-
-
 // Code which is local to this source file
 
 namespace {
@@ -4259,7 +4210,7 @@ static void accumulate_ndp_predict_mean(
 					kernel_idx, did_reuse ? 1 : 0, (t4 - t0) * 1e3,
 					(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3, (t4 - t3) * 1e3);
 	#else
-		(void)kernel_idx;
+		UNUSED(kernel_idx);
 	#endif
 }
 
@@ -4587,7 +4538,7 @@ static inline void scatter_atom_fd_strip(
 		double * __restrict s4 = s_acc + 4 * kEnvsStrucMaxIB;
 		double * __restrict s5 = s_acc + 5 * kEnvsStrucMaxIB;
 	#else
-		(void)s_acc;
+		UNUSED(s_acc);
 	#endif
 
 	alignas(64) double a_acc0[kEnvsStrucMaxIB];
@@ -4701,7 +4652,7 @@ static inline void commit_energy_and_stress_strip(
 				dst_s[r] -= sc[r] * vol_inv;
 		}
 	#else
-		(void)s_acc; (void)stress_base; (void)vol_inv; (void)ld_K;
+		UNUSED(s_acc); UNUSED(stress_base); UNUSED(vol_inv); UNUSED(ld_K);
 	#endif
 
 	if (strip_lock) strip_lock->unlock();
@@ -4747,7 +4698,7 @@ static inline void scatter_b1_sp_fd_strip(
 		double * __restrict s4 = s_acc + 4 * kEnvsStrucMaxIB;
 		double * __restrict s5 = s_acc + 5 * kEnvsStrucMaxIB;
 	#else
-		(void)s_acc;
+		UNUSED(s_acc);
 	#endif
 
 	for (int kk = 0; kk < n_k; ++kk) {
@@ -5379,7 +5330,7 @@ static inline void scatter_atom_sp_fd_strip(
 		double * __restrict s4 = s_acc + 4 * kEnvsStrucMaxIB;
 		double * __restrict s5 = s_acc + 5 * kEnvsStrucMaxIB;
 	#else
-		(void)s_acc;
+		UNUSED(s_acc);
 	#endif
 
 	// 1. Lock-free transform -> fv_sp + central-atom & stress accumulation
@@ -7703,7 +7654,7 @@ static void envs_struc_b3(
 							dst_s[r] -= sc_p[r] * vol_inv;
 					}
 				#else
-					(void)stress_base; (void)vol_inv;
+					UNUSED(stress_base); UNUSED(vol_inv);
 				#endif
 
 				strip_locks[tk.strip_id].unlock();

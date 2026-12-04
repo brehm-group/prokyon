@@ -2246,7 +2246,7 @@ struct CPKCustomFloat<64, ExpBits, ScaleExp> {
         const std::ios::fmtflags old_flags = os.flags();
         const std::streamsize    old_prec  = os.precision();
 
-        os << "CustomFloat<64> (standard IEEE 754 float, MantBits=23)\n"
+        os << "CustomFloat<64> (standard IEEE 754 double, MantBits=52)\n"
            << std::scientific << std::setprecision(6)
            << "  min_subnormal : " << min_subnormal() << "\n"
            << "  min_normal    : " << min_normal()    << "\n"

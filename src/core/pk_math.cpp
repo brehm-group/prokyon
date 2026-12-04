@@ -2866,63 +2866,6 @@ void PK_Suggest_custom_float16_params( double min_abs, double max_abs, std::ostr
 
 
 
-#if 0
-
-
-	#include <type_traits>
-	#include <Eigen/Core>
-
-
-	// -----------------------------------------------------------------------------
-	// Eigen NumTraits specializations
-	// -----------------------------------------------------------------------------
-	namespace Eigen {
-
-		template <int Bits, int ExpBits, int ScaleExp>
-		struct NumTraits<CustomFloat<Bits, ExpBits, ScaleExp>>
-			: GenericNumTraits<CustomFloat<Bits, ExpBits, ScaleExp>> {
-			typedef CustomFloat<Bits, ExpBits, ScaleExp> Real;
-			typedef CustomFloat<Bits, ExpBits, ScaleExp> NonInteger;
-			typedef CustomFloat<Bits, ExpBits, ScaleExp> Nested;
-
-			enum {
-				IsComplex             = 0,
-				IsInteger             = 0,
-				IsSigned              = 1,
-				RequireInitialization = 0, // Skip zero-fill loop on matrix allocation
-				ReadCost              = 1,
-				AddCost               = 1,
-				MulCost               = 1
-			};
-		};
-
-		template <typename FloatT>
-		struct NumTraits<CustomComplex<FloatT>>
-			: GenericNumTraits<CustomComplex<FloatT>> {
-			typedef FloatT                Real;
-			typedef CustomComplex<FloatT> NonInteger;
-			typedef CustomComplex<FloatT> Nested;
-
-			enum {
-				IsComplex             = 1,
-				IsInteger             = 0,
-				IsSigned              = 1,
-				RequireInitialization = 0, // Skip zero-fill loop on matrix allocation
-				ReadCost              = 2,
-				AddCost               = 2,
-				MulCost               = 2
-			};
-		};
-
-	} // namespace Eigen
-
-
-#endif
-
-
-
-
-
 void PK_test_custom_float() {
 
     // 1. Inspect limits for chosen template parameters

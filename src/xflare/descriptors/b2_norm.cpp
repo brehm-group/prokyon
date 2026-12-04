@@ -312,7 +312,7 @@ void compute_b2_norm(
 	CPKLAVectorD & B2_unnorm_norms,
 	const CPKLAMatrixD & single_bond_vals,
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-		CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
+		const CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> & single_bond_force_dervs,
 	#else
 		const CPKLAMatrixD & single_bond_force_dervs,
 	#endif
