@@ -562,6 +562,9 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			double *my_normsq = norm_thr.data() + (size_t)tid * (size_t)max_stride_r;
 			std::vector<double> gt_gen;
 			std::vector<double> fdot_buf;
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+				std::vector<double> acc_gen; // Full-precision sums of the general l branch
+			#endif
 
 			if (with_force_dervs) {
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
@@ -656,7 +659,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 							const double * __restrict v2_0 = v2_base;
 							for (int r = 0; r < n_rows; r++) {
 								const double a = v1_0[ r ] * v2_0[ r ];
-								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 									dst[ r ].store( a );
 								#else
 									dst[ r ] = a;
@@ -674,7 +677,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 								const double a = v1_0[ r ] * v2_0[ r ]
 											   + v1_1[ r ] * v2_1[ r ]
 											   + v1_2[ r ] * v2_2[ r ];
-								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 									dst[ r ].store( a );
 								#else
 									dst[ r ] = a;
@@ -698,7 +701,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 											   + v1_2[ r ] * v2_2[ r ]
 											   + v1_3[ r ] * v2_3[ r ]
 											   + v1_4[ r ] * v2_4[ r ];
-								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 									dst[ r ].store( a );
 								#else
 									dst[ r ] = a;
@@ -728,7 +731,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 											   + v1_4[ r ] * v2_4[ r ]
 											   + v1_5[ r ] * v2_5[ r ]
 											   + v1_6[ r ] * v2_6[ r ];
-								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 									dst[ r ].store( a );
 								#else
 									dst[ r ] = a;
@@ -738,27 +741,26 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 						} else {
 							const int nm = 2 * l + 1;
 							#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
-								std::memset( (void*)dst, 0, n_rows_sz * sizeof(CPKCustomFloat_DescVals) );
+								// Sum in full precision, round once at the end
+								if (acc_gen.size() < n_rows_sz)
+									acc_gen.resize( n_rows_sz );
+								double * __restrict acc = acc_gen.data();
+								std::memset( acc, 0, n_rows_sz * sizeof(double) );
 							#else
-								std::memset( dst, 0, n_rows_sz * sizeof(double) );
+								double * __restrict acc = dst;
+								std::memset( acc, 0, n_rows_sz * sizeof(double) );
 							#endif
 							for (int m = 0; m < nm; m++) {
 								const double * __restrict v1_m = v1_base + (size_t)(h0 + m) * stride_r;
 								const double * __restrict v2_m = v2_base + (size_t)(h0 + m) * stride_r;
 								for (int r = 0; r < n_rows; r++)
-									#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-										dst[ r ].store( v1_m[ r ] * v2_m[ r ] );
-									#else
-										dst[ r ] += v1_m[ r ] * v2_m[ r ];
-									#endif
+									acc[ r ] += v1_m[ r ] * v2_m[ r ];
 							}
 							for (int r = 0; r < n_rows; r++) {
-								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-									const double dst_dbl = (double)dst[ r ];
-									my_normsq[ r ] += dst_dbl * dst_dbl;
-								#else
-									my_normsq[ r ] += dst[ r ] * dst[ r ];
+								#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+									dst[ r ].store( acc[ r ] );
 								#endif
+								my_normsq[ r ] += acc[ r ] * acc[ r ];
 							}
 						}
 					}
@@ -821,7 +823,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 									const double * __restrict v0 = v2_base;
 									double * __restrict g0 = gt[ 0 ];
 									for (int u = 0; u < rb; u++)
-										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+										#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 											g0[ u ] += (scale * (double)a_ptr[ u ]) * v0[ u ];
 										#else
 											g0[ u ] += (scale * a_ptr[ u ]) * v0[ u ];
@@ -834,7 +836,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 									double * __restrict g1 = gt[ 1 ];
 									double * __restrict g2 = gt[ 2 ];
 									for (int u = 0; u < rb; u++) {
-										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+										#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 											const double au = scale * (double)a_ptr[ u ];
 										#else
 											const double au = scale * a_ptr[ u ];
@@ -855,7 +857,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 									double * __restrict g3 = gt[ 3 ];
 									double * __restrict g4 = gt[ 4 ];
 									for (int u = 0; u < rb; u++) {
-										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+										#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 											const double au = scale * (double)a_ptr[ u ];
 										#else
 											const double au = scale * a_ptr[ u ];
@@ -882,7 +884,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 									double * __restrict g5 = gt[ 5 ];
 									double * __restrict g6 = gt[ 6 ];
 									for (int u = 0; u < rb; u++) {
-										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+										#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 											const double au = scale * (double)a_ptr[ u ];
 										#else
 											const double au = scale * a_ptr[ u ];
@@ -931,7 +933,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 									const double * __restrict vm = v2_base + (size_t)m * stride_r;
 									double * __restrict gm = gt_gen.data() + (size_t)m * RB;
 									for (int u = 0; u < rb; u++)
-										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+										#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
 											gm[ u ] += (scale * (double)a_ptr[ u ]) * vm[ u ];
 										#else
 											gm[ u ] += (scale * a_ptr[ u ]) * vm[ u ];
@@ -1231,7 +1233,6 @@ void compute_b2(
 	// Initialize arrays.
 	#ifdef PK_OPT_RS
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-			CPKLAVectorD B2_row = CPKLAVectorD::Unset( inst, n_d );
 			B2_vals = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( inst, n_atoms, n_d );
 		#else
 			B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
@@ -1283,6 +1284,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				#endif
 			}
 
+		#endif
+
+		#if defined(PK_OPT_RS) && defined(PK_XFLARE_LOWPREC_DESC_VALS)
+			// Full-precision row of this atom, one per thread
+			CPKLAVectorD B2_row = CPKLAVectorD::Unset( inst, n_d );
 		#endif
 
 		const int force_start = cumulative_neighbor_count[ atom ] * 3;
@@ -1502,7 +1508,6 @@ void single_bond_multiple_cutoffs(
 	#endif
 
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-		CPKLAMatrixD force_dervs_rows = CPKLAMatrixD::Unset( inst, 3, single_bond_size );
 		force_dervs = CPKLAMatrixCustom<CPKCustomFloat_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
 	#else
 		force_dervs = CPKLAMatrixD::Zero( inst, bond_neighbors * 3, single_bond_size );
@@ -1517,6 +1522,11 @@ void single_bond_multiple_cutoffs(
 		const int rel_index = structure.m_cumulative_neighbor_count[ i ];
 		const int central_species = structure.m_species[ i ];
 		int neighbor_index = cumulative_neighbor_count[ i ];
+
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			// Full-precision rows of the current neighbor, one per thread
+			CPKLAMatrixD force_dervs_rows = CPKLAMatrixD::Unset( inst, 3, single_bond_size );
+		#endif
 
 		// Initialize radial hyperparameters.
 		std::vector<double> new_radial_hyps = radial_hyps;

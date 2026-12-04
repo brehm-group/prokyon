@@ -6183,6 +6183,9 @@ void matmul_transposed_fp64( ColMajorView<ScalarA> A, ColMajorView<ScalarB> B,
 				}
 			}
 		}
+
+		// C_local must outlive the reads of all other threads
+		PK_PRAGMA_OMP( "omp barrier" )
 	}
 }
 

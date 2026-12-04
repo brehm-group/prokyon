@@ -1325,7 +1325,6 @@ void compute_B3(
 	// Initialize arrays.
 	#ifdef PK_OPT_RS
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-			CPKLAVectorD B3_row = CPKLAVectorD::Unset( inst, n_d );
 			B3_vals = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( inst, n_atoms, n_d );
 		#else
 			B3_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
@@ -1364,6 +1363,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			// Instead of holding the whole (n_atom_neighbors*3 x n_d) block, keep one column
 			// and fold it into B3_force_dots as soon as its m-triplets have been summed.
 			std::vector<double> b_col( n_atom_neighbors * 3, 0.0 );
+		#endif
+
+		#if defined(PK_OPT_RS) && defined(PK_XFLARE_LOWPREC_DESC_VALS)
+			// Full-precision row of this atom, one per thread
+			CPKLAVectorD B3_row = CPKLAVectorD::Unset( inst, n_d );
 		#endif
 
 		int counter = 0;
@@ -1816,7 +1820,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	#endif
 
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-		CPKLAMatrixC force_dervs_rows = CPKLAMatrixC::Unset( inst, 3, single_bond_size );
 		force_dervs = CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
 	#else
 		force_dervs = CPKLAMatrixC::Zero( inst, bond_neighbors * 3, single_bond_size );
@@ -1831,6 +1834,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const int rel_index = structure.m_cumulative_neighbor_count[ i ];
 		int neighbor_index = cumulative_neighbor_count[ i ];
 		const int central_species = structure.m_species[ i ];
+
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			// Full-precision rows of the current neighbor, one per thread
+			CPKLAMatrixC force_dervs_rows = CPKLAMatrixC::Unset( inst, 3, single_bond_size );
+		#endif
 
 		// Initialize radial hyperparameters.
 		std::vector<double> new_radial_hyps = radial_hyps;

@@ -353,7 +353,6 @@ void compute_b2_simple(
 	// Initialize arrays.
 	#ifdef PK_OPT_RS
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-			CPKLAVectorD B2_row = CPKLAVectorD::Unset( inst, n_d );
 			B2_vals = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( inst, n_atoms, n_d );
 		#else
 			B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
@@ -382,6 +381,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	for (int atom = 0; atom < n_atoms; atom++) {
 
 		const int n_atom_neighbors = unique_neighbor_count[ atom ];
+
+		#if defined(PK_OPT_RS) && defined(PK_XFLARE_LOWPREC_DESC_VALS)
+			// Full-precision row of this atom, one per thread
+			CPKLAVectorD B2_row = CPKLAVectorD::Unset( inst, n_d );
+		#endif
 
 		const int force_start = cumulative_neighbor_count[ atom ] * 3;
 		int counter = 0;
