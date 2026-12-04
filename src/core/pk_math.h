@@ -2092,6 +2092,11 @@ struct CPKCustomFloat<16, ExpBits, ScaleExp> {
         *this = CPKCustomFloat(v);
     }
 
+	// False for Inf and NaN, which is also what values beyond max_value() become
+	inline bool is_finite() const noexcept {
+        return (raw & 0x7FFFu) < InfBits;
+    }
+
 private:
     static inline uint64_t double_to_u64(double d) noexcept {
         uint64_t u = 0;
@@ -2146,6 +2151,10 @@ struct CPKCustomFloat<32, ExpBits, ScaleExp> {
 
 	inline void store(double v) noexcept {
         *this = CPKCustomFloat(v);
+    }
+
+	inline bool is_finite() const noexcept {
+        return std::isfinite( val );
     }
 
     static constexpr double min_subnormal() noexcept {
@@ -2215,6 +2224,10 @@ struct CPKCustomFloat<64, ExpBits, ScaleExp> {
 
 	inline void store(double v) noexcept {
         *this = CPKCustomFloat(v);
+    }
+
+	inline bool is_finite() const noexcept {
+        return std::isfinite( val );
     }
 
     static constexpr double min_subnormal() noexcept {

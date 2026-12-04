@@ -197,6 +197,12 @@
 
 
 
+#if (defined(PK_XFLARE_LOWPREC_FORCE_DERVS) || defined(PK_XFLARE_LOWPREC_DESC_VALS)) && (!defined(PK_XFLARE_LOWMEM) || !defined(PK_OPT_RS))
+	#error PK_XFLARE_LOWPREC_FORCE_DERVS and PK_XFLARE_LOWPREC_DESC_VALS require PK_XFLARE_LOWMEM and PK_OPT_RS.
+#endif
+
+
+
 #if defined(EIGEN_USE_BLAS) || defined(EIGEN_USE_LAPACKE)
 	#error Don not define EIGEN_USE_BLAS or EIGEN_USE_LAPACKE from outside.\
            Instead, switch on PK_USE_BLAS in pk_config.h

@@ -129,6 +129,74 @@ CXF_DescriptorValues::CXF_DescriptorValues( CPKInstance & inst, CXF_Descriptor *
 
 
 
+#if defined(PK_XFLARE_LOWPREC_DESC_VALS) || defined(PK_XFLARE_LOWPREC_FORCE_DERVS)
+
+void CXF_DescriptorValues::CheckLowPrecRange( int kernel ) const {
+
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		if constexpr (CPKCustomFloat_DescVals::_p1 == 16) {
+			for (int s = 0; s < (int)m_descriptors.size(); s++) {
+				if (m_descriptors[ s ].HasNonFinite()) {
+					m_IN.pkiprintf_err( "\nCXF_DescriptorValues::CheckLowPrecRange(): Error: Descriptor values of kernel %d, species %d exceed the 16 bit range (max %g); use 32 for PK_XFLARE_LOWPREC_DESC_VALS.\n\n",
+						kernel, s, CPKCustomFloat_DescVals::max_value() );
+					PKABORT;
+				}
+			}
+		}
+	#endif
+
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+		if constexpr (CPKCustomFloat_ForceDervs::_p1 == 16) {
+			if (m_single_bond_force_dervs.HasNonFinite() || m_complex_single_bond_force_dervs.HasNonFinite()) {
+				m_IN.pkiprintf_err( "\nCXF_DescriptorValues::CheckLowPrecRange(): Error: Single bond force derivatives of kernel %d exceed the 16 bit range (max %g); use 32 for PK_XFLARE_LOWPREC_FORCE_DERVS.\n\n",
+					kernel, CPKCustomFloat_ForceDervs::max_value() );
+				PKABORT;
+			}
+		}
+	#endif
+}
+
+#endif
+
+
+
+
+#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+
+void CXF_DescriptorValues::SetNormsFromStoredValues() {
+
+	// At 64 bits the stored rows are the computed ones, so the norms already match
+	if constexpr (CPKCustomFloat_DescVals::_p1 < 64) {
+		for (int s = 0; s < (int)m_descriptors.size(); s++) {
+
+			const int rows = m_descriptors[ s ].GetRows();
+			const int cols = m_descriptors[ s ].GetCols();
+
+			if ((s >= (int)m_descriptor_norms.size()) || (m_descriptor_norms[ s ].GetDim() != rows)) {
+				m_IN.pkiprintf_err( "\nCXF_DescriptorValues::SetNormsFromStoredValues(): Error: The norms of species %d do not match its %d descriptor rows. This signals a bug!\n\n",
+					s, rows );
+				PKABORT;
+			}
+
+			std::vector<double> norm_sq( rows, 0.0 );
+			const CPKCustomFloat_DescVals *p = m_descriptors[ s ].GetRawPointer_CM_Const();
+			for (int c = 0; c < cols; c++)
+				for (int r = 0; r < rows; r++) {
+					const double v = (double)p[ (size_t)c * rows + r ];
+					norm_sq[ r ] += v * v;
+				}
+
+			for (int r = 0; r < rows; r++)
+				m_descriptor_norms[ s ]( r ) = sqrt( norm_sq[ r ] );
+		}
+	}
+}
+
+#endif
+
+
+
+
 CXF_ClusterDescriptor::CXF_ClusterDescriptor( CPKInstance & inst ) : m_IN( inst ), m_n_clusters( 0 ) {
 }
 

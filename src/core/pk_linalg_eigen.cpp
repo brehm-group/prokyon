@@ -5187,6 +5187,23 @@ void CPKLAMatrixCustom_Eigen<basetype>::AssignRow( const CPKLAMatrixCustom_Eigen
 
 
 template <typename basetype>
+void CPKLAMatrixCustom_Eigen<basetype>::AssignRow_Scale( const CPKLAMatrixCustom_Eigen & src, double scale, int src_r, int dst_r ) {
+	if (&src == this) { // We assume below that there is no aliasing. If we ever need that case, add a specialized function for it.
+		m_IN.pkiprintf_err( "\nCPKLAMatrixCustom_Eigen::AssignRow_Scale(): Error: Self assignment.\n\n" );
+		PKABORT;
+	}
+	PK_TIMER_START_3( LINALG_Mat_AssignRow );
+	Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & dst = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & sm = *(const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)src.m_pMatrix;
+	for (int z=0;z<(int)sm.cols();z++)
+		dst( dst_r, z ).store( scale * (double)sm( src_r, z ) );
+	PK_TIMER_STOP_3( LINALG_Mat_AssignRow );
+}
+
+
+
+
+template <typename basetype>
 CPKLAVectorD_Eigen CPKLAMatrixCustom_Eigen<basetype>::GetRowVector( int i ) const {
 	Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
 	CPKLAVectorD_Eigen tmp( m_IN, (int)pmat.cols() );
@@ -5194,6 +5211,35 @@ CPKLAVectorD_Eigen CPKLAMatrixCustom_Eigen<basetype>::GetRowVector( int i ) cons
 		tmp( z ) = (double)pmat( i, z );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*sizeof(double) );
 	return tmp;
+}
+
+
+
+
+template <typename basetype>
+CPKLAMatrixD_Eigen CPKLAMatrixCustom_Eigen<basetype>::ToMatrixD() const {
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
+	CPKLAMatrixD_Eigen tmp( m_IN, (int)pmat.rows(), (int)pmat.cols() );
+	double *d = tmp.GetRawPointer_CM_RW();
+	const basetype *p = pmat.data();
+	const size_t n = (size_t)pmat.rows() * (size_t)pmat.cols();
+	for (size_t z=0;z<n;z++)
+		d[ z ] = (double)p[ z ];
+	return tmp;
+}
+
+
+
+
+template <typename basetype>
+bool CPKLAMatrixCustom_Eigen<basetype>::HasNonFinite() const {
+	const Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
+	const basetype *p = pmat.data();
+	const size_t n = (size_t)pmat.rows() * (size_t)pmat.cols();
+	for (size_t z=0;z<n;z++)
+		if (!p[ z ].is_finite())
+			return true;
+	return false;
 }
 
 
@@ -5600,6 +5646,20 @@ CPKLAVectorC_Eigen CPKLAMatrixComplexCustom_Eigen<basetype>::GetRowVector( int i
 		tmp( z ) = (std::complex<double>)pmat( i, z );
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_VEC_OTHER, tmp.GetDim()*2*sizeof(double) );
 	return tmp;
+}
+
+
+
+
+template <typename basetype>
+bool CPKLAMatrixComplexCustom_Eigen<basetype>::HasNonFinite() const {
+	const Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic> & pmat = *(Eigen::Matrix<CPKCustomComplex<basetype>,Eigen::Dynamic,Eigen::Dynamic>*)m_pMatrix;
+	const CPKCustomComplex<basetype> *p = pmat.data();
+	const size_t n = (size_t)pmat.rows() * (size_t)pmat.cols();
+	for (size_t z=0;z<n;z++)
+		if (!p[ z ].re.is_finite() || !p[ z ].im.is_finite())
+			return true;
+	return false;
 }
 
 

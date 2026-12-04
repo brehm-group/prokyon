@@ -404,14 +404,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		const double inv_norm = 1.0 / norm_val;
 
 		//B2_vals.row(i) = B2_vals_1.row(i) / norm_val;
-		#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
-			UNUSED(inv_norm);
-			//B2_vals.AssignRow_Scale( B2_vals_1, inv_norm, i, i );
-			// Not yet implemented
-			PKABORT;
-		#else
-			B2_vals.AssignRow_Scale( B2_vals_1, inv_norm, i, i );
-		#endif
+		B2_vals.AssignRow_Scale( B2_vals_1, inv_norm, i, i );
 
 		B2_norms( i ) = 1.0;
 		B2_unnorm_norms( i ) = norm_val;

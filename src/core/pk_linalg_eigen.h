@@ -597,6 +597,8 @@ public:
 
 	void AssignRow( const CPKLAMatrixCustom_Eigen & src, int src_r, int dst_r );
 
+	void AssignRow_Scale( const CPKLAMatrixCustom_Eigen & src, double scale, int src_r, int dst_r );
+
 	void ConservativeResize( int r, int c );
 
 	// Get raw data pointer (read/write access) for column-major memory layout
@@ -610,6 +612,11 @@ public:
 	int GetCols() const;
 
 	CPKLAVectorD_Eigen GetRowVector( int i ) const;
+
+	CPKLAMatrixD_Eigen ToMatrixD() const;
+
+	// True if an element is Inf or NaN, e.g. a value beyond the range of a 16 bit type
+	bool HasNonFinite() const;
 
 	void AppendRows( const CPKLAMatrixCustom_Eigen & src, const int *src_rows, int n_rows );
 
@@ -686,6 +693,9 @@ public:
 	int GetCols() const;
 
 	CPKLAVectorC_Eigen GetRowVector( int i ) const;
+
+	// True if a real or imaginary part is Inf or NaN
+	bool HasNonFinite() const;
 
 
 	// The static members

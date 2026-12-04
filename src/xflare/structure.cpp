@@ -187,8 +187,15 @@ CXF_Structure::CXF_Structure(
 void CXF_Structure::compute_descriptors() {
 
 	m_descriptors.clear();
-	for (int i = 0; i < (int)m_descriptor_calculators.size(); i++)
+	for (int i = 0; i < (int)m_descriptor_calculators.size(); i++) {
 		m_descriptors.push_back( m_descriptor_calculators[ i ]->compute_struc( *this ) );
+		#if defined(PK_XFLARE_LOWPREC_DESC_VALS) || defined(PK_XFLARE_LOWPREC_FORCE_DERVS)
+			m_descriptors.back().CheckLowPrecRange( i );
+		#endif
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			m_descriptors.back().SetNormsFromStoredValues();
+		#endif
+	}
 }
 
 

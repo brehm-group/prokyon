@@ -127,6 +127,17 @@ public:
 	CXF_DescriptorValues( CPKInstance & inst, CXF_Descriptor *desc );
 
 
+	#if defined(PK_XFLARE_LOWPREC_DESC_VALS) || defined(PK_XFLARE_LOWPREC_FORCE_DERVS)
+		// Abort if a 16 bit matrix holds Inf or NaN, i.e. a value beyond its range
+		void CheckLowPrecRange( int kernel ) const;
+	#endif
+
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		// Set the norms to those of the stored (rounded) rows; the normalized kernels assume k(a,a) = sigma^2
+		void SetNormsFromStoredValues();
+	#endif
+
+
 	/*************************************************************/
 
 

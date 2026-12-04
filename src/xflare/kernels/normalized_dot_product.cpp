@@ -1260,12 +1260,6 @@ CPKLAMatrixD CXF_NormalizedDotProduct::compute_varmap_coefficients( const CXF_Sp
 
 	CPKLAMatrixD mapping_coeffs( m_IN );
 
-	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-
-		UNUSED(gp_model); UNUSED(kernel_index);
-
-	#else
-
 	if (m_power != 1) {
 		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::compute_varmap_coefficients(): Error: Mapping coefficients of the normalized dot product kernel are implemented for power 1 only.\n\n" );
 		PKABORT;
@@ -1285,7 +1279,11 @@ CPKLAMatrixD CXF_NormalizedDotProduct::compute_varmap_coefficients( const CXF_Sp
 	for (int s = 0; s < n_species; s++) {
 
 		const int n_types = gp_model.m_sparse_descriptors[ kernel_index ].m_n_clusters_by_type[ s ];
-		CPKLAMatrixD pi = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ s ];
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			CPKLAMatrixD pi = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ s ].ToMatrixD();
+		#else
+			CPKLAMatrixD pi = gp_model.m_sparse_descriptors[ kernel_index ].m_descriptors[ s ];
+		#endif
 
 		// Loop over clusters within each type.
 		for (int i = 0; i < n_types; i++) {
@@ -1323,8 +1321,6 @@ CPKLAMatrixD CXF_NormalizedDotProduct::compute_varmap_coefficients( const CXF_Sp
 			}
 		}
 	}
-
-	#endif
 
 	return mapping_coeffs;
 }
