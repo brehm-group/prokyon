@@ -340,9 +340,6 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_MODEL_XFLARE
 		tsa.push_back( "XFLARE" );
 	#endif
-	#ifdef PK_BUILD_OLD_PKTOOL
-		tsa.push_back( "OLD_PKTOOL" );
-	#endif
 	#ifdef PK_BUILD_PKTOOL
 		tsa.push_back( "PKTOOL" );
 	#endif

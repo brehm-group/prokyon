@@ -80,8 +80,7 @@ target_include_directories(prokyon_common INTERFACE
 	${CMAKE_SOURCE_DIR}/src/xflare/kernels
 	${CMAKE_SOURCE_DIR}/src/xflare/descriptors
 	${CMAKE_SOURCE_DIR}/contrib/Eigen
-	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c
-	${CMAKE_SOURCE_DIR}/contrib/cg)
+	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c)
 
 target_compile_options(prokyon_common INTERFACE
 	-Wall -Wextra -Wundef -Wformat -Wformat-security -pedantic -fsigned-char
@@ -98,23 +97,20 @@ check_cxx_compiler_flag(-march=native PROKYON_HAS_MARCH_NATIVE)
 # ---------------------------------------------------------------------------
 # Sources
 # ---------------------------------------------------------------------------
-# Same set as make/Makefile. pk_config.h selects the tool (PK_BUILD_PKTOOL or
-# PK_BUILD_OLD_PKTOOL), the other one compiles to nothing.
+# Same set as make/Makefile. contrib/cg is unused and not built.
 file(GLOB_RECURSE prokyon_sources CONFIGURE_DEPENDS
 	${CMAKE_SOURCE_DIR}/src/core/*.cpp
 	${CMAKE_SOURCE_DIR}/src/interface/*.cpp
 	${CMAKE_SOURCE_DIR}/src/tools/*.cpp
 	${CMAKE_SOURCE_DIR}/src/xflare/*.cpp
-	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c/*.cpp
-	${CMAKE_SOURCE_DIR}/contrib/cg/*.c)
+	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c/*.cpp)
 list(FILTER prokyon_sources EXCLUDE REGEX ".*notused.*")
 
-# The two files that can hold main().
+# The file that holds main().
 set(prokyon_main_sources
-	${CMAKE_SOURCE_DIR}/src/tools/pktool.cpp
-	${CMAKE_SOURCE_DIR}/src/tools/old_pktool.cpp)
+	${CMAKE_SOURCE_DIR}/src/tools/pktool.cpp)
 
-# Everything except the main() files. prokyon.omp and pktests build these with
+# Everything except the main() file. prokyon.omp and pktests build these with
 # identical flags, so they are compiled once into an object library and shared.
 set(prokyon_shared_sources ${prokyon_sources})
 list(REMOVE_ITEM prokyon_shared_sources ${prokyon_main_sources})
@@ -126,11 +122,6 @@ list(REMOVE_ITEM prokyon_shared_sources ${prokyon_main_sources})
 set_source_files_properties(
 	${CMAKE_SOURCE_DIR}/contrib/l-bfgs-b-c/lbfgsbc.cpp
 	PROPERTIES COMPILE_OPTIONS "-Wno-array-bounds")
-
-# Suppresses the dead f_hi/df_hi/interpolate_qls warnings left by the commented-out interpolation.
-set_source_files_properties(
-	${CMAKE_SOURCE_DIR}/contrib/cg/cg.c
-	PROPERTIES COMPILE_OPTIONS "-Wno-unused-but-set-parameter;-Wno-unused-function")
 
 # Suppresses a GCC false positive in Eigen 5 builds without BLAS (SelfadjointMatrixVector.h, from SelfAdjointEigenSolver).
 #set_source_files_properties(

@@ -39,9 +39,6 @@ SRCX += $(wildcard src/xflare/kernels/*.cpp)
 SRCX += $(wildcard contrib/l-bfgs-b-c/*.cpp)
 OBJX = $(SRCX:%.cpp=%.o)
 
-SRC  = $(wildcard contrib/cg/*.c)
-OBJ = $(SRC:%.c=%.o)
-
 BIN = prokyon
 
 all: executable
@@ -60,8 +57,8 @@ cla: CFLAGS = $(CFLAGS_CLANG)
 cla: CXXFLAGS = $(CXXFLAGS_CLANG)
 cla: executable
 
-executable: $(OBJ) $(OBJX)
-	$(CXX) $(CXXFLAGS) -o $(BIN) $(OBJ) $(OBJX) $(LDFLAGS)
+executable: $(OBJX)
+	$(CXX) $(CXXFLAGS) -o $(BIN) $(OBJX) $(LDFLAGS)
 
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
@@ -71,10 +68,10 @@ executable: $(OBJ) $(OBJX)
 
 .PHONY: clean
 clean:
-	rm -f $(BIN) $(OBJ) $(OBJX)
+	rm -f $(BIN) $(OBJX)
 
 .PHONY: distclean
 distclean:
-	rm -f $(BIN) $(OBJ) $(OBJX)
+	rm -f $(BIN) $(OBJX)
 
 

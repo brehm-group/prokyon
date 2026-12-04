@@ -78,10 +78,6 @@
 
 	// ...
 
-#elif defined(PK_COMPILATION_UNIT_LMFIT)
-
-	#define UNUSED(a) (void)a
-
 #elif defined(PK_COMPILATION_UNIT_CG)
 
 	#ifdef __GNUC__

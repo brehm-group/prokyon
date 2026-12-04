@@ -2145,15 +2145,7 @@ const char* GetSourceVersion_pk_tools();
 
 
 // The tools are not listed here: they hold main(), and the core has to link without them (e.g. in the tests).
-/*#ifdef PK_BUILD_OLD_PKTOOL
-	const char* GetRevisionInfo_ml( unsigned int len );
-	const char* GetSourceVersion_ml();
-	const char* GetRevisionInfo_old_pktool( unsigned int len );
-	const char* GetSourceVersion_old_pktool();
-#endif
-
-
-#ifdef PK_BUILD_PKTOOL
+/*#ifdef PK_BUILD_PKTOOL
 	const char* GetRevisionInfo_pktool( unsigned int len );
 	const char* GetSourceVersion_pktool();
 #endif*/
@@ -2195,12 +2187,7 @@ _begin:
 	#endif
 
 	// Tools not listed, see the declarations above
-/*	#ifdef PK_BUILD_OLD_PKTOOL
-		sa.push_back( GetRevisionInfo_ml( len ) );
-		sa.push_back( GetRevisionInfo_old_pktool( len ) );
-	#endif
-
-	#ifdef PK_BUILD_PKTOOL
+/*	#ifdef PK_BUILD_PKTOOL
 		sa.push_back( GetRevisionInfo_pktool( len ) );
 	#endif*/
 
@@ -2252,12 +2239,7 @@ void CheckSourceVersion() {
 	#endif
 
 	// Tools not checked, see the declarations above
-/*	#ifdef PK_BUILD_OLD_PKTOOL
-		if (strcmp( p, GetSourceVersion_ml() ) != 0) b = true;
-		if (strcmp( p, GetSourceVersion_old_pktool() ) != 0) b = true;
-	#endif
-
-	#ifdef PK_BUILD_PKTOOL
+/*	#ifdef PK_BUILD_PKTOOL
 		if (strcmp( p, GetSourceVersion_pktool() ) != 0) b = true;
 	#endif*/
 

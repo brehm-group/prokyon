@@ -36,11 +36,8 @@
 
 
 
-// Build the new stand-alone executable?
+// Build the stand-alone executable?
 #define PK_BUILD_PKTOOL
-
-// Build the old stand-alone executable? Mutually exclusive...
-//#define PK_BUILD_OLD_PKTOOL
 
 // Build the XFlare library?
 #define PK_MODEL_XFLARE
@@ -140,12 +137,6 @@
 
 
 
-// Which modules to build?
-
-#define PK_BUILD_LMFIT
-
-
-
 
 /********   Don't change anything below this line   ********/
 
@@ -187,12 +178,6 @@
 	#if (__cplusplus >= 201103L)
 		#define PK_CPP_STD_11
 	#endif
-#endif
-
-
-
-#if defined(PK_BUILD_PKTOOL) && defined(PK_BUILD_OLD_PKTOOL)
-	#error Cannot build both old and new PKTool at the same time.
 #endif
 
 
