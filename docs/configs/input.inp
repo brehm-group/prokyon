@@ -96,8 +96,8 @@ restart = false
 
 		# Kernel type: {NDP} (default: NDP)
 		type = NDP
-		# Kernel exponent {2.0} (default: 2.0)
-		power = 2.0
+		# Kernel exponent, an integer >= 1 (default: 2)
+		power = 2
 		# Kernel signal amplitude (kJ/mol) (default: 100.0)
 		sigma = 100.0
 		# Score metric for adding atom environments to the sparse set: {raw_local, scaled_local} (default: scaled_local)

@@ -4630,7 +4630,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 
 		std::memset(my_q, 0, static_cast<size_t>(total_clusters) * sizeof(double));
 
-		// 1. Build K_s^T(i, j) = (sig_sq / norm_i^2) * (1 / norm_j^2) * dot(i, j)^2
+		// 1. Build K_s^T(i, j) = sig_sq * (dot(i, j) / (norm_i * norm_j))^power
 		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int idx = 0; idx < n_k_atoms; ++idx) {
 
@@ -5402,6 +5402,8 @@ static inline void build_atom_species_and_force_start(
 
 
 
+// With u = d[r]/(norm_i*norm_j): c1[r] = P*sig_sq*u^(P-1)/(norm_i*norm_j), c2[r] = P*sig_sq*u^P/norm_j^2,
+// and the energy contribution sig_sq*u^P is accumulated into e_acc[r].
 template <int P, bool AccumEnergy>
 static inline void compute_atom_c1_c2_fixed(
 		const double * __restrict inv_ni,

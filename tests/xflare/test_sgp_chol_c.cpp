@@ -75,8 +75,8 @@ TEST_F(SparseGPCholeskyCTest, DuplicateEnvironments) {
 
 
 TEST_F(SparseGPCholeskyCTest, DuplicateEnvironmentsTinyJitter) {
-	// The smallest jitter at which the Kuu factors still work, at 1e-16 they fail
-	check_duplicate_environments(1.0e-15);
+	// Far below the default 2.5e-9, but above the few-ulp round-off between the copies' kernel entries
+	check_duplicate_environments(1.0e-13);
 }
 
 

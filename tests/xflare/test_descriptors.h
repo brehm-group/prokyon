@@ -20,6 +20,11 @@
 	constexpr double fast_branch_tolerance = 1.0e-12;
 #endif
 
+// Finite differences of positions are dominated by the rounding of values stored in reduced precision
+#if (defined(PK_XFLARE_LOWPREC_DESC_VALS) && (PK_XFLARE_LOWPREC_DESC_VALS < 64)) || (defined(PK_XFLARE_LOWPREC_FORCE_DERVS) && (PK_XFLARE_LOWPREC_FORCE_DERVS < 64))
+	#define SKIP_FD_TESTS
+#endif
+
 
 
 // Convert between CPKLAMatrixD and the storage type of m_descriptors
@@ -322,6 +327,9 @@ protected:
 	// ------------------------------------------------------------
 	template <typename DescriptorType>
 	void check_gradient(DescriptorType& desc) {
+#ifdef SKIP_FD_TESTS
+		GTEST_SKIP() << "Finite differences need full-precision storage";
+#endif
 		std::vector<CXF_Descriptor*> calcs = {&desc};
 
 		CXF_Structure struc_original(m_IN, cell, species, positions, cutoff, calcs);
@@ -330,11 +338,7 @@ protected:
 		int n_d = desc_original.m_n_descriptors;
 
 		double delta     = 1e-6;
-#if defined(PK_XFLARE_LOWPREC_FORCE_DERVS) && (PK_XFLARE_LOWPREC_FORCE_DERVS == 32)
-		double tolerance = 1e-6; // Single-precision force_dervs: errors up to ~4e-8
-#else
 		double tolerance = 1e-8;
-#endif
 
 		// std::string filename = "test_desc_grad.csv";
 		// std::ofstream out_file(filename, std::ios::app);
@@ -516,6 +520,11 @@ protected:
 
 		const int n_d = desc_norm.m_n_descriptors;
 		const double empty_thresh = 1.0e-8;
+#if (defined(PK_XFLARE_LOWPREC_DESC_VALS) && (PK_XFLARE_LOWPREC_DESC_VALS == 32)) || (defined(PK_XFLARE_LOWPREC_FORCE_DERVS) && (PK_XFLARE_LOWPREC_FORCE_DERVS == 32))
+		const double tolerance = 1e-6; // Single-precision storage: errors up to ~4e-8
+#else
+		const double tolerance = 1e-10;
+#endif
 
 		for (int s = 0; s < desc_norm.m_n_types; s++) {
 

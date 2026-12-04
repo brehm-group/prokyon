@@ -6,6 +6,14 @@
 #include "test_descriptors.h"
 
 
+// Stored descriptor values are rounded to the storage precision
+#if defined(PK_XFLARE_LOWPREC_DESC_VALS) && (PK_XFLARE_LOWPREC_DESC_VALS == 32)
+	#define EXPECT_DESC_EQ EXPECT_FLOAT_EQ
+#else
+	#define EXPECT_DESC_EQ EXPECT_DOUBLE_EQ
+#endif
+
+
 
 // ------------------------------------------------------------
 // Mocking the DescriptorValues
@@ -74,13 +82,13 @@ TEST(ClusterDescriptorTest, AddAllClusters) {
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[1], 3);
 
 	// Verify data copied correctly (check Cluster 1 from Type 0)
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](1, 0), 2.1);
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](1, 2), 2.3);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[0](1, 0), 2.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[0](1, 2), 2.3);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[0](1), 20.0);
 
 	// Verify data copied correctly (check Cluster 4 from Type 1)
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](2, 0), 5.1);
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](2, 2), 5.3);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[1](2, 0), 5.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[1](2, 2), 5.3);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](2), 50.0);
 }
 
@@ -101,15 +109,15 @@ TEST(ClusterDescriptorTest, AddClustersByIndex) {
 
 	// Verify the data mapped correctly
 	// The new index 0 of Type 0 should be the old Cluster 1
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](0, 0), 2.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[0](0, 0), 2.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[0](0), 20.0);
 
 	// The new index 0 of Type 1 should be the old Cluster 3
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](0, 0), 4.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[1](0, 0), 4.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](0), 40.0);
 
 	// The new index 1 of Type 1 should be the old Cluster 4
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](1, 0), 5.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[1](1, 0), 5.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](1), 50.0);
 }
 
@@ -135,15 +143,15 @@ TEST(ClusterDescriptorTest, AddClustersByType) {
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[1], 2);
 
 	// Verify Type 0
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](0, 0), 2.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[0](0, 0), 2.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[0](0), 20.0);
 
 	// Verify Type 1, first extracted cluster
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](0, 1), 3.2);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[1](0, 1), 3.2);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](0), 30.0);
 
 	// Verify Type 1, second extracted cluster
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](1, 1), 5.2);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[1](1, 1), 5.2);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](1), 50.0);
 }
 
@@ -159,7 +167,7 @@ TEST(ClusterDescriptorTest, AddClustersRepeatedly) {
 
 	// Type 0 should have 1 cluster (Cluster 0)
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[0], 1);
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[0](0, 0), 1.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[0](0, 0), 1.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[0](0), 10.0);
 
 	// Add cluster 4 (Type 1)
@@ -168,7 +176,7 @@ TEST(ClusterDescriptorTest, AddClustersRepeatedly) {
 
 	// Type 1 should have 1 cluster (Cluster 4)
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[1], 1);
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](0, 0), 5.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[1](0, 0), 5.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](0), 50.0);
 
 	// Add cluster 3 (Type 1)
@@ -177,8 +185,8 @@ TEST(ClusterDescriptorTest, AddClustersRepeatedly) {
 
 	// Type 1 should have 2 clusters now (Cluster 4 and 3)
 	EXPECT_EQ(clstr_desc.m_n_clusters_by_type[1], 2);
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](0, 0), 5.1);
-	EXPECT_DOUBLE_EQ((double)clstr_desc.m_descriptors[1](1, 0), 4.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[1](0, 0), 5.1);
+	EXPECT_DESC_EQ((double)clstr_desc.m_descriptors[1](1, 0), 4.1);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](0), 50.0);
 	EXPECT_DOUBLE_EQ(clstr_desc.m_descriptor_norms[1](1), 40.0);
 }

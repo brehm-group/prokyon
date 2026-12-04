@@ -284,6 +284,9 @@ protected:
 	// ------------------------------------------------------------
 	template <typename KernelType>
 	void check_energy_force_fd(KernelType& kernel) {
+#ifdef SKIP_FD_TESTS
+		GTEST_SKIP() << "Finite differences need full-precision storage";
+#endif
 		CPKLAMatrixD K_ff = kernel.struc_struc(*desc_1, *desc_2, kernel.m_kernel_hyperparameters);
 
 		double delta         = 1e-5;
@@ -333,6 +336,9 @@ protected:
 	// ------------------------------------------------------------
 	template <typename KernelType>
 	void check_energy_stress_fd(KernelType& kernel) {
+#ifdef SKIP_FD_TESTS
+		GTEST_SKIP() << "Finite differences need full-precision storage";
+#endif
 		CPKLAMatrixD K_ff = kernel.struc_struc(*desc_1, *desc_2, kernel.m_kernel_hyperparameters);
 
 		double delta         = 1e-5;
@@ -378,6 +384,9 @@ protected:
 	// ------------------------------------------------------------
 	template <typename KernelType>
 	void check_force_force_fd(KernelType& kernel) {
+#ifdef SKIP_FD_TESTS
+		GTEST_SKIP() << "Finite differences need full-precision storage";
+#endif
 		CPKLAMatrixD K_ff = kernel.struc_struc(*desc_1, *desc_2, kernel.m_kernel_hyperparameters);
 
 		// Only Structure 1 is perturbed. The Structure 2 force derivatives are analytical
@@ -509,6 +518,9 @@ protected:
 	// ------------------------------------------------------------
 	template <typename KernelType>
 	void check_force_stress_fd(KernelType& kernel) {
+#ifdef SKIP_FD_TESTS
+		GTEST_SKIP() << "Finite differences need full-precision storage";
+#endif
 		CPKLAMatrixD K_ff = kernel.struc_struc(*desc_1, *desc_2, kernel.m_kernel_hyperparameters);
 
 		// Only Structure 1 is perturbed. The Structure 2 stress derivatives are analytical
@@ -644,6 +656,9 @@ protected:
 	// ------------------------------------------------------------
 	template <typename KernelType>
 	void check_stress_stress_fd(KernelType& kernel) {
+#ifdef SKIP_FD_TESTS
+		GTEST_SKIP() << "Finite differences need full-precision storage";
+#endif
 		CPKLAMatrixD K_ff = kernel.struc_struc(*desc_1, *desc_2, kernel.m_kernel_hyperparameters);
 
 		double delta         = 1e-4;

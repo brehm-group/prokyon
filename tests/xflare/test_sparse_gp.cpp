@@ -259,9 +259,19 @@ TEST_F(SparseGPTest, FrameWithoutForces) {
 		ASSERT_EQ(K_1.GetRows(), K_2.GetRows()) << "kernel " << k;
 		ASSERT_EQ(K_1.GetCols(), 1 + 6) << "kernel " << k;
 		ASSERT_EQ(K_2.GetCols(), 1 + 6) << "kernel " << k;
+		#ifdef PK_NDP_FAST_BRANCH
+			double scale = 0.0;
+			for (int i = 0; i < K_2.GetRows(); i++)
+				for (int j = 0; j < K_2.GetCols(); j++)
+					scale = std::max(scale, std::abs(K_2(i, j)));
+		#endif
 		for (int i = 0; i < K_1.GetRows(); i++)
 			for (int j = 0; j < K_1.GetCols(); j++)
-				EXPECT_DOUBLE_EQ(K_1(i, j), K_2(i, j)) << "Kuf of kernel " << k << " differs at (" << i << "," << j << ")";
+				#ifdef PK_NDP_FAST_BRANCH
+					EXPECT_NEAR(K_1(i, j), K_2(i, j), fast_branch_tolerance * scale) << "Kuf of kernel " << k << " differs at (" << i << "," << j << ")";
+				#else
+					EXPECT_DOUBLE_EQ(K_1(i, j), K_2(i, j)) << "Kuf of kernel " << k << " differs at (" << i << "," << j << ")";
+				#endif
 	}
 }
 

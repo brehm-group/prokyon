@@ -73,6 +73,11 @@ TEST_F(B3Test, ForceDervs) {
 // The reduced angular basis (odd l1+l2+l3 dropped, one triplet per (m, -m) pair)
 // must give the full m-sum of every kept component, and the dropped ones must be zero.
 TEST_F(B3Test, ReducedAngularBasis) {
+#if defined(PK_XFLARE_LOWPREC_DESC_VALS) && (PK_XFLARE_LOWPREC_DESC_VALS == 32)
+	const double desc_tol = 1e-7; // Single-precision descriptor values: rounding up to 6e-8
+#else
+	const double desc_tol = 1e-13;
+#endif
 	for (int lm : {2, 3}) {
 		std::vector<int> settings = {nos, N, lm};
 		CXF_B3 b3(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings);
@@ -130,7 +135,7 @@ TEST_F(B3Test, ReducedAngularBasis) {
 					max_abs = std::max(max_abs, std::abs(r));
 
 				for (int c = 0; c < (int)ref.size(); c++)
-					EXPECT_NEAR((double)desc.m_descriptors[s](a, c), ref[c], 1e-13 * max_abs) << "lmax " << lm << ", species " << s << ", atom " << a << ", column " << c;
+					EXPECT_NEAR((double)desc.m_descriptors[s](a, c), ref[c], desc_tol * max_abs) << "lmax " << lm << ", species " << s << ", atom " << a << ", column " << c;
 
 				for (int c = 0; c < (int)odd.size(); c++)
 					EXPECT_NEAR(odd[c], 0.0, 1e-13 * max_abs) << "lmax " << lm << ", species " << s << ", atom " << a << ", odd component " << c;
