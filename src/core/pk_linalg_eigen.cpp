@@ -105,6 +105,7 @@ class CPKLAMatrixD_Eigen;
 
 // -----------------------------------------------------------------------------
 // Eigen NumTraits specializations for custom float types
+// This needs to be in *every* .cpp file which includes Eigen in identical form!
 // -----------------------------------------------------------------------------
 namespace Eigen {
 
