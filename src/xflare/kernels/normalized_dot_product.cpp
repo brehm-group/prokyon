@@ -46,8 +46,6 @@
 #include "../sparse_gp.h"
 #include "../structure.h"
 
-#include "../descriptors/b2.h"
-
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -66,22 +64,14 @@
 
 
 
-CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst ) : CXF_Kernel( inst ), m_power( 2 )
-	#ifdef PK_MB_FAST_B2_FORCE_DOT
-		, m_mForceDotWorkspace( inst )
-	#endif
-		{
+CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst ) : CXF_Kernel( inst ), m_power( 2 ) {
 }
 
 
 
 
 CXF_NormalizedDotProduct::CXF_NormalizedDotProduct( CPKInstance & inst, double sigma, int power )
-	: CXF_Kernel( inst ), m_power( power )
-	#ifdef PK_MB_FAST_B2_FORCE_DOT
-		, m_mForceDotWorkspace( inst )
-	#endif
-		{
+	: CXF_Kernel( inst ), m_power( power ) {
 
 	#ifdef KERNEL_POWER_HARDCODED_2
 		if (power != 2) {
@@ -366,170 +356,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	return kern_mat;
 }
-
-
-
-
-#ifdef PK_MB_FAST_B2_FORCE_DOT
-
-
-CPKLAMatrixD CXF_NormalizedDotProduct::envs_struc_fast(
-		const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc, const std::vector<double> & hyps
-	) {
-
-	PK_TIMER_START_2( XFLARE_KERNEL_NDP_envs_struc_fast );
-
-	// Set square of the signal variance.
-	const double sig_sq = hyps[ 0 ] * hyps[ 0 ];
-
-	// Check types.
-	if (envs.m_n_types != struc.m_n_types) {
-		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::envs_struc_fast(): Error: envs.m_n_types != struc.m_n_types.\n\n" );
-		PKABORT;
-	}
-
-	// Check descriptor size.
-	if (envs.m_n_descriptors != struc.m_n_descriptors) {
-		m_IN.pkiprintf_err( "\nCXF_NormalizedDotProduct::envs_struc_fast(): Error: envs.m_n_descriptors != struc.m_n_descriptors.\n\n" );
-		PKABORT;
-	}
-
-	// No zero initialization needed - every row is overwritten below now
-	//CPKLAMatrixD kern_mat = CPKLAMatrixD::Zero( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
-	CPKLAMatrixD kern_mat = CPKLAMatrixD::Unset( m_IN, envs.m_n_clusters, 1 + struc.m_n_atoms * 3 + 6 );
-
-	const int n_types = envs.m_n_types;
-	const double empty_thresh = 1.0e-8;
-
-	#ifdef PK_XFLARE_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
-	#endif
-
-	for (int s = 0; s < n_types; s++) {
-
-		if ((envs.m_descriptors[ s ].GetRows() == 0) || (envs.m_descriptors[ s ].GetCols() == 0))
-			continue;
-
-		const CPKLAMatrixD dot_vals = LA_MatMatMul_NT( envs.m_descriptors[ s ], struc.m_descriptors[ s ] );
-
-		#ifdef PK_XFLARE_LOWMEM
-			#ifdef PK_MB_FAST_B2_FORCE_DOT
-				((CXF_B2*)struc.m_pDescriptor)->compute_force_dot_fast( envs.m_descriptors[ s ], struc, s, m_mForceDotWorkspace );
-			#else
-				const CPKLAMatrixD force_dot = struc.m_pDescriptor->compute_force_dot( envs.m_descriptors[ s ], struc, s );
-			#endif
-		#else
-			const CPKLAMatrixD force_dot = LA_MatMatMul_NT( envs.m_descriptors[ s ], struc.m_descriptor_force_dervs[ s ] );
-		#endif
-
-		const CPKLAVectorD & struc_force_dot = struc.m_descriptor_force_dots[ s ];
-
-		// Compute kernels. Can parallelize over environments.
-		const int n_sparse = envs.m_n_clusters_by_type[ s ];
-		const int n_struc = struc.m_n_clusters_by_type[ s ];
-		const int c_sparse = envs.m_cumulative_type_count[ s ];
-
-		//m_IN.pkiprintf( "@@ species=%d, n_sparse=%d, n_struc=%d, c_sparse=%d, atoms=%d\n",
-		//	s, n_sparse, n_struc, c_sparse, struc.m_n_atoms );
-
-PK_PRAGMA_OMP( "omp parallel for" )
-		for (int i = 0; i < n_sparse; i++) {
-
-			const double norm_i = envs.m_descriptor_norms[ s ]( i );
-			const int sparse_index = c_sparse + i;
-
-			// Zero the row and continue if sparse environment i has no neighbors.
-			if (norm_i < empty_thresh) {
-				kern_mat.AssignRow( CPKLAVectorD::Zero( m_IN, 1 + struc.m_n_atoms * 3 + 6 ), sparse_index );
-				continue;
-			}
-
-			//std::vector<double> row( 1 + struc.m_n_atoms * 3 + 6, 0.0 );
-			CPKLAVectorD row = CPKLAVectorD::Zero( m_IN, 1 + struc.m_n_atoms * 3 + 6 );
-
-			for (int j = 0; j < n_struc; j++) {
-
-				const double norm_j = struc.m_descriptor_norms[ s ]( j );
-
-				// Continue if atom j has no neighbors.
-				if (norm_j < empty_thresh)
-					continue;
-
-				const double norm_ij = norm_i * norm_j;
-				const double norm_ij3 = norm_ij * norm_j * norm_j;
-
-				// Energy kernel.
-				const double norm_dot = dot_vals( i, j ) / norm_ij;
-				const double norm_dot_ij3 = dot_vals( i, j ) / norm_ij3;
-
-				#ifdef KERNEL_POWER_HARDCODED_2
-					const double dval = 2.0 * norm_dot;
-					row( 0 ) += sig_sq * norm_dot * norm_dot;
-				#else
-					// It is bad to call pow() in the inner loop, but as we have the fast branch, it does not matter here
-					const double dval = m_power * pow( norm_dot, m_power - 1 );
-					row( 0 ) += sig_sq * pow( norm_dot, m_power );
-				#endif
-
-				const double sigsq_dval = sig_sq * dval;
-				const int n_neigh = struc.m_neighbor_counts[ s ][ j ];
-				const int c_neigh = struc.m_cumulative_neighbor_counts[ s ][ j ];
-
-				for (int k = 0; k < n_neigh; k++) {
-
-					const int ind = c_neigh + k;
-
-					/*const*/ int atom_index_3     = 1 + 3 * struc.m_atom_indices[ s ][ j ];
-					/*const*/ int neighbor_index_3 = 1 + 3 * struc.m_neighbor_indices[ s ][ c_neigh + k ];
-					/*const*/ int ind3 = 3 * ind;
-
-					#ifdef PK_XFLARE_STRESS
-						int stress_counter = 0;
-					#endif
-
-					for (int comp = 0; comp < 3; comp++) {
-
-						//const int force_index = ind3 + comp;
-						#ifdef PK_MB_FAST_B2_FORCE_DOT
-							const double f1 = m_mForceDotWorkspace( i, ind3 /*force_index*/ ) / norm_ij;
-						#else
-							const double f1 = force_dot( i, ind3 /*force_index*/ ) / norm_ij;
-						#endif
-						const double f2 = struc_force_dot( ind3 /*force_index*/ ) * norm_dot_ij3;
-						const double f3 = f1 - f2;
-						const double force_kern_val = sigsq_dval * f3;
-
-						row( neighbor_index_3 /*+ comp + 1*/ ) -= force_kern_val;
-						row( atom_index_3 /*+ comp + 1*/ ) += force_kern_val;
-
-						#ifdef PK_XFLARE_STRESS
-							for (int comp2 = comp; comp2 < 3; comp2++) {
-								const double coord = struc.m_neighbor_coordinates[ s ]( ind, comp2 );
-								row( 1 + 3 * struc.m_n_atoms + stress_counter ) -= force_kern_val * coord * vol_inv;
-								stress_counter++;
-							}
-						#endif
-
-						ind3++;
-						neighbor_index_3++;
-						atom_index_3++;
-					}
-				}
-			}
-
-			//for (int c = 0; c < 1 + struc.m_n_atoms * 3 + 6; c++)
-			//	kern_mat( sparse_index, c ) = row[ c ];
-			kern_mat.AssignRow( row, sparse_index );
-		}
-	}
-
-	PK_TIMER_STOP_2( XFLARE_KERNEL_NDP_envs_struc_fast );
-
-	return kern_mat;
-}
-
-
-#endif
 
 
 

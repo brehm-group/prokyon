@@ -122,8 +122,6 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_B2_compute_struc             );
 	ADD_TIMER( XFLARE_B2_compute_force_dot         );
 	ADD_TIMER( XFLARE_B2_compute_force_dervs       );
-	ADD_TIMER( XFLARE_B2_ComputeForceDotFast       );
-	ADD_TIMER( XFLARE_B2_BuildEnvCache             );
 
 	ADD_TIMER( XFLARE_B2_Norm_comp_b2_norm         );
 	ADD_TIMER( XFLARE_B2_Norm_compute_struc        );
@@ -182,7 +180,6 @@ void CPKTimerEngine::Initialize( bool active ) {
 
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_envs         );
 	ADD_TIMER( XFLARE_KERNEL_NDP_envs_struc        );
-	ADD_TIMER( XFLARE_KERNEL_NDP_envs_struc_fast   );
 	ADD_TIMER( XFLARE_KERNEL_NDP_struc_struc       );
 	ADD_TIMER( XFLARE_KERNEL_NDP_self_k_struc      );
 

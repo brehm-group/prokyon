@@ -85,24 +85,22 @@ class CPKInstance;
 #define PK_TIMER_XFLARE_B2_compute_struc               36
 #define PK_TIMER_XFLARE_B2_compute_force_dot           37
 #define PK_TIMER_XFLARE_B2_compute_force_dervs         38
-#define PK_TIMER_XFLARE_B2_ComputeForceDotFast         39
-#define PK_TIMER_XFLARE_B2_BuildEnvCache               40
 
-#define PK_TIMER_XFLARE_B2_Norm_comp_b2_norm           41
-#define PK_TIMER_XFLARE_B2_Norm_compute_struc          42
-#define PK_TIMER_XFLARE_B2_Norm_comp_force_dot         43
-#define PK_TIMER_XFLARE_B2_Norm_comp_force_dervs       44
+#define PK_TIMER_XFLARE_B2_Norm_comp_b2_norm           39
+#define PK_TIMER_XFLARE_B2_Norm_compute_struc          40
+#define PK_TIMER_XFLARE_B2_Norm_comp_force_dot         41
+#define PK_TIMER_XFLARE_B2_Norm_comp_force_dervs       42
 
-#define PK_TIMER_XFLARE_B2_Simple_comp_b2_simple       45
-#define PK_TIMER_XFLARE_B2_Simple_compute_struc        46
-#define PK_TIMER_XFLARE_B2_Simple_comp_force_dot       47
-#define PK_TIMER_XFLARE_B2_Simple_comp_force_dervs     48
+#define PK_TIMER_XFLARE_B2_Simple_comp_b2_simple       43
+#define PK_TIMER_XFLARE_B2_Simple_compute_struc        44
+#define PK_TIMER_XFLARE_B2_Simple_comp_force_dot       45
+#define PK_TIMER_XFLARE_B2_Simple_comp_force_dervs     46
 
-#define PK_TIMER_XFLARE_B3_single_bond_mul_cut         49
-#define PK_TIMER_XFLARE_B3_compute_b3                  50
-#define PK_TIMER_XFLARE_B3_compute_struc               51
-#define PK_TIMER_XFLARE_B3_compute_force_dot           52
-#define PK_TIMER_XFLARE_B3_compute_force_dervs         53
+#define PK_TIMER_XFLARE_B3_single_bond_mul_cut         47
+#define PK_TIMER_XFLARE_B3_compute_b3                  48
+#define PK_TIMER_XFLARE_B3_compute_struc               49
+#define PK_TIMER_XFLARE_B3_compute_force_dot           50
+#define PK_TIMER_XFLARE_B3_compute_force_dervs         51
 
 // Number gap here
 
@@ -148,19 +146,18 @@ class CPKInstance;
 
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_envs          100
 #define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc         101
-#define PK_TIMER_XFLARE_KERNEL_NDP_envs_struc_fast    102
-#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc        103
-#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc       104
+#define PK_TIMER_XFLARE_KERNEL_NDP_struc_struc        102
+#define PK_TIMER_XFLARE_KERNEL_NDP_self_k_struc       103
 
-#define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs          105
-#define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc         106
-#define PK_TIMER_XFLARE_KERNEL_ICM_struc_struc        107
-#define PK_TIMER_XFLARE_KERNEL_ICM_self_k_struc       108
+#define PK_TIMER_XFLARE_KERNEL_ICM_envs_envs          104
+#define PK_TIMER_XFLARE_KERNEL_ICM_envs_struc         105
+#define PK_TIMER_XFLARE_KERNEL_ICM_struc_struc        106
+#define PK_TIMER_XFLARE_KERNEL_ICM_self_k_struc       107
 
-#define PK_TIMER_XFLARE_KERNEL_SE_envs_envs           109
-#define PK_TIMER_XFLARE_KERNEL_SE_envs_struc          110
-#define PK_TIMER_XFLARE_KERNEL_SE_struc_struc         111
-#define PK_TIMER_XFLARE_KERNEL_SE_self_k_struc        112
+#define PK_TIMER_XFLARE_KERNEL_SE_envs_envs           108
+#define PK_TIMER_XFLARE_KERNEL_SE_envs_struc          109
+#define PK_TIMER_XFLARE_KERNEL_SE_struc_struc         110
+#define PK_TIMER_XFLARE_KERNEL_SE_self_k_struc        111
 
 // Number gap here
 

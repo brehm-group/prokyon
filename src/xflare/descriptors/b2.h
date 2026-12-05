@@ -49,65 +49,6 @@
 class CXF_Structure;
 
 
-
-
-
-
-// -----------------------------------------------------------------------------
-// 1. Frequency-ordered EnvCache (ne_chunk = 48 for large calls on Zen 4 1 MB L2)
-// -----------------------------------------------------------------------------
-class CXF_B2_EnvCache {
-public:
-
-	explicit CXF_B2_EnvCache( CPKInstance & inst ) : m_IN( inst ) {
-	}
- 
-    void build( const CPKLAMatrixD & env_descriptors, int nos_, int N_, int lmax_,
-            const std::vector<int> & species_counts = {} );
-
-    const double* tile_ptr( int ch, int s2, int l ) const {
-        const size_t idx = ((size_t)ch * nos + s2) * n_l + l;
-        return data.data() + tile_offsets[idx];
-    }
-
-	/********************************************************************/
-
-	CPKInstance & m_IN;
-
-    int nos = 0, N = 0, lmax = 0, n_l = 0, n_radial = 0;
-    int n_envs = 0, ne_chunk = 0, n_chunks = 0;
-    std::vector<int> s1_perm;
-    std::vector<double> data;
-    std::vector<size_t> tile_offsets;
-};
-
-
-
-
-
-class CXF_B2_ForceDotWorkspace {
-public:
-
-    double* ensure_B( size_t n ) {
-		return B_buf.ensure( n );
-	}
-
-
-    double* ensure_D( size_t n ) {
-		return D_buf.ensure( n );
-	}
-
-
-	/********************************************************************/
-
-    CPKUninitializedAlignedBuffer B_buf;
-    CPKUninitializedAlignedBuffer D_buf;
-};
-
-
-
-
-
 class CXF_B2 : public CXF_Descriptor {
 public:
 
@@ -161,18 +102,6 @@ public:
 	#endif
 
 
-	#ifdef PK_MB_FAST_B2_FORCE_DOT
-
-		void compute_force_dot_fast(
-				const CPKLAMatrixD & env_descriptors,
-				const CXF_DescriptorValues & desc,
-				const int species,
-				CPKLAMatrixD_Workspace & force_dot
-		);
-
-	#endif
-
-
 	/******************************************************/
 
 
@@ -188,15 +117,6 @@ public:
 	*/
 	CPKLAMatrixD m_cutoffs;
 	bool m_bFastBranch;
-
-
-	#ifdef PK_MB_FAST_B2_FORCE_DOT
-		std::vector<CXF_B2_EnvCache> m_oaEnvCache;
-		bool m_bEnvCacheChanged;
-		std::vector<bool> m_baEnvCacheChanged;
-		CXF_B2_ForceDotWorkspace m_oForceDotWorkspace;
-	#endif
-
 };
 
 

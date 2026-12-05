@@ -68,11 +68,6 @@ public:
 	CPKLAMatrixD envs_struc( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) override;
 
-	#ifdef PK_MB_FAST_B2_FORCE_DOT
-		CPKLAMatrixD envs_struc_fast( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
-			const std::vector<double> & hyps );
-	#endif
-
 	std::vector<CPKLAMatrixD> envs_struc_grad( const CXF_ClusterDescriptor & envs, const CXF_DescriptorValues & struc,
 		const std::vector<double> & hyps ) override;
 
@@ -114,10 +109,6 @@ public:
 
 	double m_sigma, m_sig2;
 	const int m_power;
-
-	#ifdef PK_MB_FAST_B2_FORCE_DOT
-		CPKLAMatrixD_Workspace m_mForceDotWorkspace;
-	#endif
 };
 
 

@@ -2899,18 +2899,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 			CPKLAMatrixD envs_struc_kernels( m_IN );
 
-			#ifdef PK_MB_FAST_B2_FORCE_DOT
-				// The version of NDP envs_struc which used the optimized B2 compute_force_dot()
-				if ((strcmp_nocase( m_pImpl->m_oaDescriptors[ i ]->m_descriptor_name.c_str(), "B2" ) == 0) &&
-					(strcmp_nocase( m_pImpl->m_oaKernels[ i ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) == 0))
-					envs_struc_kernels =
-						((CXF_NormalizedDotProduct*)m_pImpl->m_pSGPModel->m_kernels[ i ])->envs_struc_fast(
-							m_pImpl->m_pSGPModel->m_sparse_descriptors[ i ],
-							str->m_descriptors[ i ],
-							m_pImpl->m_pSGPModel->m_kernels[ i ]->m_kernel_hyperparameters
-						);
-				else
-			#elif defined(PK_NDP_FAST_BRANCH)
+			#ifdef PK_NDP_FAST_BRANCH
 				// A restored frame was never predicted, so there are no dot products to reuse
 				if (m_pImpl->m_pSGPModel->m_bBranchTrainFast && CXF_FastPredContext::is_supported( *m_pImpl->m_pSGPModel ))
 					envs_struc_kernels = m_pImpl->m_pSGPModel->m_fast_pred.envs_struc_cached(
