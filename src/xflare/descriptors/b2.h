@@ -65,8 +65,8 @@ public:
     void build( const CPKLAMatrixD & env_descriptors, int nos_, int N_, int lmax_,
             const std::vector<int> & species_counts = {} );
 
-    const double * tile_ptr(int ch, int s2, int l) const {
-        const size_t idx = (static_cast<size_t>(ch) * nos + s2) * n_l + l;
+    const double* tile_ptr( int ch, int s2, int l ) const {
+        const size_t idx = ((size_t)ch * nos + s2) * n_l + l;
         return data.data() + tile_offsets[idx];
     }
 

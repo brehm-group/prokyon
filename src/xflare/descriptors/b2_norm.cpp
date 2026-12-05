@@ -478,10 +478,7 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
 		#endif
 
-		//if (static_cast<size_t>( n_d ) * n_neighbors * 3 > static_cast<size_t>( m_IN.m_iLowMemMaxLocal ))
-		//	m_IN.m_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>( n_d ) * n_neighbors * 3 );
-
-PK_PRAGMA_OMP( "omp parallel for" )
+		PK_PRAGMA_OMP( "omp parallel for" )
 		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
 
 			const int atom = desc.m_atom_indices[ species ][ cluster ];
@@ -667,10 +664,8 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dervs(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_neighbors*3, n_d );
 		#endif
 
-		//if (static_cast<size_t>( n_d ) * n_neighbors * 3 > static_cast<size_t>( m_IN.m_iLowMemMaxLocal ))
-		//	m_IN.m_iLowMemMaxLocal = static_cast<int>( static_cast<size_t>( n_d ) * n_neighbors * 3 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
+		PK_PRAGMA_OMP( "omp parallel for" )
 		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
 
 			const int atom = desc.m_atom_indices[ species ][ cluster ];

@@ -2731,7 +2731,8 @@ void PK_TestClosestPairSolvers() {
 
 // Empty sentinel partial specialization
 template <int Id>
-struct CPKCustomFloat<-1, Id, -1> {};
+struct CPKCustomFloat<-1, Id, -1> {
+};
 
 
 // Trick to avoid duplicate instantiation if both types are identical...
@@ -2761,27 +2762,28 @@ template struct CPKCustomComplex< CPKCustomFloat_ForceDervs >;
 
 // Suggests optimal <ExpBits, ScaleExp> parameters for a desired [min_abs, max_abs] range,
 // printing both the full-precision (all-normal) and subnormal-assisted options.
-void PK_Suggest_custom_float16_params( double min_abs, double max_abs, std::ostream & os) {
+void PK_Suggest_custom_float16_params( double min_abs, double max_abs, std::ostream & os ) {
 
-    if (!std::isfinite(min_abs) || !std::isfinite(max_abs) ||
-        !(min_abs > 0.0) || !(max_abs > 0.0) || min_abs > max_abs) {
+    if (!std::isfinite( min_abs ) || !std::isfinite( max_abs ) ||
+        !(min_abs > 0.0) || !(max_abs > 0.0) || (min_abs > max_abs)) {
         os << "Invalid range: require 0 < min_abs <= max_abs < Inf.\n";
         return;
     }
 
-    const int e_min = custom_float_detail::floor_log2_exact(min_abs);
+    const int e_min = custom_float_detail::floor_log2_exact( min_abs );
 
     // Search smallest ExpBits (highest MantBits) for both modes
     int norm_exp_bits = -1, norm_scale = 0, norm_eff_bias = 0;
     int sub_exp_bits  = -1, sub_scale  = 0, sub_eff_bias  = 0;
 
     for (int eb = 2; eb <= 11; ++eb) {
+
         const int mant_bits    = 15 - eb;
         const int exp_max      = (1 << eb) - 1;
         const int bias         = (1 << (eb - 1)) - 1;
-        const int min_eff_bias = custom_float_detail::min_eff_bias_for(eb);
+        const int min_eff_bias = custom_float_detail::min_eff_bias_for( eb );
         const int max_eff_bias = 1023;
-        const int e_top        = custom_float_detail::required_top_exp(max_abs, mant_bits);
+        const int e_top        = custom_float_detail::required_top_exp( max_abs, mant_bits );
 
         const int hi_raw = (exp_max - 1) - e_top;
         const int hi     = (hi_raw < max_eff_bias) ? hi_raw : max_eff_bias;
@@ -2811,21 +2813,20 @@ void PK_Suggest_custom_float16_params( double min_abs, double max_abs, std::ostr
             }
         }
 
-        if (norm_exp_bits >= 0 && sub_exp_bits >= 0) {
+        if ((norm_exp_bits >= 0) && (sub_exp_bits >= 0))
             break;
-        }
     }
 
     const std::ios::fmtflags old_flags = os.flags();
     const std::streamsize    old_prec  = os.precision();
 
-    auto print_candidate = [&](int eb, int scale, int eff_bias) {
+    auto print_candidate = [&]( int eb, int scale, int eff_bias ) {
         const int    mant_bits = 15 - eb;
         const int    exp_max   = (1 << eb) - 1;
-        const double min_sub   = std::ldexp(1.0, 1 - eff_bias - mant_bits);
-        const double min_norm  = std::ldexp(1.0, 1 - eff_bias);
-        const double max_val   = (2.0 - std::ldexp(1.0, -mant_bits)) *
-                                 std::ldexp(1.0, (exp_max - 1) - eff_bias);
+        const double min_sub   = std::ldexp( 1.0, 1 - eff_bias - mant_bits );
+        const double min_norm  = std::ldexp( 1.0, 1 - eff_bias );
+        const double max_val   = (2.0 - std::ldexp( 1.0, -mant_bits )) *
+                                 std::ldexp( 1.0, (exp_max - 1) - eff_bias );
 
         os << "  Recommended : CustomFloat16<" << eb << ", " << scale << "> "
            << "(MantBits=" << mant_bits << ", " << (mant_bits + 1) << "-bit normal significand)\n"
@@ -2834,32 +2835,32 @@ void PK_Suggest_custom_float16_params( double min_abs, double max_abs, std::ostr
            << "  max_value     : " << max_val  << "\n";
     };
 
-    os << std::scientific << std::setprecision(6)
+    os << std::scientific << std::setprecision( 6 )
        << "Suggested CustomFloat16 parameters for [" << min_abs << ", " << max_abs << "]:\n";
 
     os << "\n1) Full precision across entire range (min_abs in normal range):\n";
     if (norm_exp_bits < 0) {
         os << "  No valid parameters (range exceeds representable double normal bounds).\n";
     } else {
-        print_candidate(norm_exp_bits, norm_scale, norm_eff_bias);
+        print_candidate( norm_exp_bits, norm_scale, norm_eff_bias );
     }
 
     os << "\n2) Allowing subnormals near min_abs (maximizes normal-range precision):\n";
     if (sub_exp_bits < 0) {
         os << "  No valid parameters (range exceeds representable bounds).\n";
-    } else if (norm_exp_bits >= 0 && sub_exp_bits == norm_exp_bits) {
+    } else if ((norm_exp_bits >= 0 )&& (sub_exp_bits == norm_exp_bits)) {
         os << "  Same ExpBits (" << norm_exp_bits
            << ") as Option 1 -- allowing subnormals does not gain an extra mantissa bit.\n";
     } else {
-        print_candidate(sub_exp_bits, sub_scale, sub_eff_bias);
+        print_candidate( sub_exp_bits, sub_scale, sub_eff_bias );
         const int mant_bits    = 15 - sub_exp_bits;
         const int bits_at_min  = mant_bits + sub_eff_bias + e_min;
         os << "  Precision at min_abs : ~" << bits_at_min
            << " significant bit(s) (vs. " << (mant_bits + 1) << " for normals)\n";
     }
 
-    os.flags(old_flags);
-    os.precision(old_prec);
+    os.flags( old_flags );
+    os.precision( old_prec );
 }
 
 
@@ -2873,15 +2874,15 @@ void PK_test_custom_float() {
     CPKCustomFloat<16, 5, 16>::print_limits();  // Shifted down by 2^-16
 
     // 2. Ask the helper to suggest optimal parameters for a known range
-    PK_Suggest_custom_float16_params(1e-8, 1e-1);
+    PK_Suggest_custom_float16_params( 1.0e-8, 1.0e-1 );
     std::cout << "\n";
-    PK_Suggest_custom_float16_params(10.0, 35.0);
+    PK_Suggest_custom_float16_params( 10.0, 35.0 );
 
     // 3. Round-trip verification
     using SmallF16 = CPKCustomFloat<16, 5, 16>;
     const double   in  = 1.2345e-7;
-    const SmallF16 enc(in);
-    const double   out = static_cast<double>(enc);
+    const SmallF16 enc( in );
+    const double   out = (double)enc;
     std::cout << "\nin=" << in << " -> out=" << out << "\n";
 
 
@@ -2918,20 +2919,20 @@ void PK_test_custom_float() {
 
 		using StorageMat = Eigen::Matrix<ComplexF16, Eigen::Dynamic, Eigen::Dynamic>;
 
-		Eigen::MatrixXcd work = Eigen::MatrixXcd::Random(1000, 1000) * 1e-3;
+		Eigen::MatrixXcd work = Eigen::MatrixXcd::Random( 1000, 1000 ) * 1.0e-3;
 
 		// Bulk encode (no temporary matrix allocated)
 		StorageMat compressed = work.cast<ComplexF16>();
 
 		// Element access via implicit conversion
-		std::complex<double> val = compressed(10, 20);
-		compressed(10, 20) = std::complex<double>(1.25e-4, -3.5e-5);
+		std::complex<double> val = compressed( 10, 20 );
+		compressed( 10, 20 ) = std::complex<double>( 1.25e-4, -3.5e-5 );
 
 		// Bulk decode back to Eigen::MatrixXcd
 		Eigen::MatrixXcd restored = compressed.cast<std::complex<double>>();
 
 		// Also works for sub-blocks without decoding the whole matrix
-		Eigen::MatrixXcd patch = compressed.block(0, 0, 64, 64).cast<std::complex<double>>();
+		Eigen::MatrixXcd patch = compressed.block( 0, 0, 64, 64 ).cast<std::complex<double>>();
 
 	#endif
 }

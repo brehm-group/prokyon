@@ -1055,7 +1055,7 @@ public:
 			release();
 			m_cap = needed + needed / 4;
 			const size_t bytes = m_cap * sizeof(double);
-			m_ptr = static_cast<double *>( ::operator new( bytes, std::align_val_t{64} ) );
+			m_ptr = static_cast<double*>( ::operator new( bytes, std::align_val_t{64} ) );
 #ifdef __linux__
 			if (bytes >= 2 * 1024 * 1024)
 				madvise( m_ptr, bytes, MADV_HUGEPAGE );

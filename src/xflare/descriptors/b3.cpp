@@ -2082,9 +2082,6 @@ CPKLAMatrixD CXF_B3::compute_force_dot(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
 		#endif
 
-		//if (static_cast<size_t>( n_d ) * n_neighbors * 3 > static_cast<size_t>( m_IN.m_iLowMemMaxLocal ))
-		//	m_IN.m_iLowMemMaxLocal = static_cast<int>(static_cast<size_t>( n_d ) * n_neighbors * 3 );
-
 PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
 
@@ -2109,8 +2106,8 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 				for (int n = 0; n < n_atom_neighbors; n++) {
 					for (int comp = 0; comp < 3; comp++) {
 						const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
-						const size_t col_offset = static_cast<size_t>( tcol ) * static_cast<size_t>( dfd_y );
-						for (size_t i = 0; i < static_cast<size_t>( n_d ); i++)
+						const size_t col_offset = (size_t)tcol * (size_t)dfd_y;
+						for (size_t i = 0; i < (size_t)n_d; i++)
 							dfd[ i + col_offset ] = 0;
 					}
 				}
@@ -2167,7 +2164,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 											const int tcol = col_counter + n * 3 + comp;  // column of descriptor_force_dervs
 											// Use 64-bit for the pointer arithmetic to prevent Integer Overflow!
-											dfd[ static_cast<size_t>( counter ) + static_cast<size_t>( tcol ) * static_cast<size_t>( dfd_y ) ] += b;
+											dfd[ (size_t)counter + (size_t)tcol * (size_t)dfd_y ] += b;
 										} // force component
 									} // neighbor
 
@@ -2267,10 +2264,8 @@ CPKLAMatrixD B3::compute_force_dot(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( n_d, n_neighbors*3 );
 		#endif
 
-		//if (static_cast<size_t>( n_d ) * n_neighbors * 3 > static_cast<size_t>( m_IN.m_iLowMemMaxLocal ))
-		//	m_IN.m_iLowMemMaxLocal = static_cast<int>( static_cast<size_t>( n_d ) * n_neighbors * 3 );
 
-PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 		for (int cluster = 0; cluster < (int)desc.atom_indices[ species ].size(); cluster++) {
 
 			const int atom = desc.atom_indices[ species ][ cluster ];
@@ -2440,10 +2435,7 @@ CPKLAMatrixD CXF_B3::compute_force_dervs(
 			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_neighbors*3, n_d );
 		#endif
 
-		//if (static_cast<size_t>( n_d ) * n_neighbors * 3 > static_cast<size_t>( m_IN.m_iLowMemMaxLocal ))
-		//	m_IN.m_iLowMemMaxLocal = static_cast<int>( static_cast<size_t>( n_d ) * n_neighbors * 3 );
-
-PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
 
 			const int atom = desc.m_atom_indices[ species ][ cluster ];
@@ -2467,8 +2459,8 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 				for (int n = 0; n < n_atom_neighbors; n++) {
 					for (int comp = 0; comp < 3; comp++) {
 						const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
-						for (size_t i = 0; i < static_cast<size_t>( n_d ); i++)
-							dfd[ static_cast<size_t>( trow ) + i * static_cast<size_t>( dfd_y ) ] = 0;
+						for (size_t i = 0; i < (size_t)n_d; i++)
+							dfd[ (size_t)trow + i * (size_t)dfd_y ] = 0;
 					}
 				}
 			#endif
@@ -2524,7 +2516,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 
 											const int trow = row_counter + n * 3 + comp;  // row of descriptor_force_dervs
 											// Use 64-bit for the pointer arithmetic to prevent Integer Overflow!
-											dfd[ static_cast<size_t>( trow ) + static_cast<size_t>( counter ) * static_cast<size_t>( dfd_y ) ] += b;
+											dfd[ (size_t)trow + (size_t)counter * (size_t)dfd_y ] += b;
 										} // force component
 									} // neighbor
 

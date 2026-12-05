@@ -1424,7 +1424,7 @@ void CPKLAMatrixD_Eigen::ZeroFill() {
 		const Eigen::Index rows = mat.rows();
 		const Eigen::Index cols = mat.cols();
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols) * sizeof(double);
+			(size_t)rows * (size_t)cols * sizeof(double);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		constexpr std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -1446,7 +1446,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 			if (local_cols > 0) {
 				double *ptr = mat.data() + col_begin * rows;
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(rows) * sizeof(double);
+					(size_t)local_cols * (size_t)rows * sizeof(double);
 				std::memset( ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
 				// mat.middleCols(col_begin, local_cols).setZero();
@@ -1593,7 +1593,7 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c ) 
 		Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)tmp.m_pMatrix;
 		mat = Eigen::MatrixXd( r, c );
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * sizeof(double);
+			(size_t)r * (size_t)c * sizeof(double);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -1615,7 +1615,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 			if (local_cols > 0) {
 				double *ptr = mat.data() + col_begin * r;
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * sizeof(double);
+					(size_t)local_cols * (size_t)r * sizeof(double);
 				std::memset( ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
 				// mat.middleCols(col_begin, local_cols).setZero();
@@ -1641,7 +1641,7 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::Zero( CPKInstance & inst, int r, int c, C
 		Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)tmp.m_pMatrix;
 		mat = Eigen::MatrixXd( r, c );
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * sizeof(double);
+			(size_t)r * (size_t)c * sizeof(double);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -1663,7 +1663,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 			if (local_cols > 0) {
 				double *ptr = mat.data() + col_begin * r;
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * sizeof(double);
+					(size_t)local_cols * (size_t)r * sizeof(double);
 				std::memset( ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
 				// mat.middleCols(col_begin, local_cols).setZero();
@@ -2216,7 +2216,7 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Zero( CPKInstance & inst, int r, int c ) 
 		Eigen::MatrixXf & mat = *(Eigen::MatrixXf*)tmp.m_pMatrix;
 		mat = Eigen::MatrixXf( r, c );
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * sizeof(float);
+			(size_t)r * (size_t)c * sizeof(float);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -2238,7 +2238,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 			if (local_cols > 0) {
 				float *ptr = mat.data() + col_begin * r;
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * sizeof(float);
+					(size_t)local_cols * (size_t)r * sizeof(float);
 				std::memset( ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
 				// mat.middleCols(col_begin, local_cols).setZero();
@@ -2264,7 +2264,7 @@ CPKLAMatrixF_Eigen CPKLAMatrixF_Eigen::Zero( CPKInstance & inst, int r, int c, C
 		Eigen::MatrixXf & mat = *(Eigen::MatrixXf*)tmp.m_pMatrix;
 		mat = Eigen::MatrixXf( r, c );
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * sizeof(float);
+			(size_t)r * (size_t)c * sizeof(float);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -2286,7 +2286,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 			if (local_cols > 0) {
 				float *ptr = mat.data() + col_begin * r;
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * sizeof(float);
+					(size_t)local_cols * (size_t)r * sizeof(float);
 				std::memset( ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
 				// mat.middleCols(col_begin, local_cols).setZero();
@@ -2538,7 +2538,7 @@ void CPKLAMatrixC_Eigen::ZeroFill() {
 		const Eigen::Index rows = mat.rows();
 		const Eigen::Index cols = mat.cols();
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols) * 2 * sizeof(double);
+			(size_t)rows * (size_t)cols * 2 * sizeof(double);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		constexpr std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -2562,7 +2562,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 				//std::complex<double> *ptr = mat.data() + col_begin * rows;
 				double *ptr = (double*)(mat.data() + col_begin * rows);
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(rows) * 2 * sizeof(double);
+					(size_t)local_cols * (size_t)rows * 2 * sizeof(double);
 				std::memset( ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
 				// mat.middleCols(col_begin, local_cols).setZero();
@@ -2614,7 +2614,7 @@ CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c ) 
 		Eigen::MatrixXcd & mat = *(Eigen::MatrixXcd*)tmp.m_pMatrix;
 		mat = Eigen::MatrixXcd( r, c );
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * 2 * sizeof(double);
+			(size_t)r * (size_t)c * 2 * sizeof(double);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -2637,7 +2637,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 			if (local_cols > 0) {
 				std::complex<double> *ptr = mat.data() + col_begin * r;
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * 2 * sizeof(double);
+					(size_t)local_cols * (size_t)r * 2 * sizeof(double);
 				// Compilers may warn, but this is guaranteed to work under the C++ standard
 				std::memset( (double*)ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
@@ -2676,7 +2676,7 @@ CPKLAMatrixC_Eigen CPKLAMatrixC_Eigen::Zero( CPKInstance & inst, int r, int c, C
 		Eigen::MatrixXcd & mat = *(Eigen::MatrixXcd*)tmp.m_pMatrix;
 		mat = Eigen::MatrixXcd( r, c );
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * 2 * sizeof(double);
+			(size_t)r * (size_t)c * 2 * sizeof(double);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -2699,7 +2699,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 			if (local_cols > 0) {
 				std::complex<double> *ptr = mat.data() + col_begin * r;
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * 2 * sizeof(double);
+					(size_t)local_cols * (size_t)r * 2 * sizeof(double);
 				// Compilers may warn, but this is guaranteed to work under the C++ standard
 				std::memset( (double*)ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
@@ -2957,7 +2957,7 @@ CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Zero( CPKInstance & inst, int r, int c 
 		Eigen::MatrixXcf & mat = *(Eigen::MatrixXcf*)tmp.m_pMatrix;
 		mat = Eigen::MatrixXcf( r, c );
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * 2 * sizeof(float);
+			(size_t)r * (size_t)c * 2 * sizeof(float);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -2980,7 +2980,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 			if (local_cols > 0) {
 				std::complex<float> *ptr = mat.data() + col_begin * r;
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * 2 * sizeof(float);
+					(size_t)local_cols * (size_t)r * 2 * sizeof(float);
 				// Compilers may warn, but this is guaranteed to work under the C++ standard
 				std::memset( (float*)ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
@@ -3019,7 +3019,7 @@ CPKLAMatrixCF_Eigen CPKLAMatrixCF_Eigen::Zero( CPKInstance & inst, int r, int c,
 		Eigen::MatrixXcf & mat = *(Eigen::MatrixXcf*)tmp.m_pMatrix;
 		mat = Eigen::MatrixXcf( r, c );
 		const std::size_t total_bytes =
-			static_cast<std::size_t>(r) * static_cast<std::size_t>(c) * 2 * sizeof(float);
+			(size_t)r * (size_t)c * 2 * sizeof(float);
 
 		// Avoid OpenMP overhead on small matrices (tune threshold for your hardware)
 		const std::size_t kParallelThresholdBytes = 2 * 1024 * 1024; // 2 MB
@@ -3042,7 +3042,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 			if (local_cols > 0) {
 				std::complex<float> *ptr = mat.data() + col_begin * r;
 				const std::size_t bytes =
-					static_cast<std::size_t>(local_cols) * static_cast<std::size_t>(r) * 2 * sizeof(float);
+					(size_t)local_cols * (size_t)r * 2 * sizeof(float);
 				// Compilers may warn, but this is guaranteed to work under the C++ standard
 				std::memset( (float*)ptr, 0, bytes );
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
@@ -5925,7 +5925,7 @@ inline void convert_contiguous_to_double( const Scalar * __restrict src,
 
 	PK_PRAGMA_OMP( "omp simd" )
 	for (std::size_t i = 0; i < count; ++i)
-		dst[ i ] = static_cast<double>( src[ i ] );
+		dst[ i ] = (double)src[ i ];
 }
 
 
@@ -5937,13 +5937,13 @@ inline void convert_panel_to_double( const Scalar *src, Eigen::Index rows,
 
 	if (src_outer_stride == rows) {
 		convert_contiguous_to_double(
-			src, dst, static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols) );
+			src, dst, (size_t)rows * (size_t)cols );
 	} else {
 		for (Eigen::Index c = 0; c < cols; c++)
 			convert_contiguous_to_double(
 				src + c * src_outer_stride,
 				dst + c * rows,
-				static_cast<std::size_t>(rows)
+				(size_t)rows
 			);
 	}
 }
@@ -5964,8 +5964,7 @@ inline Eigen::Index choose_k_block( Eigen::Index M, Eigen::Index N,
 
 	// Target ~1.5 MB converted panel footprint per thread (hot in Zen 4 L2/L3).
 	constexpr std::size_t TargetBytes = 1536ULL * 1024ULL;
-	Eigen::Index kb = static_cast<Eigen::Index>(
-		TargetBytes / (static_cast<std::size_t>(converted_rows) * sizeof(double)));
+	Eigen::Index kb = (Eigen::Index)(TargetBytes / ((std::size_t)converted_rows * sizeof(double)));
 	kb = std::clamp<Eigen::Index>( kb, 128, 512 );
 	kb = (kb / 32) * 32;
 	return std::max<Eigen::Index>( kb, 32 );
@@ -6044,7 +6043,7 @@ inline void reduce_strip( const std::vector<const double*> & locals, int nthread
 
 	bool initialized = false;
 	for (int t = 0; t < nthreads; t++) {
-		const double* src_base = locals[ static_cast<std::size_t>(t) ];
+		const double* src_base = locals[ t ];
 		if (!src_base)
 			continue;
 		const double* __restrict src = src_base + src_offset;
@@ -6080,7 +6079,7 @@ inline void convert_contiguous_unaligned( const Scalar * __restrict src,
 
 	PK_PRAGMA_OMP( "omp simd" )
 	for (std::size_t i = 0; i < count; i++)
-		dst[ i ] = static_cast<double>( src[ i ] );
+		dst[ i ] = (double)src[ i ];
 }
 
 
@@ -6097,7 +6096,7 @@ inline void convert_matrix_to_double_parallel( const Scalar *src, Eigen::Index r
 
 	if (src_outer_stride == rows) {
 		if (total < ParallelThreshold) {
-			convert_contiguous_to_double( src, dst, static_cast<std::size_t>(total) );
+			convert_contiguous_to_double( src, dst, (size_t)total );
 			return;
 		}
 		// Partition on 64-byte cache-line boundaries (8 doubles) to preserve alignment
@@ -6117,20 +6116,17 @@ inline void convert_matrix_to_double_parallel( const Scalar *src, Eigen::Index r
 			const Eigen::Index begin    = std::min( l_begin * 8, total );
 			const Eigen::Index end      = std::min( l_end * 8, total );
 			if (begin < end)
-				convert_contiguous_to_double(
-					src + begin, dst + begin, static_cast<std::size_t>(end - begin));
+				convert_contiguous_to_double( src + begin, dst + begin, (size_t)(end - begin) );
 		}
 	} else {
 		if (total < ParallelThreshold) {
 			for (Eigen::Index c = 0; c < cols; c++)
-				convert_contiguous_unaligned(
-					src + c * src_outer_stride, dst + c * rows, static_cast<std::size_t>(rows));
+				convert_contiguous_unaligned( src + c * src_outer_stride, dst + c * rows, (size_t)rows );
 			return;
 		}
 		PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
 		for (Eigen::Index c = 0; c < cols; c++)
-			convert_contiguous_unaligned(
-				src + c * src_outer_stride, dst + c * rows, static_cast<std::size_t>(rows));
+			convert_contiguous_unaligned( src + c * src_outer_stride, dst + c * rows, (size_t)rows );
 	}
 }
 
@@ -6200,23 +6196,20 @@ void matmul_transposed_fp64( ColMajorView<ScalarA> A, ColMajorView<ScalarB> B,
 	#endif
 
 	const Eigen::Index min_k_per_thread = std::max<Eigen::Index>(kb, 64);
-	const int max_useful_threads = static_cast<int>(
-		std::max<Eigen::Index>(1, (K + min_k_per_thread - 1) / min_k_per_thread));
+	const int max_useful_threads = (int)(std::max<Eigen::Index>( 1, (K + min_k_per_thread - 1) / min_k_per_thread ));
 	const int active_threads = std::min(std::max(1, req_threads), max_useful_threads);
 
 	// Single-threaded fast path (writes straight into C; BLAS/Eigen free to parallelize M/N).
 	if (active_threads == 1) {
-		AlignedBuffer<double, 64> a_buf(
-			ConvertA ? static_cast<std::size_t>(M) * static_cast<std::size_t>(kb) : 0);
-		AlignedBuffer<double, 64> b_buf(
-			ConvertB ? static_cast<std::size_t>(N) * static_cast<std::size_t>(kb) : 0);
+		AlignedBuffer<double, 64> a_buf( ConvertA ? (size_t)M * (size_t)kb : 0 );
+		AlignedBuffer<double, 64> b_buf( ConvertB ? (size_t)N * (size_t)kb : 0 );
 		accumulate_k_range(
 			A.data, M, a_stride, B.data, N, b_stride, 0, K, kb, C_out_map, a_buf.data(), b_buf.data());
 		return;
 	}
 
 	// Multi-threaded Split-K path (OpenBLAS/Eigen automatically run single-threaded inside OpenMP).
-	std::vector<const double*> locals(static_cast<std::size_t>(active_threads), nullptr);
+	std::vector<const double*> locals( active_threads, nullptr );
 
 	const Eigen::Index total_elems = M * N;
 	const Eigen::Index total_lines = (total_elems + 7) / 8; // 8 doubles per 64-byte cache line
@@ -6237,14 +6230,12 @@ void matmul_transposed_fp64( ColMajorView<ScalarA> A, ColMajorView<ScalarB> B,
 		Eigen::MatrixXd C_local;
 		if (k_begin < k_end) {
 			C_local.resize(M, N);
-			AlignedBuffer<double, 64> a_buf(
-				ConvertA ? static_cast<std::size_t>(M) * static_cast<std::size_t>(kb) : 0);
-			AlignedBuffer<double, 64> b_buf(
-				ConvertB ? static_cast<std::size_t>(N) * static_cast<std::size_t>(kb) : 0);
+			AlignedBuffer<double, 64> a_buf( ConvertA ? (size_t)M * (size_t)kb : 0 );
+			AlignedBuffer<double, 64> b_buf( ConvertB ? (size_t)N * (size_t)kb : 0 );
 
-			accumulate_k_range(A.data, M, a_stride, B.data, N, b_stride,
-							   k_begin, k_end, kb, C_local, a_buf.data(), b_buf.data());
-			locals[static_cast<std::size_t>(tid)] = C_local.data();
+			accumulate_k_range( A.data, M, a_stride, B.data, N, b_stride,
+							    k_begin, k_end, kb, C_local, a_buf.data(), b_buf.data() );
+			locals[ tid ] = C_local.data();
 		}
 
 		PK_PRAGMA_OMP( "omp barrier" )
@@ -6332,8 +6323,8 @@ void matmul_fp64( ColMajorView<ScalarA> A, ColMajorView<ScalarB> B, ColMajorMutV
 	constexpr bool ConvertB = !std::is_same_v<ScalarB, double>;
 
 	if constexpr (ConvertA && ConvertB) {
-		AlignedBuffer<double, 64> a_buf(static_cast<std::size_t>(M) * static_cast<std::size_t>(K));
-		AlignedBuffer<double, 64> b_buf(static_cast<std::size_t>(K) * static_cast<std::size_t>(N));
+		AlignedBuffer<double, 64> a_buf( (size_t)M * (size_t)K );
+		AlignedBuffer<double, 64> b_buf( (size_t)K * (size_t)N );
 		convert_matrix_to_double_parallel(A.data, M, K, a_stride, a_buf.data());
 		convert_matrix_to_double_parallel(B.data, K, N, b_stride, b_buf.data());
 
@@ -6341,14 +6332,14 @@ void matmul_fp64( ColMajorView<ScalarA> A, ColMajorView<ScalarB> B, ColMajorMutV
 		Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> B_map(b_buf.data(), K, N);
 		C_out_map.noalias() = A_map * B_map;
 	} else if constexpr (!ConvertA && ConvertB) {
-		AlignedBuffer<double, 64> b_buf(static_cast<std::size_t>(K) * static_cast<std::size_t>(N));
+		AlignedBuffer<double, 64> b_buf( (size_t)K * (size_t)N );
 		convert_matrix_to_double_parallel(B.data, K, N, b_stride, b_buf.data());
 
 		StridedConstMatXd A_map(A.data, M, K, Eigen::OuterStride<>(a_stride));
 		Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> B_map(b_buf.data(), K, N);
 		C_out_map.noalias() = A_map * B_map;
 	} else if constexpr (ConvertA && !ConvertB) {
-		AlignedBuffer<double, 64> a_buf(static_cast<std::size_t>(M) * static_cast<std::size_t>(K));
+		AlignedBuffer<double, 64> a_buf( (size_t)M * (size_t)K );
 		convert_matrix_to_double_parallel(A.data, M, K, a_stride, a_buf.data());
 
 		Eigen::Map<const Eigen::MatrixXd, Eigen::Aligned64> A_map(a_buf.data(), M, K);
