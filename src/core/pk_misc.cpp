@@ -515,7 +515,7 @@ void WriteHeader( CPKInstance & inst ) {
 			#endif
 			#ifdef __INTEL_COMPILER
 				inst.pkiprintf( " Intel Compiler \"%s\"", TOSTRING(__INTEL_COMPILER) );
-			#elif defined( __clang__ )
+			#elif defined(__clang__)
 				if (b)
 					inst.pkiprintf( "," );
 				#if defined(__clang_major__) && defined(__clang_minor__) && defined(__clang_patchlevel__)
@@ -526,7 +526,7 @@ void WriteHeader( CPKInstance & inst ) {
 					inst.pkiprintf( " CLANG" );
 				#endif
 				b = true;
-			#elif defined( __GNUC__ )
+			#elif defined(__GNUC__)
 				if (b)
 					inst.pkiprintf( "," );
 				#ifdef __MINGW32__

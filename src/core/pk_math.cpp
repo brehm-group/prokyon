@@ -487,9 +487,9 @@ double CPKEllipsoid::GetRoot( double r0, double r1, double z0, double z1, double
 	double s1 = ( (g < 0) ? 0 : (sqrt( Sqr( n0 ) + Sqr( n1 ) + Sqr( z2 ) ) - 1) );
 	double s = 0;
 
-	for (int i = 0 ; i < 1000 ; ++i ) {
+	for (int i = 0; i < 1000; i++) {
 
-		s = (s0 + s1) / 2 ;
+		s = (s0 + s1) / 2;
 		if ((s == s0) || (s == s1))
 			break;
 		double ratio0 = n0 / (s + r0);
@@ -909,7 +909,7 @@ void QR_apply_householder( double **mat, double *rhs, int rows, int cols, double
 			abort();
 	}
 
-	rhs_cpy = (double*)malloc( sizeof(double )*rows );
+	rhs_cpy = (double*)malloc( sizeof(double)*rows );
 	if (rhs_cpy == NULL)
 		abort();
 
@@ -2848,7 +2848,7 @@ void PK_Suggest_custom_float16_params( double min_abs, double max_abs, std::ostr
     os << "\n2) Allowing subnormals near min_abs (maximizes normal-range precision):\n";
     if (sub_exp_bits < 0) {
         os << "  No valid parameters (range exceeds representable bounds).\n";
-    } else if ((norm_exp_bits >= 0 )&& (sub_exp_bits == norm_exp_bits)) {
+    } else if ((norm_exp_bits >= 0) && (sub_exp_bits == norm_exp_bits)) {
         os << "  Same ExpBits (" << norm_exp_bits
            << ") as Option 1 -- allowing subnormals does not gain an extra mantissa bit.\n";
     } else {

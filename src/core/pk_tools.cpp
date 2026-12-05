@@ -819,7 +819,7 @@ bool IsTTY( FILE *f ) {
 		}
 
 
-	#elif defined( __linux__ ) || defined( __APPLE__ )
+	#elif defined(__linux__) || defined(__APPLE__)
 
 
 		void InitColor() {

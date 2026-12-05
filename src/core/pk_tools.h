@@ -571,7 +571,7 @@ inline bool bit_check( const unsigned int number, int n ) {
 
 
 inline unsigned int bit_toggle( const unsigned int number, unsigned int n ) {
-	return number ^ ((unsigned int )1 << n);
+	return number ^ ((unsigned int)1 << n);
 }
 
 

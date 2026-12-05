@@ -578,10 +578,10 @@ struct LInvSpeciesCache {
 			// One-time safety check (< 1 ms): confirm species-block lower-triangularity
 			double max_outside = 0.0;
 
-			PK_PRAGMA_OMP( "omp parallel for reduction( max:max_outside) schedule( static)" )
+			PK_PRAGMA_OMP( "omp parallel for reduction(max:max_outside) schedule(static)" )
 			for (int col = 0; col < kb.n_clusters; col++) {
 				const int sp_c = row_species[ col ];
-				const double * col_ptr = L_map.col( sparse_offset + col).data() + sparse_offset;
+				const double * col_ptr = L_map.col( sparse_offset + col ).data() + sparse_offset;
 				for (int row = 0; row < kb.n_clusters; row++) {
 					if ((row < col) || (row_species[ row ] != sp_c)) {
 						const double v = std::abs( col_ptr[ row ] );
@@ -612,7 +612,7 @@ struct LInvSpeciesCache {
 				const int n_strips = (ns + MB - 1) / MB;
 				sb.strips.resize( n_strips );
 
-				PK_PRAGMA_OMP( "omp parallel for schedule( dynamic, 1)" )
+				PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 				for (int st = 0; st < n_strips; st++) {
 
 					RowStrip & rs = sb.strips[ st ];
@@ -623,8 +623,8 @@ struct LInvSpeciesCache {
 
 					for (int c = 0; c < rs.k_len; c++) {
 						const int r_start = std::max( 0, c - rs.r0 );
-						const double *src = L_map.col( g0 + c).data() + g0 + rs.r0 + r_start;
-						double *dst       = rs.L_strip.col( c).data() + r_start;
+						const double *src = L_map.col( g0 + c ).data() + g0 + rs.r0 + r_start;
+						double *dst       = rs.L_strip.col( c ).data() + r_start;
 						std::memcpy( dst, src, (size_t)(rs.mr - r_start) * sizeof(double) );
 					}
 				}
@@ -803,7 +803,7 @@ struct B1PredCache : DescCacheBase {
 			double *dst_base = sc.E_T.data();
 
 			// Cache-blocked transpose: E (n_sp x n_d) -> E_T (n_d x n_sp)
-			PK_PRAGMA_OMP( "omp parallel for schedule( static)" )
+			PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
 			for (int r0 = 0; r0 < n_sp; r0 += 64) {
 
 				const int rb = std::min( 64, n_sp - r0 );
@@ -855,7 +855,7 @@ static void compute_b1_dot_vals(
 
 	const int n_types = (int)pred_cache.by_species.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
 	#endif
 
@@ -960,15 +960,15 @@ static void compute_b1_dot_vals(
 	double *dot_ptr   = slot.dot_buf.ensure( total_dot );
 	double *S_packed  = ws.S_buf.ensure( std::max<size_t>( 1, total_S ) );
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_packS, n_dot } ) );
 	#endif
 
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		// Pack S^T (n_d x n_struc) for contiguous TN DGEMM
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packS; t++) {
 
 			const PackSTask & pt = packS_tasks[ t ];
@@ -1002,7 +1002,7 @@ static void compute_b1_dot_vals(
 			}
 		}
 
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_dot; t++) {
 
 			const DotTask & dt = dot_tasks[ t ];
@@ -1051,7 +1051,7 @@ static void compute_b1_force_dot_adjoint(
 	const int N           = pred_cache.N;
 	const int n_types     = (int)pred_cache.by_species.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
 	#else
 		constexpr int max_threads = 1;
@@ -1079,7 +1079,7 @@ static void compute_b1_force_dot_adjoint(
 
 	// Scale j-strip width so V = E_T * W saturates all 64 cores
 	const int jb_target = std::max( 8, std::min( 48,
-		struc.m_n_atoms / std::max( 1, max_threads * 2) ) );
+		struc.m_n_atoms / std::max( 1, max_threads * 2 ) ) );
 
 	for (int s = 0; s < n_types; s++) {
 
@@ -1129,7 +1129,7 @@ static void compute_b1_force_dot_adjoint(
 	const int n_v     = (int)v_tasks.size();
 	const int n_atoms = (int)all_atoms.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_v, n_atoms } ) );
 	#endif
 
@@ -1140,7 +1140,7 @@ static void compute_b1_force_dot_adjoint(
 		double t2 = t1;
 	#endif
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 
 		thread_local std::vector<std::vector<int>> by_sp;
@@ -1150,7 +1150,7 @@ static void compute_b1_force_dot_adjoint(
 
 
 		// 1. Dense NN DGEMM: V_strip (n_d x jb) = E_T * W_strip
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_v; t++) {
 
 			const VTask & vt = v_tasks[ t ];
@@ -1177,7 +1177,7 @@ static void compute_b1_force_dot_adjoint(
 
 
 		// 2. Species-sparse column-major contraction: f1_atom = D_atom * V.col( j)
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 4)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
 		for (int idx = 0; idx < n_atoms; idx++) {
 
 			const int s = all_atoms[ idx ].s;
@@ -1407,7 +1407,7 @@ struct B2PredCache : DescCacheBase {
 
 			const size_t ld_E = (size_t)n_sp;
 
-			PK_PRAGMA_OMP( "omp parallel for schedule( dynamic, 1)" )
+			PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 			for (int b = 0; b < n_blocks; b++) {
 
 				PairBlock & pb = sc.blocks[ b ];
@@ -1514,7 +1514,7 @@ struct B2PredCache : DescCacheBase {
 
 			const int n_pre = (int)pre_tasks.size();
 
-			PK_PRAGMA_OMP( "omp parallel for schedule( dynamic, 1)" )
+			PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 			for (int t = 0; t < n_pre; t++) {
 
 				const int s  = pre_tasks[ t ].s;
@@ -1548,7 +1548,7 @@ struct B2PredCache : DescCacheBase {
 						for (int rr = 0; rr < mb; rr++) {
 							const int i = dense_r ? rr : pb.e_rows[ rr ];
 							const int row_base = i * N;
-							const double *col = pb.E_sub_T.col( rr).data();
+							const double *col = pb.E_sub_T.col( rr ).data();
 							int ci = 0;
 							for (int n1 = 0; n1 < N; n1++) {
 								for (int n2 = n1; n2 < N; n2++) {
@@ -1572,7 +1572,7 @@ struct B2PredCache : DescCacheBase {
 						for (int rr = 0; rr < mb; rr++) {
 							const int i = dense_r ? rr : pb.e_rows[ rr ];
 							const int row_base = i * N;
-							const double *col = pb.E_sub_T.col( rr).data();
+							const double *col = pb.E_sub_T.col( rr ).data();
 							int ci = 0;
 							for (int n1 = 0; n1 < N; n1++)
 								for (int n2 = 0; n2 < N; n2++)
@@ -1585,7 +1585,7 @@ struct B2PredCache : DescCacheBase {
 						for (int rr = 0; rr < mb; rr++) {
 							const int i = dense_r ? rr : pb.e_rows[ rr ];
 							const int row_base = i * N;
-							const double *col = pb.E_sub_T.col( rr).data();
+							const double *col = pb.E_sub_T.col( rr ).data();
 							int ci = 0;
 							for (int n1 = 0; n1 < N; n1++)
 								for (int n2 = 0; n2 < N; n2++)
@@ -1642,7 +1642,7 @@ static void compute_b2_dot_vals(
 	const bool use_bitmask   = (nos <= 64);
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads    = omp_get_max_threads();
 	#endif
 
@@ -1659,8 +1659,8 @@ static void compute_b2_dot_vals(
 	struct alignas(64) DotSpinLock {
 		std::atomic<uint8_t> locked{ 0 };
 		void lock() noexcept {
-			while (locked.exchange( 1, std::memory_order_acquire) != 0) {
-				while (locked.load( std::memory_order_relaxed) != 0) {
+			while (locked.exchange( 1, std::memory_order_acquire ) != 0) {
+				while (locked.load( std::memory_order_relaxed ) != 0) {
 				}
 			}
 		}
@@ -1806,14 +1806,14 @@ static void compute_b2_dot_vals(
 
 	const int n_dot = (int)dot_tasks.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( 1, n_dot ) );
 	#endif
 
 	double *dot_ptr = slot.dot_buf.ensure( total_dot );
 	std::unique_ptr<DotSpinLock[]> col_locks( new DotSpinLock[ std::max( 1, total_struc ) ] );
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		thread_local std::vector<double> s_tile_buf;
 		thread_local std::vector<double> tmp_dot_buf;
@@ -1821,7 +1821,7 @@ static void compute_b2_dot_vals(
 
 
 		// 1. Zero dot_ptr in parallel
-		PK_PRAGMA_OMP( "omp for schedule( static)" )
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int c_idx = 0; c_idx < total_struc; c_idx++) {
 			int s = 0;
 			while ((s + 1 < n_types) && (c_idx >= c_struc[ s + 1 ]))
@@ -1837,7 +1837,7 @@ static void compute_b2_dot_vals(
 
 
 		// 2. L2-fused packS_tile + TN DGEMM + per-atom locked scatter
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_dot; t++) {
 
 			const DotTask & dt  = dot_tasks[ t ];
@@ -1940,7 +1940,7 @@ static void compute_b2_dot_vals(
 
 					const int j           = satom[ dt.c0 + cc ];
 					double *dst_col       = dot_s_base + (size_t)j * n_sp;
-					const double *src_col = tmp_dot.col( cc).data();
+					const double *src_col = tmp_dot.col( cc ).data();
 
 					col_locks[ c_struc[ s ] + j ].lock();
 					if (dense_r) {
@@ -2010,7 +2010,7 @@ static void compute_b2_force_dot_adjoint(
 	const bool use_bitmask   = (nos <= 64);
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads    = omp_get_max_threads();
 	#endif
 
@@ -2100,7 +2100,7 @@ static void compute_b2_force_dot_adjoint(
 			const int c_neigh = struc.m_cumulative_neighbor_counts[ s ][ j ];
 			uint64_t nm = 0;
 			for (int k = 0; k < n_neigh; k++)
-				nm |= (uint64_t{1} << atom_species[ struc.m_neighbor_indices[ s ][ c_neigh + k ] ] );
+				nm |= (uint64_t{1} << atom_species[ struc.m_neighbor_indices[ s ][ c_neigh + k ] ]);
 			w.neigh_mask[ j ] = nm;
 		}
 
@@ -2191,7 +2191,7 @@ static void compute_b2_force_dot_adjoint(
 	const int n_packW     = (int)packW_tasks.size();
 	const int n_v         = (int)v_tasks.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( {1, n_v, n_atoms } ) );
 	#endif
 
@@ -2203,7 +2203,7 @@ static void compute_b2_force_dot_adjoint(
 		double t2 = t1, t3 = t1;
 	#endif
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		thread_local std::vector<double> w_bond;
 		if (w_bond.size() < (size_t)n_radial * n_harmonics)
@@ -2211,7 +2211,7 @@ static void compute_b2_force_dot_adjoint(
 
 
 		// 1. Pack W_sub in 32-atom chunks across all sparse blocks
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packW; t++) {
 
 			const PackWTask & pt = packW_tasks[ t ];
@@ -2241,7 +2241,7 @@ static void compute_b2_force_dot_adjoint(
 
 
 		// 2. Contiguous NN DGEMM: V_strip = E_sub_T * W_strip
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_v; t++) {
 
 			const VTask & vt = v_tasks[ t ];
@@ -2271,7 +2271,7 @@ static void compute_b2_force_dot_adjoint(
 
 
 		// 3. Bond contraction (V -> w_bond -> real f1 per neighbor)
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 2)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
 		for (int idx = 0; idx < n_atoms; idx++) {
 
 			const int s       = all_atoms[ idx ].s;
@@ -2429,8 +2429,8 @@ static void compute_b2_force_dot_adjoint(
 struct alignas(64) PaddedSpinLock {
 
 	void lock() noexcept {
-		while (locked.exchange( 1, std::memory_order_acquire) != 0) {
-			while (locked.load( std::memory_order_relaxed) != 0) {
+		while (locked.exchange( 1, std::memory_order_acquire ) != 0) {
+			while (locked.load( std::memory_order_relaxed ) != 0) {
 				// spin on shared cache line
 			}
 		}
@@ -2832,7 +2832,7 @@ struct B3PredCache : DescCacheBase {
 
 		const int n_tasks = (int)tasks.size();
 
-		PK_PRAGMA_OMP( "omp parallel for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_tasks; t++) {
 
 			const int s    = tasks[ t ].s;
@@ -2950,7 +2950,7 @@ static void compute_b3_dot_vals(
 
 	PK_TIMER_START_3B( inst, XFLARE_FNDP_ComputeDotVals_B3 );
 
-	#if defined( CXF_PROFILE_UNCERT) || defined( CXF_PROFILE_ENVS_STRUC)
+	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
 		const double td0 = omp_get_wtime();
 	#endif
 
@@ -2967,7 +2967,7 @@ static void compute_b3_dot_vals(
 	const bool use_bitmask   = (nos <= 64);
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads    = omp_get_max_threads();
 	#endif
 
@@ -3189,24 +3189,24 @@ static void compute_b3_dot_vals(
 
 		const int n_fused = (int)fused_tasks.size();
 
-		#if defined( PK_USE_OMP) && defined( _OPENMP)
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
 			const int use_threads = std::min( max_threads, std::max( 1, n_fused ) );
 		#endif
 
 		double *dot_ptr = slot.dot_buf.ensure( total_dot );
-		std::unique_ptr<PaddedSpinLock[]> col_locks( new PaddedSpinLock[ std::max( 1, total_struc) ] );
+		std::unique_ptr<PaddedSpinLock[]> col_locks( new PaddedSpinLock[ std::max( 1, total_struc ) ] );
 
-		#if defined( CXF_PROFILE_UNCERT) || defined( CXF_PROFILE_ENVS_STRUC)
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
 			const double td1 = omp_get_wtime();
 		#endif
 
-		PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
 			thread_local std::vector<double> s_tile_buf;
 			thread_local std::vector<double> tmp_dot_buf;
 			alignas(64) double tile[ 8 ][ 32 ];
 
-			PK_PRAGMA_OMP( "omp for schedule( static)" )
+			PK_PRAGMA_OMP( "omp for schedule(static)" )
 			for (int c_idx = 0; c_idx < total_struc; c_idx++) {
 				int s = 0;
 				while ((s + 1 < n_types) && (c_idx >= c_struc[ s + 1 ]))
@@ -3220,7 +3220,7 @@ static void compute_b3_dot_vals(
 					);
 			}
 
-			PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+			PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 			for (int t = 0; t < n_fused; t++) {
 
 				const FusedDotTask & ft = fused_tasks[ t ];
@@ -3318,7 +3318,7 @@ static void compute_b3_dot_vals(
 
 					const int j           = satom[ ft.c0 + cc ];
 					double *dst_col       = dot_s_base + (size_t)j * n_sp;
-					const double *src_col = tmp_dot.col( cc).data();
+					const double *src_col = tmp_dot.col( cc ).data();
 
 					col_locks[ c_struc[ s ] + j ].lock();
 
@@ -3334,7 +3334,7 @@ static void compute_b3_dot_vals(
 			}
 		}
 
-		#if defined( CXF_PROFILE_UNCERT) || defined( CXF_PROFILE_ENVS_STRUC)
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
 			const double td2 = omp_get_wtime();
 			std::printf( "  B3Dot[ fused ]: setup=%.2f  fused=%.2f ms (n_tasks=%d, thr=%d)\n",
 						(td1 - td0) * 1e3, (td2 - td1) * 1e3, n_fused, use_threads );
@@ -3396,26 +3396,26 @@ static void compute_b3_dot_vals(
 	const int n_packS = (int)packS_tasks.size();
 	const int n_dot   = (int)dot_tasks.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_packS, n_dot } ) );
 	#endif
 
 	double *dot_ptr  = slot.dot_buf.ensure( total_dot );
 	double *S_packed = ws.S_buf.ensure( std::max<size_t>( 1, total_S ) );
 
-	std::unique_ptr<PaddedSpinLock[]> col_locks( new PaddedSpinLock[ std::max( 1, total_struc) ] );
+	std::unique_ptr<PaddedSpinLock[]> col_locks( new PaddedSpinLock[ std::max( 1, total_struc ) ] );
 
-	#if defined( CXF_PROFILE_UNCERT) || defined( CXF_PROFILE_ENVS_STRUC)
+	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
 		const double td1 = omp_get_wtime();
 		double td2 = td1;
 	#endif
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		thread_local std::vector<double> tmp_dot_buf;
 		alignas(64) double tile[ 8 ][ 32 ];
 
-		PK_PRAGMA_OMP( "omp for schedule( static)" )
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int c_idx = 0; c_idx < total_struc; c_idx++) {
 			int s = 0;
 			while ((s + 1 < n_types) && (c_idx >= c_struc[ s + 1 ]))
@@ -3429,7 +3429,7 @@ static void compute_b3_dot_vals(
 				);
 		}
 
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packS; t++) {
 
 			const PackSTask & pt = packS_tasks[ t ];
@@ -3495,12 +3495,12 @@ static void compute_b3_dot_vals(
 			}
 		}
 
-		#if defined( CXF_PROFILE_UNCERT) || defined( CXF_PROFILE_ENVS_STRUC)
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
 			PK_PRAGMA_OMP( "omp master" )
 			{ td2 = omp_get_wtime(); }
 		#endif
 
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_dot; t++) {
 
 			const DotTask & dt   = dot_tasks[ t ];
@@ -3537,7 +3537,7 @@ static void compute_b3_dot_vals(
 
 				const int j           = satom[ dt.c0 + cc ];
 				double *dst_col       = dot_s_base + (size_t)j * n_sp;
-				const double *src_col = tmp_dot.col( cc).data();
+				const double *src_col = tmp_dot.col( cc ).data();
 
 				col_locks[ c_struc[ s ] + j ].lock();
 
@@ -3554,7 +3554,7 @@ static void compute_b3_dot_vals(
 		}
 	}
 
-	#if defined( CXF_PROFILE_UNCERT) || defined( CXF_PROFILE_ENVS_STRUC)
+	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
 		const double td3 = omp_get_wtime();
 		std::printf( "  B3Dot: setup=%.2f  packS=%.2f  gemm=%.2f ms (n_packS=%d, n_dot=%d)\n",
 					(td1 - td0) * 1e3, (td2 - td1) * 1e3, (td3 - td2) * 1e3, n_packS, n_dot );
@@ -3720,7 +3720,7 @@ static void compute_b3_force_dot_adjoint(
 	const bool use_bitmask   = (nos <= 64);
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
 	#endif
 
@@ -3903,7 +3903,7 @@ static void compute_b3_force_dot_adjoint(
 	const int n_packW = (int)packW_tasks.size();
 	const int n_v     = (int)v_tasks.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_v, n_atoms } ) );
 	#endif
 
@@ -3913,7 +3913,7 @@ static void compute_b3_force_dot_adjoint(
 	double *w_bond_re_all     = w_bond_all;
 	double *w_bond_im_all     = w_bond_all + w_bond_plane;
 
-	std::unique_ptr<PaddedSpinLock[]> atom_locks( new PaddedSpinLock[ std::max( 1, n_atoms_tot) ] );
+	std::unique_ptr<PaddedSpinLock[]> atom_locks( new PaddedSpinLock[ std::max( 1, n_atoms_tot ) ] );
 	const B3AngularBasis & ang = pred_cache.ang;
 
 	#ifdef CXF_PROFILE_PRED
@@ -3924,7 +3924,7 @@ static void compute_b3_force_dot_adjoint(
 		std::vector<double> prof_lock(   use_threads, 0.0 );
 	#endif
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 
 		#ifdef CXF_PROFILE_PRED
@@ -3976,7 +3976,7 @@ static void compute_b3_force_dot_adjoint(
 
 
 		// 0. Zero w_bond_all in parallel
-		PK_PRAGMA_OMP( "omp for schedule( static)" )
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int a = 0; a < n_atoms_tot; a++) {
 			const size_t off = (size_t)a * (size_t)n_rad_harm;
 			std::memset( w_bond_re_all + off, 0, (size_t)n_rad_harm * sizeof(double) );
@@ -3985,7 +3985,7 @@ static void compute_b3_force_dot_adjoint(
 
 
 		// 1. Pack W_sub in 32-atom chunks across all sparse blocks
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packW; t++) {
 
 			const PackWTask & pt = packW_tasks[ t ];
@@ -4015,7 +4015,7 @@ static void compute_b3_force_dot_adjoint(
 
 
 		// 2. Fused NN DGEMM (V_strip = E_sub_T * W_strip) + L1D separable cube contraction
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_v; t++) {
 
 			const VTask & vt = v_tasks[ t ];
@@ -4316,7 +4316,7 @@ static void compute_b3_force_dot_adjoint(
 
 
 		// 3. Neighbor contraction: f1(k, c) = sum_p Re( sbfd( k, c, p) * w_bond( atom, sp_k, p))
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 2)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
 		for (int idx = 0; idx < n_atoms; idx++) {
 
 			const int s       = all_atoms[ idx ].s;
@@ -4577,14 +4577,14 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 				const int cs_st     = c_struc[ s ];
 				const double *snorm = struc.m_descriptor_norms[ s ].GetRawPointer_Const();
 
-				PK_PRAGMA_OMP( "omp parallel for schedule( static)" )
+				PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
 				for (int j = 0; j < n_st; j++) {
 					const double nj = snorm[ j ];
 					if (nj < kEmptyThresh)
 						continue;
 					const double inv_nj = 1.0 / nj;
 					const double *d_col = dot_ptr + dot_off[ s ] + (size_t)j * n_sp;
-					double *k_col       = K_T.col( cs_st + j).data() + cs_env;
+					double *k_col       = K_T.col( cs_st + j ).data() + cs_env;
 					fill_ndp_k_col( d_col, inv_ni[ s ].data(), n_sp, inv_nj, sig_sq, power, k_col );
 				}
 			}
@@ -4602,7 +4602,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 			for (int j = 0; j < n_st; j++) {
 				if (snorm[ j ] >= kEmptyThresh) {
 					const int idx = c_struc[ s ] + j;
-					rho_ptr[ idx ] = (sig_sq - Q_self( idx)) * inv_sig_sq;
+					rho_ptr[ idx ] = (sig_sq - Q_self( idx )) * inv_sig_sq;
 				}
 			}
 		}
@@ -4685,19 +4685,19 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 	const int n_k_atoms = (int)k_atoms.size();
 	const int n_q_tasks = (int)q_tasks.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( omp_get_max_threads(), std::max( { 1, n_q_tasks, n_k_atoms } ) );
 	#else
 		constexpr int use_threads = 1;
 	#endif
 
 	// Reuse ws.W_buf for K_s^T so slot.dot_buf remains untouched for predict_mean( reuse_dot=true)
-	double *K_ptr     = (total_dot > 0) ? ws.W_buf.ensure( total_dot) : nullptr;
+	double *K_ptr     = (total_dot > 0) ? ws.W_buf.ensure( total_dot ) : nullptr;
 	double *thr_q_all = ws.thr_q_buf.ensure( (size_t)use_threads * total_clusters );
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
-		#if defined( PK_USE_OMP) && defined( _OPENMP)
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
 			const int tid = omp_get_thread_num();
 		#else
 			constexpr int tid = 0;
@@ -4710,7 +4710,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 
 
 		// 1. Build K_s^T(i, j) = sig_sq * (dot(i, j) / (norm_i * norm_j))^power
-		PK_PRAGMA_OMP( "omp for schedule( static)" )
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int idx = 0; idx < n_k_atoms; idx++) {
 
 			const int s    = k_atoms[ idx ].s;
@@ -4734,7 +4734,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 
 
 		// 2. Lower-triangular row-strip DGEMM + on-the-fly column-wise sum of squares
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_q_tasks; t++) {
 
 			const QTask & qt = q_tasks[ t ];
@@ -4758,7 +4758,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 			double *dst_q = my_q + c_struc[ s ] + qt.j0;
 
 			for (int jj = 0; jj < qt.jb; jj++) {
-				const double *qcol = Q_strip.col( jj).data();
+				const double *qcol = Q_strip.col( jj ).data();
 				double sum_sq = 0.0;
 				for (int r = 0; r < rs.mr; r++)
 					sum_sq += qcol[ r ] * qcol[ r ];
@@ -4770,7 +4770,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 		// 3. Reduce Q_self and compute normalized spilling factor rho
 		const double inv_sig_sq = 1.0 / sig_sq;
 
-		PK_PRAGMA_OMP( "omp for schedule( static)" )
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int s = 0; s < n_types; s++) {
 
 			const int n_st = struc.m_n_clusters_by_type[ s ];
@@ -4926,9 +4926,9 @@ static void accumulate_ndp_predict_mean(
 
 	const int n_act_atoms = (int)all_atoms.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
-		const int w_threads   = std::min( max_threads, std::max( 1, n_act_atoms) );
+		const int w_threads   = std::min( max_threads, std::max( 1, n_act_atoms ) );
 	#endif
 
 	const double *dot_ptr = slot.dot_buf.ptr; // read-only: preserved in slot
@@ -4939,7 +4939,7 @@ static void accumulate_ndp_predict_mean(
 
 
 	// 2. Build adjoint weights W( i, j), energy_total, and f2_coeff[ s ][ j ]
-	PK_PRAGMA_OMP( "omp parallel for num_threads( w_threads) reduction( +:energy_total) schedule( static)" )
+	PK_PRAGMA_OMP( "omp parallel for num_threads(w_threads) reduction(+:energy_total) schedule(static)" )
 	for (int idx = 0; idx < n_act_atoms; idx++) {
 
 		const int s    = all_atoms[ idx ].s;
@@ -5005,7 +5005,7 @@ static void accumulate_ndp_predict_mean(
 
 
 	// 4. Shared lock-free force + optional stress accumulation and reduction into pred_acc
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int acc_threads = std::min( max_threads, std::max( 1, n_act_atoms ) );
 	#else
 		constexpr int acc_threads = 1;
@@ -5019,9 +5019,9 @@ static void accumulate_ndp_predict_mean(
 		const double vol_inv = 1.0 / struc.m_volume;
 	#endif
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( acc_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(acc_threads)" )
 	{
-		#if defined( PK_USE_OMP) && defined( _OPENMP)
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
 			const int tid = omp_get_thread_num();
 		#else
 			constexpr int tid = 0;
@@ -5031,7 +5031,7 @@ static void accumulate_ndp_predict_mean(
 
 		std::memset( my_pred, 0, (size_t)pred_size * sizeof(double) );
 
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 4)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
 		for (int idx = 0; idx < n_act_atoms; idx++) {
 
 			const int s = all_atoms[ idx ].s;
@@ -5092,7 +5092,7 @@ static void accumulate_ndp_predict_mean(
 		} // implicit barrier: all thread-local predictions ready
 
 		// Lock-free parallel reduction, accumulating (+=) into pred_acc
-		PK_PRAGMA_OMP( "omp for schedule( static)" )
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int p = 1; p < stress_base; p++) {
 			double sum = 0.0;
 			for (int t = 0; t < acc_threads; t++)
@@ -5946,7 +5946,7 @@ static void envs_struc_b1(
 	const int N       = pred_cache.N;
 	const int n_types = (int)pred_cache.by_species.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
 	#else
 		constexpr int max_threads = 1;
@@ -6049,9 +6049,9 @@ static void envs_struc_b1(
 		}
 	}
 
-	double *DT_sp_ptr   = (total_DT > 0) ? dt_pack_buf.ensure( total_DT) : nullptr;
+	double *DT_sp_ptr   = (total_DT > 0) ? dt_pack_buf.ensure( total_DT ) : nullptr;
 	double *partial_ptr = (sched.total_partial_doubles > 0)
-		? partial_kern_buf.ensure( sched.total_partial_doubles)
+		? partial_kern_buf.ensure( sched.total_partial_doubles )
 		: nullptr;
 
 	for (auto & tk : sched.tasks) {
@@ -6069,7 +6069,7 @@ static void envs_struc_b1(
 	const int n_tasks     = (int)sched.tasks.size();
 	const int n_strips    = (int)sched.strips.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_packD, n_tasks } ) );
 	#endif
 
@@ -6091,7 +6091,7 @@ static void envs_struc_b1(
 		std::vector<double> prof_fl(   use_threads, 0.0 );
 	#endif
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		#ifdef CXF_PROFILE_ENVS_STRUC
 			const int tid = omp_get_thread_num();
@@ -6107,7 +6107,7 @@ static void envs_struc_b1(
 
 
 		// 1. Parallel 8x32 tiled species-sparse packD (reads & writes only active N cols/neighbor)
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packD; t++) {
 
 			const PackDTask & pt = packD_tasks[ t ];
@@ -6168,7 +6168,7 @@ static void envs_struc_b1(
 
 
 		// 2. 100% Lock-Free Species-Block K=N DGEMM + Fused Unit-Stride Scatter
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_tasks; t++) {
 
 			const EnvsStrucTask & tk = sched.tasks[ t ];
@@ -6255,7 +6255,7 @@ static void envs_struc_b1(
 				const int col_base = sp * N;
 
 				for (int r = 0; r < ib; r++) {
-					const double *src = sc.E_T.col( i0 + r).data() + col_base;
+					const double *src = sc.E_T.col( i0 + r ).data() + col_base;
 					for (int n_loc = 0; n_loc < N; n_loc++)
 						E_sp_buf[ (size_t)n_loc * ib + r ] = src[ n_loc ];
 				}
@@ -6374,7 +6374,7 @@ static void envs_struc_b1(
 
 		// 3. 100% Lock-Free parallel column-wise reduction (Regime 2 only)
 		if (sched.n_partial_slots > 0) {
-			PK_PRAGMA_OMP( "omp for schedule( static)" )
+			PK_PRAGMA_OMP( "omp for schedule(static)" )
 			for (int c = 0; c < n_out; c++) {
 				double * __restrict col_dst_base = kern_ptr + (size_t)c * ld_K;
 				for (int sid = 0; sid < n_strips; sid++) {
@@ -6817,7 +6817,7 @@ static void envs_struc_b2(
 	const int n_types      = (int)pred_cache.by_species.size();
 	const int n_out        = 1 + 3 * struc.m_n_atoms + 6;
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
 	#else
 		constexpr int max_threads = 1;
@@ -6893,9 +6893,9 @@ static void envs_struc_b2(
 				pack_sbfd_atoms.push_back( { s, j } );
 	}
 
-	double *sbfd_packed = (total_sbfd_pack > 0) ? sbfd_pack_buf.ensure( total_sbfd_pack) : nullptr;
+	double *sbfd_packed = (total_sbfd_pack > 0) ? sbfd_pack_buf.ensure( total_sbfd_pack ) : nullptr;
 	double *partial_ptr = (sched.total_partial_doubles > 0)
-		? partial_kern_buf.ensure( sched.total_partial_doubles)
+		? partial_kern_buf.ensure( sched.total_partial_doubles )
 		: nullptr;
 
 	for (auto & tk : sched.tasks) {
@@ -6913,7 +6913,7 @@ static void envs_struc_b2(
 	const int n_tasks      = (int)sched.tasks.size();
 	const int n_strips     = (int)sched.strips.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads  = std::min( max_threads, std::max( { 1, n_pack_atoms, n_tasks } ) );
 	#endif
 
@@ -6940,7 +6940,7 @@ static void envs_struc_b2(
 		std::vector<int64_t> prof_nk_le2(  use_threads, 0 );
 	#endif
 
-	PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		#ifdef CXF_PROFILE_ENVS_STRUC
 			const int tid = omp_get_thread_num();
@@ -6966,7 +6966,7 @@ static void envs_struc_b2(
 
 
 		// 1. Optional parallel SBFD pre-packing (Regime 1)
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 4)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
 		for (int t = 0; t < n_pack_atoms; t++) {
 
 			const int s        = pack_sbfd_atoms[ t ].s;
@@ -6996,7 +6996,7 @@ static void envs_struc_b2(
 
 
 		// 2. 100% Lock-Free Bond-Space DGEMMs + Scatter
-		PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_tasks; t++) {
 
 			const EnvsStrucTask & tk = sched.tasks[ t ];
@@ -7086,7 +7086,7 @@ static void envs_struc_b2(
 				uint64_t sp_sbv_or = 0;
 				for (int a = 0; a < n_valid; a++) {
 					const int ja = valid_j[ a ];
-					if (sp_idx.count( s, ja, sp) > 0) {
+					if (sp_idx.count( s, ja, sp ) > 0) {
 						sp_a.push_back( a );
 						if (use_bitmask)
 							sp_sbv_or |= slot.cached_sbv_mask[ s ][ ja ];
@@ -7167,7 +7167,7 @@ static void envs_struc_b2(
 								for (int n_in = 0; n_in < N; n_in++)
 									std::memcpy(
 										dst_l + (size_t)(ai * N + n_in) * ibN,
-										M_pre.col( c0_pre + n_in).data() + row_off,
+										M_pre.col( c0_pre + n_in ).data() + row_off,
 										ibN_bytes
 									);
 							}
@@ -7189,7 +7189,7 @@ static void envs_struc_b2(
 							if (mode == 0) {
 								for (int rr = 0; rr < mr; rr++) {
 									const int r = dense_r ? rr : (pb.e_rows[ r0 + rr ] - i0);
-									const double *col = pb.E_sub_T.col( r0 + rr).data();
+									const double *col = pb.E_sub_T.col( r0 + rr ).data();
 									int ci = 0;
 									for (int n1 = 0; n1 < N; n1++) {
 										for (int n2 = n1; n2 < N; n2++) {
@@ -7212,7 +7212,7 @@ static void envs_struc_b2(
 							} else if (mode == 1) {
 								for (int rr = 0; rr < mr; rr++) {
 									const int r = dense_r ? rr : (pb.e_rows[ r0 + rr ] - i0);
-									const double *col = pb.E_sub_T.col( r0 + rr).data();
+									const double *col = pb.E_sub_T.col( r0 + rr ).data();
 									int ci = 0;
 									for (int n1 = 0; n1 < N; n1++) {
 										for (int n2 = 0; n2 < N; n2++) {
@@ -7225,7 +7225,7 @@ static void envs_struc_b2(
 							} else {
 								for (int rr = 0; rr < mr; rr++) {
 									const int r = dense_r ? rr : (pb.e_rows[ r0 + rr ] - i0);
-									const double *col = pb.E_sub_T.col( r0 + rr).data();
+									const double *col = pb.E_sub_T.col( r0 + rr ).data();
 									int ci = 0;
 									for (int n1 = 0; n1 < N; n1++) {
 										for (int n2 = 0; n2 < N; n2++) {
@@ -7377,7 +7377,7 @@ static void envs_struc_b2(
 							const double *sbfd_sp_ptr = nullptr;
 
 							if (packed_sbfd) {
-								const size_t rel_k = (size_t)(sp_idx.offset( s, ja, sp) - k_base_s );
+								const size_t rel_k = (size_t)(sp_idx.offset( s, ja, sp ) - k_base_s );
 								sbfd_sp_ptr = sbfd_packed + sbfd_s_off[ s ] + rel_k * 3 * (size_t)no_bond_vals;
 							} else {
 								const size_t loc_need = (size_t)no_bond_vals * (size_t)n_cols_fd;
@@ -7453,7 +7453,7 @@ static void envs_struc_b2(
 
 		// 3. 100% Lock-Free parallel column-wise reduction (Regime 2 only)
 		if (sched.n_partial_slots > 0) {
-			PK_PRAGMA_OMP( "omp for schedule( static)" )
+			PK_PRAGMA_OMP( "omp for schedule(static)" )
 			for (int c = 0; c < n_out; c++) {
 				double * __restrict col_dst_base = kern_ptr + (size_t)c * ld_K;
 				for (int sid = 0; sid < n_strips; sid++) {
@@ -7757,7 +7757,7 @@ struct B3CanonPlan {
 
 					for (int ma = 0; ma <= l_a; ma++) {
 						const int mb = -ma;
-						if (std::abs( mb) > l_b)
+						if (std::abs( mb ) > l_b)
 							continue;
 						const double wt  = (ma == 0) ? 1.0 : 2.0;
 						const double w3j = wt * compute_wigner3j( l_out, l_a, l_b, 0, ma, mb );
@@ -7775,7 +7775,7 @@ struct B3CanonPlan {
 						const int q_im = 2 * m;
 						for (int ma = -l_a; ma <= l_a; ma++) {
 							const int mb = -m - ma;
-							if (std::abs( mb) > l_b)
+							if (std::abs( mb ) > l_b)
 								continue;
 							const double w3j = 2.0 * compute_wigner3j( l_out, l_a, l_b, m, ma, mb );
 							if (w3j == 0.0)
@@ -7930,7 +7930,7 @@ static void envs_struc_b3(
 	const int n_blocks     = pred_cache.n_blocks;
 	const int n_types      = (int)pred_cache.by_species.size();
 
-	#if defined( PK_USE_OMP) && defined( _OPENMP)
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
 	#else
 		constexpr int max_threads = 1;
@@ -8285,7 +8285,7 @@ static void envs_struc_b3(
 				std::vector<int> & va = sp_valid_atoms[ (size_t)sl * nos + sp ];
 				va.reserve( n_st );
 				for (int j = 0; j < n_st; j++)
-					if (slot.cached_valid_atom[ s ][ j ] && (sp_idx.count( s, j, sp) > 0))
+					if (slot.cached_valid_atom[ s ][ j ] && (sp_idx.count( s, j, sp ) > 0))
 						va.push_back( j );
 				for (int pid = 0; pid < n_pairs; pid++) {
 					const std::vector<int> & ppos_map = pair_atom_pos[ (size_t)sl * n_pairs + pid ];
@@ -8353,15 +8353,15 @@ static void envs_struc_b3(
 				return x.weight > y.weight;
 			} );
 
-		double *M_pair_ptr  = (total_m_pair > 0) ? m_pair_buf.ensure( total_m_pair) : nullptr;
-		double *sbfd_packed = (total_sbfd_pack > 0) ? sbfd_pack_buf.ensure( total_sbfd_pack) : nullptr;
+		double *M_pair_ptr  = (total_m_pair > 0) ? m_pair_buf.ensure( total_m_pair ) : nullptr;
+		double *sbfd_packed = (total_sbfd_pack > 0) ? sbfd_pack_buf.ensure( total_sbfd_pack ) : nullptr;
 		std::unique_ptr<PaddedSpinLock[]> strip_locks( new PaddedSpinLock[ strips.size() ] );
 
 		const int n_m_atoms    = (int)m_build_atoms.size();
 		const int n_pack_atoms = (int)pack_sbfd_atoms.size();
 		const int n_tasks      = (int)tasks.size();
 
-		#if defined( PK_USE_OMP) && defined( _OPENMP)
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
 			const int use_threads  = std::min( max_threads, std::max( { 1, n_m_atoms, n_pack_atoms, n_tasks } ) );
 		#endif
 
@@ -8375,7 +8375,7 @@ static void envs_struc_b3(
 			std::vector<int> prof_zc_h(   use_threads, 0 ),   prof_zc_t( use_threads, 0 );
 		#endif
 
-		PK_PRAGMA_OMP( "omp parallel num_threads( use_threads)" )
+		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
 
 			#ifdef CXF_PROFILE_ENVS_STRUC
@@ -8409,7 +8409,7 @@ static void envs_struc_b3(
 
 
 			// Step 1: Build contiguous M_pair[ s ][ pid ][ lo ] across all 64 cores
-			PK_PRAGMA_OMP( "omp for schedule( dynamic, 2)" )
+			PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
 			for (int t = 0; t < n_m_atoms; t++) {
 
 				const int s          = m_build_atoms[ t ].s;
@@ -8476,7 +8476,7 @@ static void envs_struc_b3(
 
 
 			// Step 2: Parallel real-folded SBFD pre-packing
-			PK_PRAGMA_OMP( "omp for schedule( dynamic, 4)" )
+			PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
 			for (int t = 0; t < n_pack_atoms; t++) {
 
 				const int s        = pack_sbfd_atoms[ t ].s;
@@ -8506,7 +8506,7 @@ static void envs_struc_b3(
 
 
 			// Step 3: Unified (strip, sp_out) tasks — zero-copy M_pair, 100% stacked BLAS-3
-			PK_PRAGMA_OMP( "omp for schedule( dynamic, 1)" )
+			PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 			for (int t = 0; t < n_tasks; t++) {
 
 				const SpTask & tk = tasks[ t ];
@@ -8651,7 +8651,7 @@ static void envs_struc_b3(
 									const int rb = std::min( 8, mr - rr0 );
 									const double *s0[ 8 ], *s1[ 8 ], *s2[ 8 ];
 									for (int k = 0; k < rb; k++) {
-										const double *col = tb.E_sub_T.col( r0 + rr0 + k).data();
+										const double *col = tb.E_sub_T.col( r0 + rr0 + k ).data();
 										s0[ k ] = col + cb0;
 										s1[ k ] = col + cb1;
 										s2[ k ] = col + cb2;
@@ -8686,7 +8686,7 @@ static void envs_struc_b3(
 									const int rb = std::min( 8, mr - rr0 );
 									const double *s0[ 8 ];
 									for (int k = 0; k < rb; k++)
-										s0[ k ] = tb.E_sub_T.col( r0 + rr0 + k).data() + cb0;
+										s0[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb0;
 									for (int a = 0; a < N; a++) {
 										const int u_base  = a * K_tri;
 										const size_t roff = (size_t)a * mr + rr0;
@@ -8709,7 +8709,7 @@ static void envs_struc_b3(
 									const int rb = std::min( 8, mr - rr0 );
 									const double *s2[ 8 ];
 									for (int k = 0; k < rb; k++)
-										s2[ k ] = tb.E_sub_T.col( r0 + rr0 + k).data() + cb2;
+										s2[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb2;
 									for (int p = 0; p < K_tri; p++) {
 										const int u_base = p * N;
 										double *dp = dst_g + (size_t)p * mrN + rr0;
@@ -8734,7 +8734,7 @@ static void envs_struc_b3(
 									const int rb = std::min( 8, mr - rr0 );
 									const double *s0[ 8 ], *s1[ 8 ];
 									for (int k = 0; k < rb; k++) {
-										const double *col = tb.E_sub_T.col( r0 + rr0 + k).data();
+										const double *col = tb.E_sub_T.col( r0 + rr0 + k ).data();
 										s0[ k ] = col + cb0;
 										s1[ k ] = col + cb1;
 									}
@@ -8778,7 +8778,7 @@ static void envs_struc_b3(
 									const int rb = std::min( 8, mr - rr0 );
 									const double *s1[ 8 ], *s2[ 8 ];
 									for (int k = 0; k < rb; k++) {
-										const double *col = tb.E_sub_T.col( r0 + rr0 + k).data();
+										const double *col = tb.E_sub_T.col( r0 + rr0 + k ).data();
 										s1[ k ] = col + cb1;
 										s2[ k ] = col + cb2;
 									}
@@ -8818,7 +8818,7 @@ static void envs_struc_b3(
 									const int rb = std::min( 8, mr - rr0 );
 									const double *s0[ 8 ];
 									for (int k = 0; k < rb; k++)
-										s0[ k ] = tb.E_sub_T.col( r0 + rr0 + k).data() + cb0;
+										s0[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb0;
 									for (int a = 0; a < N; a++) {
 										const int u_base  = a * N2;
 										const size_t roff = (size_t)a * mr + rr0;
@@ -8841,7 +8841,7 @@ static void envs_struc_b3(
 									const int rb = std::min( 8, mr - rr0 );
 									const double *s1[ 8 ];
 									for (int k = 0; k < rb; k++)
-										s1[ k ] = tb.E_sub_T.col( r0 + rr0 + k).data() + cb1;
+										s1[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb1;
 									for (int a = 0; a < N; a++) {
 										for (int b_ = 0; b_ < N; b_++) {
 											const int u_base  = (a * N + b_) * N;
@@ -8866,7 +8866,7 @@ static void envs_struc_b3(
 									const int rb = std::min( 8, mr - rr0 );
 									const double *s2[ 8 ];
 									for (int k = 0; k < rb; k++)
-										s2[ k ] = tb.E_sub_T.col( r0 + rr0 + k).data() + cb2;
+										s2[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb2;
 									for (int p = 0; p < N2; p++) {
 										const int u_base = p * N;
 										double *dp = dst_g + (size_t)p * mrN + rr0;
@@ -9018,7 +9018,7 @@ static void envs_struc_b3(
 						const double *sbfd_sp_ptr = nullptr;
 
 						if (packed_sbfd) {
-							const size_t rel_k = (size_t)(sp_idx.offset( s, ja, sp_out) - k_base_s);
+							const size_t rel_k = (size_t)(sp_idx.offset( s, ja, sp_out ) - k_base_s);
 							sbfd_sp_ptr = sbfd_packed + sbfd_s_off[ s ]
 										+ rel_k * 3 * (size_t)no_bond_vals;
 						} else {
@@ -9193,11 +9193,11 @@ static bool is_single_kernel_supported( const CXF_SparseGP & gp, const int k ) {
 		return false;
 	}
 
-	if (get_ndp_power( gp.m_kernels[ k ]) < 1)
+	if (get_ndp_power( gp.m_kernels[ k ] ) < 1)
 		return false;
 
 	if ((gp.m_oaDescriptors[ k ] == nullptr) ||
-		(parse_desc_kind( gp.m_oaDescriptors[ k ]->m_descriptor_name) == DescKind::Unknown)) {
+		(parse_desc_kind( gp.m_oaDescriptors[ k ]->m_descriptor_name ) == DescKind::Unknown)) {
 		return false;
 	}
 
@@ -9241,7 +9241,7 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 		return kern_mat;
 
 	// Verify both structure and sparse counts before reusing cached dot_vals
-	bool did_reuse = reuse_dot && slot.matches_structure( struc)
+	bool did_reuse = reuse_dot && slot.matches_structure( struc )
 					&& (slot.cached_n_types == envs.m_n_types);
 
 	if (did_reuse) {
@@ -9562,10 +9562,10 @@ bool CXF_FastPredContext::is_supported( const CXF_SparseGP & gp ) {
 		if ((gp.m_kernels[ k ] == nullptr) || (strcmp_nocase( gp.m_kernels[ k ]->m_kernel_name.c_str(), "NormalizedDotProduct") != 0))
 			return false;
 
-		if (get_ndp_power( gp.m_kernels[ k ]) < 1)
+		if (get_ndp_power( gp.m_kernels[ k ] ) < 1)
 			return false;
 
-		if ((gp.m_oaDescriptors[ k ] == nullptr) ||	(parse_desc_kind( gp.m_oaDescriptors[ k ]->m_descriptor_name) == DescKind::Unknown))
+		if ((gp.m_oaDescriptors[ k ] == nullptr) ||	(parse_desc_kind( gp.m_oaDescriptors[ k ]->m_descriptor_name ) == DescKind::Unknown))
 			return false;
 	}
 
@@ -9619,7 +9619,7 @@ std::vector<CPKLAVectorD> CXF_FastPredContext::compute_cluster_uncertainties(
 
 	PK_TIMER_START_3( XFLARE_FNDP_CompUncertainties );
 
-	if (!is_supported( gp)) {
+	if (!is_supported( gp )) {
 		m_IN.pkiprintf_err( "\nCXF_FastPredContext::compute_cluster_uncertainties(): Error: Called on unsupported kernel/descriptor combination.\n\n" );
 		PKABORT;
 	}
@@ -9693,7 +9693,7 @@ void CXF_FastPredContext::predict_mean(
 
 	PK_TIMER_START_3( XFLARE_FNDP_EnvsStrucPredMean );
 
-	if (!is_supported( gp)) {
+	if (!is_supported( gp )) {
 		m_IN.pkiprintf_err( "\nCXF_FastPredContext::predict_mean(): Error: Called on unsupported kernel/descriptor combination.\n\n" );
 		PKABORT;
 	}
@@ -9739,7 +9739,7 @@ void CXF_FastPredContext::predict_mean(
 			m_IN,
 			k, envs, *m_impl->desc_caches[ k ], struc,
 			gp.m_kernels[ k ]->m_kernel_hyperparameters,
-			get_ndp_power( gp.m_kernels[ k ]),
+			get_ndp_power( gp.m_kernels[ k ] ),
 			alpha_ptr + alpha_offset,
 			m_impl->ws.dot_slots[ k ], m_impl->ws,
 			reuse_dot, pred_acc, pred_size
@@ -9763,7 +9763,7 @@ CPKLAMatrixD CXF_FastPredContext::envs_struc_cached(
 
 	PK_TIMER_START_3( XFLARE_FNDP_EnvsStruc );
 
-	if (!is_single_kernel_supported( gp, k)) {
+	if (!is_single_kernel_supported( gp, k )) {
 		m_IN.pkiprintf_err( "\nCXF_FastPredContext::envs_struc_cached(): Error: Called on unsupported kernel/descriptor index.\n\n" );
 		PKABORT;
 	}
@@ -9779,7 +9779,7 @@ CPKLAMatrixD CXF_FastPredContext::envs_struc_cached(
 		*m_impl->desc_caches[ k ],
 		struc,
 		gp.m_kernels[ k ]->m_kernel_hyperparameters,
-		get_ndp_power( gp.m_kernels[ k ]),
+		get_ndp_power( gp.m_kernels[ k ] ),
 		m_impl->ws.dot_slots[ k ],
 		m_impl->ws,
 		reuse_dot,
@@ -9803,7 +9803,7 @@ void CXF_FastPredContext::prepare_adhoc_envs(
 
 	PK_TIMER_START_3( XFLARE_FNDP_EnvsStrucAdhoc_Prep );
 
-	if (!is_single_kernel_supported( gp, k)) {
+	if (!is_single_kernel_supported( gp, k )) {
 		m_IN.pkiprintf_err( "\nCXF_FastPredContext::prepare_adhoc_envs(): Error: Called on unsupported kernel/descriptor index.\n\n" );
 		PKABORT;
 	}
@@ -9828,7 +9828,7 @@ CPKLAMatrixD CXF_FastPredContext::envs_struc_adhoc(
 
 	PK_TIMER_START_3( XFLARE_FNDP_EnvsStrucAdhoc );
 
-	if (!is_single_kernel_supported( gp, k)) {
+	if (!is_single_kernel_supported( gp, k )) {
 		m_IN.pkiprintf_err( "\nCXF_FastPredContext::envs_struc_adhoc(): Error: Called on unsupported kernel/descriptor index.\n\n" );
 		PKABORT;
 	}
@@ -9844,7 +9844,7 @@ CPKLAMatrixD CXF_FastPredContext::envs_struc_adhoc(
 		*m_impl->adhoc_caches[ k ],
 		struc,
 		gp.m_kernels[ k ]->m_kernel_hyperparameters,
-		get_ndp_power( gp.m_kernels[ k ]),
+		get_ndp_power( gp.m_kernels[ k ] ),
 		m_impl->adhoc_dot_slot,
 		m_impl->ws,
 		/*reuse_dot=*/false,
@@ -10056,7 +10056,7 @@ void diagnose_b3_sparsity(
 		const size_t ld_E = (size_t)n_sp;
 
 		size_t s_blk_elems = 0, s_nz_elems = 0;
-		PK_PRAGMA_OMP( "omp parallel for reduction( +:s_blk_elems, s_nz_elems) schedule( dynamic, 1)" )
+		PK_PRAGMA_OMP( "omp parallel for reduction(+:s_blk_elems, s_nz_elems) schedule(dynamic, 1)" )
 		for (int b = 0; b < n_blocks; b++) {
 			const auto & cols = blk_cols[ b ];
 			const int nc = (int)cols.size();

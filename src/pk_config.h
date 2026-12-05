@@ -61,7 +61,7 @@
 // MB 01.11.2026: Remove duplicate storage of Kuf and Kuf_kernels
 #define PK_XFLARE_NO_KUF
 
-// Store force_dervs in lower precision to save memory; possible values are 64, 32, and 16
+// Store descriptor force derivatives in lower precision to save memory; possible values are 64, 32, and 16
 #define PK_XFLARE_LOWPREC_FORCE_DERVS 32
 
 // Store descriptor values in lower precision to save memory; possible values are 64, 32, and 16

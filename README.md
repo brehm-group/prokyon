@@ -50,7 +50,6 @@ The executable takes no command line arguments. It reads its settings from `inpu
 so run it from the directory that holds `input.inp`:
 
 ```bash
-cd my_run/            # contains input.inp and the trajectory files
 /path/to/prokyon.omp
 ```
 
