@@ -56,7 +56,6 @@ const char *GetSourceVersion_pktool() {
 #include "../core/pk_model_xflare.h"
 #include "../core/pk_tools.h"
 #include "../core/pk_database.h"
-#include "../core/pk_calibrate.h"
 
 #include <vector>
 #include <algorithm>
@@ -711,12 +710,6 @@ int main( int argc, char *argv[] ) {
 		m_IN.pkiprintf( "\n" );
 
 
-		// Test calibration (one calibration curve per species, linear regression)
-
-		CPKCalibrateEngine cali;
-
-		cali.Initialize( m_IN.GetSystem()->m_iNSpecies, PK_CALIBRATE_MODEL_LINREG );
-
 
 		PrintStepTableHeader( m_IN, model );
 		PrintStepTableLine( m_IN, model );
@@ -867,31 +860,6 @@ int main( int argc, char *argv[] ) {
 			}
 			fprintf( percentile, "\n" );
 			fflush( percentile );
-
-
-
-
-			// The calibration stuff is not needed for now.
-			// Maybe we will need it later. I commented out the file output for the time being.
-
-			if (!model->IsForcedML()) {
-
-				// Train calibration
-				for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++)
-					cali.AddTrainingPoint(
-						m_IN.GetSystem()->m_iaType[ z ], // Slot = Species
-						psnap_xf->m_faaLoc[ 0 ][ z ],    // independent variable = local uncertainty
-						psnap->m_faAtomForceErrors[ z ]  // dependent variable = force real error
-					);
-
-				// Print calibration
-				cali.PerformFit();
-				//for (z=0;z<m_IN.GetSystem()->m_iNSpecies;z++) {
-				//	char buf[ 256 ];
-				//	sprintf( buf, "cali_%s.csv", m_IN.GetSystem()->m_saTypes[ z ].c_str() );
-				//	cali.Plot( z, buf );
-				//}
-			}
 
 
 

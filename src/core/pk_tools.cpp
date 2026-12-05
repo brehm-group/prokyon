@@ -2102,8 +2102,6 @@ void PK_InstallSignalHandler() {
 
 
 
-const char* GetRevisionInfo_pk_calibrate( unsigned int len );
-const char* GetSourceVersion_pk_calibrate();
 const char* GetRevisionInfo_pk_database( unsigned int len );
 const char* GetSourceVersion_pk_database();
 const char* GetRevisionInfo_pk_file( unsigned int len );
@@ -2164,7 +2162,6 @@ void WriteRevisionInfo() {
 
 _begin:
 
-	sa.push_back( GetRevisionInfo_pk_calibrate( len ) );
 	sa.push_back( GetRevisionInfo_pk_database( len ) );
 	sa.push_back( GetRevisionInfo_pk_file( len ) );
 	sa.push_back( GetRevisionInfo_pk_instance( len ) );
@@ -2217,7 +2214,6 @@ void CheckSourceVersion() {
 
 	p = GetSourceVersion_pk_tools();
 
-	if (strcmp( p, GetSourceVersion_pk_calibrate() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_database() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_file() ) != 0) b = true;
 	if (strcmp( p, GetSourceVersion_pk_instance() ) != 0) b = true;
