@@ -51,7 +51,7 @@
 // Use the Eigen linear algebra library?
 #define PK_BUILD_EIGEN
 
-// Use Hossam's low-memory implementation?
+// Use XFlare's low-memory implementation?
 #define PK_XFLARE_LOWMEM
 
 // MB 01.11.2026: Remove duplicate storage of Kuf and Kuf_kernels
@@ -62,9 +62,6 @@
 
 // Store descriptor values in lower precision to save memory; possible values are 64, 32, and 16
 #define PK_XFLARE_LOWPREC_DESC_VALS 32
-
-// Robert's performance optimizations from Jan 2026
-#define PK_OPT_RS
 
 // MB's fast code branch for NDP kernels with B1/B2/B3 descriptors, requires LOWMEM
 #define PK_NDP_FAST_BRANCH
@@ -172,8 +169,8 @@
 
 
 
-#if (defined(PK_XFLARE_LOWPREC_FORCE_DERVS) || defined(PK_XFLARE_LOWPREC_DESC_VALS)) && (!defined(PK_XFLARE_LOWMEM) || !defined(PK_OPT_RS))
-	#error PK_XFLARE_LOWPREC_FORCE_DERVS and PK_XFLARE_LOWPREC_DESC_VALS require PK_XFLARE_LOWMEM and PK_OPT_RS.
+#if (defined(PK_XFLARE_LOWPREC_FORCE_DERVS) || defined(PK_XFLARE_LOWPREC_DESC_VALS)) && !defined(PK_XFLARE_LOWMEM)
+	#error PK_XFLARE_LOWPREC_FORCE_DERVS and PK_XFLARE_LOWPREC_DESC_VALS require PK_XFLARE_LOWMEM.
 #endif
 
 

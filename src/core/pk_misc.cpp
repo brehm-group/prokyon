@@ -346,9 +346,6 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_XFLARE_LOWMEM
 		tsa.push_back( "LOWMEM" );
 	#endif
-	#ifdef PK_OPT_RS
-		tsa.push_back( "OPT_RS" );
-	#endif
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		tsa.push_back( "COMPUTE_SOR" );
 	#endif

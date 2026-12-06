@@ -322,11 +322,7 @@ void compute_b2_norm(
 
 	PK_TIMER_START_2B( inst, XFLARE_B2_Norm_comp_b2_norm );
 
-	#ifdef PK_OPT_RS
-		const int n_atoms = single_bond_vals.GetCols();
-	#else
-		const int n_atoms = single_bond_vals.GetRows();
-	#endif
+	const int n_atoms = single_bond_vals.GetCols();
 
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
 	const int n_radial = nos * N;
@@ -459,21 +455,17 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
-	#ifdef PK_OPT_RS
-		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
-		const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-			const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-		#else
-			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-		#endif
-		const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
-		const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
-		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
-		const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
+	CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
+	const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#else
-		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
+		const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#endif
+	const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
+	const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
+	double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+	const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 
 	PK_PRAGMA_OMP( "omp parallel for" )
 	for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
@@ -541,27 +533,18 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
 				for (int n1 = 0; n1 < n_radial; n1++) {
 					for (int n2 = n1; n2 < n_radial; n2++) {
 						for (int l = 0; l < (lmax + 1); l++) {
-							/*const*/ int n1_l = n1 * n_harmonics + l * l;
-							/*const*/ int n2_l = n2 * n_harmonics + l * l;
+							const int n1_l = n1 * n_harmonics + l * l;
+							const int n2_l = n2 * n_harmonics + l * l;
 							double a = 0;
 
-							#ifdef PK_OPT_RS
-								for (int m = 0; m < (2 * l + 1); m++)
-									#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
-											 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
-									#else
-										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
-									#endif
-							#else
-								for (int m = 0; m < (2 * l + 1); m++) {
-									a += desc.m_single_bond_vals( atom, n1_l ) * desc.m_single_bond_force_dervs( ind, n2_l ) +
-										 desc.m_single_bond_vals( atom, n2_l ) * desc.m_single_bond_force_dervs( ind, n1_l );
-									n1_l++;
-									n2_l++;
-								}
-							#endif
+							for (int m = 0; m < (2 * l + 1); m++)
+								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+									a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
+										 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
+								#else
+									a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+										 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
+								#endif
 
 							J_col[ counter ] = a;
 							B_hat_J_dot += a * B_hat[ counter ]; // This is (B_hat * J)
@@ -574,19 +557,11 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
 				if (norm_val > 0.0) {
 					for (int c = 0; c < n_d; c++) {
 						const double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
-						#ifdef PK_OPT_RS
-							dfd[ c + tcol * dfd_y ] = val;
-						#else
-							descriptor_force_dervs( c, tcol ) = val;
-						#endif
+						dfd[ c + tcol * dfd_y ] = val;
 					}
 				} else {
 					for (int c = 0; c < n_d; c++) {
-						#ifdef PK_OPT_RS
-							dfd[ c + tcol * dfd_y ] = 0.0;
-						#else
-							descriptor_force_dervs( c, tcol ) = 0.0;
-						#endif
+						dfd[ c + tcol * dfd_y ] = 0.0;
 					}
 				}
 
@@ -634,21 +609,17 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dervs(
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
-	#ifdef PK_OPT_RS
-		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
-		const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-			const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-		#else
-			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-		#endif
-		const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
-		const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
-		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
-		const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
+	CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
+	const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#else
-		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_neighbors*3, n_d );
+		const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#endif
+	const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
+	const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
+	double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+	const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
 
 
 	PK_PRAGMA_OMP( "omp parallel for" )
@@ -699,27 +670,18 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dervs(
 				for (int n1 = 0; n1 < n_radial; n1++) {
 					for (int n2 = n1; n2 < n_radial; n2++) {
 						for (int l = 0; l < (lmax + 1); l++) {
-							/*const*/ int n1_l = n1 * n_harmonics + l * l;
-							/*const*/ int n2_l = n2 * n_harmonics + l * l;
+							const int n1_l = n1 * n_harmonics + l * l;
+							const int n2_l = n2 * n_harmonics + l * l;
 							double a = 0;
 
-							#ifdef PK_OPT_RS
-								for (int m = 0; m < (2 * l + 1); m++)
-									#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
-											 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
-									#else
-										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
-									#endif
-							#else
-								for (int m = 0; m < (2 * l + 1); m++) {
-									a += desc.m_single_bond_vals( atom, n1_l ) * desc.m_single_bond_force_dervs( ind, n2_l ) +
-										 desc.m_single_bond_vals( atom, n2_l ) * desc.m_single_bond_force_dervs( ind, n1_l );
-									n1_l++;
-									n2_l++;
-								}
-							#endif
+							for (int m = 0; m < (2 * l + 1); m++)
+								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+									a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
+										 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
+								#else
+									a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+										 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
+								#endif
 
 							J_col[ counter ] = a;
 							B_hat_J_dot += a * B_hat[ counter ]; // This is (B_hat * J)
@@ -732,19 +694,11 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dervs(
 				if (norm_val > 0.0) {
 					for (int c = 0; c < n_d; c++) {
 						const double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
-						#ifdef PK_OPT_RS
-							dfd[ trow + c * dfd_y ] = val;
-						#else
-							descriptor_force_dervs( trow, c ) = val;
-						#endif
+						dfd[ trow + c * dfd_y ] = val;
 					}
 				} else {
 					for (int c = 0; c < n_d; c++) {
-						#ifdef PK_OPT_RS
-							dfd[ trow + c * dfd_y ] = 0.0;
-						#else
-							descriptor_force_dervs( trow, c ) = 0.0;
-						#endif
+						dfd[ trow + c * dfd_y ] = 0.0;
 					}
 				}
 
