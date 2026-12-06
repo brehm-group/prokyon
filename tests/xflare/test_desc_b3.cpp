@@ -95,11 +95,7 @@ TEST_F(B3Test, ReducedAngularBasis) {
 
 				const int atom = desc.m_atom_indices[s][a];
 				auto A = [&](int n, int h) {
-#ifdef PK_OPT_RS
 					return std::complex<double>(desc.m_complex_single_bond_vals(n * lp1_2 + h, atom));
-#else
-					return std::complex<double>(desc.m_complex_single_bond_vals(atom, n * lp1_2 + h));
-#endif
 				};
 
 				// Full m-sum: even ones in the order of the descriptor columns, odd ones apart

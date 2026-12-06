@@ -344,11 +344,7 @@ void compute_b2_simple(
 
 	PK_TIMER_START_2B( inst, XFLARE_B2_Simple_comp_b2_simple );
 
-	#ifdef PK_OPT_RS
-		const int n_atoms = single_bond_vals.GetCols();
-	#else
-		const int n_atoms = single_bond_vals.GetRows();
-	#endif
+	const int n_atoms = single_bond_vals.GetCols();
 
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
 	const int n_radial = nos * N;
@@ -356,14 +352,10 @@ void compute_b2_simple(
 	const int n_d = n_radial * (lmax + 1);
 
 	// Initialize arrays.
-	#ifdef PK_OPT_RS
-		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-			B2_vals = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( inst, n_atoms, n_d );
-		#else
-			B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
-		#endif
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		B2_vals = CPKLAMatrixCustom<CPKCustomFloat_DescVals>::Unset( inst, n_atoms, n_d );
 	#else
-		B2_vals = CPKLAMatrixD::Zero( inst, n_atoms, n_d );
+		B2_vals = CPKLAMatrixD::Unset( inst, n_atoms, n_d );
 	#endif
 
 	B2_norms = CPKLAVectorD::Zero( inst, n_atoms );
@@ -371,23 +363,21 @@ void compute_b2_simple(
 	B2_force_dervs = CPKLAMatrixD::Zero( inst, n_neighbors * 3, n_d );
 
 
-	#ifdef PK_OPT_RS
-		const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
-		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-			const CPKCustomFloat_ForceDervs *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		#else
-			const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
-		#endif
-		const size_t sbv_y = (size_t)single_bond_vals.GetRows();
-		const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
+	const double *sbv = single_bond_vals.GetRawPointer_CM_Const();
+	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+		const CPKCustomFloat_ForceDervs *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
+	#else
+		const double *sbfd = single_bond_force_dervs.GetRawPointer_CM_Const();
 	#endif
+	const size_t sbv_y = (size_t)single_bond_vals.GetRows();
+	const size_t sbfd_y = (size_t)single_bond_force_dervs.GetRows();
 
 PK_PRAGMA_OMP( "omp parallel for" )
 	for (int atom = 0; atom < n_atoms; atom++) {
 
 		const int n_atom_neighbors = unique_neighbor_count[ atom ];
 
-		#if defined(PK_OPT_RS) && defined(PK_XFLARE_LOWPREC_DESC_VALS)
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 			// Full-precision row of this atom, one per thread
 			CPKLAVectorD B2_row = CPKLAVectorD::Unset( inst, n_d );
 		#endif
@@ -401,50 +391,32 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				const int n1_l = n1 * n_harmonics + l * l;
 				double a = 0;
 
-				#ifdef PK_OPT_RS
-					// Store descriptor value
-					for (int m = 0; m < (2 * l + 1); m++)
-						a += sbv[ (n1_l + m) + atom * sbv_y ] * sbv[ (n1_l + m) + atom * sbv_y ];
+				// Store descriptor value
+				for (int m = 0; m < (2 * l + 1); m++)
+					a += sbv[ (n1_l + m) + atom * sbv_y ] * sbv[ (n1_l + m) + atom * sbv_y ];
 
-					#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-						B2_row( counter ) = a;
-					#else
-						B2_vals( atom, counter ) = a;
-					#endif
-
-					// Store force derivatives
-					for (int n = 0; n < n_atom_neighbors; n++) {
-						for (int comp = 0; comp < 3; comp++) {
-							double b = 0;
-							const int ind = force_start + n * 3 + comp;
-
-							for (int m = 0; m < (2 * l + 1); m++)
-								#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-									b += 2 * sbv[ (n1_l + m) + atom * sbv_y ] * (double)sbfd[ ind + (n1_l + m) * sbfd_y ];
-								#else
-									b += 2 * sbv[ (n1_l + m) + atom * sbv_y ] * sbfd[ ind + (n1_l + m) * sbfd_y ];
-								#endif
-
-							B2_force_dervs( ind, counter ) = b;
-						}
-					}
-				#else // Not PK_OPT_RS
-					for (int m = 0; m < (2 * l + 1); m++) {
-
-						a += single_bond_vals( atom, n1_l + m ) * single_bond_vals( atom, n1_l + m );
-
-						// Store force derivatives.
-						for (int n = 0; n < n_atom_neighbors; n++) {
-							for (int comp = 0; comp < 3; comp++) {
-								const int ind = force_start + n * 3 + comp;
-
-								B2_force_dervs( ind, counter ) +=
-									2 * single_bond_vals( atom, n1_l + m ) * single_bond_force_dervs( ind, n1_l + m );
-							}
-						}
-					}
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					B2_row( counter ) = a;
+				#else
 					B2_vals( atom, counter ) = a;
 				#endif
+
+				// Store force derivatives
+				for (int n = 0; n < n_atom_neighbors; n++) {
+					for (int comp = 0; comp < 3; comp++) {
+						double b = 0;
+						const int ind = force_start + n * 3 + comp;
+
+						for (int m = 0; m < (2 * l + 1); m++)
+							#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+								b += 2 * sbv[ (n1_l + m) + atom * sbv_y ] * (double)sbfd[ ind + (n1_l + m) * sbfd_y ];
+							#else
+								b += 2 * sbv[ (n1_l + m) + atom * sbv_y ] * sbfd[ ind + (n1_l + m) * sbfd_y ];
+							#endif
+
+						B2_force_dervs( ind, counter ) = b;
+					}
+				}
 
 				counter++;
 			}
