@@ -309,6 +309,9 @@ public:
 	}
 
 
+	void PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap );
+
+
 private:
 
 	int SetDefaults_XFlare();

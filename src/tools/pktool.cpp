@@ -706,10 +706,46 @@ int main( int argc, char *argv[] ) {
 		}
 		fprintf( percentile, "\n" );
 
+		
+		// Load first snapshot before starting the main part of the run
+		// to display detailed descriptor statistics
+
+		m_IN.pkiprintf( "Loading first frame...\n" );
+
+		t_load = PKGetTime();
+
+		psnap = g_oaSnapshots[ 0 ];
+
+		if ((ret = m_IN.NextSnapshot()) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nError in NextSnapshot().\n\n" );
+			PKABORT;
+		}
+
+		if ((ret = m_IN.SetPositions( psnap->m_vaPositions )) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nError in SetPositions().\n\n" );
+			PKABORT;
+		}
+
+		if (cell_ortho > 0) {
+			if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
+				m_IN.pkiprintf_err( "\nError in SetCellOrtho().\n\n" );
+				PKABORT;
+			}
+		}
+
+		if ((ret = m_IN.LoadSnapshot()) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nError in LoadSnapshot().\n\n" );
+			PKABORT;
+		}
+
+		t_load = PKGetTime() - t_load;
+
+		model->PrintDescriptorStatistics( (CPKSnapshot_XFlare*)m_IN.GetCurrentSnapshot() );
+
+		// Finished loading first snapshot
+
 
 		m_IN.pkiprintf( "\n" );
-
-
 
 		PrintStepTableHeader( m_IN, model );
 		PrintStepTableLine( m_IN, model );
@@ -723,39 +759,42 @@ int main( int argc, char *argv[] ) {
 
 		for (stepidx=0;stepidx<(int)g_oaSnapshots.size();stepidx++) {
 
-			t_load  = 0.0;
 			t_train = 0.0;
 			t_pred  = 0.0;
 
-			t_load = PKGetTime();
-
 			psnap = g_oaSnapshots[ stepidx ];
 
-			if ((ret = m_IN.NextSnapshot()) != PK_SUCCESS) {
-				m_IN.pkiprintf_err( "\nError in NextSnapshot().\n\n" );
-				PKABORT;
-			}
+			if (stepidx != 0) { // First snapshot has been loaded already before loop
 
-			if ((ret = m_IN.SetPositions( psnap->m_vaPositions )) != PK_SUCCESS) {
-				m_IN.pkiprintf_err( "\nError in SetPositions().\n\n" );
-				PKABORT;
-			}
+				t_load = PKGetTime();
 
-			if (cell_ortho > 0) {
-				if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
-					m_IN.pkiprintf_err( "\nError in SetCellOrtho().\n\n" );
+				if ((ret = m_IN.NextSnapshot()) != PK_SUCCESS) {
+					m_IN.pkiprintf_err( "\nError in NextSnapshot().\n\n" );
 					PKABORT;
 				}
+
+				if ((ret = m_IN.SetPositions( psnap->m_vaPositions )) != PK_SUCCESS) {
+					m_IN.pkiprintf_err( "\nError in SetPositions().\n\n" );
+					PKABORT;
+				}
+
+				if (cell_ortho > 0) {
+					if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
+						m_IN.pkiprintf_err( "\nError in SetCellOrtho().\n\n" );
+						PKABORT;
+					}
+				}
+
+				if ((ret = m_IN.LoadSnapshot()) != PK_SUCCESS) {
+					m_IN.pkiprintf_err( "\nError in LoadSnapshot().\n\n" );
+					PKABORT;
+				}
+
+				t_load = PKGetTime() - t_load;
 			}
 
-			if ((ret = m_IN.LoadSnapshot()) != PK_SUCCESS) {
-				m_IN.pkiprintf_err( "\nError in LoadSnapshot().\n\n" );
-				PKABORT;
-			}
 
 			CPKSnapshot_XFlare *psnap_xf = (CPKSnapshot_XFlare*)m_IN.GetCurrentSnapshot();
-
-			t_load = PKGetTime() - t_load;
 
 			total_load_time += t_load;
 

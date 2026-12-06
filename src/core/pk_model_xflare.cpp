@@ -3461,6 +3461,55 @@ int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
 
 
 
+void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap ) {
+
+	m_IN.pkiprintf( PK_COL_WHITE, "\n  >>>> Descriptor Statistics >>>>\n\n" );
+	
+	CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
+
+	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );
+	m_IN.pkiprintf( "  -----|------------------------|-------------|--------------|-------------------|-----------------------------------\n" );
+
+	for (int z=0;z<(int)m_pImpl->m_pSGPModel->m_oaDescriptors.size();z++) {
+
+		const CXF_DescriptorValues & pdv = pstr->m_descriptors[ z ];
+
+		int nbtot = 0;
+
+		for (int z2=0;z2<(int)pdv.m_n_neighbors_by_type.size();z2++)
+			nbtot += pdv.m_n_neighbors_by_type[ z2 ];
+
+		m_IN.pkiprintf(
+			"    %2d | %22s | %11s | %12.3f | %17d |  %.2f",
+			z+1,
+			m_pImpl->m_pSGPModel->m_kernels[ z ]->m_kernel_name.c_str(),
+			m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(),
+			m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->max_cutoff(),
+			pdv.m_n_descriptors,
+			(double)nbtot / pdv.m_n_atoms
+		);
+
+		m_IN.pkiprintf( "   (" );
+
+		for (int z2=0;z2<(int)pdv.m_n_neighbors_by_type.size();z2++) {
+			if (z2 != 0)
+				m_IN.pkiprintf( "," );
+			m_IN.pkiprintf(
+				"  %s: %.2f",
+				m_IN.GetSystem()->m_saTypes[ z2 ].c_str(),
+				(double)pdv.m_n_neighbors_by_type[ z2 ] / pdv.m_n_clusters_by_type[ z2 ]
+			);
+		}
+
+		m_IN.pkiprintf( "  )\n" );
+	}
+
+	m_IN.pkiprintf( PK_COL_WHITE, "\n  <<<< Descriptor Statistics <<<<\n\n" );
+}
+
+
+
+
 #ifdef UNUSED_CODE
 
 int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
