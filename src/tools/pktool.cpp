@@ -820,24 +820,30 @@ int main( int argc, char *argv[] ) {
 
 			delta_e = (psnap->m_fPredictedEnergy - psnap->m_fReferenceEnergy) / m_IN.GetSystem()->GetAtomCount();
 
+			// With forced_ml, no uncertainties are computed, so SOR and DTC are empty as well
+
 			#ifdef PK_XFLARE_COMPUTE_SOR
 				// SOR is a per-component std, so its RMS over atoms predicts the force RMSE
-				for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
-					sor_rms += SQR( psnap_xf->m_faSOR[ z ] );
-					if (psnap_xf->m_faSOR[ z ] > sor_max)
-						sor_max = psnap_xf->m_faSOR[ z ];
+				if (!model->IsForcedML()) {
+					for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
+						sor_rms += SQR( psnap_xf->m_faSOR[ z ] );
+						if (psnap_xf->m_faSOR[ z ] > sor_max)
+							sor_max = psnap_xf->m_faSOR[ z ];
+					}
+					sor_rms = sqrt( sor_rms / m_IN.GetSystem()->GetAtomCount() );
 				}
-				sor_rms = sqrt( sor_rms / m_IN.GetSystem()->GetAtomCount() );
 			#endif
 
 			#ifdef PK_XFLARE_COMPUTE_DTC
 				// DTC is a per-component std as well
-				for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
-					dtc_rms += SQR( psnap_xf->m_faDTC[ z ] );
-					if (psnap_xf->m_faDTC[ z ] > dtc_max)
-						dtc_max = psnap_xf->m_faDTC[ z ];
+				if (!model->IsForcedML()) {
+					for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
+						dtc_rms += SQR( psnap_xf->m_faDTC[ z ] );
+						if (psnap_xf->m_faDTC[ z ] > dtc_max)
+							dtc_max = psnap_xf->m_faDTC[ z ];
+					}
+					dtc_rms = sqrt( dtc_rms / m_IN.GetSystem()->GetAtomCount() );
 				}
-				dtc_rms = sqrt( dtc_rms / m_IN.GetSystem()->GetAtomCount() );
 			#endif
 
 
@@ -882,11 +888,19 @@ _nopredict:
 				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 
 				#ifdef PK_XFLARE_COMPUTE_SOR
-					m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max ); // SOR columns
+					// SOR columns
+					if (model->IsForcedML())
+						m_IN.pkiprintf( "  %9s  %9s", "", "" );
+					else
+						m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max );
 				#endif
 
 				#ifdef PK_XFLARE_COMPUTE_DTC
-					m_IN.pkiprintf( "  %9.3f  %9.3f", dtc_rms, dtc_max ); // DTC columns
+					// DTC columns
+					if (model->IsForcedML())
+						m_IN.pkiprintf( "  %9s  %9s", "", "" );
+					else
+						m_IN.pkiprintf( "  %9.3f  %9.3f", dtc_rms, dtc_max );
 				#endif
 
 				#ifdef PK_MEMLOG
@@ -899,10 +913,16 @@ _nopredict:
 				fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f",
 					stepidx+1, "ML", t_load, t_pred, 0.0, mae, rmse, maxe, delta_e );
 				#ifdef PK_XFLARE_COMPUTE_SOR
-					fprintf( stats, ";  %12.6f;  %12.6f", sor_rms, sor_max );
+					if (model->IsForcedML())
+						fprintf( stats, ";  %12s;  %12s", "", "" );
+					else
+						fprintf( stats, ";  %12.6f;  %12.6f", sor_rms, sor_max );
 				#endif
 				#ifdef PK_XFLARE_COMPUTE_DTC
-					fprintf( stats, ";  %12.6f;  %12.6f", dtc_rms, dtc_max );
+					if (model->IsForcedML())
+						fprintf( stats, ";  %12s;  %12s", "", "" );
+					else
+						fprintf( stats, ";  %12.6f;  %12.6f", dtc_rms, dtc_max );
 				#endif
 				#ifdef PK_MEMLOG
 					fprintf( stats, ";  %12.6f", (double)m_IN.m_MemLog.GetTotalCurrent()/1024.0/1024.0 );
@@ -986,7 +1006,7 @@ _nopredict:
 
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					// SOR columns
-					if (!nopredict)
+					if (!nopredict && !model->IsForcedML())
 						m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max );
 					else
 						m_IN.pkiprintf( "  %9s  %9s", "", "" );
@@ -994,7 +1014,7 @@ _nopredict:
 
 				#ifdef PK_XFLARE_COMPUTE_DTC
 					// DTC columns
-					if (!nopredict)
+					if (!nopredict && !model->IsForcedML())
 						m_IN.pkiprintf( "  %9.3f  %9.3f", dtc_rms, dtc_max );
 					else
 						m_IN.pkiprintf( "  %9s  %9s", "", "" );
@@ -1034,13 +1054,13 @@ _nopredict:
 					fprintf( stats, "%6d;  %6s;  %12.6f;  %12s;  %12.6f;  %12s;  %12s;  %12s;  %12s",
 						stepidx+1, "REF", t_load, "", t_train, "", "", "", "" );
 				#ifdef PK_XFLARE_COMPUTE_SOR
-					if (!nopredict)
+					if (!nopredict && !model->IsForcedML())
 						fprintf( stats, ";  %12.6f;  %12.6f", sor_rms, sor_max );
 					else
 						fprintf( stats, ";  %12s;  %12s", "", "" );
 				#endif
 				#ifdef PK_XFLARE_COMPUTE_DTC
-					if (!nopredict)
+					if (!nopredict && !model->IsForcedML())
 						fprintf( stats, ";  %12.6f;  %12.6f", dtc_rms, dtc_max );
 					else
 						fprintf( stats, ";  %12s;  %12s", "", "" );

@@ -440,7 +440,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef PK_XFLARE_LOWMEM
 
 
-
 CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 			const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
@@ -450,171 +449,160 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dot(
 		const CXF_DescriptorValues & desc, const int species
 	) {
 
-	#ifdef LOWMEM_MATRIX
+	PK_TIMER_START_2( XFLARE_B2_Norm_comp_force_dot );
 
-		PK_TIMER_START_2( XFLARE_B2_Norm_comp_force_dot );
+	const int nos  = desc.m_descriptor_settings[ 0 ];
+	const int N    = desc.m_descriptor_settings[ 1 ];
+	const int lmax = desc.m_descriptor_settings[ 2 ];
+	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
-		const int nos  = desc.m_descriptor_settings[ 0 ];
-		const int N    = desc.m_descriptor_settings[ 1 ];
-		const int lmax = desc.m_descriptor_settings[ 2 ];
-		const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
-		const int n_radial = nos * N;
-		const int n_harmonics = (lmax + 1) * (lmax + 1);
-		const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
-
-		#ifdef PK_OPT_RS
-			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
-			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-				const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-			#else
-				const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-			#endif
-			const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
-			const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
-			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
-			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
+	#ifdef PK_OPT_RS
+		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_d, n_neighbors*3 );
+		const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 		#else
-			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
+			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 		#endif
-
-		PK_PRAGMA_OMP( "omp parallel for" )
-		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
-
-			const int atom = desc.m_atom_indices[ species ][ cluster ];
-			const int col_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
-			const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
-
-			int force_start = 0;
-			for (int ts = 0; ts < nos; ts++)
-				for (int ti = 0; ti < (int)desc.m_atom_indices[ ts ].size(); ti++)
-					if (desc.m_atom_indices[ ts ][ ti ] < atom)
-						force_start += desc.m_neighbor_counts[ ts ][ ti ] * 3;
-
-			if (col_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetCols()) {
-				m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
-					col_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetCols() );
-				PKABORT;
-			}
-
-			/** -------------------------------------------------------
-			* Normalized B descriptor:
-			* B_hat = B / ||B||
-			*
-			* Quotient rule:
-			* ∇B_hat = (∇B * ||B|| - B * ∇||B||) / ||B||^2
-			*
-			* J = ∇B  and  ∇||B|| = (B * J)/||B||  -->
-			*
-			* ∇B_hat = (J/||B||) - B * (B * J)/||B||^3
-			*
-			* Substituting B = ||B|| * B_hat collapses this to a single division:
-			*
-			* ∇B_hat = (J - B_hat * (B_hat * J)) / ||B||
-			-------------------------------------------------------- */
-
-			// 1. Fetch the normalized descriptor (B_hat) and the norm it was divided by.
-			//    Both were established once in compute_struc.
-			const double norm_val = desc.m_unnormalized_norms[ species ]( cluster );
-
-			std::vector<double> B_hat( n_d );
-			for (int c = 0; c < n_d; c++)
-				#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
-					B_hat[ c ] = (double)desc.m_descriptors[ species ]( cluster, c );
-				#else
-					B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
-				#endif
-
-			// Reused by every (neighbor, component) below; each pass assigns all n_d
-			// entries before reading them, so no re-initialization is needed.
-			std::vector<double> J_col( n_d );
-
-			// 2. Compute the unnormalized descriptor derivatives (J)
-			for (int n = 0; n < n_atom_neighbors; n++) {
-				for (int comp = 0; comp < 3; comp++) {
-
-					const int ind = force_start + n * 3 + comp;
-					const int tcol = col_counter + n * 3 + comp;
-
-					double B_hat_J_dot = 0.0;
-					int counter = 0;
-
-					// Calculate the unnormalized derivatives column (J_col)
-					// and its dot product with B_hat (B_hat_J_dot)
-					for (int n1 = 0; n1 < n_radial; n1++) {
-						for (int n2 = n1; n2 < n_radial; n2++) {
-							for (int l = 0; l < (lmax + 1); l++) {
-								/*const*/ int n1_l = n1 * n_harmonics + l * l;
-								/*const*/ int n2_l = n2 * n_harmonics + l * l;
-								double a = 0;
-
-								#ifdef PK_OPT_RS
-									for (int m = 0; m < (2 * l + 1); m++)
-										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-											a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
-												 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
-										#else
-											a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-												 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
-										#endif
-								#else
-									for (int m = 0; m < (2 * l + 1); m++) {
-										a += desc.m_single_bond_vals( atom, n1_l ) * desc.m_single_bond_force_dervs( ind, n2_l ) +
-											 desc.m_single_bond_vals( atom, n2_l ) * desc.m_single_bond_force_dervs( ind, n1_l );
-										n1_l++;
-										n2_l++;
-									}
-								#endif
-
-								J_col[ counter ] = a;
-								B_hat_J_dot += a * B_hat[ counter ]; // This is (B_hat * J)
-								counter++;
-							} // l
-						} // n2
-					} //n1
-
-					// 3. Apply the quotient rule
-					if (norm_val > 0.0) {
-						for (int c = 0; c < n_d; c++) {
-							const double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
-							#ifdef PK_OPT_RS
-								dfd[ c + tcol * dfd_y ] = val;
-							#else
-								descriptor_force_dervs( c, tcol ) = val;
-							#endif
-						}
-					} else {
-						for (int c = 0; c < n_d; c++) {
-							#ifdef PK_OPT_RS
-								dfd[ c + tcol * dfd_y ] = 0.0;
-							#else
-								descriptor_force_dervs( c, tcol ) = 0.0;
-							#endif
-						}
-					}
-
-				} // force component
-			} // neighbor
-		} // cluster
-
-		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-			const CPKLAMatrixD force_dot = LA_MatMatMul_Custom( env_descriptors, descriptor_force_dervs );
-		#else
-			const CPKLAMatrixD force_dot = LA_MatMatMul( env_descriptors, descriptor_force_dervs );
-		#endif
-
-		PK_TIMER_STOP_2( XFLARE_B2_Norm_comp_force_dot );
-
-		return force_dot;
-
-	#else // not LOWMEM_MATRIX *********************************************************************************************************
-
-		UNUSED( env_descriptors ); UNUSED( desc ); UNUSED( species );
-
-		m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dot(): Error: The non-LOWMEM_MATRIX path is not implemented.\n\n" );
-		PKABORT;
-
+		const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
+		const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
+		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+		const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
+	#else
+		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_d, n_neighbors*3 );
 	#endif
+
+	PK_PRAGMA_OMP( "omp parallel for" )
+	for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
+
+		const int atom = desc.m_atom_indices[ species ][ cluster ];
+		const int col_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
+		const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
+
+		int force_start = 0;
+		for (int ts = 0; ts < nos; ts++)
+			for (int ti = 0; ti < (int)desc.m_atom_indices[ ts ].size(); ti++)
+				if (desc.m_atom_indices[ ts ][ ti ] < atom)
+					force_start += desc.m_neighbor_counts[ ts ][ ti ] * 3;
+
+		if (col_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetCols()) {
+			m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dot(): Error: Column index out of range (%d/%d).\n\n",
+				col_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetCols() );
+			PKABORT;
+		}
+
+		/** -------------------------------------------------------
+		* Normalized B descriptor:
+		* B_hat = B / ||B||
+		*
+		* Quotient rule:
+		* ∇B_hat = (∇B * ||B|| - B * ∇||B||) / ||B||^2
+		*
+		* J = ∇B  and  ∇||B|| = (B * J)/||B||  -->
+		*
+		* ∇B_hat = (J/||B||) - B * (B * J)/||B||^3
+		*
+		* Substituting B = ||B|| * B_hat collapses this to a single division:
+		*
+		* ∇B_hat = (J - B_hat * (B_hat * J)) / ||B||
+		-------------------------------------------------------- */
+
+		// 1. Fetch the normalized descriptor (B_hat) and the norm it was divided by.
+		//    Both were established once in compute_struc.
+		const double norm_val = desc.m_unnormalized_norms[ species ]( cluster );
+
+		std::vector<double> B_hat( n_d );
+		for (int c = 0; c < n_d; c++)
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+				B_hat[ c ] = (double)desc.m_descriptors[ species ]( cluster, c );
+			#else
+				B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
+			#endif
+
+		// Reused by every (neighbor, component) below; each pass assigns all n_d
+		// entries before reading them, so no re-initialization is needed.
+		std::vector<double> J_col( n_d );
+
+		// 2. Compute the unnormalized descriptor derivatives (J)
+		for (int n = 0; n < n_atom_neighbors; n++) {
+			for (int comp = 0; comp < 3; comp++) {
+
+				const int ind  = force_start + n * 3 + comp;
+				const int tcol = col_counter + n * 3 + comp;
+
+				double B_hat_J_dot = 0.0;
+				int counter = 0;
+
+				// Calculate the unnormalized derivatives column (J_col)
+				// and its dot product with B_hat (B_hat_J_dot)
+				for (int n1 = 0; n1 < n_radial; n1++) {
+					for (int n2 = n1; n2 < n_radial; n2++) {
+						for (int l = 0; l < (lmax + 1); l++) {
+							/*const*/ int n1_l = n1 * n_harmonics + l * l;
+							/*const*/ int n2_l = n2 * n_harmonics + l * l;
+							double a = 0;
+
+							#ifdef PK_OPT_RS
+								for (int m = 0; m < (2 * l + 1); m++)
+									#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
+											 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
+									#else
+										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
+									#endif
+							#else
+								for (int m = 0; m < (2 * l + 1); m++) {
+									a += desc.m_single_bond_vals( atom, n1_l ) * desc.m_single_bond_force_dervs( ind, n2_l ) +
+										 desc.m_single_bond_vals( atom, n2_l ) * desc.m_single_bond_force_dervs( ind, n1_l );
+									n1_l++;
+									n2_l++;
+								}
+							#endif
+
+							J_col[ counter ] = a;
+							B_hat_J_dot += a * B_hat[ counter ]; // This is (B_hat * J)
+							counter++;
+						} // l
+					} // n2
+				} //n1
+
+				// 3. Apply the quotient rule
+				if (norm_val > 0.0) {
+					for (int c = 0; c < n_d; c++) {
+						const double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
+						#ifdef PK_OPT_RS
+							dfd[ c + tcol * dfd_y ] = val;
+						#else
+							descriptor_force_dervs( c, tcol ) = val;
+						#endif
+					}
+				} else {
+					for (int c = 0; c < n_d; c++) {
+						#ifdef PK_OPT_RS
+							dfd[ c + tcol * dfd_y ] = 0.0;
+						#else
+							descriptor_force_dervs( c, tcol ) = 0.0;
+						#endif
+					}
+				}
+
+			} // force component
+		} // neighbor
+	} // cluster
+
+	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+		const CPKLAMatrixD force_dot = LA_MatMatMul_Custom( env_descriptors, descriptor_force_dervs );
+	#else
+		const CPKLAMatrixD force_dot = LA_MatMatMul( env_descriptors, descriptor_force_dervs );
+	#endif
+
+	PK_TIMER_STOP_2( XFLARE_B2_Norm_comp_force_dot );
+
+	return force_dot;
 }
 
 
@@ -636,152 +624,141 @@ CPKLAMatrixD CXF_B2_Norm::compute_force_dervs(
 		const CXF_DescriptorValues & desc, const int species
 	) {
 
-	#ifdef LOWMEM_MATRIX
+	PK_TIMER_START_2( XFLARE_B2_Norm_comp_force_dervs );
 
-		PK_TIMER_START_2( XFLARE_B2_Norm_comp_force_dervs );
+	const int nos  = desc.m_descriptor_settings[ 0 ];
+	const int N    = desc.m_descriptor_settings[ 1 ];
+	const int lmax = desc.m_descriptor_settings[ 2 ];
+	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
+	const int n_radial = nos * N;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
-		const int nos  = desc.m_descriptor_settings[ 0 ];
-		const int N    = desc.m_descriptor_settings[ 1 ];
-		const int lmax = desc.m_descriptor_settings[ 2 ];
-		const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
-		const int n_radial = nos * N;
-		const int n_harmonics = (lmax + 1) * (lmax + 1);
-		const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
-
-		#ifdef PK_OPT_RS
-			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
-			const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
-			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-				const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-			#else
-				const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
-			#endif
-			const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
-			const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
-			double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
-			const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
+	#ifdef PK_OPT_RS
+		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Unset( m_IN, n_neighbors*3, n_d ); // (forces x features)
+		const double *sbv = desc.m_single_bond_vals.GetRawPointer_CM_Const();
+		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+			const CPKCustomFloat_ForceDervs *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 		#else
-			CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_neighbors*3, n_d );
+			const double *sbfd = desc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 		#endif
-
-
-		PK_PRAGMA_OMP( "omp parallel for" )
-		for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
-
-			const int atom = desc.m_atom_indices[ species ][ cluster ];
-			const int row_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
-			const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
-
-			int force_start = 0;
-			for (int ts = 0; ts < nos; ts++)
-				for (int ti = 0; ti < (int)desc.m_atom_indices[ ts ].size(); ti++)
-					if (desc.m_atom_indices[ ts ][ ti ] < atom)
-						force_start += desc.m_neighbor_counts[ ts ][ ti ] * 3;
-
-			if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
-				m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
-					row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
-				PKABORT;
-			}
-
-			// 1. Fetch the normalized descriptor (B_hat) and the norm it was divided by.
-			const double norm_val = desc.m_unnormalized_norms[ species ]( cluster );
-
-			std::vector<double> B_hat( n_d );
-			for (int c = 0; c < n_d; c++)
-				#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
-					B_hat[ c ] = (double)desc.m_descriptors[ species ]( cluster, c );
-				#else
-					B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
-				#endif
-
-			// Reused by every (neighbor, component) below
-			std::vector<double> J_col( n_d );
-
-			// 2. Compute the unnormalized descriptor derivatives (J)
-			for (int n = 0; n < n_atom_neighbors; n++) {
-				for (int comp = 0; comp < 3; comp++) {
-
-					const int ind  = force_start + n * 3 + comp;
-					const int trow = row_counter + n * 3 + comp;
-
-					double B_hat_J_dot = 0.0;
-					int counter = 0;
-
-					// Calculate the unnormalized derivatives column (J_col)
-					// and its dot product with B_hat (B_hat_J_dot)
-					for (int n1 = 0; n1 < n_radial; n1++) {
-						for (int n2 = n1; n2 < n_radial; n2++) {
-							for (int l = 0; l < (lmax + 1); l++) {
-								/*const*/ int n1_l = n1 * n_harmonics + l * l;
-								/*const*/ int n2_l = n2 * n_harmonics + l * l;
-								double a = 0;
-
-								#ifdef PK_OPT_RS
-									for (int m = 0; m < (2 * l + 1); m++)
-										#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-											a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
-												 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
-										#else
-											a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
-												 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
-										#endif
-								#else
-									for (int m = 0; m < (2 * l + 1); m++) {
-										a += desc.m_single_bond_vals( atom, n1_l ) * desc.m_single_bond_force_dervs( ind, n2_l ) +
-											 desc.m_single_bond_vals( atom, n2_l ) * desc.m_single_bond_force_dervs( ind, n1_l );
-										n1_l++;
-										n2_l++;
-									}
-								#endif
-
-								J_col[ counter ] = a;
-								B_hat_J_dot += a * B_hat[ counter ]; // This is (B_hat * J)
-								counter++;
-							} // l
-						} // n2
-					} //n1
-
-					// 3. Apply the quotient rule
-					if (norm_val > 0.0) {
-						for (int c = 0; c < n_d; c++) {
-							const double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
-							#ifdef PK_OPT_RS
-								dfd[ trow + c * dfd_y ] = val;
-							#else
-								descriptor_force_dervs( trow, c ) = val;
-							#endif
-						}
-					} else {
-						for (int c = 0; c < n_d; c++) {
-							#ifdef PK_OPT_RS
-								dfd[ trow + c * dfd_y ] = 0.0;
-							#else
-								descriptor_force_dervs( trow, c ) = 0.0;
-							#endif
-						}
-					}
-
-				} // force component
-			} // neighbor
-		} // cluster
-
-		PK_TIMER_STOP_2( XFLARE_B2_Norm_comp_force_dervs );
-
-		return descriptor_force_dervs;
-
-	#else // not LOWMEM_MATRIX
-
-		UNUSED( desc ); UNUSED( species );
-
-		m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dervs(): Error: The non-LOWMEM_MATRIX path is not implemented.\n\n" );
-		PKABORT;
-
+		const size_t sbv_y = (size_t)desc.m_single_bond_vals.GetRows();
+		const size_t sbfd_y = (size_t)desc.m_single_bond_force_dervs.GetRows();
+		double *dfd = descriptor_force_dervs.GetRawPointer_CM_RW();
+		const size_t dfd_y = (size_t)descriptor_force_dervs.GetRows();
+	#else
+		CPKLAMatrixD descriptor_force_dervs = CPKLAMatrixD::Zero( m_IN, n_neighbors*3, n_d );
 	#endif
+
+
+	PK_PRAGMA_OMP( "omp parallel for" )
+	for (int cluster = 0; cluster < (int)desc.m_atom_indices[ species ].size(); cluster++) {
+
+		const int atom = desc.m_atom_indices[ species ][ cluster ];
+		const int row_counter = desc.m_cumulative_neighbor_counts[ species ][ cluster ] * 3;
+		const int n_atom_neighbors = desc.m_neighbor_counts[ species ][ cluster ];
+
+		int force_start = 0;
+		for (int ts = 0; ts < nos; ts++)
+			for (int ti = 0; ti < (int)desc.m_atom_indices[ ts ].size(); ti++)
+				if (desc.m_atom_indices[ ts ][ ti ] < atom)
+					force_start += desc.m_neighbor_counts[ ts ][ ti ] * 3;
+
+		if (row_counter + (n_atom_neighbors - 1) * 3 + 2 >= descriptor_force_dervs.GetRows()) {
+			m_IN.pkiprintf_err( "\nCXF_B2_Norm::compute_force_dervs(): Error: Row index out of range (%d/%d).\n\n",
+				row_counter + (n_atom_neighbors - 1) * 3 + 2, descriptor_force_dervs.GetRows() );
+			PKABORT;
+		}
+
+		// 1. Fetch the normalized descriptor (B_hat) and the norm it was divided by.
+		const double norm_val = desc.m_unnormalized_norms[ species ]( cluster );
+
+		std::vector<double> B_hat( n_d );
+		for (int c = 0; c < n_d; c++)
+			#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
+				B_hat[ c ] = (double)desc.m_descriptors[ species ]( cluster, c );
+			#else
+				B_hat[ c ] = desc.m_descriptors[ species ]( cluster, c );
+			#endif
+
+		// Reused by every (neighbor, component) below
+		std::vector<double> J_col( n_d );
+
+		// 2. Compute the unnormalized descriptor derivatives (J)
+		for (int n = 0; n < n_atom_neighbors; n++) {
+			for (int comp = 0; comp < 3; comp++) {
+
+				const int ind  = force_start + n * 3 + comp;
+				const int trow = row_counter + n * 3 + comp;
+
+				double B_hat_J_dot = 0.0;
+				int counter = 0;
+
+				// Calculate the unnormalized derivatives column (J_col)
+				// and its dot product with B_hat (B_hat_J_dot)
+				for (int n1 = 0; n1 < n_radial; n1++) {
+					for (int n2 = n1; n2 < n_radial; n2++) {
+						for (int l = 0; l < (lmax + 1); l++) {
+							/*const*/ int n1_l = n1 * n_harmonics + l * l;
+							/*const*/ int n2_l = n2 * n_harmonics + l * l;
+							double a = 0;
+
+							#ifdef PK_OPT_RS
+								for (int m = 0; m < (2 * l + 1); m++)
+									#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n2_l+m)*sbfd_y ] +
+											 sbv[ (n2_l+m)+(atom)*sbv_y ] * (double)sbfd[ ind+(n1_l+m)*sbfd_y ];
+									#else
+										a += sbv[ (n1_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n2_l+m)*sbfd_y ] +
+											 sbv[ (n2_l+m)+(atom)*sbv_y ] * sbfd[ ind+(n1_l+m)*sbfd_y ];
+									#endif
+							#else
+								for (int m = 0; m < (2 * l + 1); m++) {
+									a += desc.m_single_bond_vals( atom, n1_l ) * desc.m_single_bond_force_dervs( ind, n2_l ) +
+										 desc.m_single_bond_vals( atom, n2_l ) * desc.m_single_bond_force_dervs( ind, n1_l );
+									n1_l++;
+									n2_l++;
+								}
+							#endif
+
+							J_col[ counter ] = a;
+							B_hat_J_dot += a * B_hat[ counter ]; // This is (B_hat * J)
+							counter++;
+						} // l
+					} // n2
+				} //n1
+
+				// 3. Apply the quotient rule
+				if (norm_val > 0.0) {
+					for (int c = 0; c < n_d; c++) {
+						const double val = (J_col[ c ] - B_hat[ c ] * B_hat_J_dot) / norm_val; // This is ∇B_hat
+						#ifdef PK_OPT_RS
+							dfd[ trow + c * dfd_y ] = val;
+						#else
+							descriptor_force_dervs( trow, c ) = val;
+						#endif
+					}
+				} else {
+					for (int c = 0; c < n_d; c++) {
+						#ifdef PK_OPT_RS
+							dfd[ trow + c * dfd_y ] = 0.0;
+						#else
+							descriptor_force_dervs( trow, c ) = 0.0;
+						#endif
+					}
+				}
+
+			} // force component
+		} // neighbor
+	} // cluster
+
+	PK_TIMER_STOP_2( XFLARE_B2_Norm_comp_force_dervs );
+
+	return descriptor_force_dervs;
 }
 
 
-#endif
+#endif // PK_XFLARE_LOWMEM
 
 
 

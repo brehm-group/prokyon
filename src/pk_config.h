@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Dec 05 2026"
+#define PK_SOURCE_VERSION "Dec 06 2026"
 
 
 
@@ -53,10 +53,6 @@
 
 // Use Hossam's low-memory implementation?
 #define PK_XFLARE_LOWMEM
-
-// MB 18.09.2025: Replace many Matrix-Vector products by one Matrix-Matrix product.
-// Faster, but slightly more (local) memory usage.
-#define LOWMEM_MATRIX
 
 // MB 01.11.2026: Remove duplicate storage of Kuf and Kuf_kernels
 #define PK_XFLARE_NO_KUF

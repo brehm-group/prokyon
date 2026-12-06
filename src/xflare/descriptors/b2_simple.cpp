@@ -496,7 +496,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 #ifdef PK_XFLARE_LOWMEM
 
 
-
 CPKLAMatrixD CXF_B2_Simple::compute_force_dot(
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 			const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,
@@ -546,8 +545,7 @@ CPKLAMatrixD CXF_B2_Simple::compute_force_dervs(
 }
 
 
-
-#endif // #ifdef PK_XFLARE_LOWMEM
+#endif // PK_XFLARE_LOWMEM
 
 
 

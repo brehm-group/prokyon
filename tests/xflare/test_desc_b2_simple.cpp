@@ -58,3 +58,10 @@ TEST_F(B2SimpleTest, PermutationInvariance) {
 TEST_F(B2SimpleTest, DescriptorGradient) {
 	check_gradient(*descriptor);
 }
+
+
+#ifdef PK_XFLARE_LOWMEM
+TEST_F(B2SimpleTest, ForceDervs) {
+	check_force_dervs(*descriptor);
+}
+#endif
