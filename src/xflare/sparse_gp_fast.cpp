@@ -76,6 +76,10 @@
 
 
 
+// Predict stress? Should at some point be merged with PK_XFLARE_STRESS
+//#define PREDICT_STRESS
+
+
 
 // Output detailed timing profiles
 //#define CXF_PROFILE_UNCERT
@@ -5177,8 +5181,8 @@ static void accumulate_ndp_predict_mean(
 			const std::vector<int> & neigh_id = struc.m_neighbor_indices[ s ];
 
 			#ifdef PREDICT_STRESS
-				const double *ncoords = mat_data( struc.m_neighbor_coordinates[ s ] );
-				const size_t ld_nc     = (size_t)mat_rows( struc.m_neighbor_coordinates[ s ] );
+				const double *ncoords = struc.m_neighbor_coordinates[ s ].GetRawPointer_CM_Const();
+				const size_t ld_nc     = (size_t)struc.m_neighbor_coordinates[ s ].GetRows();
 			#endif
 
 			for (int k = 0; k < n_neigh; k++) {
@@ -5809,8 +5813,8 @@ static inline void scatter_atom_fd_strip(
 	const std::vector<int> & neigh_id = struc.m_neighbor_indices[ s ];
 
 	#ifdef PREDICT_STRESS
-		const double *ncoords  = mat_data( struc.m_neighbor_coordinates[ s ] );
-		const size_t ld_nc     = (size_t)mat_rows( struc.m_neighbor_coordinates[ s ] );
+		const double *ncoords  = struc.m_neighbor_coordinates[ s ].GetRawPointer_CM_Const();
+		const size_t ld_nc     = (size_t)struc.m_neighbor_coordinates[ s ].GetRows();
 		double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
 		double * __restrict s1 = s_acc + 1 * kEnvsStrucMaxIB;
 		double * __restrict s2 = s_acc + 2 * kEnvsStrucMaxIB;
@@ -5983,8 +5987,8 @@ static inline void scatter_b1_sp_fd_strip(
 	const std::vector<int> & neigh_id = struc.m_neighbor_indices[ s ];
 
 	#ifdef PREDICT_STRESS
-		const double *ncoords  = mat_data( struc.m_neighbor_coordinates[ s ] );
-		const size_t ld_nc     = (size_t)mat_rows( struc.m_neighbor_coordinates[ s ] );
+		const double *ncoords  = struc.m_neighbor_coordinates[ s ].GetRawPointer_CM_Const();
+		const size_t ld_nc     = (size_t)struc.m_neighbor_coordinates[ s ].GetRows();
 		double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
 		double * __restrict s1 = s_acc + 1 * kEnvsStrucMaxIB;
 		double * __restrict s2 = s_acc + 2 * kEnvsStrucMaxIB;
@@ -6685,8 +6689,8 @@ static inline void scatter_atom_sp_fd_strip(
 	const std::vector<int> & neigh_id = struc.m_neighbor_indices[ s ];
 
 	#ifdef PREDICT_STRESS
-		const double *ncoords  = mat_data( struc.m_neighbor_coordinates[ s ] );
-		const size_t ld_nc     = (size_t)mat_rows( struc.m_neighbor_coordinates[ s ] );
+		const double *ncoords  = struc.m_neighbor_coordinates[ s ].GetRawPointer_CM_Const();
+		const size_t ld_nc     = (size_t)struc.m_neighbor_coordinates[ s ].GetRows();
 		double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
 		double * __restrict s1 = s_acc + 1 * kEnvsStrucMaxIB;
 		double * __restrict s2 = s_acc + 2 * kEnvsStrucMaxIB;
