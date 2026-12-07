@@ -1766,14 +1766,26 @@ void compute_single_bond(
 #define PK_OPT_OS
 
 
-
 #ifdef PK_OPT_OS
 
 
-// OS 12.11.2026: Each B2 term is a product of two single bond values, so the env descriptors
-// are contracted with the single bond values first and then with their force dervs, in chunks
-// of atom environments that keep the work array small enough for the cache.
-// The (n_d x n_neighbors*3) descriptor_force_dervs is never built.
+/**
+ * @brief Computes the dot products of the env descriptors with the B2 force derivatives of a
+ * specific atomic species.
+ *
+ * The result equals env_descriptors * descriptor_force_dervs, but the descriptor_force_dervs
+ * matrix (Descriptors [n_d] x Forces [n_neighbors * 3]) is never built.
+ * Each B2 term is a product of two single bond values, so the env descriptors are contracted
+ * with the single bond values first and then with their force derivatives.
+ * The envs are processed in chunks that keep each thread's work array in the L2 cache.
+ *
+ * @param env_descriptors The env descriptors as (Envs [n_envs] x Descriptors [n_d]).
+ * @param desc            The DescriptorValues object.
+ * @param species         The central atom species currently being evaluated.
+ *
+ * @return CPKLAMatrixD The force dot products for the specified species as
+ * (Envs [n_envs] x Forces [n_neighbors * 3]).
+ */
 CPKLAMatrixD CXF_B2::compute_force_dot(
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 			const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & env_descriptors,

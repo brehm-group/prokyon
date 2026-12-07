@@ -2934,19 +2934,6 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t_kuf );
 
 
-	#ifndef PK_XFLARE_NO_KUF
-
-		m_IN.pkiprintf( "    Stacking Kuf...\n" );
-
-		t_kuf = PKGetTime();
-
-		m_pImpl->m_pSGPModel->stack_Kuf();
-
-		m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t_kuf );
-
-	#endif
-
-
 	// Before the solve below, which needs the restored hyperparameters
 	if (ps != NULL)
 		RestoreState( ps );

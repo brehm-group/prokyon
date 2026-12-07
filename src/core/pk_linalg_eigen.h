@@ -848,20 +848,26 @@ public:
 	void Cholesky_C_Stuff( const CPKLAMatrixD_Eigen & C, const CPKLAVectorD_Eigen & c, CPKLAVectorD_Eigen & Q_b, const CPKLAMatrixD_Eigen & L_inv,
 			CPKLAMatrixD_Eigen & R_inv, bool silent );
 
-	void Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector_sqrt,
-			const CPKLAMatrixD_Eigen & L );
+	#ifdef UNUSED_CODE
+		void Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector_sqrt,
+				const CPKLAMatrixD_Eigen & L );
+	#endif
 
 	void Form_A_Matrix_SplitKuf( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels,
 			const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L );
 
-	void Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector,
-			const CPKLAMatrixD_Eigen & L );
+	#ifdef UNUSED_CODE
+		void Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector,
+				const CPKLAMatrixD_Eigen & L );
+	#endif
 
 	void Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_Eigen & Kuu, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels,
 			const CPKLAVectorD_Eigen & noise_vector, const CPKLAMatrixD_Eigen & L );
 
-	void Form_C_Matrix( CPKLAMatrixD_Eigen & C, CPKLAVectorD_Eigen & c, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector,
-			const CPKLAVectorD_Eigen & y, const CPKLAMatrixD_Eigen & L, const std::vector<int> & L_blocks );
+	#ifdef UNUSED_CODE
+		void Form_C_Matrix( CPKLAMatrixD_Eigen & C, CPKLAVectorD_Eigen & c, const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector,
+				const CPKLAVectorD_Eigen & y, const CPKLAMatrixD_Eigen & L, const std::vector<int> & L_blocks );
+	#endif
 
 	void Form_C_Matrix_SplitKuf( CPKLAMatrixD_Eigen & C, CPKLAVectorD_Eigen & c, const std::vector<CPKLAMatrixD_Eigen> & Kuf_kernels,
 			const CPKLAVectorD_Eigen & noise_vector, const CPKLAVectorD_Eigen & y, const CPKLAMatrixD_Eigen & L, const std::vector<int> & L_blocks );
@@ -987,11 +993,17 @@ private:
 #define LA_QR_Stuff                     m_LA.QR_Stuff
 #define LA_Cholesky_M_Stuff             m_LA.Cholesky_M_Stuff
 #define LA_Cholesky_C_Stuff             m_LA.Cholesky_C_Stuff
-#define LA_Form_A_Matrix                m_LA.Form_A_Matrix
+#ifdef UNUSED_CODE
+	#define LA_Form_A_Matrix            m_LA.Form_A_Matrix
+#endif
 #define LA_Form_A_Matrix_SplitKuf       m_LA.Form_A_Matrix_SplitKuf
-#define LA_Form_M_Matrix                m_LA.Form_M_Matrix
+#ifdef UNUSED_CODE
+	#define LA_Form_M_Matrix            m_LA.Form_M_Matrix
+#endif
 #define LA_Form_M_Matrix_SplitKuf       m_LA.Form_M_Matrix_SplitKuf
-#define LA_Form_C_Matrix                m_LA.Form_C_Matrix
+#ifdef UNUSED_CODE
+	#define LA_Form_C_Matrix            m_LA.Form_C_Matrix
+#endif
 #define LA_Form_C_Matrix_SplitKuf       m_LA.Form_C_Matrix_SplitKuf
 #define LA_Cholesky_Solve               m_LA.Cholesky_Solve
 #define LA_SolveLowerTriangularInPlace  m_LA.SolveLowerTriangularInPlace

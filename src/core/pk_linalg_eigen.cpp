@@ -3964,6 +3964,8 @@ PK_PRAGMA_OMP( "omp parallel for collapse(2) schedule(static)" )
 
 
 
+#ifdef UNUSED_CODE
+
 // Forms A = [ D^1/2 Kuf^T ; L^T ]  →  A^T A = L * L^T + Kuf * D * Kuf^T  →  A^T A = Kuu + Kuf * D * Kuf^T  →  A^T A = Σ^-1 (i.e. the inverse posterior covariance).
 void CPKLinAlg_Eigen::Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_Eigen & Kuu,
 		const CPKLAMatrixD_Eigen & Kuf, const CPKLAVectorD_Eigen & noise_vector_sqrt, const CPKLAMatrixD_Eigen & L ) {
@@ -3975,6 +3977,8 @@ void CPKLinAlg_Eigen::Form_A_Matrix( CPKLAMatrixD_Eigen & A, const CPKLAMatrixD_
 	PK_MEMLOG_ALLOCATE_VAR( A.m_iMemLogID, ((Eigen::MatrixXd*)A.m_pMatrix)->rows() * ((Eigen::MatrixXd*)A.m_pMatrix)->cols()*sizeof(double) );
 	PK_TIMER_STOP_3( LINALG_Form_A_Matrix );
 }
+
+#endif // UNUSED_CODE
 
 
 
@@ -4089,6 +4093,8 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD
 
 
 
+#ifdef UNUSED_CODE
+
 // Forms M = (Kuu + jitter * I) + (Kuf * D * Kuf^T), with D = diag( noise_vector ) and Kuu + jitter * I = L * L^T.
 // M is A^T A for the tall matrix A = [ D^1/2 Kuf^T ; L^T ] that Form_A_Matrix() builds, i.e. the inverse posterior covariance Sigma^-1.
 // Only the lower triangle of M is filled, Cholesky_M_Stuff() reads only that one.
@@ -4108,6 +4114,8 @@ void CPKLinAlg_Eigen::Form_M_Matrix( CPKLAMatrixD_Eigen & M, const CPKLAMatrixD_
 	PK_TIMER_STOP_3( LINALG_Form_M_Matrix );
 }
 
+#endif // UNUSED_CODE
+
 
 
 
@@ -4124,17 +4132,33 @@ void CPKLinAlg_Eigen::Form_M_Matrix_SplitKuf( CPKLAMatrixD_Eigen & M, const CPKL
 	// Lower block of A: L^T, contributing L * L^T.
 	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( *(Eigen::MatrixXd*)L.m_pMatrix );
 
-	const int kuf_cols = Kuf_kernels[ 0 ].GetCols();
+	const int n = Kuu.GetCols(); // = sum of the Kuf_kernels rows
+	const int m = Kuf_kernels[ 0 ].GetCols();
+	const Eigen::VectorXd sD = ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt();
 
-	Eigen::MatrixXd tmat( Kuu.GetCols(), kuf_cols ); // Kuu.GetCols() = sum of the Kuf_kernels rows
-	int row_counter = 0;
-	for (int z=0;z<(int)Kuf_kernels.size();z++) {
-		tmat.block( row_counter, 0, Kuf_kernels[ z ].GetRows(), kuf_cols ).noalias() =
-			*(Eigen::MatrixXd*)Kuf_kernels[ z ].m_pMatrix * ((Eigen::VectorXd*)noise_vector.m_pVector)->cwiseSqrt().asDiagonal();
-		row_counter += Kuf_kernels[ z ].GetRows();
-	}
 	// Upper block of A: D^1/2 Kuf^T, contributing Kuf * D * Kuf^T.
-	((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( tmat );
+	// Labels per block, as in Form_C_Matrix_SplitKuf(): an n x 4096 temporary
+	const int block = 4096;
+	Eigen::MatrixXd tmat( n, std::min( block, m ) );
+
+	for (int j0=0;j0<m;j0+=block) {
+
+		const int nb = std::min( block, m - j0 );
+		auto tmat_b = tmat.leftCols( nb );
+
+		// Column by column on all threads: Eigen runs the scaled copy on one
+PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+		for (int j=0;j<nb;j++) {
+			int r = 0;
+			for (int z=0;z<(int)Kuf_kernels.size();z++) {
+				const int nz = Kuf_kernels[ z ].GetRows();
+				tmat_b.col( j ).segment( r, nz ).noalias() = sD( j0 + j ) * ((Eigen::MatrixXd*)Kuf_kernels[ z ].m_pMatrix)->col( j0 + j );
+				r += nz;
+			}
+		}
+
+		((Eigen::MatrixXd*)M.m_pMatrix)->selfadjointView<Eigen::Lower>().rankUpdate( tmat_b );
+	}
 
 	PK_MEMLOG_ALLOCATE_VAR( M.m_iMemLogID, ((Eigen::MatrixXd*)M.m_pMatrix)->rows() * ((Eigen::MatrixXd*)M.m_pMatrix)->cols()*sizeof(double) );
 	PK_TIMER_STOP_3( LINALG_Form_M_Matrix );
@@ -4198,6 +4222,8 @@ bool CPKLinAlg_Eigen::Cholesky_M_Stuff( const CPKLAMatrixD_Eigen & M, const CPKL
 
 
 
+
+#ifdef UNUSED_CODE
 
 // Forms C = L^-1 M L^-T = I + B^T B and c = B^T D^1/2 y, with B^T = L^-1 Kuf D^1/2, D = diag( noise_vector )
 // and Kuu + jitter * I = L * L^T. M itself is never formed, see Cholesky_C_Stuff().
@@ -4264,6 +4290,8 @@ PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
 
 	PK_TIMER_STOP_3( LINALG_Form_C_Matrix );
 }
+
+#endif // UNUSED_CODE
 
 
 

@@ -115,7 +115,7 @@ public:
 
 	void stack_Kuu();
 
-	#ifndef PK_XFLARE_NO_KUF
+	#ifdef UNUSED_CODE
 		void stack_Kuf();
 	#endif
 
@@ -247,9 +247,7 @@ public:
 
 	CPKLAMatrixD m_Kuu;
 
-	#ifndef PK_XFLARE_NO_KUF
-		CPKLAMatrixD m_Kuf;
-	#endif
+	//CPKLAMatrixD m_Kuf; // Never built: the solvers work on m_Kuf_kernels
 
 	CPKLAMatrixD m_KnK_e, m_KnK_f, m_KnK_s;
 

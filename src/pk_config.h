@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Dec 06 2026"
+#define PK_SOURCE_VERSION "Dec 07 2026"
 
 
 
@@ -42,42 +42,10 @@
 // Build the XFlare library?
 #define PK_MODEL_XFLARE
 
-// Compute SOR uncertainty along with prediction?
-//#define PK_XFLARE_COMPUTE_SOR
 
-// Compute DTC uncertainty along with prediction?
-//#define PK_XFLARE_COMPUTE_DTC
 
 // Use the Eigen linear algebra library?
 #define PK_BUILD_EIGEN
-
-// Use XFlare's low-memory implementation?
-#define PK_XFLARE_LOWMEM
-
-// MB 01.11.2026: Remove duplicate storage of Kuf and Kuf_kernels
-#define PK_XFLARE_NO_KUF
-
-// Store descriptor force derivatives in lower precision to save memory; possible values are 64, 32, and 16
-#define PK_XFLARE_LOWPREC_FORCE_DERVS 32
-
-// Store descriptor values in lower precision to save memory; possible values are 64, 32, and 16
-#define PK_XFLARE_LOWPREC_DESC_VALS 32
-
-// MB's fast code branch for NDP kernels with B1/B2/B3 descriptors, requires LOWMEM
-#define PK_NDP_FAST_BRANCH
-
-// Support for stress tensor prediction
-//#define PK_XFLARE_STRESS
-
-// Use OpenMP parallelization?
-#define PK_USE_OMP
-
-// Support for color in the console output
-#define PK_USE_CONSOLECOLOR
-
-// Include the code tagged as unused
-//#define UNUSED_CODE
-
 
 // Use BLAS as backend for Eigen? For manual builds only:
 // CMake injects these depending on the BLAS it finds; make/Makefile links no BLAS
@@ -90,11 +58,39 @@
 	//#define PK_USE_BLAS_OPENBLAS
 #endif
 
-// Set by builds that link no BLAS (CMake serial target)
-#ifdef PK_NO_BLAS
-	#undef PK_USE_BLAS
-	#undef PK_USE_BLAS_OPENBLAS
-#endif
+// Use OpenMP parallelization?
+#define PK_USE_OMP
+
+
+
+// Support for stress tensor prediction
+//#define PK_XFLARE_STRESS
+
+// Compute SOR uncertainty along with prediction?
+//#define PK_XFLARE_COMPUTE_SOR
+
+// Compute DTC uncertainty along with prediction?
+//#define PK_XFLARE_COMPUTE_DTC
+
+// Use XFlare's low-memory implementation?
+#define PK_XFLARE_LOWMEM
+
+// Store descriptor force derivatives in lower precision to save memory; possible values are 64, 32, and 16
+#define PK_XFLARE_LOWPREC_FORCE_DERVS 32
+
+// Store descriptor values in lower precision to save memory; possible values are 64, 32, and 16
+#define PK_XFLARE_LOWPREC_DESC_VALS 32
+
+// MB's fast code branch for NDP kernels with B1/B2/B3 descriptors, requires LOWMEM
+#define PK_NDP_FAST_BRANCH
+
+
+
+// Support for color in the console output
+#define PK_USE_CONSOLECOLOR
+
+// Include the code tagged as unused
+//#define UNUSED_CODE
 
 
 
@@ -171,6 +167,14 @@
 
 #if (defined(PK_XFLARE_LOWPREC_FORCE_DERVS) || defined(PK_XFLARE_LOWPREC_DESC_VALS)) && !defined(PK_XFLARE_LOWMEM)
 	#error PK_XFLARE_LOWPREC_FORCE_DERVS and PK_XFLARE_LOWPREC_DESC_VALS require PK_XFLARE_LOWMEM.
+#endif
+
+
+
+// Set by builds that link no BLAS (CMake serial target)
+#ifdef PK_NO_BLAS
+	#undef PK_USE_BLAS
+	#undef PK_USE_BLAS_OPENBLAS
 #endif
 
 

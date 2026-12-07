@@ -1890,11 +1890,8 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsDropsFrame) {
 	}
 	const CPKLAVectorD old_y = sparse_gp->m_y;
 
-	// Drop frame 0, then stack Kuf (as `CUR_Kuu` does after the call)
+	// Drop frame 0
 	sparse_gp->remove_reference_strucs({0});
-	#ifndef PK_XFLARE_NO_KUF
-		sparse_gp->stack_Kuf();
-	#endif
 
 	// Structural bookkeeping
 	EXPECT_EQ(sparse_gp->m_n_strucs, 1);
@@ -1971,9 +1968,6 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsMiddleFrame) {
 
 	// Drop the middle frame
 	sparse_gp->remove_reference_strucs({1});
-	#ifndef PK_XFLARE_NO_KUF
-		sparse_gp->stack_Kuf();
-	#endif
 
 	EXPECT_EQ(sparse_gp->m_n_strucs, 2);
 	EXPECT_EQ((int)sparse_gp->m_training_structures.size(), 2);
@@ -2027,9 +2021,6 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsMultiple) {
 
 	// Drop frames 0 and 2, keep the middle one
 	sparse_gp->remove_reference_strucs({0, 2});
-	#ifndef PK_XFLARE_NO_KUF
-		sparse_gp->stack_Kuf();
-	#endif
 
 	EXPECT_EQ(sparse_gp->m_n_strucs, 1);
 	EXPECT_EQ((int)sparse_gp->m_training_structures.size(), 1);
@@ -2154,9 +2145,6 @@ TEST_F(SparseGPTest, RemoveReferenceStrucsAfterPrune) {
 	sparse_gp->add_all_environments(*struc_2, false);                // frame 1
 
 	sparse_gp->remove_reference_strucs({0});
-	#ifndef PK_XFLARE_NO_KUF
-		sparse_gp->stack_Kuf();
-	#endif
 
 	// Sizes consistent for the solver
 	ASSERT_EQ(stacked_Kuf(*sparse_gp).GetCols(), sparse_gp->m_n_labels);
