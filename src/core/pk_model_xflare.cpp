@@ -3450,7 +3450,7 @@ int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
 
 void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap ) {
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n  >>>> Descriptor Statistics >>>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n >>>> Descriptor Statistics >>>>\n\n" );
 	
 	CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
 
@@ -3467,7 +3467,7 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 			nbtot += pdv.m_n_neighbors_by_type[ z2 ];
 
 		m_IN.pkiprintf(
-			"    %2d | %22s | %11s | %12.3f | %17d |  %.2f",
+			"    %2d | %22s | %11s | %12.3f | %17d |  %7.2f",
 			z+1,
 			m_pImpl->m_pSGPModel->m_kernels[ z ]->m_kernel_name.c_str(),
 			m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(),
@@ -3482,7 +3482,7 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 			if (z2 != 0)
 				m_IN.pkiprintf( "," );
 			m_IN.pkiprintf(
-				"  %s: %.2f",
+				"  %s: %7.2f",
 				m_IN.GetSystem()->m_saTypes[ z2 ].c_str(),
 				(double)pdv.m_n_neighbors_by_type[ z2 ] / pdv.m_n_clusters_by_type[ z2 ]
 			);
@@ -3491,7 +3491,7 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 		m_IN.pkiprintf( "  )\n" );
 	}
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n  <<<< Descriptor Statistics <<<<\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Descriptor Statistics <<<<\n\n" );
 }
 
 
