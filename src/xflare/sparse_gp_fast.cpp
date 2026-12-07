@@ -567,9 +567,21 @@ struct LInvSpeciesCache {
 	}
 
 
+	~LInvSpeciesCache() {
+		if (m_size != 0) {
+			PK_MEMLOG_FREE_VAR( PK_MEMLOG_FAST_LInv_Cache, m_size );
+			m_size = 0;
+		}
+	}
+
+
 
 	void clear() {
 		by_kernel.clear();
+		if (m_size != 0) {
+			PK_MEMLOG_FREE_VAR( PK_MEMLOG_FAST_LInv_Cache, m_size );
+			m_size = 0;
+		}
 	}
 
 
@@ -661,7 +673,6 @@ struct LInvSpeciesCache {
 					rs.mr    = std::min( MB, ns - rs.r0 );
 					rs.k_len = rs.r0 + rs.mr;
 					rs.L_strip.setZero( rs.mr, rs.k_len );
-					m_size += (size_t)rs.mr * rs.k_len * sizeof(double);
 
 					for (int c = 0; c < rs.k_len; c++) {
 						const int r_start = std::max( 0, c - rs.r0 );
@@ -670,13 +681,18 @@ struct LInvSpeciesCache {
 						std::memcpy( dst, src, (size_t)(rs.mr - r_start) * sizeof(double) );
 					}
 				}
+
+				// Summed here, not in the parallel loop, to avoid a race on m_size
+				for (int st = 0; st < n_strips; st++)
+					m_size += (size_t)sb.strips[ st ].L_strip.size() * sizeof(double);
 			}
 
 			sparse_offset += kb.n_clusters;
 		}
 
-		if (m_size != 0)
+		if (m_size != 0) {
 			PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_FAST_LInv_Cache, m_size );
+		}
 
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildLInvCache );
 	}
@@ -761,8 +777,10 @@ struct PredWorkspace {
 	void ensure_kernels( int n_kernels ) {
 		if ((int)dot_slots.size() != n_kernels) {
 			//dot_slots.resize( n_kernels );
+			while ((int)dot_slots.size() > n_kernels)
+				dot_slots.pop_back();
 			for (int z=(int)dot_slots.size();z<n_kernels;z++)
-				dot_slots.push_back( KernelDotSlot( m_IN ) );
+				dot_slots.emplace_back( m_IN );
 		}
 	}
 
@@ -845,8 +863,9 @@ struct B1PredCache : DescCacheBase {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B1 );
 
-		if (m_size != 0)
+		if (m_size != 0) {
 			PK_MEMLOG_FREE( FAST_Pred_Cache_B1, m_size );
+		}
 
 		m_size = 0;
 
@@ -907,8 +926,9 @@ struct B1PredCache : DescCacheBase {
 			}
 		}
 
-		if (m_size != 0)
+		if (m_size != 0) {
 			PK_MEMLOG_ALLOCATE( FAST_Pred_Cache_B1, m_size );
+		}
 
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildPredCache_B1 );
 	}
@@ -1429,8 +1449,9 @@ struct B2PredCache : DescCacheBase {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B2 );
 
-		if (m_size != 0)
+		if (m_size != 0) {
 			PK_MEMLOG_FREE( FAST_Pred_Cache_B2, m_size );
+		}
 
 		m_size = 0;
 
@@ -1546,8 +1567,6 @@ struct B2PredCache : DescCacheBase {
 				const int mb = (int)pb.e_rows.size();
 				pb.E_sub_T.resize( pb.n_cols, mb );
 
-				m_size += (size_t)pb.n_cols * mb * sizeof(double);
-
 				if (mb == 0)
 					continue;
 
@@ -1586,6 +1605,10 @@ struct B2PredCache : DescCacheBase {
 					}
 				}
 			}
+
+			// Summed here, not in the parallel loop, to avoid a race on m_size
+			for (int b = 0; b < n_blocks; b++)
+				m_size += (size_t)sc.blocks[ b ].E_sub_T.size() * sizeof(double);
 		}
 
 		int total_sparse = 0;
@@ -1612,7 +1635,7 @@ struct B2PredCache : DescCacheBase {
 					continue;
 				sc.has_pre_E = true;
 				sc.E_pre.resize( (size_t)nos * (size_t)n_l );
-				m_size += (size_t)nos * n_l * sizeof(double);
+				m_size += (size_t)nos * n_l * ((size_t)sc.n_sparse * N) * ((size_t)nos * N) * sizeof(double);
 				for (int sp = 0; sp < nos; sp++)
 					pre_tasks.push_back( { s, sp } );
 			}
@@ -1702,8 +1725,9 @@ struct B2PredCache : DescCacheBase {
 			}
 		}
 
-		if (m_size != 0)
+		if (m_size != 0) {
 			PK_MEMLOG_ALLOCATE( FAST_Pred_Cache_B2, m_size );
+		}
 
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildPredCache_B2 );
 	}
@@ -2820,8 +2844,9 @@ struct B3PredCache : DescCacheBase {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B3 );
 
-		if (m_size != 0)
+		if (m_size != 0) {
 			PK_MEMLOG_FREE( FAST_Pred_Cache_B3, m_size );
+		}
 
 		m_size = 0;
 
@@ -3005,8 +3030,6 @@ struct B3PredCache : DescCacheBase {
 			const int mb = (int)tb.e_rows.size();
 			tb.E_sub_T.resize( bm.n_cols, mb );
 
-			m_size += (size_t)bm.n_cols * mb * sizeof(double);
-
 			if (mb == 0)
 				continue;
 
@@ -3044,8 +3067,14 @@ struct B3PredCache : DescCacheBase {
 			}
 		}
 
-		if (m_size != 0)
+		// Summed here, not in the parallel loop, to avoid a race on m_size
+		for (int s = 0; s < n_types; s++)
+			for (const B3PredCache::TripletBlock & tb : by_species[ s ].blocks)
+				m_size += (size_t)tb.E_sub_T.size() * sizeof(double);
+
+		if (m_size != 0) {
 			PK_MEMLOG_ALLOCATE( FAST_Pred_Cache_B3, m_size );
+		}
 
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildPredCache_B3 );
 	}
