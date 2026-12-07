@@ -80,6 +80,12 @@
 #define PK_MEMLOG_LPMAT_CLDESC_descriptors               53
 #define PK_MEMLOG_LPMAT_DESCVALS_desc_force_dervs        54
 
+#define PK_MEMLOG_FAST_Work_Buf                          60
+#define PK_MEMLOG_FAST_LInv_Cache                        61
+#define PK_MEMLOG_FAST_Dot_Cache                         62
+#define PK_MEMLOG_FAST_Pred_Cache_B1                     63
+#define PK_MEMLOG_FAST_Pred_Cache_B2                     64
+#define PK_MEMLOG_FAST_Pred_Cache_B3                     65
 
 
 

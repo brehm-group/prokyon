@@ -128,6 +128,13 @@ void CPKMemLogEngine::Initialize() {
 	ADD_MEMLOG( LPMAT_CLDESC_descriptors );
 	ADD_MEMLOG( LPMAT_DESCVALS_desc_force_dervs );
 
+	ADD_MEMLOG( FAST_Work_Buf      );
+	ADD_MEMLOG( FAST_LInv_Cache    );
+	ADD_MEMLOG( FAST_Dot_Cache     );
+	ADD_MEMLOG( FAST_Pred_Cache_B1 );
+	ADD_MEMLOG( FAST_Pred_Cache_B2 );
+	ADD_MEMLOG( FAST_Pred_Cache_B3 );
+
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		omp_init_lock( &m_pMemlogOMPLock );
 	#endif

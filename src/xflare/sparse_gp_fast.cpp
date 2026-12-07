@@ -425,7 +425,23 @@ inline DescKind parse_desc_kind( const std::string & name ) {
 // -----------------------------------------------------------------------------
 struct UninitializedAlignedBuffer {
 
-	UninitializedAlignedBuffer() = default;
+	explicit UninitializedAlignedBuffer( CPKInstance & inst ) : m_IN( inst ), m_ptr( nullptr ), m_cap( 0 )
+		#ifdef PK_MEMLOG
+			, m_iMemLogID( PK_MEMLOG_FAST_Work_Buf )
+		#endif
+	{
+	}
+
+
+	UninitializedAlignedBuffer( CPKInstance & inst, CPKMemLogID id ) : m_IN( inst ), m_ptr( nullptr ), m_cap( 0 )
+		#ifdef PK_MEMLOG
+			, m_iMemLogID( id.m_iID )
+		#endif
+	{
+		#ifndef PK_MEMLOG
+			UNUSED( id );
+		#endif
+	}
 
 
 	~UninitializedAlignedBuffer() {
@@ -441,9 +457,16 @@ struct UninitializedAlignedBuffer {
 
 
 	UninitializedAlignedBuffer( UninitializedAlignedBuffer && other ) noexcept
-			: ptr( other.ptr ), cap( other.cap ) {
-		other.ptr = nullptr;
-		other.cap = 0;
+			: m_IN( other.m_IN ), m_ptr( other.m_ptr ), m_cap( other.m_cap )
+		#ifdef PK_MEMLOG
+			, m_iMemLogID( other.m_iMemLogID )
+		#endif
+	{
+		other.m_ptr = nullptr;
+		other.m_cap = 0;
+		#ifdef PK_MEMLOG
+			other.m_iMemLogID = PK_MEMLOG_FAST_Work_Buf;
+		#endif
 	}
 
 
@@ -451,10 +474,12 @@ struct UninitializedAlignedBuffer {
 	UninitializedAlignedBuffer & operator = ( UninitializedAlignedBuffer && other ) noexcept {
 		if (this != &other) {
 			release();
-			ptr = other.ptr;
-			cap = other.cap;
-			other.ptr = nullptr;
-			other.cap = 0;
+			m_ptr = other.m_ptr;
+			m_cap = other.m_cap;
+			PK_MEMLOG_FREE_VAR( other.m_iMemLogID, other.m_cap*sizeof(double) );
+			other.m_ptr = nullptr;
+			other.m_cap = 0;
+			PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, m_cap*sizeof(double) );
 		}
 		return *this;
 	}
@@ -462,35 +487,41 @@ struct UninitializedAlignedBuffer {
 
 
 	void release() {
-		if (ptr) {
-			::operator delete( ptr, std::align_val_t{64} );
-			ptr = nullptr;
-			cap = 0;
+		if (m_ptr) {
+			PK_MEMLOG_FREE_VAR( m_iMemLogID, m_cap*sizeof(double) );
+			::operator delete( m_ptr, std::align_val_t{64} );
+			m_ptr = nullptr;
+			m_cap = 0;
 		}
 	}
 
 
 
 	double* ensure( size_t needed ) {
-		if (needed > cap) {
+		if (needed > m_cap) {
 			release();
-			cap = needed + needed / 4;
-			const size_t bytes = cap * sizeof(double);
-			ptr = (double*)::operator new( bytes, std::align_val_t{64} );
+			m_cap = needed + needed / 4;
+			const size_t bytes = m_cap * sizeof(double);
+			m_ptr = (double*)::operator new( bytes, std::align_val_t{64} );
 			#ifdef __linux__
 				if (bytes >= 2 * 1024 * 1024)
-					madvise( ptr, bytes, MADV_HUGEPAGE );
+					madvise( m_ptr, bytes, MADV_HUGEPAGE );
 			#endif
+			PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, m_cap*sizeof(double) );
 		}
-		return ptr;
+		return m_ptr;
 	}
 
 
 	/*************************************************************************/
 
 
-	double *ptr = nullptr;
-	size_t cap   = 0;
+	CPKInstance & m_IN;
+	double *m_ptr;
+	size_t m_cap;
+	#ifdef PK_MEMLOG
+		int m_iMemLogID;
+	#endif
 };
 
 
@@ -528,7 +559,7 @@ struct LInvSpeciesCache {
 
 
 
-	explicit LInvSpeciesCache( CPKInstance & inst ) : m_IN( inst ) {
+	explicit LInvSpeciesCache( CPKInstance & inst ) : m_IN( inst ), m_size( 0 ) {
 	}
 
 
@@ -542,6 +573,11 @@ struct LInvSpeciesCache {
 	void build( const CPKLAMatrixD & L_inv, const std::vector<CXF_ClusterDescriptor> & sparse_descriptors ) {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildLInvCache );
+
+		if (m_size != 0) {
+			PK_MEMLOG_FREE_VAR( PK_MEMLOG_FAST_LInv_Cache, m_size );
+			m_size = 0;
+		}
 
 		const Eigen::MatrixXd & L_map = *(Eigen::MatrixXd*)L_inv.GetEigenMatrix_Const();
 		const int n_kernels = (int)sparse_descriptors.size();
@@ -594,6 +630,7 @@ struct LInvSpeciesCache {
 			if (max_outside > 1.0e-14) {
 				kb.is_block_lower_tri = false;
 				kb.dense_fallback = L_map.block( sparse_offset, sparse_offset, kb.n_clusters, kb.n_clusters );
+				m_size += (size_t)kb.n_clusters * kb.n_clusters * sizeof(double);
 				sparse_offset += kb.n_clusters;
 				continue;
 			}
@@ -620,6 +657,7 @@ struct LInvSpeciesCache {
 					rs.mr    = std::min( MB, ns - rs.r0 );
 					rs.k_len = rs.r0 + rs.mr;
 					rs.L_strip.setZero( rs.mr, rs.k_len );
+					m_size += (size_t)rs.mr * rs.k_len * sizeof(double);
 
 					for (int c = 0; c < rs.k_len; c++) {
 						const int r_start = std::max( 0, c - rs.r0 );
@@ -632,6 +670,9 @@ struct LInvSpeciesCache {
 
 			sparse_offset += kb.n_clusters;
 		}
+
+		if (m_size != 0)
+			PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_FAST_LInv_Cache, m_size );
 
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildLInvCache );
 	}
@@ -646,6 +687,8 @@ struct LInvSpeciesCache {
 
 	std::vector<KernelBlock> by_kernel;
 
+	size_t m_size;
+
 };
 
 
@@ -655,6 +698,11 @@ struct LInvSpeciesCache {
 // 5. Per-kernel dot-product slot & shared transient workspace
 // -----------------------------------------------------------------------------
 struct KernelDotSlot {
+
+
+	explicit KernelDotSlot( CPKInstance & inst ) : m_IN( inst ), dot_buf( inst, (CPKMemLogID)PK_MEMLOG_FAST_Dot_Cache ) {
+	}
+
 
 	void invalidate() {
 		valid = false;
@@ -678,6 +726,8 @@ struct KernelDotSlot {
 	/****************************************************************/
 
 
+	CPKInstance & m_IN;
+
 	UninitializedAlignedBuffer dot_buf; // column-major (n_sparse x n_struc) per species
 
 	bool valid = false;
@@ -699,9 +749,17 @@ struct KernelDotSlot {
 
 struct PredWorkspace {
 
+	explicit PredWorkspace( CPKInstance & inst ) : m_IN( inst ), W_buf( inst ), S_buf( inst ),
+		W_sub_buf( inst ), V_buf( inst ), f1_buf( inst ), thr_pred_buf( inst ), thr_q_buf( inst ) {
+	}
+
+
 	void ensure_kernels( int n_kernels ) {
-		if ((int)dot_slots.size() != n_kernels)
-			dot_slots.resize( n_kernels );
+		if ((int)dot_slots.size() != n_kernels) {
+			//dot_slots.resize( n_kernels );
+			for (int z=(int)dot_slots.size();z<n_kernels;z++)
+				dot_slots.push_back( KernelDotSlot( m_IN ) );
+		}
 	}
 
 
@@ -716,6 +774,8 @@ struct PredWorkspace {
 
 	/**************************************************************/
 
+
+	CPKInstance & m_IN;
 
 	std::vector<KernelDotSlot> dot_slots; // one slot per kernel (fixes multi-kernel reuse_dot)
 
@@ -755,6 +815,7 @@ struct DescCacheBase {
 
 struct B1PredCache : DescCacheBase {
 
+
 	struct SpeciesCache {
 		int n_sparse = 0;
 		int n_d      = 0;
@@ -762,14 +823,28 @@ struct B1PredCache : DescCacheBase {
 	};
 
 
+
 	explicit B1PredCache( CPKInstance & inst ) : m_IN( inst ) {
 		kind = DescKind::B1;
+	}
+
+
+	~B1PredCache() {
+		if (m_size != 0) {
+			PK_MEMLOG_FREE( FAST_Pred_Cache_B1, m_size );
+			m_size = 0;
+		}
 	}
 
 
 	void build( const CXF_ClusterDescriptor & envs, int nos_, int N_ ) {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B1 );
+
+		if (m_size != 0)
+			PK_MEMLOG_FREE( FAST_Pred_Cache_B1, m_size );
+
+		m_size = 0;
 
 		nos = nos_;
 		N   = N_;
@@ -799,6 +874,8 @@ struct B1PredCache : DescCacheBase {
 
 			sc.E_T.resize( n_d, n_sp );
 
+			m_size += (size_t)n_d * n_sp * sizeof(double);
+
 			const size_t ld_E = (size_t)n_sp;
 			double *dst_base = sc.E_T.data();
 
@@ -826,6 +903,9 @@ struct B1PredCache : DescCacheBase {
 			}
 		}
 
+		if (m_size != 0)
+			PK_MEMLOG_ALLOCATE( FAST_Pred_Cache_B1, m_size );
+
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildPredCache_B1 );
 	}
 
@@ -838,6 +918,7 @@ struct B1PredCache : DescCacheBase {
 	int nos = 0;
 	int N   = 0;
 	std::vector<SpeciesCache> by_species;
+	size_t m_size = 0;
 };
 
 
@@ -1306,12 +1387,15 @@ inline size_t b2_orig_desc_col( int n1, int n2, int l, int n_radial, int n_l ) {
 
 struct B2PredCache : DescCacheBase {
 
+
 	struct PairBlock {
 		int s1 = 0, s2 = 0, n_cols = 0;
 		std::vector<int> orig_cols;
 		std::vector<int> e_rows;
 		Eigen::MatrixXd E_sub_T; // (n_cols x e_rows.size()), column-major
 	};
+
+
 
 	struct SpeciesCache {
 		int n_sparse = 0;
@@ -1323,14 +1407,28 @@ struct B2PredCache : DescCacheBase {
 	};
 
 
+
 	explicit B2PredCache( CPKInstance & inst ) : m_IN( inst ) {
 		kind = DescKind::B2;
+	}
+
+
+	~B2PredCache() {
+		if (m_size != 0) {
+			PK_MEMLOG_FREE( FAST_Pred_Cache_B2, m_size );
+			m_size = 0;
+		}
 	}
 
 
 	void build( const CXF_ClusterDescriptor & envs, int nos_, int N_, int lmax_ ) {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B2 );
+
+		if (m_size != 0)
+			PK_MEMLOG_FREE( FAST_Pred_Cache_B2, m_size );
+
+		m_size = 0;
 
 		nos      = nos_;
 		N        = N_;
@@ -1444,6 +1542,8 @@ struct B2PredCache : DescCacheBase {
 				const int mb = (int)pb.e_rows.size();
 				pb.E_sub_T.resize( pb.n_cols, mb );
 
+				m_size += (size_t)pb.n_cols * mb * sizeof(double);
+
 				if (mb == 0)
 					continue;
 
@@ -1508,6 +1608,7 @@ struct B2PredCache : DescCacheBase {
 					continue;
 				sc.has_pre_E = true;
 				sc.E_pre.resize( (size_t)nos * (size_t)n_l );
+				m_size += (size_t)nos * n_l * sizeof(double);
 				for (int sp = 0; sp < nos; sp++)
 					pre_tasks.push_back( { s, sp } );
 			}
@@ -1597,6 +1698,9 @@ struct B2PredCache : DescCacheBase {
 			}
 		}
 
+		if (m_size != 0)
+			PK_MEMLOG_ALLOCATE( FAST_Pred_Cache_B2, m_size );
+
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildPredCache_B2 );
 	}
 
@@ -1607,6 +1711,7 @@ struct B2PredCache : DescCacheBase {
 	CPKInstance & m_IN;
 	int nos = 0, N = 0, lmax = 0, n_l = 0, n_radial = 0, n_blocks = 0;
 	std::vector<SpeciesCache> by_species;
+	size_t m_size = 0;
 };
 
 
@@ -2698,10 +2803,23 @@ struct B3PredCache : DescCacheBase {
 	}
 
 
+	~B3PredCache() {
+		if (m_size != 0) {
+			PK_MEMLOG_FREE( FAST_Pred_Cache_B3, m_size );
+			m_size = 0;
+		}
+	}
+
+
 
 	void build( const CXF_ClusterDescriptor & envs, int nos_, int N_, int lmax_ ) {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B3 );
+
+		if (m_size != 0)
+			PK_MEMLOG_FREE( FAST_Pred_Cache_B3, m_size );
+
+		m_size = 0;
 
 		nos         = nos_;
 		N           = N_;
@@ -2883,6 +3001,8 @@ struct B3PredCache : DescCacheBase {
 			const int mb = (int)tb.e_rows.size();
 			tb.E_sub_T.resize( bm.n_cols, mb );
 
+			m_size += (size_t)bm.n_cols * mb * sizeof(double);
+
 			if (mb == 0)
 				continue;
 
@@ -2920,6 +3040,9 @@ struct B3PredCache : DescCacheBase {
 			}
 		}
 
+		if (m_size != 0)
+			PK_MEMLOG_ALLOCATE( FAST_Pred_Cache_B3, m_size );
+
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildPredCache_B3 );
 	}
 
@@ -2935,6 +3058,7 @@ struct B3PredCache : DescCacheBase {
 	// For shapes 0..3, maps valid triplet index u -> (a * N + b) * N + c in the N^3 cube
 	std::vector<int> tri_dst_idx[ 4 ];
 	std::vector<SpeciesCache> by_species;
+	size_t m_size = 0;
 };
 
 
@@ -4539,7 +4663,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 
 	double *rho_ptr        = rho.GetRawPointer_RW();
 	const size_t total_dot = slot.cached_total_dot;
-	const double *dot_ptr  = (total_dot > 0) ? slot.dot_buf.ptr : nullptr;
+	const double *dot_ptr  = (total_dot > 0) ? slot.dot_buf.m_ptr : nullptr;
 	const std::vector<size_t> & dot_off = slot.cached_dot_off;
 
 	// Precompute inv_ni[ s ][ i ] = 1 / norm_i (0 if norm_i < kEmptyThresh)
@@ -4931,7 +5055,7 @@ static void accumulate_ndp_predict_mean(
 		const int w_threads   = std::min( max_threads, std::max( 1, n_act_atoms ) );
 	#endif
 
-	const double *dot_ptr = slot.dot_buf.ptr; // read-only: preserved in slot
+	const double *dot_ptr = slot.dot_buf.m_ptr; // read-only: preserved in slot
 	double *W_ptr         = ws.W_buf.ensure( total_dot );
 	double *f1_ptr        = ws.f1_buf.ensure( std::max<size_t>( 1, total_f1 ) );
 
@@ -6081,7 +6205,7 @@ static void envs_struc_b1(
 		const double vol_inv = 0.0;
 	#endif
 
-	const double *dot_ptr = slot.dot_buf.ptr;
+	const double *dot_ptr = slot.dot_buf.m_ptr;
 
 	#ifdef CXF_PROFILE_ENVS_STRUC
 		const double t1 = omp_get_wtime();
@@ -6925,7 +7049,7 @@ static void envs_struc_b2(
 		const double vol_inv = 0.0;
 	#endif
 
-	const double *dot_ptr = slot.dot_buf.ptr;
+	const double *dot_ptr = slot.dot_buf.m_ptr;
 
 	#ifdef CXF_PROFILE_ENVS_STRUC
 		const double t1 = omp_get_wtime();
@@ -8116,7 +8240,7 @@ static void envs_struc_b3(
 		const double vol_inv = 0.0;
 	#endif
 
-	const double *dot_ptr = slot.dot_buf.ptr;
+	const double *dot_ptr = slot.dot_buf.m_ptr;
 
 	#ifdef CXF_PROFILE_ENVS_STRUC
 		double tot_setup = 0.0, tot_buildM = 0.0, tot_packSBFD = 0.0, tot_work = 0.0;
@@ -9322,7 +9446,8 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 struct CXF_FastPredContext::Impl {
 
 
-	explicit Impl( CPKInstance & inst ) : m_IN( inst ), linv_cache( inst ) {
+	explicit Impl( CPKInstance & inst ) : m_IN( inst ), linv_cache( inst ), ws( inst ),
+		adhoc_dot_slot( inst ) {
 	}
 
 
