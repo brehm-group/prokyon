@@ -202,9 +202,8 @@ protected:
 
 	// Helper Functions -------------------------------------------
 
-	// Kuf as one matrix: m_Kuf itself, or the kernel blocks stacked when PK_XFLARE_NO_KUF drops it
+	// Kuf as one matrix: the kernel blocks stacked
 	static CPKLAMatrixD stacked_Kuf(const CXF_SparseGP& gp) {
-	#ifdef PK_XFLARE_NO_KUF
 		CPKLAMatrixD Kuf = CPKLAMatrixD::Zero(gp.m_IN, gp.m_n_sparse, gp.m_n_labels);
 		int count = 0;
 		for (const CPKLAMatrixD& K : gp.m_Kuf_kernels) {
@@ -212,9 +211,6 @@ protected:
 			count += K.GetRows();
 		}
 		return Kuf;
-	#else
-		return gp.m_Kuf;
-	#endif
 	}
 
 	// Sparse envs per-atom-type for one kernel
@@ -758,17 +754,11 @@ protected:
 			EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after remove_sparse_envs() of kernel " << k;
 		}
 		sparse_gp->stack_Kuu();
-		#ifndef PK_XFLARE_NO_KUF
-			sparse_gp->stack_Kuf();
-		#endif
 
 		check_alpha_kept_vs_fresh(method, "after remove_sparse_envs()");
 
 		// Dropping frames 0 and 2, which are not adjacent, subtracts their label columns from the cache
 		sparse_gp->remove_reference_strucs({0, 2});
-		#ifndef PK_XFLARE_NO_KUF
-			sparse_gp->stack_Kuf();
-		#endif
 		ASSERT_TRUE(sparse_gp->KnK_cache_usable()) << "remove_reference_strucs() cleared the KnK cache";
 		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after remove_reference_strucs()";
 		check_alpha_kept_vs_fresh(method, "after remove_reference_strucs()");
@@ -779,9 +769,6 @@ protected:
 			sparse_gp->add_specific_environments(*struc_1, per_kernel(no_atoms), false); // No CUR
 			sparse_gp->remove_reference_strucs({sparse_gp->m_n_strucs - 1});
 		}
-		#ifndef PK_XFLARE_NO_KUF
-			sparse_gp->stack_Kuf();
-		#endif
 		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after 5 add/drop cycles";
 
 		// Inserting more than half of the sparse set clears the cache: cut every kernel to 3 environments, then add 6 each
@@ -792,9 +779,6 @@ protected:
 			sparse_gp->remove_sparse_envs(id_discard, (int)k);
 		}
 		sparse_gp->stack_Kuu();
-		#ifndef PK_XFLARE_NO_KUF
-			sparse_gp->stack_Kuf();
-		#endif
 		EXPECT_LT(KnK_cache_deviation(*sparse_gp), tolerance) << "after cutting the sparse sets";
 
 		sparse_gp->add_training_structure(*struc_2);
@@ -1007,17 +991,11 @@ protected:
 		for (size_t k = 0; k < kernels.size(); k++)
 			sparse_gp->remove_sparse_envs({0, 2}, (int)k);
 		sparse_gp->stack_Kuu();
-		#ifndef PK_XFLARE_NO_KUF
-			sparse_gp->stack_Kuf();
-		#endif
 		check_C_mat_kept_vs_fresh(method, "after remove_sparse_envs()");
 
 		// Dropping frames 0 and 2, which are not adjacent, subtracts their label columns from the cache,
 		// as many as remain, so the cache is kept
 		sparse_gp->remove_reference_strucs({0, 2});
-		#ifndef PK_XFLARE_NO_KUF
-			sparse_gp->stack_Kuf();
-		#endif
 		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "remove_reference_strucs() cleared the C_mat cache";
 		check_C_mat_kept_vs_fresh(method, "after remove_reference_strucs()");
 
@@ -1027,9 +1005,6 @@ protected:
 			sparse_gp->add_specific_environments(*struc_1, per_kernel(no_atoms), false); // No CUR
 			sparse_gp->remove_reference_strucs({sparse_gp->m_n_strucs - 1});
 		}
-		#ifndef PK_XFLARE_NO_KUF
-			sparse_gp->stack_Kuf();
-		#endif
 		EXPECT_FALSE(sparse_gp->C_mat_cache_usable()) << "Subtracting more label columns than remain must clear the C_mat cache";
 
 		method.update(*sparse_gp);
@@ -1044,9 +1019,6 @@ protected:
 			sparse_gp->remove_sparse_envs(id_discard, (int)k);
 		}
 		sparse_gp->stack_Kuu();
-		#ifndef PK_XFLARE_NO_KUF
-			sparse_gp->stack_Kuf();
-		#endif
 		check_C_mat_kept_vs_fresh(method, "after cutting the sparse sets");
 
 		// Inserting more than half of the sparse set clears the cache
@@ -1210,9 +1182,6 @@ protected:
 				gp->remove_sparse_envs(id_discard, k);
 			}
 			gp->stack_Kuu();
-			#ifndef PK_XFLARE_NO_KUF
-				gp->stack_Kuf();
-			#endif
 		}
 		ASSERT_TRUE(sparse_gp->C_mat_cache_usable()) << "The removal cleared the C_mat cache";
 		check_duplicates_vs_QR(fresh, "after removing environments from the kept cache");

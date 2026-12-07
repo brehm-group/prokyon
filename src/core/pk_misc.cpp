@@ -352,9 +352,6 @@ void WriteHeader( CPKInstance & inst ) {
 	#ifdef PK_XFLARE_COMPUTE_DTC
 		tsa.push_back( "COMPUTE_DTC" );
 	#endif
-	#ifdef PK_XFLARE_NO_KUF
-		tsa.push_back( "NO_KUF" );
-	#endif
 	#ifdef PK_NDP_FAST_BRANCH
 		tsa.push_back( "NDP_FAST_BRANCH" );
 	#endif
