@@ -327,34 +327,44 @@ private:
 	void FreeModelData();
 
 
-	int AddDescriptor_B1( double cutoff, int n_rad );
+	int AddDescriptor_B1( double cutoff, int n_rad, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad );
+	int AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B2( double cutoff, int n_rad, int l_max );
+	int AddDescriptor_B2( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, int l_max );
+	int AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max );
+	int AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int n_rad, int l_max );
+	int AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max );
+	int AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_rad, int l_max );
+	int AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B3( double cutoff, int n_rad, int l_max );
+	int AddDescriptor_B3( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, int l_max );
+	int AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function="quadratic",
+		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_TwoBody( double cutoff );
@@ -452,11 +462,7 @@ private:
 
 	#ifdef PK_RADIAL_AGNESI
 
-		CPKLAMatrixD Agnesi_build_r0_matrix_from_covalent_radii(
-			const std::vector<double> &covalent_radii, double alpha = 0.85 );
-
-		CPKLAMatrixD Agnesi_build_r0_matrix_from_atomic_numbers(
-			const std::vector<int> &atomic_numbers, double alpha = 0.85 );
+		CPKLAMatrixD PrepareAgnesiR0Matrix( double cutoff );
 
 	#endif
 

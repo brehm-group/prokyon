@@ -64,6 +64,11 @@ const char *GetSourceVersion_pktool() {
 
 
 
+void PlotRadBasis();
+
+
+
+
 class CPK_PKTool_Snapshot {
 public:
 
@@ -449,6 +454,12 @@ int main( int argc, char *argv[] ) {
 	pkprintf( PK_COL_WHITE, "  ###############################################################################\n" );
 	pkprintf( "\n" );
 	pkprintf( "\n" );
+
+
+
+	// Plot radial basis sets
+	//PlotRadBasis();
+	//return 0;
 
 
 
@@ -1195,6 +1206,219 @@ _nopredict:
 
 
 	return 0;
+}
+
+
+
+
+
+
+/*********************************************************************************
+****                                                                          ****
+****    Stand-alone code to plot different kinds of radial basis functions    ****
+****                                                                          ****
+*********************************************************************************/
+
+
+
+
+#include <cmath>
+#include <stdexcept>
+#include <vector>
+
+
+
+
+enum class CutoffType {
+  None,       // f_c(r) = 1 fuer r <= r_cut
+  Quadratic,  // FLARE-Standard: f_c(r) = (r_cut - r)^2
+  Polynomial  // Klicpera/DimeNet: C2-glattes Polynom mit Exponent cutoff_p
+};
+
+
+
+
+namespace {
+
+inline double eval_cutoff_factor(double r, double r_cut, CutoffType cutoff_type,
+                                 int cutoff_p) {
+  if (cutoff_type == CutoffType::None) {
+    return (r <= r_cut) ? 1.0 : 0.0;
+  }
+  if (r >= r_cut) {
+    return 0.0;
+  }
+
+  if (cutoff_type == CutoffType::Quadratic) {
+    double rdiff = r_cut - r;
+    return rdiff * rdiff;
+  }
+
+  // CutoffType::Polynomial (Klicpera et al., arXiv:2003.03123)
+  if (cutoff_p < 1) {
+    throw std::invalid_argument("cutoff_p muss >= 1 sein (Standard: 5 oder 6).");
+  }
+  double d = r / r_cut;
+  double d_p = 1.0;
+  double base = d;
+  int exp = cutoff_p;
+  while (exp > 0) {
+    if (exp & 1) d_p *= base;
+    base *= base;
+    exp >>= 1;
+  }
+
+  double c1 = 0.5 * (cutoff_p + 1) * (cutoff_p + 2);
+  double c2 = static_cast<double>(cutoff_p * (cutoff_p + 2));
+  double c3 = 0.5 * cutoff_p * (cutoff_p + 1);
+  return 1.0 - d_p * (c1 - d * (c2 - c3 * d));
+}
+
+inline std::vector<double> eval_scaled_chebyshev(double x, double fc, int N) {
+  std::vector<double> vals(N, 0.0);
+  if (N <= 0 || fc == 0.0) return vals;
+
+  vals[0] = 1.0;
+  if (N > 1) {
+    vals[1] = x;
+  }
+  for (int n = 2; n < N; ++n) {
+    vals[n] = 2.0 * x * vals[n - 1] - vals[n - 2];
+  }
+  if (fc != 1.0) {
+    for (int n = 0; n < N; ++n) {
+      vals[n] *= fc;
+    }
+  }
+  return vals;
+}
+
+} // namespace
+
+
+
+
+// 1. Agnesi-Chebyshev-Basisfunktionen (waehlbarer Cutoff)
+std::vector<double> eval_agnesi_chebyshev_basis(
+    double r, int N, double r_cut, double r0,
+    double agnesi_p = 2.0, double agnesi_q = 4.0,
+    CutoffType cutoff_type = CutoffType::Quadratic,
+    int cutoff_p = 6) {
+  if (N <= 0) return {};
+  if (r < 0.0) {
+    throw std::invalid_argument("Atomabstand r muss >= 0 sein.");
+  }
+  if (r_cut <= 0.0 || r0 <= 0.0) {
+    throw std::invalid_argument("r_cut und r0 muessen strikt positiv sein.");
+  }
+  if (agnesi_p <= 0.0 || agnesi_q <= agnesi_p || agnesi_q <= 1.0) {
+    throw std::invalid_argument(
+        "Agnesi-Exponenten muessen q > p > 0 und q > 1 erfuellen.");
+  }
+
+  double fc = eval_cutoff_factor(r, r_cut, cutoff_type, cutoff_p);
+  if (fc == 0.0) {
+    return std::vector<double>(N, 0.0);
+  }
+
+  double a = 2.0 * (2.0 * agnesi_p * agnesi_q - agnesi_p - agnesi_q) /
+             (agnesi_p * agnesi_p + agnesi_q * agnesi_q + agnesi_p + agnesi_q);
+
+  double u_c = r_cut / r0;
+  double g_c = std::pow(u_c, agnesi_q) / (1.0 + std::pow(u_c, agnesi_q - agnesi_p));
+  double y_rc = 1.0 / (1.0 + a * g_c);
+
+  double x = -1.0;
+  if (r > 0.0) {
+    double u = r / r0;
+    double g_u = std::pow(u, agnesi_q) / (1.0 + std::pow(u, agnesi_q - agnesi_p));
+    double y = 1.0 / (1.0 + a * g_u);
+    x = 1.0 - 2.0 * (y - y_rc) / (1.0 - y_rc);
+  }
+
+  return eval_scaled_chebyshev(x, fc, N);
+}
+
+
+
+
+// 2. Standard-Chebyshev-Basisfunktionen auf [r_min, r_cut] (waehlbarer Cutoff)
+std::vector<double> eval_chebyshev_basis(
+    double r, int N, double r_cut, double r_min = 0.0,
+    CutoffType cutoff_type = CutoffType::Quadratic,
+    int cutoff_p = 6) {
+  if (N <= 0) return {};
+  if (r < 0.0) {
+    throw std::invalid_argument("Atomabstand r muss >= 0 sein.");
+  }
+  if (r_cut <= r_min || r_min < 0.0) {
+    throw std::invalid_argument("Es muss 0 <= r_min < r_cut gelten.");
+  }
+
+  double fc = eval_cutoff_factor(r, r_cut, cutoff_type, cutoff_p);
+  if (fc == 0.0) {
+    return std::vector<double>(N, 0.0);
+  }
+
+  double x = 2.0 * (r - r_min) / (r_cut - r_min) - 1.0;
+  return eval_scaled_chebyshev(x, fc, N);
+}
+
+
+
+
+void PlotRadBasis() {
+
+	FILE *a;
+	int z, zr, zc;
+
+	double r = 1.5, r_cut = 3.7, r0 = 1.52;
+	int N = 12;
+	std::vector<double> dat;
+	const char *fname;
+
+	const double r_min = 0.0, r_max = 4.0;
+	const int steps = 200;
+
+
+	for (z=0;z<6;z++) {
+
+		switch( z ) {
+			case 0: fname = "radbasis_chebyshev_none.csv"; break;
+			case 1: fname = "radbasis_chebyshev_quadratic.csv"; break;
+			case 2: fname = "radbasis_chebyshev_polynomial.csv"; break;
+			case 3: fname = "radbasis_agnesi_none.csv"; break;
+			case 4: fname = "radbasis_agnesi_quadratic.csv"; break;
+			case 5: fname = "radbasis_agnesi_polynomial.csv"; break;
+			default: fname = "bla.csv";
+		}
+
+		a = fopen( fname, "wb" );
+
+		for (zr=0;zr<steps;zr++) {
+
+			r = r_min + ((double)zr/(steps-1))*(r_max-r_min);
+
+			switch( z ) {
+				case 0: dat = eval_chebyshev_basis( r, N, r_cut, 0.0, CutoffType::None ); break;
+				case 1: dat = eval_chebyshev_basis( r, N, r_cut, 0.0, CutoffType::Quadratic ); break;
+				case 2: dat = eval_chebyshev_basis( r, N, r_cut, 0.0, CutoffType::Polynomial, 6 ); break;
+				case 3: dat = eval_agnesi_chebyshev_basis( r, N, r_cut, r0, 2.0, 4.0, CutoffType::None ); break;
+				case 4: dat = eval_agnesi_chebyshev_basis( r, N, r_cut, r0, 2.0, 4.0, CutoffType::Quadratic ); break;
+				case 5: dat = eval_agnesi_chebyshev_basis( r, N, r_cut, r0, 2.0, 4.0, CutoffType::Polynomial, 6 ); break;
+			}
+
+			fprintf( a, "%f", r );
+
+			for (zc=0;zc<(int)dat.size();zc++)
+				fprintf( a, ";  %f", dat[ zc ] );
+
+			fprintf( a, "\n" );
+		}
+
+		fclose( a );
+	}
+
 }
 
 

@@ -85,7 +85,7 @@
 #define PK_NDP_FAST_BRANCH
 
 // Use Agnesi transformation for the radial basis
-//#define PK_RADIAL_AGNESI
+#define PK_RADIAL_AGNESI
 
 
 

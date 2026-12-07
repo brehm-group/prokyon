@@ -60,17 +60,47 @@ void polynomial_cutoff( std::vector<double> & rcut_vals, double r, double rcut, 
 		return;
 	}
 
-	const int p = (int)cutoff_hyps[ 0 ];
-	const double d = r / rcut;
-	const double c1 = (p + 1) * (p + 2) / 2.0;
-	const double c2 = p * (p + 2);
-	const double c3 = p * (p + 1) / 2;
-	rcut_vals[ 0 ] = 1 - c1 * pow( d, p ) + c2 * pow( d, p + 1 ) - c3 * pow( d, p + 2 );
+	#if 0 // Original code
 
-	const double c4 = c1 * p / rcut;
-	const double c5 = c2 * (p + 1) / rcut;
-	const double c6 = c3 * (p + 2) / rcut;
-	rcut_vals[ 1 ] = -c4 * pow( d, p - 1 ) + c5 * pow( d, p ) - c6 * pow( d, p + 1 );
+		const int p = (int)cutoff_hyps[ 0 ];
+		const double d = r / rcut;
+		const double c1 = (p + 1) * (p + 2) / 2.0;
+		const double c2 = p * (p + 2);
+		const double c3 = p * (p + 1) / 2;
+		rcut_vals[ 0 ] = 1 - c1 * pow( d, p ) + c2 * pow( d, p + 1 ) - c3 * pow( d, p + 2 );
+
+		const double c4 = c1 * p / rcut;
+		const double c5 = c2 * (p + 1) / rcut;
+		const double c6 = c3 * (p + 2) / rcut;
+		rcut_vals[ 1 ] = -c4 * pow( d, p - 1 ) + c5 * pow( d, p ) - c6 * pow( d, p + 1 );
+
+	#else // Both faster and more accurate (see r --> rcut)
+
+		const int p = (int)cutoff_hyps[0];
+		const double d = r / rcut;
+
+		// Fast integer power d^(p - 1) without std::pow
+		double d_pm1 = 1.0;
+		double base = d;
+		int exp = p - 1;
+		while (exp > 0) {
+		  if (exp & 1) d_pm1 *= base;
+		  base *= base;
+		  exp >>= 1;
+		}
+		const double d_p = d_pm1 * d;
+
+		const double c1 = 0.5 * (p + 1) * (p + 2);
+		const double c2 = (double)(p * (p + 2));
+		const double c3 = 0.5 * p * (p + 1);
+		const double c4 = c1 * p / rcut;
+		const double one_minus_d = 1.0 - d;
+
+		// Horner scheme for f_c(r) and factorized derivative f_c'(r)
+		rcut_vals[0] = 1.0 - d_p * (c1 - d * (c2 - c3 * d));
+		rcut_vals[1] = -c4 * d_pm1 * one_minus_d * one_minus_d;
+
+	#endif
 }
 
 

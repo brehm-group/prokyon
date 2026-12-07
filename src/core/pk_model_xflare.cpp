@@ -1757,7 +1757,8 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, in
 
 
 
-int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad ) {
+int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1769,14 +1770,23 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad ) {
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
+	#ifdef PK_RADIAL_AGNESI
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			PKABORT;
+		}
+	#endif
+
 	CXF_B1 *pdesc = new CXF_B1(
 		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
+		radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
@@ -1792,7 +1802,8 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad ) {
 
 
 
-int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad ) {
+int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1809,14 +1820,23 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad )
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
+	#ifdef PK_RADIAL_AGNESI
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			PKABORT;
+		}
+	#endif
+
 	CXF_B1 *pdesc = new CXF_B1(
 		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
+		radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
@@ -1833,7 +1853,8 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad )
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1844,132 +1865,88 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
+
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+
+	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
+	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( l_max );
+
+	CXF_B2 *pdesc;
+
+
+	#ifdef PK_RADIAL_AGNESI
+
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+
+			CPKLAMatrixD r0_mat = PrepareAgnesiR0Matrix( cutoff );
+
+			pdesc = new CXF_B2(
+				m_IN,
+				radial_basis, // Radial basis set
+				cutoff_function, // Cutoff function
+				radial_hyps,
+				cutoff_hyps,
+				descriptor_settings,
+				2.0,
+				4.0,
+				r0_mat
+			);
+
+		} else
+	#endif
+			pdesc = new CXF_B2(
+				m_IN,
+				radial_basis, // Radial basis set
+				cutoff_function, // Cutoff function
+				radial_hyps,
+				cutoff_hyps,
+				descriptor_settings
+			);
+
+
+	pdesc->m_bFastBranch = m_bBranchLoadFast;
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
+
+	std::vector<double> radial_hyps;
+	std::vector<double> cutoff_hyps;
+	std::vector<int> descriptor_settings;
+
+	const double cutoff = max_cutoff( cutoffs );
+
+	if (cutoff > m_fMaxCutoff)
+		m_fMaxCutoff = cutoff;
+
+	radial_hyps.push_back( 0 );
+	radial_hyps.push_back( cutoff );
+
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
 	#ifdef PK_RADIAL_AGNESI
-
-		const int n_species = (int)GetSystem()->m_iaTypeOrd.size();
-
-		m_IN.pkiprintf( PK_COL_WHITE, "\n  >>>> Agnesi Transformation Setup >>>>\n\n" );
-
-		m_IN.pkiprintf( "    ID |  Label |  Count |  Ord | Cov. Radius\n" );
-		m_IN.pkiprintf( "  -----|--------|--------|------|--------------------\n" );
-
-		std::vector<double> radii;
-		radii.reserve( n_species );
-		for (int z=0;z<n_species;z++) {
-			const int Z = GetSystem()->m_iaTypeOrd[ z ];
-			const double cov = cordero_covalent_radius( Z );
-			radii.push_back( cov );
-			m_IN.pkiprintf(
-				"    %2d | %6s | %6d | %4d | %11.3f\n",
-				z+1,
-				GetSystem()->m_saTypes[ z ].c_str(),
-				GetSystem()->m_iaTypeCount[ z ],
-				Z,
-				cov
-			);
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			PKABORT;
 		}
-
-
-		CPKLAMatrixD r0_mat = CPKLAMatrixD::Zero( m_IN, n_species, n_species );
-
-		for (int s1=0;s1<n_species;s1++) {
-			const int S1 = GetSystem()->m_iaTypeOrd[ s1 ];
-			for (int s2=0;s2<n_species;s2++) {
-				const int S2 = GetSystem()->m_iaTypeOrd[ s2 ];
-				const double tcut = cutoff; // Can also be pair specific
-				double ref = cordero_covalent_radius( S1 ) + cordero_covalent_radius( S2 );
-				if ((S1 == 1) && (S2 == 1)) // H-H
-					ref = 1.85;
-				else if ((S1 == 7) && (S2 == 7)) // N-N
-					ref = 2.5;
-				else if ((S1 == 8) && (S2 == 8)) // O-O
-					ref = 2.5;
-				double r0 = std::clamp( ref, std::min( tcut/4.5, 1.35*ref ), tcut/2.2 ) * 5;
-				r0_mat( s1, s2 ) = r0;
-			}
-		}
-
-
-
-		m_IN.pkiprintf( "\n" );
-
-		m_IN.pkiprintf( "    " );
-		for (int zc=0;zc<n_species;zc++)
-			m_IN.pkiprintf( "%7s", GetSystem()->m_saTypes[ zc ].c_str() );
-		m_IN.pkiprintf( "\n" );
-
-		for (int zr=0;zr<n_species;zr++) {
-			m_IN.pkiprintf( "  %2s", GetSystem()->m_saTypes[ zr ].c_str() );
-			for (int zc=0;zc<n_species;zc++)
-				m_IN.pkiprintf( "  %5.3f", r0_mat( zr, zc ) );
-			m_IN.pkiprintf( "\n" );
-		}
-
-
-		m_IN.pkiprintf( PK_COL_WHITE, "\n  <<<< Agnesi Transformation Setup <<<<\n\n" );
-
-		CXF_B2 *pdesc = new CXF_B2(
-			m_IN,
-			"chebyshev", // Radial basis set
-			"quadratic", // Cutoff function
-			radial_hyps,
-			cutoff_hyps,
-			descriptor_settings,
-			2.0,
-			4.0,
-			r0_mat
-		);
-
-	#else
-
-		CXF_B2 *pdesc = new CXF_B2(
-			m_IN,
-			"chebyshev", // Radial basis set
-			"quadratic", // Cutoff function
-			radial_hyps,
-			cutoff_hyps,
-			descriptor_settings
-		);
-
 	#endif
-
-	pdesc->m_bFastBranch = m_bBranchLoadFast;
-
-	m_pImpl->m_oaDescriptors.push_back( pdesc );
-
-	return PK_SUCCESS;
-}
-
-
-
-
-int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
-
-	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
-	std::vector<int> descriptor_settings;
-
-	const double cutoff = max_cutoff( cutoffs );
-
-	if (cutoff > m_fMaxCutoff)
-		m_fMaxCutoff = cutoff;
-
-	radial_hyps.push_back( 0 );
-	radial_hyps.push_back( cutoff );
-
-	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
-	descriptor_settings.push_back( n_rad );
-	descriptor_settings.push_back( l_max );
 
 	CXF_B2 *pdesc = new CXF_B2(
 		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
+		radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
@@ -1986,7 +1963,8 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, 
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -1998,14 +1976,23 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
+	#ifdef PK_RADIAL_AGNESI
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			PKABORT;
+		}
+	#endif
+
 	m_pImpl->m_oaDescriptors.push_back( new CXF_B2_Simple(
 		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
+		radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
@@ -2017,7 +2004,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -2031,14 +2019,23 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
+	#ifdef PK_RADIAL_AGNESI
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			PKABORT;
+		}
+	#endif
+
 	m_pImpl->m_oaDescriptors.push_back( new CXF_B2_Simple(
 		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
+		radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
@@ -2051,7 +2048,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int 
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -2063,14 +2061,23 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
+	#ifdef PK_RADIAL_AGNESI
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			PKABORT;
+		}
+	#endif
+
 	m_pImpl->m_oaDescriptors.push_back( new CXF_B2_Norm(
 		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
+		radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
@@ -2082,7 +2089,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max 
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -2096,14 +2104,23 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
+	#ifdef PK_RADIAL_AGNESI
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			PKABORT;
+		}
+	#endif
+
 	m_pImpl->m_oaDescriptors.push_back( new CXF_B2_Norm(
 		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
+		radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
@@ -2116,7 +2133,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_
 
 
 
-int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -2128,14 +2146,23 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
+
+	#ifdef PK_RADIAL_AGNESI
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			PKABORT;
+		}
+	#endif
 
 	CXF_B3 *pdesc = new CXF_B3(
 		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
+		radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
@@ -2151,7 +2178,8 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max ) {
 
 
 
-int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, int l_max ) {
+int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function,
+		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<double> cutoff_hyps;
@@ -2165,14 +2193,23 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
+	#ifdef PK_RADIAL_AGNESI
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			PKABORT;
+		}
+	#endif
+
 	CXF_B3 *pdesc = new CXF_B3(
 		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
+		radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
@@ -3535,8 +3572,8 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 	
 	CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
 
-	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );
-	m_IN.pkiprintf( "  -----|------------------------|-------------|--------------|-------------------|-----------------------------------\n" );
+	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Cutoff Function | Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );
+	m_IN.pkiprintf( "  -----|------------------------|-------------|------------------|-------------|-------------------|-----------------------------------\n" );
 
 	for (int z=0;z<(int)m_pImpl->m_pSGPModel->m_oaDescriptors.size();z++) {
 
@@ -3547,11 +3584,42 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 		for (int z2=0;z2<(int)pdv.m_n_neighbors_by_type.size();z2++)
 			nbtot += pdv.m_n_neighbors_by_type[ z2 ];
 
+		char cfunc[ 20 ];
+
+		if (strcmp_nocase( m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(), "B1" ) == 0) {
+			const CXF_B1 *pdesc = (CXF_B1*)m_pImpl->m_pSGPModel->m_oaDescriptors[ z ];
+			if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "quadratic" ) == 0)
+				strcpy( cfunc, "Quadratic" );
+			else if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "polynomial" ) == 0)
+				sprintf( cfunc, "Polynomial (p=%d)", (int)pdesc->m_cutoff_hyps[ 0 ] );
+			else
+				strcpy( cfunc, "Unknown" );
+		} else if (strcmp_nocase( m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(), "B2" ) == 0) {
+			const CXF_B2 *pdesc = (CXF_B2*)m_pImpl->m_pSGPModel->m_oaDescriptors[ z ];
+			if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "quadratic" ) == 0)
+				strcpy( cfunc, "Quadratic" );
+			else if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "polynomial" ) == 0)
+				sprintf( cfunc, "Polynomial (p=%d)", (int)pdesc->m_cutoff_hyps[ 0 ] );
+			else
+				strcpy( cfunc, "Unknown" );
+		} else if (strcmp_nocase( m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(), "B3" ) == 0) {
+			const CXF_B3 *pdesc = (CXF_B3*)m_pImpl->m_pSGPModel->m_oaDescriptors[ z ];
+			if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "quadratic" ) == 0)
+				strcpy( cfunc, "Quadratic" );
+			else if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "polynomial" ) == 0)
+				sprintf( cfunc, "Polynomial (p=%d)", (int)pdesc->m_cutoff_hyps[ 0 ] );
+			else
+				strcpy( cfunc, "Unknown" );
+		} else
+			strcpy( cfunc, "" );
+
+
 		m_IN.pkiprintf(
-			"    %2d | %22s | %11s | %12.3f | %17d |  %7.2f",
+			"    %2d | %22s | %11s | %16s | %11.3f | %17d |  %7.2f",
 			z+1,
 			m_pImpl->m_pSGPModel->m_kernels[ z ]->m_kernel_name.c_str(),
 			m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(),
+			cfunc,
 			m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->max_cutoff(),
 			pdv.m_n_descriptors,
 			(double)nbtot / pdv.m_n_atoms
@@ -3563,7 +3631,7 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 			if (z2 != 0)
 				m_IN.pkiprintf( "," );
 			m_IN.pkiprintf(
-				"  %s: %7.2f",
+				" %s:%6.2f",
 				m_IN.GetSystem()->m_saTypes[ z2 ].c_str(),
 				(double)pdv.m_n_neighbors_by_type[ z2 ] / pdv.m_n_clusters_by_type[ z2 ]
 			);
@@ -3573,6 +3641,76 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 	}
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Descriptor Statistics <<<<\n\n" );
+}
+
+
+
+
+CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( double cutoff ) {
+
+	const int n_species = (int)GetSystem()->m_iaTypeOrd.size();
+
+	m_IN.pkiprintf( PK_COL_WHITE, "\n  >>>> Agnesi Transformation Setup >>>>\n\n" );
+
+	m_IN.pkiprintf( "    ID |  Label |  Count |  Ord | Cov. Radius\n" );
+	m_IN.pkiprintf( "  -----|--------|--------|------|--------------------\n" );
+
+	std::vector<double> radii;
+	radii.reserve( n_species );
+	for (int z=0;z<n_species;z++) {
+		const int Z = GetSystem()->m_iaTypeOrd[ z ];
+		const double cov = cordero_covalent_radius( Z );
+		radii.push_back( cov );
+		m_IN.pkiprintf(
+			"    %2d | %6s | %6d | %4d | %11.3f\n",
+			z+1,
+			GetSystem()->m_saTypes[ z ].c_str(),
+			GetSystem()->m_iaTypeCount[ z ],
+			Z,
+			cov
+		);
+	}
+
+
+	CPKLAMatrixD r0_mat = CPKLAMatrixD::Zero( m_IN, n_species, n_species );
+
+	for (int s1=0;s1<n_species;s1++) {
+		const int S1 = GetSystem()->m_iaTypeOrd[ s1 ];
+		for (int s2=0;s2<n_species;s2++) {
+			const int S2 = GetSystem()->m_iaTypeOrd[ s2 ];
+			const double tcut = cutoff; // Can also be pair specific
+			double ref = cordero_covalent_radius( S1 ) + cordero_covalent_radius( S2 );
+			if ((S1 == 1) && (S2 == 1)) // H-H
+				ref = 1.85;
+			else if ((S1 == 7) && (S2 == 7)) // N-N
+				ref = 2.5;
+			else if ((S1 == 8) && (S2 == 8)) // O-O
+				ref = 2.5;
+			double r0 = std::clamp( ref, std::min( tcut/4.5, 1.35*ref ), tcut/2.2 );
+			r0_mat( s1, s2 ) = r0;
+		}
+	}
+
+
+
+	m_IN.pkiprintf( "\n" );
+
+	m_IN.pkiprintf( "    " );
+	for (int zc=0;zc<n_species;zc++)
+		m_IN.pkiprintf( "%7s", GetSystem()->m_saTypes[ zc ].c_str() );
+	m_IN.pkiprintf( "\n" );
+
+	for (int zr=0;zr<n_species;zr++) {
+		m_IN.pkiprintf( "  %2s", GetSystem()->m_saTypes[ zr ].c_str() );
+		for (int zc=0;zc<n_species;zc++)
+			m_IN.pkiprintf( "  %5.3f", r0_mat( zr, zc ) );
+		m_IN.pkiprintf( "\n" );
+	}
+
+
+	m_IN.pkiprintf( PK_COL_WHITE, "\n  <<<< Agnesi Transformation Setup <<<<\n\n" );
+
+	return r0_mat;
 }
 
 
