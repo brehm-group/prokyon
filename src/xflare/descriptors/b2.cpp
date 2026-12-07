@@ -1600,14 +1600,14 @@ void single_bond_multiple_cutoffs(
 			// Reset the endpoint of the radial basis set.
 			#ifdef PK_RADIAL_AGNESI
 				if (agnesi.enabled) {
-					new_radial_hyps[0] = agnesi.r0(central_species, neighbor_species);
-					new_radial_hyps[1] = agnesi.y_rc(central_species, neighbor_species);
-					new_radial_hyps[2] = agnesi.inv_span(central_species, neighbor_species);
-					new_radial_hyps[3] = agnesi.p;
-					new_radial_hyps[4] = agnesi.q;
-					new_radial_hyps[5] = agnesi.a;
+					new_radial_hyps[ 0 ] = agnesi.r0( central_species, neighbor_species );
+					new_radial_hyps[ 1 ] = agnesi.y_rc( central_species, neighbor_species );
+					new_radial_hyps[ 2 ] = agnesi.inv_span( central_species, neighbor_species );
+					new_radial_hyps[ 3 ] = agnesi.p;
+					new_radial_hyps[ 4 ] = agnesi.q;
+					new_radial_hyps[ 5 ] = agnesi.a;
 				} else
-					new_radial_hyps[1] = rcut;
+					new_radial_hyps[ 1 ] = rcut;
 			#else
 				new_radial_hyps[ 1 ] = rcut;
 			#endif
@@ -2321,38 +2321,42 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 #ifdef PK_RADIAL_AGNESI
 
 
-	void CXF_B2::init_agnesi(const CPKLAMatrixD &r0_mat, double p, double q) {
+	void CXF_B2::init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q ) {
 
-	  const int n_species = m_descriptor_settings[ 0 ];
+		const int n_species = m_descriptor_settings[ 0 ];
 
-	  if (r0_mat.GetRows() != n_species || r0_mat.GetCols() != n_species) {
-		throw std::invalid_argument("r0_matrix muss Dimension nos x nos haben.");
-	  }
-
-	  //if (!r0_mat.isApprox(r0_mat.transpose(), 1e-12)) {
-	  if (!r0_mat.IsSymmetric( 1e-12 )) {
-		throw std::invalid_argument("r0_matrix muss symmetrisch sein.");
-	  }
-
-	  m_agnesi_params.r0 = r0_mat;
-	  m_agnesi_params.p = p;
-	  m_agnesi_params.q = q;
-	  m_agnesi_params.a = agnesi_a_coeff(p, q);
-	  m_agnesi_params.y_rc.Resize(n_species, n_species);
-	  m_agnesi_params.inv_span.Resize(n_species, n_species);
-
-	  for (int s1 = 0; s1 < n_species; ++s1) {
-		for (int s2 = 0; s2 < n_species; ++s2) {
-		  double a_dummy = 0.0;
-		  agnesi_precompute_pair(r0_mat(s1, s2), m_cutoffs(s1, s2), p, q,
-								 m_agnesi_params.y_rc(s1, s2),
-								 m_agnesi_params.inv_span(s1, s2), a_dummy);
+		if ((r0_mat.GetRows() != n_species) || (r0_mat.GetCols() != n_species)) {
+			m_IN.pkiprintf_err( "\nCXF_B2::init_agnesi(): Error: r0_mat has incorrect dimensions.\n\n" );
+			PKABORT;
+	
+			throw std::invalid_argument("r0_matrix muss Dimension nos x nos haben.");
 		}
-	  }
 
-	  m_agnesi_params.enabled = true;
-	  m_radial_basis = "chebyshev_agnesi"; // String-Member bleibt synchron!
-	  m_radial_pointer = chebyshev_agnesi;
+		//if (!r0_mat.isApprox(r0_mat.transpose(), 1e-12)) {
+		if (!r0_mat.IsSymmetric( 1e-12 )) {
+			m_IN.pkiprintf_err( "\nCXF_B2::init_agnesi(): Error: r0_mat is not symmetric.\n\n" );
+			PKABORT;
+		}
+
+		m_agnesi_params.r0 = r0_mat;
+		m_agnesi_params.p = p;
+		m_agnesi_params.q = q;
+		m_agnesi_params.a = agnesi_a_coeff( p, q );
+		m_agnesi_params.y_rc.Resize( n_species, n_species );
+		m_agnesi_params.inv_span.Resize( n_species, n_species );
+
+		for (int s1 = 0; s1 < n_species; ++s1) {
+			for (int s2 = 0; s2 < n_species; ++s2) {
+				double a_dummy = 0.0;
+				agnesi_precompute_pair( r0_mat( s1, s2 ), m_cutoffs( s1, s2 ), p, q,
+										m_agnesi_params.y_rc( s1, s2 ),
+										m_agnesi_params.inv_span( s1, s2 ), a_dummy );
+			}
+		}
+
+		m_agnesi_params.enabled = true;
+		m_radial_basis = "chebyshev_agnesi"; // String-Member bleibt synchron!
+		m_radial_pointer = chebyshev_agnesi;
 	}
 
 

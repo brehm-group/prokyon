@@ -144,18 +144,16 @@ void calculate_radial(
 
 #ifdef PK_RADIAL_AGNESI
 
-	double agnesi_a_coeff(double p, double q);
+	double agnesi_a_coeff( double p, double q );
 
-	void agnesi_precompute_pair(double r0, double r_cut, double p, double q,
-								double &y_rc, double &inv_span, double &a);
+	void agnesi_precompute_pair( double r0, double r_cut, double p, double q,
+			double & y_rc, double & inv_span, double & a );
 
-	void chebyshev_agnesi_core(std::vector<double> &g, std::vector<double> &gx,
-							   double r, int N, double r0, double y_rc,
-							   double inv_span, double p, double q, double a);
+	void chebyshev_agnesi_core( std::vector<double> & g, std::vector<double> & gx, double r,
+			int N, double r0, double y_rc, double inv_span, double p, double q, double a );
 
-	// Exakt kompatibel zu eurer std::function-Signatur in single_bond_multiple_cutoffs:
-	void chebyshev_agnesi(std::vector<double> &g, std::vector<double> &gx,
-						  double r, int N, const std::vector<double> & radial_hyps );
+	void chebyshev_agnesi( std::vector<double> &g, std::vector<double> &gx, double r,
+			int N, const std::vector<double> & radial_hyps );
 
 #endif
 

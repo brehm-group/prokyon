@@ -47,6 +47,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <stdexcept>
 
 
 
@@ -491,17 +492,13 @@ void set_radial_basis(
 
 #ifdef PK_RADIAL_AGNESI
 
-	#include "radial.h"
-	#include <cmath>
-	#include <stdexcept>
 
+	double agnesi_a_coeff( double p, double q ) {
 
-
-
-	double agnesi_a_coeff(double p, double q) {
-		if (p <= 0.0 || q <= p || q <= 1.0) {
-			throw std::invalid_argument(
-				"Agnesi-Exponenten muessen q > p > 0 und q > 1 erfuellen.");
+		if ((p <= 0.0) || (q <= p) || (q <= 1.0)) {
+			pkprintf_err( "\nagnesi_a_coeff(): Error: Exponents need to fulfill q > p > 0 and q > 1 (found p=%.3f, q=%.3f).\n\n",
+				p, q );
+			PKABORT;
 		}
 		return 2.0 * (2.0 * p * q - p - q) / (p * p + q * q + p + q);
 	}
@@ -510,10 +507,12 @@ void set_radial_basis(
 
 
 	void agnesi_precompute_pair( double r0, double r_cut, double p, double q,
-								 double & y_rc, double & inv_span, double & a ) {
+			double & y_rc, double & inv_span, double & a ) {
 
-		if (r0 <= 0.0 || r_cut <= 0.0) {
-			throw std::invalid_argument("r0 und r_cut muessen strikt positiv sein.");
+		if ((r0 <= 0.0) || (r_cut <= 0.0)) {
+			pkprintf_err( "\nagnesi_precompute_pair(): Error: r0 and r_cut need to be positive (found %f and %f).\n\n",
+				r0, r_cut );
+			PKABORT;
 		}
 
 		a = agnesi_a_coeff(p, q);
@@ -533,9 +532,8 @@ void set_radial_basis(
 
 
 
-	void chebyshev_agnesi_core(std::vector<double> &g, std::vector<double> &gx,
-							   double r, int N, double r0, double y_rc,
-							   double inv_span, double p, double q, double a) {
+	void chebyshev_agnesi_core( std::vector<double> & g, std::vector<double> & gx, double r,
+			int N, double r0, double y_rc, double inv_span, double p, double q, double a ) {
 
 		if (N <= 0)
 			return;
@@ -549,7 +547,7 @@ void set_radial_basis(
 			double gp_u = 0.0;
 
 			if (p == 2.0 && q == 4.0) {
-				// Fast-Path ohne std::pow
+				// Fast path without std::pow
 				double u2 = u * u;
 				double u3 = u2 * u;
 				double u4 = u2 * u2;
@@ -558,7 +556,7 @@ void set_radial_basis(
 				y = 1.0 / (1.0 + a * u4 * inv_denom);
 				gp_u = 2.0 * u3 * (2.0 + u2) * inv_denom * inv_denom;
 			} else {
-				// Allgemeiner Fall (q > p > 0, q > 1)
+				// Generic case (q > p > 0, q > 1)
 				double d = q - p;
 				double u_d = std::pow(u, d);
 				double u_qm1 = std::pow(u, q - 1.0);
@@ -573,7 +571,7 @@ void set_radial_basis(
 			dx_dr = inv_span * (a / r0) * (y * y) * gp_u;
 		}
 
-		// Chebyshev-Rekursion fuer T_n(x) und dT_n/dx
+		// Chebyshev recursion for T_n(x) and dT_n/dx
 		g[0] = 1.0;
 		gx[0] = 0.0;
 
@@ -587,7 +585,7 @@ void set_radial_basis(
 			gx[n] = 2.0 * g[n - 1] + 2.0 * x * gx[n - 1] - gx[n - 2];
 		}
 
-		// Kettenregel: dT_n/dr = (dT_n/dx) * (dx/dr)
+		// Chain rule: dT_n/dr = (dT_n/dx) * (dx/dr)
 		for (int n = 0; n < N; ++n)
 			gx[n] *= dx_dr;
 	}
@@ -595,13 +593,13 @@ void set_radial_basis(
 
 
 
-	void chebyshev_agnesi(std::vector<double> &g, std::vector<double> &gx,
-						  double r, int N, const std::vector<double> & radial_hyps ) {
+	void chebyshev_agnesi( std::vector<double> &g, std::vector<double> &gx,
+			double r, int N, const std::vector<double> & radial_hyps ) {
 
 		double r0 = 0.0, y_rc = 0.0, inv_span = 0.0, p = 2.0, q = 4.0, a = 0.0;
 
 		if (radial_hyps.size() == 6) {
-			// Fast-Path aus single_bond_multiple_cutoffs (alles vorberechnet)
+			// Fast path from single_bond_multiple_cutoffs (all pre-computed)
 			r0       = radial_hyps[0];
 			y_rc     = radial_hyps[1];
 			inv_span = radial_hyps[2];
@@ -609,7 +607,7 @@ void set_radial_basis(
 			q        = radial_hyps[4];
 			a        = radial_hyps[5];
 		} else if (radial_hyps.size() == 2 || radial_hyps.size() == 4) {
-			// Fallback fuer Einzelaufrufe / Unit-Tests: {r0, r_cut} oder {r0, r_cut, p, q}
+			// Fallback for single calls or unit tests: {r0, r_cut} or {r0, r_cut, p, q}
 			r0 = radial_hyps[0];
 			double r_cut = radial_hyps[1];
 			if (radial_hyps.size() == 4) {
@@ -618,8 +616,9 @@ void set_radial_basis(
 			}
 			agnesi_precompute_pair(r0, r_cut, p, q, y_rc, inv_span, a);
 		} else {
-			throw std::invalid_argument(
-				"chebyshev_agnesi erwartet 2, 4 oder 6 Eintraege in radial_hyps.");
+			pkprintf_err( "\nchebyshev_agnesi(): Error: Expected 2, 4, or 6 entries in radial_hyps (found " PK_PF_ST ").\n\n",
+				radial_hyps.size() );
+			PKABORT;
 		}
 
 		chebyshev_agnesi_core(g, gx, r, N, r0, y_rc, inv_span, p, q, a);

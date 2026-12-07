@@ -1938,7 +1938,7 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, 
 
 	#ifdef PK_RADIAL_AGNESI
 		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2(): Error: Agnesi radial basis not yet implemented.\n\n" );
 			PKABORT;
 		}
 	#endif
@@ -1984,7 +1984,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 
 	#ifdef PK_RADIAL_AGNESI
 		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2_Simple(): Error: Agnesi radial basis not yet implemented.\n\n" );
 			PKABORT;
 		}
 	#endif
@@ -2027,7 +2027,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int 
 
 	#ifdef PK_RADIAL_AGNESI
 		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2_Simple(): Error: Agnesi radial basis not yet implemented.\n\n" );
 			PKABORT;
 		}
 	#endif
@@ -2069,7 +2069,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 
 	#ifdef PK_RADIAL_AGNESI
 		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2_Norm(): Error: Agnesi radial basis not yet implemented.\n\n" );
 			PKABORT;
 		}
 	#endif
@@ -2112,7 +2112,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_
 
 	#ifdef PK_RADIAL_AGNESI
 		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2_Norm(): Error: Agnesi radial basis not yet implemented.\n\n" );
 			PKABORT;
 		}
 	#endif
@@ -2152,21 +2152,37 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	#ifdef PK_RADIAL_AGNESI
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
-			PKABORT;
-		}
-	#endif
+	CXF_B3 *pdesc;
 
-	CXF_B3 *pdesc = new CXF_B3(
-		m_IN,
-		radial_basis, // Radial basis set
-		cutoff_function, // Cutoff function
-		radial_hyps,
-		cutoff_hyps,
-		descriptor_settings
-	);
+
+	#ifdef PK_RADIAL_AGNESI
+
+		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+
+			CPKLAMatrixD r0_mat = PrepareAgnesiR0Matrix( cutoff );
+
+			pdesc = new CXF_B3(
+				m_IN,
+				radial_basis, // Radial basis set
+				cutoff_function, // Cutoff function
+				radial_hyps,
+				cutoff_hyps,
+				descriptor_settings,
+				2.0,
+				4.0,
+				r0_mat
+			);
+
+		} else
+	#endif
+			pdesc = new CXF_B3(
+				m_IN,
+				radial_basis, // Radial basis set
+				cutoff_function, // Cutoff function
+				radial_hyps,
+				cutoff_hyps,
+				descriptor_settings
+			);
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -2201,7 +2217,7 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, 
 
 	#ifdef PK_RADIAL_AGNESI
 		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B3(): Error: Agnesi radial basis not yet implemented.\n\n" );
 			PKABORT;
 		}
 	#endif
@@ -3686,7 +3702,8 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( double cutoff ) {
 				ref = 2.5;
 			else if ((S1 == 8) && (S2 == 8)) // O-O
 				ref = 2.5;
-			double r0 = std::clamp( ref, std::min( tcut/4.5, 1.35*ref ), tcut/2.2 );
+			//double r0 = std::clamp( ref, std::min( tcut/4.5, /*1.35*ref*/ 1.5 ), tcut/2.2 );
+			double r0 = std::clamp( ref, 1.4, tcut/2.2 );
 			r0_mat( s1, s2 ) = r0;
 		}
 	}
