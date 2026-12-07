@@ -1439,6 +1439,7 @@ struct B2PredCache : DescCacheBase {
 
 	~B2PredCache() {
 		if (m_size != 0) {
+			m_IN.pkiprintf( "@destructor %s\n", FormatBytes( m_size ).c_str() );
 			PK_MEMLOG_FREE( FAST_Pred_Cache_B2, m_size );
 			m_size = 0;
 		}
@@ -1450,6 +1451,7 @@ struct B2PredCache : DescCacheBase {
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B2 );
 
 		if (m_size != 0) {
+			m_IN.pkiprintf( "@free_previous %s\n", FormatBytes( m_size ).c_str() );
 			PK_MEMLOG_FREE( FAST_Pred_Cache_B2, m_size );
 		}
 
@@ -1726,6 +1728,7 @@ struct B2PredCache : DescCacheBase {
 		}
 
 		if (m_size != 0) {
+			m_IN.pkiprintf( "@build %s\n", FormatBytes( m_size ).c_str() );
 			PK_MEMLOG_ALLOCATE( FAST_Pred_Cache_B2, m_size );
 		}
 
@@ -9569,6 +9572,7 @@ struct CXF_FastPredContext::Impl {
 			(desc_counts[ k ] == gp.m_sparse_descriptors[ k ].m_n_clusters_by_type))
 			return;
 
+		desc_caches[ k ] = nullptr; // Call destructor of old cache first to avoid memory peak
 		desc_caches[ k ] = build_desc_cache( m_IN, gp.m_oaDescriptors[ k ], gp.m_sparse_descriptors[ k ] );
 		desc_dirty[ k ]  = 0;
 		desc_counts[ k ] = gp.m_sparse_descriptors[ k ].m_n_clusters_by_type;
@@ -9608,6 +9612,7 @@ struct CXF_FastPredContext::Impl {
 			adhoc_n_clusters.assign( n_kernels, 0 );
 		}
 
+		adhoc_caches[ k ]     = nullptr; // Call destructor of old cache first to avoid memory peak
 		adhoc_caches[ k ]     = build_desc_cache( m_IN, gp.m_oaDescriptors[ k ], new_envs );
 		adhoc_envs_ptr[ k ]   = &new_envs;
 		adhoc_n_clusters[ k ] = new_envs.m_n_clusters;
