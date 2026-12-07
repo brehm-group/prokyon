@@ -1439,7 +1439,6 @@ struct B2PredCache : DescCacheBase {
 
 	~B2PredCache() {
 		if (m_size != 0) {
-			m_IN.pkiprintf( "@destructor %s\n", FormatBytes( m_size ).c_str() );
 			PK_MEMLOG_FREE( FAST_Pred_Cache_B2, m_size );
 			m_size = 0;
 		}
@@ -1451,7 +1450,6 @@ struct B2PredCache : DescCacheBase {
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B2 );
 
 		if (m_size != 0) {
-			m_IN.pkiprintf( "@free_previous %s\n", FormatBytes( m_size ).c_str() );
 			PK_MEMLOG_FREE( FAST_Pred_Cache_B2, m_size );
 		}
 
@@ -1728,7 +1726,6 @@ struct B2PredCache : DescCacheBase {
 		}
 
 		if (m_size != 0) {
-			m_IN.pkiprintf( "@build %s\n", FormatBytes( m_size ).c_str() );
 			PK_MEMLOG_ALLOCATE( FAST_Pred_Cache_B2, m_size );
 		}
 
