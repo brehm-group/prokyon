@@ -83,7 +83,11 @@
 
 
 
-CXF_B1::CXF_B1( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
+CXF_B1::CXF_B1( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
+	#ifdef PK_RADIAL_AGNESI
+		, m_agnesi_params( inst )
+	#endif
+{
 
 	m_descriptor_name = "B1";
 }
@@ -97,7 +101,11 @@ CXF_B1::CXF_B1(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
+	#ifdef PK_RADIAL_AGNESI
+		, m_agnesi_params( inst )
+	#endif
+{
 
 	m_descriptor_name = "B1";
 
@@ -126,7 +134,11 @@ CXF_B1::CXF_B1(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ) {
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
+	#ifdef PK_RADIAL_AGNESI
+		, m_agnesi_params( inst )
+	#endif
+{
 
 	m_descriptor_name = "B1";
 
@@ -209,13 +221,27 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 
 	// This function call is "imported" from b2.cpp
 
-	single_bond_multiple_cutoffs(
-		m_IN,
-		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-		m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-		m_cutoffs
-	);
+	#ifdef PK_RADIAL_AGNESI
+
+		single_bond_multiple_cutoffs(
+			m_IN,
+			single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs, m_agnesi_params
+		);
+
+	#else
+
+		single_bond_multiple_cutoffs(
+			m_IN,
+			single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs
+		);
+
+	#endif
 
 
 	// Compute descriptor values.

@@ -90,7 +90,7 @@ public:
 	double m_cutoff;
 	int m_n_species;
 
-	std::function<void( std::vector<double> &, double, double, std::vector<double> )> m_cutoff_function;
+	std::function<void( std::vector<double> &, double, double, const std::vector<double> & )> m_cutoff_function;
 	std::string m_cutoff_name;
 	std::vector<double> m_cutoff_hyps;
 

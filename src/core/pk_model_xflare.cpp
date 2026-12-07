@@ -71,6 +71,7 @@ const char *GetSourceVersion_pk_model_xflare() {
 #include "../xflare/sparse_gp.h"
 
 #include <algorithm>
+#include <array>
 
 
 #define PK_MODEL_XFLARE_IMPLEMENTATION // Second time to include the PIMPL class declaration
@@ -1848,14 +1849,94 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max ) {
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	CXF_B2 *pdesc = new CXF_B2(
-		m_IN,
-		"chebyshev", // Radial basis set
-		"quadratic", // Cutoff function
-		radial_hyps,
-		cutoff_hyps,
-		descriptor_settings
-	);
+	#ifdef PK_RADIAL_AGNESI
+
+		const int n_species = (int)GetSystem()->m_iaTypeOrd.size();
+
+		m_IN.pkiprintf( PK_COL_WHITE, "\n  >>>> Agnesi Transformation Setup >>>>\n\n" );
+
+		m_IN.pkiprintf( "    ID |  Label |  Count |  Ord | Cov. Radius\n" );
+		m_IN.pkiprintf( "  -----|--------|--------|------|--------------------\n" );
+
+		std::vector<double> radii;
+		radii.reserve( n_species );
+		for (int z=0;z<n_species;z++) {
+			const int Z = GetSystem()->m_iaTypeOrd[ z ];
+			const double cov = cordero_covalent_radius( Z );
+			radii.push_back( cov );
+			m_IN.pkiprintf(
+				"    %2d | %6s | %6d | %4d | %11.3f\n",
+				z+1,
+				GetSystem()->m_saTypes[ z ].c_str(),
+				GetSystem()->m_iaTypeCount[ z ],
+				Z,
+				cov
+			);
+		}
+
+
+		CPKLAMatrixD r0_mat = CPKLAMatrixD::Zero( m_IN, n_species, n_species );
+
+		for (int s1=0;s1<n_species;s1++) {
+			const int S1 = GetSystem()->m_iaTypeOrd[ s1 ];
+			for (int s2=0;s2<n_species;s2++) {
+				const int S2 = GetSystem()->m_iaTypeOrd[ s2 ];
+				const double tcut = cutoff; // Can also be pair specific
+				double ref = cordero_covalent_radius( S1 ) + cordero_covalent_radius( S2 );
+				if ((S1 == 1) && (S2 == 1)) // H-H
+					ref = 1.85;
+				else if ((S1 == 7) && (S2 == 7)) // N-N
+					ref = 2.5;
+				else if ((S1 == 8) && (S2 == 8)) // O-O
+					ref = 2.5;
+				double r0 = std::clamp( ref, std::min( tcut/4.5, 1.35*ref ), tcut/2.2 ) * 5;
+				r0_mat( s1, s2 ) = r0;
+			}
+		}
+
+
+
+		m_IN.pkiprintf( "\n" );
+
+		m_IN.pkiprintf( "    " );
+		for (int zc=0;zc<n_species;zc++)
+			m_IN.pkiprintf( "%7s", GetSystem()->m_saTypes[ zc ].c_str() );
+		m_IN.pkiprintf( "\n" );
+
+		for (int zr=0;zr<n_species;zr++) {
+			m_IN.pkiprintf( "  %2s", GetSystem()->m_saTypes[ zr ].c_str() );
+			for (int zc=0;zc<n_species;zc++)
+				m_IN.pkiprintf( "  %5.3f", r0_mat( zr, zc ) );
+			m_IN.pkiprintf( "\n" );
+		}
+
+
+		m_IN.pkiprintf( PK_COL_WHITE, "\n  <<<< Agnesi Transformation Setup <<<<\n\n" );
+
+		CXF_B2 *pdesc = new CXF_B2(
+			m_IN,
+			"chebyshev", // Radial basis set
+			"quadratic", // Cutoff function
+			radial_hyps,
+			cutoff_hyps,
+			descriptor_settings,
+			2.0,
+			4.0,
+			r0_mat
+		);
+
+	#else
+
+		CXF_B2 *pdesc = new CXF_B2(
+			m_IN,
+			"chebyshev", // Radial basis set
+			"quadratic", // Cutoff function
+			radial_hyps,
+			cutoff_hyps,
+			descriptor_settings
+		);
+
+	#endif
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -3493,6 +3574,40 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Descriptor Statistics <<<<\n\n" );
 }
+
+
+
+
+#ifdef PK_RADIAL_AGNESI
+
+
+	// Kovalente Radien in Angstrom nach Cordero et al., Dalton Trans. 2008, 2832–2838
+	// Konvention wie in ASE/MACE: C (sp3 = 0.76), Mn/Fe/Co (low-spin).
+	double cordero_covalent_radius(int Z) {
+	  static constexpr std::array<double, 97> kRadii = {
+		  0.00,                                                        // 0: Dummy
+		  0.31, 0.28, 1.28, 0.96, 0.84, 0.76, 0.71, 0.66, 0.57, 0.58, // 1–10:  H  – Ne
+		  1.66, 1.41, 1.21, 1.11, 1.07, 1.05, 1.02, 1.06, 2.03, 1.76, // 11–20: Na – Ca
+		  1.70, 1.60, 1.53, 1.39, 1.39, 1.32, 1.26, 1.24, 1.32, 1.22, // 21–30: Sc – Zn
+		  1.22, 1.20, 1.19, 1.20, 1.20, 1.16, 2.20, 1.95, 1.90, 1.75, // 31–40: Ga – Zr
+		  1.64, 1.54, 1.47, 1.46, 1.42, 1.39, 1.45, 1.44, 1.42, 1.39, // 41–50: Nb – Sn
+		  1.39, 1.38, 1.39, 1.40, 2.44, 2.15, 2.07, 2.04, 2.03, 2.01, // 51–60: Sb – Nd
+		  1.99, 1.98, 1.98, 1.96, 1.94, 1.92, 1.92, 1.89, 1.90, 1.87, // 61–70: Pm – Yb
+		  1.87, 1.75, 1.70, 1.62, 1.51, 1.44, 1.41, 1.36, 1.36, 1.32, // 71–80: Lu – Hg
+		  1.45, 1.46, 1.48, 1.40, 1.50, 1.50, 2.60, 2.21, 2.15, 2.06, // 81–90: Tl – Th
+		  2.00, 1.96, 1.90, 1.87, 1.80, 1.69                          // 91–96: Pa – Cm
+	  };
+
+	  if (Z < 1 || Z >= static_cast<int>(kRadii.size())) {
+		throw std::out_of_range(
+			"Kein Cordero-Kovalenzradius verfuegbar fuer Ordnungszahl Z = " +
+			std::to_string(Z));
+	  }
+	  return kRadii[Z];
+	}
+
+
+#endif
 
 
 

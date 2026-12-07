@@ -234,6 +234,7 @@ public:
 	std::vector<std::string> m_saLabels;
 	std::vector<int> m_iaType;
 	std::vector<std::string> m_saTypes;
+	std::vector<int> m_iaTypeOrd;
 	std::vector<int> m_iaTypeCount;
 	std::vector<unsigned int> m_iaAtomState; // Bitfield per atom. 1 = Frozen, 2 = ...
 	int m_iNSpecies;

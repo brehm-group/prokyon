@@ -112,6 +112,10 @@ class CPKXFlareSelector_ScaledLocal;
 
 
 
+double cordero_covalent_radius( int Z );
+
+
+
 
 // What the trigger and the selectors receive at a reference step, kept for the restart state
 class CPKXFlareHistoryFrame {
@@ -444,6 +448,17 @@ private:
 
 
 	void HostKernelSet();
+
+
+	#ifdef PK_RADIAL_AGNESI
+
+		CPKLAMatrixD Agnesi_build_r0_matrix_from_covalent_radii(
+			const std::vector<double> &covalent_radii, double alpha = 0.85 );
+
+		CPKLAMatrixD Agnesi_build_r0_matrix_from_atomic_numbers(
+			const std::vector<int> &atomic_numbers, double alpha = 0.85 );
+
+	#endif
 
 
 	/***************************************************************************/

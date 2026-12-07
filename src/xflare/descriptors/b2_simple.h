@@ -38,6 +38,7 @@
 #include "../../core/pk_global.h"
 
 #include "descriptor.h"
+#include "b2.h"
 #include "../../core/pk_linalg.h"
 
 #include <string>
@@ -104,13 +105,17 @@ public:
 	/*********************************************************/
 
 
-	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> m_radial_pointer;
-	std::function<void(std::vector<double> &, double, double, std::vector<double>)> m_cutoff_pointer;
+	std::function<void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> m_radial_pointer;
+	std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> m_cutoff_pointer;
 	std::string m_radial_basis, m_cutoff_function;
 	std::vector<double> m_cutoff_hyps;
 	std::vector<int> m_descriptor_settings;
 
 	CPKLAMatrixD m_cutoffs;
+
+	#ifdef PK_RADIAL_AGNESI
+		CXF_AgnesiParams m_agnesi_params;
+	#endif
 };
 
 

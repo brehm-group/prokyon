@@ -58,7 +58,11 @@
 
 
 
-CXF_B2_Simple::CXF_B2_Simple( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ) {
+CXF_B2_Simple::CXF_B2_Simple( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst )
+	#ifdef PK_RADIAL_AGNESI
+		, m_agnesi_params( inst )
+	#endif
+{
 
 	m_descriptor_name = "B2_Simple";
 }
@@ -73,7 +77,11 @@ CXF_B2_Simple::CXF_B2_Simple(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ) {
+	) : CXF_Descriptor( inst ), m_cutoffs( inst )
+	#ifdef PK_RADIAL_AGNESI
+		, m_agnesi_params( inst )
+	#endif
+{
 
 	m_descriptor_name = "B2_Simple";
 
@@ -103,7 +111,11 @@ CXF_B2_Simple::CXF_B2_Simple(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ) {
+	) : CXF_Descriptor( inst ), m_cutoffs( inst )
+	#ifdef PK_RADIAL_AGNESI
+		, m_agnesi_params( inst )
+	#endif
+{
 
 	m_descriptor_name = "B2_Simple";
 
@@ -181,13 +193,27 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 		CPKLAMatrixD force_dervs( m_IN );
 	#endif
 
-	single_bond_multiple_cutoffs(
-		m_IN,
-		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-		m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-		m_cutoffs
-	);
+	#ifdef PK_RADIAL_AGNESI
+
+		single_bond_multiple_cutoffs(
+			m_IN,
+			single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs, m_agnesi_params
+		);
+
+	#else
+
+		single_bond_multiple_cutoffs(
+			m_IN,
+			single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs
+		);
+
+	#endif
 
 	// Compute descriptor values.
 	#ifdef PK_XFLARE_LOWPREC_DESC_VALS

@@ -50,7 +50,7 @@
 void fourier(
 	std::vector<double> & basis_vals,
 	std::vector<double> & basis_derivs, double r, int N,
-	std::vector<double> radial_hyps
+	const std::vector<double> & radial_hyps
 );
 
 
@@ -58,7 +58,7 @@ void fourier(
 void fourier_quarter(
 	std::vector<double> & basis_vals,
 	std::vector<double> & basis_derivs, double r, int N,
-	std::vector<double> radial_hyps
+	const std::vector<double> & radial_hyps
 );
 
 
@@ -66,14 +66,14 @@ void fourier_quarter(
 void fourier_half(
 	std::vector<double> & basis_vals,
 	std::vector<double> & basis_derivs, double r, int N,
-	std::vector<double> radial_hyps
+	const std::vector<double> & radial_hyps
 );
 
 
 
 void bessel(
 	std::vector<double> & basis_vals, std::vector<double> & basis_derivs,
-	double r, int N, std::vector<double> radial_hyps
+	double r, int N, const std::vector<double> & radial_hyps
 );
 
 
@@ -81,7 +81,7 @@ void bessel(
 void equispaced_gaussians(
 	std::vector<double> & basis_vals,
 	std::vector<double> & basis_derivs, double r, int N,
-	std::vector<double> radial_hyps
+	const std::vector<double> & radial_hyps
 );
 
 
@@ -89,7 +89,7 @@ void equispaced_gaussians(
 void chebyshev(
 	std::vector<double> & basis_vals,
 	std::vector<double> & basis_derivs, double r, int N,
-	std::vector<double> radial_hyps
+	const std::vector<double> & radial_hyps
 );
 
 
@@ -97,7 +97,7 @@ void chebyshev(
 void positive_chebyshev(
 	std::vector<double> & basis_vals,
 	std::vector<double> & basis_derivs, double r, int N,
-	std::vector<double> radial_hyps
+	const std::vector<double> & radial_hyps
 );
 
 
@@ -109,7 +109,7 @@ void positive_chebyshev(
 void weighted_chebyshev(
 	std::vector<double> & basis_vals,
 	std::vector<double> & basis_derivs, double r, int N,
-	std::vector<double> radial_hyps
+	const std::vector<double> & radial_hyps
 );
 
 
@@ -117,14 +117,14 @@ void weighted_chebyshev(
 void weighted_positive_chebyshev(
 	std::vector<double> & basis_vals,
 	std::vector<double> & basis_derivs, double r,
-	int N, std::vector<double> radial_hyps
+	int N, const std::vector<double> & radial_hyps
 );
 
 
 
 void set_radial_basis(
 	const std::string & basis_name,
-	std::function <void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> & radial_pointer
+	std::function <void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> & radial_pointer
 );
 
 
@@ -133,11 +133,32 @@ void calculate_radial(
 	CPKInstance & inst,
 	std::vector<double> & comb_vals, std::vector<double> & comb_x,
 	std::vector<double> & comb_y, std::vector<double> & comb_z,
-	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> basis_function,
+	std::function<void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> basis_function,
 	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
 	double x, double y, double z, double r, double rcut, int N,
-	std::vector<double> radial_hyps, std::vector<double> cutoff_hyps
+	const std::vector<double> & radial_hyps, std::vector<double> cutoff_hyps
 );
+
+
+
+
+#ifdef PK_RADIAL_AGNESI
+
+	double agnesi_a_coeff(double p, double q);
+
+	void agnesi_precompute_pair(double r0, double r_cut, double p, double q,
+								double &y_rc, double &inv_span, double &a);
+
+	void chebyshev_agnesi_core(std::vector<double> &g, std::vector<double> &gx,
+							   double r, int N, double r0, double y_rc,
+							   double inv_span, double p, double q, double a);
+
+	// Exakt kompatibel zu eurer std::function-Signatur in single_bond_multiple_cutoffs:
+	void chebyshev_agnesi(std::vector<double> &g, std::vector<double> &gx,
+						  double r, int N, const std::vector<double> & radial_hyps );
+
+#endif
+
 
 
 

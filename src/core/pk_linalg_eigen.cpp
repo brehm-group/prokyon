@@ -1348,6 +1348,20 @@ int CPKLAMatrixD_Eigen::GetCols() const {
 
 
 
+bool CPKLAMatrixD_Eigen::IsSymmetric( double thresh ) const {
+	return ((Eigen::MatrixXd*)m_pMatrix)->isApprox( ((Eigen::MatrixXd*)m_pMatrix)->transpose(), thresh );
+}
+
+
+
+
+double CPKLAMatrixD_Eigen::MaxEntry() const {
+	return ((Eigen::MatrixXd*)m_pMatrix)->maxCoeff();
+}
+
+
+
+
 void CPKLAMatrixD_Eigen::Print( int maxrows, int maxcols, const char *fname, const char *title, double factor ) const {
 	FILE *f;
 	int rows1, rows2, cols1, cols2, r, c;

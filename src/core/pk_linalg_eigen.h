@@ -271,6 +271,10 @@ public:
 
 	int GetCols() const;
 
+	bool IsSymmetric( double thresh=1.0e-12 ) const;
+
+	double MaxEntry() const;
+
 	void Print( int maxrows=-1, int maxcols=-1, const char *fname=NULL, const char *title=NULL, double factor=1.0 ) const;
 
 	void ZeroFill();
