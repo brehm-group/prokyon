@@ -3257,6 +3257,9 @@ int CPKModel_XFlare::WriteStateFile() {
 		fprintf( a, "lmax = %d\n", fp.m_iLMax );
 		fprintf( a, "cutoff_mode = %s\n", fp.m_sCutoffMode.c_str() );
 		CPKDatabase::WriteRealList( a, "cutoff", fp.m_faCutoff );
+		fprintf( a, "radial_basis = %s\n", fp.m_sRadialBasis.c_str() );
+		fprintf( a, "cutoff_function = %s\n", fp.m_sCutoffFunction.c_str() );
+		fprintf( a, "cutoff_expo = %d\n", fp.m_iCutoffExpo );
 		fprintf( a, "</Descriptor>\n" );
 		fprintf( a, "</Kernel>\n" );
 	}
@@ -3545,6 +3548,27 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 			ts += " } in the input";
 			sadiff.push_back( ts );
 		}
+
+		if (!pd->GetFlag_Silent( ts, "radial_basis" ))
+			sadiff.push_back( "radial_basis: not stored" );
+		else if (!Match( ts, fp.m_sRadialBasis.c_str() )) {
+			snprintf( buf, sizeof(buf), "radial_basis: %s in the state file, %s in the input", ts.c_str(), fp.m_sRadialBasis.c_str() );
+			sadiff.push_back( buf );
+		}
+
+		if (!pd->GetFlag_Silent( ts, "cutoff_function" ))
+			sadiff.push_back( "cutoff_function: not stored" );
+		else if (!Match( ts, fp.m_sCutoffFunction.c_str() )) {
+			snprintf( buf, sizeof(buf), "cutoff_function: %s in the state file, %s in the input", ts.c_str(), fp.m_sCutoffFunction.c_str() );
+			sadiff.push_back( buf );
+		}
+
+		if (!pd->GetInteger_Silent( ti, "cutoff_expo" ))
+			sadiff.push_back( "cutoff_expo: not stored" );
+		else if (ti != fp.m_iCutoffExpo) {
+			snprintf( buf, sizeof(buf), "cutoff_expo: %d in the state file, %d in the input", ti, fp.m_iCutoffExpo );
+			sadiff.push_back( buf );
+		}
 	}
 
 	if (sadiff.size() == 0)
@@ -3662,6 +3686,9 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 
 
 
+#ifdef PK_RADIAL_AGNESI
+
+
 CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( double cutoff ) {
 
 	const int n_species = (int)GetSystem()->m_iaTypeOrd.size();
@@ -3675,6 +3702,11 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( double cutoff ) {
 	radii.reserve( n_species );
 	for (int z=0;z<n_species;z++) {
 		const int Z = GetSystem()->m_iaTypeOrd[ z ];
+		if (Z < 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::PrepareAgnesiR0Matrix(): Error: The Agnesi radial basis needs the element of atom type \"%s\", which is not an element symbol.\n\n",
+				GetSystem()->m_saTypes[ z ].c_str() );
+			PKABORT;
+		}
 		const double cov = cordero_covalent_radius( Z );
 		radii.push_back( cov );
 		m_IN.pkiprintf(
@@ -3703,7 +3735,8 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( double cutoff ) {
 			else if ((S1 == 8) && (S2 == 8)) // O-O
 				ref = 2.5;
 			//double r0 = std::clamp( ref, std::min( tcut/4.5, /*1.35*ref*/ 1.5 ), tcut/2.2 );
-			double r0 = std::clamp( ref, 1.4, tcut/2.2 );
+			// The upper bound wins for tcut < 3.08 (std::clamp needs lo <= hi)
+			double r0 = std::min( std::max( ref, 1.4 ), tcut/2.2 );
 			r0_mat( s1, s2 ) = r0;
 		}
 	}
@@ -3731,34 +3764,37 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( double cutoff ) {
 }
 
 
+#endif
+
+
 
 
 #ifdef PK_RADIAL_AGNESI
 
 
-	// Kovalente Radien in Angstrom nach Cordero et al., Dalton Trans. 2008, 2832–2838
-	// Konvention wie in ASE/MACE: C (sp3 = 0.76), Mn/Fe/Co (low-spin).
+	// Covalent radii in Angstrom from Cordero et al., Dalton Trans. 2008, 2832â€“2838
+	// Convention as in ASE/MACE: C (sp3 = 0.76), Mn/Fe/Co (low-spin).
 	double cordero_covalent_radius(int Z) {
-	  static constexpr std::array<double, 97> kRadii = {
-		  0.00,                                                        // 0: Dummy
-		  0.31, 0.28, 1.28, 0.96, 0.84, 0.76, 0.71, 0.66, 0.57, 0.58, // 1–10:  H  – Ne
-		  1.66, 1.41, 1.21, 1.11, 1.07, 1.05, 1.02, 1.06, 2.03, 1.76, // 11–20: Na – Ca
-		  1.70, 1.60, 1.53, 1.39, 1.39, 1.32, 1.26, 1.24, 1.32, 1.22, // 21–30: Sc – Zn
-		  1.22, 1.20, 1.19, 1.20, 1.20, 1.16, 2.20, 1.95, 1.90, 1.75, // 31–40: Ga – Zr
-		  1.64, 1.54, 1.47, 1.46, 1.42, 1.39, 1.45, 1.44, 1.42, 1.39, // 41–50: Nb – Sn
-		  1.39, 1.38, 1.39, 1.40, 2.44, 2.15, 2.07, 2.04, 2.03, 2.01, // 51–60: Sb – Nd
-		  1.99, 1.98, 1.98, 1.96, 1.94, 1.92, 1.92, 1.89, 1.90, 1.87, // 61–70: Pm – Yb
-		  1.87, 1.75, 1.70, 1.62, 1.51, 1.44, 1.41, 1.36, 1.36, 1.32, // 71–80: Lu – Hg
-		  1.45, 1.46, 1.48, 1.40, 1.50, 1.50, 2.60, 2.21, 2.15, 2.06, // 81–90: Tl – Th
-		  2.00, 1.96, 1.90, 1.87, 1.80, 1.69                          // 91–96: Pa – Cm
+	  static constexpr std::array<double, 97> cRadii = {
+		  0.00,                                                       //  0: Dummy
+		  0.31, 0.28, 1.28, 0.96, 0.84, 0.76, 0.71, 0.66, 0.57, 0.58, //  1â€“10: H  â€“ Ne
+		  1.66, 1.41, 1.21, 1.11, 1.07, 1.05, 1.02, 1.06, 2.03, 1.76, // 11â€“20: Na â€“ Ca
+		  1.70, 1.60, 1.53, 1.39, 1.39, 1.32, 1.26, 1.24, 1.32, 1.22, // 21â€“30: Sc â€“ Zn
+		  1.22, 1.20, 1.19, 1.20, 1.20, 1.16, 2.20, 1.95, 1.90, 1.75, // 31â€“40: Ga â€“ Zr
+		  1.64, 1.54, 1.47, 1.46, 1.42, 1.39, 1.45, 1.44, 1.42, 1.39, // 41â€“50: Nb â€“ Sn
+		  1.39, 1.38, 1.39, 1.40, 2.44, 2.15, 2.07, 2.04, 2.03, 2.01, // 51â€“60: Sb â€“ Nd
+		  1.99, 1.98, 1.98, 1.96, 1.94, 1.92, 1.92, 1.89, 1.90, 1.87, // 61â€“70: Pm â€“ Yb
+		  1.87, 1.75, 1.70, 1.62, 1.51, 1.44, 1.41, 1.36, 1.36, 1.32, // 71â€“80: Lu â€“ Hg
+		  1.45, 1.46, 1.48, 1.40, 1.50, 1.50, 2.60, 2.21, 2.15, 2.06, // 81â€“90: Tl â€“ Th
+		  2.00, 1.96, 1.90, 1.87, 1.80, 1.69                          // 91â€“96: Pa â€“ Cm
 	  };
 
-	  if (Z < 1 || Z >= static_cast<int>(kRadii.size())) {
-		throw std::out_of_range(
-			"Kein Cordero-Kovalenzradius verfuegbar fuer Ordnungszahl Z = " +
-			std::to_string(Z));
+	  if (Z < 1 || Z >= static_cast<int>(cRadii.size())) {
+		pkprintf_err( "\ncordero_covalent_radius(): Error: No covalent radius for atomic number %d (known for 1 to %d).\n\n",
+			Z, (int)cRadii.size() - 1 );
+		PKABORT;
 	  }
-	  return kRadii[Z];
+	  return cRadii[Z];
 	}
 
 

@@ -112,7 +112,9 @@ class CPKXFlareSelector_ScaledLocal;
 
 
 
-double cordero_covalent_radius( int Z );
+#ifdef PK_RADIAL_AGNESI
+	double cordero_covalent_radius( int Z );
+#endif
 
 
 
@@ -136,9 +138,9 @@ public:
 class CPKXFlareKernelFingerprint {
 public:
 
-	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode;
+	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode, m_sRadialBasis, m_sCutoffFunction;
 	int m_iKernelPower;
-	int m_iNBasRad, m_iLMax;
+	int m_iNBasRad, m_iLMax, m_iCutoffExpo;
 	std::vector<double> m_faCutoff; // As given, before the expansion by cutoff_mode
 };
 

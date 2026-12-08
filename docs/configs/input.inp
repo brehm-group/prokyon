@@ -130,6 +130,16 @@ restart = false
 			# pairs    : requires n*(n+1)/2 values, the cutoff per pair of species, e.g. {c_11, c_12, c_13, c_22, c_23, c_33} for 3 species
 			# Species are ordered by first appearance in the trajectory
 			cutoff_mode = uniform
+			# Radial basis set: {chebyshev, agnesi} (default: chebyshev)
+			# chebyshev : Chebyshev polynomials of the distance on [0, cutoff]
+			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance (p = 2, q = 4, r0 per species pair from covalent radii)
+			radial_basis = chebyshev
+			# Cutoff function: {quadratic, polynomial} (default: quadratic)
+			# quadratic  : (cutoff - r)^2
+			# polynomial : smooth polynomial of Klicpera et al. (arXiv:2003.03123) with exponent cutoff_expo
+			cutoff_function = quadratic
+			# Exponent of the polynomial cutoff function, an integer >= 1 (default: 6)
+			cutoff_expo = 6
 
 		</Descriptor>
 

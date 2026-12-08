@@ -140,8 +140,8 @@ CXF_B2::CXF_B2(
 {
 
 	if (radial_basis == "chebyshev_agnesi") {
-	  throw std::invalid_argument(
-		  "Fuer 'chebyshev_agnesi' bitte den B2-Konstruktor mit r0_matrix verwenden.");
+		m_IN.pkiprintf_err( "\nCXF_B2::CXF_B2(): Error: The radial basis \"chebyshev_agnesi\" needs the constructor with an r0 matrix.\n\n" );
+		PKABORT;
 	}
 
 	m_descriptor_name = "B2";
@@ -296,7 +296,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 				m_IN, single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
 				cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
 				m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-				m_cutoffs, agnesi_params
+				m_cutoffs, m_agnesi_params
 			);
 
 		#else
@@ -2328,8 +2328,6 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 		if ((r0_mat.GetRows() != n_species) || (r0_mat.GetCols() != n_species)) {
 			m_IN.pkiprintf_err( "\nCXF_B2::init_agnesi(): Error: r0_mat has incorrect dimensions.\n\n" );
 			PKABORT;
-	
-			throw std::invalid_argument("r0_matrix muss Dimension nos x nos haben.");
 		}
 
 		//if (!r0_mat.isApprox(r0_mat.transpose(), 1e-12)) {
@@ -2355,7 +2353,7 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 		}
 
 		m_agnesi_params.enabled = true;
-		m_radial_basis = "chebyshev_agnesi"; // String-Member bleibt synchron!
+		m_radial_basis = "chebyshev_agnesi"; // Keeps the string member in sync
 		m_radial_pointer = chebyshev_agnesi;
 	}
 

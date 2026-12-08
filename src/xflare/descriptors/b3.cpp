@@ -1731,9 +1731,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			#endif
 
 
-			// Reset the endpoint of the radial basis set.
-			new_radial_hyps[ 1 ] = rcut;
-
 			// Store neighbor coordinates.
 			neighbor_coordinates( neighbor_index, 0 ) = x;
 			neighbor_coordinates( neighbor_index, 1 ) = y;
@@ -2186,13 +2183,11 @@ CPKLAMatrixD CXF_B3::compute_force_dervs(
 		if ((r0_mat.GetRows() != n_species) || (r0_mat.GetCols() != n_species)) {
 			m_IN.pkiprintf_err( "\nCXF_B3::init_agnesi(): Error: r0_mat has incorrect dimensions.\n\n" );
 			PKABORT;
-	
-			throw std::invalid_argument("r0_matrix muss Dimension nos x nos haben.");
 		}
 
 		//if (!r0_mat.isApprox(r0_mat.transpose(), 1e-12)) {
 		if (!r0_mat.IsSymmetric( 1.0e-12 )) {
-			m_IN.pkiprintf_err( "\nCXF_B2::init_agnesi(): Error: r0_mat is not symmetric.\n\n" );
+			m_IN.pkiprintf_err( "\nCXF_B3::init_agnesi(): Error: r0_mat is not symmetric.\n\n" );
 			PKABORT;
 		}
 
@@ -2213,7 +2208,7 @@ CPKLAMatrixD CXF_B3::compute_force_dervs(
 		}
 
 		m_agnesi_params.enabled = true;
-		m_radial_basis = "chebyshev_agnesi"; // String-Member bleibt synchron!
+		m_radial_basis = "chebyshev_agnesi"; // Keeps the string member in sync
 		m_radial_pointer = chebyshev_agnesi;
 	}
 
