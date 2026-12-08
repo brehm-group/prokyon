@@ -114,6 +114,10 @@ class CPKXFlareSelector_ScaledLocal;
 
 double cordero_covalent_radius( int Z );
 
+// Agnesi r0 for each pair of species from their atomic numbers and the cutoff matrix
+CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string> & labels, const std::vector<int> & ordinals,
+		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, bool print );
+
 
 
 

@@ -3798,6 +3798,23 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 	}
 
 
+	CPKLAMatrixD r0_mat = agnesi_r0_matrix( m_IN, GetSystem()->m_saTypes, GetSystem()->m_iaTypeOrd, cutoffs, nbas_rad, true /*print*/ );
+
+
+	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Agnesi Transformation Setup of Kernel %d <<<<\n\n", KernelCount() );
+
+	return r0_mat;
+}
+
+
+
+
+CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string> & labels, const std::vector<int> & ordinals,
+		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, bool print ) {
+
+	const int n_species = (int)ordinals.size();
+
+
 	// First step: Create matrix of closest expected distances for element pairs.
 	// We use the sum of covalent radii. An exception is hydrogen, where we take 1.5 instead
 	// (not considering H-H bonds here). And for C-C, we pick 1.2 to account for triple bonds.
@@ -3806,12 +3823,12 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 	// It is not critical if a pair of atoms goes below that distance. It is just in a region
 	// of slightly lower spatial basis resolution then.
 
-	CPKLAMatrixD closest_mat = CPKLAMatrixD( m_IN, n_species, n_species );
+	CPKLAMatrixD closest_mat = CPKLAMatrixD( inst, n_species, n_species );
 
 	for (int zr=0;zr<n_species;zr++) {
-		const int Z1 = GetSystem()->m_iaTypeOrd[ zr ];
+		const int Z1 = ordinals[ zr ];
 		for (int zc=0;zc<n_species;zc++) {
-			const int Z2 = GetSystem()->m_iaTypeOrd[ zc ];
+			const int Z2 = ordinals[ zc ];
 			double closest_dist;
 			if ((Z1 == 1) && (Z2 == 1)) // H-H
 				closest_dist = 1.5;
@@ -3830,19 +3847,22 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 		}
 	}
 
-	m_IN.pkiprintf( "\n" );
-	m_IN.pkiprintf( "  Closest expected distance matrix:\n" );
+	if (print) {
 
-	m_IN.pkiprintf( "    " );
-	for (int zc=0;zc<n_species;zc++)
-		m_IN.pkiprintf( "%7s", GetSystem()->m_saTypes[ zc ].c_str() );
-	m_IN.pkiprintf( "\n" );
+		inst.pkiprintf( "\n" );
+		inst.pkiprintf( "  Closest expected distance matrix:\n" );
 
-	for (int zr=0;zr<n_species;zr++) {
-		m_IN.pkiprintf( "  %2s", GetSystem()->m_saTypes[ zr ].c_str() );
+		inst.pkiprintf( "    " );
 		for (int zc=0;zc<n_species;zc++)
-			m_IN.pkiprintf( "  %5.3f", closest_mat( zr, zc ) );
-		m_IN.pkiprintf( "\n" );
+			inst.pkiprintf( "%7s", labels[ zc ].c_str() );
+		inst.pkiprintf( "\n" );
+
+		for (int zr=0;zr<n_species;zr++) {
+			inst.pkiprintf( "  %2s", labels[ zr ].c_str() );
+			for (int zc=0;zc<n_species;zc++)
+				inst.pkiprintf( "  %5.3f", closest_mat( zr, zc ) );
+			inst.pkiprintf( "\n" );
+		}
 	}
 
 
@@ -3850,7 +3870,7 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 	// expected distance still resides in the high-resultion regime. This depends on the number
 	// of radial basis functions used.
 
-	CPKLAMatrixD r0_mat( m_IN, n_species, n_species ); // = agnesi_r0_matrix( m_IN, GetSystem()->m_iaTypeOrd, cutoffs );
+	CPKLAMatrixD r0_mat( inst, n_species, n_species ); // = agnesi_r0_matrix( m_IN, GetSystem()->m_iaTypeOrd, cutoffs );
 
 	for (int zr=0;zr<n_species;zr++) {
 		for (int zc=0;zc<n_species;zc++) {
@@ -3865,23 +3885,24 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 		}
 	}
 
-	m_IN.pkiprintf( "\n" );
-	m_IN.pkiprintf( "  Agnesi r0 matrix:\n" );
+	if (print) {
 
-	m_IN.pkiprintf( "    " );
-	for (int zc=0;zc<n_species;zc++)
-		m_IN.pkiprintf( "%7s", GetSystem()->m_saTypes[ zc ].c_str() );
-	m_IN.pkiprintf( "\n" );
+		inst.pkiprintf( "\n" );
+		inst.pkiprintf( "  Agnesi r0 matrix:\n" );
 
-	for (int zr=0;zr<n_species;zr++) {
-		m_IN.pkiprintf( "  %2s", GetSystem()->m_saTypes[ zr ].c_str() );
+		inst.pkiprintf( "    " );
 		for (int zc=0;zc<n_species;zc++)
-			m_IN.pkiprintf( "  %5.3f", r0_mat( zr, zc ) );
-		m_IN.pkiprintf( "\n" );
+			inst.pkiprintf( "%7s", labels[ zc ].c_str() );
+		inst.pkiprintf( "\n" );
+
+		for (int zr=0;zr<n_species;zr++) {
+			inst.pkiprintf( "  %2s", labels[ zr ].c_str() );
+			for (int zc=0;zc<n_species;zc++)
+				inst.pkiprintf( "  %5.3f", r0_mat( zr, zc ) );
+			inst.pkiprintf( "\n" );
+		}
 	}
 
-
-	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Agnesi Transformation Setup of Kernel %d <<<<\n\n", KernelCount() );
 
 	return r0_mat;
 }
