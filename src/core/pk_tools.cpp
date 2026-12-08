@@ -2539,11 +2539,11 @@ void CheckSourceVersion() {
 
 	if (b) {
 
-		pkprintf_err( "\n" );
-		pkprintf_err( "!!!!    Warning    !!!!\n" );
-		pkprintf_err( "The object files do not belong to the same source code version.\n" );
-		pkprintf_err( "Something went wrong with compiling. Expect problems and crashes.\n" );
-		pkprintf_err( "\n" );
+		pkprintf_warn( "\n" );
+		pkprintf_warn( "!!!!    Warning    !!!!\n" );
+		pkprintf_warn( "The object files do not belong to the same source code version.\n" );
+		pkprintf_warn( "Something went wrong with compiling. Expect problems and crashes.\n" );
+		pkprintf_warn( "\n" );
 
 		WriteRevisionInfo();
 	}
@@ -2562,6 +2562,7 @@ double PKGetTime() {
 		return ((double)tv.tv_sec + tv.tv_usec / 1.0e6);
 	#endif
 }
+
 
 
 

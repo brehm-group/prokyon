@@ -2666,7 +2666,7 @@ extern "C" int prokyon_get_next_output_line_warning( const int instance, int *pn
 		return PK_ERR_INVALID_CALL;
 
 	if ((int)tline.length()+1 > *pnbuflen) {
-		pkprintf_err( "\nprokyon_get_next_output_line_warning(): Error: Destination buffer too short (%d < " PK_PF_ST ").\n\n",
+		pkprintf_warn( "\nprokyon_get_next_output_line_warning(): Error: Destination buffer too short (%d < " PK_PF_ST ").\n\n",
 			*pnbuflen, tline.length()+1 );
 		return PK_ERR_BUFFER_TOO_SMALL;
 	}
