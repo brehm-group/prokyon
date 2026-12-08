@@ -70,6 +70,11 @@ void validate_cutoff_matrix( const CPKLAMatrixD & cutoffs, int n_species, const 
 
 
 
+// Abort unless "nbas_rad" holds one radial basis size >= 1 for each of the n_species species.
+void validate_nbas_rad( const std::vector<int> & nbas_rad, int n_species, const char *desc_name );
+
+
+
 
 
 

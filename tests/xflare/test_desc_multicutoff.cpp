@@ -1,13 +1,20 @@
 #include <gtest/gtest.h>
 
+#include <functional>
+#include <map>
+#include <numeric>
+
 #include "test_descriptors.h"
+#include "../../src/xflare/descriptors/b1.h"
 #include "../../src/xflare/descriptors/b2.h"
+#include "../../src/xflare/descriptors/b2_norm.h"
+#include "../../src/xflare/descriptors/b2_simple.h"
 #include "../../src/xflare/descriptors/b3.h"
 
 
 
 /**
- * @brief Tests for the per-type-pair cutoff matrix.
+ * @brief Tests for the per-type-pair cutoff matrix and the per-neighbor-species radial basis sizes.
  *
  * Element (i, j) of the matrix is the cutoff for a central atom of species i and
  * a neighbor of species j. The matrix spans all nos species, of which only those
@@ -70,6 +77,87 @@ protected:
 				}
 			}
 		}
+	}
+
+	// Radial basis sizes n_max, n_max - 1, ... (at least 1) for the species present, 1 for the others.
+	std::vector<int> per_species_nbas_rad(int n_max) const {
+		std::vector<int> nbas_rad(nos, 1);
+		const std::vector<int> present = present_species();
+		for (int k = 0; k < (int)present.size(); k++)
+			nbas_rad[present[k]] = std::max(1, n_max - k);
+		return nbas_rad;
+	}
+
+	// Tuples n1 <= n2 <= ... of "order" radial channels, in the order the descriptors enumerate them.
+	static std::vector<std::vector<int>> channel_tuples(int n_radial, int order) {
+		std::vector<std::vector<int>> tuples;
+		std::vector<int> t(order, 0);
+		std::function<void(int, int)> fill = [&](int pos, int start) {
+			if (pos == order) {
+				tuples.push_back(t);
+				return;
+			}
+			for (int n = start; n < n_radial; n++) {
+				t[pos] = n;
+				fill(pos + 1, n);
+			}
+		};
+		fill(0, 0);
+		return tuples;
+	}
+
+	// Every column of "sub" (radial basis sizes nbas_rad) has to equal the column of "full" (n_max for
+	// every species) that pairs the same radial channels. "order" is the number of channels per column
+	// (1: B1, B2_Simple; 2: B2; 3: B3) and n_l the number of columns per channel tuple.
+	void expect_column_subset(const CXF_DescriptorValues& sub, const CXF_DescriptorValues& full,
+			const std::vector<int>& nbas_rad, int n_max, int order, int n_l) {
+
+		// Channel k of species s is channel s * n_max + k of "full"
+		std::vector<int> to_full;
+		for (int s = 0; s < nos; s++)
+			for (int k = 0; k < nbas_rad[s]; k++)
+				to_full.push_back(s * n_max + k);
+
+		const std::vector<std::vector<int>> sub_tuples = channel_tuples((int)to_full.size(), order);
+		const std::vector<std::vector<int>> full_tuples = channel_tuples(nos * n_max, order);
+
+		std::map<std::vector<int>, int> full_index;
+		for (int i = 0; i < (int)full_tuples.size(); i++)
+			full_index[full_tuples[i]] = i;
+
+		ASSERT_EQ(sub.m_n_descriptors, (int)sub_tuples.size() * n_l);
+		ASSERT_EQ(full.m_n_descriptors, (int)full_tuples.size() * n_l);
+		ASSERT_EQ(sub.m_n_types, full.m_n_types);
+
+		int nonzero = 0;
+
+		for (int s = 0; s < sub.m_n_types; s++) {
+
+			ASSERT_EQ(sub.m_n_clusters_by_type[s], full.m_n_clusters_by_type[s]);
+
+			for (int c = 0; c < sub.m_n_clusters_by_type[s]; c++) {
+				for (int i = 0; i < (int)sub_tuples.size(); i++) {
+
+					std::vector<int> mapped(order);
+					for (int j = 0; j < order; j++)
+						mapped[j] = to_full[sub_tuples[i][j]];
+
+					const int i_full = full_index.at(mapped);
+
+					for (int l = 0; l < n_l; l++) {
+						const double a = (double)sub.m_descriptors[s](c, i * n_l + l);
+						const double b = (double)full.m_descriptors[s](c, i_full * n_l + l);
+						EXPECT_DOUBLE_EQ(a, b) << "Species " << s << ", cluster " << c << ", feature " << i * n_l + l
+							<< " differs from feature " << i_full * n_l + l << " of the uniform descriptor";
+						if (a != 0.0)
+							nonzero++;
+					}
+				}
+			}
+		}
+
+		// Guard against the check above passing just because everything is zero.
+		EXPECT_GT(nonzero, 0) << "All descriptors vanished, so the test proves nothing";
 	}
 
 };
@@ -245,4 +333,333 @@ TEST_F(MultiCutoffTest, RejectsCutoffBeyondNeighborList) {
 	std::vector<CXF_Descriptor*> calcs = {&desc};
 
 	EXPECT_DEATH(CXF_Structure(m_IN, cell, species, positions, cutoff, calcs), "");
+}
+
+
+// ---------------------------------------------------------------------------
+// A uniform list of radial basis sizes has to reproduce the scalar path exactly.
+// ---------------------------------------------------------------------------
+TEST_F(MultiCutoffTest, UniformNbasRadMatchesScalarB1) {
+
+	std::vector<int> b1_settings = {nos, N, 0};
+
+	CXF_B1 desc_scalar(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings);
+	CXF_B1 desc_list(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings,
+		CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff), std::vector<int>(nos, N));
+
+	std::vector<CXF_Descriptor*> scalar_calcs = {&desc_scalar};
+	std::vector<CXF_Descriptor*> list_calcs = {&desc_list};
+
+	CXF_Structure struc_scalar(m_IN, cell, species, positions, cutoff, scalar_calcs);
+	CXF_Structure struc_list(m_IN, cell, species, positions, cutoff, list_calcs);
+
+	expect_same_values(desc_scalar.compute_struc(struc_scalar), desc_list.compute_struc(struc_list));
+}
+
+
+TEST_F(MultiCutoffTest, UniformNbasRadMatchesScalarB2) {
+
+	CXF_B2 desc_scalar(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+	CXF_B2 desc_list(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
+		CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff), std::vector<int>(nos, N));
+
+	std::vector<CXF_Descriptor*> scalar_calcs = {&desc_scalar};
+	std::vector<CXF_Descriptor*> list_calcs = {&desc_list};
+
+	CXF_Structure struc_scalar(m_IN, cell, species, positions, cutoff, scalar_calcs);
+	CXF_Structure struc_list(m_IN, cell, species, positions, cutoff, list_calcs);
+
+	expect_same_values(desc_scalar.compute_struc(struc_scalar), desc_list.compute_struc(struc_list));
+}
+
+
+TEST_F(MultiCutoffTest, UniformNbasRadMatchesScalarB2Simple) {
+
+	CXF_B2_Simple desc_scalar(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+	CXF_B2_Simple desc_list(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
+		CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff), std::vector<int>(nos, N));
+
+	std::vector<CXF_Descriptor*> scalar_calcs = {&desc_scalar};
+	std::vector<CXF_Descriptor*> list_calcs = {&desc_list};
+
+	CXF_Structure struc_scalar(m_IN, cell, species, positions, cutoff, scalar_calcs);
+	CXF_Structure struc_list(m_IN, cell, species, positions, cutoff, list_calcs);
+
+	expect_same_values(desc_scalar.compute_struc(struc_scalar), desc_list.compute_struc(struc_list));
+}
+
+
+TEST_F(MultiCutoffTest, UniformNbasRadMatchesScalarB2Norm) {
+
+	CXF_B2_Norm desc_scalar(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings);
+	CXF_B2_Norm desc_list(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
+		CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff), std::vector<int>(nos, N));
+
+	std::vector<CXF_Descriptor*> scalar_calcs = {&desc_scalar};
+	std::vector<CXF_Descriptor*> list_calcs = {&desc_list};
+
+	CXF_Structure struc_scalar(m_IN, cell, species, positions, cutoff, scalar_calcs);
+	CXF_Structure struc_list(m_IN, cell, species, positions, cutoff, list_calcs);
+
+	expect_same_values(desc_scalar.compute_struc(struc_scalar), desc_list.compute_struc(struc_list));
+}
+
+
+TEST_F(MultiCutoffTest, UniformNbasRadMatchesScalarB3) {
+
+	std::vector<int> b3_settings = {nos, 2, 2};
+
+	CXF_B3 desc_scalar(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings);
+	CXF_B3 desc_list(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings,
+		CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff), std::vector<int>(nos, 2));
+
+	std::vector<CXF_Descriptor*> scalar_calcs = {&desc_scalar};
+	std::vector<CXF_Descriptor*> list_calcs = {&desc_list};
+
+	CXF_Structure struc_scalar(m_IN, cell, species, positions, cutoff, scalar_calcs);
+	CXF_Structure struc_list(m_IN, cell, species, positions, cutoff, list_calcs);
+
+	#ifdef PK_NDP_FAST_BRANCH
+		// The fast B3 code sums the norms and force dots in an order that changes between runs
+		expect_same_values(desc_scalar.compute_struc(struc_scalar), desc_list.compute_struc(struc_list), fast_branch_tolerance);
+	#else
+		expect_same_values(desc_scalar.compute_struc(struc_scalar), desc_list.compute_struc(struc_list));
+	#endif
+}
+
+
+// ---------------------------------------------------------------------------
+// The chebyshev basis does not depend on its size, so fewer radial functions for
+// a species only drop the columns of its higher channels: every column has to
+// equal the one of a uniform descriptor with the largest size.
+// ---------------------------------------------------------------------------
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetB1) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	std::vector<int> b1_settings = {nos, N, 0};
+	const std::vector<int> nbas_rad = per_species_nbas_rad(N);
+
+	CXF_B1 desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B1 desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, asymmetric_cutoffs());
+
+	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
+	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
+
+	CXF_Structure struc_sub(m_IN, cell, species, positions, cutoff, sub_calcs);
+	CXF_Structure struc_full(m_IN, cell, species, positions, cutoff, full_calcs);
+
+	expect_column_subset(desc_sub.compute_struc(struc_sub), desc_full.compute_struc(struc_full), nbas_rad, N, 1, 1);
+}
+
+
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetB2) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	const std::vector<int> nbas_rad = per_species_nbas_rad(N);
+
+	CXF_B2 desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B2 desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs());
+
+	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
+	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
+
+	CXF_Structure struc_sub(m_IN, cell, species, positions, cutoff, sub_calcs);
+	CXF_Structure struc_full(m_IN, cell, species, positions, cutoff, full_calcs);
+
+	expect_column_subset(desc_sub.compute_struc(struc_sub), desc_full.compute_struc(struc_full), nbas_rad, N, 2, lmax + 1);
+}
+
+
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetB2Simple) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	const std::vector<int> nbas_rad = per_species_nbas_rad(N);
+
+	CXF_B2_Simple desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B2_Simple desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs());
+
+	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
+	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
+
+	CXF_Structure struc_sub(m_IN, cell, species, positions, cutoff, sub_calcs);
+	CXF_Structure struc_full(m_IN, cell, species, positions, cutoff, full_calcs);
+
+	expect_column_subset(desc_sub.compute_struc(struc_sub), desc_full.compute_struc(struc_full), nbas_rad, N, 1, lmax + 1);
+}
+
+
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetB3) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	const int b3_n = 3;
+	std::vector<int> b3_settings = {nos, b3_n, 2};
+	const std::vector<int> nbas_rad = per_species_nbas_rad(b3_n);
+
+	CXF_B3 desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B3 desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs());
+
+	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
+	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
+
+	CXF_Structure struc_sub(m_IN, cell, species, positions, cutoff, sub_calcs);
+	CXF_Structure struc_full(m_IN, cell, species, positions, cutoff, full_calcs);
+
+	expect_column_subset(desc_sub.compute_struc(struc_sub), desc_full.compute_struc(struc_full), nbas_rad, b3_n, 3,
+		(int)desc_sub.m_angular_basis.size());
+}
+
+
+// ---------------------------------------------------------------------------
+// The normalized descriptor with per-species sizes has to be the unnormalized
+// one with the same sizes, divided by its norm.
+// ---------------------------------------------------------------------------
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadNormalizationB2Norm) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	const std::vector<int> nbas_rad = per_species_nbas_rad(N);
+
+	CXF_B2_Norm desc_norm(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B2 desc_raw(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
+
+	check_normalization(desc_norm, desc_raw);
+}
+
+
+// ---------------------------------------------------------------------------
+// The descriptor length follows from R, the total number of radial channels.
+// ---------------------------------------------------------------------------
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadDimensionality) {
+
+	const std::vector<int> nbas_rad = per_species_nbas_rad(N);
+	const int r = std::accumulate(nbas_rad.begin(), nbas_rad.end(), 0);
+	const CPKLAMatrixD cutoffs = CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff);
+
+	std::vector<int> b1_settings = {nos, N, 0};
+	CXF_B1 desc_b1(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, cutoffs, nbas_rad);
+	check_dimensionality(desc_b1, r);
+
+	CXF_B2 desc_b2(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs, nbas_rad);
+	check_dimensionality(desc_b2, (r * (r + 1) / 2) * (lmax + 1));
+
+	CXF_B2_Simple desc_b2_simple(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs, nbas_rad);
+	check_dimensionality(desc_b2_simple, r * (lmax + 1));
+
+	CXF_B2_Norm desc_b2_norm(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, cutoffs, nbas_rad);
+	check_dimensionality(desc_b2_norm, (r * (r + 1) / 2) * (lmax + 1));
+
+	std::vector<int> b3_settings = {nos, N, 2};
+	CXF_B3 desc_b3(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, cutoffs, nbas_rad);
+	check_dimensionality(desc_b3, (r * (r + 1) * (r + 2) / 6) * (int)desc_b3.m_angular_basis.size());
+}
+
+
+// ---------------------------------------------------------------------------
+// The analytical force derivatives have to stay exact with per-species sizes,
+// which also covers the species-block skip in the B2 force paths.
+// ---------------------------------------------------------------------------
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadB1) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	std::vector<int> b1_settings = {nos, N, 0};
+
+	CXF_B1 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
+}
+
+
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadB2) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	CXF_B2 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
+}
+
+
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadB2Simple) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	CXF_B2_Simple desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
+}
+
+
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadB2Norm) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	CXF_B2_Norm desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
+}
+
+
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadB3) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	std::vector<int> b3_settings = {nos, 3, 2};
+
+	CXF_B3 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs(), per_species_nbas_rad(3));
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
+}
+
+
+// ---------------------------------------------------------------------------
+// A list that does not give one size >= 1 per species has to be refused.
+// ---------------------------------------------------------------------------
+TEST_F(MultiCutoffTest, RejectsMissizedNbasRad) {
+
+	EXPECT_DEATH(
+		CXF_B2(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
+			CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff), std::vector<int>(nos - 1, N)),
+		"");
+}
+
+
+TEST_F(MultiCutoffTest, RejectsZeroNbasRad) {
+
+	std::vector<int> nbas_rad(nos, N);
+	nbas_rad[ 0 ] = 0;
+
+	EXPECT_DEATH(
+		CXF_B2(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
+			CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff), nbas_rad),
+		"");
 }

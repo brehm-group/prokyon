@@ -58,6 +58,7 @@
 #include <fstream> // File operations
 #include <iomanip> // setprecision
 #include <iostream>
+#include <numeric>
 #include <vector>
 
 
@@ -75,7 +76,7 @@
 			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
-			int nos, int N
+			int nos, int n_radial
 		);
 
 #endif
@@ -115,6 +116,8 @@ CXF_B1::CXF_B1(
 	const int n_species = descriptor_settings[ 0 ];
 	const double cutoff_val = radial_hyps[ 1 ];
 	m_cutoffs = CPKLAMatrixD::Constant( m_IN, n_species, n_species, cutoff_val );
+
+	m_nbas_rad.assign( n_species, descriptor_settings[ 1 ] );
 }
 
 
@@ -126,7 +129,8 @@ CXF_B1::CXF_B1(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
-		const CPKLAMatrixD & cutoffs
+		const CPKLAMatrixD & cutoffs,
+		const std::vector<int> & nbas_rad
 	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ), m_agnesi_params( inst ) {
 
 	m_descriptor_name = "B1";
@@ -143,6 +147,13 @@ CXF_B1::CXF_B1(
 	// Assign cutoff matrix.
 	validate_cutoff_matrix( cutoffs, descriptor_settings[ 0 ], m_descriptor_name.c_str() );
 	m_cutoffs = cutoffs;
+
+	if (nbas_rad.empty())
+		m_nbas_rad.assign( descriptor_settings[ 0 ], descriptor_settings[ 1 ] );
+	else {
+		validate_nbas_rad( nbas_rad, descriptor_settings[ 0 ], m_descriptor_name.c_str() );
+		m_nbas_rad = nbas_rad;
+	}
 }
 
 
@@ -202,8 +213,8 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	const int nos  = m_descriptor_settings[ 0 ];
-	const int N    = m_descriptor_settings[ 1 ];
 	const int lmax = 0;
+	const int n_radial = std::accumulate( m_nbas_rad.begin(), m_nbas_rad.end(), 0 );
 
 
 	CPKLAMatrixD single_bond_vals( m_IN );
@@ -220,7 +231,7 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 		m_IN,
 		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
 		cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-		m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+		m_cutoff_pointer, nos, m_nbas_rad, lmax, m_radial_hyps, m_cutoff_hyps, structure,
 		m_cutoffs, m_agnesi_params
 	);
 
@@ -244,7 +255,7 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 				m_IN,
 				B1_vals, B1_force_dervs, B1_norms, B1_force_dots, single_bond_vals,
 				force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-				descriptor_indices, nos, N, lmax
+				descriptor_indices, n_radial, lmax
 			);
 
 	#ifdef PK_NDP_FAST_BRANCH
@@ -265,7 +276,7 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 
 	// Initialize arrays.
 	//const int n_d = B1_vals.GetCols();
-	const int n_d = nos * N;
+	const int n_d = n_radial;
 	desc.m_n_descriptors = n_d;
 	desc.m_n_types = nos;
 	desc.m_n_atoms = noa;
@@ -392,7 +403,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				force_dervs,
 				unique_neighbor_count,
 				cumulative_neighbor_count,
-				nos, N
+				nos, n_radial
 			);	
 		}
 
@@ -425,7 +436,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			const std::vector<int> & descriptor_indices,
-			int nos, int N, int lmax
+			int n_radial, int lmax
 		) {
 
 		UNUSED(descriptor_indices);
@@ -439,7 +450,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		const int n_atoms     = single_bond_vals.GetCols();
 		const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-		const int n_d         = nos * N;
+		const int n_d         = n_radial;
 		const size_t n_atoms_sz = (size_t)n_atoms;
 		const size_t n_f_tot    = (size_t)n_neighbors * 3;
 
@@ -552,7 +563,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
-			int nos, int N
+			int nos, int n_radial
 		) {
 
 		PK_TIMER_START_2B( inst, XFLARE_B1_compute_b1 );
@@ -562,7 +573,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		#endif
 
 		const int n_atoms = desc.m_n_atoms;
-		const int n_d     = nos * N;
+		const int n_d     = n_radial;
 
 		if ((n_atoms == 0) || (n_d == 0)) {
 			PK_TIMER_STOP_2B( inst, XFLARE_B1_compute_b1 );
@@ -797,7 +808,7 @@ void compute_b1(
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
-		int nos, int N, int lmax
+		int n_radial, int lmax
 	) {
 
 	UNUSED(descriptor_indices); UNUSED(lmax);
@@ -812,7 +823,6 @@ void compute_b1(
 	const int n_atoms = single_bond_vals.GetCols();
 
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-	const int n_radial = nos * N;
 	const int n_d = n_radial;
 
 

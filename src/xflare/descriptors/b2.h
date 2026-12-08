@@ -70,7 +70,8 @@ public:
 
 
 	/**
-	* Construct the B2 descriptor with distinct cutoffs for each pair of species.
+	* Construct the B2 descriptor with distinct cutoffs for each pair of species,
+	* and optionally a radial basis size for each neighbor species (empty: descriptor_settings[ 1 ] for all).
 	*/
 	CXF_B2(
 		CPKInstance & inst,
@@ -78,7 +79,8 @@ public:
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
-		const CPKLAMatrixD & cutoffs
+		const CPKLAMatrixD & cutoffs,
+		const std::vector<int> & nbas_rad = std::vector<int>()
 	);
 
 
@@ -120,6 +122,9 @@ public:
 	std::vector<double> m_cutoff_hyps;
 	std::vector<int> m_descriptor_settings;
 
+	// Number of radial basis functions for each neighbor species
+	std::vector<int> m_nbas_rad;
+
 	/** Matrix of cutoff values, with element (i, j) corresponding to the cutoff
 	* assigned to the species pair (i, j), where i is the central species
 	* and j is the environment species.
@@ -153,7 +158,7 @@ void compute_b2(
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
-	int nos, int N, int lmax,
+	int n_radial, int lmax,
 	bool with_force_dervs = true
 );
 
@@ -176,7 +181,7 @@ void compute_b2(
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			const std::vector<int> & descriptor_indices,
-			int nos, int N, int lmax,
+			int n_radial, int lmax,
 			bool with_force_dervs
 		);
 
@@ -187,7 +192,7 @@ void compute_b2(
 
 /**
 * Compute single bond vector with different cutoffs assigned to different
-* pairs of elements.
+* pairs of elements. Neighbor species s gets nbas_rad[ s ] radial functions.
 */
 void single_bond_multiple_cutoffs(
 	CPKInstance & inst,
@@ -203,7 +208,7 @@ void single_bond_multiple_cutoffs(
 	std::vector<int> & neighbor_indices,
 	std::function<void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> radial_function,
 	std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> cutoff_function,
-	int nos, int N, int lmax, const std::vector<double> & radial_hyps,
+	int nos, const std::vector<int> & nbas_rad, int lmax, const std::vector<double> & radial_hyps,
 	const std::vector<double> & cutoff_hyps, CXF_Structure & structure,
 	const CPKLAMatrixD & cutoffs, const CXF_AgnesiParams & agnesi
 );

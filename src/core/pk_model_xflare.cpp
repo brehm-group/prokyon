@@ -1801,7 +1801,7 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cut
 
 
 
-int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad, const char *cutoff_function,
+int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, const char *cutoff_function,
 		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
@@ -1822,7 +1822,7 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad, 
 	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
-	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
 	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
 	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
@@ -1835,7 +1835,8 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad, 
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
-		cutoffs
+		cutoffs,
+		n_rad
 	);
 
 	if (agnesi)
@@ -1895,7 +1896,7 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, cons
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function,
+int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
 		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
@@ -1913,7 +1914,7 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, 
 	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
-	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
 	descriptor_settings.push_back( l_max );
 
 	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
@@ -1926,7 +1927,8 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, 
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
-		cutoffs
+		cutoffs,
+		n_rad
 	);
 
 	if (agnesi)
@@ -1955,7 +1957,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -1984,7 +1986,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function,
+int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
 		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
@@ -2002,7 +2004,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int 
 	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
-	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
 	descriptor_settings.push_back( l_max );
 
 	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
@@ -2015,7 +2017,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int 
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
-		cutoffs
+		cutoffs,
+		n_rad
 	);
 
 	if (agnesi)
@@ -2071,7 +2074,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 
 
 
-int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function,
+int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
 		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
@@ -2089,7 +2092,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_
 	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
-	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
 	descriptor_settings.push_back( l_max );
 
 	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
@@ -2102,7 +2105,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
-		cutoffs
+		cutoffs,
+		n_rad
 	);
 
 	if (agnesi)
@@ -2160,7 +2164,7 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 
 
 
-int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function,
+int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
 		int cutoff_expo, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
@@ -2178,7 +2182,7 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, 
 	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
-	descriptor_settings.push_back( n_rad );
+	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
 	descriptor_settings.push_back( l_max );
 
 	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
@@ -2191,7 +2195,8 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, 
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
-		cutoffs
+		cutoffs,
+		n_rad
 	);
 
 	if (agnesi)
@@ -2451,6 +2456,26 @@ void CPKModel_XFlare::PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const {
 	}
 
 	m_IN.pkiprintf( "\n" );
+}
+
+
+
+
+void CPKModel_XFlare::PrintNBasRad( const std::vector<int> & nbas_rad ) const {
+
+	const int n_types = GetSystem()->m_iNSpecies;
+
+	m_IN.pkiprintf( "(per neighbor atom type):\n\n" );
+
+	m_IN.pkiprintf( "    %-4s", "" );
+	for (int b = 0; b < n_types; b++)
+		m_IN.pkiprintf( "%8s", GetSystem()->m_saTypes[ b ].c_str() );
+	m_IN.pkiprintf( "\n" );
+
+	m_IN.pkiprintf( "    %-4s", "" );
+	for (int b = 0; b < n_types; b++)
+		m_IN.pkiprintf( "%8d", nbas_rad[ b ] );
+	m_IN.pkiprintf( "\n\n" );
 }
 
 
@@ -3218,7 +3243,8 @@ int CPKModel_XFlare::WriteStateFile() {
 		fprintf( a, "power = %d\n", fp.m_iKernelPower );
 		fprintf( a, "<Descriptor>\n" );
 		fprintf( a, "type = %s\n", fp.m_sDescriptorType.c_str() );
-		fprintf( a, "nbas_rad = %d\n", fp.m_iNBasRad );
+		fprintf( a, "nbas_rad_mode = %s\n", fp.m_sNBasRadMode.c_str() );
+		CPKDatabase::WriteIntegerList( a, "nbas_rad", fp.m_iaNBasRad );
 		fprintf( a, "lmax = %d\n", fp.m_iLMax );
 		fprintf( a, "cutoff_mode = %s\n", fp.m_sCutoffMode.c_str() );
 		CPKDatabase::WriteRealList( a, "cutoff", fp.m_faCutoff );
@@ -3442,6 +3468,7 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 	CPKDatabaseSection *pd;
 	std::vector<std::string> sadiff;
 	std::vector<double> fa;
+	std::vector<int> ia;
 	std::string ts;
 	char buf[ 1024 ];
 	//double tf;
@@ -3476,11 +3503,28 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 			sadiff.push_back( buf );
 		}
 
-		if (!pd->GetInteger_Silent( ti, "nbas_rad" ))
-			sadiff.push_back( "nbas_rad: not stored" );
-		else if (ti != fp.m_iNBasRad) {
-			snprintf( buf, sizeof(buf), "nbas_rad: %d in the state file, %d in the input", ti, fp.m_iNBasRad );
+		if (!pd->GetFlag_Silent( ts, "nbas_rad_mode" ))
+			sadiff.push_back( "nbas_rad_mode: not stored" );
+		else if (!Match( ts, fp.m_sNBasRadMode.c_str() )) {
+			snprintf( buf, sizeof(buf), "nbas_rad_mode: %s in the state file, %s in the input", ts.c_str(), fp.m_sNBasRadMode.c_str() );
 			sadiff.push_back( buf );
+		}
+
+		if (!pd->GetIntegerList_Silent( ia, "nbas_rad" ))
+			sadiff.push_back( "nbas_rad: not stored" );
+		else if (ia != fp.m_iaNBasRad) {
+			ts = "nbas_rad: {";
+			for (z=0;z<(int)ia.size();z++) {
+				snprintf( buf, sizeof(buf), "%s %d", (z == 0) ? "" : ",", ia[ z ] );
+				ts += buf;
+			}
+			ts += " } in the state file, {";
+			for (z=0;z<(int)fp.m_iaNBasRad.size();z++) {
+				snprintf( buf, sizeof(buf), "%s %d", (z == 0) ? "" : ",", fp.m_iaNBasRad[ z ] );
+				ts += buf;
+			}
+			ts += " } in the input";
+			sadiff.push_back( ts );
 		}
 
 		if (!pd->GetInteger_Silent( ti, "lmax" ))
