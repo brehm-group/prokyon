@@ -28,6 +28,7 @@ add_executable(pktests
 	xflare/test_desc_b2_simple.cpp
 	xflare/test_desc_b3.cpp
 	xflare/test_desc_multicutoff.cpp
+	xflare/test_desc_agnesi.cpp
 	xflare/test_kern_dp.cpp
 	xflare/test_kern_ndp.cpp
 	xflare/test_kern_ndp_icm.cpp

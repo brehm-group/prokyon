@@ -75,7 +75,7 @@
 // Use XFlare's low-memory implementation?
 #define PK_XFLARE_LOWMEM
 
-// Store descriptor force derivatives in lower precision to save memory; possible values are 64, 32, and 16
+// Store descriptor derivatives in lower precision to save memory; possible values are 64, 32, and 16
 #define PK_XFLARE_LOWPREC_FORCE_DERVS 32
 
 // Store descriptor values in lower precision to save memory; possible values are 64, 32, and 16
@@ -83,9 +83,6 @@
 
 // MB's fast code branch for NDP kernels with B1/B2/B3 descriptors, requires LOWMEM
 #define PK_NDP_FAST_BRANCH
-
-// Use Agnesi transformation for the radial basis
-#define PK_RADIAL_AGNESI
 
 
 

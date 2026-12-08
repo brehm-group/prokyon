@@ -89,11 +89,7 @@
 
 
 CXF_B3::CXF_B3( CPKInstance & inst ) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ),
-		m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
-	#ifdef PK_RADIAL_AGNESI
-		, m_agnesi_params( inst )
-	#endif
-{
+		m_cutoffs( inst ), m_bFastBranch( fast_branch_default ), m_agnesi_params( inst ) {
 
 	m_descriptor_name = "B3";
 }
@@ -107,11 +103,8 @@ CXF_B3::CXF_B3(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
-	#ifdef PK_RADIAL_AGNESI
-		, m_agnesi_params( inst )
-	#endif
-{
+	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ),
+		m_agnesi_params( inst ) {
 
 	m_descriptor_name = "B3";
 
@@ -145,11 +138,8 @@ CXF_B3::CXF_B3(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
-	#ifdef PK_RADIAL_AGNESI
-		, m_agnesi_params( inst )
-	#endif
-{
+	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ),
+		m_agnesi_params( inst ) {
 
 	m_descriptor_name = "B3";
 
@@ -175,52 +165,6 @@ CXF_B3::CXF_B3(
 
 
 
-#ifdef PK_RADIAL_AGNESI
-
-
-	CXF_B3::CXF_B3(
-			CPKInstance & inst,
-			const std::string & radial_basis, const std::string & cutoff_function,
-			const std::vector<double> & radial_hyps,
-			const std::vector<double> & cutoff_hyps,
-			const std::vector<int> & descriptor_settings,
-			double agnesi_p,
-			double agnesi_q,
-			const CPKLAMatrixD &r0_matrix
-		) : CXF_B3( inst, "chebyshev", cutoff_function, radial_hyps,
-				cutoff_hyps, descriptor_settings ) {
-
-		UNUSED( radial_basis );
-
-		init_agnesi( r0_matrix, agnesi_p, agnesi_q );
-	}
-
-
-	CXF_B3::CXF_B3(
-			CPKInstance & inst,
-			const std::string & radial_basis, const std::string & cutoff_function,
-			const std::vector<double> & radial_hyps,
-			const std::vector<double> & cutoff_hyps,
-			const std::vector<int> & descriptor_settings,
-			const CPKLAMatrixD & cutoffs,
-			double agnesi_p,
-			double agnesi_q,
-			const CPKLAMatrixD &r0_matrix
-		) : CXF_B3( inst, "chebyshev", cutoff_function, { 0.0, ::max_cutoff( cutoffs ) },
-				cutoff_hyps, descriptor_settings, cutoffs ) {
-
-		UNUSED( radial_basis );
-		UNUSED( radial_hyps );
-
-		init_agnesi( r0_matrix, agnesi_p, agnesi_q );
-	}
-
-
-#endif
-
-
-
-
 double CXF_B3::max_cutoff() const {
 
 	return ::max_cutoff( m_cutoffs );
@@ -230,6 +174,12 @@ double CXF_B3::max_cutoff() const {
 
 
 void CXF_B3::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
+
+	// The file format has no place for r0, p, and q
+	if (m_agnesi_params.enabled) {
+		m_IN.pkiprintf_err( "\nCXF_B3::write_to_file(): Error: Mapping is not implemented for the Agnesi radial basis.\n\n" );
+		PKABORT;
+	}
 
 	// Report radial basis set.
 	coeff_file << m_radial_basis << "\n";
@@ -276,55 +226,27 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 
 	#ifdef PK_XFLARE_LOWMEM
 
-		#ifdef PK_RADIAL_AGNESI
-
-			complex_single_bond_multiple_cutoffs(
-				m_IN,
-				desc.m_complex_single_bond_vals, desc.m_complex_single_bond_force_dervs,
-				neighbor_coords, unique_neighbor_count, cumulative_neighbor_count,
-				descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
-				N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs, m_agnesi_params
-			);
-
-		#else
-
-			complex_single_bond_multiple_cutoffs(
-				m_IN,
-				desc.m_complex_single_bond_vals, desc.m_complex_single_bond_force_dervs,
-				neighbor_coords, unique_neighbor_count, cumulative_neighbor_count,
-				descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
-				N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs
-			);
-
-		#endif
+		complex_single_bond_multiple_cutoffs(
+			m_IN,
+			desc.m_complex_single_bond_vals, desc.m_complex_single_bond_force_dervs,
+			neighbor_coords, unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
+			N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs, m_agnesi_params
+		);
 
 	#else
 
 		CPKLAMatrixC single_bond_vals( m_IN );
-		
+
 		CPKLAMatrixC force_dervs( m_IN );
 
-		#ifdef PK_RADIAL_AGNESI
-
-			complex_single_bond_multiple_cutoffs(
-				m_IN,
-				single_bond_vals, force_dervs, neighbor_coords,
-				unique_neighbor_count, cumulative_neighbor_count,
-				descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
-				N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs, m_agnesi_params
-			);
-
-		#else
-
-			complex_single_bond_multiple_cutoffs(
-				m_IN,
-				single_bond_vals, force_dervs, neighbor_coords,
-				unique_neighbor_count, cumulative_neighbor_count,
-				descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
-				N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs
-			);
-
-		#endif
+		complex_single_bond_multiple_cutoffs(
+			m_IN,
+			single_bond_vals, force_dervs, neighbor_coords,
+			unique_neighbor_count, cumulative_neighbor_count,
+			descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
+			N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs, m_agnesi_params
+		);
 
 	#endif
 
@@ -1588,14 +1510,11 @@ void complex_single_bond_multiple_cutoffs(
 		std::vector<int> & neighbor_count,
 		std::vector<int> & cumulative_neighbor_count,
 		std::vector<int> & neighbor_indices,
-		std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_function,
-		std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
+		std::function<void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> radial_function,
+		std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> cutoff_function,
 		int nos, int N, int lmax, const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps, const CXF_Structure & structure,
-		const CPKLAMatrixD & cutoffs
-		#ifdef PK_RADIAL_AGNESI
-			, const CXF_AgnesiParams & agnesi
-		#endif
+		const CPKLAMatrixD & cutoffs, const CXF_AgnesiParams & agnesi
 	) {
 
 	PK_TIMER_START_2B( inst, XFLARE_B3_single_bond_mul_cut );
@@ -1675,12 +1594,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		#endif
 
 		// Initialize radial hyperparameters.
-		#ifdef PK_RADIAL_AGNESI
-			std::vector<double> new_radial_hyps =
-					agnesi.enabled ? std::vector<double>(6) : radial_hyps;
-		#else
-			std::vector<double> new_radial_hyps = radial_hyps;
-		#endif
+		std::vector<double> new_radial_hyps =
+				agnesi.enabled ? std::vector<double>(6) : radial_hyps;
 
 		// Initialize radial and spherical harmonic vectors.
 		std::vector<double> g  = std::vector<double>( N, 0 );
@@ -1716,23 +1631,16 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 			// Reset the endpoint of the radial basis set.
-			#ifdef PK_RADIAL_AGNESI
-				if (agnesi.enabled) {
-					new_radial_hyps[ 0 ] = agnesi.r0( central_species, neighbor_species );
-					new_radial_hyps[ 1 ] = agnesi.y_rc( central_species, neighbor_species );
-					new_radial_hyps[ 2 ] = agnesi.inv_span( central_species, neighbor_species );
-					new_radial_hyps[ 3 ] = agnesi.p;
-					new_radial_hyps[ 4 ] = agnesi.q;
-					new_radial_hyps[ 5 ] = agnesi.a;
-				} else
-					new_radial_hyps[ 1 ] = rcut;
-			#else
+			if (agnesi.enabled) {
+				new_radial_hyps[ 0 ] = agnesi.r0( central_species, neighbor_species );
+				new_radial_hyps[ 1 ] = agnesi.y_rc( central_species, neighbor_species );
+				new_radial_hyps[ 2 ] = agnesi.inv_span( central_species, neighbor_species );
+				new_radial_hyps[ 3 ] = agnesi.p;
+				new_radial_hyps[ 4 ] = agnesi.q;
+				new_radial_hyps[ 5 ] = agnesi.a;
+			} else
 				new_radial_hyps[ 1 ] = rcut;
-			#endif
 
-
-			// Reset the endpoint of the radial basis set.
-			new_radial_hyps[ 1 ] = rcut;
 
 			// Store neighbor coordinates.
 			neighbor_coordinates( neighbor_index, 0 ) = x;
@@ -2176,49 +2084,12 @@ CPKLAMatrixD CXF_B3::compute_force_dervs(
 
 
 
-#ifdef PK_RADIAL_AGNESI
+void CXF_B3::init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q ) {
 
-
-	void CXF_B3::init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q ) {
-
-		const int n_species = m_descriptor_settings[ 0 ];
-
-		if ((r0_mat.GetRows() != n_species) || (r0_mat.GetCols() != n_species)) {
-			m_IN.pkiprintf_err( "\nCXF_B3::init_agnesi(): Error: r0_mat has incorrect dimensions.\n\n" );
-			PKABORT;
-	
-			throw std::invalid_argument("r0_matrix muss Dimension nos x nos haben.");
-		}
-
-		//if (!r0_mat.isApprox(r0_mat.transpose(), 1e-12)) {
-		if (!r0_mat.IsSymmetric( 1.0e-12 )) {
-			m_IN.pkiprintf_err( "\nCXF_B2::init_agnesi(): Error: r0_mat is not symmetric.\n\n" );
-			PKABORT;
-		}
-
-		m_agnesi_params.r0 = r0_mat;
-		m_agnesi_params.p = p;
-		m_agnesi_params.q = q;
-		m_agnesi_params.a = agnesi_a_coeff( p, q );
-		m_agnesi_params.y_rc.Resize( n_species, n_species );
-		m_agnesi_params.inv_span.Resize( n_species, n_species );
-
-		for (int s1 = 0; s1 < n_species; ++s1) {
-			for (int s2 = 0; s2 < n_species; ++s2) {
-				double a_dummy = 0.0;
-				agnesi_precompute_pair( r0_mat( s1, s2 ), m_cutoffs( s1, s2 ), p, q,
-										m_agnesi_params.y_rc( s1, s2 ),
-										m_agnesi_params.inv_span( s1, s2 ), a_dummy );
-			}
-		}
-
-		m_agnesi_params.enabled = true;
-		m_radial_basis = "chebyshev_agnesi"; // String-Member bleibt synchron!
-		m_radial_pointer = chebyshev_agnesi;
-	}
-
-
-#endif
+	m_agnesi_params.Init( r0_mat, m_cutoffs, p, q, m_descriptor_name.c_str() );
+	m_radial_basis = "chebyshev_agnesi"; // Keeps the string member in sync
+	m_radial_pointer = chebyshev_agnesi;
+}
 
 
 

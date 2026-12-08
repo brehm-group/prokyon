@@ -1230,9 +1230,9 @@ _nopredict:
 
 
 enum class CutoffType {
-  None,       // f_c(r) = 1 fuer r <= r_cut
-  Quadratic,  // FLARE-Standard: f_c(r) = (r_cut - r)^2
-  Polynomial  // Klicpera/DimeNet: C2-glattes Polynom mit Exponent cutoff_p
+  None,       // f_c(r) = 1 for r <= r_cut
+  Quadratic,  // FLARE default: f_c(r) = (r_cut - r)^2
+  Polynomial  // Klicpera/DimeNet: C2-smooth polynomial with exponent cutoff_p
 };
 
 
@@ -1256,7 +1256,7 @@ inline double eval_cutoff_factor(double r, double r_cut, CutoffType cutoff_type,
 
   // CutoffType::Polynomial (Klicpera et al., arXiv:2003.03123)
   if (cutoff_p < 1) {
-    throw std::invalid_argument("cutoff_p muss >= 1 sein (Standard: 5 oder 6).");
+    throw std::invalid_argument("cutoff_p must be >= 1 (default: 5 or 6).");
   }
   double d = r / r_cut;
   double d_p = 1.0;
@@ -1298,7 +1298,7 @@ inline std::vector<double> eval_scaled_chebyshev(double x, double fc, int N) {
 
 
 
-// 1. Agnesi-Chebyshev-Basisfunktionen (waehlbarer Cutoff)
+// 1. Agnesi-Chebyshev basis functions (selectable cutoff)
 std::vector<double> eval_agnesi_chebyshev_basis(
     double r, int N, double r_cut, double r0,
     double agnesi_p = 2.0, double agnesi_q = 4.0,
@@ -1306,14 +1306,14 @@ std::vector<double> eval_agnesi_chebyshev_basis(
     int cutoff_p = 6) {
   if (N <= 0) return {};
   if (r < 0.0) {
-    throw std::invalid_argument("Atomabstand r muss >= 0 sein.");
+    throw std::invalid_argument("Atom distance r must be >= 0.");
   }
   if (r_cut <= 0.0 || r0 <= 0.0) {
-    throw std::invalid_argument("r_cut und r0 muessen strikt positiv sein.");
+    throw std::invalid_argument("r_cut and r0 must be strictly positive.");
   }
   if (agnesi_p <= 0.0 || agnesi_q <= agnesi_p || agnesi_q <= 1.0) {
     throw std::invalid_argument(
-        "Agnesi-Exponenten muessen q > p > 0 und q > 1 erfuellen.");
+        "Agnesi exponents must fulfill q > p > 0 and q > 1.");
   }
 
   double fc = eval_cutoff_factor(r, r_cut, cutoff_type, cutoff_p);
@@ -1342,17 +1342,17 @@ std::vector<double> eval_agnesi_chebyshev_basis(
 
 
 
-// 2. Standard-Chebyshev-Basisfunktionen auf [r_min, r_cut] (waehlbarer Cutoff)
+// 2. Standard Chebyshev basis functions on [r_min, r_cut] (selectable cutoff)
 std::vector<double> eval_chebyshev_basis(
     double r, int N, double r_cut, double r_min = 0.0,
     CutoffType cutoff_type = CutoffType::Quadratic,
     int cutoff_p = 6) {
   if (N <= 0) return {};
   if (r < 0.0) {
-    throw std::invalid_argument("Atomabstand r muss >= 0 sein.");
+    throw std::invalid_argument("Atom distance r must be >= 0.");
   }
   if (r_cut <= r_min || r_min < 0.0) {
-    throw std::invalid_argument("Es muss 0 <= r_min < r_cut gelten.");
+    throw std::invalid_argument("0 <= r_min < r_cut must hold.");
   }
 
   double fc = eval_cutoff_factor(r, r_cut, cutoff_type, cutoff_p);

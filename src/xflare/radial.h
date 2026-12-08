@@ -134,28 +134,65 @@ void calculate_radial(
 	std::vector<double> & comb_vals, std::vector<double> & comb_x,
 	std::vector<double> & comb_y, std::vector<double> & comb_z,
 	std::function<void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> basis_function,
-	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
+	std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> cutoff_function,
 	double x, double y, double z, double r, double rcut, int N,
-	const std::vector<double> & radial_hyps, std::vector<double> cutoff_hyps
+	const std::vector<double> & radial_hyps, const std::vector<double> & cutoff_hyps
 );
 
 
 
 
-#ifdef PK_RADIAL_AGNESI
+double agnesi_a_coeff( double p, double q );
 
-	double agnesi_a_coeff( double p, double q );
 
-	void agnesi_precompute_pair( double r0, double r_cut, double p, double q,
-			double & y_rc, double & inv_span, double & a );
 
-	void chebyshev_agnesi_core( std::vector<double> & g, std::vector<double> & gx, double r,
-			int N, double r0, double y_rc, double inv_span, double p, double q, double a );
+void agnesi_precompute_pair(
+	double r0, double r_cut, double p, double q,
+	double & y_rc, double & inv_span, double & a
+);
 
-	void chebyshev_agnesi( std::vector<double> &g, std::vector<double> &gx, double r,
-			int N, const std::vector<double> & radial_hyps );
 
-#endif
+
+void chebyshev_agnesi_core(
+	std::vector<double> & g, std::vector<double> & gx, double r, int N,
+	double r0, double y_rc, double inv_span, double p, double q, double a
+);
+
+
+
+void chebyshev_agnesi(
+	std::vector<double> & g, std::vector<double> & gx,
+	double r, int N, const std::vector<double> & radial_hyps
+);
+
+
+
+
+// Agnesi transformation parameters for each pair of species (central, neighbor)
+struct CXF_AgnesiParams {
+
+	// Exponents p and q of the transformation (the ACE defaults)
+	static constexpr double default_p = 2.0;
+	static constexpr double default_q = 4.0;
+
+	explicit CXF_AgnesiParams( CPKInstance & inst ) : r0( inst ), y_rc( inst ), inv_span( inst ), m_IN( inst ) {
+	}
+
+	// Checks the r0 matrix and computes y_rc and inv_span for the given cutoff matrix
+	void Init(
+		const CPKLAMatrixD & r0_mat, const CPKLAMatrixD & cutoffs,
+		double agnesi_p, double agnesi_q, const char *desc_name
+	);
+
+	bool enabled = false;
+	double p = default_p;
+	double q = default_q;
+	double a = agnesi_a_coeff( p, q );
+	CPKLAMatrixD r0;
+	CPKLAMatrixD y_rc;
+	CPKLAMatrixD inv_span;
+	CPKInstance & m_IN;
+};
 
 
 

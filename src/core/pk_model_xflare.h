@@ -114,6 +114,9 @@ class CPKXFlareSelector_ScaledLocal;
 
 double cordero_covalent_radius( int Z );
 
+// Agnesi r0 for each pair of species from their atomic numbers and the cutoff matrix
+CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<int> & ordinals, const CPKLAMatrixD & cutoffs );
+
 
 
 
@@ -136,9 +139,9 @@ public:
 class CPKXFlareKernelFingerprint {
 public:
 
-	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode;
+	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode, m_sRadialBasis, m_sCutoffFunction;
 	int m_iKernelPower;
-	int m_iNBasRad, m_iLMax;
+	int m_iNBasRad, m_iLMax, m_iCutoffExpo;
 	std::vector<double> m_faCutoff; // As given, before the expansion by cutoff_mode
 };
 
@@ -460,11 +463,7 @@ private:
 	void HostKernelSet();
 
 
-	#ifdef PK_RADIAL_AGNESI
-
-		CPKLAMatrixD PrepareAgnesiR0Matrix( double cutoff );
-
-	#endif
+	CPKLAMatrixD PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoffs );
 
 
 	/***************************************************************************/

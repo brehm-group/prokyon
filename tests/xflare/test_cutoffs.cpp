@@ -91,6 +91,24 @@ TEST_F(CutoffTest, PolynomialCutoff) {
 }
 
 
+// Polynomial cutoff for every exponent: f(0) = 1, f(rcut) = f'(rcut) = 0, and f' inside the cutoff
+TEST_F(CutoffTest, PolynomialCutoffExponents) {
+	for (int p = 1; p <= 9; p++) {
+		cutoff_hyps = { (double)p };
+
+		polynomial_cutoff(rcut_vals, 0.0, rcut, cutoff_hyps);
+		EXPECT_NEAR(rcut_vals[0], 1.0, tolerance) << "p = " << p;
+
+		polynomial_cutoff(rcut_vals, rcut, rcut, cutoff_hyps);
+		EXPECT_NEAR(rcut_vals[0], 0.0, tolerance) << "p = " << p;
+		EXPECT_NEAR(rcut_vals[1], 0.0, tolerance) << "p = " << p;
+
+		for (double r : {0.3, 0.9, 1.5, 1.9})
+			check_derivative(polynomial_cutoff, r, cutoff_hyps);
+	}
+}
+
+
 // Power cutoff
 TEST_F(CutoffTest, PowerCutoff) {
 	double r = 1.0;

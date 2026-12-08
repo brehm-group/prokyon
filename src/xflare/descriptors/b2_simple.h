@@ -38,7 +38,7 @@
 #include "../../core/pk_global.h"
 
 #include "descriptor.h"
-#include "b2.h"
+#include "../radial.h"
 #include "../../core/pk_linalg.h"
 
 #include <string>
@@ -100,7 +100,11 @@ public:
 		) override;
 
 	#endif
-	
+
+
+	// Switches to the Agnesi radial basis; r0_mat holds r0 for each pair of species
+	void init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q );
+
 
 	/*********************************************************/
 
@@ -112,10 +116,7 @@ public:
 	std::vector<int> m_descriptor_settings;
 
 	CPKLAMatrixD m_cutoffs;
-
-	#ifdef PK_RADIAL_AGNESI
-		CXF_AgnesiParams m_agnesi_params;
-	#endif
+	CXF_AgnesiParams m_agnesi_params;
 };
 
 

@@ -47,7 +47,6 @@
 
 #include <cmath>
 #include <iostream>
-#include <stdexcept>
 
 
 
@@ -415,9 +414,9 @@ void calculate_radial(
 		std::vector<double> & comb_vals, std::vector<double> & comb_x,
 		std::vector<double> & comb_y, std::vector<double> & comb_z,
 		std::function<void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> basis_function,
-		std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
+		std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> cutoff_function,
 		double x, double y, double z, double r, double rcut, int N,
-		const std::vector<double> & radial_hyps, std::vector<double> cutoff_hyps
+		const std::vector<double> & radial_hyps, const std::vector<double> & cutoff_hyps
 	) {
 
 	UNUSED( inst ); // In case the timers are switched off
@@ -477,10 +476,6 @@ void set_radial_basis(
 		radial_pointer = fourier_half;
 	} else if (basis_name == "fourier") {
 		radial_pointer = fourier;
-#ifdef PK_RADIAL_AGNESI
-	} else if (basis_name == "chebyshev_agnesi") {
-		radial_pointer = chebyshev_agnesi;
-#endif
 	} else {
 		pkprintf_err( "\nset_radial_basis(): Error: Unknown basis type \"%s\".\n\n", basis_name.c_str() );
 		PKABORT;
@@ -490,142 +485,185 @@ void set_radial_basis(
 
 
 
-#ifdef PK_RADIAL_AGNESI
+double agnesi_a_coeff( double p, double q ) {
 
-
-	double agnesi_a_coeff( double p, double q ) {
-
-		if ((p <= 0.0) || (q <= p) || (q <= 1.0)) {
-			pkprintf_err( "\nagnesi_a_coeff(): Error: Exponents need to fulfill q > p > 0 and q > 1 (found p=%.3f, q=%.3f).\n\n",
-				p, q );
-			PKABORT;
-		}
-		return 2.0 * (2.0 * p * q - p - q) / (p * p + q * q + p + q);
+	if ((p <= 0.0) || (q <= p) || (q <= 1.0)) {
+		pkprintf_err( "\nagnesi_a_coeff(): Error: Exponents need to fulfill q > p > 0 and q > 1 (found p=%.3f, q=%.3f).\n\n",
+			p, q );
+		PKABORT;
 	}
 
+	return 2.0 * (2.0 * p * q - p - q) / (p * p + q * q + p + q);
+}
 
 
 
-	void agnesi_precompute_pair( double r0, double r_cut, double p, double q,
-			double & y_rc, double & inv_span, double & a ) {
 
-		if ((r0 <= 0.0) || (r_cut <= 0.0)) {
-			pkprintf_err( "\nagnesi_precompute_pair(): Error: r0 and r_cut need to be positive (found %f and %f).\n\n",
-				r0, r_cut );
-			PKABORT;
-		}
+void agnesi_precompute_pair(
+		double r0, double r_cut, double p, double q,
+		double & y_rc, double & inv_span, double & a
+	) {
 
-		a = agnesi_a_coeff(p, q);
-		double u_c = r_cut / r0;
-		double g_c = 0.0;
-
-		if (p == 2.0 && q == 4.0) {
-			double u2 = u_c * u_c;
-			g_c = (u2 * u2) / (1.0 + u2);
-		} else
-			g_c = std::pow(u_c, q) / (1.0 + std::pow(u_c, q - p));
-
-		y_rc = 1.0 / (1.0 + a * g_c);
-		inv_span = 2.0 / (1.0 - y_rc);
+	if ((r0 <= 0.0) || (r_cut <= 0.0)) {
+		pkprintf_err( "\nagnesi_precompute_pair(): Error: r0 and r_cut need to be positive (found %f and %f).\n\n",
+			r0, r_cut );
+		PKABORT;
 	}
 
+	a = agnesi_a_coeff( p, q );
 
+	const double u_c = r_cut / r0;
+	double g_c = 0.0;
 
+	if ((p == 2.0) && (q == 4.0)) {
+		const double u2 = u_c * u_c;
+		g_c = (u2 * u2) / (1.0 + u2);
+	} else
+		g_c = pow( u_c, q ) / (1.0 + pow( u_c, q - p ));
 
-	void chebyshev_agnesi_core( std::vector<double> & g, std::vector<double> & gx, double r,
-			int N, double r0, double y_rc, double inv_span, double p, double q, double a ) {
-
-		if (N <= 0)
-			return;
-
-		double x = -1.0;
-		double dx_dr = 0.0;
-
-		if (r > 0.0) {
-			double u = r / r0;
-			double y = 1.0;
-			double gp_u = 0.0;
-
-			if (p == 2.0 && q == 4.0) {
-				// Fast path without std::pow
-				double u2 = u * u;
-				double u3 = u2 * u;
-				double u4 = u2 * u2;
-				double inv_denom = 1.0 / (1.0 + u2);
-
-				y = 1.0 / (1.0 + a * u4 * inv_denom);
-				gp_u = 2.0 * u3 * (2.0 + u2) * inv_denom * inv_denom;
-			} else {
-				// Generic case (q > p > 0, q > 1)
-				double d = q - p;
-				double u_d = std::pow(u, d);
-				double u_qm1 = std::pow(u, q - 1.0);
-				double u_q = u_qm1 * u;
-				double inv_denom = 1.0 / (1.0 + u_d);
-
-				y = 1.0 / (1.0 + a * u_q * inv_denom);
-				gp_u = u_qm1 * (q + p * u_d) * inv_denom * inv_denom;
-			}
-
-			x = 1.0 - inv_span * (y - y_rc);
-			dx_dr = inv_span * (a / r0) * (y * y) * gp_u;
-		}
-
-		// Chebyshev recursion for T_n(x) and dT_n/dx
-		g[0] = 1.0;
-		gx[0] = 0.0;
-
-		if (N > 1) {
-			g[1] = x;
-			gx[1] = 1.0;
-		}
-
-		for (int n = 2; n < N; ++n) {
-			g[n] = 2.0 * x * g[n - 1] - g[n - 2];
-			gx[n] = 2.0 * g[n - 1] + 2.0 * x * gx[n - 1] - gx[n - 2];
-		}
-
-		// Chain rule: dT_n/dr = (dT_n/dx) * (dx/dr)
-		for (int n = 0; n < N; ++n)
-			gx[n] *= dx_dr;
-	}
+	y_rc = 1.0 / (1.0 + a * g_c);
+	inv_span = 2.0 / (1.0 - y_rc);
+}
 
 
 
 
-	void chebyshev_agnesi( std::vector<double> &g, std::vector<double> &gx,
-			double r, int N, const std::vector<double> & radial_hyps ) {
+void chebyshev_agnesi_core(
+		std::vector<double> & g, std::vector<double> & gx, double r, int N,
+		double r0, double y_rc, double inv_span, double p, double q, double a
+	) {
 
-		double r0 = 0.0, y_rc = 0.0, inv_span = 0.0, p = 2.0, q = 4.0, a = 0.0;
+	if (N <= 0)
+		return;
 
-		if (radial_hyps.size() == 6) {
-			// Fast path from single_bond_multiple_cutoffs (all pre-computed)
-			r0       = radial_hyps[0];
-			y_rc     = radial_hyps[1];
-			inv_span = radial_hyps[2];
-			p        = radial_hyps[3];
-			q        = radial_hyps[4];
-			a        = radial_hyps[5];
-		} else if (radial_hyps.size() == 2 || radial_hyps.size() == 4) {
-			// Fallback for single calls or unit tests: {r0, r_cut} or {r0, r_cut, p, q}
-			r0 = radial_hyps[0];
-			double r_cut = radial_hyps[1];
-			if (radial_hyps.size() == 4) {
-				p = radial_hyps[2];
-				q = radial_hyps[3];
-			}
-			agnesi_precompute_pair(r0, r_cut, p, q, y_rc, inv_span, a);
+	double x = -1.0;
+	double dx_dr = 0.0;
+
+	if (r > 0.0) {
+
+		const double u = r / r0;
+		double y = 1.0;
+		double gp_u = 0.0;
+
+		if ((p == 2.0) && (q == 4.0)) {
+			// Fast path without std::pow
+			const double u2 = u * u;
+			const double u3 = u2 * u;
+			const double u4 = u2 * u2;
+			const double inv_denom = 1.0 / (1.0 + u2);
+
+			y = 1.0 / (1.0 + a * u4 * inv_denom);
+			gp_u = 2.0 * u3 * (2.0 + u2) * inv_denom * inv_denom;
 		} else {
-			pkprintf_err( "\nchebyshev_agnesi(): Error: Expected 2, 4, or 6 entries in radial_hyps (found " PK_PF_ST ").\n\n",
-				radial_hyps.size() );
-			PKABORT;
+			// Generic case (q > p > 0, q > 1)
+			const double d = q - p;
+			const double u_d = pow( u, d );
+			const double u_qm1 = pow( u, q - 1.0 );
+			const double u_q = u_qm1 * u;
+			const double inv_denom = 1.0 / (1.0 + u_d);
+
+			y = 1.0 / (1.0 + a * u_q * inv_denom);
+			gp_u = u_qm1 * (q + p * u_d) * inv_denom * inv_denom;
 		}
 
-		chebyshev_agnesi_core(g, gx, r, N, r0, y_rc, inv_span, p, q, a);
+		x = 1.0 - inv_span * (y - y_rc);
+		dx_dr = inv_span * (a / r0) * (y * y) * gp_u;
 	}
 
+	// Chebyshev recursion for T_n(x) and dT_n/dx
+	g[ 0 ] = 1.0;
+	gx[ 0 ] = 0.0;
 
-#endif
+	if (N > 1) {
+		g[ 1 ] = x;
+		gx[ 1 ] = 1.0;
+	}
+
+	for (int n = 2; n < N; n++) {
+		g[ n ] = 2.0 * x * g[ n - 1 ] - g[ n - 2 ];
+		gx[ n ] = 2.0 * g[ n - 1 ] + 2.0 * x * gx[ n - 1 ] - gx[ n - 2 ];
+	}
+
+	// Chain rule: dT_n/dr = (dT_n/dx) * (dx/dr)
+	for (int n = 0; n < N; n++)
+		gx[ n ] *= dx_dr;
+}
+
+
+
+
+void chebyshev_agnesi(
+		std::vector<double> & g, std::vector<double> & gx,
+		double r, int N, const std::vector<double> & radial_hyps
+	) {
+
+	double r0 = 0.0, y_rc = 0.0, inv_span = 0.0, a = 0.0;
+	double p = CXF_AgnesiParams::default_p, q = CXF_AgnesiParams::default_q;
+
+	if (radial_hyps.size() == 6) {
+		// Fast path from single_bond_multiple_cutoffs (all pre-computed)
+		r0       = radial_hyps[ 0 ];
+		y_rc     = radial_hyps[ 1 ];
+		inv_span = radial_hyps[ 2 ];
+		p        = radial_hyps[ 3 ];
+		q        = radial_hyps[ 4 ];
+		a        = radial_hyps[ 5 ];
+	} else if ((radial_hyps.size() == 2) || (radial_hyps.size() == 4)) {
+		// Fallback for single calls or unit tests: {r0, r_cut} or {r0, r_cut, p, q}
+		r0 = radial_hyps[ 0 ];
+		const double r_cut = radial_hyps[ 1 ];
+		if (radial_hyps.size() == 4) {
+			p = radial_hyps[ 2 ];
+			q = radial_hyps[ 3 ];
+		}
+		agnesi_precompute_pair( r0, r_cut, p, q, y_rc, inv_span, a );
+	} else {
+		pkprintf_err( "\nchebyshev_agnesi(): Error: Expected 2, 4, or 6 entries in radial_hyps (found " PK_PF_ST ").\n\n",
+			radial_hyps.size() );
+		PKABORT;
+	}
+
+	chebyshev_agnesi_core( g, gx, r, N, r0, y_rc, inv_span, p, q, a );
+}
+
+
+
+
+void CXF_AgnesiParams::Init(
+		const CPKLAMatrixD & r0_mat, const CPKLAMatrixD & cutoffs,
+		double agnesi_p, double agnesi_q, const char *desc_name
+	) {
+
+	const int n_species = cutoffs.GetRows();
+
+	if ((r0_mat.GetRows() != n_species) || (r0_mat.GetCols() != n_species)) {
+		m_IN.pkiprintf_err( "\nCXF_AgnesiParams::Init(): Error: %s expects a %d x %d r0 matrix, but a %d x %d one was given.\n\n",
+			desc_name, n_species, n_species, r0_mat.GetRows(), r0_mat.GetCols() );
+		PKABORT;
+	}
+
+	//if (!r0_mat.isApprox(r0_mat.transpose(), 1e-12)) {
+	if (!r0_mat.IsSymmetric( 1.0e-12 )) {
+		m_IN.pkiprintf_err( "\nCXF_AgnesiParams::Init(): Error: The r0 matrix of %s is not symmetric.\n\n", desc_name );
+		PKABORT;
+	}
+
+	r0 = r0_mat;
+	p = agnesi_p;
+	q = agnesi_q;
+	a = agnesi_a_coeff( p, q );
+	y_rc.Resize( n_species, n_species );
+	inv_span.Resize( n_species, n_species );
+
+	for (int s1 = 0; s1 < n_species; s1++) {
+		for (int s2 = 0; s2 < n_species; s2++) {
+			double a_dummy = 0.0;
+			agnesi_precompute_pair( r0( s1, s2 ), cutoffs( s1, s2 ), p, q, y_rc( s1, s2 ), inv_span( s1, s2 ), a_dummy );
+		}
+	}
+
+	enabled = true;
+}
 
 
 

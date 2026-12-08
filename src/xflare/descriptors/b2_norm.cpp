@@ -111,55 +111,27 @@ CXF_DescriptorValues CXF_B2_Norm::compute_struc( CXF_Structure & structure ) {
 
 	#ifdef PK_XFLARE_LOWMEM
 
-		#ifdef PK_RADIAL_AGNESI
-
-			single_bond_multiple_cutoffs(
-				m_IN,
-				desc.m_single_bond_vals, desc.m_single_bond_force_dervs, neighbor_coords, unique_neighbor_count,
-				cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-				m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-				m_cutoffs, m_agnesi_params
-			);
-
-		#else
-
-			single_bond_multiple_cutoffs(
-				m_IN,
-				desc.m_single_bond_vals, desc.m_single_bond_force_dervs, neighbor_coords, unique_neighbor_count,
-				cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-				m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-				m_cutoffs
-			);
-
-		#endif
+		single_bond_multiple_cutoffs(
+			m_IN,
+			desc.m_single_bond_vals, desc.m_single_bond_force_dervs, neighbor_coords, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs, m_agnesi_params
+		);
 
 	#else
 
 		CPKLAMatrixD single_bond_vals( m_IN );
-		
+
 		CPKLAMatrixD force_dervs( m_IN );
 
-		#ifdef PK_RADIAL_AGNESI
-
-			single_bond_multiple_cutoffs(
-				m_IN,
-				single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
-				cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-				m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-				m_cutoffs, m_agnesi_params
-			);
-
-		#else
-
-			single_bond_multiple_cutoffs(
-				m_IN,
-				single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
-				cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-				m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-				m_cutoffs
-			);
-
-		#endif
+		single_bond_multiple_cutoffs(
+			m_IN,
+			single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoffs, m_agnesi_params
+		);
 
 	#endif
 

@@ -902,15 +902,19 @@ int CPKModel_XFlare::Parse_Input() {
 		if (!sec_desc->GetInteger( cutoff_expo, "cutoff_expo", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
+		if (cutoff_expo < 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_expo\" must be at least 1, but %d was given in input line %d.\n\n",
+				cutoff_expo, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
 		if (!sec_desc->GetFlag( ts, "radial_basis", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (Match( ts, "chebyshev" ))
 			radial_basis = "chebyshev";
-	#ifdef PK_RADIAL_AGNESI
 		else if (Match( ts, "agnesi" ))
 			radial_basis = "agnesi";
-	#endif
 		else {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown radial basis set \"%s\" in input line %d.\n\n",
 				ts.c_str(), li );
@@ -1030,6 +1034,9 @@ int CPKModel_XFlare::Parse_Input() {
 		fp.m_iNBasRad = nbas_rad;
 		fp.m_iLMax = lmax;
 		fp.m_faCutoff = cutoff;
+		fp.m_sRadialBasis = radial_basis;
+		fp.m_sCutoffFunction = cutoff_function;
+		fp.m_iCutoffExpo = cutoff_expo;
 
 		m_oaKernelFingerprints.push_back( fp );
 
