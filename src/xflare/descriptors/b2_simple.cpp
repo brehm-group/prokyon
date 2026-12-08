@@ -54,6 +54,7 @@
 #include <fstream> // File operations
 #include <iomanip> // setprecision
 #include <iostream>
+#include <numeric>
 
 
 
@@ -90,6 +91,8 @@ CXF_B2_Simple::CXF_B2_Simple(
 	const int n_species = descriptor_settings[ 0 ];
 	const double cutoff_val = radial_hyps[ 1 ];
 	m_cutoffs = CPKLAMatrixD::Constant( m_IN, n_species, n_species, cutoff_val );
+
+	m_nbas_rad.assign( n_species, descriptor_settings[ 1 ] );
 }
 
 
@@ -102,7 +105,8 @@ CXF_B2_Simple::CXF_B2_Simple(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
-		const CPKLAMatrixD & cutoffs
+		const CPKLAMatrixD & cutoffs,
+		const std::vector<int> & nbas_rad
 	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_agnesi_params( inst ) {
 
 	m_descriptor_name = "B2_Simple";
@@ -119,6 +123,13 @@ CXF_B2_Simple::CXF_B2_Simple(
 	// Assign cutoff matrix.
 	validate_cutoff_matrix( cutoffs, descriptor_settings[ 0 ], m_descriptor_name.c_str() );
 	m_cutoffs = cutoffs;
+
+	if (nbas_rad.empty())
+		m_nbas_rad.assign( descriptor_settings[ 0 ], descriptor_settings[ 1 ] );
+	else {
+		validate_nbas_rad( nbas_rad, descriptor_settings[ 0 ], m_descriptor_name.c_str() );
+		m_nbas_rad = nbas_rad;
+	}
 }
 
 
@@ -138,6 +149,14 @@ void CXF_B2_Simple::write_to_file( std::ofstream & coeff_file, int coeff_size ) 
 	if (m_agnesi_params.enabled) {
 		m_IN.pkiprintf_err( "\nCXF_B2_Simple::write_to_file(): Error: Mapping is not implemented for the Agnesi radial basis.\n\n" );
 		PKABORT;
+	}
+
+	// The file format has one radial basis size for all species
+	for (int s = 0; s < (int)m_nbas_rad.size(); s++) {
+		if (m_nbas_rad[ s ] != m_descriptor_settings[ 1 ]) {
+			m_IN.pkiprintf_err( "\nCXF_B2_Simple::write_to_file(): Error: Mapping is not implemented for per-species radial basis sizes.\n\n" );
+			PKABORT;
+		}
 	}
 
 	// Report radial basis set.
@@ -176,11 +195,11 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	const int nos  = m_descriptor_settings[ 0 ];
-	const int N    = m_descriptor_settings[ 1 ];
 	const int lmax = m_descriptor_settings[ 2 ];
+	const int n_radial = std::accumulate( m_nbas_rad.begin(), m_nbas_rad.end(), 0 );
 
 	CPKLAMatrixD single_bond_vals( m_IN );
-	
+
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		CPKLAMatrixCustom<CPKCustomFloat_ForceDervs> force_dervs( m_IN );
 	#else
@@ -191,7 +210,7 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 		m_IN,
 		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
 		cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-		m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+		m_cutoff_pointer, nos, m_nbas_rad, lmax, m_radial_hyps, m_cutoff_hyps, structure,
 		m_cutoffs, m_agnesi_params
 	);
 
@@ -208,7 +227,7 @@ CXF_DescriptorValues CXF_B2_Simple::compute_struc( CXF_Structure & structure ) {
 		m_IN,
 		B2_vals, B2_force_dervs, B2_norms, B2_force_dots,
 		single_bond_vals, force_dervs, unique_neighbor_count,
-		cumulative_neighbor_count, descriptor_indices, nos, N, lmax
+		cumulative_neighbor_count, descriptor_indices, n_radial, lmax
 	);
 
 	// Gather species information.
@@ -343,7 +362,7 @@ void compute_b2_simple(
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
-		int nos, int N, int lmax
+		int n_radial, int lmax
 	) {
 
 	UNUSED(descriptor_indices);
@@ -353,7 +372,6 @@ void compute_b2_simple(
 	const int n_atoms = single_bond_vals.GetCols();
 
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = n_radial * (lmax + 1);
 

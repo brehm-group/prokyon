@@ -9333,6 +9333,30 @@ static void envs_struc_b3(
 // -----------------------------------------------------------------------------
 // 4. Shared NormalizedDotProduct envs_struc() dispatcher (Regimes 1 & 2)
 // -----------------------------------------------------------------------------
+
+// The caches assume the same number of radial basis functions for every neighbor species
+static bool has_uniform_nbas_rad( const CXF_Descriptor *desc ) {
+
+	const std::vector<int> *pnbas;
+	const std::vector<int> *psettings;
+
+	switch (parse_desc_kind( desc->m_descriptor_name )) {
+		case DescKind::B1: pnbas = &((const CXF_B1*)desc)->m_nbas_rad; psettings = &((const CXF_B1*)desc)->m_descriptor_settings; break;
+		case DescKind::B2: pnbas = &((const CXF_B2*)desc)->m_nbas_rad; psettings = &((const CXF_B2*)desc)->m_descriptor_settings; break;
+		case DescKind::B3: pnbas = &((const CXF_B3*)desc)->m_nbas_rad; psettings = &((const CXF_B3*)desc)->m_descriptor_settings; break;
+		default: return true;
+	}
+
+	for (int n : *pnbas)
+		if (n != (*psettings)[ 1 ])
+			return false;
+
+	return true;
+}
+
+
+
+
 static bool is_single_kernel_supported( const CXF_SparseGP & gp, const int k ) {
 
 	const int n_kernels = gp.m_n_kernels;
@@ -9357,6 +9381,9 @@ static bool is_single_kernel_supported( const CXF_SparseGP & gp, const int k ) {
 		(parse_desc_kind( gp.m_oaDescriptors[ k ]->m_descriptor_name ) == DescKind::Unknown)) {
 		return false;
 	}
+
+	if (!has_uniform_nbas_rad( gp.m_oaDescriptors[ k ] ))
+		return false;
 
 	return true;
 }
@@ -9726,6 +9753,9 @@ bool CXF_FastPredContext::is_supported( const CXF_SparseGP & gp ) {
 			return false;
 
 		if ((gp.m_oaDescriptors[ k ] == nullptr) ||	(parse_desc_kind( gp.m_oaDescriptors[ k ]->m_descriptor_name ) == DescKind::Unknown))
+			return false;
+
+		if (!has_uniform_nbas_rad( gp.m_oaDescriptors[ k ] ))
 			return false;
 	}
 

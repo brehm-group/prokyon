@@ -320,6 +320,8 @@ public:
 
 	bool GetRealList_Silent( std::vector<double> & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
+	bool GetIntegerList_Silent( std::vector<int> & dest, const char *key, const char *fname=NULL, int *pline=NULL );
+
 
 
 	CPKDatabaseSection* CreateSubsection( const char *name, int source );

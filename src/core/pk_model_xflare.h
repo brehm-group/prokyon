@@ -139,9 +139,10 @@ public:
 class CPKXFlareKernelFingerprint {
 public:
 
-	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode, m_sRadialBasis, m_sCutoffFunction;
+	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode, m_sNBasRadMode, m_sRadialBasis, m_sCutoffFunction;
 	int m_iKernelPower;
-	int m_iNBasRad, m_iLMax, m_iCutoffExpo;
+	int m_iLMax, m_iCutoffExpo;
+	std::vector<int> m_iaNBasRad; // As given, before the expansion by nbas_rad_mode
 	std::vector<double> m_faCutoff; // As given, before the expansion by cutoff_mode
 };
 
@@ -334,7 +335,8 @@ private:
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad, const char *cutoff_function="quadratic",
+	// n_rad: radial basis size for each neighbor species
+	int AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, const char *cutoff_function="quadratic",
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
@@ -342,7 +344,7 @@ private:
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function="quadratic",
+	int AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
@@ -350,7 +352,7 @@ private:
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function="quadratic",
+	int AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
@@ -358,7 +360,7 @@ private:
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function="quadratic",
+	int AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
@@ -366,7 +368,7 @@ private:
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
-	int AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, int l_max, const char *cutoff_function="quadratic",
+	int AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
 		int cutoff_expo=6, const char *radial_basis="chebyshev" );
 
 
@@ -420,6 +422,9 @@ private:
 
 
 	void PrintCutoffMatrix( const CPKLAMatrixD & cutoffs ) const;
+
+
+	void PrintNBasRad( const std::vector<int> & nbas_rad ) const;
 
 
 	void PrintCURTypeCaps() const;

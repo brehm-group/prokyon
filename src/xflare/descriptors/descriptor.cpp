@@ -98,6 +98,26 @@ void validate_cutoff_matrix( const CPKLAMatrixD & cutoffs, int n_species, const 
 
 
 
+void validate_nbas_rad( const std::vector<int> & nbas_rad, int n_species, const char *desc_name ) {
+
+	if ((int)nbas_rad.size() != n_species) {
+		pkprintf_err( "\nvalidate_nbas_rad(): Error: %s expects %d radial basis sizes, but %d were given.\n\n",
+			desc_name, n_species, (int)nbas_rad.size() );
+		PKABORT;
+	}
+
+	for (int i = 0; i < n_species; i++) {
+		if (nbas_rad[ i ] < 1) {
+			pkprintf_err( "\nvalidate_nbas_rad(): Error: %s radial basis size of species %d is %d; it must be at least 1.\n\n",
+				desc_name, i, nbas_rad[ i ] );
+			PKABORT;
+		}
+	}
+}
+
+
+
+
 void CXF_Descriptor::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 
 	UNUSED(coeff_file); UNUSED(coeff_size);

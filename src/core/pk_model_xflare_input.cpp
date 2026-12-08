@@ -202,6 +202,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		}
 
 		sec_desc->CreateMissingEntry_Flag( "cutoff_mode", "uniform", PK_DATABASE_SOURCE_DEFAULT );
+
+		sec_desc->CreateMissingEntry_Flag( "nbas_rad_mode", "uniform", PK_DATABASE_SOURCE_DEFAULT );
 	}
 
 
@@ -921,15 +923,57 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
-		int nbas_rad, lmax;
+		std::vector<int> nbas_rad;
+		int nbas_rad_li, lmax;
 
-		if (!sec_desc->GetInteger( nbas_rad, "nbas_rad", "CPKModel_XFlare::Parse_Input()", &li ))
+		if (!sec_desc->GetIntegerList( nbas_rad, "nbas_rad", "CPKModel_XFlare::Parse_Input()", &nbas_rad_li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
-		if (nbas_rad < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nbas_rad\" must be at least 1, but %d was given in input line %d.\n\n",
-				nbas_rad, li );
+		for (z=0;z<(int)nbas_rad.size();z++) {
+			if (nbas_rad[ z ] < 1) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nbas_rad\" must be at least 1, but %d was given in input line %d.\n\n",
+					nbas_rad[ z ], nbas_rad_li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+		}
+
+
+		// "neighbor": one radial basis size per neighbor species
+		bool nbas_rad_by_type;
+
+		if (!sec_desc->GetFlag( ts, "nbas_rad_mode", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
+
+		fp.m_sNBasRadMode = ts;
+
+		if (Match( ts, "uniform" ))
+			nbas_rad_by_type = false;
+		else if (Match( ts, "neighbor" ))
+			nbas_rad_by_type = true;
+		else {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown nbas_rad mode \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		if (!nbas_rad_by_type && (nbas_rad.size() != 1)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: nbas_rad mode \"uniform\" needs exactly 1 value, but %d were given in input line %d.\n\n",
+				(int)nbas_rad.size(), nbas_rad_li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		if (nbas_rad_by_type) {
+
+			if (GetSystem()->m_iNSpecies < 1) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: nbas_rad mode \"neighbor\" needs the atom species, which are not yet known.\n\n" );
+				return PK_ERR_INVALID_CALL;
+			}
+
+			if ((int)nbas_rad.size() != GetSystem()->m_iNSpecies) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: nbas_rad mode \"neighbor\" needs %d value(s) for %d species, but %d were given in input line %d.\n\n",
+					GetSystem()->m_iNSpecies, GetSystem()->m_iNSpecies, (int)nbas_rad.size(), nbas_rad_li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
 		}
 
 		// B1 has no angular part (an "lmax" entry stays untouched and is reported as unknown)
@@ -985,7 +1029,7 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 
-		if (cutoff_mode == XFLARE_CUTOFF_MODE_UNIFORM) {
+		if ((cutoff_mode == XFLARE_CUTOFF_MODE_UNIFORM) && !nbas_rad_by_type) {
 
 			if (cutoff.size() != 1) {
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Cutoff mode \"uniform\" needs exactly 1 value, but %d were given in input line %d.\n\n",
@@ -994,11 +1038,11 @@ int CPKModel_XFlare::Parse_Input() {
 			}
 
 			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad,       cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad[ 0 ],       cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_expo, radial_basis ); break;
 			}
 
 		} else {
@@ -1022,16 +1066,25 @@ int CPKModel_XFlare::Parse_Input() {
 			m_IN.pkiprintf( "\nCutoff matrix of kernel %d (cutoff mode \"%s\"):\n", KernelCount(), ts.c_str() );
 			PrintCutoffMatrix( desc_cutoffs );
 
+			std::vector<int> desc_nbas_rad;
+
+			if (nbas_rad_by_type) {
+				desc_nbas_rad = nbas_rad;
+				m_IN.pkiprintf( "Radial basis sizes of kernel %d (mode \"neighbor\"):\n", KernelCount() );
+				PrintNBasRad( desc_nbas_rad );
+			} else
+				desc_nbas_rad.assign( GetSystem()->m_iNSpecies, nbas_rad[ 0 ] );
+
 			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, nbas_rad,       cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, desc_nbas_rad,       cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
 			}
 		}
 
-		fp.m_iNBasRad = nbas_rad;
+		fp.m_iaNBasRad = nbas_rad;
 		fp.m_iLMax = lmax;
 		fp.m_faCutoff = cutoff;
 		fp.m_sRadialBasis = radial_basis;

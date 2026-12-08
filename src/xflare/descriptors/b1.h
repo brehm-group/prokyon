@@ -66,13 +66,15 @@ public:
 	);
 
 
+	// nbas_rad: radial basis size for each neighbor species (empty: descriptor_settings[ 1 ] for all)
 	CXF_B1(
 		CPKInstance & inst,
 		const std::string & radial_basis, const std::string & cutoff_function,
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
-		const CPKLAMatrixD & cutoffs
+		const CPKLAMatrixD & cutoffs,
+		const std::vector<int> & nbas_rad = std::vector<int>()
 	);
 
 
@@ -113,6 +115,8 @@ public:
 	std::string m_radial_basis, m_cutoff_function;
 	std::vector<double> m_cutoff_hyps;
 	std::vector<int> m_descriptor_settings;
+	// Number of radial basis functions for each neighbor species
+	std::vector<int> m_nbas_rad;
 	CPKLAMatrixD m_cutoffs;
 	bool m_bFastBranch;
 	CXF_AgnesiParams m_agnesi_params;
@@ -140,7 +144,7 @@ void compute_b1(
 	const std::vector<int> & unique_neighbor_count,
 	const std::vector<int> & cumulative_neighbor_count,
 	const std::vector<int> & descriptor_indices,
-	int nos, int N, int lmax
+	int n_radial, int lmax
 );
 
 
@@ -159,7 +163,7 @@ void compute_b1(
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			const std::vector<int> & descriptor_indices,
-			int nos, int N, int lmax
+			int n_radial, int lmax
 		);
 
 #endif

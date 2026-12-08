@@ -74,7 +74,7 @@
 			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
-			int nos, int N, int lmax
+			int nos, int n_radial, int lmax
 		);
 
 #endif
@@ -114,6 +114,8 @@ CXF_B2::CXF_B2(
 	const int n_species = descriptor_settings[ 0 ];
 	const double cutoff_val = radial_hyps[ 1 ];
 	m_cutoffs = CPKLAMatrixD::Constant( m_IN, n_species, n_species, cutoff_val );
+
+	m_nbas_rad.assign( n_species, descriptor_settings[ 1 ] );
 }
 
 
@@ -125,7 +127,8 @@ CXF_B2::CXF_B2(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
-		const CPKLAMatrixD & cutoffs
+		const CPKLAMatrixD & cutoffs,
+		const std::vector<int> & nbas_rad
 	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ), m_agnesi_params( inst ) {
 
 	m_descriptor_name = "B2";
@@ -142,6 +145,13 @@ CXF_B2::CXF_B2(
 	// Assign cutoff matrix.
 	validate_cutoff_matrix( cutoffs, descriptor_settings[ 0 ], m_descriptor_name.c_str() );
 	m_cutoffs = cutoffs;
+
+	if (nbas_rad.empty())
+		m_nbas_rad.assign( descriptor_settings[ 0 ], descriptor_settings[ 1 ] );
+	else {
+		validate_nbas_rad( nbas_rad, descriptor_settings[ 0 ], m_descriptor_name.c_str() );
+		m_nbas_rad = nbas_rad;
+	}
 }
 
 
@@ -161,6 +171,14 @@ void CXF_B2::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 	if (m_agnesi_params.enabled) {
 		m_IN.pkiprintf_err( "\nCXF_B2::write_to_file(): Error: Mapping is not implemented for the Agnesi radial basis.\n\n" );
 		PKABORT;
+	}
+
+	// The file format has one radial basis size for all species
+	for (int s = 0; s < (int)m_nbas_rad.size(); s++) {
+		if (m_nbas_rad[ s ] != m_descriptor_settings[ 1 ]) {
+			m_IN.pkiprintf_err( "\nCXF_B2::write_to_file(): Error: Mapping is not implemented for per-species radial basis sizes.\n\n" );
+			PKABORT;
+		}
 	}
 
 	// Report radial basis set.
@@ -203,15 +221,15 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	const int nos  = m_descriptor_settings[ 0 ];
-	const int N    = m_descriptor_settings[ 1 ];
 	const int lmax = m_descriptor_settings[ 2 ];
+	const int n_radial = std::accumulate( m_nbas_rad.begin(), m_nbas_rad.end(), 0 );
 
 	#ifdef PK_XFLARE_LOWMEM
 
 		single_bond_multiple_cutoffs(
 			m_IN, desc.m_single_bond_vals, desc.m_single_bond_force_dervs, neighbor_coords,
 			unique_neighbor_count, cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoff_pointer, nos, m_nbas_rad, lmax, m_radial_hyps, m_cutoff_hyps, structure,
 			m_cutoffs, m_agnesi_params
 		);
 
@@ -224,7 +242,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 		single_bond_multiple_cutoffs(
 			m_IN, single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
 			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+			m_cutoff_pointer, nos, m_nbas_rad, lmax, m_radial_hyps, m_cutoff_hyps, structure,
 			m_cutoffs, m_agnesi_params
 		);
 
@@ -253,7 +271,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			compute_b2(
 				m_IN, B2_vals, B2_norms, B2_force_dots, desc.m_single_bond_vals,
 				desc.m_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-				descriptor_indices, nos, N, lmax
+				descriptor_indices, n_radial, lmax
 			);
 
 		#else
@@ -261,7 +279,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			compute_b2(
 				m_IN, B2_vals, B2_force_dervs, B2_norms, B2_force_dots, single_bond_vals,
 				force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-				descriptor_indices, nos, N, lmax
+				descriptor_indices, n_radial, lmax
 			);
 
 		#endif
@@ -284,7 +302,6 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 
 	// Initialize arrays.
 	//const int n_d = B2_vals.GetCols();
-	const int n_radial = nos * N;
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 	desc.m_n_descriptors = n_d;
 	desc.m_n_types = nos;
@@ -422,7 +439,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 				desc.m_single_bond_force_dervs,
 				unique_neighbor_count,
 				cumulative_neighbor_count,
-				nos, N, lmax
+				nos, n_radial, lmax
 			);
 		}
 
@@ -472,7 +489,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
-			int nos, int N, int lmax,
+			int n_radial, int lmax,
 			bool with_force_dervs
 		) {
 
@@ -481,7 +498,6 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 		#endif
 
 		const int n_atoms     = single_bond_vals.GetCols();
-		const int n_radial    = nos * N;
 		const int n_harmonics = (lmax + 1) * (lmax + 1);
 		const int n_bond      = n_radial * n_harmonics;
 		const int n_l         = lmax + 1;
@@ -1078,7 +1094,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
 			const std::vector<int> & descriptor_indices,
-			int nos, int N, int lmax,
+			int n_radial, int lmax,
 			bool with_force_dervs
 		) {
 
@@ -1088,7 +1104,6 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 
 		const int n_atoms     = single_bond_vals.GetCols();
 		const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-		const int n_radial    = nos * N;
 		const int n_d         = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
@@ -1112,7 +1127,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			groups, nullptr, nullptr, fd_ptrs, nullptr,
 			single_bond_vals, single_bond_force_dervs,
 			unique_neighbor_count, cumulative_neighbor_count,
-			nos, N, lmax, with_force_dervs
+			n_radial, lmax, with_force_dervs
 		);
 
 		PK_TIMER_STOP_2B( inst, XFLARE_B2_compute_b2 );
@@ -1132,7 +1147,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			#endif
 			const std::vector<int> & unique_neighbor_count,
 			const std::vector<int> & cumulative_neighbor_count,
-			int nos, int N, int lmax
+			int nos, int n_radial, int lmax
 		) {
 
 		PK_TIMER_START_2B( inst, XFLARE_B2_compute_b2 );
@@ -1173,7 +1188,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			fd_ptrs.data(), cum_neigh_ptrs.data(),
 			single_bond_vals, single_bond_force_dervs,
 			unique_neighbor_count, cumulative_neighbor_count,
-			nos, N, lmax, true
+			n_radial, lmax, true
 		);
 
 		PK_TIMER_STOP_2B( inst, XFLARE_B2_compute_b2 );
@@ -1206,7 +1221,7 @@ void compute_b2(
 		const std::vector<int> & unique_neighbor_count,
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
-		int nos, int N, int lmax,
+		int n_radial, int lmax,
 		bool with_force_dervs
 	) {
 
@@ -1216,7 +1231,6 @@ void compute_b2(
 
 	const int n_atoms = single_bond_vals.GetCols(); // Matrix has been transposed to optimize access
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
@@ -1388,7 +1402,7 @@ void single_bond_multiple_cutoffs(
 		std::vector<int> & neighbor_indices,
 		std::function<void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> radial_function,
 		std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> cutoff_function,
-		int nos, int N, int lmax, const std::vector<double> & radial_hyps,
+		int nos, const std::vector<int> & nbas_rad, int lmax, const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps, /*const*/ CXF_Structure & structure,
 		const CPKLAMatrixD & cutoffs, const CXF_AgnesiParams & agnesi
 	) {
@@ -1443,9 +1457,13 @@ void single_bond_multiple_cutoffs(
 	}
 
 	// Initialize single bond arrays.
+	// The radial channels of neighbor species s start at radial_offset[ s ]
+	std::vector<int> radial_offset( nos + 1, 0 );
+	for (int s = 0; s < nos; s++)
+		radial_offset[ s + 1 ] = radial_offset[ s ] + nbas_rad[ s ];
+	const int nbas_rad_max = *std::max_element( nbas_rad.begin(), nbas_rad.end() );
 	const int number_of_harmonics = (lmax + 1) * (lmax + 1);
-	const int no_bond_vals = N * number_of_harmonics;
-	const int single_bond_size = no_bond_vals * nos;
+	const int single_bond_size = radial_offset[ nos ] * number_of_harmonics;
 
 	single_bond_vals = CPKLAMatrixD::Zero( inst, single_bond_size, n_atoms );
 
@@ -1475,10 +1493,10 @@ void single_bond_multiple_cutoffs(
 				agnesi.enabled ? std::vector<double>(6) : radial_hyps;
 
 		// Initialize radial and spherical harmonic vectors.
-		std::vector<double> g  = std::vector<double>( N, 0 );
-		std::vector<double> gx = std::vector<double>( N, 0 );
-		std::vector<double> gy = std::vector<double>( N, 0 );
-		std::vector<double> gz = std::vector<double>( N, 0 );
+		std::vector<double> g  = std::vector<double>( nbas_rad_max, 0 );
+		std::vector<double> gx = std::vector<double>( nbas_rad_max, 0 );
+		std::vector<double> gy = std::vector<double>( nbas_rad_max, 0 );
+		std::vector<double> gz = std::vector<double>( nbas_rad_max, 0 );
 
 		std::vector<double> h  = std::vector<double>( number_of_harmonics, 0 );
 		std::vector<double> hx = std::vector<double>( number_of_harmonics, 0 );
@@ -1527,14 +1545,14 @@ void single_bond_multiple_cutoffs(
 
 			// Compute radial basis values and spherical harmonics.
 			calculate_radial( inst, g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r,
-				rcut, N, new_radial_hyps, cutoff_hyps );
+				rcut, nbas_rad[ s ], new_radial_hyps, cutoff_hyps );
 
 			get_Y( inst, h, hx, hy, hz, x, y, z, lmax );
 
 			// Store the products and their derivatives.
-			descriptor_counter = s * no_bond_vals;
+			descriptor_counter = radial_offset[ s ] * number_of_harmonics;
 
-			for (int radial_counter = 0; radial_counter < N; radial_counter++) {
+			for (int radial_counter = 0; radial_counter < nbas_rad[ s ]; radial_counter++) {
 
 				// Retrieve radial values.
 				const double g_val  = g [ radial_counter ];
@@ -1817,12 +1835,14 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 	PK_TIMER_START_2( XFLARE_B2_compute_force_dot );
 
 	const int nos  = desc.m_descriptor_settings[ 0 ];
-	const int N    = desc.m_descriptor_settings[ 1 ];
 	const int lmax = desc.m_descriptor_settings[ 2 ];
 	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
-	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
-	const int no_bond_vals = N * n_harmonics;  // single bond values of one neighbor species
+	// The radial channels of neighbor species t start at radial_offset[ t ]
+	std::vector<int> radial_offset( nos + 1, 0 );
+	for (int t = 0; t < nos; t++)
+		radial_offset[ t + 1 ] = radial_offset[ t ] + m_nbas_rad[ t ];
+	const int n_radial = radial_offset[ nos ];
 	const int n_envs = env_descriptors.GetRows();
 	// Size of the work array per thread: half of one L2 cache was fastest, 256K if unknown
 	static const int l2_bytes = GetL2CacheSize();  // read once per process
@@ -1941,7 +1961,9 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 			// force_dervs of a neighbor are zero outside the block of its species
 			for (int n = 0; n < n_atom_neighbors; n++) {
 
-				const int k0 = atom_species[ desc.m_neighbor_indices[ species ][ col_counter / 3 + n ] ] * no_bond_vals;
+				const int t = atom_species[ desc.m_neighbor_indices[ species ][ col_counter / 3 + n ] ];
+				const int k_begin = radial_offset[ t ] * n_harmonics;  // single bond values of neighbor species t
+				const int k_end   = radial_offset[ t + 1 ] * n_harmonics;
 				const size_t ind = (size_t)force_start[ atom ] + n * 3;  // row of force_dervs
 
 				for (int comp = 0; comp < 3; comp++) {
@@ -1952,13 +1974,13 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 					for (int e = 0; e < ne; e++)
 						out[ e ] = 0;
 
-					for (int k = 0; k < no_bond_vals; k++) {
+					for (int k = k_begin; k < k_end; k++) {
 						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-							const double c = (double)sbfd[ ind + comp + (k0 + k) * sbfd_y ];
+							const double c = (double)sbfd[ ind + comp + k * sbfd_y ];
 						#else
-							const double c = sbfd[ ind + comp + (k0 + k) * sbfd_y ];
+							const double c = sbfd[ ind + comp + k * sbfd_y ];
 						#endif
-						const double * w = &work[ (size_t)(k0 + k) * ne ];
+						const double * w = &work[ (size_t)k * ne ];
 						for (int e = 0; e < ne; e++)
 							out[ e ] += c * w[ e ];
 					}
@@ -1988,10 +2010,9 @@ CPKLAMatrixD CXF_B2::compute_force_dot(
 	PK_TIMER_START_2( XFLARE_B2_compute_force_dot );
 
 	const int nos  = desc.m_descriptor_settings[ 0 ];
-	const int N    = desc.m_descriptor_settings[ 1 ];
 	const int lmax = desc.m_descriptor_settings[ 2 ];
 	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
-	const int n_radial = nos * N;
+	const int n_radial = std::accumulate( m_nbas_rad.begin(), m_nbas_rad.end(), 0 );
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 
@@ -2098,10 +2119,13 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 	PK_TIMER_START_2( XFLARE_B2_compute_force_dervs );
 
 	const int nos  = desc.m_descriptor_settings[ 0 ];
-	const int N    = desc.m_descriptor_settings[ 1 ];
 	const int lmax = desc.m_descriptor_settings[ 2 ];
 	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
-	const int n_radial = nos * N;
+	// The radial channels of neighbor species t start at radial_offset[ t ]
+	std::vector<int> radial_offset( nos + 1, 0 );
+	for (int t = 0; t < nos; t++)
+		radial_offset[ t + 1 ] = radial_offset[ t ] + m_nbas_rad[ t ];
+	const int n_radial = radial_offset[ nos ];
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	const int n_d = (n_radial * (n_radial + 1) / 2) * (lmax + 1);
 	const int n_clusters = (int)desc.m_atom_indices[ species ].size();
@@ -2161,12 +2185,12 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 		for (int n = 0; n < n_atom_neighbors; n++) {
 
 			const int t = atom_species[ desc.m_neighbor_indices[ species ][ row_counter / 3 + n ] ];
-			const bool f1 = (n1 / N == t);  // force dervs at n1 are nonzero
+			const bool f1 = (n1 >= radial_offset[ t ]) && (n1 < radial_offset[ t + 1 ]);  // force dervs at n1 are nonzero
 			const size_t ind = (size_t)force_start[ atom ] + n * 3;  // row of force_dervs
 
 			for (int n2 = n1; n2 < n_radial; n2++) {
 
-				const bool f2 = (n2 / N == t);  // force dervs at n2 are nonzero
+				const bool f2 = (n2 >= radial_offset[ t ]) && (n2 < radial_offset[ t + 1 ]);  // force dervs at n2 are nonzero
 				if (!f1 && !f2)
 					continue;
 

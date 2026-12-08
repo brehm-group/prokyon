@@ -61,6 +61,7 @@
 #include <fstream> // File operations
 #include <iomanip> // setprecision
 #include <iostream>
+#include <numeric>
 #include <vector>
 
 
@@ -68,7 +69,7 @@
 
 #ifdef PK_NDP_FAST_BRANCH
 
-	static void compute_B3_by_species(
+	static void compute_b3_by_species(
 			CPKInstance & inst,
 			CXF_DescriptorValues & desc,
 			const CPKLAMatrixC & single_bond_vals,
@@ -79,7 +80,7 @@
 			#endif
 			const std::vector<int> & cumulative_neighbor_count,
 			const std::vector<CXF_B3::lTriplet> & angular_basis,
-			int nos, int N, int lmax
+			int nos, int n_radial, int lmax
 		);
 
 #endif
@@ -124,6 +125,8 @@ CXF_B3::CXF_B3(
 	const double cutoff_val = radial_hyps[ 1 ];
 	m_cutoffs = CPKLAMatrixD::Constant( m_IN, n_species, n_species, cutoff_val );
 
+	m_nbas_rad.assign( n_species, descriptor_settings[ 1 ] );
+
 	// Pre-computing angular indices.
 	precompute_angular_indices( descriptor_settings[ 2 ] );
 }
@@ -137,7 +140,8 @@ CXF_B3::CXF_B3(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
-		const CPKLAMatrixD & cutoffs
+		const CPKLAMatrixD & cutoffs,
+		const std::vector<int> & nbas_rad
 	) : CXF_Descriptor( inst ), m_wigner3j_coeffs( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ),
 		m_agnesi_params( inst ) {
 
@@ -157,6 +161,13 @@ CXF_B3::CXF_B3(
 	// Assign cutoff matrix.
 	validate_cutoff_matrix( cutoffs, descriptor_settings[ 0 ], m_descriptor_name.c_str() );
 	m_cutoffs = cutoffs;
+
+	if (nbas_rad.empty())
+		m_nbas_rad.assign( descriptor_settings[ 0 ], descriptor_settings[ 1 ] );
+	else {
+		validate_nbas_rad( nbas_rad, descriptor_settings[ 0 ], m_descriptor_name.c_str() );
+		m_nbas_rad = nbas_rad;
+	}
 
 	// Pre-computing angular indices.
 	precompute_angular_indices( descriptor_settings[ 2 ] );
@@ -179,6 +190,14 @@ void CXF_B3::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 	if (m_agnesi_params.enabled) {
 		m_IN.pkiprintf_err( "\nCXF_B3::write_to_file(): Error: Mapping is not implemented for the Agnesi radial basis.\n\n" );
 		PKABORT;
+	}
+
+	// The file format has one radial basis size for all species
+	for (int s = 0; s < (int)m_nbas_rad.size(); s++) {
+		if (m_nbas_rad[ s ] != m_descriptor_settings[ 1 ]) {
+			m_IN.pkiprintf_err( "\nCXF_B3::write_to_file(): Error: Mapping is not implemented for per-species radial basis sizes.\n\n" );
+			PKABORT;
+		}
 	}
 
 	// Report radial basis set.
@@ -221,8 +240,8 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 	std::vector<int> unique_neighbor_count, cumulative_neighbor_count, descriptor_indices;
 
 	const int nos  = m_descriptor_settings[ 0 ];
-	const int N    = m_descriptor_settings[ 1 ];
 	const int lmax = m_descriptor_settings[ 2 ];
+	const int n_radial = std::accumulate( m_nbas_rad.begin(), m_nbas_rad.end(), 0 );
 
 	#ifdef PK_XFLARE_LOWMEM
 
@@ -231,7 +250,7 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 			desc.m_complex_single_bond_vals, desc.m_complex_single_bond_force_dervs,
 			neighbor_coords, unique_neighbor_count, cumulative_neighbor_count,
 			descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
-			N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs, m_agnesi_params
+			m_nbas_rad, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs, m_agnesi_params
 		);
 
 	#else
@@ -245,7 +264,7 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 			single_bond_vals, force_dervs, neighbor_coords,
 			unique_neighbor_count, cumulative_neighbor_count,
 			descriptor_indices, m_radial_pointer, m_cutoff_pointer, nos,
-			N, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs, m_agnesi_params
+			m_nbas_rad, lmax, m_radial_hyps, m_cutoff_hyps, structure, m_cutoffs, m_agnesi_params
 		);
 
 	#endif
@@ -270,20 +289,20 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 
 			#ifdef PK_XFLARE_LOWMEM
 
-				compute_B3(
+				compute_b3(
 					m_IN, m_IN.m_LA,
 					B3_vals, B3_norms, B3_force_dots, desc.m_complex_single_bond_vals,
 					desc.m_complex_single_bond_force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-					descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
+					descriptor_indices, m_angular_basis, n_radial, lmax, m_wigner3j_coeffs
 				);
 
 			#else
 
-				compute_B3(
+				compute_b3(
 					m_IN, m_IN.m_LA,
 					B3_vals, B3_force_dervs, B3_norms, B3_force_dots, single_bond_vals,
 					force_dervs, unique_neighbor_count, cumulative_neighbor_count,
-					descriptor_indices, m_angular_basis, nos, N, lmax, m_wigner3j_coeffs
+					descriptor_indices, m_angular_basis, n_radial, lmax, m_wigner3j_coeffs
 				);
 
 			#endif
@@ -305,7 +324,6 @@ CXF_DescriptorValues CXF_B3::compute_struc( CXF_Structure & structure ) {
 	}
 
 	// Initialize arrays.
-	const int n_radial = nos * N;
 	//const int n_d = B3_vals.GetCols();
 	const int n_d = (n_radial * (n_radial + 1) * (n_radial + 2) / 6) * (int)m_angular_basis.size();
 	desc.m_n_descriptors = n_d;
@@ -440,14 +458,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		if (m_bFastBranch) {
 
 			// Compute B3 descriptors, norms, and force dot products directly into species-grouped arrays.
-			compute_B3_by_species(
+			compute_b3_by_species(
 				m_IN,
 				desc,
 				desc.m_complex_single_bond_vals,
 				desc.m_complex_single_bond_force_dervs,
 				cumulative_neighbor_count,
 				m_angular_basis,
-				nos, N, lmax
+				nos, n_radial, lmax
 			);
 		}
 
@@ -663,7 +681,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	// This is no longer used in the optimized code. Still keep for testing and other uses.
 	// It is also optimized and very fast now.
-	void compute_B3_fast(
+	void compute_b3_fast(
 			CPKInstance & inst,
 			CPKLinAlg & la,
 			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
@@ -679,7 +697,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			const std::vector<int> & cumulative_neighbor_count,
 			const std::vector<int> & descriptor_indices,
 			const std::vector<CXF_B3::lTriplet> & angular_basis,
-			int nos, int N, int lmax, const CPKLAVectorD & wigner3j_coeffs
+			int n_radial, int lmax, const CPKLAVectorD & wigner3j_coeffs
 		) {
 
 		UNUSED(la);
@@ -690,7 +708,6 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 		const int n_atoms     = single_bond_vals.GetCols();
 		const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-		const int n_radial    = nos * N;
 		const int n_harmonics = (lmax + 1) * (lmax + 1);
 		const int n_bond      = n_radial * n_harmonics;
 		const int n_ls        = (int)angular_basis.size();
@@ -966,7 +983,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-	static void compute_B3_by_species(
+	static void compute_b3_by_species(
 			CPKInstance & inst,
 			CXF_DescriptorValues & desc,
 			const CPKLAMatrixC & single_bond_vals,
@@ -977,12 +994,11 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			#endif
 			const std::vector<int> & cumulative_neighbor_count,
 			const std::vector<CXF_B3::lTriplet> & angular_basis,
-			int nos, int N, int lmax
+			int nos, int n_radial, int lmax
 		) {
 
 		PK_TIMER_START_2B( inst, XFLARE_B3_compute_b3 );
 
-		const int n_radial    = nos * N;
 		const int n_harmonics = (lmax + 1) * (lmax + 1);
 		const int n_bond      = n_radial * n_harmonics;
 		const int n_ls        = (int)angular_basis.size();
@@ -1281,7 +1297,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 
 
-void compute_B3(
+void compute_b3(
 		CPKInstance & inst,
 		CPKLinAlg & la,
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
@@ -1304,7 +1320,7 @@ void compute_B3(
 		const std::vector<int> & cumulative_neighbor_count,
 		const std::vector<int> & descriptor_indices,
 		const std::vector<CXF_B3::lTriplet> & angular_basis,
-		int nos, int N, int lmax, const CPKLAVectorD & wigner3j_coeffs
+		int n_radial, int lmax, const CPKLAVectorD & wigner3j_coeffs
 	) {
 
 	UNUSED(descriptor_indices);
@@ -1316,7 +1332,6 @@ void compute_B3(
 	const int n_atoms = (int)single_bond_vals.GetCols();
 
 	const int n_neighbors = cumulative_neighbor_count[ n_atoms ];
-	const int n_radial = nos * N;
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 	//int n_bond = n_radial * n_harmonics;
 
@@ -1512,7 +1527,7 @@ void complex_single_bond_multiple_cutoffs(
 		std::vector<int> & neighbor_indices,
 		std::function<void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> radial_function,
 		std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> cutoff_function,
-		int nos, int N, int lmax, const std::vector<double> & radial_hyps,
+		int nos, const std::vector<int> & nbas_rad, int lmax, const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps, const CXF_Structure & structure,
 		const CPKLAMatrixD & cutoffs, const CXF_AgnesiParams & agnesi
 	) {
@@ -1566,9 +1581,13 @@ PK_PRAGMA_OMP( "omp parallel for" )
 	}
 
 	// Initialize single bond arrays.
+	// The radial channels of neighbor species s start at radial_offset[ s ]
+	std::vector<int> radial_offset( nos + 1, 0 );
+	for (int s = 0; s < nos; s++)
+		radial_offset[ s + 1 ] = radial_offset[ s ] + nbas_rad[ s ];
+	const int nbas_rad_max = *std::max_element( nbas_rad.begin(), nbas_rad.end() );
 	const int number_of_harmonics = (lmax + 1) * (lmax + 1);
-	const int no_bond_vals = N * number_of_harmonics;
-	const int single_bond_size = no_bond_vals * nos;
+	const int single_bond_size = radial_offset[ nos ] * number_of_harmonics;
 
 	single_bond_vals = CPKLAMatrixC::Zero( inst, single_bond_size, n_atoms );
 
@@ -1598,10 +1617,10 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				agnesi.enabled ? std::vector<double>(6) : radial_hyps;
 
 		// Initialize radial and spherical harmonic vectors.
-		std::vector<double> g  = std::vector<double>( N, 0 );
-		std::vector<double> gx = std::vector<double>( N, 0 );
-		std::vector<double> gy = std::vector<double>( N, 0 );
-		std::vector<double> gz = std::vector<double>( N, 0 );
+		std::vector<double> g  = std::vector<double>( nbas_rad_max, 0 );
+		std::vector<double> gx = std::vector<double>( nbas_rad_max, 0 );
+		std::vector<double> gy = std::vector<double>( nbas_rad_max, 0 );
+		std::vector<double> gz = std::vector<double>( nbas_rad_max, 0 );
 
 		CPKLAVectorC h( inst ), hx( inst ), hy( inst ), hz( inst );
 
@@ -1649,14 +1668,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 			// Compute radial basis values and spherical harmonics.
 			calculate_radial( inst, g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r,
-				rcut, N, new_radial_hyps, cutoff_hyps );
+				rcut, nbas_rad[ s ], new_radial_hyps, cutoff_hyps );
 
 			get_complex_Y( inst, h, hx, hy, hz, x, y, z, lmax );
 
 			// Store the products and their derivatives.
-			descriptor_counter = s * no_bond_vals;
+			descriptor_counter = radial_offset[ s ] * number_of_harmonics;
 
-			for (int radial_counter = 0; radial_counter < N; radial_counter++) {
+			for (int radial_counter = 0; radial_counter < nbas_rad[ s ]; radial_counter++) {
 
 				// Retrieve radial values.
 				const double g_val  = g [ radial_counter ];
@@ -1723,7 +1742,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
  *
  * Since the six inner nested loops only depend on lmax, we only need to compute
  * these indices and store their corresponding Wigner coefficients once and
- * iterate over them in compute_force_dot (and also in compute_B3).
+ * iterate over them in compute_force_dot (and also in compute_b3).
  *
  * @param lmax The maximum spherical harmonic degree for the B3 descriptor.
  */
@@ -1813,10 +1832,9 @@ CPKLAMatrixD CXF_B3::compute_force_dot(
 	PK_TIMER_START_2( XFLARE_B3_compute_force_dot );
 
 	const int nos  = desc.m_descriptor_settings[ 0 ];
-	const int N    = desc.m_descriptor_settings[ 1 ];
 	const int lmax = desc.m_descriptor_settings[ 2 ];
 	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
-	const int n_radial = nos * N;
+	const int n_radial = std::accumulate( m_nbas_rad.begin(), m_nbas_rad.end(), 0 );
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 
 	const int n_ls = (int)m_angular_basis.size();
@@ -1961,10 +1979,9 @@ CPKLAMatrixD CXF_B3::compute_force_dervs(
 	PK_TIMER_START_2( XFLARE_B3_compute_force_dervs );
 
 	const int nos  = desc.m_descriptor_settings[ 0 ];
-	const int N    = desc.m_descriptor_settings[ 1 ];
 	const int lmax = desc.m_descriptor_settings[ 2 ];
 	const int n_neighbors = desc.m_n_neighbors_by_type[ species ];
-	const int n_radial = nos * N;
+	const int n_radial = std::accumulate( m_nbas_rad.begin(), m_nbas_rad.end(), 0 );
 	const int n_harmonics = (lmax + 1) * (lmax + 1);
 
 	const int n_ls = (int)m_angular_basis.size();
