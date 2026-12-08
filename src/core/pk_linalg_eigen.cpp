@@ -4092,7 +4092,7 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD
 		const double logdet_mean = (tv.rows() > 0) ? (logdet / tv.rows()) : 0.0;
 		//m_IN.pkiprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
-			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::QR_Stuff(): Warning: Diagonal of the QR input matrix is very small (mean log10( |R_ii| ) = %f, log10( |det R| ) = %f), maybe the matrix is singular.\n",
+			m_IN.pkiprintf_warn( "CPKLinAlg_Eigen::QR_Stuff(): Warning: Diagonal of the QR input matrix is very small (mean log10( |R_ii| ) = %f, log10( |det R| ) = %f), maybe the matrix is singular.\n",
 				logdet_mean, logdet );
 	}
 
@@ -4217,7 +4217,7 @@ bool CPKLinAlg_Eigen::Cholesky_M_Stuff( const CPKLAMatrixD_Eigen & M, const CPKL
 		const double logdet_mean = (L.rows() > 0) ? (logdet / L.rows()) : 0.0;
 		//m_IN.pkiprintf( "@ LogDet %f\n", logdet );
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
-			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::Cholesky_M_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n",
+			m_IN.pkiprintf_warn( "CPKLinAlg_Eigen::Cholesky_M_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n",
 				logdet_mean );
 	}
 
@@ -4416,7 +4416,7 @@ void CPKLinAlg_Eigen::Cholesky_C_Stuff( const CPKLAMatrixD_Eigen & C, const CPKL
 			logdet += log10( fabs( LB( z, z ) / mL_inv( z, z ) ) );
 		const double logdet_mean = (LB.rows() > 0) ? (logdet / LB.rows()) : 0.0;
 		if ((logdet_mean < -8.0) || !CheckFinite( logdet ))
-			m_IN.pkiprintf( PK_COL_PINK, "CPKLinAlg_Eigen::Cholesky_C_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n",
+			m_IN.pkiprintf_warn( "CPKLinAlg_Eigen::Cholesky_C_Stuff(): Warning: Diagonal of the input matrix is very small (mean log10( |R_ii| ) = %f), maybe the matrix is singular.\n",
 				logdet_mean );
 	}
 

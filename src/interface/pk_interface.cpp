@@ -2411,9 +2411,9 @@ extern "C" int prokyon_model_querystatus_string( const int instance, const char 
 	}
 
 	if ((int)ts.length()+1 > *pnbuflen) {
-		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: Destination string too short (%d < " PK_PF_ST ").\n\n",
+		pkprintf_err( "\nprokyon_model_querystatus_string(): Error: Destination buffer too short (%d < " PK_PF_ST ").\n\n",
 			*pnbuflen, ts.length()+1 );
-		return PK_ERR_INVALID_PARAMETER;
+		return PK_ERR_BUFFER_TOO_SMALL;
 	}
 
 	strcpy( pbuf, ts.c_str() );
@@ -2473,7 +2473,7 @@ extern "C" int prokyon_model_querystatus_intarray( const int instance, const cha
 	if ((int)tia.size() > *pnentries) {
 		pkprintf_err( "\nprokyon_model_querystatus_intarray(): Error: Have " PK_PF_ST " integers, but supplied buffer only takes %d.\n\n",
 			tia.size(), *pnentries );
-		return PK_ERR_INVALID_PARAMETER;
+		return PK_ERR_BUFFER_TOO_SMALL;
 	}
 
 	for (int z=0;z<(int)tia.size();z++)
@@ -2540,14 +2540,14 @@ extern "C" int prokyon_model_querystatus_stringarray( const int instance, const 
 	if ((int)tsa.size() > *pnentries) {
 		pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: Have " PK_PF_ST " strings, but supplied buffer only takes %d.\n\n",
 			tsa.size(), *pnentries );
-		return PK_ERR_INVALID_PARAMETER;
+		return PK_ERR_BUFFER_TOO_SMALL;
 	}
 
 	for (int z=0;z<(int)tsa.size();z++) {
 		if ((int)tsa[ z ].length()+1 > *pnbuflen) {
 			pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: String %d has length " PK_PF_ST ", but buffer length is only %d.\n\n",
 				z+1, tsa[ z ].length()+1, *pnbuflen );
-			return PK_ERR_INVALID_PARAMETER;
+			return PK_ERR_BUFFER_TOO_SMALL;
 		}
 		strcpy( pbuf[ z ], tsa[ z ].c_str() );
 	}
@@ -2557,6 +2557,186 @@ extern "C" int prokyon_model_querystatus_stringarray( const int instance, const 
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_model_querystatus_stringarray <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_get_output_linecount_info( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_get_output_linecount_info( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_get_output_linecount_info()", instance, pi );
+
+	int ret = pi->m_oOutLineBuf_Info.GetLineCount();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_get_output_linecount_info <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_get_next_output_line_info( const int instance, int *pnbuflen, char *pbuf ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_get_next_output_line_info( %d, %p, %p ) >>>\n", instance, (void*)pnbuflen, (void*)pbuf );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_get_next_output_line_info()", instance, pi );
+
+	if (pi->m_oOutLineBuf_Info.GetLineCount() == 0)
+		return PK_ERR_INVALID_CALL;
+
+	std::string tline;
+
+	if (!pi->m_oOutLineBuf_Error.ExtractFirstLine( tline ))
+		return PK_ERR_INVALID_CALL;
+
+	if ((int)tline.length()+1 > *pnbuflen) {
+		pkprintf_err( "\nprokyon_get_next_output_line_info(): Error: Destination buffer too short (%d < " PK_PF_ST ").\n\n",
+			*pnbuflen, tline.length()+1 );
+		return PK_ERR_BUFFER_TOO_SMALL;
+	}
+
+	strcpy( pbuf, tline.c_str() );
+
+	*pnbuflen = (int)tline.length();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_get_next_output_line_info <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_get_output_linecount_warning( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_get_output_linecount_warning( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_get_output_linecount_warning()", instance, pi );
+
+	int ret = pi->m_oOutLineBuf_Warning.GetLineCount();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_get_output_linecount_warning <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_get_next_output_line_warning( const int instance, int *pnbuflen, char *pbuf ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_get_next_output_line_warning( %d, %p, %p ) >>>\n", instance, (void*)pnbuflen, (void*)pbuf );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_get_next_output_line_warning()", instance, pi );
+
+	if (pi->m_oOutLineBuf_Warning.GetLineCount() == 0)
+		return PK_ERR_INVALID_CALL;
+
+	std::string tline;
+
+	if (!pi->m_oOutLineBuf_Error.ExtractFirstLine( tline ))
+		return PK_ERR_INVALID_CALL;
+
+	if ((int)tline.length()+1 > *pnbuflen) {
+		pkprintf_err( "\nprokyon_get_next_output_line_warning(): Error: Destination buffer too short (%d < " PK_PF_ST ").\n\n",
+			*pnbuflen, tline.length()+1 );
+		return PK_ERR_BUFFER_TOO_SMALL;
+	}
+
+	strcpy( pbuf, tline.c_str() );
+
+	*pnbuflen = (int)tline.length();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_get_next_output_line_warning <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_get_output_linecount_error( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_get_output_linecount_error( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_get_output_linecount_error()", instance, pi );
+
+	int ret = pi->m_oOutLineBuf_Error.GetLineCount();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_get_output_linecount_error <<<\n" );
+	#endif
+
+	return ret;
+}
+
+
+
+
+extern "C" int prokyon_get_next_output_line_error( const int instance, int *pnbuflen, char *pbuf ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_get_next_output_line_error( %d, %p, %p ) >>>\n", instance, (void*)pnbuflen, (void*)pbuf );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_get_next_output_line_error()", instance, pi );
+
+	if (pi->m_oOutLineBuf_Error.GetLineCount() == 0)
+		return PK_ERR_INVALID_CALL;
+
+	std::string tline;
+
+	if (!pi->m_oOutLineBuf_Error.ExtractFirstLine( tline ))
+		return PK_ERR_INVALID_CALL;
+
+	if ((int)tline.length()+1 > *pnbuflen) {
+		pkprintf_err( "\nprokyon_get_next_output_line_error(): Error: Destination buffer too short (%d < " PK_PF_ST ").\n\n",
+			*pnbuflen, tline.length()+1 );
+		return PK_ERR_BUFFER_TOO_SMALL;
+	}
+
+	strcpy( pbuf, tline.c_str() );
+
+	*pnbuflen = (int)tline.length();
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_get_next_output_line_error <<<\n" );
 	#endif
 
 	return PK_SUCCESS;

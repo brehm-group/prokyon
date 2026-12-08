@@ -116,7 +116,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 CPKModel_XFlare::~CPKModel_XFlare() {
 
 	if (m_bModelInitialized) {
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::~CPKModel_XFlare(): Warning: Model has not been released yet.\n\n" );
+		m_IN.pkiprintf_warn( "\nCPKModel_XFlare::~CPKModel_XFlare(): Warning: Model has not been released yet.\n\n" );
 		ReleaseModel();
 	}
 
@@ -897,7 +897,7 @@ int CPKModel_XFlare::PredictUncertainties() {
 			const CXF_DescriptorValues & desc = str->m_descriptors[ z2 ];
 
 			if (desc.m_n_clusters != str->m_local_uncertainties[ z2 ].GetDim()) {
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Cluster count mismatch for kernel %d (%d vs %d), skipping its local uncertainties.\n\n",
+				m_IN.pkiprintf_warn( "\nWarning: Cluster count mismatch for kernel %d (%d vs %d), skipping its local uncertainties.\n\n",
 					z2 + 1, desc.m_n_clusters, str->m_local_uncertainties[ z2 ].GetDim() );
 				continue;
 			}
@@ -1008,7 +1008,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
 		SetEnergyOffset( pfs->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount() );
 
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::TrainOnSnapshot(): Warning: Energy offset not set, using a value of %f kJ mol^-1.\n\n",
+		m_IN.pkiprintf_warn( "\nCPKModel_XFlare::TrainOnSnapshot(): Warning: Energy offset not set, using a value of %f kJ mol^-1.\n\n",
 			m_fReferenceEnergyOffset );
 	}
 
@@ -2649,9 +2649,9 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 			snap->m_fReferenceEnergy = atof( value.c_str() ); // kJ/mol, as written
 			snap->m_bRefEnergySet = true;
 		} else
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy \"%s\" is not a valid float.\n\n", value.c_str() );
+			m_IN.pkiprintf_warn( "\nWarning: Energy \"%s\" is not a valid float.\n\n", value.c_str() );
 	} else if (m_bPredictEnergy)
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Energy not found in comment line.\n\n" );
+		m_IN.pkiprintf_warn( "\nWarning: Energy not found in comment line.\n\n" );
 
 	if (GetCommentValue( comment, "stress", value )) {
 		if (sscanf( value.c_str(), "%lf %lf %lf %lf %lf %lf %lf %lf %lf",
@@ -2660,15 +2660,15 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 				snap->m_mReferenceStressTensor( z/3, z%3 ) = tf[ z ]; // kJ/mol/A^3, as written
 			snap->m_bRefStressTensorSet = true;
 		} else
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Stress tensor \"%s\" does not have 9 valid floats.\n\n", value.c_str() );
+			m_IN.pkiprintf_warn( "\nWarning: Stress tensor \"%s\" does not have 9 valid floats.\n\n", value.c_str() );
 	} else if (m_bPredictStress)
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Stress tensor not found in comment line.\n\n" );
+		m_IN.pkiprintf_warn( "\nWarning: Stress tensor not found in comment line.\n\n" );
 
 	if (GetCommentValue( comment, "frame_index", value )) {
 		if (IsValidInteger( value.c_str() ))
 			snap->m_iID = atoi( value.c_str() ) - 1;
 		else
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", value.c_str() );
+			m_IN.pkiprintf_warn( "\nWarning: Frame number \"%s\" is not a valid integer.\n\n", value.c_str() );
 	} else
 		snap->m_iID = -1;
 
@@ -2676,7 +2676,7 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 		if (IsValidInteger( value.c_str() ))
 			ref_id = atoi( value.c_str() );
 		else
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Reference frame index \"%s\" is not a valid integer.\n\n", value.c_str() );
+			m_IN.pkiprintf_warn( "\nWarning: Reference frame index \"%s\" is not a valid integer.\n\n", value.c_str() );
 	}
 
 	return PK_SUCCESS;
@@ -2781,7 +2781,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 	if ((ps != NULL) && ps->KeyExists( "energy_offset" ) &&
 			ps->GetReal( offset, "energy_offset", "CPKModel_XFlare::ReadRestartFile()" )) {
 		if (m_bReferenceEnergyOffsetSet && (offset != m_fReferenceEnergyOffset))
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Using the stored energy offset %f instead of %f.\n\n",
+			m_IN.pkiprintf_warn( "\nWarning: Using the stored energy offset %f instead of %f.\n\n",
 				offset, m_fReferenceEnergyOffset );
 		m_fReferenceEnergyOffset = offset;
 		m_bReferenceEnergyOffsetSet = true;
@@ -2965,7 +2965,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 		}
 		m_pImpl->m_pSGPModel->m_frame_id_counter = max_id + 1; // Frames added later continue after the restored ones
 	} else
-		m_IN.pkiprintf( PK_COL_PINK, "\nWarning: Not all frames carry a \"ref_index\" tag, the restored frames are re-numbered from 0.\n\n" );
+		m_IN.pkiprintf_warn( "\nWarning: Not all frames carry a \"ref_index\" tag, the restored frames are re-numbered from 0.\n\n" );
 
 
 	m_IN.pkiprintf( "    Forming Kuu kernels...\n" );
@@ -3122,10 +3122,10 @@ int CPKModel_XFlare::ReadRestartFile() {
 		// Units are never mixed in one archive: with another unit, it is backed up and restarted below
 		if (FileExists( m_sArchiveFileName.c_str() )) {
 			if (m_sArchiveUnitLast.empty())
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: The unit of \"%s\" from the earlier run is unknown, appending in %s.\n\n",
+				m_IN.pkiprintf_warn( "\nWarning: The unit of \"%s\" from the earlier run is unknown, appending in %s.\n\n",
 					m_sArchiveFileName.c_str(), m_sArchiveUnit.c_str() );
 			else if (!Match( m_sArchiveUnitLast, m_sArchiveUnit )) {
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: \"%s\" from the earlier run is in %s, but archive_unit is %s. Backing it up and starting a new archive using only the frames in the restart file.\n\n",
+				m_IN.pkiprintf_warn( "\nWarning: \"%s\" from the earlier run is in %s, but archive_unit is %s. Backing it up and starting a new archive using only the frames in the restart file.\n\n",
 					m_sArchiveFileName.c_str(), m_sArchiveUnitLast.c_str(), m_sArchiveUnit.c_str() );
 				FreeFileName( m_sArchiveFileName.c_str() );
 			}
@@ -3305,7 +3305,7 @@ CPKDatabaseSection* CPKModel_XFlare::ReadStateFile( CPKDatabase *& pdb, const st
 	pdb = NULL;
 
 	if (!FileExists( m_sStateFileName.c_str() )) {
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: State file \"%s\" not found, restarting from the frames only.\n\n",
+		m_IN.pkiprintf_warn( "\nWarning: State file \"%s\" not found, restarting from the frames only.\n\n",
 			m_sStateFileName.c_str() );
 		PK_TIMER_STOP_1( XFLARE_ML_ReadStateFile );
 		return NULL;
@@ -3343,7 +3343,7 @@ CPKDatabaseSection* CPKModel_XFlare::ReadStateFile( CPKDatabase *& pdb, const st
 	}
 
 	if (reason != NULL) {
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: State file \"%s\" does not fit the restart file (%s), restarting from the frames only.\n\n",
+		m_IN.pkiprintf_warn( "\nWarning: State file \"%s\" does not fit the restart file (%s), restarting from the frames only.\n\n",
 			m_sStateFileName.c_str(), reason );
 		delete pdb;
 		pdb = NULL;
@@ -3378,7 +3378,7 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 	m_IN.pkiprintf( "    Restoring the run state from \"%s\"...\n", m_sStateFileName.c_str() );
 
 	if (!ps->GetInteger( m_iRefSteps, "ref_steps", fname ))
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Reference step count not restored.\n\n" );
+		m_IN.pkiprintf_warn( "\nWarning: Reference step count not restored.\n\n" );
 
 	// The hyperparameters and the per-kernel parts need the same kernels
 	kernels_fit = (ps->GetSubsectionCountByName( "Kernel" ) == KernelCount());
@@ -3391,7 +3391,7 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 	}
 
 	if (!kernels_fit) {
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: The stored state does not fit the kernels, keeping the input hyperparameters.\n\n" );
+		m_IN.pkiprintf_warn( "\nWarning: The stored state does not fit the kernels, keeping the input hyperparameters.\n\n" );
 	} else {
 
 		if (ps->GetRealList( hyps, "hyps", fname ) && (hyps.size() == m_pImpl->m_pSGPModel->m_hyperparameters.size())) {
@@ -3402,7 +3402,7 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 				m_IN.pkiprintf( " %g", hyps[ z ] );
 			m_IN.pkiprintf( "\n" );
 		} else
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: Hyperparameters not restored, keeping the input values.\n\n" );
+			m_IN.pkiprintf_warn( "\nWarning: Hyperparameters not restored, keeping the input values.\n\n" );
 
 		pk = NULL;
 		for (z=0;z<KernelCount();z++) {
@@ -3413,7 +3413,7 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 					(ia.size() == m_pImpl->m_pSGPModel->m_CUR_buffer[ z ].size()))
 				m_pImpl->m_pSGPModel->m_CUR_buffer[ z ] = ia;
 			else
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: CUR buffer of kernel %d not restored.\n\n", z+1 );
+				m_IN.pkiprintf_warn( "\nWarning: CUR buffer of kernel %d not restored.\n\n", z+1 );
 
 			CheckKernelFingerprint( pk, z );
 		}
@@ -3436,7 +3436,7 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 			}
 
 			if (!frame_fits) {
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nWarning: History frame %d does not fit, only the %d frames before it were restored.\n\n",
+				m_IN.pkiprintf_warn( "\nWarning: History frame %d does not fit, only the %d frames before it were restored.\n\n",
 					n+1, n );
 				break;
 			}
@@ -3583,11 +3583,11 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 	if (sadiff.size() == 0)
 		return;
 
-	m_IN.pkiprintf_err( PK_COL_PINK, "\n    Warning: The settings of kernel %d differ from the state file, using the input settings:\n",
+	m_IN.pkiprintf_warn( "\n    Warning: The settings of kernel %d differ from the state file, using the input settings:\n",
 		ikernel+1 );
 	for (z=0;z<(int)sadiff.size();z++)
-		m_IN.pkiprintf_err( PK_COL_PINK, "        %s\n", sadiff[ z ].c_str() );
-	m_IN.pkiprintf_err( "\n" );
+		m_IN.pkiprintf_warn( "        %s\n", sadiff[ z ].c_str() );
+	m_IN.pkiprintf_warn( "\n" );
 }
 
 

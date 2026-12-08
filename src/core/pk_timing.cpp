@@ -277,7 +277,7 @@ void CPKTimerEngine::Report() {
 
 	#ifdef PK_TIMING_SELF_TIME
 		if (m_oaTimerSlotStack.size() != 0) {
-			m_IN.pkiprintf_err( PK_COL_PINK, "Warning: Timer stack is not empty.\n" );
+			m_IN.pkiprintf_warn( "Warning: Timer stack is not empty.\n" );
 			for (z=0;z<(int)m_oaTimerSlotStack.size();z++)
 				m_IN.pkiprintf( "    %d.) %s\n", z+1, m_oaTimerSlotStack[ z ]->m_sName.c_str() );
 			m_IN.pkiprintf( "\n\n" );

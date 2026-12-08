@@ -2003,7 +2003,7 @@ void CXF_SparseGP::update_matrices_Cholesky_M( bool silent, bool use_cache ) {
 	CPKLAVectorD Q_b( m_IN );
 
 	if (!LA_Cholesky_M_Stuff( M, b, Q_b, Kuu_eye, m_R_inv, silent )) {
-		m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky_M(): Warning: Cholesky of Sigma^-1 failed, falling back to the Cholesky_C path.\n" );
+		m_IN.pkiprintf_warn( "CXF_SparseGP::update_matrices_Cholesky_M(): Warning: Cholesky of Sigma^-1 failed, falling back to the Cholesky_C path.\n" );
 		PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky_M );
 		// Without the C_mat cache, which is maintained only when the Cholesky_C solver is configured
 		update_matrices_Cholesky_C( silent, false );
@@ -2068,7 +2068,7 @@ void CXF_SparseGP::update_matrices_Cholesky_M( bool silent, bool use_cache ) {
 		if ((step > 0) && (dalpha_norm >= dalpha_norm_prev)) {
 			// Already the first contraction: eps * cond2( M ) is near 1 or beyond
 			if (step == 1)
-				m_IN.pkiprintf( PK_COL_PINK, "CXF_SparseGP::update_matrices_Cholesky_M(): Warning: Refinement of alpha did not converge, keeping the unrefined alpha.\n" );
+				m_IN.pkiprintf_warn( "CXF_SparseGP::update_matrices_Cholesky_M(): Warning: Refinement of alpha did not converge, keeping the unrefined alpha.\n" );
 			m_alpha = alpha_prev;
 			break;
 		}
@@ -3935,7 +3935,7 @@ void CXF_SparseGP::compute_likelihood() {
 	PKABORT;
 
 /*	if (n_labels == 0) {
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nSparseGP::compute_likelihood(): Warning: The likelihood is being computed without any labels in the training set. The result won't be meaningful.\n\n" );
+		m_IN.pkiprintf_warn( "\nSparseGP::compute_likelihood(): Warning: The likelihood is being computed without any labels in the training set. The result won't be meaningful.\n\n" );
 		return;
 	}
 

@@ -31,25 +31,28 @@
 // This file must always be the first include
 #include "../pk_config.h"
 
-#include <stdio.h>
-#include <stdarg.h>
-#include <stdlib.h>
-#include <vector>
-#include <string>
-#include <string.h>
+#include <cstdarg>
 #include <float.h>
 #include <math.h>
-
 #include <new>
+#include <queue>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string>
+#include <string.h>
+#include <vector>
+
 
 #ifdef __linux__
-#include <sys/mman.h>
+	#include <sys/mman.h>
 #endif
 
 
 
 class CPKVector3;
 class CPKMemFile;
+class CPKOutputLineBuffer;
 
 
 
@@ -98,7 +101,8 @@ class CPKMemFile;
 #define PK_ERR_FILE_NOT_FOUND         -9
 #define PK_ERR_ACCESS_DENIED         -10
 #define PK_ERR_INVALID_FILE_FORMAT   -11
-#define PK_ERR_END_OF_FILE           -12
+#define PK_ERR_BUFFER_TOO_SMALL      -12
+#define PK_ERR_END_OF_FILE           -13
 
 
 
@@ -117,6 +121,7 @@ inline const char* PK_GetErrorIDString( int ret ) {
 		case PK_ERR_ACCESS_DENIED:        return "ERR_ACCESS_DENIED";
 		case PK_ERR_INVALID_FILE_FORMAT:  return "ERR_INVALID_FILE_FORMAT";
 		case PK_ERR_END_OF_FILE:          return "ERR_END_OF_FILE";
+		case PK_ERR_BUFFER_TOO_SMALL:     return "ERR_BUFFER_TOO_SMALL";
 		case PK_ERR_UNKNOWN: default:     return "ERR_UNKNOWN";
 	}
 }
@@ -259,19 +264,31 @@ extern int g_iPKPrintLevel;
 extern FILE *g_fPKLog;
 extern bool g_bNoConsoleColor;
 extern bool g_bNoConsoleErrColor;
+extern bool g_bNoConsoleWarnColor;
 extern int g_iColorIntensity; // 1 = bright, 2 = dim
 
 extern bool g_bShowLibraryCredits;
 
 extern FILE *g_fStreamOut;
-extern bool g_bTTYOut;
-extern FILE *g_fStreamError;
-extern bool g_bTTYError;
 extern void (*g_pFuncOut)( const char *s, va_list args );
+extern bool g_bTTYOut;
+
+extern FILE *g_fStreamError;
 extern void (*g_pFuncError)( const char *s, va_list args );
+extern bool g_bTTYError;
+
+extern FILE *g_fStreamWarning;
+extern void (*g_pFuncWarning)( const char *s, va_list args );
+extern bool g_bTTYWarning;
 
 extern char g_sExeName[ 512 ];
 extern char g_sExeNameShort[ 512 ];
+
+extern bool g_bUseOutLineBuf;
+extern CPKOutputLineBuffer *g_pOutLineBuf_Info;
+extern CPKOutputLineBuffer *g_pOutLineBuf_Warning;
+extern CPKOutputLineBuffer *g_pOutLineBuf_Error;
+
 
 //>>>BETA
 extern bool g_bBetaMode;
@@ -283,6 +300,7 @@ extern bool g_bBetaMode;
 	#ifdef _MSC_VER
 		extern void *g_hConsole;
 		extern void *g_hConsoleErr;
+		extern void *g_hConsoleWarn;
 	#endif
 #endif
 
@@ -364,6 +382,10 @@ void TextColorErr( PK_CONSOLE_COLOR col=PK_COL_RED );
 
 void TextNormalErr();
 
+void TextColorWarn( PK_CONSOLE_COLOR col=PK_COL_PINK );
+
+void TextNormalWarn();
+
 
 
 #define PKABORT { pkprintf_err( "Abort at %s:%d%s%s.\n\n",  __FILE__, __LINE__, MY_PRETTY_FUNCTION ); abort(); }
@@ -429,6 +451,9 @@ void TextNormalErr();
 	int pkprintf_err(                                       const char *s, ... )      __attribute__ (( format( printf, 1, 2 ) ));
 	int pkprintf_err(                PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
 
+	int pkprintf_warn(                                      const char *s, ... )      __attribute__ (( format( printf, 1, 2 ) ));
+	int pkprintf_warn(               PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
+
 	int pkprintf_or_file( int level,             FILE *a,   const char *s, ... )      __attribute__ (( format( printf, 3, 4 ) ));
 	int pkprintf_or_file(                        FILE *a,   const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
 
@@ -464,6 +489,10 @@ void TextNormalErr();
 
 	double AskFloat( const char *s, double def, ... )                                 __attribute__ (( format( printf, 1, 3 ) ));
 
+	std::string pk_vstring_format( const char* fmt, std::va_list args )               __attribute__ (( format( printf, 1, 0 ) ));
+
+	std::string pk_string_format( const char* fmt, ... )                              __attribute__ (( format( printf, 1, 2 ) ));
+
 #else
 
 	int pkprintf(         int level,                        const char *s, ... );
@@ -475,6 +504,9 @@ void TextNormalErr();
 
 	int pkprintf_err(                                       const char *s, ... );
 	int pkprintf_err(                PK_CONSOLE_COLOR col,  const char *s, ... );
+
+	int pkprintf_warn(                                      const char *s, ... );
+	int pkprintf_warn(               PK_CONSOLE_COLOR col,  const char *s, ... );
 
 	int pkprintf_or_file( int level,             FILE *a,   const char *s, ... );
 	int pkprintf_or_file(                        FILE *a,   const char *s, ... );
@@ -510,6 +542,10 @@ void TextNormalErr();
 	double AskFloat_ND( const char *s, ... );
 
 	double AskFloat( const char *s, double def, ... );
+
+	std::string pk_vstring_format( const char* fmt, std::va_list args );
+
+	std::string pk_string_format( const char* fmt, ... );
 
 #endif
 
@@ -1067,6 +1103,82 @@ public:
 
 	double *m_ptr = nullptr;
 	size_t m_cap = 0;
+};
+
+
+
+
+
+class CPKOutputLineBuffer {
+public:
+
+
+	int GetLineCount() const {
+		return (int)m_saLines.size();
+	}
+
+
+	bool ExtractFirstLine( std::string & line ) {
+		if (m_saLines.empty())
+			return false;
+		// Avoid copying the string
+		line = std::move( m_saLines.front() );
+		m_saLines.pop();
+		return true;
+	}
+
+
+	void AddSingleLine( const std::string & line ) {
+		m_saLines.push( line );
+	}
+
+
+	void AddStringToLine( const std::string & line ) {
+		m_sCurrentLine += line;
+	}
+
+
+	void FinishLine() {
+		AddSingleLine( m_sCurrentLine );
+		m_sCurrentLine.clear();
+	}
+
+
+	void DigestMultiLineString( const std::string & line ) {
+
+		const char *p, *q;
+
+		p = line.c_str();
+
+		while (true) {
+
+			q = p;
+
+			while ((*q != '\n') && (*q != 0))
+				q++;
+
+			AddStringToLine( std::string( p, q-p ) );
+
+			if (*q == 0)
+				break;
+
+			FinishLine();
+
+			p = q+1;
+
+			if (*p == 0)
+				break;
+		}
+	}
+
+
+	/**********************************************************************************/
+
+
+private:
+
+	std::queue<std::string> m_saLines;
+	std::string m_sCurrentLine;
 };
 
 

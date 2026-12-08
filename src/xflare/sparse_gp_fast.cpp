@@ -9752,7 +9752,7 @@ bool CXF_FastPredContext::is_supported( const CXF_SparseGP & gp ) {
 		if (get_ndp_power( gp.m_kernels[ k ] ) < 1)
 			return false;
 
-		if ((gp.m_oaDescriptors[ k ] == nullptr) ||	(parse_desc_kind( gp.m_oaDescriptors[ k ]->m_descriptor_name ) == DescKind::Unknown))
+		if ((gp.m_oaDescriptors[ k ] == nullptr) || (parse_desc_kind( gp.m_oaDescriptors[ k ]->m_descriptor_name ) == DescKind::Unknown))
 			return false;
 
 		if (!has_uniform_nbas_rad( gp.m_oaDescriptors[ k ] ))

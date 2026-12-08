@@ -84,21 +84,42 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 
 	m_fLogFile = OpenFileWrite( m_sLogFileName.c_str() );
 
-	pkiprintf( "\nWill write log file to \"%s\".\n", m_sLogFileName.c_str() );
+	if (HostIsCP2k()) {
 
-	m_fStreamOut = stdout;
-	m_fStreamError = stderr;
-	m_pFuncOut = NULL;
-	m_pFuncError = NULL;
+		// In CP2k, we should never print directly to the screen.
+		// We use output line buffers instead.
 
-	m_bOutStreamIsTTY = IsTTY( m_fStreamOut );
-	m_bErrorStreamIsTTY = IsTTY( m_fStreamError );
+		m_fStreamOut     = NULL;
+		m_fStreamError   = NULL;
+		m_fStreamWarning = NULL;
+		m_bUseOutLineBuf = true;
+
+	} else {
+
+		m_fStreamOut     = stdout;
+		m_fStreamError   = stderr;
+		m_fStreamWarning = stderr;
+		m_bUseOutLineBuf = false;
+	}
+
+	m_pFuncOut     = NULL;
+	m_pFuncError   = NULL;
+	m_pFuncWarning = NULL;
+
+	m_bOutStreamIsTTY     = IsTTY( m_fStreamOut );
+	m_bErrorStreamIsTTY   = IsTTY( m_fStreamError );
+	m_bWarningStreamIsTTY = IsTTY( m_fStreamWarning );
 
 	if (!m_bOutStreamIsTTY)
 		m_bNoConsoleColor = true;
 
 	if (!m_bErrorStreamIsTTY)
 		m_bNoConsoleErrorColor = true;
+
+	if (!m_bWarningStreamIsTTY)
+		m_bNoConsoleWarningColor = true;
+
+	pkiprintf( "\nWill write log file to \"%s\".\n", m_sLogFileName.c_str() );
 
 
 	m_fStartTime = PKGetTime();
@@ -159,16 +180,31 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 		// Set the global variables to those of the first instance
 		g_fPKLog = m_fLogFile;
 
-		g_fStreamOut = m_fStreamOut;
-		g_fStreamError = m_fStreamError;
+		g_fStreamOut     = m_fStreamOut;
+		g_fStreamError   = m_fStreamError;
+		g_fStreamWarning = m_fStreamWarning;
 
-		g_bTTYOut = m_bOutStreamIsTTY;
-		g_bTTYError = m_bErrorStreamIsTTY;
+		g_bTTYOut     = m_bOutStreamIsTTY;
+		g_bTTYError   = m_bErrorStreamIsTTY;
+		g_bTTYWarning = m_bWarningStreamIsTTY;
 
 		g_iPKPrintLevel = m_iPrintLevel;
 
-		g_bNoConsoleColor = m_bNoConsoleColor;
-		g_bNoConsoleErrColor = m_bNoConsoleErrorColor;
+		g_bNoConsoleColor     = m_bNoConsoleColor;
+		g_bNoConsoleErrColor  = m_bNoConsoleErrorColor;
+		g_bNoConsoleWarnColor = m_bNoConsoleWarningColor;
+
+		g_bUseOutLineBuf = m_bUseOutLineBuf;
+
+		if (m_bUseOutLineBuf) {
+			g_pOutLineBuf_Info    = &m_oOutLineBuf_Info;
+			g_pOutLineBuf_Warning = &m_oOutLineBuf_Warning;
+			g_pOutLineBuf_Error   = &m_oOutLineBuf_Error;
+		} else {
+			g_pOutLineBuf_Info    = NULL;
+			g_pOutLineBuf_Warning = NULL;
+			g_pOutLineBuf_Error   = NULL;
+		}
 
 
 		WriteHeader( *this );
@@ -201,7 +237,7 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 	if (m_sInputFileName.length() != 0) {
 
 		if (!FileExists( m_sInputFileName.c_str() )) {
-			pkiprintf_err( PK_COL_PINK, "Warning: Input file \"%s\" does not exist.\n\n",
+			pkiprintf_warn( "Warning: Input file \"%s\" does not exist.\n\n",
 				m_sInputFileName.c_str() );
 			goto _noinp;
 		}
@@ -279,7 +315,7 @@ void CPKInstance::InitParallelization() {
 			m_iMaxThreadCount = ti;
 
 			#if !defined(PK_USE_OMP) || !defined(_OPENMP)
-				pkiprintf_err( PK_COL_PINK, "  Warning: Input file contains max thread count, but OpenMP is not active.\n\n" );
+				pkiprintf_warn( "  Warning: Input file contains max thread count, but OpenMP is not active.\n\n" );
 			#endif
 		}
 	}
@@ -343,7 +379,7 @@ void CPKInstance::InitParallelization() {
 			#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
 				pkiprintf( "    OpenBLAS max threads:    %4d\n", openblas_get_num_threads() );
 				if (openblas_get_num_threads() < m_iMaxThreadCount)
-					pkiprintf_err( PK_COL_PINK, "  Warning: OpenBLAS capped the thread count at a lower number than specified.\n" );
+					pkiprintf_warn( "  Warning: OpenBLAS capped the thread count at a lower number than specified.\n" );
 			#endif
 		}
 	#else
@@ -422,6 +458,11 @@ void CPKInstance::DestroyInstance() {
 
 int CPKInstance::SetHostSoftware( int id ) {
 
+	if (m_bInitialized) {
+		pkiprintf_err( "\nCPKInstance::SetHostSoftware(): Error: Needs to be called before instance is initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
 	if (m_iHostSoftware != PK_HOST_UNKNOWN) {
 		pkiprintf_err( "\nCPKInstance::SetHostSoftware(): Error: Host software was already set before.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -450,12 +491,17 @@ int CPKInstance::SetHostSoftware( int id ) {
 
 
 int CPKInstance::SetMaxThreadCount( int nthreads ) {
+	
+	if (m_bInitialized) {
+		pkiprintf_err( "\nCPKInstance::SetMaxThreadCount(): Error: Needs to be called before instance is initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
 
 	m_iMaxThreadCount = nthreads;
 
 	#if !defined(PK_USE_OMP) || !defined(_OPENMP)
 
-		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::SetMaxThreadCount(): Warning: Trying to set max thread count, but OpenMP is not active.\n\n" );
+		pkiprintf_warn( "\nCPKInstance::SetMaxThreadCount(): Warning: Trying to set max thread count, but OpenMP is not active.\n\n" );
 
 	#endif
 
@@ -466,6 +512,11 @@ int CPKInstance::SetMaxThreadCount( int nthreads ) {
 
 
 void CPKInstance::HostToProkyon() {
+
+	if (!m_bInitialized) {
+		pkiprintf_err( "\nCPKInstance::HostToProkyon(): Error: Instance is not initialized.\n\n" );
+		PKABORT;
+	}
 
 	if (m_bInsideProkyon) {
 		pkiprintf_err( "\nCPKInstance::HostToProkyon(): Error: Already inside Prokyon.\n\n" );
@@ -499,6 +550,11 @@ void CPKInstance::HostToProkyon() {
 
 
 void CPKInstance::ProkyonToHost() {
+
+	if (!m_bInitialized) {
+		pkiprintf_err( "\nCPKInstance::ProkyonToHost(): Error: Instance is not initialized.\n\n" );
+		PKABORT;
+	}
 
 	if (!m_bInsideProkyon) {
 		pkiprintf_err( "\nCPKInstance::ProkyonToHost(): Error: Was not inside Prokyon.\n\n" );
@@ -576,7 +632,7 @@ int CPKInstance::SelectModel( const char *s ) {
 
 		} else {
 
-			pkiprintf_err( PK_COL_PINK, "\nWarning: Input file loaded, but section \"%s\" was not present.\n\n", s );
+			pkiprintf_warn( "\nWarning: Input file loaded, but section \"%s\" was not present.\n\n", s );
 		}
 
 	} else {
@@ -902,7 +958,7 @@ int CPKInstance::SetReferenceForces( const std::vector<CPKVector3> & frc ) {
 	const double tfpos = ArrayAbsMax( frc );
 
 	if (m_bRefFrcLimited && (tfpos > PK_WARN_LARGEFRC)) {
-		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::SetReferenceForces(): Warning: Some reference force components are very large (%E).\n\n",
+		pkiprintf_warn( "\nCPKInstance::SetReferenceForces(): Warning: Some reference force components are very large (%E).\n\n",
 			tfpos );
 		m_bRefFrcLimited = false; // Show this warning only once
 	}
@@ -1077,7 +1133,7 @@ int CPKInstance::LoadSnapshot() {
 	const double tfpos = ArrayAbsMax( m_pCurrentSnapshot->m_vaPositions );
 
 	if (m_bPosLimited && (tfpos > PK_WARN_LARGEPOS)) {
-		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::LoadSnapshot(): Warning: Some atom position components are very large (%E).\n\n",
+		pkiprintf_warn( "\nCPKInstance::LoadSnapshot(): Warning: Some atom position components are very large (%E).\n\n",
 			tfpos );
 		m_bPosLimited = false; // Show this warning only once
 	}
@@ -1108,8 +1164,8 @@ int CPKInstance::LoadSnapshot() {
 
 	// The solvers return -1 for fewer than two atoms
 	if ((closest_dist >= 0.0) && (closest_dist < PK_WARN_SMALLDIST)) {
-		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::LoadSnapshot(): Warning: Some atoms are very close to each other.\n" );
-		pkiprintf_err( PK_COL_PINK,   "                             Closest pair distance: %.5f Angstrom (Atoms %d <--> %d).\n\n",
+		pkiprintf_warn( "\nCPKInstance::LoadSnapshot(): Warning: Some atoms are very close to each other.\n" );
+		pkiprintf_warn(   "                             Closest pair distance: %.5f Angstrom (Atoms %d <--> %d).\n\n",
 			closest_dist, idx1+1, idx2+1 );
 	}
 
@@ -1183,7 +1239,7 @@ int CPKInstance::ReceivePredictedForces( std::vector<CPKVector3> & va ) {
 	const double tfpos = ArrayAbsMax( va );
 
 	if (m_bPredFrcLimited && (tfpos > PK_WARN_LARGEFRC)) {
-		pkiprintf_err( PK_COL_PINK, "\nCPKInstance::ReceivePredictedForces(): Warning: Some predicted force components are very large (%E).\n\n",
+		pkiprintf_warn( "\nCPKInstance::ReceivePredictedForces(): Warning: Some predicted force components are very large (%E).\n\n",
 			tfpos );
 		m_bPredFrcLimited = false; // Show this warning only once
 	}
@@ -1524,6 +1580,12 @@ int CPKInstance::pkiprintf( int level, const char *s, ... ) {
 		fflush( m_fLogFile );
 	}
 
+	if (m_bUseOutLineBuf) {
+		va_start( args, s );
+		m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
 	return i;
 }
 
@@ -1566,6 +1628,12 @@ int CPKInstance::pkiprintf_or_file( int level, FILE *a, const char *s, ... ) {
 			va_end( args );
 			fflush( m_fLogFile );
 		}
+
+		if (m_bUseOutLineBuf) {
+			va_start( args, s );
+			m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args ) );
+			va_end( args );
+		}
 	}
 
 	return i;
@@ -1600,6 +1668,12 @@ int CPKInstance::pkiprintf( const char *s, ... ) {
 		vfprintf( m_fLogFile, s, args );
 		va_end( args );
 		fflush( m_fLogFile );
+	}
+
+	if (m_bUseOutLineBuf) {
+		va_start( args, s );
+		m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
 	}
 
 	return i;
@@ -1662,6 +1736,12 @@ int CPKInstance::pkiprintf_err( const char *s, ... ) {
 		fflush( m_fLogFile );
 	}
 
+	if (m_bUseOutLineBuf) {
+		va_start( args, s );
+		m_oOutLineBuf_Error.DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
 	return i;
 }
 
@@ -1699,6 +1779,102 @@ int CPKInstance::pkiprintf_err( PK_CONSOLE_COLOR col, const char *s, ... ) {
 		vfprintf( m_fLogFile, s, args );
 		va_end( args );
 		fflush( m_fLogFile );
+	}
+
+	if (m_bUseOutLineBuf) {
+		va_start( args, s );
+		m_oOutLineBuf_Error.DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf_warn( const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (m_fStreamWarning != NULL) {
+
+		if (m_bUseConsoleColor)
+			TextColorWarn();
+
+		va_start( args, s );
+		i = vfprintf( m_fStreamWarning, s, args );
+		va_end( args );
+
+		if (m_bUseConsoleColor)
+			TextNormalWarn();
+
+		fflush( m_fStreamWarning );
+	}
+
+	if (m_pFuncWarning != NULL) {
+		va_start( args, s );
+		(*m_pFuncWarning)( s, args );
+		va_end( args );
+	}
+
+	if (m_fLogFile != NULL) {
+		va_start( args, s );
+		vfprintf( m_fLogFile, s, args );
+		va_end( args );
+		fflush( m_fLogFile );
+	}
+
+	if (m_bUseOutLineBuf) {
+		va_start( args, s );
+		m_oOutLineBuf_Warning.DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkiprintf_warn( PK_CONSOLE_COLOR col, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (m_fStreamWarning != NULL) {
+
+		if (m_bUseConsoleColor && !m_bNoConsoleWarningColor)
+			TextColorWarn( col );
+
+		va_start( args, s );
+		i = vfprintf( m_fStreamWarning, s, args );
+		va_end( args );
+
+		if (m_bUseConsoleColor && !m_bNoConsoleWarningColor)
+			TextNormalWarn();
+
+		fflush( m_fStreamWarning );
+	}
+
+	if (m_pFuncWarning != NULL) {
+		va_start( args, s );
+		(*m_pFuncWarning)( s, args );
+		va_end( args );
+	}
+
+	if (m_fLogFile != NULL) {
+		va_start( args, s );
+		vfprintf( m_fLogFile, s, args );
+		va_end( args );
+		fflush( m_fLogFile );
+	}
+
+	if (m_bUseOutLineBuf) {
+		va_start( args, s );
+		m_oOutLineBuf_Warning.DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
 	}
 
 	return i;
@@ -1743,6 +1919,12 @@ int CPKInstance::pkiprintf( PK_CONSOLE_COLOR col, const char *s, ... ) {
 		fflush( m_fLogFile );
 	}
 
+	if (m_bUseOutLineBuf) {
+		va_start( args, s );
+		m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
 	return i;
 }
 
@@ -1784,6 +1966,12 @@ int CPKInstance::pkiprintf_or_file( FILE *a, const char *s, ... ) {
 			vfprintf( m_fLogFile, s, args );
 			va_end( args );
 			fflush( m_fLogFile );
+		}
+
+		if (m_bUseOutLineBuf) {
+			va_start( args, s );
+			m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args ) );
+			va_end( args );
 		}
 	}
 
@@ -1837,6 +2025,12 @@ int CPKInstance::pkiprintf_or_file( PK_CONSOLE_COLOR col, FILE *a, const char *s
 			va_end( args );
 			fflush( m_fLogFile );
 		}
+
+		if (m_bUseOutLineBuf) {
+			va_start( args, s );
+			m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args ) );
+			va_end( args );
+		}
 	}
 
 	return i;
@@ -1847,7 +2041,7 @@ int CPKInstance::pkiprintf_or_file( PK_CONSOLE_COLOR col, FILE *a, const char *s
 
 int CPKInstance::pkivprintf( int level, const char *s, va_list args ) {
 
-	va_list args2, args3;
+	va_list args2, args3, args4;
 	int i=0;
 
 	if ((level > g_iPKPrintLevel) || (level > m_iPrintLevel))
@@ -1855,6 +2049,7 @@ int CPKInstance::pkivprintf( int level, const char *s, va_list args ) {
 
 	va_copy( args2, args );
 	va_copy( args3, args );
+	va_copy( args4, args );
 
 	if (m_fStreamOut != NULL) {
 		i = vfprintf( m_fStreamOut, s, args );
@@ -1869,6 +2064,10 @@ int CPKInstance::pkivprintf( int level, const char *s, va_list args ) {
 		fflush( m_fLogFile );
 	}
 
+	if (m_bUseOutLineBuf)
+		m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+	va_end( args4 );
 	va_end( args3 );
 	va_end( args2 );
 
@@ -1880,7 +2079,7 @@ int CPKInstance::pkivprintf( int level, const char *s, va_list args ) {
 
 int CPKInstance::pkivprintf_or_file( int level, FILE *a, const char *s, va_list args ) {
 
-	va_list args2, args3;
+	va_list args2, args3, args4;
 	int i=0;
 
 	if (a != NULL) {
@@ -1895,6 +2094,7 @@ int CPKInstance::pkivprintf_or_file( int level, FILE *a, const char *s, va_list 
 
 		va_copy( args2, args );
 		va_copy( args3, args );
+		va_copy( args4, args );
 
 		if (m_fStreamOut != NULL) {
 			i = vfprintf( m_fStreamOut, s, args );
@@ -1909,6 +2109,10 @@ int CPKInstance::pkivprintf_or_file( int level, FILE *a, const char *s, va_list 
 			fflush( m_fLogFile );
 		}
 
+		if (m_bUseOutLineBuf)
+			m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+		va_end( args4 );
 		va_end( args3 );
 		va_end( args2 );
 	}
@@ -1921,7 +2125,7 @@ int CPKInstance::pkivprintf_or_file( int level, FILE *a, const char *s, va_list 
 
 int CPKInstance::pkivprintf( const char *s, va_list args ) {
 
-	va_list args2, args3;
+	va_list args2, args3, args4;
 	int i=0;
 
 	if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
@@ -1929,6 +2133,7 @@ int CPKInstance::pkivprintf( const char *s, va_list args ) {
 
 	va_copy( args2, args );
 	va_copy( args3, args );
+	va_copy( args4, args );
 
 	if (m_fStreamOut != NULL) {
 		i = vfprintf( m_fStreamOut, s, args );
@@ -1943,6 +2148,10 @@ int CPKInstance::pkivprintf( const char *s, va_list args ) {
 		fflush( m_fLogFile );
 	}
 
+	if (m_bUseOutLineBuf)
+		m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+	va_end( args4 );
 	va_end( args3 );
 	va_end( args2 );
 
@@ -1970,13 +2179,160 @@ int CPKInstance::pkivprintf_onlylog( const char *s, va_list args ) {
 
 
 
+int CPKInstance::pkivprintf( PK_CONSOLE_COLOR col, const char *s, va_list args ) {
+
+	va_list args2, args3, args4;
+	int i=0;
+
+	if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+		return 0;
+
+	va_copy( args2, args );
+	va_copy( args3, args );
+	va_copy( args4, args );
+
+	if (m_fStreamOut != NULL) {
+
+		if (m_bUseConsoleColor && !m_bNoConsoleColor)
+			TextColor( col );
+
+		i = vfprintf( m_fStreamOut, s, args );
+
+		if (m_bUseConsoleColor && !m_bNoConsoleColor)
+			TextNormal();
+
+		fflush( m_fStreamOut );
+	}
+
+	if (m_pFuncOut != NULL)
+		(*m_pFuncOut)( s, args2 );
+
+	if (m_fLogFile != NULL) {
+		vfprintf( m_fLogFile, s, args3 );
+		fflush( m_fLogFile );
+	}
+
+	if (m_bUseOutLineBuf)
+		m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+	va_end( args4 );
+	va_end( args3 );
+	va_end( args2 );
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf_or_file( FILE *a, const char *s, va_list args ) {
+
+	va_list args2, args3, args4;
+	int i=0;
+
+	if (a != NULL) {
+
+		i = vfprintf( a, s, args );
+		fflush( a );
+
+	} else {
+
+		if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+			return 0;
+
+		va_copy( args2, args );
+		va_copy( args3, args );
+		va_copy( args4, args );
+
+		if (m_fStreamOut != NULL) {
+			i = vfprintf( m_fStreamOut, s, args );
+			fflush( m_fStreamOut );
+		}
+
+		if (m_pFuncOut != NULL)
+			(*m_pFuncOut)( s, args2 );
+
+		if (m_fLogFile != NULL) {
+			vfprintf( m_fLogFile, s, args3 );
+			fflush( m_fLogFile );
+		}
+
+		if (m_bUseOutLineBuf)
+			m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+		va_end( args4 );
+		va_end( args3 );
+		va_end( args2 );
+	}
+
+	return i;
+}
+
+
+
+
+int CPKInstance::pkivprintf_or_file( PK_CONSOLE_COLOR col, FILE *a, const char *s, va_list args ) {
+
+	va_list args2, args3, args4;
+	int i=0;
+
+	if (a != NULL) {
+
+		i = vfprintf( a, s, args );
+		fflush( a );
+
+	} else {
+
+		if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
+			return 0;
+
+		va_copy( args2, args );
+		va_copy( args3, args );
+		va_copy( args4, args );
+
+		if (m_fStreamOut != NULL) {
+
+			if (m_bUseConsoleColor && !m_bNoConsoleColor)
+				TextColor( col );
+
+			i = vfprintf( m_fStreamOut, s, args );
+
+			if (m_bUseConsoleColor && !m_bNoConsoleColor)
+				TextNormal();
+
+			fflush( m_fStreamOut );
+		}
+
+		if (m_pFuncOut != NULL)
+			(*m_pFuncOut)( s, args2 );
+
+		if (m_fLogFile != NULL) {
+			vfprintf( m_fLogFile, s, args3 );
+			fflush( m_fLogFile );
+		}
+		
+		if (m_bUseOutLineBuf)
+			m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+		va_end( args4 );
+		va_end( args3 );
+		va_end( args2 );
+	}
+
+	return i;
+}
+
+
+
+
 int CPKInstance::pkivprintf_err( const char *s, va_list args ) {
 
-	va_list args2, args3;
+	va_list args2, args3, args4;
 	int i=0;
 
 	va_copy( args2, args );
 	va_copy( args3, args );
+	va_copy( args4, args );
 
 	if (m_fStreamError != NULL) {
 
@@ -1999,6 +2355,10 @@ int CPKInstance::pkivprintf_err( const char *s, va_list args ) {
 		fflush( m_fLogFile );
 	}
 
+	if (m_bUseOutLineBuf)
+		m_oOutLineBuf_Error.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+	va_end( args4 );
 	va_end( args3 );
 	va_end( args2 );
 
@@ -2010,7 +2370,7 @@ int CPKInstance::pkivprintf_err( const char *s, va_list args ) {
 
 int CPKInstance::pkivprintf_err( PK_CONSOLE_COLOR col, const char *s, va_list args ) {
 
-	va_list args2, args3;
+	va_list args2, args3, args4;
 	int i=0;
 
 	va_copy( args2, args );
@@ -2037,6 +2397,10 @@ int CPKInstance::pkivprintf_err( PK_CONSOLE_COLOR col, const char *s, va_list ar
 		fflush( m_fLogFile );
 	}
 
+	if (m_bUseOutLineBuf)
+		m_oOutLineBuf_Error.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+	va_end( args4 );
 	va_end( args3 );
 	va_end( args2 );
 
@@ -2046,38 +2410,39 @@ int CPKInstance::pkivprintf_err( PK_CONSOLE_COLOR col, const char *s, va_list ar
 
 
 
-int CPKInstance::pkivprintf( PK_CONSOLE_COLOR col, const char *s, va_list args ) {
+int CPKInstance::pkivprintf_warn( const char *s, va_list args ) {
 
-	va_list args2, args3;
+	va_list args2, args3, args4;
 	int i=0;
-
-	if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
-		return 0;
 
 	va_copy( args2, args );
 	va_copy( args3, args );
 
-	if (m_fStreamOut != NULL) {
+	if (m_fStreamWarning != NULL) {
 
-		if (m_bUseConsoleColor && !m_bNoConsoleColor)
-			TextColor( col );
+		if (m_bUseConsoleColor)
+			TextColorWarn();
 
-		i = vfprintf( m_fStreamOut, s, args );
+		i = vfprintf( m_fStreamWarning, s, args );
 
-		if (m_bUseConsoleColor && !m_bNoConsoleColor)
-			TextNormal();
+		if (m_bUseConsoleColor)
+			TextNormalWarn();
 
-		fflush( m_fStreamOut );
+		fflush( m_fStreamWarning );
 	}
 
-	if (m_pFuncOut != NULL)
-		(*m_pFuncOut)( s, args2 );
+	if (m_pFuncWarning != NULL)
+		(*m_pFuncWarning)( s, args2 );
 
 	if (m_fLogFile != NULL) {
 		vfprintf( m_fLogFile, s, args3 );
 		fflush( m_fLogFile );
 	}
 
+	if (m_bUseOutLineBuf)
+		m_oOutLineBuf_Warning.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+	va_end( args4 );
 	va_end( args3 );
 	va_end( args2 );
 
@@ -2087,89 +2452,42 @@ int CPKInstance::pkivprintf( PK_CONSOLE_COLOR col, const char *s, va_list args )
 
 
 
-int CPKInstance::pkivprintf_or_file( FILE *a, const char *s, va_list args ) {
+int CPKInstance::pkivprintf_warn( PK_CONSOLE_COLOR col, const char *s, va_list args ) {
 
-	va_list args2, args3;
+	va_list args2, args3, args4;
 	int i=0;
 
-	if (a != NULL) {
+	va_copy( args2, args );
+	va_copy( args3, args );
+	va_copy( args4, args );
 
-		i = vfprintf( a, s, args );
-		fflush( a );
+	if (m_fStreamWarning != NULL) {
 
-	} else {
+		if (m_bUseConsoleColor && !m_bNoConsoleWarningColor)
+			TextColorWarn( col );
 
-		if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
-			return 0;
+		i = vfprintf( m_fStreamWarning, s, args );
 
-		va_copy( args2, args );
-		va_copy( args3, args );
+		if (m_bUseConsoleColor && !m_bNoConsoleWarningColor)
+			TextNormalWarn();
 
-		if (m_fStreamOut != NULL) {
-			i = vfprintf( m_fStreamOut, s, args );
-			fflush( m_fStreamOut );
-		}
-
-		if (m_pFuncOut != NULL)
-			(*m_pFuncOut)( s, args2 );
-
-		if (m_fLogFile != NULL) {
-			vfprintf( m_fLogFile, s, args3 );
-			fflush( m_fLogFile );
-		}
-
-		va_end( args3 );
-		va_end( args2 );
+		fflush( m_fStreamWarning );
 	}
 
-	return i;
-}
+	if (m_pFuncWarning != NULL)
+		(*m_pFuncWarning)( s, args2 );
 
-
-
-
-int CPKInstance::pkivprintf_or_file( PK_CONSOLE_COLOR col, FILE *a, const char *s, va_list args ) {
-
-	va_list args2, args3;
-	int i=0;
-
-	if (a != NULL) {
-
-		i = vfprintf( a, s, args );
-		fflush( a );
-
-	} else {
-
-		if ((g_iPKPrintLevel == PK_PL_SILENT) || (m_iPrintLevel == PK_PL_SILENT))
-			return 0;
-
-		va_copy( args2, args );
-		va_copy( args3, args );
-
-		if (m_fStreamOut != NULL) {
-
-			if (m_bUseConsoleColor && !m_bNoConsoleColor)
-				TextColor( col );
-
-			i = vfprintf( m_fStreamOut, s, args );
-
-			if (m_bUseConsoleColor && !m_bNoConsoleColor)
-				TextNormal();
-
-			fflush( m_fStreamOut );
-		}
-
-		if (m_pFuncOut != NULL)
-			(*m_pFuncOut)( s, args2 );
-
-		if (m_fLogFile != NULL) {
-			vfprintf( m_fLogFile, s, args3 );
-			fflush( m_fLogFile );
-		}
-
-		va_end( args3 );
-		va_end( args2 );
+	if (m_fLogFile != NULL) {
+		vfprintf( m_fLogFile, s, args3 );
+		fflush( m_fLogFile );
 	}
+
+	if (m_bUseOutLineBuf)
+		m_oOutLineBuf_Warning.DigestMultiLineString( pk_vstring_format( s, args4 ) );
+
+	va_end( args4 );
+	va_end( args3 );
+	va_end( args2 );
 
 	return i;
 }

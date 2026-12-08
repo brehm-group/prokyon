@@ -101,6 +101,13 @@ private:
 class CPKInstance {
 
 	friend int prokyon_create_instance( int *pinstance );
+	friend int prokyon_get_output_linecount_info( const int instance );
+	friend int prokyon_get_next_output_line_info( const int instance, int *pnbuflen, char *pbuf );
+	friend int prokyon_get_output_linecount_warning( const int instance );
+	friend int prokyon_get_next_output_line_warning( const int instance, int *pnbuflen, char *pbuf );
+	friend int prokyon_get_output_linecount_error( const int instance );
+	friend int prokyon_get_next_output_line_error( const int instance, int *pnbuflen, char *pbuf );
+
 	friend int CreateProkyonInstance( CPKInstance **ppinst );
 
 public:
@@ -129,7 +136,7 @@ public:
 
 	~CPKInstance() {
 		if (m_bInitialized) {
-			pkiprintf_err( PK_COL_PINK, "\nCPKInstance::~CPKInstance(): Warning: Instance was not destroyed.\n\n" );
+			pkiprintf_warn( "\nCPKInstance::~CPKInstance(): Warning: Instance was not destroyed.\n\n" );
 			DestroyInstance();
 		}
 	}
@@ -393,56 +400,87 @@ public:
 
 	#ifdef __GNUG__ // Variadic Argument Type Checking of GCC
 
-		int pkiprintf(         int level,                        const char *s, ... )      __attribute__ (( format( printf, 3, 4 ) ));
-		int pkiprintf(                                           const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
-		int pkiprintf_onlylog(                                   const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
+		int pkiprintf(         int level,                         const char *s, ... )            __attribute__ (( format( printf, 3, 4 ) ));
+		int pkiprintf(                                            const char *s, ... )            __attribute__ (( format( printf, 2, 3 ) ));
+		int pkiprintf_onlylog(                                    const char *s, ... )            __attribute__ (( format( printf, 2, 3 ) ));
 
-//		int pkiprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 4, 5 ) ));
-		int pkiprintf(                    PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 3, 4 ) ));
+//		int pkiprintf(         int level, PK_CONSOLE_COLOR col,   const char *s, ... )            __attribute__ (( format( printf, 4, 5 ) ));
+		int pkiprintf(                    PK_CONSOLE_COLOR col,   const char *s, ... )            __attribute__ (( format( printf, 3, 4 ) ));
 
-		int pkiprintf_err(                                       const char *s, ... )      __attribute__ (( format( printf, 2, 3 ) ));
-		int pkiprintf_err(                PK_CONSOLE_COLOR col,  const char *s, ... )      __attribute__ (( format( printf, 3, 4 ) ));
+		int pkiprintf_err(                                        const char *s, ... )            __attribute__ (( format( printf, 2, 3 ) ));
+		int pkiprintf_err(                PK_CONSOLE_COLOR col,   const char *s, ... )            __attribute__ (( format( printf, 3, 4 ) ));
 
-		int pkiprintf_or_file( int level,             FILE *a,   const char *s, ... )      __attribute__ (( format( printf, 4, 5 ) ));
-		int pkiprintf_or_file(                        FILE *a,   const char *s, ... )      __attribute__ (( format( printf, 3, 4 ) ));
+		int pkiprintf_warn(                                       const char *s, ... )            __attribute__ (( format( printf, 2, 3 ) ));
+		int pkiprintf_warn(               PK_CONSOLE_COLOR col,   const char *s, ... )            __attribute__ (( format( printf, 3, 4 ) ));
 
-		int pkiprintf_or_file( PK_CONSOLE_COLOR col,  FILE *a,   const char *s, ... )      __attribute__ (( format( printf, 4, 5 ) ));
+		int pkiprintf_or_file( int level,             FILE *a,    const char *s, ... )            __attribute__ (( format( printf, 4, 5 ) ));
+		int pkiprintf_or_file(                        FILE *a,    const char *s, ... )            __attribute__ (( format( printf, 3, 4 ) ));
+
+		int pkiprintf_or_file( PK_CONSOLE_COLOR col,  FILE *a,    const char *s, ... )            __attribute__ (( format( printf, 4, 5 ) ));
+
+		int pkivprintf(         int level,                        const char *s, va_list args )   __attribute__ (( format( printf, 3, 0 ) ));
+		int pkivprintf(                                           const char *s, va_list args )   __attribute__ (( format( printf, 2, 0 ) ));
+		int pkivprintf_onlylog(                                   const char *s, va_list args )   __attribute__ (( format( printf, 2, 0 ) ));
+
+	//	int pkivprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, va_list args )   __attribute__ (( format( printf, 4, 0 ) ));
+		int pkivprintf(                    PK_CONSOLE_COLOR col,  const char *s, va_list args )   __attribute__ (( format( printf, 3, 0 ) ));
+
+		int pkivprintf_err(                                       const char *s, va_list args )   __attribute__ (( format( printf, 2, 0 ) ));
+		int pkivprintf_err(                PK_CONSOLE_COLOR col,  const char *s, va_list args )   __attribute__ (( format( printf, 3, 0 ) ));
+
+		int pkivprintf_warn(                                      const char *s, va_list args )   __attribute__ (( format( printf, 2, 0 ) ));
+		int pkivprintf_warn(               PK_CONSOLE_COLOR col,  const char *s, va_list args )   __attribute__ (( format( printf, 3, 0 ) ));
+
+		int pkivprintf_or_file( int level,             FILE *a,   const char *s, va_list args )   __attribute__ (( format( printf, 4, 0 ) ));
+		int pkivprintf_or_file(                        FILE *a,   const char *s, va_list args )   __attribute__ (( format( printf, 3, 0 ) ));
+
+		int pkivprintf_or_file( PK_CONSOLE_COLOR col,  FILE *a,   const char *s, va_list args )   __attribute__ (( format( printf, 4, 0 ) ));
 
 	#else
 
-		int pkiprintf(         int level,                        const char *s, ... );
-		int pkiprintf(                                           const char *s, ... );
-		int pkiprintf_onlylog(                                   const char *s, ... );
+		int pkiprintf(         int level,                         const char *s, ... );
+		int pkiprintf(                                            const char *s, ... );
+		int pkiprintf_onlylog(                                    const char *s, ... );
 
-//		int pkiprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, ... );
-		int pkiprintf(                    PK_CONSOLE_COLOR col,  const char *s, ... );
+//		int pkiprintf(         int level, PK_CONSOLE_COLOR col,   const char *s, ... );
+		int pkiprintf(                    PK_CONSOLE_COLOR col,   const char *s, ... );
 
-		int pkiprintf_err(                                       const char *s, ... );
-		int pkiprintf_err(                PK_CONSOLE_COLOR col,  const char *s, ... );
+		int pkiprintf_err(                                        const char *s, ... );
+		int pkiprintf_err(                PK_CONSOLE_COLOR col,   const char *s, ... );
 
-		int pkiprintf_or_file( int level,             FILE *a,   const char *s, ... );
-		int pkiprintf_or_file(                        FILE *a,   const char *s, ... );
+		int pkiprintf_warn(                                       const char *s, ... );
+		int pkiprintf_warn(               PK_CONSOLE_COLOR col,   const char *s, ... );
 
-		int pkiprintf_or_file( PK_CONSOLE_COLOR col,  FILE *a,   const char *s, ... );
+		int pkiprintf_or_file( int level,             FILE *a,    const char *s, ... );
+		int pkiprintf_or_file(                        FILE *a,    const char *s, ... );
+
+		int pkiprintf_or_file( PK_CONSOLE_COLOR col,  FILE *a,    const char *s, ... );
+
+		int pkivprintf(         int level,                        const char *s, va_list args );
+		int pkivprintf(                                           const char *s, va_list args );
+		int pkivprintf_onlylog(                                   const char *s, va_list args );
+
+	//	int pkivprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, va_list args );
+		int pkivprintf(                    PK_CONSOLE_COLOR col,  const char *s, va_list args );
+
+		int pkivprintf_err(                                       const char *s, va_list args );
+		int pkivprintf_err(                PK_CONSOLE_COLOR col,  const char *s, va_list args );
+
+		int pkivprintf_warn(                                      const char *s, va_list args );
+		int pkivprintf_warn(               PK_CONSOLE_COLOR col,  const char *s, va_list args );
+
+		int pkivprintf_or_file( int level,             FILE *a,   const char *s, va_list args );
+		int pkivprintf_or_file(                        FILE *a,   const char *s, va_list args );
+
+		int pkivprintf_or_file( PK_CONSOLE_COLOR col,  FILE *a,   const char *s, va_list args );
 
 	#endif
 
-	int pkivprintf(         int level,                        const char *s, va_list args );
-	int pkivprintf(                                           const char *s, va_list args );
-	int pkivprintf_onlylog(                                   const char *s, va_list args );
 
-//	int pkivprintf(         int level, PK_CONSOLE_COLOR col,  const char *s, va_list args );
-	int pkivprintf(                    PK_CONSOLE_COLOR col,  const char *s, va_list args );
-
-	int pkivprintf_err(                                       const char *s, va_list args );
-	int pkivprintf_err(                PK_CONSOLE_COLOR col,  const char *s, va_list args );
-
-	int pkivprintf_or_file( int level,             FILE *a,   const char *s, va_list args );
-	int pkivprintf_or_file(                        FILE *a,   const char *s, va_list args );
-
-	int pkivprintf_or_file( PK_CONSOLE_COLOR col,  FILE *a,   const char *s, va_list args );
+	/********************************************************************************************************/
 
 
+	// Some public member variables which are often used (LinAlg, Memlog, Timer)
 
 	CPKLinAlg m_LA;
 
@@ -485,6 +523,11 @@ private:
 	bool m_bErrorStreamIsTTY;
 	bool m_bNoConsoleErrorColor;
 
+	FILE *m_fStreamWarning;
+	void (*m_pFuncWarning)( const char *s, va_list args );
+	bool m_bWarningStreamIsTTY;
+	bool m_bNoConsoleWarningColor;
+
 	std::string m_sBaseName;
 	std::string m_sLogFileName;
 	std::string m_sInputFileName;
@@ -515,6 +558,11 @@ private:
 	bool m_bPosLimited;
 	bool m_bRefFrcLimited;
 	bool m_bPredFrcLimited;
+
+	bool m_bUseOutLineBuf;
+	CPKOutputLineBuffer m_oOutLineBuf_Info;
+	CPKOutputLineBuffer m_oOutLineBuf_Warning;
+	CPKOutputLineBuffer m_oOutLineBuf_Error;
 };
 
 

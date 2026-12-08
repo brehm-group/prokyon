@@ -472,7 +472,7 @@ void CPKMemFile::ReadWord( char *buf, PK_INT_TYPE len ) {
 		m_iPointerRead++;
 		p++;
 		if (p-buf+1 >= len) {
-			pkprintf_err( PK_COL_PINK, "CPKMemFile::ReadWord(): Warning: Buffer overflow prevented (" PK_PF_I ").\n",
+			pkprintf_warn( "CPKMemFile::ReadWord(): Warning: Buffer overflow prevented (" PK_PF_I ").\n",
 				len );
 			*p = 0;
 			return;
@@ -498,7 +498,7 @@ void CPKMemFile::ReverseReadWord( char *buf, PK_INT_TYPE len ) {
 		m_iPointerRead--;
 		p++;
 		if (p-buf+1 >= len) {
-			pkprintf_err( PK_COL_PINK, "CPKMemFile::ReverseReadWord(): Warning: Buffer overflow prevented (" PK_PF_I ").\n",
+			pkprintf_warn( "CPKMemFile::ReverseReadWord(): Warning: Buffer overflow prevented (" PK_PF_I ").\n",
 				len );
 			*p = 0;
 			return;
@@ -528,7 +528,7 @@ void CPKMemFile::ReadWord( char *buf, PK_INT_TYPE len, const char *sep ) {
 		m_iPointerRead++;
 		p++;
 		if (p-buf+1 >= len) {
-			pkprintf_err( PK_COL_PINK, "CPKMemFile::ReadWord(): Warning: Buffer overflow prevented (" PK_PF_I ").\n",
+			pkprintf_warn( "CPKMemFile::ReadWord(): Warning: Buffer overflow prevented (" PK_PF_I ").\n",
 				len );
 			*p = 0;
 			return;

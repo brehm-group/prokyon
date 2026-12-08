@@ -233,9 +233,12 @@ extern "C" int prokyon_model_querystatus_intarray( const int instance, const cha
 extern "C" int prokyon_model_querystatus_stringarray( const int instance, const char *parmname, const int idx, int *pnentries, const int *pnbuflen, char **pbuf );
 
 
-// These functions need to be implemented on the host side, they are merely declared here...
-extern "C" int prokyon_hostprint( const int instance, const char *s );
-extern "C" int prokyon_hostprint_noprefix( const int instance, const char *s );
+extern "C" int prokyon_get_output_linecount_info( const int instance );
+extern "C" int prokyon_get_next_output_line_info( const int instance, int *pnbuflen, char *pbuf );
+extern "C" int prokyon_get_output_linecount_warning( const int instance );
+extern "C" int prokyon_get_next_output_line_warning( const int instance, int *pnbuflen, char *pbuf );
+extern "C" int prokyon_get_output_linecount_error( const int instance );
+extern "C" int prokyon_get_next_output_line_error( const int instance, int *pnbuflen, char *pbuf );
 
 
 #endif

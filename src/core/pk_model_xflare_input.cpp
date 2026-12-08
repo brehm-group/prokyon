@@ -399,7 +399,7 @@ int CPKModel_XFlare::Parse_Input() {
 				cur_given = true;
 
 		if (cur_given)
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: CUR settings are ignored because sparse_method = None.\n\n" );
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: CUR settings are ignored because sparse_method = None.\n\n" );
 	}
 
 
@@ -643,7 +643,7 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (m_bReferenceEnergyOffsetSet)
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: Energy offset %f kJ mol^-1 from input line %d is ignored, the host has set %f kJ mol^-1.\n\n",
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: Energy offset %f kJ mol^-1 from input line %d is ignored, the host has set %f kJ mol^-1.\n\n",
 				e0, li, m_fReferenceEnergyOffset );
 		else {
 			m_fReferenceEnergyOffset = e0;
@@ -1109,7 +1109,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 			// Only comparable when both are raw local uncertainties
 			if (Match( trigger_ref, "max_local" ) && (thresh_env > m_fThresholdRef))
-				m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: env_thresh = %f > ref_thresh = %f for kernel %d. This is most likely not a good idea.\n\n",
+				m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: env_thresh = %f > ref_thresh = %f for kernel %d. This is most likely not a good idea.\n\n",
 					thresh_env, m_fThresholdRef, KernelCount() );
 
 			psel = new CPKXFlareSelector_RawLocal(
@@ -1140,7 +1140,7 @@ int CPKModel_XFlare::Parse_Input() {
 		m_oaSelectors.push_back( psel );
 
 		if ((thresh_env == 0.0) && (max_nenvs == 0) && (m_iHighErrorEnvs == 0))
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Parse_Input(): Warning: Kernel %d adds no atom environments after the first reference step (env_thresh = 0, env_add_max = 0, high_err_nenvs = 0).\n\n",
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: Kernel %d adds no atom environments after the first reference step (env_thresh = 0, env_add_max = 0, high_err_nenvs = 0).\n\n",
 				KernelCount() );
 
 	} // END loop over all kernels
@@ -1194,8 +1194,8 @@ void CPKModel_XFlare::HostKernelSet() {
 		const int ti = m_pDBModelSection->DeleteAllSubsectionsByName( "Kernel" );
 
 		if (ti != 0) {
-			m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::SetModelParameter_Process(): Warning: Host program sent kernel definitions.\n" );
-			m_IN.pkiprintf_err( PK_COL_PINK, "                                              Will ignore %d kernels from input file.\n\n",
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::SetModelParameter_Process(): Warning: Host program sent kernel definitions.\n" );
+			m_IN.pkiprintf_warn( "                                              Will ignore %d kernels from input file.\n\n",
 				ti );
 		}
 

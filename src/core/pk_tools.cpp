@@ -44,17 +44,21 @@ const char *GetSourceVersion_pk_tools() {
 
 
 #include "pk_tools.h"
-
 #include "pk_math.h"
 
-#include <string>
-#include <vector>
-#include <cstdlib>
-#include <stdlib.h>
-#include <cmath>
-#include <limits>
-#include <time.h>
+
 #include <algorithm>
+#include <cmath>
+#include <cstdarg>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <stdexcept>
+#include <stdlib.h>
+#include <string>
+#include <time.h>
+#include <vector>
 
 
 #ifdef _MSC_VER
@@ -81,6 +85,7 @@ int g_iPKPrintLevel;
 FILE *g_fPKLog = NULL;
 bool g_bNoConsoleColor = false;
 bool g_bNoConsoleErrColor = false;
+bool g_bNoConsoleWarnColor = false;
 int g_iColorIntensity = 1; // 1 = bright, 2 = dim
 
 bool g_bShowLibraryCredits;
@@ -94,9 +99,17 @@ FILE *g_fStreamError = stderr;
 void (*g_pFuncError)( const char *s, va_list args ) = NULL;
 bool g_bTTYError = true;
 
+FILE *g_fStreamWarning = stderr;
+void (*g_pFuncWarning)( const char *s, va_list args ) = NULL;
+bool g_bTTYWarning = true;
+
 char g_sExeName[ 512 ];
 char g_sExeNameShort[ 512 ];
 
+bool g_bUseOutLineBuf = false;
+CPKOutputLineBuffer *g_pOutLineBuf_Info = NULL;
+CPKOutputLineBuffer *g_pOutLineBuf_Warning = NULL;
+CPKOutputLineBuffer *g_pOutLineBuf_Error = NULL;
 
 std::vector<CPKLibraryCredits*> g_oaLibraryCredits;
 
@@ -110,6 +123,7 @@ std::vector<CPKLibraryCredits*> g_oaLibraryCredits;
 	#ifdef _MSC_VER
 		HANDLE g_hConsole = NULL;
 		HANDLE g_hConsoleErr = NULL;
+		HANDLE g_hConsoleWarn = NULL;
 	#endif
 #endif
 
@@ -300,8 +314,9 @@ int RenameFileReplace( const char *src, const char *dest ) {
 
 
 /*************************************************************************************
-******    Infrastructure Output    ***************************************************
+******    Infrastructure Output (Standard)    ****************************************
 *************************************************************************************/
+
 
 
 
@@ -332,8 +347,16 @@ int pkprintf( int level, const char *s, ... ) {
 		va_end( args );
 		fflush( g_fPKLog );
 	}
+
+	if (g_bUseOutLineBuf && (g_pOutLineBuf_Info != NULL)) {
+		va_start( args, s );
+		g_pOutLineBuf_Info->DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
 	return i;
 }
+
 
 
 
@@ -373,168 +396,17 @@ int pkprintf_or_file( int level, FILE *a, const char *s, ... ) {
 			va_end( args );
 			fflush( g_fPKLog );
 		}
+
+		if (g_bUseOutLineBuf && (g_pOutLineBuf_Info != NULL)) {
+			va_start( args, s );
+			g_pOutLineBuf_Info->DigestMultiLineString( pk_vstring_format( s, args ) );
+			va_end( args );
+		}
 	}
+
 	return i;
 }
 
-
-
-int pkprintf( const char *s, ... ) {
-
-	va_list args;
-	int i=0;
-
-	if (g_iPKPrintLevel == PK_PL_SILENT)
-		return 0;
-
-	if (g_fStreamOut != NULL) {
-		va_start( args, s );
-		i = vfprintf( g_fStreamOut, s, args );
-		va_end( args );
-		fflush( g_fStreamOut );
-	}
-
-	if (g_pFuncOut != NULL) {
-		va_start( args, s );
-		(*g_pFuncOut)( s, args );
-		va_end( args );
-	}
-
-	if (g_fPKLog != NULL) {
-		va_start( args, s );
-		vfprintf( g_fPKLog, s, args );
-		va_end( args );
-		fflush( g_fPKLog );
-	}
-	return i;
-}
-
-
-
-int pkprintf_onlylog( const char *s, ... ) {
-
-	va_list args;
-	int i=0;
-
-	if (g_iPKPrintLevel == PK_PL_SILENT)
-		return 0;
-
-	if (g_fPKLog != NULL) {
-		va_start( args, s );
-		i = vfprintf( g_fPKLog, s, args );
-		va_end( args );
-		fflush( g_fPKLog );
-	}
-	return i;
-}
-
-
-
-int pkprintf_err( const char *s, ... ) {
-
-	va_list args;
-	int i=0;
-
-	if (g_fStreamError != NULL) {
-
-		TextColorErr();
-
-		va_start( args, s );
-		i = vfprintf( g_fStreamError, s, args );
-		va_end( args );
-
-		TextNormalErr();
-
-		fflush( g_fStreamError );
-	}
-
-	if (g_pFuncError != NULL) {
-		va_start( args, s );
-		(*g_pFuncError)( s, args );
-		va_end( args );
-	}
-
-	if (g_fPKLog != NULL) {
-		va_start( args, s );
-		vfprintf( g_fPKLog, s, args );
-		va_end( args );
-		fflush( g_fPKLog );
-	}
-	return i;
-}
-
-
-
-int pkprintf_err( PK_CONSOLE_COLOR col, const char *s, ... ) {
-
-	va_list args;
-	int i=0;
-
-	if (g_fStreamError != NULL) {
-
-		TextColorErr( col );
-
-		va_start( args, s );
-		i = vfprintf( g_fStreamError, s, args );
-		va_end( args );
-
-		TextNormalErr();
-
-		fflush( g_fStreamError );
-	}
-
-	if (g_pFuncError != NULL) {
-		va_start( args, s );
-		(*g_pFuncError)( s, args );
-		va_end( args );
-	}
-
-	if (g_fPKLog != NULL) {
-		va_start( args, s );
-		vfprintf( g_fPKLog, s, args );
-		va_end( args );
-		fflush( g_fPKLog );
-	}
-	return i;
-}
-
-
-
-int pkprintf( PK_CONSOLE_COLOR col, const char *s, ... ) {
-
-	va_list args;
-	int i=0;
-
-	if (g_iPKPrintLevel == PK_PL_SILENT)
-		return 0;
-
-	if (g_fStreamOut != NULL) {
-
-		TextColor( col );
-
-		va_start( args, s );
-		i = vfprintf( g_fStreamOut, s, args );
-		va_end( args );
-
-		TextNormal();
-
-		fflush( g_fStreamOut );
-	}
-
-	if (g_pFuncOut != NULL) {
-		va_start( args, s );
-		(*g_pFuncOut)( s, args );
-		va_end( args );
-	}
-
-	if (g_fPKLog != NULL) {
-		va_start( args, s );
-		vfprintf( g_fPKLog, s, args );
-		va_end( args );
-		fflush( g_fPKLog );
-	}
-	return i;
-}
 
 
 
@@ -574,7 +446,14 @@ int pkprintf_or_file( FILE *a, const char *s, ... ) {
 			va_end( args );
 			fflush( g_fPKLog );
 		}
+
+		if (g_bUseOutLineBuf && (g_pOutLineBuf_Info != NULL)) {
+			va_start( args, s );
+			g_pOutLineBuf_Info->DigestMultiLineString( pk_vstring_format( s, args ) );
+			va_end( args );
+		}
 	}
+
 	return i;
 }
 
@@ -622,9 +501,323 @@ int pkprintf_or_file( PK_CONSOLE_COLOR col, FILE *a, const char *s, ... ) {
 			va_end( args );
 			fflush( g_fPKLog );
 		}
+
+		if (g_bUseOutLineBuf && (g_pOutLineBuf_Info != NULL)) {
+			va_start( args, s );
+			g_pOutLineBuf_Info->DigestMultiLineString( pk_vstring_format( s, args ) );
+			va_end( args );
+		}
 	}
+
 	return i;
 }
+
+
+
+
+int pkprintf( const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (g_iPKPrintLevel == PK_PL_SILENT)
+		return 0;
+
+	if (g_fStreamOut != NULL) {
+		va_start( args, s );
+		i = vfprintf( g_fStreamOut, s, args );
+		va_end( args );
+		fflush( g_fStreamOut );
+	}
+
+	if (g_pFuncOut != NULL) {
+		va_start( args, s );
+		(*g_pFuncOut)( s, args );
+		va_end( args );
+	}
+
+	if (g_fPKLog != NULL) {
+		va_start( args, s );
+		vfprintf( g_fPKLog, s, args );
+		va_end( args );
+		fflush( g_fPKLog );
+	}
+
+	if (g_bUseOutLineBuf && (g_pOutLineBuf_Info != NULL)) {
+		va_start( args, s );
+		g_pOutLineBuf_Info->DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
+	return i;
+}
+
+
+
+
+int pkprintf_onlylog( const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (g_iPKPrintLevel == PK_PL_SILENT)
+		return 0;
+
+	if (g_fPKLog != NULL) {
+		va_start( args, s );
+		i = vfprintf( g_fPKLog, s, args );
+		va_end( args );
+		fflush( g_fPKLog );
+	}
+
+	return i;
+}
+
+
+
+
+int pkprintf( PK_CONSOLE_COLOR col, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (g_iPKPrintLevel == PK_PL_SILENT)
+		return 0;
+
+	if (g_fStreamOut != NULL) {
+
+		TextColor( col );
+
+		va_start( args, s );
+		i = vfprintf( g_fStreamOut, s, args );
+		va_end( args );
+
+		TextNormal();
+
+		fflush( g_fStreamOut );
+	}
+
+	if (g_pFuncOut != NULL) {
+		va_start( args, s );
+		(*g_pFuncOut)( s, args );
+		va_end( args );
+	}
+
+	if (g_fPKLog != NULL) {
+		va_start( args, s );
+		vfprintf( g_fPKLog, s, args );
+		va_end( args );
+		fflush( g_fPKLog );
+	}
+
+	if (g_bUseOutLineBuf && (g_pOutLineBuf_Info != NULL)) {
+		va_start( args, s );
+		g_pOutLineBuf_Info->DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
+	return i;
+}
+
+
+
+
+
+
+
+/*************************************************************************************
+******    Infrastructure Output (Error)    *******************************************
+*************************************************************************************/
+
+
+
+
+int pkprintf_err( const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (g_fStreamError != NULL) {
+
+		TextColorErr();
+
+		va_start( args, s );
+		i = vfprintf( g_fStreamError, s, args );
+		va_end( args );
+
+		TextNormalErr();
+
+		fflush( g_fStreamError );
+	}
+
+	if (g_pFuncError != NULL) {
+		va_start( args, s );
+		(*g_pFuncError)( s, args );
+		va_end( args );
+	}
+
+	if (g_fPKLog != NULL) {
+		va_start( args, s );
+		vfprintf( g_fPKLog, s, args );
+		va_end( args );
+		fflush( g_fPKLog );
+	}
+
+	if (g_bUseOutLineBuf && (g_pOutLineBuf_Error != NULL)) {
+		va_start( args, s );
+		g_pOutLineBuf_Error->DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
+	return i;
+}
+
+
+
+
+int pkprintf_err( PK_CONSOLE_COLOR col, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (g_fStreamError != NULL) {
+
+		TextColorErr( col );
+
+		va_start( args, s );
+		i = vfprintf( g_fStreamError, s, args );
+		va_end( args );
+
+		TextNormalErr();
+
+		fflush( g_fStreamError );
+	}
+
+	if (g_pFuncError != NULL) {
+		va_start( args, s );
+		(*g_pFuncError)( s, args );
+		va_end( args );
+	}
+
+	if (g_fPKLog != NULL) {
+		va_start( args, s );
+		vfprintf( g_fPKLog, s, args );
+		va_end( args );
+		fflush( g_fPKLog );
+	}
+
+	if (g_bUseOutLineBuf && (g_pOutLineBuf_Error != NULL)) {
+		va_start( args, s );
+		g_pOutLineBuf_Error->DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
+	return i;
+}
+
+
+
+
+
+
+
+/*************************************************************************************
+******    Infrastructure Output (Warning)    *****************************************
+*************************************************************************************/
+
+
+
+
+int pkprintf_warn( const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (g_fStreamWarning != NULL) {
+
+		TextColorWarn();
+
+		va_start( args, s );
+		i = vfprintf( g_fStreamWarning, s, args );
+		va_end( args );
+
+		TextNormalWarn();
+
+		fflush( g_fStreamWarning );
+	}
+
+	if (g_pFuncWarning != NULL) {
+		va_start( args, s );
+		(*g_pFuncWarning)( s, args );
+		va_end( args );
+	}
+
+	if (g_fPKLog != NULL) {
+		va_start( args, s );
+		vfprintf( g_fPKLog, s, args );
+		va_end( args );
+		fflush( g_fPKLog );
+	}
+
+	if (g_bUseOutLineBuf && (g_pOutLineBuf_Warning != NULL)) {
+		va_start( args, s );
+		g_pOutLineBuf_Warning->DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
+	return i;
+}
+
+
+
+
+int pkprintf_warn( PK_CONSOLE_COLOR col, const char *s, ... ) {
+
+	va_list args;
+	int i=0;
+
+	if (g_fStreamWarning != NULL) {
+
+		TextColorWarn( col );
+
+		va_start( args, s );
+		i = vfprintf( g_fStreamWarning, s, args );
+		va_end( args );
+
+		TextNormalWarn();
+
+		fflush( g_fStreamWarning );
+	}
+
+	if (g_pFuncWarning != NULL) {
+		va_start( args, s );
+		(*g_pFuncWarning)( s, args );
+		va_end( args );
+	}
+
+	if (g_fPKLog != NULL) {
+		va_start( args, s );
+		vfprintf( g_fPKLog, s, args );
+		va_end( args );
+		fflush( g_fPKLog );
+	}
+
+	if (g_bUseOutLineBuf && (g_pOutLineBuf_Warning != NULL)) {
+		va_start( args, s );
+		g_pOutLineBuf_Warning->DigestMultiLineString( pk_vstring_format( s, args ) );
+		va_end( args );
+	}
+
+	return i;
+}
+
+
+
+
+/*************************************************************************************
+******    End of Infrastructure Output    ********************************************
+*************************************************************************************/
+
 
 
 
@@ -819,6 +1012,66 @@ bool IsTTY( FILE *f ) {
 		}
 
 
+		void TextColorWarn( PK_CONSOLE_COLOR col ) {
+
+			int c=0, flag;
+
+			if (g_bNoConsoleWarnColor)
+				return;
+
+			if (g_hConsoleWarn == NULL)
+				return;
+
+			if (col == PK_COL_NORMAL) {
+				TextNormalWarn();
+				return;
+			}
+
+			switch( col ) {
+				case PK_COL_BLACK:      c =  0; break;
+				case PK_COL_DIM_RED:    c =  1; break;
+				case PK_COL_DIM_GREEN:  c =  2; break;
+				case PK_COL_DIM_YELLOW: c =  3; break;
+				case PK_COL_DIM_BLUE:   c =  4; break;
+				case PK_COL_DIM_PINK:   c =  5; break;
+				case PK_COL_DIM_CYAN:   c =  6; break;
+				case PK_COL_NORMAL:     c =  7; break; // Dummy - handled above
+				case PK_COL_GREY:       c =  8; break;
+				case PK_COL_RED:        c =  9; break;
+				case PK_COL_GREEN:      c = 10; break;
+				case PK_COL_YELLOW:     c = 11; break;
+				case PK_COL_BLUE:       c = 12; break;
+				case PK_COL_PINK:       c = 13; break;
+				case PK_COL_CYAN:       c = 14; break;
+				case PK_COL_WHITE:      c = 15; break;
+			}
+
+			flag = 0;
+			if ((c & 4) != 0)
+				flag |= FOREGROUND_BLUE;
+			if ((c & 2) != 0)
+				flag |= FOREGROUND_GREEN;
+			if ((c & 1) != 0)
+				flag |= FOREGROUND_RED;
+			if ((c & 8) != 0)
+				flag |= FOREGROUND_INTENSITY;
+
+			SetConsoleTextAttribute( g_hConsoleWarn, (WORD)flag );
+		}
+
+
+		void TextNormalWarn() {
+
+			if (g_bNoConsoleWarnColor)
+				return;
+
+			if (g_hConsoleWarn == NULL)
+				return;
+
+			SetConsoleTextAttribute( g_hConsoleWarn, FOREGROUND_RED|FOREGROUND_GREEN|FOREGROUND_BLUE );
+		}
+
+
 	#elif defined(__linux__) || defined(__APPLE__)
 
 
@@ -933,6 +1186,50 @@ bool IsTTY( FILE *f ) {
 				return;
 
 			fprintf( g_fStreamError, "%c[0m", 0x1B );
+		}
+
+
+		void TextColorWarn( PK_CONSOLE_COLOR col ) {
+
+			int c=0;
+
+			if (g_bNoConsoleWarnColor)
+				return;
+
+			if (col == PK_COL_NORMAL) {
+				TextNormalWarn();
+				return;
+			}
+
+			switch( col ) {
+				case PK_COL_BLACK:      c = 30; break;
+				case PK_COL_DIM_RED:    c = 31; break;
+				case PK_COL_DIM_GREEN:  c = 32; break;
+				case PK_COL_DIM_YELLOW: c = 33; break;
+				case PK_COL_DIM_BLUE:   c = 34; break;
+				case PK_COL_DIM_PINK:   c = 35; break;
+				case PK_COL_DIM_CYAN:   c = 36; break;
+				case PK_COL_NORMAL:     c = 37; break; // Dummy - handled above
+				case PK_COL_GREY:       c = 90; break;
+				case PK_COL_RED:        c = 91; break;
+				case PK_COL_GREEN:      c = 92; break;
+				case PK_COL_YELLOW:     c = 93; break;
+				case PK_COL_BLUE:       c = 94; break;
+				case PK_COL_PINK:       c = 95; break;
+				case PK_COL_CYAN:       c = 96; break;
+				case PK_COL_WHITE:      c = 97; break;
+			}
+
+			fprintf( g_fStreamWarning, "%c[%dm", 0x1B, c );
+		}
+
+
+		void TextNormalWarn() {
+
+			if (g_bNoConsoleWarnColor)
+				return;
+
+			fprintf( g_fStreamWarning, "%c[0m", 0x1B );
 		}
 
 
@@ -3030,6 +3327,86 @@ _invalid:
 
 
 
+
+
+/*********************************************************************************
+****                                                                          ****
+****    Portable and safe ports of sprintf() and vsprintf() to std::string    ****
+****                                                                          ****
+*********************************************************************************/
+
+
+// Pre-C++11 va_copy portability: va_copy was standardized in C++11 and Visual Studio 2013.
+// STRFMT_VA_COPY falls back to __va_copy on older GCC/Clang toolchains and plain assignment
+// on older MSVC (where va_list is a char*).
+#if defined(va_copy)
+	#define STRFMT_VA_COPY(dst, src) va_copy(dst, src)
+#elif defined(__va_copy)
+	#define STRFMT_VA_COPY(dst, src) __va_copy(dst, src)
+#else
+	#define STRFMT_VA_COPY(dst, src) ((dst) = (src))
+#endif
+
+
+
+
+std::string pk_vstring_format( const char* fmt, std::va_list args ) {
+
+	if (!fmt) {
+		return std::string();
+	}
+
+	// Fast path: format into a stack buffer using a copy of args so the
+	// caller's va_list stays valid if we fall through to the slow path.
+	char stack_buf[256];
+	std::va_list args_copy;
+
+	STRFMT_VA_COPY(args_copy, args);
+	int needed = std::vsnprintf(stack_buf, sizeof(stack_buf), fmt, args_copy);
+	va_end(args_copy);
+
+	if (needed < 0) {
+		throw std::runtime_error("vstring_format: formatting error");
+	}
+
+	if (static_cast<std::size_t>(needed) < sizeof(stack_buf)) {
+		return std::string(stack_buf, static_cast<std::size_t>(needed));
+	}
+
+	// Slow path: allocate the exact size needed (+1 for the null terminator).
+	std::vector<char> heap_buf(static_cast<std::size_t>(needed) + 1);
+
+	STRFMT_VA_COPY(args_copy, args);
+	int written = std::vsnprintf(&heap_buf[0], heap_buf.size(), fmt, args_copy);
+	va_end(args_copy);
+
+	if (written < 0 || static_cast<std::size_t>(written) >= heap_buf.size()) {
+		throw std::runtime_error("vstring_format: formatting error");
+	}
+
+	return std::string(&heap_buf[0], static_cast<std::size_t>(written));
+}
+
+
+
+
+std::string pk_string_format( const char* fmt, ... ) {
+
+	std::va_list args;
+	va_start(args, fmt);
+	try {
+		std::string result = pk_vstring_format(fmt, args);
+		va_end(args);
+		return result;
+	} catch (...) {
+		va_end(args);
+		throw;
+	}
+}
+
+
+
+
 void AddLibraryCredits( const char *shname, const char *name, const char *version, const char *license, const char *source ) {
 
 	CPKLibraryCredits *plc;
@@ -3369,12 +3746,12 @@ void CPKCPUID::PrintInfo() const {
 
 
 	if (!cpuid_available()) {
-		pkprintf( PK_COL_PINK, "\nCPKCPUID::PrintInfo: CPUID not available.\n\n" );
+		pkprintf_warn( "\nCPKCPUID::PrintInfo: CPUID not available.\n\n" );
 		return;
 	}
 
 	if (!m_bGathered) {
-		pkprintf( PK_COL_PINK, "\nCPKCPUID::PrintInfo: Not yet gathered.\n\n" );
+		pkprintf_warn( "\nCPKCPUID::PrintInfo: Not yet gathered.\n\n" );
 		return;
 	}
 
@@ -3516,12 +3893,12 @@ void CPKCPUID::PrintRawInfo() const {
 
 
 	if (!cpuid_available()) {
-		pkprintf( PK_COL_PINK, "\nCPKCPUID::PrintInfo: CPUID not available.\n\n" );
+		pkprintf_warn( "\nCPKCPUID::PrintInfo: CPUID not available.\n\n" );
 		return;
 	}
 
 	if (!m_bGathered) {
-		pkprintf( PK_COL_PINK, "\nCPKCPUID::PrintInfo: Not yet gathered.\n\n" );
+		pkprintf_warn( "\nCPKCPUID::PrintInfo: Not yet gathered.\n\n" );
 		return;
 	}
 

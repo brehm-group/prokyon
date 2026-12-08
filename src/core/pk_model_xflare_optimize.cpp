@@ -231,7 +231,7 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 			n++;
 
 	if (n == 0) {
-		m_IN.pkiprintf_err( PK_COL_PINK, "\nCPKModel_XFlare::Optimize_Hyperparameters_LBFGS(): Warning: No free hyperparameters, skipping the optimization.\n\n" );
+		m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Optimize_Hyperparameters_LBFGS(): Warning: No free hyperparameters, skipping the optimization.\n\n" );
 		PK_TIMER_STOP_1( XFLARE_ML_OptimizeHyps );
 		return PK_SUCCESS;
 	}
@@ -369,7 +369,7 @@ _next:
 
 		for (z=0;z<n;z++) {
 			if (!std::isfinite( trial_hyps[ hypidx[ z ] ] ) || (trial_hyps[ hypidx[ z ] ] == 0)) {
-				m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: L-BFGS requested %s = %g, which cannot be evaluated.\n",
+				m_IN.pkiprintf_warn( "\n\nWarning: L-BFGS requested %s = %g, which cannot be evaluated.\n",
 					salabels[ hypidx[ z ] ].c_str(), trial_hyps[ hypidx[ z ] ] / hypunit[ hypidx[ z ] ] );
 				aborted = true;
 			}
@@ -390,7 +390,7 @@ _next:
 		if ((m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_C) && gp->C_mat_cache_usable()) {
 			const double c_max = gp->C_mat_max_diagonal( trial_hyps );
 			if (gp->m_n_sparse * std::numeric_limits<double>::epsilon() * c_max > 1.0e-3) {
-				m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: L-BFGS requested hyperparameters at which C = I + B^T B would be too large to factorize safely (max C_kk %.1e), a noise far below sigma.\n",
+				m_IN.pkiprintf_warn( "\n\nWarning: L-BFGS requested hyperparameters at which C = I + B^T B would be too large to factorize safely (max C_kk %.1e), a noise far below sigma.\n",
 					c_max );
 				aborted = true;
 				goto _done;
@@ -424,7 +424,7 @@ _next:
 		tf = sqrt( tf );
 
 		if (!std::isfinite( f ) || !std::isfinite( tf )) {
-			m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: The likelihood or its gradient is not finite at step %d.\n", steps );
+			m_IN.pkiprintf_warn( "\n\nWarning: The likelihood or its gradient is not finite at step %d.\n", steps );
 			aborted = true;
 			goto _done;
 		}
@@ -478,7 +478,7 @@ _next:
 		iter_total++;
 
 		if (iter_total >= nsteps) {
-			m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: The minimization reached the maximum number of steps but did not converge.\n\n" );
+			m_IN.pkiprintf_warn( "\n\nWarning: The minimization reached the maximum number of steps but did not converge.\n\n" );
 			task = STOP_ITER;
 			fin = true;
 		}
@@ -510,43 +510,43 @@ _next:
 			goto _retry;
 		}
 		if (trust_radius >= 0)
-			m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: A new trust-radius box brought no progress.\n" );
+			m_IN.pkiprintf_warn( "\n\nWarning: A new trust-radius box brought no progress.\n" );
 		else
 			m_IN.pkiprintf( "\n\nThe minimization has converged (projected gradient is zero).\n\n" );
 		fin = (trust_radius < 0);
 	}
 
 	if ( LBFGS_IS_ERROR( task ) ) {
-		m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: L-BFGS returned an error (%ld).\n", task );
-		m_IN.pkiprintf( PK_COL_PINK, "The minimization did not converge.\n\n" );
+		m_IN.pkiprintf_warn( "\n\nWarning: L-BFGS returned an error (%ld).\n", task );
+		m_IN.pkiprintf_warn( "The minimization did not converge.\n\n" );
 		fin = true;
 	}
 
 	if (task == ABNORMAL) {
-		m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: The line search failed (curvature along search direction is zero).\n" );
+		m_IN.pkiprintf_warn( "\n\nWarning: The line search failed (curvature along search direction is zero).\n" );
 		if (ntry < 5) {
 			ntry++;
 			m_IN.pkiprintf( "\nRestarting the optimization (try %d/5)...\n\n", ntry );
 			goto _retry;
 		}
-		m_IN.pkiprintf( PK_COL_PINK, "The minimization did not converge.\n\n" );
+		m_IN.pkiprintf_warn( "The minimization did not converge.\n\n" );
 		fin = true;
 	}
 
 	if (task == CONV_F) {
-		m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: The change in likelihood became too small.\n" );
+		m_IN.pkiprintf_warn( "\n\nWarning: The change in likelihood became too small.\n" );
 		if (ntry < 5) {
 			ntry++;
 			m_IN.pkiprintf( "\nRestarting the optimization (try %d/5)...\n\n", ntry );
 			goto _retry;
 		}
-		m_IN.pkiprintf( PK_COL_PINK, "The minimization did not converge.\n\n" );
+		m_IN.pkiprintf_warn( "The minimization did not converge.\n\n" );
 		fin = true;
 	}
 
 	if (!fin) {
-		m_IN.pkiprintf( PK_COL_PINK, "\n\nWarning: The minimization did not converge.\n" );
-		m_IN.pkiprintf( PK_COL_PINK, "L-BFGS return code: %ld\n\n", task );
+		m_IN.pkiprintf_warn( "\n\nWarning: The minimization did not converge.\n" );
+		m_IN.pkiprintf_warn( "L-BFGS return code: %ld\n\n", task );
 	}
 
 	// ---------- The end of the loop -------------
@@ -554,7 +554,7 @@ _next:
 _done:
 
 	if (aborted)
-		m_IN.pkiprintf( PK_COL_PINK, "The minimization was stopped.\n\n" );
+		m_IN.pkiprintf_warn( "The minimization was stopped.\n\n" );
 
 	if (!best_hyps.empty() && (best_hyps != last_hyps)) {
 		m_IN.pkiprintf( "Going back to the best hyperparameters found (likelihood %f).\n\n", best_lml );

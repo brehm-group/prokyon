@@ -319,9 +319,9 @@ inline double DotP( CPKVector3 vec1, CPKVector3 vec2 ) {
 inline double Angle( CPKVector3 vec1, CPKVector3 vec2 ) {
 	double t;
 	if ((vec1.GetLength() == 0) || (vec2.GetLength() == 0)) {
-		pkprintf_err( PK_COL_PINK, "\nAngle(): Warning: Indeterminate angle between ( %f | %f | %f ) and ( %f | %f | %f ).  ",
+		pkprintf_warn( "\nAngle(): Warning: Indeterminate angle between ( %f | %f | %f ) and ( %f | %f | %f ).  ",
 			vec1[ 0 ], vec1[ 1 ], vec1[ 2 ], vec2[ 0 ], vec2[ 1 ], vec2[ 2 ] );
-		abort();
+		//PKABORT;
 		return 0;
 	}
 	t = DotP(vec1,vec2) / vec1.GetLength() / vec2.GetLength();
@@ -337,7 +337,7 @@ inline double Angle( CPKVector3 vec1, CPKVector3 vec2 ) {
 inline double Angle_Deg( CPKVector3 vec1, CPKVector3 vec2 ) {
 	double t;
 	if ((vec1.GetLength() == 0) || (vec2.GetLength() == 0)) {
-		pkprintf_err( PK_COL_PINK, "\nAngle_Deg(): Warning: Indeterminate angle between ( %f | %f | %f ) and ( %f | %f | %f ).  ",
+		pkprintf_warn( "\nAngle_Deg(): Warning: Indeterminate angle between ( %f | %f | %f ) and ( %f | %f | %f ).  ",
 			vec1[ 0 ], vec1[ 1 ], vec1[ 2 ], vec2[ 0 ], vec2[ 1 ], vec2[ 2 ] );
 		return 0;
 	}
