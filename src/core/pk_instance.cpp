@@ -119,6 +119,7 @@ int CPKInstance::InitializeInstance( bool first, const char *exename ) {
 	if (!m_bWarningStreamIsTTY)
 		m_bNoConsoleWarningColor = true;
 
+
 	pkiprintf( "\nWill write log file to \"%s\".\n", m_sLogFileName.c_str() );
 
 

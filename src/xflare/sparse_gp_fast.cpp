@@ -859,7 +859,7 @@ struct B1PredCache : DescCacheBase {
 	}
 
 
-	void build( const CXF_ClusterDescriptor & envs, int nos_, int N_ ) {
+	void build( const CXF_ClusterDescriptor & envs, int nos_, const std::vector<int> & nbas_rad_ ) {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B1 );
 
@@ -869,8 +869,13 @@ struct B1PredCache : DescCacheBase {
 
 		m_size = 0;
 
-		nos = nos_;
-		N   = N_;
+		nos      = nos_;
+		nbas_rad = nbas_rad_;
+		rad_off.assign( nos + 1, 0 );
+		for (int sp = 0; sp < nos; sp++)
+			rad_off[ sp + 1 ] = rad_off[ sp ] + nbas_rad[ sp ];
+		n_radial = rad_off[ nos ];
+
 		const int n_types = envs.m_n_types;
 		by_species.clear();
 		by_species.resize( n_types );
@@ -939,8 +944,10 @@ struct B1PredCache : DescCacheBase {
 
 	CPKInstance & m_IN;
 
-	int nos = 0;
-	int N   = 0;
+	int nos      = 0;
+	int n_radial = 0;
+	std::vector<int> nbas_rad;
+	std::vector<int> rad_off; // [nos + 1]
 	std::vector<SpeciesCache> by_species;
 	size_t m_size = 0;
 };
@@ -1152,15 +1159,16 @@ static void compute_b1_force_dot_adjoint(
 		const double t0 = omp_get_wtime();
 	#endif
 
-	const int nos         = pred_cache.nos;
-	const int N           = pred_cache.N;
-	const int n_types     = (int)pred_cache.by_species.size();
+	const int nos      = pred_cache.nos;
+	const int n_radial = pred_cache.n_radial;
+	const int n_types  = (int)pred_cache.by_species.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
 	#else
 		constexpr int max_threads = 1;
 	#endif
+
 
 	struct VTask {
 		int s;
@@ -1169,10 +1177,12 @@ static void compute_b1_force_dot_adjoint(
 		int64_t weight;
 	};
 
+
 	struct AtomSlot {
 		int s;
 		int j;
 	};
+
 
 	std::vector<size_t> v_off( n_types, 0 );
 	std::vector<VTask> v_tasks;
@@ -1314,7 +1324,7 @@ static void compute_b1_force_dot_adjoint(
 			const size_t r0   = (size_t)c_neigh * 3;
 			const double *vc  = V_ptr + v_off[ s ] + (size_t)j * sc.n_d;
 
-			if ((sc.n_d == nos * N) && (nos > 1) && !atom_species.empty()) {
+			if ((sc.n_d == n_radial) && (nos > 1) && !atom_species.empty()) {
 
 				for (int sp = 0; sp < nos; sp++)
 					by_sp[ sp ].clear();
@@ -1326,15 +1336,16 @@ static void compute_b1_force_dot_adjoint(
 
 				for (int sp = 0; sp < nos; sp++) {
 
+					const int N_sp = pred_cache.nbas_rad[ sp ];
 					const std::vector<int> & kvec = by_sp[ sp ];
 
-					if (kvec.empty())
+					if ((N_sp == 0) || kvec.empty())
 						continue;
 
-					const int col_base  = sp * N;
+					const int col_base  = pred_cache.rad_off[ sp ];
 					const double *vc_sp = vc + col_base;
 
-					for (int n_loc = 0; n_loc < N; n_loc++) {
+					for (int n_loc = 0; n_loc < N_sp; n_loc++) {
 						const double vd = vc_sp[ n_loc ];
 						if (vd == 0.0)
 							continue;
@@ -1425,9 +1436,10 @@ struct B2PredCache : DescCacheBase {
 		int n_sparse = 0;
 		std::vector<PairBlock> blocks;
 		// Regime 2 only (total_sparse <= 1024): pre-unpacked E per (sp, l),
-		// column-major ((n_sparse * N) x (nos * N)), row = i * N + n_out, col = s_other * N + n_in.
+		// column-major ((n_sparse * nbas_rad[sp]) x n_radial),
+		// row = i * nbas_rad[sp] + n_out, col = rad_off[s_other] + n_in.
 		bool has_pre_E = false;
-		std::vector<Eigen::MatrixXd> E_pre; // [sp * n_l + l ]	
+		std::vector<Eigen::MatrixXd> E_pre; // [sp * n_l + l]
 	};
 
 
@@ -1445,7 +1457,7 @@ struct B2PredCache : DescCacheBase {
 	}
 
 
-	void build( const CXF_ClusterDescriptor & envs, int nos_, int N_, int lmax_ ) {
+	void build( const CXF_ClusterDescriptor & envs, int nos_, const std::vector<int> & nbas_rad_, int lmax_ ) {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B2 );
 
@@ -1456,11 +1468,19 @@ struct B2PredCache : DescCacheBase {
 		m_size = 0;
 
 		nos      = nos_;
-		N        = N_;
+		nbas_rad = nbas_rad_;
 		lmax     = lmax_;
 		n_l      = lmax + 1;
-		n_radial = nos * N;
 		n_blocks = nos * (nos + 1) / 2;
+
+		const int n_harmonics = n_l * n_l;
+		rad_off.assign( nos + 1, 0 );
+		bond_off.assign( nos + 1, 0 );
+		for (int sp = 0; sp < nos; sp++) {
+			rad_off[ sp + 1 ]  = rad_off[ sp ] + nbas_rad[ sp ];
+			bond_off[ sp + 1 ] = rad_off[ sp + 1 ] * n_harmonics;
+		}
+		n_radial = rad_off[ nos ];
 
 		const int expected_nd = (n_radial * (n_radial + 1) / 2) * n_l;
 		const int n_types     = envs.m_n_types;
@@ -1472,27 +1492,33 @@ struct B2PredCache : DescCacheBase {
 		std::vector<std::vector<int>> blk_orig_cols( n_blocks );
 
 		for (int s1 = 0; s1 < nos; s1++) {
+			const int N1     = nbas_rad[ s1 ];
+			const int r1_off = rad_off[ s1 ];
 			for (int s2 = s1; s2 < nos; s2++) {
+				const int N2     = nbas_rad[ s2 ];
+				const int r2_off = rad_off[ s2 ];
 				const int b = b2_pair_block_id( s1, s2, nos );
 				blk_s1[ b ] = s1;
 				blk_s2[ b ] = s2;
 				std::vector<int> & cols = blk_orig_cols[ b ];
+				if ((N1 == 0) || (N2 == 0))
+					continue;
 				if (s1 == s2) {
-					cols.reserve( (N * (N + 1) / 2) * n_l );
-					for (int n1_loc = 0; n1_loc < N; n1_loc++) {
-						const int n1 = s1 * N + n1_loc;
-						for (int n2_loc = n1_loc; n2_loc < N; n2_loc++) {
-							const int n2 = s2 * N + n2_loc;
+					cols.reserve( (N1 * (N1 + 1) / 2) * n_l );
+					for (int n1_loc = 0; n1_loc < N1; n1_loc++) {
+						const int n1 = r1_off + n1_loc;
+						for (int n2_loc = n1_loc; n2_loc < N1; n2_loc++) {
+							const int n2 = r2_off + n2_loc;
 							for (int l = 0; l < n_l; l++)
 								cols.push_back( (int)b2_orig_desc_col( n1, n2, l, n_radial, n_l ) );
 						}
 					}
 				} else {
-					cols.reserve( N * N * n_l );
-					for (int n1_loc = 0; n1_loc < N; n1_loc++) {
-						const int n1 = s1 * N + n1_loc;
-						for (int n2_loc = 0; n2_loc < N; n2_loc++) {
-							const int n2 = s2 * N + n2_loc;
+					cols.reserve( N1 * N2 * n_l );
+					for (int n1_loc = 0; n1_loc < N1; n1_loc++) {
+						const int n1 = r1_off + n1_loc;
+						for (int n2_loc = 0; n2_loc < N2; n2_loc++) {
+							const int n2 = r2_off + n2_loc;
 							for (int l = 0; l < n_l; l++)
 								cols.push_back( (int)b2_orig_desc_col( n1, n2, l, n_radial, n_l ) );
 						}
@@ -1538,6 +1564,11 @@ struct B2PredCache : DescCacheBase {
 				pb.s2          = blk_s2[ b ];
 				pb.orig_cols   = blk_orig_cols[ b ];
 				pb.n_cols      = (int)pb.orig_cols.size();
+
+				if (pb.n_cols == 0) {
+					pb.E_sub_T.resize( 0, 0 );
+					continue;
+				}
 
 				std::vector<uint8_t> row_nz( n_sp, 0 );
 
@@ -1617,7 +1648,7 @@ struct B2PredCache : DescCacheBase {
 			total_sparse += by_species[ s ].n_sparse;
 
 
-		if ((total_sparse > 0) && (total_sparse <= 1024)) {
+		if ((total_sparse > 0) && (total_sparse <= 1024) && (n_radial > 0)) {
 
 			struct PreTask {
 				int s;
@@ -1635,9 +1666,13 @@ struct B2PredCache : DescCacheBase {
 					continue;
 				sc.has_pre_E = true;
 				sc.E_pre.resize( (size_t)nos * (size_t)n_l );
-				m_size += (size_t)nos * n_l * ((size_t)sc.n_sparse * N) * ((size_t)nos * N) * sizeof(double);
-				for (int sp = 0; sp < nos; sp++)
+				for (int sp = 0; sp < nos; sp++) {
+					const int N_sp = nbas_rad[ sp ];
+					if (N_sp == 0)
+						continue;
+					m_size += (size_t)n_l * ((size_t)sc.n_sparse * N_sp) * (size_t)n_radial * sizeof(double);
 					pre_tasks.push_back( { s, sp } );
+				}
 			}
 
 			const int n_pre = (int)pre_tasks.size();
@@ -1645,17 +1680,22 @@ struct B2PredCache : DescCacheBase {
 			PK_PRAGMA_OMP( "omp parallel for schedule(dynamic, 1)" )
 			for (int t = 0; t < n_pre; t++) {
 
-				const int s  = pre_tasks[ t ].s;
-				const int sp = pre_tasks[ t ].sp;
+				const int s    = pre_tasks[ t ].s;
+				const int sp   = pre_tasks[ t ].sp;
+				const int N_sp = nbas_rad[ sp ];
 				B2PredCache::SpeciesCache & sc = by_species[ s ];
 				const int n_sp = sc.n_sparse;
-				const int rows = n_sp * N;
-				const int cols = nos * N;
+				const int rows = n_sp * N_sp;
+				const int cols = n_radial;
 
 				for (int l = 0; l < n_l; l++)
 					sc.E_pre[ (size_t)sp * n_l + l ].setZero( rows, cols );
 
 				for (int s_other = 0; s_other < nos; s_other++) {
+
+					const int N_so = nbas_rad[ s_other ];
+					if (N_so == 0)
+						continue;
 
 					int b = 0, mode = 0;
 					if (s_other == sp)     { b = b2_pair_block_id( sp, sp, nos );      mode = 0; }
@@ -1668,18 +1708,18 @@ struct B2PredCache : DescCacheBase {
 					if (mb == 0)
 						continue;
 
-					const int col_base = s_other * N;
+					const int col_base = rad_off[ s_other ];
 					const bool dense_r = (mb == n_sp);
 
 					if (mode == 0) {
 
 						for (int rr = 0; rr < mb; rr++) {
 							const int i = dense_r ? rr : pb.e_rows[ rr ];
-							const int row_base = i * N;
+							const int row_base = i * N_sp;
 							const double *col = pb.E_sub_T.col( rr ).data();
 							int ci = 0;
-							for (int n1 = 0; n1 < N; n1++) {
-								for (int n2 = n1; n2 < N; n2++) {
+							for (int n1 = 0; n1 < N_sp; n1++) {
+								for (int n2 = n1; n2 < N_sp; n2++) {
 									if (n1 == n2) {
 										for (int l = 0; l < n_l; l++)
 											sc.E_pre[ (size_t)sp * n_l + l ]( row_base + n1, col_base + n1 ) = 2.0 * col[ ci++ ];
@@ -1699,11 +1739,11 @@ struct B2PredCache : DescCacheBase {
 
 						for (int rr = 0; rr < mb; rr++) {
 							const int i = dense_r ? rr : pb.e_rows[ rr ];
-							const int row_base = i * N;
+							const int row_base = i * N_sp;
 							const double *col = pb.E_sub_T.col( rr ).data();
 							int ci = 0;
-							for (int n1 = 0; n1 < N; n1++)
-								for (int n2 = 0; n2 < N; n2++)
+							for (int n1 = 0; n1 < N_sp; n1++)
+								for (int n2 = 0; n2 < N_so; n2++)
 									for (int l = 0; l < n_l; l++)
 										sc.E_pre[ (size_t)sp * n_l + l ]( row_base + n1, col_base + n2 ) = col[ ci++ ];
 						}
@@ -1712,11 +1752,11 @@ struct B2PredCache : DescCacheBase {
 
 						for (int rr = 0; rr < mb; rr++) {
 							const int i = dense_r ? rr : pb.e_rows[ rr ];
-							const int row_base = i * N;
+							const int row_base = i * N_sp;
 							const double *col = pb.E_sub_T.col( rr ).data();
 							int ci = 0;
-							for (int n1 = 0; n1 < N; n1++)
-								for (int n2 = 0; n2 < N; n2++)
+							for (int n1 = 0; n1 < N_so; n1++)
+								for (int n2 = 0; n2 < N_sp; n2++)
 									for (int l = 0; l < n_l; l++)
 										sc.E_pre[ (size_t)sp * n_l + l ]( row_base + n2, col_base + n1 ) = col[ ci++ ];
 						}
@@ -1737,7 +1777,10 @@ struct B2PredCache : DescCacheBase {
 
 
 	CPKInstance & m_IN;
-	int nos = 0, N = 0, lmax = 0, n_l = 0, n_radial = 0, n_blocks = 0;
+	int nos = 0, lmax = 0, n_l = 0, n_radial = 0, n_blocks = 0;
+	std::vector<int> nbas_rad;
+	std::vector<int> rad_off;  // [nos + 1]
+	std::vector<int> bond_off; // [nos + 1] = rad_off[sp] * n_harmonics
 	std::vector<SpeciesCache> by_species;
 	size_t m_size = 0;
 };
@@ -1762,10 +1805,8 @@ static void compute_b2_dot_vals(
 	#endif
 
 	const int nos          = pred_cache.nos;
-	const int N            = pred_cache.N;
 	const int n_l          = pred_cache.n_l;
 	const int n_harmonics  = n_l * n_l;
-	const int no_bond_vals = N * n_harmonics;
 	const int n_blocks     = pred_cache.n_blocks;
 	const int n_types      = (int)pred_cache.by_species.size();
 
@@ -1859,8 +1900,11 @@ static void compute_b2_dot_vals(
 				const double *sbv_atom = sbv + (size_t)atom * sbv_y;
 				uint64_t bm = 0;
 				for (int sp = 0; sp < nos; sp++) {
-					const double *blk = sbv_atom + (size_t)sp * no_bond_vals;
-					for (int p = 0; p < no_bond_vals; p++) {
+					const int nbv_sp = pred_cache.nbas_rad[ sp ] * n_harmonics;
+					if (nbv_sp == 0)
+						continue;
+					const double *blk = sbv_atom + (size_t)pred_cache.bond_off[ sp ];
+					for (int p = 0; p < nbv_sp; p++) {
 						if (blk[ p ] != 0.0) {
 							bm |= (uint64_t{1} << sp);
 							break;
@@ -2121,11 +2165,9 @@ static void compute_b2_force_dot_adjoint(
 	#endif
 
 	const int nos          = pred_cache.nos;
-	const int N            = pred_cache.N;
 	const int n_l          = pred_cache.n_l;
 	const int n_radial     = pred_cache.n_radial;
 	const int n_harmonics  = n_l * n_l;
-	const int no_bond_vals = N * n_harmonics;
 	const int n_blocks     = pred_cache.n_blocks;
 	const int n_types      = (int)pred_cache.by_species.size();
 
@@ -2218,7 +2260,7 @@ static void compute_b2_force_dot_adjoint(
 		w.dot_off  = slot.cached_dot_off[ s ];
 
 		const std::vector<uint8_t> & valid_atom = slot.cached_valid_atom[ s ];
-		const std::vector<size_t> & sbv_mask    = slot.cached_sbv_mask[ s ];
+		const std::vector<uint64_t> & sbv_mask  = slot.cached_sbv_mask[ s ];		
 
 		w.neigh_mask.assign( n_struc, full_mask );
 
@@ -2429,9 +2471,11 @@ static void compute_b2_force_dot_adjoint(
 			const uint64_t nm = w.neigh_mask[ j ];
 			const uint64_t bm = slot.cached_sbv_mask[ s ][ j ];
 
-			for (int sp = 0; sp < nos; sp++)
-				if (!use_bitmask || (nm & (uint64_t{1} << sp)))
-					std::memset( &w_bond[ (size_t)sp * no_bond_vals ], 0, (size_t)no_bond_vals * sizeof(double) );
+			for (int sp = 0; sp < nos; sp++) {
+				const int nbv_sp = pred_cache.nbas_rad[ sp ] * n_harmonics;
+				if ((nbv_sp > 0) && (!use_bitmask || (nm & (uint64_t{1} << sp))))
+					std::memset( &w_bond[ (size_t)pred_cache.bond_off[ sp ] ], 0, (size_t)nbv_sp * sizeof(double) );
+			}
 
 			for (int b = 0; b < n_blocks; b++) {
 
@@ -2442,15 +2486,19 @@ static void compute_b2_force_dot_adjoint(
 
 				const B2PredCache::PairBlock & pb = sc.blocks[ b ];
 				const double *vcol = V_packed + w.v_off[ b ] + (size_t)jj * pb.n_cols;
-				const int s1 = pb.s1;
-				const int s2 = pb.s2;
+				const int s1     = pb.s1;
+				const int s2     = pb.s2;
+				const int N1     = pred_cache.nbas_rad[ s1 ];
+				const int N2     = pred_cache.nbas_rad[ s2 ];
+				const int r1_off = pred_cache.rad_off[ s1 ];
+				const int r2_off = pred_cache.rad_off[ s2 ];
 				int ci = 0;
 
 				if (s1 == s2) {
-					for (int n1_loc = 0; n1_loc < N; n1_loc++) {
-						const int n1 = s1 * N + n1_loc;
-						for (int n2_loc = n1_loc; n2_loc < N; n2_loc++) {
-							const int n2 = s2 * N + n2_loc;
+					for (int n1_loc = 0; n1_loc < N1; n1_loc++) {
+						const int n1 = r1_off + n1_loc;
+						for (int n2_loc = n1_loc; n2_loc < N1; n2_loc++) {
+							const int n2 = r2_off + n2_loc;
 							for (int l = 0; l < n_l; l++) {
 								const double v  = vcol[ ci++ ];
 								const int lm0   = l * l;
@@ -2475,10 +2523,10 @@ static void compute_b2_force_dot_adjoint(
 						(((nm & (uint64_t{1} << s1)) != 0) && ((bm & (uint64_t{1} << s2)) != 0));
 					const bool do2 = !use_bitmask ||
 						(((nm & (uint64_t{1} << s2)) != 0) && ((bm & (uint64_t{1} << s1)) != 0));
-					for (int n1_loc = 0; n1_loc < N; n1_loc++) {
-						const int n1 = s1 * N + n1_loc;
-						for (int n2_loc = 0; n2_loc < N; n2_loc++) {
-							const int n2 = s2 * N + n2_loc;
+					for (int n1_loc = 0; n1_loc < N1; n1_loc++) {
+						const int n1 = r1_off + n1_loc;
+						for (int n2_loc = 0; n2_loc < N2; n2_loc++) {
+							const int n2 = r2_off + n2_loc;
 							for (int l = 0; l < n_l; l++) {
 								const double v  = vcol[ ci++ ];
 								const int lm0   = l * l;
@@ -2508,14 +2556,16 @@ static void compute_b2_force_dot_adjoint(
 			for (int k = 0; k < n_neigh; k++) {
 
 				const int neigh_idx = struc.m_neighbor_indices[ s ][ c_neigh + k ];
-				const int k0        = atom_species[ neigh_idx ] * no_bond_vals;
+				const int sp_k      = atom_species[ neigh_idx ];
+				const int k0        = pred_cache.bond_off[ sp_k ];
+				const int nbv_k     = pred_cache.nbas_rad[ sp_k ] * n_harmonics;
 				const size_t frow   = fstart_a + (size_t)k * 3;
 
 				double f1_0 = 0.0;
 				double f1_1 = 0.0;
 				double f1_2 = 0.0;
 
-				for (int p = 0; p < no_bond_vals; p++) {
+				for (int p = 0; p < nbv_k; p++) {
 					const double wp    = w_bond[ k0 + p ];
 					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
 						const CPKCustomFloat_ForceDervs *col = sbfd + (size_t)(k0 + p) * sbfd_y + frow;
@@ -2800,14 +2850,17 @@ struct B3AngularBasis {
 
 
 struct B3PredCache : DescCacheBase {
-	
+
 
 	struct BlockMeta {
 		int s1 = 0, s2 = 0, s3 = 0;
+		int N1 = 0, N2 = 0, N3 = 0;
 		int shape  = 0; // 0: s1==s2==s3, 1: s1==s2<s3, 2: s1<s2==s3, 3: s1<s2<s3
 		int n_tri  = 0; // valid (a,b,c) triplets per l_idx
-		int n_cols = 0; // n_tri * n_ls (ordered as [l_idx ][ u ])
+		int n_cols = 0; // n_tri * n_ls (ordered as [l_idx][u])
 		std::vector<int> orig_cols;
+		// Maps valid triplet index u -> (a * N2 + b) * N3 + c in the (N1 x N2 x N3) box
+		std::vector<int> tri_dst_idx;
 	};
 
 
@@ -2840,7 +2893,7 @@ struct B3PredCache : DescCacheBase {
 
 
 
-	void build( const CXF_ClusterDescriptor & envs, int nos_, int N_, int lmax_ ) {
+	void build( const CXF_ClusterDescriptor & envs, int nos_, const std::vector<int> & nbas_rad_, int lmax_ ) {
 
 		PK_TIMER_START_3( XFLARE_FNDP_BuildPredCache_B3 );
 
@@ -2851,13 +2904,23 @@ struct B3PredCache : DescCacheBase {
 		m_size = 0;
 
 		nos         = nos_;
-		N           = N_;
+		nbas_rad    = nbas_rad_;
 		lmax        = lmax_;
 		ang.build( lmax );
 		n_ls        = ang.n_ls;
 		n_harmonics = ang.n_harmonics;
-		n_radial    = nos * N;
 		n_blocks    = nos * (nos + 1) * (nos + 2) / 6;
+
+		rad_off.assign( nos + 1, 0 );
+		bond_off.assign( nos + 1, 0 );
+		max_N = 0;
+		for (int sp = 0; sp < nos; sp++) {
+			rad_off[ sp + 1 ]  = rad_off[ sp ] + nbas_rad[ sp ];
+			bond_off[ sp + 1 ] = rad_off[ sp + 1 ] * n_harmonics;
+			if (nbas_rad[ sp ] > max_N)
+				max_N = nbas_rad[ sp ];
+		}
+		n_radial = rad_off[ nos ];
 
 		const size_t n_rad_tri = (size_t)n_radial
 							   * (size_t)(n_radial + 1)
@@ -2866,19 +2929,7 @@ struct B3PredCache : DescCacheBase {
 		n_d = (int)(n_rad_tri * (size_t)n_ls);
 
 
-		// 1. Precompute valid triplet -> N^3 cube destination indices for shapes 0..3
-		for (int sh = 0; sh < 4; sh++) {
-			tri_dst_idx[ sh ].clear();
-			const bool eq12 = ((sh == 0) || (sh == 1));
-			const bool eq23 = ((sh == 0) || (sh == 2));
-			for (int a = 0; a < N; a++)
-				for (int b = (eq12 ? a : 0); b < N; b++)
-					for (int c = (eq23 ? b : 0); c < N; c++)
-						tri_dst_idx[ sh ].push_back( (a * N + b) * N + c );
-		}
-
-
-		// 2. Partition global B3 columns into species-triplet blocks ordered as [l_idx ][ u ]
+		// 1. Partition global B3 columns into species-triplet blocks ordered as [l_idx][u]
 		block_meta.clear();
 		block_meta.resize( n_blocks );
 
@@ -2893,24 +2944,41 @@ struct B3PredCache : DescCacheBase {
 					bm.s1 = s1;
 					bm.s2 = s2;
 					bm.s3 = s3;
+					bm.N1 = nbas_rad[ s1 ];
+					bm.N2 = nbas_rad[ s2 ];
+					bm.N3 = nbas_rad[ s3 ];
 					if ((s1 == s2) && (s2 == s3)) bm.shape = 0;
 					else if (s1 == s2)            bm.shape = 1;
 					else if (s2 == s3)            bm.shape = 2;
 					else                          bm.shape = 3;
 
-					blk_tri_bases[ bid ].reserve( tri_dst_idx[ bm.shape ].size() );
+					if ((bm.N1 > 0) && (bm.N2 > 0) && (bm.N3 > 0)) {
+						const bool eq12 = ((bm.shape == 0) || (bm.shape == 1));
+						const bool eq23 = ((bm.shape == 0) || (bm.shape == 2));
+						for (int a = 0; a < bm.N1; a++)
+							for (int b_ = (eq12 ? a : 0); b_ < bm.N2; b_++)
+								for (int c = (eq23 ? b_ : 0); c < bm.N3; c++)
+									bm.tri_dst_idx.push_back( (a * bm.N2 + b_) * bm.N3 + c );
+					}
+
+					blk_tri_bases[ bid ].reserve( bm.tri_dst_idx.size() );
 					blk_lookup[ ((size_t)s1 * nos + s2) * nos + s3 ] = bid++;
 				}
 			}
 		}
 
+		std::vector<int> rad_species( n_radial, 0 );
+		for (int sp = 0; sp < nos; sp++)
+			for (int n = rad_off[ sp ]; n < rad_off[ sp + 1 ]; n++)
+				rad_species[ n ] = sp;
+
 		int col_base = 0;
 		for (int n1 = 0; n1 < n_radial; n1++) {
-			const int s1 = n1 / N;
+			const int s1 = rad_species[ n1 ];
 			for (int n2 = n1; n2 < n_radial; n2++) {
-				const int s2 = n2 / N;
+				const int s2 = rad_species[ n2 ];
 				for (int n3 = n2; n3 < n_radial; n3++) {
-					const int s3 = n3 / N;
+					const int s3 = rad_species[ n3 ];
 					const int b  = blk_lookup[ ((size_t)s1 * nos + s2) * nos + s3 ];
 					blk_tri_bases[ b ].push_back( col_base );
 					col_base += n_ls;
@@ -2929,7 +2997,7 @@ struct B3PredCache : DescCacheBase {
 		}
 
 
-		// 3. Compress nonzero sparse rows into E_sub_T across all (s, b) tasks in parallel
+		// 2. Compress nonzero sparse rows into E_sub_T across all (s, b) tasks in parallel
 		const int n_types = envs.m_n_types;
 		by_species.clear();
 		by_species.resize( n_types );
@@ -2987,6 +3055,11 @@ struct B3PredCache : DescCacheBase {
 			const int n_sp = by_species[ s ].n_sparse;
 			const B3PredCache::BlockMeta & bm = block_meta[ b ];
 			B3PredCache::TripletBlock & tb    = by_species[ s ].blocks[ b ];
+
+			if (bm.n_cols == 0) {
+				tb.E_sub_T.resize( 0, 0 );
+				continue;
+			}
 
 			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 				const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & E = envs.m_descriptors[ s ];
@@ -3084,12 +3157,13 @@ struct B3PredCache : DescCacheBase {
 
 
 	CPKInstance & m_IN;
-	int nos = 0, N = 0, lmax = 0, n_ls = 0, n_harmonics = 0, n_radial = 0;
+	int nos = 0, max_N = 0, lmax = 0, n_ls = 0, n_harmonics = 0, n_radial = 0;
 	int n_blocks = 0, n_d = 0;
+	std::vector<int> nbas_rad;
+	std::vector<int> rad_off;  // [nos + 1]
+	std::vector<int> bond_off; // [nos + 1] = rad_off[sp] * n_harmonics
 	B3AngularBasis ang;
-	std::vector<BlockMeta> block_meta; // [n_blocks ], shared across all central species
-	// For shapes 0..3, maps valid triplet index u -> (a * N + b) * N + c in the N^3 cube
-	std::vector<int> tri_dst_idx[ 4 ];
+	std::vector<BlockMeta> block_meta; // [n_blocks], shared across all central species
 	std::vector<SpeciesCache> by_species;
 	size_t m_size = 0;
 };
@@ -3112,9 +3186,7 @@ static void compute_b3_dot_vals(
 	#endif
 
 	const int nos          = pred_cache.nos;
-	const int N            = pred_cache.N;
 	const int n_harmonics  = pred_cache.n_harmonics;
-	const int no_bond_vals = N * n_harmonics;
 	const int n_blocks     = pred_cache.n_blocks;
 	const int n_types      = (int)pred_cache.by_species.size();
 
@@ -3208,8 +3280,11 @@ static void compute_b3_dot_vals(
 				uint64_t bm = 0;
 
 				for (int sp = 0; sp < nos; sp++) {
-					const std::complex<double> *blk = sbv_atom + (size_t)sp * no_bond_vals;
-					for (int p = 0; p < no_bond_vals; p++) {
+					const int nbv_sp = pred_cache.nbas_rad[ sp ] * n_harmonics;
+					if (nbv_sp == 0)
+						continue;
+					const std::complex<double> *blk = sbv_atom + (size_t)pred_cache.bond_off[ sp ];
+					for (int p = 0; p < nbv_sp; p++) {
 						if ((blk[ p ].real() != 0.0) || (blk[ p ].imag() != 0.0)) {
 							bm |= (uint64_t{1} << sp);
 							break;
@@ -3730,7 +3805,7 @@ static void compute_b3_dot_vals(
 // -----------------------------------------------------------------------------
 
 
-// U_re[ m ][ 0..N2-1 ] = sum_{a=0..N-1} v_re[ (h_base+m)*N + a ] * M[ a*N2 + 0..N2-1 ]
+// U_re[ m ][ 0..inner_len-1 ] = sum_{a=0..N_outer-1} v_re[ (h_base+m)*N_outer + a ] * M[ a*inner_len + 0..inner_len-1 ]
 static inline void b3_contract_outer_dim(
 		const double * __restrict M,
 		const double * __restrict v_re,
@@ -3739,35 +3814,34 @@ static inline void b3_contract_outer_dim(
 		double * __restrict U_im,
 		const int h_base,
 		const int d_len,
-		const int N
+		const int N_outer,
+		const int inner_len
 ) {
-
-	const int N2 = N * N;
 
 	for (int m = 0; m < d_len; m++) {
 
-		const double * __restrict vr = v_re + (size_t)(h_base + m) * N;
-		const double * __restrict vi = v_im + (size_t)(h_base + m) * N;
-		double * __restrict ur       = U_re + (size_t)m * N2;
-		double * __restrict ui       = U_im + (size_t)m * N2;
+		const double * __restrict vr = v_re + (size_t)(h_base + m) * N_outer;
+		const double * __restrict vi = v_im + (size_t)(h_base + m) * N_outer;
+		double * __restrict ur       = U_re + (size_t)m * inner_len;
+		double * __restrict ui       = U_im + (size_t)m * inner_len;
 
 		// a = 0 initializes U_re/U_im (no separate memset needed)
 		{
 			const double cr = vr[ 0 ];
 			const double ci = vi[ 0 ];
 			const double * __restrict m0 = M;
-			for (int bc = 0; bc < N2; bc++) {
+			for (int bc = 0; bc < inner_len; bc++) {
 				const double mv = m0[ bc ];
 				ur[ bc ] = cr * mv;
 				ui[ bc ] = ci * mv;
 			}
 		}
 
-		for (int a = 1; a < N; a++) {
+		for (int a = 1; a < N_outer; a++) {
 			const double cr = vr[ a ];
 			const double ci = vi[ a ];
-			const double * __restrict ma = M + (size_t)a * N2;
-			for (int bc = 0; bc < N2; bc++) {
+			const double * __restrict ma = M + (size_t)a * inner_len;
+			for (int bc = 0; bc < inner_len; bc++) {
 				const double mv = ma[ bc ];
 				ur[ bc ] += cr * mv;
 				ui[ bc ] += ci * mv;
@@ -3779,7 +3853,7 @@ static inline void b3_contract_outer_dim(
 
 
 
-// Accumulates w_out[ h_out*N + 0..N-1 ] += w3j * sum_{k=0..N-1} U[ u_off ][ k*N + 0..N-1 ] * v[ h_v*N + k ]
+// Accumulates w_out[ 0..N_out-1 ] += w3j * sum_{k=0..N_k-1} U[ k*N_out + 0..N_out-1 ] * v[ k ]
 static inline void b3_contract_pair_to_w(
 		const double * __restrict ur_slice,
 		const double * __restrict ui_slice,
@@ -3788,17 +3862,18 @@ static inline void b3_contract_pair_to_w(
 		double * __restrict wr_out,
 		double * __restrict wi_out,
 		const double w3j,
-		const int N
+		const int N_k,
+		const int N_out
 ) {
 
-	// Small stack accumulator (supports up to N <= 64 directly in registers/L1)
+	// Small stack accumulator (supports up to N_out <= 64 directly in registers/L1)
 	alignas(64) double ar[ 64 ];
 	alignas(64) double ai[ 64 ];
 
 	{
 		const double v0r = vr[ 0 ];
 		const double v0i = vi[ 0 ];
-		for (int j = 0; j < N; j++) {
+		for (int j = 0; j < N_out; j++) {
 			const double u0r = ur_slice[ j ];
 			const double u0i = ui_slice[ j ];
 			ar[ j ] = u0r * v0r - u0i * v0i;
@@ -3806,12 +3881,12 @@ static inline void b3_contract_pair_to_w(
 		}
 	}
 
-	for (int k = 1; k < N; k++) {
+	for (int k = 1; k < N_k; k++) {
 		const double vkr = vr[ k ];
 		const double vki = vi[ k ];
-		const double * __restrict ukr = ur_slice + (size_t)k * N;
-		const double * __restrict uki = ui_slice + (size_t)k * N;
-		for (int j = 0; j < N; j++) {
+		const double * __restrict ukr = ur_slice + (size_t)k * N_out;
+		const double * __restrict uki = ui_slice + (size_t)k * N_out;
+		for (int j = 0; j < N_out; j++) {
 			const double ur = ukr[ j ];
 			const double ui = uki[ j ];
 			ar[ j ] += ur * vkr - ui * vki;
@@ -3819,7 +3894,7 @@ static inline void b3_contract_pair_to_w(
 		}
 	}
 
-	for (int j = 0; j < N; j++) {
+	for (int j = 0; j < N_out; j++) {
 		wr_out[ j ] += w3j * ar[ j ];
 		wi_out[ j ] += w3j * ai[ j ];
 	}
@@ -3845,21 +3920,21 @@ static void compute_b3_force_dot_adjoint(
 		const double t0 = omp_get_wtime();
 	#endif
 
-	const int nos          = pred_cache.nos;
-	const int N            = pred_cache.N;
-	const int N2           = N * N;
-	const int N3           = N * N * N;
-	const int n_ls         = pred_cache.n_ls;
-	const int n_harmonics  = pred_cache.n_harmonics;
-	const int n_radial     = pred_cache.n_radial;
-	const int no_bond_vals = N * n_harmonics;
-	const int n_rad_harm   = n_radial * n_harmonics;
-	const int n_blocks     = pred_cache.n_blocks;
-	const int n_types      = (int)pred_cache.by_species.size();
-	const int n_atoms_tot  = struc.m_n_atoms;
+	const int nos           = pred_cache.nos;
+	const int max_N         = pred_cache.max_N;
+	const int max_N2        = max_N * max_N;
+	const int max_N3        = max_N * max_N * max_N;
+	const int n_ls          = pred_cache.n_ls;
+	const int n_harmonics   = pred_cache.n_harmonics;
+	const int n_radial      = pred_cache.n_radial;
+	const int max_bond_vals = max_N * n_harmonics;
+	const int n_rad_harm    = n_radial * n_harmonics;
+	const int n_blocks      = pred_cache.n_blocks;
+	const int n_types       = (int)pred_cache.by_species.size();
+	const int n_atoms_tot   = struc.m_n_atoms;
 
-	if (N > 64) {
-		inst.pkiprintf_err( "\ncompute_b3_force_dot_adjoint(): Error: B3 fast contraction supports N <= 64 radial functions per species.\n\n" );
+	if (max_N > 64) {
+		inst.pkiprintf_err( "\ncompute_b3_force_dot_adjoint(): Error: B3 fast contraction supports m_nbas_rad[sp] <= 64 radial functions per species.\n\n" );
 		PKABORT;
 	}
 
@@ -3952,7 +4027,7 @@ static void compute_b3_force_dot_adjoint(
 		w.dot_off  = slot.cached_dot_off[ s ];
 
 		const std::vector<uint8_t> & valid_atom = slot.cached_valid_atom[ s ];
-		const std::vector<size_t> & sbv_mask    = slot.cached_sbv_mask[ s ];
+		const std::vector<uint64_t> & sbv_mask  = slot.cached_sbv_mask[ s ];
 
 		w.neigh_mask.assign( n_struc, full_mask );
 
@@ -4096,13 +4171,13 @@ static void compute_b3_force_dot_adjoint(
 		thread_local std::vector<double> v1_re, v1_im, v2_re, v2_im, v3_re, v3_im;
 		thread_local std::vector<double> w1_re, w1_im, w2_re, w2_im, w3_re, w3_im;
 
-		if ((int)C_buf.size() < N3) {
-			C_buf.resize( N3 );
-			CT_buf.resize( N3 );
+		if ((int)C_buf.size() < max_N3) {
+			C_buf.resize( max_N3 );
+			CT_buf.resize( max_N3 );
 		}
 
-		const size_t u1_need = (size_t)ang.max_d1 * N2;
-		const size_t u3_need = (size_t)ang.max_d3 * N2;
+		const size_t u1_need = (size_t)ang.max_d1 * max_N2;
+		const size_t u3_need = (size_t)ang.max_d3 * max_N2;
 
 		if (U1_re.size() < u1_need) {
 			U1_re.resize(  u1_need );
@@ -4112,32 +4187,34 @@ static void compute_b3_force_dot_adjoint(
 		}
 
 		if (U3_re.size() < u3_need) {
-			U3_re.resize(  u3_need ); 
+			U3_re.resize(  u3_need );
 			U3_im.resize(  u3_need );
 		}
 
-		if ((int)w1_re.size() < no_bond_vals) {
-			v1_re.resize(       no_bond_vals );
-			v1_im.resize(       no_bond_vals );
-			v2_re.resize(       no_bond_vals );
-			v2_im.resize(       no_bond_vals );
-			v3_re.resize(       no_bond_vals );
-			v3_im.resize(       no_bond_vals );
-			w1_re.resize(       no_bond_vals );
-			w1_im.resize(       no_bond_vals );
-			w2_re.resize(       no_bond_vals );
-			w2_im.resize(       no_bond_vals );
-			w3_re.resize(       no_bond_vals );
-			w3_im.resize(       no_bond_vals );
+		if ((int)w1_re.size() < max_bond_vals) {
+			v1_re.resize( max_bond_vals );
+			v1_im.resize( max_bond_vals );
+			v2_re.resize( max_bond_vals );
+			v2_im.resize( max_bond_vals );
+			v3_re.resize( max_bond_vals );
+			v3_im.resize( max_bond_vals );
+			w1_re.resize( max_bond_vals );
+			w1_im.resize( max_bond_vals );
+			w2_re.resize( max_bond_vals );
+			w2_im.resize( max_bond_vals );
+			w3_re.resize( max_bond_vals );
+			w3_im.resize( max_bond_vals );
 		}
 
 
 		// 0. Zero w_bond_all in parallel
-		PK_PRAGMA_OMP( "omp for schedule(static)" )
-		for (int a = 0; a < n_atoms_tot; a++) {
-			const size_t off = (size_t)a * (size_t)n_rad_harm;
-			std::memset( w_bond_re_all + off, 0, (size_t)n_rad_harm * sizeof(double) );
-			std::memset( w_bond_im_all + off, 0, (size_t)n_rad_harm * sizeof(double) );
+		if (n_rad_harm > 0) {
+			PK_PRAGMA_OMP( "omp for schedule(static)" )
+			for (int a = 0; a < n_atoms_tot; a++) {
+				const size_t off = (size_t)a * (size_t)n_rad_harm;
+				std::memset( w_bond_re_all + off, 0, (size_t)n_rad_harm * sizeof(double) );
+				std::memset( w_bond_im_all + off, 0, (size_t)n_rad_harm * sizeof(double) );
+			}
 		}
 
 
@@ -4171,7 +4248,7 @@ static void compute_b3_force_dot_adjoint(
 		#endif
 
 
-		// 2. Fused NN DGEMM (V_strip = E_sub_T * W_strip) + L1D separable cube contraction
+		// 2. Fused NN DGEMM (V_strip = E_sub_T * W_strip) + L1D separable box contraction
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_v; t++) {
 
@@ -4216,8 +4293,17 @@ static void compute_b3_force_dot_adjoint(
 			const int s1        = bm.s1;
 			const int s2        = bm.s2;
 			const int s3        = bm.s3;
+			const int N1        = bm.N1;
+			const int N2        = bm.N2;
+			const int N3        = bm.N3;
+			const int N12       = N1 * N2;
+			const int N23       = N2 * N3;
+			const int N123      = N12 * N3;
+			const int nbv1      = N1 * n_harmonics;
+			const int nbv2      = N2 * n_harmonics;
+			const int nbv3      = N3 * n_harmonics;
 			const bool is_full  = (bm.shape == 3);
-			const int *dst_idx  = pred_cache.tri_dst_idx[ bm.shape ].data();
+			const int *dst_idx  = bm.tri_dst_idx.data();
 			const uint64_t bit1 = use_bitmask ? (uint64_t{1} << s1) : 0;
 			const uint64_t bit2 = use_bitmask ? (uint64_t{1} << s2) : 0;
 			const uint64_t bit3 = use_bitmask ? (uint64_t{1} << s3) : 0;
@@ -4244,58 +4330,58 @@ static void compute_b3_force_dot_adjoint(
 				if (!(do1 || do2 || do3))
 					continue;
 
-				// Pack needed sbv species slices into SoA [h * N + n_loc ] (1 KB each in L1D)
+				// Pack needed sbv species slices into SoA [h * N_k + n_loc] (L1D-resident)
 				const std::complex<double> *sbv_atom = sbv + (size_t)atom * sbv_y;
 
 				if (do2 || do3) {
-					const std::complex<double> *src = sbv_atom + (size_t)s1 * no_bond_vals;
-					for (int n_loc = 0; n_loc < N; n_loc++) {
+					const std::complex<double> *src = sbv_atom + (size_t)pred_cache.bond_off[ s1 ];
+					for (int n_loc = 0; n_loc < N1; n_loc++) {
 						for (int h = 0; h < n_harmonics; h++) {
 							const std::complex<double> & z = src[ n_loc * n_harmonics + h ];
-							v1_re[ h * N + n_loc ] = z.real();
-							v1_im[ h * N + n_loc ] = z.imag();
+							v1_re[ h * N1 + n_loc ] = z.real();
+							v1_im[ h * N1 + n_loc ] = z.imag();
 						}
 					}
 				}
 
 				if (do1 || do3) {
-					const std::complex<double> *src = sbv_atom + (size_t)s2 * no_bond_vals;
-					for (int n_loc = 0; n_loc < N; n_loc++) {
+					const std::complex<double> *src = sbv_atom + (size_t)pred_cache.bond_off[ s2 ];
+					for (int n_loc = 0; n_loc < N2; n_loc++) {
 						for (int h = 0; h < n_harmonics; h++) {
 							const std::complex<double> & z = src[ n_loc * n_harmonics + h ];
-							v2_re[ h * N + n_loc ] = z.real();
-							v2_im[ h * N + n_loc ] = z.imag();
+							v2_re[ h * N2 + n_loc ] = z.real();
+							v2_im[ h * N2 + n_loc ] = z.imag();
 						}
 					}
 				}
 
 				if (do1 || do2) {
-					const std::complex<double> *src = sbv_atom + (size_t)s3 * no_bond_vals;
-					for (int n_loc = 0; n_loc < N; n_loc++) {
+					const std::complex<double> *src = sbv_atom + (size_t)pred_cache.bond_off[ s3 ];
+					for (int n_loc = 0; n_loc < N3; n_loc++) {
 						for (int h = 0; h < n_harmonics; h++) {
 							const std::complex<double> & z = src[ n_loc * n_harmonics + h ];
-							v3_re[ h * N + n_loc ] = z.real();
-							v3_im[ h * N + n_loc ] = z.imag();
+							v3_re[ h * N3 + n_loc ] = z.real();
+							v3_im[ h * N3 + n_loc ] = z.imag();
 						}
 					}
 				}
 
 				if (do1) {
-					std::memset( w1_re.data(), 0, (size_t)no_bond_vals * sizeof(double) );
-					std::memset( w1_im.data(), 0, (size_t)no_bond_vals * sizeof(double) );
+					std::memset( w1_re.data(), 0, (size_t)nbv1 * sizeof(double) );
+					std::memset( w1_im.data(), 0, (size_t)nbv1 * sizeof(double) );
 				}
 
 				if (do2) {
-					std::memset( w2_re.data(), 0, (size_t)no_bond_vals * sizeof(double) );
-					std::memset( w2_im.data(), 0, (size_t)no_bond_vals * sizeof(double) );
+					std::memset( w2_re.data(), 0, (size_t)nbv2 * sizeof(double) );
+					std::memset( w2_im.data(), 0, (size_t)nbv2 * sizeof(double) );
 				}
 
 				if (do3) {
-					std::memset( w3_re.data(), 0, (size_t)no_bond_vals * sizeof(double) );
-					std::memset( w3_im.data(), 0, (size_t)no_bond_vals * sizeof(double) );
+					std::memset( w3_re.data(), 0, (size_t)nbv3 * sizeof(double) );
+					std::memset( w3_im.data(), 0, (size_t)nbv3 * sizeof(double) );
 				}
 
-				// Stream each l_idx cube (4 KB) through L1D once for all active terms
+				// Stream each l_idx box through L1D once for all active terms
 				for (int l_idx = 0; l_idx < n_ls; l_idx++) {
 
 					const B3AngularBasis::LBlock & lb = ang.l_blocks[ l_idx ];
@@ -4307,100 +4393,100 @@ static void compute_b3_force_dot_adjoint(
 					const double *C_ptr = vl;
 
 					if (!is_full) {
-						std::memset( C_buf.data(), 0, (size_t)N3 * sizeof(double) );
+						std::memset( C_buf.data(), 0, (size_t)N123 * sizeof(double) );
 						for (int u = 0; u < n_tri; u++)
 							C_buf[ dst_idx[ u ] ] = vl[ u ];
 						C_ptr = C_buf.data();
 					}
 
-					// Shared U1(m1; b, c) = sum_a v1(h1, a) * C( a, b, c) for Terms 2 & 3
+					// Shared U1(m1; b, c) = sum_a v1(h1, a) * C(a, b, c) for Terms 2 & 3
 					if (do2 || do3) {
 
 						b3_contract_outer_dim(
 							C_ptr, v1_re.data(), v1_im.data(),
 							U1_re.data(), U1_im.data(),
-							lb.h1_base, lb.d1, N
+							lb.h1_base, lb.d1, N1, N23
 						);
 
 						// Term 3: w3(h3, c) += w3j * sum_b U1(m1; b, c) * v2(h2, b)
 						if (do3) {
 							for (const auto & tm : lb.triplets) {
 								b3_contract_pair_to_w(
-									U1_re.data() + (size_t)tm.m1_off * N2,
-									U1_im.data() + (size_t)tm.m1_off * N2,
-									v2_re.data() + (size_t)tm.h2 * N,
-									v2_im.data() + (size_t)tm.h2 * N,
-									w3_re.data() + (size_t)tm.h3 * N,
-									w3_im.data() + (size_t)tm.h3 * N,
-									tm.w3j, N
+									U1_re.data() + (size_t)tm.m1_off * N23,
+									U1_im.data() + (size_t)tm.m1_off * N23,
+									v2_re.data() + (size_t)tm.h2 * N2,
+									v2_im.data() + (size_t)tm.h2 * N2,
+									w3_re.data() + (size_t)tm.h3 * N3,
+									w3_im.data() + (size_t)tm.h3 * N3,
+									tm.w3j, N2, N3
 								);
 							}
 						}
 
-						// Term 2: transpose U1(m1; b, c) -> U1T( m1; c, b), then unit-stride in b
+						// Term 2: transpose U1(m1; b, c) -> U1T(m1; c, b), then unit-stride in b
 						if (do2) {
 							for (int m = 0; m < lb.d1; m++) {
-								const double *sr = U1_re.data()  + (size_t)m * N2;
-								const double *si = U1_im.data()  + (size_t)m * N2;
-								double *dr       = U1T_re.data() + (size_t)m * N2;
-								double *di       = U1T_im.data() + (size_t)m * N2;
-								for (int ib = 0; ib < N; ib++) {
-									for (int ic = 0; ic < N; ic++) {
-										dr[ ic * N + ib ] = sr[ ib * N + ic ];
-										di[ ic * N + ib ] = si[ ib * N + ic ];
+								const double *sr = U1_re.data()  + (size_t)m * N23;
+								const double *si = U1_im.data()  + (size_t)m * N23;
+								double *dr       = U1T_re.data() + (size_t)m * N23;
+								double *di       = U1T_im.data() + (size_t)m * N23;
+								for (int ib = 0; ib < N2; ib++) {
+									for (int ic = 0; ic < N3; ic++) {
+										dr[ ic * N2 + ib ] = sr[ ib * N3 + ic ];
+										di[ ic * N2 + ib ] = si[ ib * N3 + ic ];
 									}
 								}
 							}
 							for (const auto & tm : lb.triplets) {
 								b3_contract_pair_to_w(
-									U1T_re.data() + (size_t)tm.m1_off * N2,
-									U1T_im.data() + (size_t)tm.m1_off * N2,
-									v3_re.data()  + (size_t)tm.h3 * N,
-									v3_im.data()  + (size_t)tm.h3 * N,
-									w2_re.data()  + (size_t)tm.h2 * N,
-									w2_im.data()  + (size_t)tm.h2 * N,
-									tm.w3j, N
+									U1T_re.data() + (size_t)tm.m1_off * N23,
+									U1T_im.data() + (size_t)tm.m1_off * N23,
+									v3_re.data()  + (size_t)tm.h3 * N3,
+									v3_im.data()  + (size_t)tm.h3 * N3,
+									w2_re.data()  + (size_t)tm.h2 * N2,
+									w2_im.data()  + (size_t)tm.h2 * N2,
+									tm.w3j, N3, N2
 								);
 							}
 						}
 					}
 
-					// Term 1: CT( c; b, a) = C( a, b, c) -> U3(m3; b, a) -> unit-stride in a
+					// Term 1: CT(c; b, a) = C(a, b, c) -> U3(m3; b, a) -> unit-stride in a
 					if (do1) {
 
 						double *ct = CT_buf.data();
 
-						for (int ia = 0; ia < N; ia++) {
-							const double *ca = C_ptr + (size_t)ia * N2;
-							for (int ib = 0; ib < N; ib++) {
-								const double *cab = ca + (size_t)ib * N;
-								const int ba = ib * N + ia;
-								for (int ic = 0; ic < N; ic++)
-									ct[ ic * N2 + ba ] = cab[ ic ];
+						for (int ia = 0; ia < N1; ia++) {
+							const double *ca = C_ptr + (size_t)ia * N23;
+							for (int ib = 0; ib < N2; ib++) {
+								const double *cab = ca + (size_t)ib * N3;
+								const int ba = ib * N1 + ia;
+								for (int ic = 0; ic < N3; ic++)
+									ct[ ic * N12 + ba ] = cab[ ic ];
 							}
 						}
 
 						b3_contract_outer_dim(
 							ct, v3_re.data(), v3_im.data(),
 							U3_re.data(), U3_im.data(),
-							lb.h3_base, lb.d3, N
+							lb.h3_base, lb.d3, N3, N12
 						);
 
 						for (const auto & tm : lb.triplets) {
 							b3_contract_pair_to_w(
-								U3_re.data() + (size_t)tm.m3_off * N2,
-								U3_im.data() + (size_t)tm.m3_off * N2,
-								v2_re.data() + (size_t)tm.h2 * N,
-								v2_im.data() + (size_t)tm.h2 * N,
-								w1_re.data() + (size_t)tm.h1 * N,
-								w1_im.data() + (size_t)tm.h1 * N,
-								tm.w3j, N
+								U3_re.data() + (size_t)tm.m3_off * N12,
+								U3_im.data() + (size_t)tm.m3_off * N12,
+								v2_re.data() + (size_t)tm.h2 * N2,
+								v2_im.data() + (size_t)tm.h2 * N2,
+								w1_re.data() + (size_t)tm.h1 * N1,
+								w1_im.data() + (size_t)tm.h1 * N1,
+								tm.w3j, N2, N1
 							);
 						}
 					}
 				}
 
-				// Merge 1-3 tiny (2 KB) species slices into w_bond_all[ atom ] (transpose [h ][ n ] -> [n ][ h ])
+				// Merge 1-3 tiny species slices into w_bond_all[ atom ] (transpose [h][n] -> [n][h])
 				#ifdef CXF_PROFILE_PRED
 					const double l0 = omp_get_wtime();
 				#endif
@@ -4410,40 +4496,40 @@ static void compute_b3_force_dot_adjoint(
 				atom_locks[ atom ].lock();
 
 				if (do1) {
-					double *dr = w_bond_re_all + base_a + (size_t)s1 * no_bond_vals;
-					double *di = w_bond_im_all + base_a + (size_t)s1 * no_bond_vals;
-					for (int n_loc = 0; n_loc < N; n_loc++) {
+					double *dr = w_bond_re_all + base_a + (size_t)pred_cache.bond_off[ s1 ];
+					double *di = w_bond_im_all + base_a + (size_t)pred_cache.bond_off[ s1 ];
+					for (int n_loc = 0; n_loc < N1; n_loc++) {
 						double *dr_n = dr + (size_t)n_loc * n_harmonics;
 						double *di_n = di + (size_t)n_loc * n_harmonics;
 						for (int h = 0; h < n_harmonics; h++) {
-							dr_n[ h ] += w1_re[ h * N + n_loc ];
-							di_n[ h ] += w1_im[ h * N + n_loc ];
+							dr_n[ h ] += w1_re[ h * N1 + n_loc ];
+							di_n[ h ] += w1_im[ h * N1 + n_loc ];
 						}
 					}
 				}
 
 				if (do2) {
-					double *dr = w_bond_re_all + base_a + (size_t)s2 * no_bond_vals;
-					double *di = w_bond_im_all + base_a + (size_t)s2 * no_bond_vals;
-					for (int n_loc = 0; n_loc < N; n_loc++) {
+					double *dr = w_bond_re_all + base_a + (size_t)pred_cache.bond_off[ s2 ];
+					double *di = w_bond_im_all + base_a + (size_t)pred_cache.bond_off[ s2 ];
+					for (int n_loc = 0; n_loc < N2; n_loc++) {
 						double *dr_n = dr + (size_t)n_loc * n_harmonics;
 						double *di_n = di + (size_t)n_loc * n_harmonics;
 						for (int h = 0; h < n_harmonics; h++) {
-							dr_n[ h ] += w2_re[ h * N + n_loc ];
-							di_n[ h ] += w2_im[ h * N + n_loc ];
+							dr_n[ h ] += w2_re[ h * N2 + n_loc ];
+							di_n[ h ] += w2_im[ h * N2 + n_loc ];
 						}
 					}
 				}
 
 				if (do3) {
-					double *dr = w_bond_re_all + base_a + (size_t)s3 * no_bond_vals;
-					double *di = w_bond_im_all + base_a + (size_t)s3 * no_bond_vals;
-					for (int n_loc = 0; n_loc < N; n_loc++) {
+					double *dr = w_bond_re_all + base_a + (size_t)pred_cache.bond_off[ s3 ];
+					double *di = w_bond_im_all + base_a + (size_t)pred_cache.bond_off[ s3 ];
+					for (int n_loc = 0; n_loc < N3; n_loc++) {
 						double *dr_n = dr + (size_t)n_loc * n_harmonics;
 						double *di_n = di + (size_t)n_loc * n_harmonics;
 						for (int h = 0; h < n_harmonics; h++) {
-							dr_n[ h ] += w3_re[ h * N + n_loc ];
-							di_n[ h ] += w3_im[ h * N + n_loc ];
+							dr_n[ h ] += w3_re[ h * N3 + n_loc ];
+							di_n[ h ] += w3_im[ h * N3 + n_loc ];
 						}
 					}
 				}
@@ -4472,7 +4558,7 @@ static void compute_b3_force_dot_adjoint(
 		#endif
 
 
-		// 3. Neighbor contraction: f1(k, c) = sum_p Re( sbfd( k, c, p) * w_bond( atom, sp_k, p))
+		// 3. Neighbor contraction: f1(k, c) = sum_p Re( sbfd(k, c, p) * w_bond(atom, sp_k, p) )
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 2)" )
 		for (int idx = 0; idx < n_atoms; idx++) {
 
@@ -4498,14 +4584,16 @@ static void compute_b3_force_dot_adjoint(
 			for (int k = 0; k < n_neigh; k++) {
 
 				const int neigh_idx = struc.m_neighbor_indices[ s ][ c_neigh + k ];
-				const int k0        = atom_species[ neigh_idx ] * no_bond_vals;
+				const int sp_k      = atom_species[ neigh_idx ];
+				const int k0        = pred_cache.bond_off[ sp_k ];
+				const int nbv_k     = pred_cache.nbas_rad[ sp_k ] * n_harmonics;
 				const size_t frow   = fstart_a + (size_t)k * 3;
 				const double *wr_p  = w_bond_re_all + base_a + k0;
 				const double *wi_p  = w_bond_im_all + base_a + k0;
 
 				double f1_0 = 0.0, f1_1 = 0.0, f1_2 = 0.0;
 
-				for (int p = 0; p < no_bond_vals; p++) {
+				for (int p = 0; p < nbv_k; p++) {
 					const double wr = wr_p[ p ];
 					const double wi = wi_p[ p ];
 					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
@@ -4588,36 +4676,36 @@ static std::unique_ptr<DescCacheBase> build_desc_cache(
 		case DescKind::B1: {
 			const CXF_B1 *pdesc = (CXF_B1*)desc;
 			const std::vector<int> & cfg = pdesc->m_descriptor_settings;
-			if (cfg.size() < 2) {
-				inst.pkiprintf_err( "\nbuild_desc_cache(): Error: B1 descriptor requires at least 2 settings (nos, N).\n\n" );
+			if ((cfg.size() < 1) || ((int)pdesc->m_nbas_rad.size() != cfg[ 0 ])) {
+				inst.pkiprintf_err( "\nbuild_desc_cache(): Error: B1 descriptor requires valid nos and m_nbas_rad of size nos.\n\n" );
 				PKABORT;
 			}
 			auto cache = std::make_unique<B1PredCache>( inst );
-			cache->build( envs, cfg[ 0 ], cfg[ 1 ] );
+			cache->build( envs, cfg[ 0 ], pdesc->m_nbas_rad );
 			return cache;
 		}
 
 		case DescKind::B2: {
 			const CXF_B2 *pdesc = (CXF_B2*)desc;
 			const std::vector<int> & cfg = pdesc->m_descriptor_settings;
-			if (cfg.size() < 3) {
-				inst.pkiprintf_err( "\nbuild_desc_cache(): Error: B2 descriptor requires at least 3 settings (nos, N, lmax).\n\n" );
+			if ((cfg.size() < 3) || ((int)pdesc->m_nbas_rad.size() != cfg[ 0 ])) {
+				inst.pkiprintf_err( "\nbuild_desc_cache(): Error: B2 descriptor requires at least 3 settings (nos, N, lmax) and m_nbas_rad of size nos.\n\n" );
 				PKABORT;
 			}
 			auto cache = std::make_unique<B2PredCache>( inst );
-			cache->build( envs, cfg[ 0 ], cfg[ 1 ], cfg[ 2 ] );
+			cache->build( envs, cfg[ 0 ], pdesc->m_nbas_rad, cfg[ 2 ] );
 			return cache;
 		}
 
 		case DescKind::B3: {
 			const CXF_B3 *pdesc = (CXF_B3*)desc;
 			const std::vector<int> & cfg = pdesc->m_descriptor_settings;
-			if (cfg.size() < 3) {
-				inst.pkiprintf_err( "\nbuild_desc_cache(): Error: B3 descriptor requires at least 3 settings (nos, N, lmax).\n\n" );
+			if ((cfg.size() < 3) || ((int)pdesc->m_nbas_rad.size() != cfg[ 0 ])) {
+				inst.pkiprintf_err( "\nbuild_desc_cache(): Error: B3 descriptor requires at least 3 settings (nos, N, lmax) and m_nbas_rad of size nos.\n\n" );
 				PKABORT;
 			}
 			auto cache = std::make_unique<B3PredCache>( inst );
-			cache->build( envs, cfg[ 0 ], cfg[ 1 ], cfg[ 2 ] );
+			cache->build( envs, cfg[ 0 ], pdesc->m_nbas_rad, cfg[ 2 ] );
 			return cache;
 		}
 
@@ -6099,9 +6187,9 @@ static void envs_struc_b1(
 		const double t0 = omp_get_wtime();
 	#endif
 
-	const int nos     = pred_cache.nos;
-	const int N       = pred_cache.N;
-	const int n_types = (int)pred_cache.by_species.size();
+	const int nos      = pred_cache.nos;
+	const int n_radial = pred_cache.n_radial;
+	const int n_types  = (int)pred_cache.by_species.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
@@ -6148,8 +6236,8 @@ static void envs_struc_b1(
 		if ((n_sp == 0) || (n_st == 0) || (sc.n_d == 0))
 			continue;
 
-		if (sc.n_d != nos * N) {
-			inst.pkiprintf_err( "\nenvs_struc_b1(): Error: B1 envs_struc expects n_d == nos * N.\n\n" );
+		if (sc.n_d != n_radial) {
+			inst.pkiprintf_err( "\nenvs_struc_b1(): Error: B1 envs_struc expects n_d == sum(m_nbas_rad).\n\n" );
 			PKABORT;
 		}
 
@@ -6176,16 +6264,17 @@ static void envs_struc_b1(
 			}
 		}
 
-		// Prefix sum & allocate per-(s, sp) packed D slices (7x smaller than dense D)
+		// Prefix sum & allocate per-(s, sp) packed D slices
 		for (int sp = 0; sp < nos; sp++) {
 			std::vector<int> & off = sp_j_off[ s ][ sp ];
 			for (int j = 0; j < n_st; j++)
 				off[ j + 1 ] += off[ j ];
 			const int n_pairs = off[ n_st ];
+			const int N_sp    = pred_cache.nbas_rad[ sp ];
 			pair_ind[ s ][ sp ].resize( (size_t)n_pairs );
-			if (n_pairs > 0) {
+			if ((n_pairs > 0) && (N_sp > 0)) {
 				dt_sp_off[ (size_t)s * nos + sp ] = total_DT;
-				total_DT += (size_t)n_pairs * 3 * (size_t)N;
+				total_DT += (size_t)n_pairs * 3 * (size_t)N_sp;
 				for (int p0 = 0; p0 < n_pairs; p0 += 256)
 					packD_tasks.push_back( { s, sp, p0, std::min( 256, n_pairs - p0 ) } );
 			}
@@ -6222,9 +6311,9 @@ static void envs_struc_b1(
 			return x.weight > y.weight;
 		} );
 
-	const int n_packD     = (int)packD_tasks.size();
-	const int n_tasks     = (int)sched.tasks.size();
-	const int n_strips    = (int)sched.strips.size();
+	const int n_packD  = (int)packD_tasks.size();
+	const int n_tasks  = (int)sched.tasks.size();
+	const int n_strips = (int)sched.strips.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_packD, n_tasks } ) );
@@ -6263,7 +6352,7 @@ static void envs_struc_b1(
 		alignas(64) double tile[ 24 ][ 32 ];
 
 
-		// 1. Parallel 8x32 tiled species-sparse packD (reads & writes only active N cols/neighbor)
+		// 1. Parallel 8x32 tiled species-sparse packD (reads & writes only active N_sp cols/neighbor)
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_packD; t++) {
 
@@ -6278,12 +6367,13 @@ static void envs_struc_b1(
 			#endif
 
 			const size_t ld_D  = (size_t)D.GetRows();
-			const int col_base = pt.sp * N;
+			const int N_sp     = pred_cache.nbas_rad[ pt.sp ];
+			const int col_base = pred_cache.rad_off[ pt.sp ];
 			const int *inds    = pair_ind[ pt.s ][ pt.sp ].data() + pt.p0;
 			double *dst_base   = DT_sp_ptr + dt_sp_off[ (size_t)pt.s * nos + pt.sp ];
 
-			for (int n0 = 0; n0 < N; n0 += 32) {
-				const int nb = std::min( 32, N - n0 );
+			for (int n0 = 0; n0 < N_sp; n0 += 32) {
+				const int nb = std::min( 32, N_sp - n0 );
 				for (int pp = 0; pp < pt.pb; pp += 8) {
 					const int pk = std::min( 8, pt.pb - pp );
 					for (int nn = 0; nn < nb; nn++) {
@@ -6307,11 +6397,11 @@ static void envs_struc_b1(
 					}
 					for (int u = 0; u < pk; u++) {
 						const size_t p_dst = (size_t)(pt.p0 + pp + u) * 3;
-						std::memcpy( dst_base + (p_dst + 0) * N + n0, tile[ 3 * u + 0 ],
+						std::memcpy( dst_base + (p_dst + 0) * N_sp + n0, tile[ 3 * u + 0 ],
 									 (size_t)nb * sizeof(double) );
-						std::memcpy( dst_base + (p_dst + 1) * N + n0, tile[ 3 * u + 1 ],
+						std::memcpy( dst_base + (p_dst + 1) * N_sp + n0, tile[ 3 * u + 1 ],
 									 (size_t)nb * sizeof(double) );
-						std::memcpy( dst_base + (p_dst + 2) * N + n0, tile[ 3 * u + 2 ],
+						std::memcpy( dst_base + (p_dst + 2) * N_sp + n0, tile[ 3 * u + 2 ],
 									 (size_t)nb * sizeof(double) );
 					}
 				}
@@ -6324,7 +6414,7 @@ static void envs_struc_b1(
 		#endif
 
 
-		// 2. 100% Lock-Free Species-Block K=N DGEMM + Fused Unit-Stride Scatter
+		// 2. 100% Lock-Free Species-Block K=N_sp DGEMM + Fused Unit-Stride Scatter
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_tasks; t++) {
 
@@ -6356,11 +6446,11 @@ static void envs_struc_b1(
 			const int n_span = tk.j_end - tk.j_begin;
 			const size_t span_ib = (size_t)n_span * (size_t)ib;
 			if (task_c1.size() < span_ib) {
-				task_c1.resize(  span_ib );
-				task_c2.resize(  span_ib );
-				task_a0.resize(  span_ib );
-				task_a1.resize(  span_ib );
-				task_a2.resize(  span_ib );
+				task_c1.resize( span_ib );
+				task_c2.resize( span_ib );
+				task_a0.resize( span_ib );
+				task_a1.resize( span_ib );
+				task_a2.resize( span_ib );
 			}
 
 			std::memset( task_a0.data(), 0, span_ib * sizeof(double) );
@@ -6394,12 +6484,11 @@ static void envs_struc_b1(
 			if (valid_j.empty())
 				continue;
 
-			const size_t e_sp_need = (size_t)ib * (size_t)N;
-
-			if (E_sp_buf.size() < e_sp_need)
-				E_sp_buf.resize( e_sp_need );
-
 			for (int sp = 0; sp < nos; sp++) {
+
+				const int N_sp = pred_cache.nbas_rad[ sp ];
+				if (N_sp == 0)
+					continue;
 
 				const std::vector<int> & off = sp_j_off[ s ][ sp ];
 				const int p_begin = off[ tk.j_begin ];
@@ -6408,16 +6497,20 @@ static void envs_struc_b1(
 				if (p_begin == p_end)
 					continue;
 
-				// Pack tiny L1D-resident E_sp (ib x N) once per (task, sp)
-				const int col_base = sp * N;
+				const size_t e_sp_need = (size_t)ib * (size_t)N_sp;
+				if (E_sp_buf.size() < e_sp_need)
+					E_sp_buf.resize( e_sp_need );
+
+				// Pack tiny L1D-resident E_sp (ib x N_sp) once per (task, sp)
+				const int col_base = pred_cache.rad_off[ sp ];
 
 				for (int r = 0; r < ib; r++) {
 					const double *src = sc.E_T.col( i0 + r ).data() + col_base;
-					for (int n_loc = 0; n_loc < N; n_loc++)
+					for (int n_loc = 0; n_loc < N_sp; n_loc++)
 						E_sp_buf[ (size_t)n_loc * ib + r ] = src[ n_loc ];
 				}
 
-				Eigen::Map<const Eigen::MatrixXd> E_sp_map( E_sp_buf.data(), ib, N );
+				Eigen::Map<const Eigen::MatrixXd> E_sp_map( E_sp_buf.data(), ib, N_sp );
 
 				const double *DT_sp = DT_sp_ptr + dt_sp_off[ (size_t)s * nos + sp ];
 				const int *p_inds   = pair_ind[ s ][ sp ].data();
@@ -6451,7 +6544,7 @@ static void envs_struc_b1(
 					#endif
 
 					Eigen::Map<const Eigen::MatrixXd> DT_sub(
-						DT_sp + (size_t)p0 * 3 * N, N, n_cols_fd
+						DT_sp + (size_t)p0 * 3 * N_sp, N_sp, n_cols_fd
 					);
 
 					Eigen::Map<Eigen::MatrixXd> fd_batch( fd_batch_buf.data(), ib, n_cols_fd );
@@ -6461,7 +6554,7 @@ static void envs_struc_b1(
 					#ifdef CXF_PROFILE_ENVS_STRUC
 						const double pg1 = omp_get_wtime();
 						my_gemm += (pg1 - pg0);
-						my_fl   += 2.0 * (double)ib * N * n_cols_fd;
+						my_fl   += 2.0 * (double)ib * N_sp * n_cols_fd;
 					#endif
 
 					for (int ja = j; ja < jb1; ja++) {
@@ -6890,8 +6983,9 @@ static inline void commit_batch_central_forces(
 // =============================================================================
 
 
-// Packs SBFD for one atom's neighbors of species `sp` into (no_bond_vals x 3*n_k),
-// column-major, with row index = h * N + n_loc to match G_atom without transposition.
+
+// Packs SBFD for one atom's neighbors of species `sp` into (nbv_sp x 3*n_k),
+// column-major, with row index = h * N_sp + n_loc to match G_atom without transposition.
 static inline void pack_b2_sbfd_atom_sp(
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
 			const CPKCustomFloat_ForceDervs * __restrict sbfd,
@@ -6900,18 +6994,17 @@ static inline void pack_b2_sbfd_atom_sp(
 		#endif
 		const size_t sbfd_y,
 		const size_t fstart_a,
-		const int sp,
-		const int N,
+		const int sp_col_base,
+		const int N_sp,
 		const int n_harmonics,
 		const int * __restrict neigh_k,
 		const int n_k,
 		double * __restrict dst
 ) {
 
-	const int no_bond_vals = N * n_harmonics;
-	const int sp_col_base  = sp * no_bond_vals;
+	const int nbv_sp = N_sp * n_harmonics;
 
-	for (int n_loc = 0; n_loc < N; n_loc++) {
+	for (int n_loc = 0; n_loc < N_sp; n_loc++) {
 
 		const int col_n = sp_col_base + n_loc * n_harmonics;
 
@@ -6925,19 +7018,19 @@ static inline void pack_b2_sbfd_atom_sp(
 					sbfd + (size_t)(col_n + h) * sbfd_y + fstart_a;
 			#endif
 
-			const int row_hn = h * N + n_loc;
+			const int row_hn = h * N_sp + n_loc;
 
 			for (int kk = 0; kk < n_k; kk++) {
-				const size_t k3  = (size_t)neigh_k[ kk ] * 3;
-				const size_t c0  = (size_t)(3 * kk) * no_bond_vals + row_hn;
+				const size_t k3 = (size_t)neigh_k[ kk ] * 3;
+				const size_t c0 = (size_t)(3 * kk) * nbv_sp + row_hn;
 				#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
-					dst[ c0 + 0 * no_bond_vals ] = (double)src_col[ k3 + 0 ];
-					dst[ c0 + 1 * no_bond_vals ] = (double)src_col[ k3 + 1 ];
-					dst[ c0 + 2 * no_bond_vals ] = (double)src_col[ k3 + 2 ];
+					dst[ c0 + 0 * nbv_sp ] = (double)src_col[ k3 + 0 ];
+					dst[ c0 + 1 * nbv_sp ] = (double)src_col[ k3 + 1 ];
+					dst[ c0 + 2 * nbv_sp ] = (double)src_col[ k3 + 2 ];
 				#else
-					dst[ c0 + 0 * no_bond_vals ] = src_col[ k3 + 0 ];
-					dst[ c0 + 1 * no_bond_vals ] = src_col[ k3 + 1 ];
-					dst[ c0 + 2 * no_bond_vals ] = src_col[ k3 + 2 ];
+					dst[ c0 + 0 * nbv_sp ] = src_col[ k3 + 0 ];
+					dst[ c0 + 1 * nbv_sp ] = src_col[ k3 + 1 ];
+					dst[ c0 + 2 * nbv_sp ] = src_col[ k3 + 2 ];
 				#endif
 			}
 		}
@@ -6966,13 +7059,12 @@ static void envs_struc_b2(
 		const double t0 = omp_get_wtime();
 	#endif
 
-	const int nos          = pred_cache.nos;
-	const int N            = pred_cache.N;
-	const int n_l          = pred_cache.n_l;
-	const int n_harmonics  = n_l * n_l;
-	const int no_bond_vals = N * n_harmonics;
-	const int n_types      = (int)pred_cache.by_species.size();
-	const int n_out        = 1 + 3 * struc.m_n_atoms + 6;
+	const int nos         = pred_cache.nos;
+	const int n_l         = pred_cache.n_l;
+	const int n_radial    = pred_cache.n_radial;
+	const int n_harmonics = n_l * n_l;
+	const int n_types     = (int)pred_cache.by_species.size();
+	const int n_out       = 1 + 3 * struc.m_n_atoms + 6;
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
@@ -6990,11 +7082,11 @@ static void envs_struc_b2(
 		const double *sbfd = struc.m_single_bond_force_dervs.GetRawPointer_CM_Const();
 	#endif
 
-	const size_t   sbv_y  = (size_t)struc.m_single_bond_vals.GetRows();
-	const size_t   sbfd_y = (size_t)struc.m_single_bond_force_dervs.GetRows();
+	const size_t sbv_y  = (size_t)struc.m_single_bond_vals.GetRows();
+	const size_t sbfd_y = (size_t)struc.m_single_bond_force_dervs.GetRows();
 
-	if (struc.m_single_bond_force_dervs.GetCols() < nos * no_bond_vals) {
-		inst.pkiprintf_err( "\nenvs_struc_b2(): Error: B2 m_single_bond_force_dervs column count smaller than nos * N * n_harmonics.\n\n" );
+	if (struc.m_single_bond_force_dervs.GetCols() < n_radial * n_harmonics) {
+		inst.pkiprintf_err( "\nenvs_struc_b2(): Error: B2 m_single_bond_force_dervs column count smaller than n_radial * n_harmonics.\n\n" );
 		PKABORT;
 	}
 
@@ -7013,7 +7105,7 @@ static void envs_struc_b2(
 	sp_idx.build( struc, atom_species, nos );
 
 
-	// Pre-pack SBFD_T once in parallel for Regime 1 (reused by >= 6 strips/species, <= 512 MB)
+	// Pre-pack SBFD_T once in parallel when reused across >= 2 strips/species (<= 512 MB)
 	struct PackSbfdAtom {
 		int s;
 		int j;
@@ -7021,7 +7113,7 @@ static void envs_struc_b2(
 
 
 	std::vector<uint8_t> use_packed_sbfd( n_types, 0 );
-	std::vector<size_t> sbfd_s_off( n_types, 0 );
+	std::vector<size_t> sbfd_slot_off( (size_t)sp_idx.total_struc * (size_t)nos, 0 );
 	std::vector<PackSbfdAtom> pack_sbfd_atoms;
 	size_t total_sbfd_pack = 0;
 	constexpr size_t kMaxPrepackDoubles = 64ULL * 1024ULL * 1024ULL; // 512 MB
@@ -7036,18 +7128,42 @@ static void envs_struc_b2(
 		if (sched.strips_per_species[ s ] < 2)
 			continue;
 
-		const size_t need_s = (size_t)struc.m_n_neighbors_by_type[ s ] * 3 * (size_t)no_bond_vals;
+		const int n_st = slot.cached_n_struc[ s ];
+		size_t need_s  = 0;
+
+		for (int j = 0; j < n_st; j++) {
+			if (!slot.cached_valid_atom[ s ][ j ] || (struc.m_neighbor_counts[ s ][ j ] == 0))
+				continue;
+			for (int sp = 0; sp < nos; sp++) {
+				const int n_k  = sp_idx.count( s, j, sp );
+				const int N_sp = pred_cache.nbas_rad[ sp ];
+				if ((n_k > 0) && (N_sp > 0))
+					need_s += (size_t)n_k * 3 * (size_t)N_sp * (size_t)n_harmonics;
+			}
+		}
+
 		if ((need_s == 0) || (total_sbfd_pack + need_s > kMaxPrepackDoubles))
 			continue;
 
 		use_packed_sbfd[ s ] = 1;
-		sbfd_s_off[ s ]      = total_sbfd_pack;
-		total_sbfd_pack   += need_s;
 
-		const int n_st = slot.cached_n_struc[ s ];
-		for (int j = 0; j < n_st; j++)
-			if (slot.cached_valid_atom[ s ][ j ] && (struc.m_neighbor_counts[ s ][ j ] > 0))
+		for (int j = 0; j < n_st; j++) {
+			if (!slot.cached_valid_atom[ s ][ j ] || (struc.m_neighbor_counts[ s ][ j ] == 0))
+				continue;
+			bool has_any = false;
+			const size_t base = (size_t)(sp_idx.c_struc[ s ] + j) * (size_t)nos;
+			for (int sp = 0; sp < nos; sp++) {
+				const int n_k  = sp_idx.count( s, j, sp );
+				const int N_sp = pred_cache.nbas_rad[ sp ];
+				if ((n_k > 0) && (N_sp > 0)) {
+					sbfd_slot_off[ base + (size_t)sp ] = total_sbfd_pack;
+					total_sbfd_pack += (size_t)n_k * 3 * (size_t)N_sp * (size_t)n_harmonics;
+					has_any = true;
+				}
+			}
+			if (has_any)
 				pack_sbfd_atoms.push_back( { s, j } );
+		}
 	}
 
 	double *sbfd_packed = (total_sbfd_pack > 0) ? sbfd_pack_buf.ensure( total_sbfd_pack ) : nullptr;
@@ -7071,10 +7187,10 @@ static void envs_struc_b2(
 	const int n_strips     = (int)sched.strips.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
-		const int use_threads  = std::min( max_threads, std::max( { 1, n_pack_atoms, n_tasks } ) );
+		const int use_threads = std::min( max_threads, std::max( { 1, n_pack_atoms, n_tasks } ) );
 	#endif
 
-	const int stress_base  = 1 + 3 * struc.m_n_atoms;
+	const int stress_base = 1 + 3 * struc.m_n_atoms;
 
 	#ifdef PREDICT_STRESS
 		const double vol_inv = 1.0 / struc.m_volume;
@@ -7114,7 +7230,7 @@ static void envs_struc_b2(
 		thread_local std::vector<std::vector<double>> G_sp_l;
 		thread_local std::vector<int> valid_j;
 		thread_local std::vector<int> sp_a;
-		thread_local std::vector<int> active_so, active_b, active_mode, active_r0, active_mr;
+		thread_local std::vector<int> active_so, active_b, active_mode, active_r0, active_mr, act_col_off;
 		thread_local std::vector<double> task_c1, task_c2;
 		thread_local std::vector<double> task_a0, task_a1, task_a2;
 
@@ -7122,7 +7238,7 @@ static void envs_struc_b2(
 			G_sp_l.resize( n_l );
 
 
-		// 1. Optional parallel SBFD pre-packing (Regime 1)
+		// 1. Optional parallel SBFD pre-packing
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )
 		for (int t = 0; t < n_pack_atoms; t++) {
 
@@ -7130,17 +7246,16 @@ static void envs_struc_b2(
 			const int j        = pack_sbfd_atoms[ t ].j;
 			const int atom     = struc.m_atom_indices[ s ][ j ];
 			const size_t fbase = (size_t)force_start[ atom ];
-			const int k_base_s = sp_idx.species_k_base[ s ];
-			double *dst_s      = sbfd_packed + sbfd_s_off[ s ];
+			const size_t base  = (size_t)(sp_idx.c_struc[ s ] + j) * (size_t)nos;
 
 			for (int sp = 0; sp < nos; sp++) {
-				const int n_k = sp_idx.count( s, j, sp );
-				if (n_k == 0)
+				const int n_k  = sp_idx.count( s, j, sp );
+				const int N_sp = pred_cache.nbas_rad[ sp ];
+				if ((n_k == 0) || (N_sp == 0))
 					continue;
-				const size_t rel_k = (size_t)(sp_idx.offset( s, j, sp ) - k_base_s );
-				double *dst_sp     = dst_s + rel_k * 3 * (size_t)no_bond_vals;
+				double *dst_sp = sbfd_packed + sbfd_slot_off[ base + (size_t)sp ];
 				pack_b2_sbfd_atom_sp(
-					sbfd, sbfd_y, fbase, sp, N, n_harmonics,
+					sbfd, sbfd_y, fbase, pred_cache.bond_off[ sp ], N_sp, n_harmonics,
 					sp_idx.data( s, j, sp ), n_k, dst_sp
 				);
 			}
@@ -7171,8 +7286,6 @@ static void envs_struc_b2(
 			const double *dot_s    = dot_ptr + slot.cached_dot_off[ s ];
 			const bool packed_sbfd = (use_packed_sbfd[ s ] != 0);
 			const bool use_pre_E   = sc.has_pre_E;
-			const int k_base_s     = sp_idx.species_k_base[ s ];
-			const size_t ibN       = (size_t)ib * (size_t)N;
 
 			// jc == 0 writes directly into kern_ptr; jc > 0 writes into its dedicated partial slot
 			double *dst_kern = kern_ptr;
@@ -7229,14 +7342,6 @@ static void envs_struc_b2(
 				);
 			}
 
-			const size_t g_atom_need = (size_t)ib * (size_t)no_bond_vals;
-
-			if (G_atom_buf.size() < g_atom_need)
-				G_atom_buf.resize( g_atom_need );
-
-			const int JB = std::max( 8, std::min( 48,
-				(256 * 1024) / std::max( 1, ib * no_bond_vals ) ) );
-
 			for (int sp = 0; sp < nos; sp++) {
 
 				sp_a.clear();
@@ -7255,50 +7360,70 @@ static void envs_struc_b2(
 				if (n_sp_atoms == 0)
 					continue;
 
+				const int N_sp      = pred_cache.nbas_rad[ sp ];
+				const int nbv_sp    = N_sp * n_harmonics;
+				const size_t ibN_sp = (size_t)ib * (size_t)N_sp;
+
 				active_so.clear();
 				active_b.clear();
 				active_mode.clear();
 				active_r0.clear();
 				active_mr.clear();
+				act_col_off.clear();
 
-				for (int s_other = 0; s_other < nos; s_other++) {
+				int K_act = 0;
 
-					if (use_bitmask && !(sp_sbv_or & (uint64_t{1} << s_other)))
-						continue;
+				if (N_sp > 0) {
+					for (int s_other = 0; s_other < nos; s_other++) {
 
-					int b = 0, mode = 0;
-					if (s_other == sp)     { b = b2_pair_block_id( sp, sp, nos );      mode = 0; }
-					else if (sp < s_other) { b = b2_pair_block_id( sp, s_other, nos ); mode = 1; }
-					else                   { b = b2_pair_block_id( s_other, sp, nos ); mode = 2; }
-
-					const B2PredCache::PairBlock & pb = sc.blocks[ b ];
-					const int mb = (int)pb.e_rows.size();
-
-					if (mb == 0)
-						continue;
-
-					int r0 = i0, mr = ib;
-					if (mb < n_sp) {
-						const auto it0 = std::lower_bound( pb.e_rows.begin(), pb.e_rows.end(), i0 );
-						const auto it1 = std::lower_bound( it0, pb.e_rows.end(), i0 + ib );
-						r0 = (int)(it0 - pb.e_rows.begin());
-						mr = (int)(it1 - it0);
-						if (mr == 0)
+						const int N_so = pred_cache.nbas_rad[ s_other ];
+						if (N_so == 0)
 							continue;
-					}
 
-					active_so.push_back( s_other );
-					active_b.push_back( b );
-					active_mode.push_back( mode );
-					active_r0.push_back( r0 );
-					active_mr.push_back( mr );
+						if (use_bitmask && !(sp_sbv_or & (uint64_t{1} << s_other)))
+							continue;
+
+						int b = 0, mode = 0;
+						if (s_other == sp)     { b = b2_pair_block_id( sp, sp, nos );      mode = 0; }
+						else if (sp < s_other) { b = b2_pair_block_id( sp, s_other, nos ); mode = 1; }
+						else                   { b = b2_pair_block_id( s_other, sp, nos ); mode = 2; }
+
+						const B2PredCache::PairBlock & pb = sc.blocks[ b ];
+						const int mb = (int)pb.e_rows.size();
+
+						if (mb == 0)
+							continue;
+
+						int r0 = i0, mr = ib;
+						if (mb < n_sp) {
+							const auto it0 = std::lower_bound( pb.e_rows.begin(), pb.e_rows.end(), i0 );
+							const auto it1 = std::lower_bound( it0, pb.e_rows.end(), i0 + ib );
+							r0 = (int)(it0 - pb.e_rows.begin());
+							mr = (int)(it1 - it0);
+							if (mr == 0)
+								continue;
+						}
+
+						active_so.push_back( s_other );
+						active_b.push_back( b );
+						active_mode.push_back( mode );
+						active_r0.push_back( r0 );
+						active_mr.push_back( mr );
+						act_col_off.push_back( K_act );
+						K_act += N_so;
+					}
 				}
 
-				const int n_act  = (int)active_so.size();
-				const bool has_G = (n_act > 0);
-				const int K_act  = n_act * N;
-				const size_t E_l_stride = ibN * (size_t)K_act;
-				const bool zero_copy_E  = (use_pre_E && (n_act == nos));
+				const int n_act         = (int)active_so.size();
+				const bool has_G        = (n_act > 0);
+				const size_t E_l_stride = ibN_sp * (size_t)K_act;
+				const bool zero_copy_E  = (use_pre_E && has_G && (K_act == n_radial));
+
+				if (has_G) {
+					const size_t g_atom_need = (size_t)ib * (size_t)nbv_sp;
+					if (G_atom_buf.size() < g_atom_need)
+						G_atom_buf.resize( g_atom_need );
+				}
 
 				if (has_G && !zero_copy_E) {
 
@@ -7313,17 +7438,20 @@ static void envs_struc_b2(
 
 					if (use_pre_E) {
 
-						// Fast contiguous column gather from pre-unpacked E_pre (Regime 2 when n_act < nos)
-						const size_t row_off  = (size_t)i0 * N;
-						const size_t ibN_bytes = ibN * sizeof(double);
+						// Fast contiguous column gather from pre-unpacked E_pre (Regime 2 when K_act < n_radial)
+						const size_t row_off    = (size_t)i0 * N_sp;
+						const size_t ibN_bytes  = ibN_sp * sizeof(double);
 						for (int l = 0; l < n_l; l++) {
 							const Eigen::MatrixXd & M_pre = sc.E_pre[ (size_t)sp * n_l + l ];
 							double *dst_l = E_all_l.data() + (size_t)l * E_l_stride;
 							for (int ai = 0; ai < n_act; ai++) {
-								const int c0_pre = active_so[ ai ] * N;
-								for (int n_in = 0; n_in < N; n_in++)
+								const int s_other = active_so[ ai ];
+								const int N_so    = pred_cache.nbas_rad[ s_other ];
+								const int c0_pre  = pred_cache.rad_off[ s_other ];
+								const int c0_dst  = act_col_off[ ai ];
+								for (int n_in = 0; n_in < N_so; n_in++)
 									std::memcpy(
-										dst_l + (size_t)(ai * N + n_in) * ibN,
+										dst_l + (size_t)(c0_dst + n_in) * ibN_sp,
 										M_pre.col( c0_pre + n_in ).data() + row_off,
 										ibN_bytes
 									);
@@ -7332,31 +7460,32 @@ static void envs_struc_b2(
 
 					} else {
 
-						// Regime 1: unpack once per (strip, sp) in zero-transpose [n_out * ib + r ] layout
+						// Regime 1: unpack once per (strip, sp) in zero-transpose [n_out * ib + r] layout
 						std::memset( E_all_l.data(), 0, E_all_need * sizeof(double) );
 						for (int ai = 0; ai < n_act; ai++) {
 							const B2PredCache::PairBlock & pb = sc.blocks[ active_b[ ai ] ];
+							const int N_so = pred_cache.nbas_rad[ active_so[ ai ] ];
 							const int mb   = (int)pb.e_rows.size();
 							const int r0   = active_r0[ ai ];
 							const int mr   = active_mr[ ai ];
 							const int mode = active_mode[ ai ];
 							const bool dense_r = (mb == n_sp);
-							const size_t col_base_ai = (size_t)ai * (size_t)N;
+							const size_t col_base_ai = (size_t)act_col_off[ ai ];
 
 							if (mode == 0) {
 								for (int rr = 0; rr < mr; rr++) {
 									const int r = dense_r ? rr : (pb.e_rows[ r0 + rr ] - i0);
 									const double *col = pb.E_sub_T.col( r0 + rr ).data();
 									int ci = 0;
-									for (int n1 = 0; n1 < N; n1++) {
-										for (int n2 = n1; n2 < N; n2++) {
+									for (int n1 = 0; n1 < N_sp; n1++) {
+										for (int n2 = n1; n2 < N_sp; n2++) {
 											if (n1 == n2) {
-												const size_t off_d = (col_base_ai + n1) * ibN + (size_t)n1 * ib + r;
+												const size_t off_d = (col_base_ai + n1) * ibN_sp + (size_t)n1 * ib + r;
 												for (int l = 0; l < n_l; l++)
 													E_all_l[ (size_t)l * E_l_stride + off_d ] = 2.0 * col[ ci++ ];
 											} else {
-												const size_t off12 = (col_base_ai + n2) * ibN + (size_t)n1 * ib + r;
-												const size_t off21 = (col_base_ai + n1) * ibN + (size_t)n2 * ib + r;
+												const size_t off12 = (col_base_ai + n2) * ibN_sp + (size_t)n1 * ib + r;
+												const size_t off21 = (col_base_ai + n1) * ibN_sp + (size_t)n2 * ib + r;
 												for (int l = 0; l < n_l; l++) {
 													const double val = col[ ci++ ];
 													E_all_l[ (size_t)l * E_l_stride + off12 ] = val;
@@ -7371,9 +7500,9 @@ static void envs_struc_b2(
 									const int r = dense_r ? rr : (pb.e_rows[ r0 + rr ] - i0);
 									const double *col = pb.E_sub_T.col( r0 + rr ).data();
 									int ci = 0;
-									for (int n1 = 0; n1 < N; n1++) {
-										for (int n2 = 0; n2 < N; n2++) {
-											const size_t off12 = (col_base_ai + n2) * ibN + (size_t)n1 * ib + r;
+									for (int n1 = 0; n1 < N_sp; n1++) {
+										for (int n2 = 0; n2 < N_so; n2++) {
+											const size_t off12 = (col_base_ai + n2) * ibN_sp + (size_t)n1 * ib + r;
 											for (int l = 0; l < n_l; l++)
 												E_all_l[ (size_t)l * E_l_stride + off12 ] = col[ ci++ ];
 										}
@@ -7384,9 +7513,9 @@ static void envs_struc_b2(
 									const int r = dense_r ? rr : (pb.e_rows[ r0 + rr ] - i0);
 									const double *col = pb.E_sub_T.col( r0 + rr ).data();
 									int ci = 0;
-									for (int n1 = 0; n1 < N; n1++) {
-										for (int n2 = 0; n2 < N; n2++) {
-											const size_t off21 = (col_base_ai + n1) * ibN + (size_t)n2 * ib + r;
+									for (int n1 = 0; n1 < N_so; n1++) {
+										for (int n2 = 0; n2 < N_sp; n2++) {
+											const size_t off21 = (col_base_ai + n1) * ibN_sp + (size_t)n2 * ib + r;
 											for (int l = 0; l < n_l; l++)
 												E_all_l[ (size_t)l * E_l_stride + off21 ] = col[ ci++ ];
 										}
@@ -7401,6 +7530,9 @@ static void envs_struc_b2(
 					#endif
 				}
 
+				const int JB = has_G
+					? std::max( 8, std::min( 48, (256 * 1024) / std::max( 1, ib * nbv_sp ) ) )
+					: 48;
 
 				for (int pos0 = 0; pos0 < n_sp_atoms; pos0 += JB) {
 
@@ -7431,9 +7563,10 @@ static void envs_struc_b2(
 								double *dst_u = sbv_l_buf.data() + (size_t)(u * n_m) * (size_t)K_act;
 								for (int ai = 0; ai < n_act; ai++) {
 									const int s_other = active_so[ ai ];
-									const double *src_sp = sbv_atom + (size_t)s_other * no_bond_vals;
-									const int row_base = ai * N;
-									for (int n_in = 0; n_in < N; n_in++) {
+									const int N_so    = pred_cache.nbas_rad[ s_other ];
+									const double *src_sp = sbv_atom + (size_t)pred_cache.bond_off[ s_other ];
+									const int row_base = act_col_off[ ai ];
+									for (int n_in = 0; n_in < N_so; n_in++) {
 										const double *src_l = src_sp + n_in * n_harmonics + lm0;
 										const int row = row_base + n_in;
 										for (int m = 0; m < n_m; m++)
@@ -7442,31 +7575,31 @@ static void envs_struc_b2(
 								}
 							}
 
-							const size_t need_gl = ibN * (size_t)n_rhs;
+							const size_t need_gl = ibN_sp * (size_t)n_rhs;
 
 							if (G_sp_l[ l ].size() < need_gl)
 								G_sp_l[ l ].resize( need_gl );
 
 							Eigen::Map<const Eigen::MatrixXd> SBV_l_map( sbv_l_buf.data(), K_act, n_rhs );
-							Eigen::Map<Eigen::MatrixXd> G_l_map( G_sp_l[ l ].data(), ib * N, n_rhs );
+							Eigen::Map<Eigen::MatrixXd> G_l_map( G_sp_l[ l ].data(), ib * N_sp, n_rhs );
 
 							if (zero_copy_E) {
 								const Eigen::MatrixXd & M_pre = sc.E_pre[ (size_t)sp * n_l + l ];
 								Eigen::Map<const Eigen::MatrixXd, 0, Eigen::OuterStride<>> E_l_map(
-									M_pre.data() + (size_t)i0 * N,
-									ib * N, K_act, Eigen::OuterStride<>(n_sp * N)
+									M_pre.data() + (size_t)i0 * N_sp,
+									ib * N_sp, K_act, Eigen::OuterStride<>( n_sp * N_sp )
 								);
 								G_l_map.noalias() = E_l_map * SBV_l_map;
 							} else {
 								Eigen::Map<const Eigen::MatrixXd> E_l_map(
 									E_all_l.data() + (size_t)l * E_l_stride,
-									ib * N, K_act
+									ib * N_sp, K_act
 								);
 								G_l_map.noalias() = E_l_map * SBV_l_map;
 							}
 
 							#ifdef CXF_PROFILE_ENVS_STRUC
-								my_s1_fl += 2.0 * (double)(ib * N)
+								my_s1_fl += 2.0 * (double)(ib * N_sp)
 										  * (double)K_act * (double)n_rhs;
 							#endif
 						}
@@ -7504,17 +7637,17 @@ static void envs_struc_b2(
 
 							if (use_pre_E) {
 
-								// Transpose tiny (N x ib) -> (ib x N) in L1D while filling G_atom_buf
+								// Transpose tiny (N_sp x ib) -> (ib x N_sp) in L1D while filling G_atom_buf
 								for (int l = 0; l < n_l; l++) {
 									const int n_m = 2 * l + 1;
 									const int lm0 = l * l;
-									const double *src_u = G_sp_l[ l ].data() + (size_t)(u * n_m) * ibN;
+									const double *src_u = G_sp_l[ l ].data() + (size_t)(u * n_m) * ibN_sp;
 									for (int m = 0; m < n_m; m++) {
-										const double *src_m = src_u + (size_t)m * ibN;
-										double *dst_h = G_atom_buf.data() + (size_t)(lm0 + m) * ibN;
+										const double *src_m = src_u + (size_t)m * ibN_sp;
+										double *dst_h = G_atom_buf.data() + (size_t)(lm0 + m) * ibN_sp;
 										for (int r = 0; r < ib; r++) {
-											const double * sr = src_m + (size_t)r * N;
-											for (int n_out2 = 0; n_out2 < N; n_out2++)
+											const double *sr = src_m + (size_t)r * N_sp;
+											for (int n_out2 = 0; n_out2 < N_sp; n_out2++)
 												dst_h[ (size_t)n_out2 * ib + r ] = sr[ n_out2 ];
 										}
 									}
@@ -7524,9 +7657,9 @@ static void envs_struc_b2(
 
 								for (int l = 0; l < n_l; l++) {
 									const int n_m      = 2 * l + 1;
-									const size_t chunk = ibN * (size_t)n_m;
+									const size_t chunk = ibN_sp * (size_t)n_m;
 									const double *src  = G_sp_l[ l ].data() + (size_t)u * chunk;
-									double *dst        = G_atom_buf.data() + (size_t)(l * l) * ibN;
+									double *dst        = G_atom_buf.data() + (size_t)(l * l) * ibN_sp;
 									std::memcpy( dst, src, chunk * sizeof(double) );
 								}
 							}
@@ -7534,27 +7667,28 @@ static void envs_struc_b2(
 							const double *sbfd_sp_ptr = nullptr;
 
 							if (packed_sbfd) {
-								const size_t rel_k = (size_t)(sp_idx.offset( s, ja, sp ) - k_base_s );
-								sbfd_sp_ptr = sbfd_packed + sbfd_s_off[ s ] + rel_k * 3 * (size_t)no_bond_vals;
+								const size_t slot_idx = (size_t)(sp_idx.c_struc[ s ] + ja) * (size_t)nos + (size_t)sp;
+								sbfd_sp_ptr = sbfd_packed + sbfd_slot_off[ slot_idx ];
 							} else {
-								const size_t loc_need = (size_t)no_bond_vals * (size_t)n_cols_fd;
+								const size_t loc_need = (size_t)nbv_sp * (size_t)n_cols_fd;
 								if (sbfd_local_buf.size() < loc_need)
 									sbfd_local_buf.resize( loc_need );
 								const int atom = struc.m_atom_indices[ s ][ ja ];
 								pack_b2_sbfd_atom_sp(
 									sbfd, sbfd_y, (size_t)force_start[ atom ],
-									sp, N, n_harmonics, neigh_k, n_k, sbfd_local_buf.data()
+									pred_cache.bond_off[ sp ], N_sp, n_harmonics,
+									neigh_k, n_k, sbfd_local_buf.data()
 								);
 								sbfd_sp_ptr = sbfd_local_buf.data();
 							}
 
-							Eigen::Map<const Eigen::MatrixXd> G_atom_map( G_atom_buf.data(), ib, no_bond_vals );
-							Eigen::Map<const Eigen::MatrixXd> SBFD_map( sbfd_sp_ptr, no_bond_vals, n_cols_fd );
+							Eigen::Map<const Eigen::MatrixXd> G_atom_map( G_atom_buf.data(), ib, nbv_sp );
+							Eigen::Map<const Eigen::MatrixXd> SBFD_map( sbfd_sp_ptr, nbv_sp, n_cols_fd );
 							Eigen::Map<Eigen::MatrixXd> fd_map( fd_sp_buf.data(), ib, n_cols_fd );
 							fd_map.noalias() = G_atom_map * SBFD_map;
 
 							#ifdef CXF_PROFILE_ENVS_STRUC
-								my_s2_fl += 2.0 * (double)ib * (double)no_bond_vals * (double)n_cols_fd;
+								my_s2_fl += 2.0 * (double)ib * (double)nbv_sp * (double)n_cols_fd;
 								my_s2 += (omp_get_wtime() - ps2);
 							#endif
 						}
@@ -7739,8 +7873,8 @@ static inline void b3_accum_stacked_R_to_Gl(
 
 
 
-// Packs complex SBFD for one atom's neighbors of species `sp` into REAL (no_bond_vals x 3*n_k),
-// column-major, with row = folded_ch * N + n_loc (negating Im parts so Re( G*z) is a pure real DGEMM).
+// Packs complex SBFD for one atom's neighbors of species `sp` into REAL (nbv_sp x 3*n_k),
+// column-major, with row = folded_ch * N_sp + n_loc (negating Im parts so Re(G*z) is a pure real DGEMM).
 static inline void pack_b3_sbfd_atom_sp(
 		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
 			const CPKCustomComplex<CPKCustomFloat_ForceDervs> * __restrict sbfd,
@@ -7749,19 +7883,18 @@ static inline void pack_b3_sbfd_atom_sp(
 		#endif
 		const size_t sbfd_y,
 		const size_t fstart_a,
-		const int sp,
-		const int N,
+		const int sp_col_base,
+		const int N_sp,
 		const int lmax,
 		const int * __restrict neigh_k,
 		const int n_k,
 		double * __restrict dst
 ) {
 
-	const int n_harmonics  = (lmax + 1) * (lmax + 1);
-	const int no_bond_vals = N * n_harmonics;
-	const int sp_col_base  = sp * no_bond_vals;
+	const int n_harmonics = (lmax + 1) * (lmax + 1);
+	const int nbv_sp      = N_sp * n_harmonics;
 
-	for (int n_loc = 0; n_loc < N; n_loc++) {
+	for (int n_loc = 0; n_loc < N_sp; n_loc++) {
 
 		const int col_n = sp_col_base + n_loc * n_harmonics;
 
@@ -7778,23 +7911,23 @@ static inline void pack_b3_sbfd_atom_sp(
 					const std::complex<double> * __restrict src_col =
 						sbfd + (size_t)(col_n + l2 + l) * sbfd_y + fstart_a;
 				#endif
-				const int row_re = l2 * N + n_loc;
+				const int row_re = l2 * N_sp + n_loc;
 				for (int kk = 0; kk < n_k; kk++) {
 					const size_t k3 = (size_t)neigh_k[ kk ] * 3;
-					const size_t c0 = (size_t)(3 * kk) * no_bond_vals + row_re;
+					const size_t c0 = (size_t)(3 * kk) * nbv_sp + row_re;
 					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
-						dst[ c0 + 0 * no_bond_vals ] = (double)src_col[ k3     ].real();
-						dst[ c0 + 1 * no_bond_vals ] = (double)src_col[ k3 + 1 ].real();
-						dst[ c0 + 2 * no_bond_vals ] = (double)src_col[ k3 + 2 ].real();
+						dst[ c0 + 0 * nbv_sp ] = (double)src_col[ k3     ].real();
+						dst[ c0 + 1 * nbv_sp ] = (double)src_col[ k3 + 1 ].real();
+						dst[ c0 + 2 * nbv_sp ] = (double)src_col[ k3 + 2 ].real();
 					#else
-						dst[ c0 + 0 * no_bond_vals ] = src_col[ k3     ].real();
-						dst[ c0 + 1 * no_bond_vals ] = src_col[ k3 + 1 ].real();
-						dst[ c0 + 2 * no_bond_vals ] = src_col[ k3 + 2 ].real();
+						dst[ c0 + 0 * nbv_sp ] = src_col[ k3     ].real();
+						dst[ c0 + 1 * nbv_sp ] = src_col[ k3 + 1 ].real();
+						dst[ c0 + 2 * nbv_sp ] = src_col[ k3 + 2 ].real();
 					#endif
 				}
 			}
 
-			// m > 0: h = l^2 + l + m -> folded channels (l^2 + 2m - 1) [Re ], (l^2 + 2m) [-Im ]
+			// m > 0: h = l^2 + l + m -> folded channels (l^2 + 2m - 1) [Re], (l^2 + 2m) [-Im]
 			for (int m = 1; m <= l; m++) {
 				#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
 					const CPKCustomComplex<CPKCustomFloat_ForceDervs> * __restrict src_col =
@@ -7803,32 +7936,32 @@ static inline void pack_b3_sbfd_atom_sp(
 					const std::complex<double> * __restrict src_col =
 						sbfd + (size_t)(col_n + l2 + l + m) * sbfd_y + fstart_a;
 				#endif
-				const int row_re = (l2 + 2 * m - 1) * N + n_loc;
-				const int row_im = (l2 + 2 * m)     * N + n_loc;
+				const int row_re = (l2 + 2 * m - 1) * N_sp + n_loc;
+				const int row_im = (l2 + 2 * m)     * N_sp + n_loc;
 				for (int kk = 0; kk < n_k; kk++) {
-					const size_t k3 = (size_t)neigh_k[ kk ] * 3;
-					const size_t c_re = (size_t)(3 * kk) * no_bond_vals + row_re;
-					const size_t c_im = (size_t)(3 * kk) * no_bond_vals + row_im;
+					const size_t k3   = (size_t)neigh_k[ kk ] * 3;
+					const size_t c_re = (size_t)(3 * kk) * nbv_sp + row_re;
+					const size_t c_im = (size_t)(3 * kk) * nbv_sp + row_im;
 					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
 						const CPKCustomComplex<CPKCustomFloat_ForceDervs> & z0 = src_col[ k3     ];
 						const CPKCustomComplex<CPKCustomFloat_ForceDervs> & z1 = src_col[ k3 + 1 ];
 						const CPKCustomComplex<CPKCustomFloat_ForceDervs> & z2 = src_col[ k3 + 2 ];
-						dst[ c_re + 0 * no_bond_vals ] =  (double)z0.real();
-						dst[ c_re + 1 * no_bond_vals ] =  (double)z1.real();
-						dst[ c_re + 2 * no_bond_vals ] =  (double)z2.real();
-						dst[ c_im + 0 * no_bond_vals ] = -(double)z0.imag();
-						dst[ c_im + 1 * no_bond_vals ] = -(double)z1.imag();
-						dst[ c_im + 2 * no_bond_vals ] = -(double)z2.imag();
+						dst[ c_re + 0 * nbv_sp ] =  (double)z0.real();
+						dst[ c_re + 1 * nbv_sp ] =  (double)z1.real();
+						dst[ c_re + 2 * nbv_sp ] =  (double)z2.real();
+						dst[ c_im + 0 * nbv_sp ] = -(double)z0.imag();
+						dst[ c_im + 1 * nbv_sp ] = -(double)z1.imag();
+						dst[ c_im + 2 * nbv_sp ] = -(double)z2.imag();
 					#else
 						const std::complex<double> & z0 = src_col[ k3     ];
 						const std::complex<double> & z1 = src_col[ k3 + 1 ];
 						const std::complex<double> & z2 = src_col[ k3 + 2 ];
-						dst[ c_re + 0 * no_bond_vals ] =  z0.real();
-						dst[ c_re + 1 * no_bond_vals ] =  z1.real();
-						dst[ c_re + 2 * no_bond_vals ] =  z2.real();
-						dst[ c_im + 0 * no_bond_vals ] = -z0.imag();
-						dst[ c_im + 1 * no_bond_vals ] = -z1.imag();
-						dst[ c_im + 2 * no_bond_vals ] = -z2.imag();
+						dst[ c_re + 0 * nbv_sp ] =  z0.real();
+						dst[ c_re + 1 * nbv_sp ] =  z1.real();
+						dst[ c_re + 2 * nbv_sp ] =  z2.real();
+						dst[ c_im + 0 * nbv_sp ] = -z0.imag();
+						dst[ c_im + 1 * nbv_sp ] = -z1.imag();
+						dst[ c_im + 2 * nbv_sp ] = -z2.imag();
 					#endif
 				}
 			}
@@ -7866,12 +7999,11 @@ struct B3CanonPlan {
 	}
 
 
-	void build( const B3AngularBasis & ang, const int N_ ) {
+	void build( const B3AngularBasis & ang ) {
 
 		lmax        = ang.lmax;
 		n_l         = lmax + 1;
 		n_harmonics = ang.n_harmonics;
-		N           = N_;
 
 		std::vector<int> l_lookup( (size_t)n_l * n_l * n_l, -1 );
 
@@ -7961,7 +8093,6 @@ struct B3CanonPlan {
 	int lmax        = 0;
 	int n_l         = 0;
 	int n_harmonics = 0;
-	int N           = 0;
 	std::vector<LOutGroup> groups;
 };
 
@@ -7969,11 +8100,12 @@ struct B3CanonPlan {
 
 
 // Builds ONE atom's (n_g * K_pair) x n_ch slice directly inside contiguous M_pair[ pid ][ lo ].
-// tri_only == true (sa == sb): K_pair = K_tri (0 <= ia <= ib < N).
-// tri_only == false (sa < sb): K_pair = N^2   (ia * N + ib).
+// tri_only == true (sa == sb): K_pair = Na*(Na+1)/2 (0 <= ia <= ib < Na).
+// tri_only == false (sa < sb): K_pair = Na * Nb     (ia * Nb + ib).
 static inline void build_b3_canon_m_atom_lo(
 		const B3CanonPlan::LOutGroup & grp,
-		const int N,
+		const int Na,
+		const int Nb,
 		const bool tri_only,
 		const double * __restrict va_re,
 		const double * __restrict va_im,
@@ -7982,7 +8114,7 @@ static inline void build_b3_canon_m_atom_lo(
 		double * __restrict dst
 ) {
 
-	const int K_pair = tri_only ? (N * (N + 1) / 2) : (N * N);
+	const int K_pair = tri_only ? (Na * (Na + 1) / 2) : (Na * Nb);
 	const size_t col_stride = (size_t)grp.n_g * (size_t)K_pair;
 	std::memset( dst, 0, col_stride * (size_t)grp.n_ch * sizeof(double) );
 
@@ -7992,28 +8124,28 @@ static inline void build_b3_canon_m_atom_lo(
 
 		for (const auto & e : grp.entries[ g ]) {
 
-			const double * __restrict ar = va_re + (size_t)e.h_a * N;
-			const double * __restrict ai = va_im + (size_t)e.h_a * N;
-			const double * __restrict br = vb_re + (size_t)e.h_b * N;
-			const double * __restrict bi = vb_im + (size_t)e.h_b * N;
+			const double * __restrict ar = va_re + (size_t)e.h_a * Na;
+			const double * __restrict ai = va_im + (size_t)e.h_a * Na;
+			const double * __restrict br = vb_re + (size_t)e.h_b * Nb;
+			const double * __restrict bi = vb_im + (size_t)e.h_b * Nb;
 			const double w = e.w;
 			double * __restrict dst_re = dst + (size_t)e.q_re * col_stride + g_off;
 
 			if (e.q_im < 0) {
 				if (tri_only) {
 					int p = 0;
-					for (int ia = 0; ia < N; ia++) {
+					for (int ia = 0; ia < Na; ia++) {
 						const double war = w * ar[ ia ];
 						const double wai = w * ai[ ia ];
-						for (int ib_ = ia; ib_ < N; ib_++, p++)
+						for (int ib_ = ia; ib_ < Na; ib_++, p++)
 							dst_re[ p ] += war * br[ ib_ ] - wai * bi[ ib_ ];
 					}
 				} else {
-					for (int ia = 0; ia < N; ia++) {
+					for (int ia = 0; ia < Na; ia++) {
 						const double war = w * ar[ ia ];
 						const double wai = w * ai[ ia ];
-						double * __restrict dr = dst_re + (size_t)ia * N;
-						for (int ib_ = 0; ib_ < N; ib_++)
+						double * __restrict dr = dst_re + (size_t)ia * Nb;
+						for (int ib_ = 0; ib_ < Nb; ib_++)
 							dr[ ib_ ] += war * br[ ib_ ] - wai * bi[ ib_ ];
 					}
 				}
@@ -8021,10 +8153,10 @@ static inline void build_b3_canon_m_atom_lo(
 				double * __restrict dst_im = dst + (size_t)e.q_im * col_stride + g_off;
 				if (tri_only) {
 					int p = 0;
-					for (int ia = 0; ia < N; ia++) {
+					for (int ia = 0; ia < Na; ia++) {
 						const double war = w * ar[ ia ];
 						const double wai = w * ai[ ia ];
-						for (int ib_ = ia; ib_ < N; ib_++, p++) {
+						for (int ib_ = ia; ib_ < Na; ib_++, p++) {
 							const double bbr = br[ ib_ ];
 							const double bbi = bi[ ib_ ];
 							dst_re[ p ] += war * bbr - wai * bbi;
@@ -8032,12 +8164,12 @@ static inline void build_b3_canon_m_atom_lo(
 						}
 					}
 				} else {
-					for (int ia = 0; ia < N; ia++) {
+					for (int ia = 0; ia < Na; ia++) {
 						const double war = w * ar[ ia ];
 						const double wai = w * ai[ ia ];
-						double * __restrict dr = dst_re + (size_t)ia * N;
-						double * __restrict di = dst_im + (size_t)ia * N;
-						for (int ib_ = 0; ib_ < N; ib_++) {
+						double * __restrict dr = dst_re + (size_t)ia * Nb;
+						double * __restrict di = dst_im + (size_t)ia * Nb;
+						for (int ib_ = 0; ib_ < Nb; ib_++) {
 							const double bbr = br[ ib_ ];
 							const double bbi = bi[ ib_ ];
 							dr[ ib_ ] += war * bbr - wai * bbi;
@@ -8074,18 +8206,15 @@ static void envs_struc_b3(
 		const double t0 = omp_get_wtime();
 	#endif
 
-	const int nos          = pred_cache.nos;
-	const int N            = pred_cache.N;
-	const int N2           = N * N;
-	const int N3           = N * N * N;
-	const int K_tri        = N * (N + 1) / 2;
-	const int n_pairs      = nos * (nos + 1) / 2;
-	const int lmax         = pred_cache.lmax;
-	const int n_l          = lmax + 1;
-	const int n_harmonics  = pred_cache.n_harmonics;
-	const int no_bond_vals = N * n_harmonics;
-	const int n_blocks     = pred_cache.n_blocks;
-	const int n_types      = (int)pred_cache.by_species.size();
+	const int nos         = pred_cache.nos;
+	const int n_pairs     = nos * (nos + 1) / 2;
+	const int lmax        = pred_cache.lmax;
+	const int n_l         = lmax + 1;
+	const int n_harmonics = pred_cache.n_harmonics;
+	const int n_radial    = pred_cache.n_radial;
+	const int n_rad_harm  = n_radial * n_harmonics;
+	const int n_blocks    = pred_cache.n_blocks;
+	const int n_types     = (int)pred_cache.by_species.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int max_threads = omp_get_max_threads();
@@ -8106,8 +8235,8 @@ static void envs_struc_b3(
 	const size_t sbv_y  = (size_t)struc.m_complex_single_bond_vals.GetRows();
 	const size_t sbfd_y = (size_t)struc.m_complex_single_bond_force_dervs.GetRows();
 
-	if (struc.m_complex_single_bond_force_dervs.GetCols() < nos * no_bond_vals) {
-		inst.pkiprintf_err( "\nenvs_struc_b3(): Error: B3 m_complex_single_bond_force_dervs column count smaller than nos * N * n_harmonics.\n\n" );
+	if (struc.m_complex_single_bond_force_dervs.GetCols() < n_rad_harm) {
+		inst.pkiprintf_err( "\nenvs_struc_b3(): Error: B3 m_complex_single_bond_force_dervs column count smaller than n_radial * n_harmonics.\n\n" );
 		PKABORT;
 	}
 
@@ -8148,32 +8277,24 @@ static void envs_struc_b3(
 		return;
 
 	B3CanonPlan cplan( inst );
-	cplan.build( pred_cache.ang, N );
+	cplan.build( pred_cache.ang );
 
-	// Lookup tables: (s1 <= s2 <= s3) -> block id, and tri( a, b)
+	// Lookup table: (s1 <= s2 <= s3) -> block id
 	std::vector<int> blk_lookup( (size_t)nos * nos * nos, -1 );
 	for (int b = 0; b < n_blocks; b++) {
 		const B3PredCache::BlockMeta & bm = pred_cache.block_meta[ b ];
 		blk_lookup[ ((size_t)bm.s1 * nos + bm.s2) * nos + bm.s3 ] = b;
 	}
 
-	std::vector<int> tri_idx( N2, -1 );
-	{
-		int p = 0;
-		for (int a = 0; a < N; a++)
-			for (int b = a; b < N; b++, p++)
-				tri_idx[ a * N + b ] = p;
-	}
-
 	// Precompute (sp_out, pid) -> (block b, unified merge case 0..7)
-	// Case 0: Shape 0 merged T0+T1+T2   (K_tri)   sp_out == sa == sb
-	// Case 1: Shape 2 T0                (K_tri)   sp_out <  sa == sb
-	// Case 2: Shape 1 T2                (K_tri)   sa == sb <  sp_out
-	// Case 3: Shape 1 merged T0+T1      (N^2)     sp_out == sa <  sb
-	// Case 4: Shape 2 merged T1+T2      (N^2)     sa <  sb == sp_out
-	// Case 5: Shape 3 T0                (N^2)     sp_out <  sa <  sb
-	// Case 6: Shape 3 T1                (N^2)     sa <  sp_out <  sb
-	// Case 7: Shape 3 T2                (N^2)     sa <  sb <  sp_out
+	// Case 0: Shape 0 merged T0+T1+T2   (K_tri_a)  sp_out == sa == sb
+	// Case 1: Shape 2 T0                (K_tri_a)  sp_out <  sa == sb
+	// Case 2: Shape 1 T2                (K_tri_a)  sa == sb <  sp_out
+	// Case 3: Shape 1 merged T0+T1      (Na * Nb)  sp_out == sa <  sb
+	// Case 4: Shape 2 merged T1+T2      (Na * Nb)  sa <  sb == sp_out
+	// Case 5: Shape 3 T0                (Na * Nb)  sp_out <  sa <  sb
+	// Case 6: Shape 3 T1                (Na * Nb)  sa <  sp_out <  sb
+	// Case 7: Shape 3 T2                (Na * Nb)  sa <  sb <  sp_out
 
 
 	struct PairDispatch {
@@ -8236,6 +8357,8 @@ static void envs_struc_b3(
 
 	AtomSpNeighIndex sp_idx;
 	sp_idx.build( struc, atom_species, nos );
+
+	std::vector<size_t> sbfd_slot_off( (size_t)sp_idx.total_struc * (size_t)nos, 0 );
 
 	// Regime 1 (large n_sp): run one central species at a time so M_pair (~150 MB) fits in Zen 4 L3.
 	// Regime 2 (small n_sp): run all central species together in one parallel region to saturate 64 cores.
@@ -8325,11 +8448,11 @@ static void envs_struc_b3(
 				continue;
 
 			const double frac = ((double)n_sp * (double)n_st) / (double)pass_work;
-			const int min_st = std::max( 1, (n_sp + kEnvsStrucMaxIB - 1) / kEnvsStrucMaxIB );
-			const int max_st = std::max( 1, (n_sp + 3) / 4 ); // keep ib >= 4 (M = ib*N >= 32)
-			int n_st_strips  = (int)std::llround( target_strips * frac );
-			n_st_strips      = std::max( min_st, std::min( max_st, n_st_strips ) );
-			strips_per_s[ s ]  = n_st_strips;
+			const int min_st  = std::max( 1, (n_sp + kEnvsStrucMaxIB - 1) / kEnvsStrucMaxIB );
+			const int max_st  = std::max( 1, (n_sp + 3) / 4 ); // keep ib >= 4
+			int n_st_strips   = (int)std::llround( target_strips * frac );
+			n_st_strips       = std::max( min_st, std::min( max_st, n_st_strips ) );
+			strips_per_s[ s ] = n_st_strips;
 
 			int i0 = 0;
 
@@ -8359,7 +8482,6 @@ static void envs_struc_b3(
 		size_t total_m_pair = 0;
 
 		std::vector<uint8_t> use_packed_sbfd( n_types, 0 );
-		std::vector<size_t> sbfd_s_off( n_types, 0 );
 		std::vector<MBuildAtom> pack_sbfd_atoms;
 		size_t total_sbfd_pack = 0;
 		constexpr size_t kMaxPrepackDoubles = 64ULL * 1024ULL * 1024ULL;
@@ -8384,10 +8506,10 @@ static void envs_struc_b3(
 				m_build_atoms.push_back( { s, j } );
 				const uint64_t bmask = use_bitmask ? slot.cached_sbv_mask[ s ][ j ] : ~uint64_t{0};
 				for (int sa = 0; sa < nos; sa++) {
-					if (use_bitmask && !(bmask & (uint64_t{1} << sa)))
+					if ((pred_cache.nbas_rad[ sa ] == 0) || (use_bitmask && !(bmask & (uint64_t{1} << sa))))
 						continue;
 					for (int sb = sa; sb < nos; sb++) {
-						if (use_bitmask && !(bmask & (uint64_t{1} << sb)))
+						if ((pred_cache.nbas_rad[ sb ] == 0) || (use_bitmask && !(bmask & (uint64_t{1} << sb))))
 							continue;
 						const int pid = b2_pair_block_id( sa, sb, nos );
 						std::vector<int> & pa  = pair_atoms[ (size_t)sl * n_pairs + pid ];
@@ -8399,12 +8521,18 @@ static void envs_struc_b3(
 			}
 
 			for (int sa = 0; sa < nos; sa++) {
+				const int Na = pred_cache.nbas_rad[ sa ];
+				if (Na == 0)
+					continue;
 				for (int sb = sa; sb < nos; sb++) {
-					const int pid    = b2_pair_block_id( sa, sb, nos );
-					const int n_pa   = (int)pair_atoms[ (size_t)sl * n_pairs + pid ].size();
+					const int Nb = pred_cache.nbas_rad[ sb ];
+					if (Nb == 0)
+						continue;
+					const int pid  = b2_pair_block_id( sa, sb, nos );
+					const int n_pa = (int)pair_atoms[ (size_t)sl * n_pairs + pid ].size();
 					if (n_pa == 0)
 						continue;
-					const int K_pair = (sa == sb) ? K_tri : N2;
+					const int K_pair = (sa == sb) ? (Na * (Na + 1) / 2) : (Na * Nb);
 					for (int lo = 0; lo < n_l; lo++) {
 						const B3CanonPlan::LOutGroup & grp = cplan.groups[ lo ];
 						const size_t idx = ((size_t)sl * n_pairs + pid) * n_l + lo;
@@ -8415,14 +8543,36 @@ static void envs_struc_b3(
 			}
 
 			if (strips_per_s[ s ] >= 2) {
-				const size_t need_s = (size_t)struc.m_n_neighbors_by_type[ s ] * 3 * (size_t)no_bond_vals;
+				size_t need_s = 0;
+				for (int j = 0; j < n_st; j++) {
+					if (!slot.cached_valid_atom[ s ][ j ] || (struc.m_neighbor_counts[ s ][ j ] == 0))
+						continue;
+					for (int sp = 0; sp < nos; sp++) {
+						const int n_k  = sp_idx.count( s, j, sp );
+						const int N_sp = pred_cache.nbas_rad[ sp ];
+						if ((n_k > 0) && (N_sp > 0))
+							need_s += (size_t)n_k * 3 * (size_t)N_sp * (size_t)n_harmonics;
+					}
+				}
 				if ((need_s > 0) && (total_sbfd_pack + need_s <= kMaxPrepackDoubles)) {
 					use_packed_sbfd[ s ] = 1;
-					sbfd_s_off[ s ] = total_sbfd_pack;
-					total_sbfd_pack += need_s;
-					for (int j = 0; j < n_st; j++)
-						if (slot.cached_valid_atom[ s ][ j ] && (struc.m_neighbor_counts[ s ][ j ] > 0))
+					for (int j = 0; j < n_st; j++) {
+						if (!slot.cached_valid_atom[ s ][ j ] || (struc.m_neighbor_counts[ s ][ j ] == 0))
+							continue;
+						bool has_any = false;
+						const size_t base = (size_t)(sp_idx.c_struc[ s ] + j) * (size_t)nos;
+						for (int sp = 0; sp < nos; sp++) {
+							const int n_k  = sp_idx.count( s, j, sp );
+							const int N_sp = pred_cache.nbas_rad[ sp ];
+							if ((n_k > 0) && (N_sp > 0)) {
+								sbfd_slot_off[ base + (size_t)sp ] = total_sbfd_pack;
+								total_sbfd_pack += (size_t)n_k * 3 * (size_t)N_sp * (size_t)n_harmonics;
+								has_any = true;
+							}
+						}
+						if (has_any)
 							pack_sbfd_atoms.push_back( { s, j } );
+					}
 				}
 			}
 		}
@@ -8472,33 +8622,38 @@ static void envs_struc_b3(
 				if ((n_spa == 0) && (sp_out != 0))
 					continue;
 
+				const int N_out = pred_cache.nbas_rad[ sp_out ];
 				int64_t flops = 0;
 
-				for (int pid = 0; pid < n_pairs; pid++) {
+				if (N_out > 0) {
+					for (int pid = 0; pid < n_pairs; pid++) {
 
-					const int n_sub = sp_pair_nsub[ ((size_t)sl * nos + sp_out) * n_pairs + pid ];
+						const int n_sub = sp_pair_nsub[ ((size_t)sl * nos + sp_out) * n_pairs + pid ];
 
-					if (n_sub == 0)
-						continue;
-
-					const PairDispatch & pd = pair_disp[ (size_t)sp_out * n_pairs + pid ];
-					const B3PredCache::TripletBlock & tb = sc.blocks[ pd.b ];
-					const int mb = (int)tb.e_rows.size();
-
-					if (mb == 0)
-						continue;
-
-					int mr = st.ib;
-					if (mb < n_sp) {
-						const auto it0 = std::lower_bound( tb.e_rows.begin(), tb.e_rows.end(), st.i0 );
-						const auto it1 = std::lower_bound( it0, tb.e_rows.end(), st.i0 + st.ib );
-						mr = (int)(it1 - it0);
-						if (mr == 0)
+						if (n_sub == 0)
 							continue;
-					}
 
-					const int K_pair = pd.is_diag ? K_tri : N2;
-					flops += (int64_t)mr * (int64_t)K_pair * (int64_t)n_sub;
+						const PairDispatch & pd = pair_disp[ (size_t)sp_out * n_pairs + pid ];
+						const B3PredCache::TripletBlock & tb = sc.blocks[ pd.b ];
+						const int mb = (int)tb.e_rows.size();
+
+						if (mb == 0)
+							continue;
+
+						int mr = st.ib;
+						if (mb < n_sp) {
+							const auto it0 = std::lower_bound( tb.e_rows.begin(), tb.e_rows.end(), st.i0 );
+							const auto it1 = std::lower_bound( it0, tb.e_rows.end(), st.i0 + st.ib );
+							mr = (int)(it1 - it0);
+							if (mr == 0)
+								continue;
+						}
+
+						const int Na     = pred_cache.nbas_rad[ pd.sa ];
+						const int Nb     = pred_cache.nbas_rad[ pd.sb ];
+						const int K_pair = pd.is_diag ? (Na * (Na + 1) / 2) : (Na * Nb);
+						flops += (int64_t)mr * (int64_t)N_out * (int64_t)K_pair * (int64_t)n_sub;
+					}
 				}
 
 				tasks.push_back( { sid, st.s, st.i0, st.ib, sp_out, std::max<int64_t>( 1, flops ) } );
@@ -8519,7 +8674,7 @@ static void envs_struc_b3(
 		const int n_tasks      = (int)tasks.size();
 
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
-			const int use_threads  = std::min( max_threads, std::max( { 1, n_m_atoms, n_pack_atoms, n_tasks } ) );
+			const int use_threads = std::min( max_threads, std::max( { 1, n_m_atoms, n_pack_atoms, n_tasks } ) );
 		#endif
 
 		#ifdef CXF_PROFILE_ENVS_STRUC
@@ -8554,7 +8709,7 @@ static void envs_struc_b3(
 			thread_local std::vector<int> sub_ppos, sub_spos;
 			thread_local std::vector<double> sp_c1, sp_c2, sp_a0, sp_a1, sp_a2;
 
-			const size_t sbv_one_need = (size_t)nos * (size_t)no_bond_vals;
+			const size_t sbv_one_need = (size_t)n_rad_harm;
 
 			if (sbv_re_atom.size() < sbv_one_need) {
 				sbv_re_atom.resize( sbv_one_need );
@@ -8577,39 +8732,43 @@ static void envs_struc_b3(
 				const std::complex<double> *sbv_atom = sbv + (size_t)atom * sbv_y;
 
 				for (int sp = 0; sp < nos; sp++) {
-					if (use_bitmask && !(bmask & (uint64_t{1} << sp)))
+					const int N_sp = pred_cache.nbas_rad[ sp ];
+					if ((N_sp == 0) || (use_bitmask && !(bmask & (uint64_t{1} << sp))))
 						continue;
-					const std::complex<double> *src = sbv_atom + (size_t)sp * no_bond_vals;
-					double *dst_re  = sbv_re_atom.data() + (size_t)sp * no_bond_vals;
-					double *dst_im  = sbv_im_atom.data() + (size_t)sp * no_bond_vals;
-					for (int n_loc = 0; n_loc < N; n_loc++) {
+					const size_t boff = (size_t)pred_cache.bond_off[ sp ];
+					const std::complex<double> *src = sbv_atom + boff;
+					double *dst_re = sbv_re_atom.data() + boff;
+					double *dst_im = sbv_im_atom.data() + boff;
+					for (int n_loc = 0; n_loc < N_sp; n_loc++) {
 						for (int h = 0; h < n_harmonics; h++) {
 							const std::complex<double> & z = src[ n_loc * n_harmonics + h ];
-							dst_re[ h * N + n_loc ] = z.real();
-							dst_im[ h * N + n_loc ] = z.imag();
+							dst_re[ h * N_sp + n_loc ] = z.real();
+							dst_im[ h * N_sp + n_loc ] = z.imag();
 						}
 					}
 				}
 
 				for (int sa = 0; sa < nos; sa++) {
 
-					if (use_bitmask && !(bmask & (uint64_t{1} << sa)))
+					const int Na = pred_cache.nbas_rad[ sa ];
+					if ((Na == 0) || (use_bitmask && !(bmask & (uint64_t{1} << sa))))
 						continue;
 
-					const double *va_re = sbv_re_atom.data() + (size_t)sa * no_bond_vals;
-					const double *va_im = sbv_im_atom.data() + (size_t)sa * no_bond_vals;
+					const double *va_re = sbv_re_atom.data() + (size_t)pred_cache.bond_off[ sa ];
+					const double *va_im = sbv_im_atom.data() + (size_t)pred_cache.bond_off[ sa ];
 
 					for (int sb = sa; sb < nos; sb++) {
 
-						if (use_bitmask && !(bmask & (uint64_t{1} << sb)))
+						const int Nb = pred_cache.nbas_rad[ sb ];
+						if ((Nb == 0) || (use_bitmask && !(bmask & (uint64_t{1} << sb))))
 							continue;
 
 						const int pid    = b2_pair_block_id( sa, sb, nos );
 						const int ppos   = pair_atom_pos[ (size_t)sl * n_pairs + pid ][ j ];
 						const bool is_d  = (sa == sb);
-						const int K_pair = is_d ? K_tri : N2;
-						const double *vb_re = sbv_re_atom.data() + (size_t)sb * no_bond_vals;
-						const double *vb_im = sbv_im_atom.data() + (size_t)sb * no_bond_vals;
+						const int K_pair = is_d ? (Na * (Na + 1) / 2) : (Na * Nb);
+						const double *vb_re = sbv_re_atom.data() + (size_t)pred_cache.bond_off[ sb ];
+						const double *vb_im = sbv_im_atom.data() + (size_t)pred_cache.bond_off[ sb ];
 
 						for (int lo = 0; lo < n_l; lo++) {
 
@@ -8618,7 +8777,7 @@ static void envs_struc_b3(
 							const size_t atom_stride = (size_t)grp.n_g * (size_t)K_pair * (size_t)grp.n_ch;
 
 							build_b3_canon_m_atom_lo(
-								grp, N, is_d, va_re, va_im, vb_re, vb_im,
+								grp, Na, Nb, is_d, va_re, va_im, vb_re, vb_im,
 								M_pair_ptr + m_pair_off[ idx ] + (size_t)ppos * atom_stride
 							);
 						}
@@ -8640,17 +8799,16 @@ static void envs_struc_b3(
 				const int j        = pack_sbfd_atoms[ t ].j;
 				const int atom     = struc.m_atom_indices[ s ][ j ];
 				const size_t fbase = (size_t)force_start[ atom ];
-				const int k_base_s = sp_idx.species_k_base[ s ];
-				double *dst_s      = sbfd_packed + sbfd_s_off[ s ];
+				const size_t base  = (size_t)(sp_idx.c_struc[ s ] + j) * (size_t)nos;
 
 				for (int sp = 0; sp < nos; sp++) {
-					const int n_k = sp_idx.count( s, j, sp );
-					if (n_k == 0)
+					const int n_k  = sp_idx.count( s, j, sp );
+					const int N_sp = pred_cache.nbas_rad[ sp ];
+					if ((n_k == 0) || (N_sp == 0))
 						continue;
-					const size_t rel_k = (size_t)(sp_idx.offset( s, j, sp ) - k_base_s);
-					double *dst_sp     = dst_s + rel_k * 3 * (size_t)no_bond_vals;
+					double *dst_sp = sbfd_packed + sbfd_slot_off[ base + (size_t)sp ];
 					pack_b3_sbfd_atom_sp(
-						sbfd, sbfd_y, fbase, sp, N, lmax,
+						sbfd, sbfd_y, fbase, pred_cache.bond_off[ sp ], N_sp, lmax,
 						sp_idx.data( s, j, sp ), n_k, dst_sp
 					);
 				}
@@ -8676,7 +8834,9 @@ static void envs_struc_b3(
 				const B3PredCache::SpeciesCache & sc = pred_cache.by_species[ s ];
 				const int n_sp    = slot.cached_n_sparse[ s ];
 				const int n_st    = slot.cached_n_struc[ s ];
-				const size_t ibN  = (size_t)ib * (size_t)N;
+				const int N_out   = pred_cache.nbas_rad[ sp_out ];
+				const int nbv_out = N_out * n_harmonics;
+				const size_t ibN_out = (size_t)ib * (size_t)N_out;
 
 				const double *ini_ptr = inv_ni[ s ].data() + i0;
 				const double *dot_s   = dot_ptr + slot.cached_dot_off[ s ];
@@ -8697,7 +8857,7 @@ static void envs_struc_b3(
 				}
 
 				const std::vector<int> & sp_atoms = sp_valid_atoms[ (size_t)sl * nos + sp_out ];
-				const int n_sp_atoms  = (int)sp_atoms.size();
+				const int n_sp_atoms = (int)sp_atoms.size();
 
 				if (n_sp_atoms == 0)
 					continue;
@@ -8705,411 +8865,422 @@ static void envs_struc_b3(
 				bool has_G = false;
 
 
-				// Stage 1: Loop over the 28 partner pairs (sa <= sb) — 1 unified stacked DGEMM per (pid, lo)
-				for (int pid = 0; pid < n_pairs; pid++) {
+				// Stage 1: Loop over partner pairs (sa <= sb) — 1 unified stacked DGEMM per (pid, lo)
+				if (N_out > 0) {
 
-					const PairDispatch & pd = pair_disp[ (size_t)sp_out * n_pairs + pid ];
-					const B3PredCache::TripletBlock & tb = sc.blocks[ pd.b ];
-					const int mb = (int)tb.e_rows.size();
+					int tri_off_out[ 64 ];
+					for (int a = 0; a < N_out; a++)
+						tri_off_out[ a ] = a * N_out - (a * (a - 1)) / 2;
 
-					if (mb == 0)
-						continue;
+					for (int pid = 0; pid < n_pairs; pid++) {
 
-					const std::vector<int> & pa_vec = pair_atoms[ (size_t)sl * n_pairs + pid ];
-					const int n_pa = (int)pa_vec.size();
+						const PairDispatch & pd = pair_disp[ (size_t)sp_out * n_pairs + pid ];
+						const B3PredCache::TripletBlock & tb = sc.blocks[ pd.b ];
+						const int mb = (int)tb.e_rows.size();
 
-					if (n_pa == 0)
-						continue;
-
-					int r0 = i0, mr = ib;
-					if (mb < n_sp) {
-						const auto it0 = std::lower_bound( tb.e_rows.begin(), tb.e_rows.end(), i0 );
-						const auto it1 = std::lower_bound( it0, tb.e_rows.end(), i0 + ib );
-						r0 = (int)(it0 - tb.e_rows.begin());
-						mr = (int)(it1 - it0);
-						if (mr == 0)
+						if (mb == 0)
 							continue;
-					}
 
-					// Intersect sp_atoms with pair_atoms[ s ][ pid ]
-					const std::vector<int> & ppos_map = pair_atom_pos[ (size_t)sl * n_pairs + pid ];
-					sub_ppos.clear();
-					sub_spos.clear();
-					for (int spos = 0; spos < n_sp_atoms; spos++) {
-						const int pp = ppos_map[ sp_atoms[ spos ] ];
-						if (pp >= 0) {
-							sub_ppos.push_back( pp );
-							sub_spos.push_back( spos );
+						const std::vector<int> & pa_vec = pair_atoms[ (size_t)sl * n_pairs + pid ];
+						const int n_pa = (int)pa_vec.size();
+
+						if (n_pa == 0)
+							continue;
+
+						int r0 = i0, mr = ib;
+						if (mb < n_sp) {
+							const auto it0 = std::lower_bound( tb.e_rows.begin(), tb.e_rows.end(), i0 );
+							const auto it1 = std::lower_bound( it0, tb.e_rows.end(), i0 + ib );
+							r0 = (int)(it0 - tb.e_rows.begin());
+							mr = (int)(it1 - it0);
+							if (mr == 0)
+								continue;
 						}
-					}
 
-					const int n_sub = (int)sub_spos.size();
+						// Intersect sp_atoms with pair_atoms[ s ][ pid ]
+						const std::vector<int> & ppos_map = pair_atom_pos[ (size_t)sl * n_pairs + pid ];
+						sub_ppos.clear();
+						sub_spos.clear();
+						for (int spos = 0; spos < n_sp_atoms; spos++) {
+							const int pp = ppos_map[ sp_atoms[ spos ] ];
+							if (pp >= 0) {
+								sub_ppos.push_back( pp );
+								sub_spos.push_back( spos );
+							}
+						}
 
-					if (n_sub == 0)
-						continue;
+						const int n_sub = (int)sub_spos.size();
 
-					if (!has_G) {
+						if (n_sub == 0)
+							continue;
+
+						if (!has_G) {
+							for (int lo = 0; lo < n_l; lo++) {
+								const size_t need_gl = ibN_out * (size_t)(2 * lo + 1) * (size_t)n_sp_atoms;
+								if (G_lo_buf[ lo ].size() < need_gl)
+									G_lo_buf[ lo ].resize( need_gl );
+								std::memset( G_lo_buf[ lo ].data(), 0, need_gl * sizeof(double) );
+							}
+							has_G = true;
+						}
+
+						if (mr < ib) {
+							local_rows.resize( mr );
+							for (int rr = 0; rr < mr; rr++)
+								local_rows[ rr ] = tb.e_rows[ r0 + rr ] - i0;
+						}
+
+						const int *loc_r = (mr < ib) ? local_rows.data() : nullptr;
+
+						const B3PredCache::BlockMeta & bm = pred_cache.block_meta[ pd.b ];
+						const int n_tri    = bm.n_tri;
+						const int Na       = pred_cache.nbas_rad[ pd.sa ];
+						const int Nb       = pred_cache.nbas_rad[ pd.sb ];
+						const int K_tri_a  = Na * (Na + 1) / 2;
+						const int K_tri_b  = Nb * (Nb + 1) / 2;
+						const int K_pair   = pd.is_diag ? K_tri_a : (Na * Nb);
+						const size_t mrN   = (size_t)mr * (size_t)N_out;
+						const bool zero_copy_M = (n_sub == n_pa);
+						const bool direct_G    = ((mr == ib) && (n_sub == n_sp_atoms));
+
 						for (int lo = 0; lo < n_l; lo++) {
-							const size_t need_gl = ibN * (size_t)(2 * lo + 1) * (size_t)n_sp_atoms;
-							if (G_lo_buf[ lo ].size() < need_gl)
-								G_lo_buf[ lo ].resize( need_gl );
-							std::memset( G_lo_buf[ lo ].data(), 0, need_gl * sizeof(double) );
-						}
-						has_G = true;
-					}
 
-					if (mr < ib) {
-						local_rows.resize( mr );
-						for (int rr = 0; rr < mr; rr++)
-							local_rows[ rr ] = tb.e_rows[ r0 + rr ] - i0;
-					}
+							const B3CanonPlan::LOutGroup & grp = cplan.groups[ lo ];
+							const int n_g  = grp.n_g;
+							const int n_ch = grp.n_ch;
 
-					const int *loc_r = (mr < ib) ? local_rows.data() : nullptr;
+							if (n_g == 0)
+								continue;
 
-					const B3PredCache::BlockMeta & bm = pred_cache.block_meta[ pd.b ];
-					const int n_tri = bm.n_tri;
-					const int K_pair = pd.is_diag ? K_tri : N2;
-					const size_t mrN = (size_t)mr * (size_t)N;
-					const bool zero_copy_M = (n_sub == n_pa);
-					const bool direct_G = ((mr == ib) && (n_sub == n_sp_atoms));
+							const int K_grp     = n_g * K_pair;
+							const int n_rhs     = n_ch * n_sub;
+							const size_t e_need = mrN * (size_t)K_grp;
+							if (E_grp_buf.size() < e_need)
+								E_grp_buf.resize( e_need );
 
-					for (int lo = 0; lo < n_l; lo++) {
+							#ifdef CXF_PROFILE_ENVS_STRUC
+								const double q0 = omp_get_wtime();
+							#endif
 
-						const B3CanonPlan::LOutGroup & grp = cplan.groups[ lo ];
-						const int n_g  = grp.n_g;
-						const int n_ch = grp.n_ch;
-
-						if (n_g == 0)
-							continue;
-
-						const int K_grp     = n_g * K_pair;
-						const int n_rhs     = n_ch * n_sub;
-						const size_t e_need = mrN * (size_t)K_grp;
-						if (E_grp_buf.size() < e_need)
-							E_grp_buf.resize( e_need );
-
-						#ifdef CXF_PROFILE_ENVS_STRUC
-							const double q0 = omp_get_wtime();
-						#endif
-
-						// Pack merged E_grp ((mr*N) x (n_g*K_pair)) directly from E_sub_T
-						if (pd.mcase == 0) {
-							// Shape 0: merged T0 + T1 + T2 (K_pair = K_tri)
-							std::memset( E_grp_buf.data(), 0, e_need * sizeof(double) );
-							const std::vector<int> & l0 = grp.l_idx_for_term[ 0 ];
-							const std::vector<int> & l1 = grp.l_idx_for_term[ 1 ];
-							const std::vector<int> & l2 = grp.l_idx_for_term[ 2 ];
-							for (int g = 0; g < n_g; g++) {
-								const int cb0 = l0[ g ] * n_tri;
-								const int cb1 = l1[ g ] * n_tri;
-								const int cb2 = l2[ g ] * n_tri;
-								double *dst_g = E_grp_buf.data() + (size_t)(g * K_tri) * mrN;
-								for (int rr0 = 0; rr0 < mr; rr0 += 8) {
-									const int rb = std::min( 8, mr - rr0 );
-									const double *s0[ 8 ], *s1[ 8 ], *s2[ 8 ];
-									for (int k = 0; k < rb; k++) {
-										const double *col = tb.E_sub_T.col( r0 + rr0 + k ).data();
-										s0[ k ] = col + cb0;
-										s1[ k ] = col + cb1;
-										s2[ k ] = col + cb2;
-									}
-									int u = 0;
-									for (int a = 0; a < N; a++) {
-										for (int b_ = a; b_ < N; b_++) {
-											for (int c = b_; c < N; c++, u++) {
-												double *d0 = dst_g + (size_t)tri_idx[ b_ * N + c ] * mrN
-														   + (size_t)a * mr + rr0;
-												double *d1 = dst_g + (size_t)tri_idx[ a * N + c ] * mrN
-														   + (size_t)b_ * mr + rr0;
-												double *d2 = dst_g + (size_t)tri_idx[ a * N + b_ ] * mrN
-														   + (size_t)c * mr + rr0;
-												for (int k = 0; k < rb; k++) {
-													d0[ k ] += s0[ k ][ u ];
-													d1[ k ] += s1[ k ][ u ];
-													d2[ k ] += s2[ k ][ u ];
-												}
-											}
+							// Pack merged E_grp ((mr*N_out) x (n_g*K_pair)) directly from E_sub_T
+							if (pd.mcase == 0) {
+								// Shape 0: merged T0 + T1 + T2 (K_pair = K_tri_a, Na = Nb = N_out)
+								std::memset( E_grp_buf.data(), 0, e_need * sizeof(double) );
+								const std::vector<int> & l0 = grp.l_idx_for_term[ 0 ];
+								const std::vector<int> & l1 = grp.l_idx_for_term[ 1 ];
+								const std::vector<int> & l2 = grp.l_idx_for_term[ 2 ];
+								for (int g = 0; g < n_g; g++) {
+									const int cb0 = l0[ g ] * n_tri;
+									const int cb1 = l1[ g ] * n_tri;
+									const int cb2 = l2[ g ] * n_tri;
+									double *dst_g = E_grp_buf.data() + (size_t)(g * K_tri_a) * mrN;
+									for (int rr0 = 0; rr0 < mr; rr0 += 8) {
+										const int rb = std::min( 8, mr - rr0 );
+										const double *s0[ 8 ], *s1[ 8 ], *s2[ 8 ];
+										for (int k = 0; k < rb; k++) {
+											const double *col = tb.E_sub_T.col( r0 + rr0 + k ).data();
+											s0[ k ] = col + cb0;
+											s1[ k ] = col + cb1;
+											s2[ k ] = col + cb2;
 										}
-									}
-								}
-							}
-						} else if (pd.mcase == 1) {
-							// Shape 2 Term 0 (K_pair = K_tri)
-							const std::vector<int> & l0 = grp.l_idx_for_term[ 0 ];
-							for (int g = 0; g < n_g; g++) {
-								const int cb0  = l0[ g ] * n_tri;
-								double *dst_g = E_grp_buf.data() + (size_t)(g * K_tri) * mrN;
-								for (int rr0 = 0; rr0 < mr; rr0 += 8) {
-									const int rb = std::min( 8, mr - rr0 );
-									const double *s0[ 8 ];
-									for (int k = 0; k < rb; k++)
-										s0[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb0;
-									for (int a = 0; a < N; a++) {
-										const int u_base  = a * K_tri;
-										const size_t roff = (size_t)a * mr + rr0;
-										for (int p = 0; p < K_tri; p++) {
-											double *d = dst_g + (size_t)p * mrN + roff;
-											const int u = u_base + p;
-											for (int k = 0; k < rb; k++)
-												d[ k ] = s0[ k ][ u ];
-										}
-									}
-								}
-							}
-						} else if (pd.mcase == 2) {
-							// Shape 1 Term 2 (K_pair = K_tri)
-							const std::vector<int> & l2 = grp.l_idx_for_term[ 2 ];
-							for (int g = 0; g < n_g; g++) {
-								const int cb2  = l2[ g ] * n_tri;
-								double *dst_g = E_grp_buf.data() + (size_t)(g * K_tri) * mrN;
-								for (int rr0 = 0; rr0 < mr; rr0 += 8) {
-									const int rb = std::min( 8, mr - rr0 );
-									const double *s2[ 8 ];
-									for (int k = 0; k < rb; k++)
-										s2[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb2;
-									for (int p = 0; p < K_tri; p++) {
-										const int u_base = p * N;
-										double *dp = dst_g + (size_t)p * mrN + rr0;
-										for (int c = 0; c < N; c++) {
-											double *d = dp + (size_t)c * mr;
-											const int u = u_base + c;
-											for (int k = 0; k < rb; k++)
-												d[ k ] = s2[ k ][ u ];
-										}
-									}
-								}
-							}
-						} else if (pd.mcase == 3) {
-							// Shape 1 merged T0 + T1 (K_pair = N^2, zero memset, every entry written once)
-							const std::vector<int> & l0 = grp.l_idx_for_term[ 0 ];
-							const std::vector<int> & l1 = grp.l_idx_for_term[ 1 ];
-							for (int g = 0; g < n_g; g++) {
-								const int cb0  = l0[ g ] * n_tri;
-								const int cb1  = l1[ g ] * n_tri;
-								double *dst_g = E_grp_buf.data() + (size_t)(g * N2) * mrN;
-								for (int rr0 = 0; rr0 < mr; rr0 += 8) {
-									const int rb = std::min( 8, mr - rr0 );
-									const double *s0[ 8 ], *s1[ 8 ];
-									for (int k = 0; k < rb; k++) {
-										const double *col = tb.E_sub_T.col( r0 + rr0 + k ).data();
-										s0[ k ] = col + cb0;
-										s1[ k ] = col + cb1;
-									}
-									int p_ab = 0;
-									for (int a = 0; a < N; a++) {
-										const size_t roff_a = (size_t)a * mr + rr0;
-										for (int b_ = a; b_ < N; b_++, p_ab++) {
-											const int u_base = p_ab * N;
-											if (a == b_) {
-												for (int c = 0; c < N; c++) {
-													double *d   = dst_g + (size_t)(a * N + c) * mrN + roff_a;
-													const int u = u_base + c;
-													for (int k = 0; k < rb; k++)
-														d[ k ] = s0[ k ][ u ] + s1[ k ][ u ];
-												}
-											} else {
-												const size_t roff_b = (size_t)b_ * mr + rr0;
-												for (int c = 0; c < N; c++) {
-													double *d0 = dst_g + (size_t)(b_ * N + c) * mrN + roff_a;
-													double *d1 = dst_g + (size_t)(a * N + c) * mrN + roff_b;
-													const int u = u_base + c;
-													for (int k = 0; k < rb; k++) {
-														d0[ k ] = s0[ k ][ u ];
-														d1[ k ] = s1[ k ][ u ];
-													}
-												}
-											}
-										}
-									}
-								}
-							}
-						} else if (pd.mcase == 4) {
-							// Shape 2 merged T1 + T2 (K_pair = N^2, zero memset, every entry written once)
-							const std::vector<int> & l1 = grp.l_idx_for_term[ 1 ];
-							const std::vector<int> & l2 = grp.l_idx_for_term[ 2 ];
-							for (int g = 0; g < n_g; g++) {
-								const int cb1 = l1[ g ] * n_tri;
-								const int cb2 = l2[ g ] * n_tri;
-								double *dst_g = E_grp_buf.data() + (size_t)(g * N2) * mrN;
-								for (int rr0 = 0; rr0 < mr; rr0 += 8) {
-									const int rb = std::min( 8, mr - rr0 );
-									const double *s1[ 8 ], *s2[ 8 ];
-									for (int k = 0; k < rb; k++) {
-										const double *col = tb.E_sub_T.col( r0 + rr0 + k ).data();
-										s1[ k ] = col + cb1;
-										s2[ k ] = col + cb2;
-									}
-									for (int a = 0; a < N; a++) {
-										const int u_base = a * K_tri;
-										const int aN     = a * N;
-										int p_bc = 0;
-										for (int b_ = 0; b_ < N; b_++) {
-											const size_t roff_b = (size_t)b_ * mr + rr0;
-											for (int c = b_; c < N; c++, p_bc++) {
-												const int u = u_base + p_bc;
-												if (b_ == c) {
-													double *d  = dst_g + (size_t)(aN + b_) * mrN + roff_b;
-													for (int k = 0; k < rb; k++)
-														d[ k ] = s1[ k ][ u ] + s2[ k ][ u ];
-												} else {
-													double *d1 = dst_g + (size_t)(aN + c) * mrN + roff_b;
-													double *d2 = dst_g + (size_t)(aN + b_) * mrN
+										int u = 0;
+										for (int a = 0; a < N_out; a++) {
+											for (int b_ = a; b_ < N_out; b_++) {
+												for (int c = b_; c < N_out; c++, u++) {
+													double *d0 = dst_g + (size_t)(tri_off_out[ b_ ] + (c - b_)) * mrN
+															   + (size_t)a * mr + rr0;
+													double *d1 = dst_g + (size_t)(tri_off_out[ a ] + (c - a)) * mrN
+															   + (size_t)b_ * mr + rr0;
+													double *d2 = dst_g + (size_t)(tri_off_out[ a ] + (b_ - a)) * mrN
 															   + (size_t)c * mr + rr0;
 													for (int k = 0; k < rb; k++) {
-														d1[ k ] = s1[ k ][ u ];
-														d2[ k ] = s2[ k ][ u ];
+														d0[ k ] += s0[ k ][ u ];
+														d1[ k ] += s1[ k ][ u ];
+														d2[ k ] += s2[ k ][ u ];
 													}
 												}
 											}
 										}
 									}
 								}
-							}
-						} else if (pd.mcase == 5) {
-							// Shape 3 Term 0 (K_pair = N^2)
-							const std::vector<int> & l0 = grp.l_idx_for_term[ 0 ];
-							for (int g = 0; g < n_g; g++) {
-								const int cb0 = l0[ g ] * N3;
-								double *dst_g = E_grp_buf.data() + (size_t)(g * N2) * mrN;
-								for (int rr0 = 0; rr0 < mr; rr0 += 8) {
-									const int rb = std::min( 8, mr - rr0 );
-									const double *s0[ 8 ];
-									for (int k = 0; k < rb; k++)
-										s0[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb0;
-									for (int a = 0; a < N; a++) {
-										const int u_base  = a * N2;
-										const size_t roff = (size_t)a * mr + rr0;
-										for (int p = 0; p < N2; p++) {
-											double *d   = dst_g + (size_t)p * mrN + roff;
-											const int u = u_base + p;
-											for (int k = 0; k < rb; k++)
-												d[ k ] = s0[ k ][ u ];
+							} else if (pd.mcase == 1) {
+								// Shape 2 Term 0 (K_pair = K_tri_a, s1 = sp_out < s2 = s3 = sa)
+								const std::vector<int> & l0 = grp.l_idx_for_term[ 0 ];
+								for (int g = 0; g < n_g; g++) {
+									const int cb0 = l0[ g ] * n_tri;
+									double *dst_g = E_grp_buf.data() + (size_t)(g * K_tri_a) * mrN;
+									for (int rr0 = 0; rr0 < mr; rr0 += 8) {
+										const int rb = std::min( 8, mr - rr0 );
+										const double *s0[ 8 ];
+										for (int k = 0; k < rb; k++)
+											s0[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb0;
+										for (int a = 0; a < N_out; a++) {
+											const int u_base  = a * K_tri_a;
+											const size_t roff = (size_t)a * mr + rr0;
+											for (int p = 0; p < K_tri_a; p++) {
+												double *d   = dst_g + (size_t)p * mrN + roff;
+												const int u = u_base + p;
+												for (int k = 0; k < rb; k++)
+													d[ k ] = s0[ k ][ u ];
+											}
 										}
 									}
 								}
-							}
-						} else if (pd.mcase == 6) {
-							// Shape 3 Term 1 (K_pair = N^2)
-							const std::vector<int> & l1 = grp.l_idx_for_term[ 1 ];
-							for (int g = 0; g < n_g; g++) {
-								const int cb1  = l1[ g ] * N3;
-								double *dst_g = E_grp_buf.data() + (size_t)(g * N2) * mrN;
-								for (int rr0 = 0; rr0 < mr; rr0 += 8) {
-									const int rb = std::min( 8, mr - rr0 );
-									const double *s1[ 8 ];
-									for (int k = 0; k < rb; k++)
-										s1[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb1;
-									for (int a = 0; a < N; a++) {
-										for (int b_ = 0; b_ < N; b_++) {
-											const int u_base  = (a * N + b_) * N;
-											const size_t roff = (size_t)b_ * mr + rr0;
-											for (int c = 0; c < N; c++) {
-												double *d   = dst_g + (size_t)(a * N + c) * mrN + roff;
+							} else if (pd.mcase == 2) {
+								// Shape 1 Term 2 (K_pair = K_tri_a, s1 = s2 = sa < s3 = sp_out)
+								const std::vector<int> & l2 = grp.l_idx_for_term[ 2 ];
+								for (int g = 0; g < n_g; g++) {
+									const int cb2 = l2[ g ] * n_tri;
+									double *dst_g = E_grp_buf.data() + (size_t)(g * K_tri_a) * mrN;
+									for (int rr0 = 0; rr0 < mr; rr0 += 8) {
+										const int rb = std::min( 8, mr - rr0 );
+										const double *s2[ 8 ];
+										for (int k = 0; k < rb; k++)
+											s2[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb2;
+										for (int p = 0; p < K_tri_a; p++) {
+											const int u_base = p * N_out;
+											double *dp = dst_g + (size_t)p * mrN + rr0;
+											for (int c = 0; c < N_out; c++) {
+												double *d   = dp + (size_t)c * mr;
 												const int u = u_base + c;
 												for (int k = 0; k < rb; k++)
-													d[ k ] = s1[ k ][ u ];
+													d[ k ] = s2[ k ][ u ];
+											}
+										}
+									}
+								}
+							} else if (pd.mcase == 3) {
+								// Shape 1 merged T0 + T1 (K_pair = Na * Nb, Na = N_out, zero memset)
+								const std::vector<int> & l0 = grp.l_idx_for_term[ 0 ];
+								const std::vector<int> & l1 = grp.l_idx_for_term[ 1 ];
+								for (int g = 0; g < n_g; g++) {
+									const int cb0 = l0[ g ] * n_tri;
+									const int cb1 = l1[ g ] * n_tri;
+									double *dst_g = E_grp_buf.data() + (size_t)(g * K_pair) * mrN;
+									for (int rr0 = 0; rr0 < mr; rr0 += 8) {
+										const int rb = std::min( 8, mr - rr0 );
+										const double *s0[ 8 ], *s1[ 8 ];
+										for (int k = 0; k < rb; k++) {
+											const double *col = tb.E_sub_T.col( r0 + rr0 + k ).data();
+											s0[ k ] = col + cb0;
+											s1[ k ] = col + cb1;
+										}
+										int p_ab = 0;
+										for (int a = 0; a < N_out; a++) {
+											const size_t roff_a = (size_t)a * mr + rr0;
+											for (int b_ = a; b_ < N_out; b_++, p_ab++) {
+												const int u_base = p_ab * Nb;
+												if (a == b_) {
+													for (int c = 0; c < Nb; c++) {
+														double *d   = dst_g + (size_t)(a * Nb + c) * mrN + roff_a;
+														const int u = u_base + c;
+														for (int k = 0; k < rb; k++)
+															d[ k ] = s0[ k ][ u ] + s1[ k ][ u ];
+													}
+												} else {
+													const size_t roff_b = (size_t)b_ * mr + rr0;
+													for (int c = 0; c < Nb; c++) {
+														double *d0  = dst_g + (size_t)(b_ * Nb + c) * mrN + roff_a;
+														double *d1  = dst_g + (size_t)(a * Nb + c) * mrN + roff_b;
+														const int u = u_base + c;
+														for (int k = 0; k < rb; k++) {
+															d0[ k ] = s0[ k ][ u ];
+															d1[ k ] = s1[ k ][ u ];
+														}
+													}
+												}
+											}
+										}
+									}
+								}
+							} else if (pd.mcase == 4) {
+								// Shape 2 merged T1 + T2 (K_pair = Na * Nb, Nb = N_out, zero memset)
+								const std::vector<int> & l1 = grp.l_idx_for_term[ 1 ];
+								const std::vector<int> & l2 = grp.l_idx_for_term[ 2 ];
+								for (int g = 0; g < n_g; g++) {
+									const int cb1 = l1[ g ] * n_tri;
+									const int cb2 = l2[ g ] * n_tri;
+									double *dst_g = E_grp_buf.data() + (size_t)(g * K_pair) * mrN;
+									for (int rr0 = 0; rr0 < mr; rr0 += 8) {
+										const int rb = std::min( 8, mr - rr0 );
+										const double *s1[ 8 ], *s2[ 8 ];
+										for (int k = 0; k < rb; k++) {
+											const double *col = tb.E_sub_T.col( r0 + rr0 + k ).data();
+											s1[ k ] = col + cb1;
+											s2[ k ] = col + cb2;
+										}
+										for (int a = 0; a < Na; a++) {
+											const int u_base = a * K_tri_b;
+											const int aNb    = a * N_out;
+											int p_bc = 0;
+											for (int b_ = 0; b_ < N_out; b_++) {
+												const size_t roff_b = (size_t)b_ * mr + rr0;
+												for (int c = b_; c < N_out; c++, p_bc++) {
+													const int u = u_base + p_bc;
+													if (b_ == c) {
+														double *d = dst_g + (size_t)(aNb + b_) * mrN + roff_b;
+														for (int k = 0; k < rb; k++)
+															d[ k ] = s1[ k ][ u ] + s2[ k ][ u ];
+													} else {
+														double *d1 = dst_g + (size_t)(aNb + c) * mrN + roff_b;
+														double *d2 = dst_g + (size_t)(aNb + b_) * mrN
+																   + (size_t)c * mr + rr0;
+														for (int k = 0; k < rb; k++) {
+															d1[ k ] = s1[ k ][ u ];
+															d2[ k ] = s2[ k ][ u ];
+														}
+													}
+												}
+											}
+										}
+									}
+								}
+							} else if (pd.mcase == 5) {
+								// Shape 3 Term 0 (K_pair = Na * Nb, s1 = sp_out < s2 = sa < s3 = sb)
+								const std::vector<int> & l0 = grp.l_idx_for_term[ 0 ];
+								for (int g = 0; g < n_g; g++) {
+									const int cb0 = l0[ g ] * n_tri;
+									double *dst_g = E_grp_buf.data() + (size_t)(g * K_pair) * mrN;
+									for (int rr0 = 0; rr0 < mr; rr0 += 8) {
+										const int rb = std::min( 8, mr - rr0 );
+										const double *s0[ 8 ];
+										for (int k = 0; k < rb; k++)
+											s0[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb0;
+										for (int a = 0; a < N_out; a++) {
+											const int u_base  = a * K_pair;
+											const size_t roff = (size_t)a * mr + rr0;
+											for (int p = 0; p < K_pair; p++) {
+												double *d   = dst_g + (size_t)p * mrN + roff;
+												const int u = u_base + p;
+												for (int k = 0; k < rb; k++)
+													d[ k ] = s0[ k ][ u ];
+											}
+										}
+									}
+								}
+							} else if (pd.mcase == 6) {
+								// Shape 3 Term 1 (K_pair = Na * Nb, s1 = sa < s2 = sp_out < s3 = sb)
+								const std::vector<int> & l1 = grp.l_idx_for_term[ 1 ];
+								for (int g = 0; g < n_g; g++) {
+									const int cb1 = l1[ g ] * n_tri;
+									double *dst_g = E_grp_buf.data() + (size_t)(g * K_pair) * mrN;
+									for (int rr0 = 0; rr0 < mr; rr0 += 8) {
+										const int rb = std::min( 8, mr - rr0 );
+										const double *s1[ 8 ];
+										for (int k = 0; k < rb; k++)
+											s1[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb1;
+										for (int a = 0; a < Na; a++) {
+											for (int b_ = 0; b_ < N_out; b_++) {
+												const int u_base  = (a * N_out + b_) * Nb;
+												const size_t roff = (size_t)b_ * mr + rr0;
+												for (int c = 0; c < Nb; c++) {
+													double *d   = dst_g + (size_t)(a * Nb + c) * mrN + roff;
+													const int u = u_base + c;
+													for (int k = 0; k < rb; k++)
+														d[ k ] = s1[ k ][ u ];
+												}
+											}
+										}
+									}
+								}
+							} else {
+								// Shape 3 Term 2 (K_pair = Na * Nb, s1 = sa < s2 = sb < s3 = sp_out)
+								const std::vector<int> & l2 = grp.l_idx_for_term[ 2 ];
+								for (int g = 0; g < n_g; g++) {
+									const int cb2 = l2[ g ] * n_tri;
+									double *dst_g = E_grp_buf.data() + (size_t)(g * K_pair) * mrN;
+									for (int rr0 = 0; rr0 < mr; rr0 += 8) {
+										const int rb = std::min( 8, mr - rr0 );
+										const double *s2[ 8 ];
+										for (int k = 0; k < rb; k++)
+											s2[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb2;
+										for (int p = 0; p < K_pair; p++) {
+											const int u_base = p * N_out;
+											double *dp = dst_g + (size_t)p * mrN + rr0;
+											for (int c = 0; c < N_out; c++) {
+												double *d   = dp + (size_t)c * mr;
+												const int u = u_base + c;
+												for (int k = 0; k < rb; k++)
+													d[ k ] = s2[ k ][ u ];
 											}
 										}
 									}
 								}
 							}
-						} else {
-							// Shape 3 Term 2 (K_pair = N^2)
-							const std::vector<int> & l2 = grp.l_idx_for_term[ 2 ];
-							for (int g = 0; g < n_g; g++) {
-								const int cb2 = l2[ g ] * N3;
-								double *dst_g = E_grp_buf.data() + (size_t)(g * N2) * mrN;
-								for (int rr0 = 0; rr0 < mr; rr0 += 8) {
-									const int rb = std::min( 8, mr - rr0 );
-									const double *s2[ 8 ];
-									for (int k = 0; k < rb; k++)
-										s2[ k ] = tb.E_sub_T.col( r0 + rr0 + k ).data() + cb2;
-									for (int p = 0; p < N2; p++) {
-										const int u_base = p * N;
-										double *dp = dst_g + (size_t)p * mrN + rr0;
-										for (int c = 0; c < N; c++) {
-											double *d   = dp + (size_t)c * mr;
-											const int u = u_base + c;
-											for (int k = 0; k < rb; k++)
-												d[ k ] = s2[ k ][ u ];
-										}
-									}
-								}
+
+							#ifdef CXF_PROFILE_ENVS_STRUC
+								const double q1 = omp_get_wtime();
+								my_pe += (q1 - q0);
+								my_zc_t++;
+							#endif
+
+							// Zero-copy M_pair when n_sub == n_pa; else contiguous L3 memcpy of matching atoms
+							const size_t mp_idx  = ((size_t)sl * n_pairs + pid) * n_l + lo;
+							const double *mp_src = M_pair_ptr + m_pair_off[ mp_idx ];
+							const double *M_ptr  = mp_src;
+
+							if (!zero_copy_M) {
+								const size_t atom_stride = (size_t)K_grp * (size_t)n_ch;
+								const size_t m_need      = atom_stride * (size_t)n_sub;
+								if (M_buf.size() < m_need)
+									M_buf.resize( m_need );
+								const size_t atom_bytes = atom_stride * sizeof(double);
+								for (int u = 0; u < n_sub; u++)
+									std::memcpy(
+										M_buf.data() + (size_t)u * atom_stride,
+										mp_src + (size_t)sub_ppos[ u ] * atom_stride,
+										atom_bytes
+									);
+								M_ptr = M_buf.data();
 							}
-						}
+							#ifdef CXF_PROFILE_ENVS_STRUC
+								else
+									my_zc_h++;
+								const double q2 = omp_get_wtime();
+								my_gm += (q2 - q1);
+							#endif
 
-						#ifdef CXF_PROFILE_ENVS_STRUC
-							const double q1 = omp_get_wtime();
-							my_pe += (q1 - q0);
-							my_zc_t++;
-						#endif
+							Eigen::Map<const Eigen::MatrixXd> Em( E_grp_buf.data(), mr * N_out, K_grp );
+							Eigen::Map<const Eigen::MatrixXd> Mm( M_ptr, K_grp, n_rhs );
+							double *Gl_ptr = G_lo_buf[ lo ].data();
 
-						// Zero-copy M_pair when n_sub == n_pa; else contiguous L3 memcpy of matching atoms
-						const size_t mp_idx  = ((size_t)sl * n_pairs + pid) * n_l + lo;
-						const double *mp_src = M_pair_ptr + m_pair_off[ mp_idx ];
-						const double *M_ptr  = mp_src;
+							if (direct_G) {
 
-						if (!zero_copy_M) {
-							const size_t atom_stride = (size_t)K_grp * (size_t)n_ch;
-							const size_t m_need      = atom_stride * (size_t)n_sub;
-							if (M_buf.size() < m_need)
-								M_buf.resize( m_need );
-							const size_t atom_bytes = atom_stride * sizeof(double);
-							for (int u = 0; u < n_sub; u++)
-								std::memcpy(
-									M_buf.data() + (size_t)u * atom_stride,
-									mp_src + (size_t)sub_ppos[ u ] * atom_stride,
-									atom_bytes
+								Eigen::Map<Eigen::MatrixXd> Gl_map( Gl_ptr, ib * N_out, n_rhs );
+								Gl_map.noalias() += Em * Mm;
+
+								#ifdef CXF_PROFILE_ENVS_STRUC
+									const double q3 = omp_get_wtime();
+									my_s1  += (q3 - q2);
+									my_fl1 += 2.0 * (double)(mr * N_out) * K_grp * n_rhs;
+								#endif
+
+							} else {
+
+								const size_t r_need = mrN * (size_t)n_rhs;
+								if (R_buf.size() < r_need)
+									R_buf.resize( r_need );
+								Eigen::Map<Eigen::MatrixXd> Rm( R_buf.data(), mr * N_out, n_rhs );
+								Rm.noalias() = Em * Mm;
+
+								#ifdef CXF_PROFILE_ENVS_STRUC
+									const double q3 = omp_get_wtime();
+									my_s1  += (q3 - q2);
+									my_fl1 += 2.0 * (double)(mr * N_out) * K_grp * n_rhs;
+								#endif
+
+								b3_accum_stacked_R_to_Gl(
+									R_buf.data(), mr, ib, N_out, n_ch,
+									sub_spos.data(), n_sub, loc_r, Gl_ptr
 								);
-							M_ptr = M_buf.data();
-						}
-						#ifdef CXF_PROFILE_ENVS_STRUC
-							else
-								my_zc_h++;
-							const double q2 = omp_get_wtime();
-							my_gm += (q2 - q1);
-						#endif
 
-						Eigen::Map<const Eigen::MatrixXd> Em( E_grp_buf.data(), mr * N, K_grp );
-						Eigen::Map<const Eigen::MatrixXd> Mm( M_ptr, K_grp, n_rhs );
-						double *Gl_ptr = G_lo_buf[ lo ].data();
-
-						if (direct_G) {
-
-							Eigen::Map<Eigen::MatrixXd> Gl_map( Gl_ptr, ib * N, n_rhs );
-							Gl_map.noalias() += Em * Mm;
-
-							#ifdef CXF_PROFILE_ENVS_STRUC
-								const double q3 = omp_get_wtime();
-								my_s1  += (q3 - q2);
-								my_fl1 += 2.0 * (double)(mr * N) * K_grp * n_rhs;
-							#endif
-
-						} else {
-
-							const size_t r_need = mrN * (size_t)n_rhs;
-							if (R_buf.size() < r_need)
-								R_buf.resize( r_need );
-							Eigen::Map<Eigen::MatrixXd> Rm( R_buf.data(), mr * N, n_rhs );
-							Rm.noalias() = Em * Mm;
-
-							#ifdef CXF_PROFILE_ENVS_STRUC
-								const double q3 = omp_get_wtime();
-								my_s1  += (q3 - q2);
-								my_fl1 += 2.0 * (double)(mr * N) * K_grp * n_rhs;
-							#endif
-
-							b3_accum_stacked_R_to_Gl(
-								R_buf.data(), mr, ib, N, n_ch,
-								sub_spos.data(), n_sub, loc_r, Gl_ptr
-							);
-
-							#ifdef CXF_PROFILE_ENVS_STRUC
-								my_ag += (omp_get_wtime() - q3);
-							#endif
-						}
-					} // end lo loop
-				} // end pid loop
+								#ifdef CXF_PROFILE_ENVS_STRUC
+									my_ag += (omp_get_wtime() - q3);
+								#endif
+							}
+						} // end lo loop
+					} // end pid loop
+				} // end if (N_out > 0)
 
 
 				// Stage 2: G_atom * SBFD -> lock-free neighbor scatter + single tiny central/stress commit
@@ -9133,12 +9304,13 @@ static void envs_struc_b3(
 					std::memset( s_acc, 0, sizeof(s_acc) );
 				#endif
 
-				const size_t g_atom_need = (size_t)ib * (size_t)no_bond_vals;
-				if (G_atom_buf.size() < g_atom_need)
-					G_atom_buf.resize( g_atom_need );
+				if (has_G) {
+					const size_t g_atom_need = (size_t)ib * (size_t)nbv_out;
+					if (G_atom_buf.size() < g_atom_need)
+						G_atom_buf.resize( g_atom_need );
+				}
 
 				const bool packed_sbfd = (use_packed_sbfd[ s ] != 0);
-				const int k_base_s     = sp_idx.species_k_base[ s ];
 
 				for (int pos = 0; pos < n_sp_atoms; pos++) {
 
@@ -9166,39 +9338,39 @@ static void envs_struc_b3(
 
 						for (int lo = 0; lo < n_l; lo++) {
 							const int n_ch     = 2 * lo + 1;
-							const size_t chunk = ibN * (size_t)n_ch;
+							const size_t chunk = ibN_out * (size_t)n_ch;
 							const double *src  = G_lo_buf[ lo ].data() + (size_t)pos * chunk;
-							double *dst        = G_atom_buf.data() + (size_t)(lo * lo) * ibN;
+							double *dst        = G_atom_buf.data() + (size_t)(lo * lo) * ibN_out;
 							std::memcpy( dst, src, chunk * sizeof(double) );
 						}
 
 						const double *sbfd_sp_ptr = nullptr;
 
 						if (packed_sbfd) {
-							const size_t rel_k = (size_t)(sp_idx.offset( s, ja, sp_out ) - k_base_s);
-							sbfd_sp_ptr = sbfd_packed + sbfd_s_off[ s ]
-										+ rel_k * 3 * (size_t)no_bond_vals;
+							const size_t slot_idx = (size_t)(sp_idx.c_struc[ s ] + ja) * (size_t)nos + (size_t)sp_out;
+							sbfd_sp_ptr = sbfd_packed + sbfd_slot_off[ slot_idx ];
 						} else {
-							const size_t loc_need = (size_t)no_bond_vals * (size_t)n_cols_fd;
+							const size_t loc_need = (size_t)nbv_out * (size_t)n_cols_fd;
 							if (sbfd_local_buf.size() < loc_need)
 								sbfd_local_buf.resize( loc_need );
 							const int atom = struc.m_atom_indices[ s ][ ja ];
 							pack_b3_sbfd_atom_sp(
 								sbfd, sbfd_y, (size_t)force_start[ atom ],
-								sp_out, N, lmax, neigh_k, n_k, sbfd_local_buf.data()
+								pred_cache.bond_off[ sp_out ], N_out, lmax,
+								neigh_k, n_k, sbfd_local_buf.data()
 							);
 							sbfd_sp_ptr = sbfd_local_buf.data();
 						}
 
-						Eigen::Map<const Eigen::MatrixXd> G_atom_map( G_atom_buf.data(), ib, no_bond_vals );
-						Eigen::Map<const Eigen::MatrixXd> SBFD_map( sbfd_sp_ptr, no_bond_vals, n_cols_fd );
+						Eigen::Map<const Eigen::MatrixXd> G_atom_map( G_atom_buf.data(), ib, nbv_out );
+						Eigen::Map<const Eigen::MatrixXd> SBFD_map( sbfd_sp_ptr, nbv_out, n_cols_fd );
 						Eigen::Map<Eigen::MatrixXd> fd_map( fd_sp_buf.data(), ib, n_cols_fd );
 
 						fd_map.noalias() = G_atom_map * SBFD_map;
 
 						#ifdef CXF_PROFILE_ENVS_STRUC
 							my_s2  += (omp_get_wtime() - ps2);
-							my_fl2 += 2.0 * (double)ib * no_bond_vals * n_cols_fd;
+							my_fl2 += 2.0 * (double)ib * nbv_out * n_cols_fd;
 						#endif
 					}
 
@@ -9334,22 +9506,35 @@ static void envs_struc_b3(
 // 4. Shared NormalizedDotProduct envs_struc() dispatcher (Regimes 1 & 2)
 // -----------------------------------------------------------------------------
 
-// The caches assume the same number of radial basis functions for every neighbor species
-static bool has_uniform_nbas_rad( const CXF_Descriptor *desc ) {
 
-	const std::vector<int> *pnbas;
-	const std::vector<int> *psettings;
+// Validate per-species radial basis counts (m_nbas_rad[sp] >= 0; <= 64 for B3)
+static bool has_valid_nbas_rad( const CXF_Descriptor *desc ) {
 
-	switch (parse_desc_kind( desc->m_descriptor_name )) {
+	const DescKind kind = parse_desc_kind( desc->m_descriptor_name );
+	const std::vector<int> *pnbas     = nullptr;
+	const std::vector<int> *psettings = nullptr;
+
+	switch (kind) {
 		case DescKind::B1: pnbas = &((const CXF_B1*)desc)->m_nbas_rad; psettings = &((const CXF_B1*)desc)->m_descriptor_settings; break;
 		case DescKind::B2: pnbas = &((const CXF_B2*)desc)->m_nbas_rad; psettings = &((const CXF_B2*)desc)->m_descriptor_settings; break;
 		case DescKind::B3: pnbas = &((const CXF_B3*)desc)->m_nbas_rad; psettings = &((const CXF_B3*)desc)->m_descriptor_settings; break;
-		default: return true;
+		default: return false;
 	}
 
-	for (int n : *pnbas)
-		if (n != (*psettings)[ 1 ])
+	if (psettings->empty())
+		return false;
+
+	const int nos = (*psettings)[ 0 ];
+
+	if ((nos <= 0) || ((int)pnbas->size() != nos))
+		return false;
+
+	for (int n : *pnbas) {
+		if (n < 0)
 			return false;
+		if ((kind == DescKind::B3) && (n > 64))
+			return false;
+	}
 
 	return true;
 }
@@ -9382,7 +9567,7 @@ static bool is_single_kernel_supported( const CXF_SparseGP & gp, const int k ) {
 		return false;
 	}
 
-	if (!has_uniform_nbas_rad( gp.m_oaDescriptors[ k ] ))
+	if (!has_valid_nbas_rad( gp.m_oaDescriptors[ k ] ))
 		return false;
 
 	return true;
@@ -9755,7 +9940,7 @@ bool CXF_FastPredContext::is_supported( const CXF_SparseGP & gp ) {
 		if ((gp.m_oaDescriptors[ k ] == nullptr) || (parse_desc_kind( gp.m_oaDescriptors[ k ]->m_descriptor_name ) == DescKind::Unknown))
 			return false;
 
-		if (!has_uniform_nbas_rad( gp.m_oaDescriptors[ k ] ))
+		if (!has_valid_nbas_rad( gp.m_oaDescriptors[ k ] ))
 			return false;
 	}
 

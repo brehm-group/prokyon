@@ -866,6 +866,7 @@ bool IsTTY( FILE *f ) {
 			} else {*/
 				g_hConsole = GetStdHandle( STD_OUTPUT_HANDLE );
 				g_hConsoleErr = GetStdHandle( STD_ERROR_HANDLE );
+				g_hConsoleWarn = GetStdHandle( STD_ERROR_HANDLE );
 			//}
 		}
 
