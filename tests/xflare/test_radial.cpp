@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <utility>
 
 #include "../test_instance.h"
 #include "../../src/core/pk_math.h"
@@ -134,6 +136,110 @@ TEST_F(RadialTest, WeightedPositiveChebyshevGradients) {
 
 TEST_F(RadialTest, EquispacedGaussiansGradients) {
 	check_derivatives(equispaced_gaussians, {1.0, 1.0, 6.0}); // sigma, first_gauss, final_gauss
+}
+
+TEST_F(RadialTest, ChebyshevAgnesiGradients) {
+	check_derivatives(chebyshev_agnesi, {1.4, 4.0});           // r0, r_cut (p = 2, q = 4)
+	check_derivatives(chebyshev_agnesi, {1.4, 4.0, 1.5, 3.5}); // r0, r_cut, p, q
+}
+
+
+// ------------------------------------------------------------
+// Agnesi-transformed Chebyshev basis
+// ------------------------------------------------------------
+
+// The transformed distance in [-1, 1], written out independently of radial.cpp
+static double agnesi_x_reference(double r, double r0, double r_cut, double p, double q) {
+	const double a = 2.0 * (2.0 * p * q - p - q) / (p * p + q * q + p + q);
+	auto y = [&](double rr) {
+		const double u = rr / r0;
+		return 1.0 / (1.0 + a * std::pow(u, q) / (1.0 + std::pow(u, q - p)));
+	};
+	return 1.0 - 2.0 * (y(r) - y(r_cut)) / (1.0 - y(r_cut));
+}
+
+
+// T_n(x) = cos(n acos x) of the transformed distance, for the p = 2, q = 4 shortcut and the general formula
+TEST_F(RadialTest, ChebyshevAgnesiValues) {
+	const double r0 = 1.4, r_cut = 4.0;
+	std::vector<double> g(N), gx(N);
+
+	for (const auto & pq : std::vector<std::pair<double, double>>{ {2.0, 4.0}, {1.5, 3.5} }) {
+		const std::vector<double> hyps = {r0, r_cut, pq.first, pq.second};
+
+		for (double rr : {0.3, 1.0, 1.4, 2.5, 3.7}) {
+			const double x = agnesi_x_reference(rr, r0, r_cut, pq.first, pq.second);
+			chebyshev_agnesi(g, gx, rr, N, hyps);
+			for (int n = 0; n < N; n++)
+				EXPECT_NEAR(g[n], std::cos(n * std::acos(x)), 1e-12)
+					<< "p = " << pq.first << ", q = " << pq.second << ", r = " << rr << ", n = " << n;
+		}
+
+		// x(0) = -1 and x(r_cut) = 1
+		chebyshev_agnesi(g, gx, 0.0, N, hyps);
+		for (int n = 0; n < N; n++)
+			EXPECT_NEAR(g[n], (n % 2 == 0) ? 1.0 : -1.0, 1e-12) << "r = 0, n = " << n;
+
+		chebyshev_agnesi(g, gx, r_cut, N, hyps);
+		for (int n = 0; n < N; n++)
+			EXPECT_NEAR(g[n], 1.0, 1e-12) << "r = r_cut, n = " << n;
+	}
+}
+
+
+// x = T_1 rises monotonically from -1 to 1 over [0, r_cut]
+TEST_F(RadialTest, ChebyshevAgnesiMonotonic) {
+	const double r_cut = 4.0;
+	std::vector<double> g(N), gx(N);
+	double x_prev = -2.0;
+
+	for (int i = 0; i <= 400; i++) {
+		chebyshev_agnesi(g, gx, r_cut * i / 400.0, N, {1.4, r_cut});
+		EXPECT_GT(g[1], x_prev) << "step " << i;
+		EXPECT_GE(g[1], -1.0 - 1e-14);
+		EXPECT_LE(g[1], 1.0 + 1e-14);
+		x_prev = g[1];
+	}
+}
+
+
+// The six precomputed entries the single bonds pass give the same values as {r0, r_cut, p, q}
+TEST_F(RadialTest, ChebyshevAgnesiPrecomputedHyps) {
+	const double r0 = 1.4, r_cut = 4.0, p = 1.5, q = 3.5;
+	double y_rc, inv_span, a;
+	agnesi_precompute_pair(r0, r_cut, p, q, y_rc, inv_span, a);
+
+	std::vector<double> g4(N), gx4(N), g6(N), gx6(N), g2(N), gx2(N), g24(N), gx24(N);
+	chebyshev_agnesi(g4, gx4, r, N, {r0, r_cut, p, q});
+	chebyshev_agnesi(g6, gx6, r, N, {r0, y_rc, inv_span, p, q, a});
+	// {r0, r_cut} defaults to p = 2, q = 4
+	chebyshev_agnesi(g2, gx2, r, N, {r0, r_cut});
+	chebyshev_agnesi(g24, gx24, r, N, {r0, r_cut, 2.0, 4.0});
+
+	for (int n = 0; n < N; n++) {
+		EXPECT_DOUBLE_EQ(g4[n], g6[n]) << "n = " << n;
+		EXPECT_DOUBLE_EQ(gx4[n], gx6[n]) << "n = " << n;
+		EXPECT_DOUBLE_EQ(g2[n], g24[n]) << "n = " << n;
+		EXPECT_DOUBLE_EQ(gx2[n], gx24[n]) << "n = " << n;
+	}
+}
+
+
+TEST_F(RadialTest, AgnesiCoefficient) {
+	EXPECT_DOUBLE_EQ(agnesi_a_coeff(2.0, 4.0), 10.0 / 13.0);
+}
+
+
+TEST_F(RadialTest, AgnesiRejectsInvalidInput) {
+	GTEST_FLAG_SET(death_test_style, "threadsafe");
+
+	double y_rc, inv_span, a;
+	std::vector<double> g(N), gx(N);
+
+	EXPECT_DEATH((void)agnesi_a_coeff(4.0, 2.0), "");  // q <= p
+	EXPECT_DEATH((void)agnesi_a_coeff(0.5, 0.9), "");  // q <= 1
+	EXPECT_DEATH(agnesi_precompute_pair(0.0, 4.0, 2.0, 4.0, y_rc, inv_span, a), "");  // r0 <= 0
+	EXPECT_DEATH(chebyshev_agnesi(g, gx, r, N, {1.4, 4.0, 2.0}), "");  // 3 entries
 }
 
 

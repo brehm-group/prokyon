@@ -83,11 +83,8 @@
 
 
 
-CXF_B1::CXF_B1( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
-	#ifdef PK_RADIAL_AGNESI
-		, m_agnesi_params( inst )
-	#endif
-{
+CXF_B1::CXF_B1( CPKInstance & inst ) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ),
+		m_agnesi_params( inst ) {
 
 	m_descriptor_name = "B1";
 }
@@ -101,11 +98,7 @@ CXF_B1::CXF_B1(
 		const std::vector<double> & radial_hyps,
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
-	#ifdef PK_RADIAL_AGNESI
-		, m_agnesi_params( inst )
-	#endif
-{
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ), m_agnesi_params( inst ) {
 
 	m_descriptor_name = "B1";
 
@@ -134,11 +127,7 @@ CXF_B1::CXF_B1(
 		const std::vector<double> & cutoff_hyps,
 		const std::vector<int> & descriptor_settings,
 		const CPKLAMatrixD & cutoffs
-	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default )
-	#ifdef PK_RADIAL_AGNESI
-		, m_agnesi_params( inst )
-	#endif
-{
+	) : CXF_Descriptor( inst ), m_cutoffs( inst ), m_bFastBranch( fast_branch_default ), m_agnesi_params( inst ) {
 
 	m_descriptor_name = "B1";
 
@@ -168,6 +157,12 @@ double CXF_B1::max_cutoff() const {
 
 
 void CXF_B1::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
+
+	// The file format has no place for r0, p, and q
+	if (m_agnesi_params.enabled) {
+		m_IN.pkiprintf_err( "\nCXF_B1::write_to_file(): Error: Mapping is not implemented for the Agnesi radial basis.\n\n" );
+		PKABORT;
+	}
 
 	// Report radial basis set.
 	coeff_file << m_radial_basis << "\n";
@@ -221,27 +216,13 @@ CXF_DescriptorValues CXF_B1::compute_struc( CXF_Structure & structure ) {
 
 	// This function call is "imported" from b2.cpp
 
-	#ifdef PK_RADIAL_AGNESI
-
-		single_bond_multiple_cutoffs(
-			m_IN,
-			single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
-			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-			m_cutoffs, m_agnesi_params
-		);
-
-	#else
-
-		single_bond_multiple_cutoffs(
-			m_IN,
-			single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
-			cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
-			m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
-			m_cutoffs
-		);
-
-	#endif
+	single_bond_multiple_cutoffs(
+		m_IN,
+		single_bond_vals, force_dervs, neighbor_coords, unique_neighbor_count,
+		cumulative_neighbor_count, descriptor_indices, m_radial_pointer,
+		m_cutoff_pointer, nos, N, lmax, m_radial_hyps, m_cutoff_hyps, structure,
+		m_cutoffs, m_agnesi_params
+	);
 
 
 	// Compute descriptor values.
@@ -985,6 +966,16 @@ CPKLAMatrixD CXF_B1::compute_force_dervs(
 
 
 #endif // PK_XFLARE_LOWMEM
+
+
+
+
+void CXF_B1::init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q ) {
+
+	m_agnesi_params.Init( r0_mat, m_cutoffs, p, q, m_descriptor_name.c_str() );
+	m_radial_basis = "chebyshev_agnesi"; // Keeps the string member in sync
+	m_radial_pointer = chebyshev_agnesi;
+}
 
 
 

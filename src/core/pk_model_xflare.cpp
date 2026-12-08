@@ -1776,21 +1776,20 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cut
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
-	#ifdef PK_RADIAL_AGNESI
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
-			PKABORT;
-		}
-	#endif
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
 	CXF_B1 *pdesc = new CXF_B1(
 		m_IN,
-		radial_basis, // Radial basis set
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
 		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
 	);
+
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -1826,22 +1825,21 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, int n_rad, 
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( 0 ); // l_max, this zero is *required*
 
-	#ifdef PK_RADIAL_AGNESI
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B1(): Error: Agnesi radial basis not yet implemented.\n\n" );
-			PKABORT;
-		}
-	#endif
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
 	CXF_B1 *pdesc = new CXF_B1(
 		m_IN,
-		radial_basis, // Radial basis set
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
 		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
 		cutoffs
 	);
+
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -1872,38 +1870,20 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, cons
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	CXF_B2 *pdesc;
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
+	CXF_B2 *pdesc = new CXF_B2(
+		m_IN,
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	);
 
-	#ifdef PK_RADIAL_AGNESI
-
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-
-			CPKLAMatrixD r0_mat = PrepareAgnesiR0Matrix( cutoff );
-
-			pdesc = new CXF_B2(
-				m_IN,
-				radial_basis, // Radial basis set
-				cutoff_function, // Cutoff function
-				radial_hyps,
-				cutoff_hyps,
-				descriptor_settings,
-				2.0,
-				4.0,
-				r0_mat
-			);
-
-		} else
-	#endif
-			pdesc = new CXF_B2(
-				m_IN,
-				radial_basis, // Radial basis set
-				cutoff_function, // Cutoff function
-				radial_hyps,
-				cutoff_hyps,
-				descriptor_settings
-			);
-
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -1936,22 +1916,21 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, int n_rad, 
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	#ifdef PK_RADIAL_AGNESI
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2(): Error: Agnesi radial basis not yet implemented.\n\n" );
-			PKABORT;
-		}
-	#endif
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
 	CXF_B2 *pdesc = new CXF_B2(
 		m_IN,
-		radial_basis, // Radial basis set
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
 		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
 		cutoffs
 	);
+
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -1982,21 +1961,22 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	#ifdef PK_RADIAL_AGNESI
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2_Simple(): Error: Agnesi radial basis not yet implemented.\n\n" );
-			PKABORT;
-		}
-	#endif
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B2_Simple(
+	CXF_B2_Simple *pdesc = new CXF_B2_Simple(
 		m_IN,
-		radial_basis, // Radial basis set
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
 		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
-	) );
+	);
+
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
@@ -2025,22 +2005,23 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, int 
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	#ifdef PK_RADIAL_AGNESI
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2_Simple(): Error: Agnesi radial basis not yet implemented.\n\n" );
-			PKABORT;
-		}
-	#endif
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B2_Simple(
+	CXF_B2_Simple *pdesc = new CXF_B2_Simple(
 		m_IN,
-		radial_basis, // Radial basis set
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
 		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
 		cutoffs
-	) );
+	);
+
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
@@ -2067,21 +2048,22 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	#ifdef PK_RADIAL_AGNESI
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2_Norm(): Error: Agnesi radial basis not yet implemented.\n\n" );
-			PKABORT;
-		}
-	#endif
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B2_Norm(
+	CXF_B2_Norm *pdesc = new CXF_B2_Norm(
 		m_IN,
-		radial_basis, // Radial basis set
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
 		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings
-	) );
+	);
+
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
@@ -2110,22 +2092,23 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, int n_
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	#ifdef PK_RADIAL_AGNESI
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B2_Norm(): Error: Agnesi radial basis not yet implemented.\n\n" );
-			PKABORT;
-		}
-	#endif
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
-	m_pImpl->m_oaDescriptors.push_back( new CXF_B2_Norm(
+	CXF_B2_Norm *pdesc = new CXF_B2_Norm(
 		m_IN,
-		radial_basis, // Radial basis set
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
 		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
 		cutoffs
-	) );
+	);
+
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
+
+	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
 	return PK_SUCCESS;
 }
@@ -2152,37 +2135,20 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	CXF_B3 *pdesc;
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
+	CXF_B3 *pdesc = new CXF_B3(
+		m_IN,
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
+		cutoff_function, // Cutoff function
+		radial_hyps,
+		cutoff_hyps,
+		descriptor_settings
+	);
 
-	#ifdef PK_RADIAL_AGNESI
-
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-
-			CPKLAMatrixD r0_mat = PrepareAgnesiR0Matrix( cutoff );
-
-			pdesc = new CXF_B3(
-				m_IN,
-				radial_basis, // Radial basis set
-				cutoff_function, // Cutoff function
-				radial_hyps,
-				cutoff_hyps,
-				descriptor_settings,
-				2.0,
-				4.0,
-				r0_mat
-			);
-
-		} else
-	#endif
-			pdesc = new CXF_B3(
-				m_IN,
-				radial_basis, // Radial basis set
-				cutoff_function, // Cutoff function
-				radial_hyps,
-				cutoff_hyps,
-				descriptor_settings
-			);
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -2215,22 +2181,21 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, int n_rad, 
 	descriptor_settings.push_back( n_rad );
 	descriptor_settings.push_back( l_max );
 
-	#ifdef PK_RADIAL_AGNESI
-		if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::AddDescriptor_B3(): Error: Agnesi radial basis not yet implemented.\n\n" );
-			PKABORT;
-		}
-	#endif
+	// Agnesi is a transformed Chebyshev basis, switched on by init_agnesi()
+	const bool agnesi = (strcmp_nocase( radial_basis, "agnesi" ) == 0);
 
 	CXF_B3 *pdesc = new CXF_B3(
 		m_IN,
-		radial_basis, // Radial basis set
+		agnesi ? "chebyshev" : radial_basis, // Radial basis set
 		cutoff_function, // Cutoff function
 		radial_hyps,
 		cutoff_hyps,
 		descriptor_settings,
 		cutoffs
 	);
+
+	if (agnesi)
+		pdesc->init_agnesi( PrepareAgnesiR0Matrix( pdesc->m_cutoffs ), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q );
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -3612,8 +3577,8 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 	
 	CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
 
-	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Cutoff Function | Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );
-	m_IN.pkiprintf( "  -----|------------------------|-------------|------------------|-------------|-------------------|-----------------------------------\n" );
+	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Radial Basis |  Cutoff Function | Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );
+	m_IN.pkiprintf( "  -----|------------------------|-------------|---------------|------------------|-------------|-------------------|-----------------------------------\n" );
 
 	for (int z=0;z<(int)m_pImpl->m_pSGPModel->m_oaDescriptors.size();z++) {
 
@@ -3624,41 +3589,61 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 		for (int z2=0;z2<(int)pdv.m_n_neighbors_by_type.size();z2++)
 			nbtot += pdv.m_n_neighbors_by_type[ z2 ];
 
-		char cfunc[ 20 ];
+		// Radial basis and cutoff function of the B descriptors (B2_Norm derives from B2)
+		const CXF_Descriptor *pd = m_pImpl->m_pSGPModel->m_oaDescriptors[ z ];
+		const std::string *radial_basis = NULL, *cutoff_function = NULL;
+		const std::vector<double> *cutoff_hyps = NULL;
 
-		if (strcmp_nocase( m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(), "B1" ) == 0) {
-			const CXF_B1 *pdesc = (CXF_B1*)m_pImpl->m_pSGPModel->m_oaDescriptors[ z ];
-			if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "quadratic" ) == 0)
-				strcpy( cfunc, "Quadratic" );
-			else if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "polynomial" ) == 0)
-				sprintf( cfunc, "Polynomial (p=%d)", (int)pdesc->m_cutoff_hyps[ 0 ] );
-			else
-				strcpy( cfunc, "Unknown" );
-		} else if (strcmp_nocase( m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(), "B2" ) == 0) {
-			const CXF_B2 *pdesc = (CXF_B2*)m_pImpl->m_pSGPModel->m_oaDescriptors[ z ];
-			if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "quadratic" ) == 0)
-				strcpy( cfunc, "Quadratic" );
-			else if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "polynomial" ) == 0)
-				sprintf( cfunc, "Polynomial (p=%d)", (int)pdesc->m_cutoff_hyps[ 0 ] );
-			else
-				strcpy( cfunc, "Unknown" );
-		} else if (strcmp_nocase( m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(), "B3" ) == 0) {
-			const CXF_B3 *pdesc = (CXF_B3*)m_pImpl->m_pSGPModel->m_oaDescriptors[ z ];
-			if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "quadratic" ) == 0)
-				strcpy( cfunc, "Quadratic" );
-			else if (strcmp_nocase( pdesc->m_cutoff_function.c_str(), "polynomial" ) == 0)
-				sprintf( cfunc, "Polynomial (p=%d)", (int)pdesc->m_cutoff_hyps[ 0 ] );
-			else
-				strcpy( cfunc, "Unknown" );
-		} else
+		if (strcmp_nocase( pd->m_descriptor_name.c_str(), "B1" ) == 0) {
+			const CXF_B1 *pdesc = (const CXF_B1*)pd;
+			radial_basis = &pdesc->m_radial_basis;
+			cutoff_function = &pdesc->m_cutoff_function;
+			cutoff_hyps = &pdesc->m_cutoff_hyps;
+		} else if ((strcmp_nocase( pd->m_descriptor_name.c_str(), "B2" ) == 0) ||
+				(strcmp_nocase( pd->m_descriptor_name.c_str(), "B2_Norm" ) == 0)) {
+			const CXF_B2 *pdesc = (const CXF_B2*)pd;
+			radial_basis = &pdesc->m_radial_basis;
+			cutoff_function = &pdesc->m_cutoff_function;
+			cutoff_hyps = &pdesc->m_cutoff_hyps;
+		} else if (strcmp_nocase( pd->m_descriptor_name.c_str(), "B2_Simple" ) == 0) {
+			const CXF_B2_Simple *pdesc = (const CXF_B2_Simple*)pd;
+			radial_basis = &pdesc->m_radial_basis;
+			cutoff_function = &pdesc->m_cutoff_function;
+			cutoff_hyps = &pdesc->m_cutoff_hyps;
+		} else if (strcmp_nocase( pd->m_descriptor_name.c_str(), "B3" ) == 0) {
+			const CXF_B3 *pdesc = (const CXF_B3*)pd;
+			radial_basis = &pdesc->m_radial_basis;
+			cutoff_function = &pdesc->m_cutoff_function;
+			cutoff_hyps = &pdesc->m_cutoff_hyps;
+		}
+
+		char rbasis[ 16 ], cfunc[ 32 ];
+
+		if (radial_basis == NULL)
+			strcpy( rbasis, "" );
+		else if (strcmp_nocase( radial_basis->c_str(), "chebyshev" ) == 0)
+			strcpy( rbasis, "Chebyshev" );
+		else if (strcmp_nocase( radial_basis->c_str(), "chebyshev_agnesi" ) == 0)
+			strcpy( rbasis, "Agnesi" );
+		else
+			strcpy( rbasis, "Unknown" );
+
+		if (cutoff_function == NULL)
 			strcpy( cfunc, "" );
+		else if (strcmp_nocase( cutoff_function->c_str(), "quadratic" ) == 0)
+			strcpy( cfunc, "Quadratic" );
+		else if (strcmp_nocase( cutoff_function->c_str(), "polynomial" ) == 0)
+			snprintf( cfunc, sizeof(cfunc), "Polynomial (p=%d)", (int)(*cutoff_hyps)[ 0 ] );
+		else
+			strcpy( cfunc, "Unknown" );
 
 
 		m_IN.pkiprintf(
-			"    %2d | %22s | %11s | %16s | %11.3f | %17d |  %7.2f",
+			"    %2d | %22s | %11s | %13s | %16s | %11.3f | %17d |  %7.2f",
 			z+1,
 			m_pImpl->m_pSGPModel->m_kernels[ z ]->m_kernel_name.c_str(),
 			m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(),
+			rbasis,
 			cfunc,
 			m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->max_cutoff(),
 			pdv.m_n_descriptors,
@@ -3686,29 +3671,23 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 
 
 
-#ifdef PK_RADIAL_AGNESI
+CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoffs ) {
 
+	const int n_species = GetSystem()->m_iNSpecies;
 
-CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( double cutoff ) {
-
-	const int n_species = (int)GetSystem()->m_iaTypeOrd.size();
-
-	m_IN.pkiprintf( PK_COL_WHITE, "\n  >>>> Agnesi Transformation Setup >>>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n >>>> Agnesi Transformation Setup of Kernel %d >>>>\n\n", KernelCount() );
 
 	m_IN.pkiprintf( "    ID |  Label |  Count |  Ord | Cov. Radius\n" );
 	m_IN.pkiprintf( "  -----|--------|--------|------|--------------------\n" );
 
-	std::vector<double> radii;
-	radii.reserve( n_species );
 	for (int z=0;z<n_species;z++) {
 		const int Z = GetSystem()->m_iaTypeOrd[ z ];
 		if (Z < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::PrepareAgnesiR0Matrix(): Error: The Agnesi radial basis needs the element of atom type \"%s\", which is not an element symbol.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::PrepareAgnesiR0Matrix(): Error: The Agnesi radial basis needs the element of atom type \"%s\", which is not an element symbol (case-sensitive, e.g. \"Cl\").\n\n",
 				GetSystem()->m_saTypes[ z ].c_str() );
 			PKABORT;
 		}
 		const double cov = cordero_covalent_radius( Z );
-		radii.push_back( cov );
 		m_IN.pkiprintf(
 			"    %2d | %6s | %6d | %4d | %11.3f\n",
 			z+1,
@@ -3720,27 +3699,7 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( double cutoff ) {
 	}
 
 
-	CPKLAMatrixD r0_mat = CPKLAMatrixD::Zero( m_IN, n_species, n_species );
-
-	for (int s1=0;s1<n_species;s1++) {
-		const int S1 = GetSystem()->m_iaTypeOrd[ s1 ];
-		for (int s2=0;s2<n_species;s2++) {
-			const int S2 = GetSystem()->m_iaTypeOrd[ s2 ];
-			const double tcut = cutoff; // Can also be pair specific
-			double ref = cordero_covalent_radius( S1 ) + cordero_covalent_radius( S2 );
-			if ((S1 == 1) && (S2 == 1)) // H-H
-				ref = 1.85;
-			else if ((S1 == 7) && (S2 == 7)) // N-N
-				ref = 2.5;
-			else if ((S1 == 8) && (S2 == 8)) // O-O
-				ref = 2.5;
-			//double r0 = std::clamp( ref, std::min( tcut/4.5, /*1.35*ref*/ 1.5 ), tcut/2.2 );
-			// The upper bound wins for tcut < 3.08 (std::clamp needs lo <= hi)
-			double r0 = std::min( std::max( ref, 1.4 ), tcut/2.2 );
-			r0_mat( s1, s2 ) = r0;
-		}
-	}
-
+	CPKLAMatrixD r0_mat = agnesi_r0_matrix( m_IN, GetSystem()->m_iaTypeOrd, cutoffs );
 
 
 	m_IN.pkiprintf( "\n" );
@@ -3758,47 +3717,77 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( double cutoff ) {
 	}
 
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n  <<<< Agnesi Transformation Setup <<<<\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Agnesi Transformation Setup of Kernel %d <<<<\n\n", KernelCount() );
 
 	return r0_mat;
 }
 
 
-#endif
+
+
+CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<int> & ordinals, const CPKLAMatrixD & cutoffs ) {
+
+	const int n_species = (int)ordinals.size();
+
+	if ((cutoffs.GetRows() != n_species) || (cutoffs.GetCols() != n_species)) {
+		inst.pkiprintf_err( "\nagnesi_r0_matrix(): Error: %d species, but a %d x %d cutoff matrix.\n\n",
+			n_species, cutoffs.GetRows(), cutoffs.GetCols() );
+		PKABORT;
+	}
+
+	CPKLAMatrixD r0_mat = CPKLAMatrixD::Zero( inst, n_species, n_species );
+
+	for (int s1=0;s1<n_species;s1++) {
+		const int S1 = ordinals[ s1 ];
+		for (int s2=0;s2<n_species;s2++) {
+			const int S2 = ordinals[ s2 ];
+			// The larger cutoff of the pair keeps r0 symmetric; a tiny cutoff that excludes
+			// a species as neighbor must not shrink r0 of the opposite direction
+			const double tcut = std::max( cutoffs( s1, s2 ), cutoffs( s2, s1 ) );
+			double ref = cordero_covalent_radius( S1 ) + cordero_covalent_radius( S2 );
+			if ((S1 == 1) && (S2 == 1)) // H-H
+				ref = 1.85;
+			else if ((S1 == 7) && (S2 == 7)) // N-N
+				ref = 2.5;
+			else if ((S1 == 8) && (S2 == 8)) // O-O
+				ref = 2.5;
+			//double r0 = std::clamp( ref, std::min( tcut/4.5, /*1.35*ref*/ 1.5 ), tcut/2.2 );
+			// The upper bound wins for tcut < 3.08 (std::clamp needs lo <= hi)
+			double r0 = std::min( std::max( ref, 1.4 ), tcut/2.2 );
+			r0_mat( s1, s2 ) = r0;
+		}
+	}
+
+	return r0_mat;
+}
 
 
 
 
-#ifdef PK_RADIAL_AGNESI
+// Covalent radii in Angstrom from Cordero et al., Dalton Trans. 2008, 2832–2838
+// Convention as in ASE/MACE: C (sp3 = 0.76), Mn/Fe/Co (low-spin).
+double cordero_covalent_radius(int Z) {
+	static constexpr std::array<double, 97> cRadii = {
+		0.00,                                                       //  0: Dummy
+		0.31, 0.28, 1.28, 0.96, 0.84, 0.76, 0.71, 0.66, 0.57, 0.58, //  1–10: H  – Ne
+		1.66, 1.41, 1.21, 1.11, 1.07, 1.05, 1.02, 1.06, 2.03, 1.76, // 11–20: Na – Ca
+		1.70, 1.60, 1.53, 1.39, 1.39, 1.32, 1.26, 1.24, 1.32, 1.22, // 21–30: Sc – Zn
+		1.22, 1.20, 1.19, 1.20, 1.20, 1.16, 2.20, 1.95, 1.90, 1.75, // 31–40: Ga – Zr
+		1.64, 1.54, 1.47, 1.46, 1.42, 1.39, 1.45, 1.44, 1.42, 1.39, // 41–50: Nb – Sn
+		1.39, 1.38, 1.39, 1.40, 2.44, 2.15, 2.07, 2.04, 2.03, 2.01, // 51–60: Sb – Nd
+		1.99, 1.98, 1.98, 1.96, 1.94, 1.92, 1.92, 1.89, 1.90, 1.87, // 61–70: Pm – Yb
+		1.87, 1.75, 1.70, 1.62, 1.51, 1.44, 1.41, 1.36, 1.36, 1.32, // 71–80: Lu – Hg
+		1.45, 1.46, 1.48, 1.40, 1.50, 1.50, 2.60, 2.21, 2.15, 2.06, // 81–90: Tl – Th
+		2.00, 1.96, 1.90, 1.87, 1.80, 1.69                          // 91–96: Pa – Cm
+	};
 
-
-	// Covalent radii in Angstrom from Cordero et al., Dalton Trans. 2008, 2832–2838
-	// Convention as in ASE/MACE: C (sp3 = 0.76), Mn/Fe/Co (low-spin).
-	double cordero_covalent_radius(int Z) {
-	  static constexpr std::array<double, 97> cRadii = {
-		  0.00,                                                       //  0: Dummy
-		  0.31, 0.28, 1.28, 0.96, 0.84, 0.76, 0.71, 0.66, 0.57, 0.58, //  1–10: H  – Ne
-		  1.66, 1.41, 1.21, 1.11, 1.07, 1.05, 1.02, 1.06, 2.03, 1.76, // 11–20: Na – Ca
-		  1.70, 1.60, 1.53, 1.39, 1.39, 1.32, 1.26, 1.24, 1.32, 1.22, // 21–30: Sc – Zn
-		  1.22, 1.20, 1.19, 1.20, 1.20, 1.16, 2.20, 1.95, 1.90, 1.75, // 31–40: Ga – Zr
-		  1.64, 1.54, 1.47, 1.46, 1.42, 1.39, 1.45, 1.44, 1.42, 1.39, // 41–50: Nb – Sn
-		  1.39, 1.38, 1.39, 1.40, 2.44, 2.15, 2.07, 2.04, 2.03, 2.01, // 51–60: Sb – Nd
-		  1.99, 1.98, 1.98, 1.96, 1.94, 1.92, 1.92, 1.89, 1.90, 1.87, // 61–70: Pm – Yb
-		  1.87, 1.75, 1.70, 1.62, 1.51, 1.44, 1.41, 1.36, 1.36, 1.32, // 71–80: Lu – Hg
-		  1.45, 1.46, 1.48, 1.40, 1.50, 1.50, 2.60, 2.21, 2.15, 2.06, // 81–90: Tl – Th
-		  2.00, 1.96, 1.90, 1.87, 1.80, 1.69                          // 91–96: Pa – Cm
-	  };
-
-	  if (Z < 1 || Z >= static_cast<int>(cRadii.size())) {
+	if (Z < 1 || Z >= static_cast<int>(cRadii.size())) {
 		pkprintf_err( "\ncordero_covalent_radius(): Error: No covalent radius for atomic number %d (known for 1 to %d).\n\n",
 			Z, (int)cRadii.size() - 1 );
 		PKABORT;
-	  }
-	  return cRadii[Z];
 	}
-
-
-#endif
+	return cRadii[Z];
+}
 
 
 

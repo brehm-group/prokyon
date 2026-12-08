@@ -39,7 +39,7 @@
 
 
 #include "descriptor.h"
-#include "b2.h"
+#include "../radial.h"
 #include "../../core/pk_linalg.h"
 
 #include <string>
@@ -76,34 +76,6 @@ public:
 	);
 
 
-	#ifdef PK_RADIAL_AGNESI
-
-		CXF_B3(
-			CPKInstance & inst,
-			const std::string & radial_basis, const std::string & cutoff_function,
-			const std::vector<double> & radial_hyps,
-			const std::vector<double> & cutoff_hyps,
-			const std::vector<int> & descriptor_settings,
-			double agnesi_p,
-			double agnesi_q,
-			const CPKLAMatrixD &r0_matrix
-		);
-
-		CXF_B3(
-			CPKInstance & inst,
-			const std::string & radial_basis, const std::string & cutoff_function,
-			const std::vector<double> & radial_hyps,
-			const std::vector<double> & cutoff_hyps,
-			const std::vector<int> & descriptor_settings,
-			const CPKLAMatrixD & cutoffs,
-			double agnesi_p,
-			double agnesi_q,
-			const CPKLAMatrixD &r0_matrix
-		);
-
-	#endif
-
-
 	CXF_DescriptorValues compute_struc( CXF_Structure & structure ) override;
 
 	double max_cutoff() const override;
@@ -131,9 +103,8 @@ public:
 	#endif
 
 
-	#ifdef PK_RADIAL_AGNESI
-		void init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q );
-	#endif
+	// Switches to the Agnesi radial basis; r0_mat holds r0 for each pair of species
+	void init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q );
 
 
 	/*************************************************************/
@@ -159,10 +130,7 @@ public:
 
 	CPKLAMatrixD m_cutoffs;
 	bool m_bFastBranch;
-
-	#ifdef PK_RADIAL_AGNESI
-		CXF_AgnesiParams m_agnesi_params;
-	#endif
+	CXF_AgnesiParams m_agnesi_params;
 };
 
 
@@ -235,14 +203,11 @@ void complex_single_bond_multiple_cutoffs(
 	std::vector<int> & neighbor_count,
 	std::vector<int> & cumulative_neighbor_count,
 	std::vector<int> & neighbor_indices,
-	std::function<void(std::vector<double> &, std::vector<double> &, double, int, std::vector<double>)> radial_function,
-	std::function<void(std::vector<double> &, double, double, std::vector<double>)> cutoff_function,
+	std::function<void(std::vector<double> &, std::vector<double> &, double, int, const std::vector<double> & )> radial_function,
+	std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> cutoff_function,
 	int nos, int N, int lmax, const std::vector<double> & radial_hyps,
 	const std::vector<double> & cutoff_hyps, const CXF_Structure & structure,
-	const CPKLAMatrixD & cutoffs
-	#ifdef PK_RADIAL_AGNESI
-		, const CXF_AgnesiParams & agnesi
-	#endif
+	const CPKLAMatrixD & cutoffs, const CXF_AgnesiParams & agnesi
 );
 
 

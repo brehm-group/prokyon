@@ -913,10 +913,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 		if (Match( ts, "chebyshev" ))
 			radial_basis = "chebyshev";
-	#ifdef PK_RADIAL_AGNESI
 		else if (Match( ts, "agnesi" ))
 			radial_basis = "agnesi";
-	#endif
 		else {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown radial basis set \"%s\" in input line %d.\n\n",
 				ts.c_str(), li );

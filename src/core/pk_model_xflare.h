@@ -112,9 +112,10 @@ class CPKXFlareSelector_ScaledLocal;
 
 
 
-#ifdef PK_RADIAL_AGNESI
-	double cordero_covalent_radius( int Z );
-#endif
+double cordero_covalent_radius( int Z );
+
+// Agnesi r0 for each pair of species from their atomic numbers and the cutoff matrix
+CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<int> & ordinals, const CPKLAMatrixD & cutoffs );
 
 
 
@@ -462,11 +463,7 @@ private:
 	void HostKernelSet();
 
 
-	#ifdef PK_RADIAL_AGNESI
-
-		CPKLAMatrixD PrepareAgnesiR0Matrix( double cutoff );
-
-	#endif
+	CPKLAMatrixD PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoffs );
 
 
 	/***************************************************************************/
