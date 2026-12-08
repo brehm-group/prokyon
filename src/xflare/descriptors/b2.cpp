@@ -173,6 +173,14 @@ void CXF_B2::write_to_file( std::ofstream & coeff_file, int coeff_size ) {
 		PKABORT;
 	}
 
+	// The file format has one radial basis size for all species
+	for (int s = 0; s < (int)m_nbas_rad.size(); s++) {
+		if (m_nbas_rad[ s ] != m_descriptor_settings[ 1 ]) {
+			m_IN.pkiprintf_err( "\nCXF_B2::write_to_file(): Error: Mapping is not implemented for per-species radial basis sizes.\n\n" );
+			PKABORT;
+		}
+	}
+
 	// Report radial basis set.
 	coeff_file << m_radial_basis << "\n";
 

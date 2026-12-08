@@ -88,6 +88,15 @@ protected:
 		return nbas_rad;
 	}
 
+	// Symmetric r0 for the Agnesi radial basis, different for every pair of species
+	CPKLAMatrixD agnesi_r0() const {
+		CPKLAMatrixD r0 = CPKLAMatrixD::Zero(m_IN, nos, nos);
+		for (int i = 0; i < nos; i++)
+			for (int j = 0; j < nos; j++)
+				r0(i, j) = 0.9 + 0.03 * (i + j) + 0.01 * i * j;
+		return r0;
+	}
+
 	// Tuples n1 <= n2 <= ... of "order" radial channels, in the order the descriptors enumerate them.
 	static std::vector<std::vector<int>> channel_tuples(int n_radial, int order) {
 		std::vector<std::vector<int>> tuples;
@@ -662,4 +671,203 @@ TEST_F(MultiCutoffTest, RejectsZeroNbasRad) {
 		CXF_B2(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings,
 			CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff), nbas_rad),
 		"");
+}
+
+
+// ---------------------------------------------------------------------------
+// The Agnesi transform depends on the species pair only, not on the radial basis
+// size, so per-species sizes still only drop columns of the uniform descriptor.
+// ---------------------------------------------------------------------------
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetAgnesiB1) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	std::vector<int> b1_settings = {nos, N, 0};
+	const std::vector<int> nbas_rad = per_species_nbas_rad(N);
+
+	CXF_B1 desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B1 desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, asymmetric_cutoffs());
+
+	desc_sub.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	desc_full.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
+	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
+
+	CXF_Structure struc_sub(m_IN, cell, species, positions, cutoff, sub_calcs);
+	CXF_Structure struc_full(m_IN, cell, species, positions, cutoff, full_calcs);
+
+	expect_column_subset(desc_sub.compute_struc(struc_sub), desc_full.compute_struc(struc_full), nbas_rad, N, 1, 1);
+}
+
+
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetAgnesiB2) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	const std::vector<int> nbas_rad = per_species_nbas_rad(N);
+
+	CXF_B2 desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B2 desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs());
+
+	desc_sub.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	desc_full.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
+	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
+
+	CXF_Structure struc_sub(m_IN, cell, species, positions, cutoff, sub_calcs);
+	CXF_Structure struc_full(m_IN, cell, species, positions, cutoff, full_calcs);
+
+	expect_column_subset(desc_sub.compute_struc(struc_sub), desc_full.compute_struc(struc_full), nbas_rad, N, 2, lmax + 1);
+}
+
+
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetAgnesiB2Simple) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	const std::vector<int> nbas_rad = per_species_nbas_rad(N);
+
+	CXF_B2_Simple desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B2_Simple desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs());
+
+	desc_sub.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	desc_full.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
+	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
+
+	CXF_Structure struc_sub(m_IN, cell, species, positions, cutoff, sub_calcs);
+	CXF_Structure struc_full(m_IN, cell, species, positions, cutoff, full_calcs);
+
+	expect_column_subset(desc_sub.compute_struc(struc_sub), desc_full.compute_struc(struc_full), nbas_rad, N, 1, lmax + 1);
+}
+
+
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetAgnesiB3) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	const int b3_n = 3;
+	std::vector<int> b3_settings = {nos, b3_n, 2};
+	const std::vector<int> nbas_rad = per_species_nbas_rad(b3_n);
+
+	CXF_B3 desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B3 desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs());
+
+	desc_sub.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	desc_full.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
+	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
+
+	CXF_Structure struc_sub(m_IN, cell, species, positions, cutoff, sub_calcs);
+	CXF_Structure struc_full(m_IN, cell, species, positions, cutoff, full_calcs);
+
+	expect_column_subset(desc_sub.compute_struc(struc_sub), desc_full.compute_struc(struc_full), nbas_rad, b3_n, 3,
+		(int)desc_sub.m_angular_basis.size());
+}
+
+
+TEST_F(MultiCutoffTest, PerSpeciesNbasRadNormalizationAgnesiB2Norm) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	const std::vector<int> nbas_rad = per_species_nbas_rad(N);
+
+	CXF_B2_Norm desc_norm(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
+	CXF_B2 desc_raw(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
+
+	desc_norm.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	desc_raw.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	check_normalization(desc_norm, desc_raw);
+}
+
+
+// ---------------------------------------------------------------------------
+// Force derivatives with per-species sizes and the Agnesi radial basis.
+// ---------------------------------------------------------------------------
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB1) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	std::vector<int> b1_settings = {nos, N, 0};
+
+	CXF_B1 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
+	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
+}
+
+
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB2) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	CXF_B2 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
+	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
+}
+
+
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB2Simple) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	CXF_B2_Simple desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
+	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
+}
+
+
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB2Norm) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	CXF_B2_Norm desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
+	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
+}
+
+
+TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB3) {
+
+	if (present_species().size() < 2)
+		GTEST_SKIP() << "Different radial basis sizes need at least two species";
+
+	std::vector<int> b3_settings = {nos, 3, 2};
+
+	CXF_B3 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs(), per_species_nbas_rad(3));
+	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+
+	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
 }

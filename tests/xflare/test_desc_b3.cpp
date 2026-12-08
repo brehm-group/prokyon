@@ -72,6 +72,7 @@ TEST_F(B3Test, ForceDervs) {
 
 // The reduced angular basis (odd l1+l2+l3 dropped, one triplet per (m, -m) pair)
 // must give the full m-sum of every kept component, and the dropped ones must be zero.
+#ifdef PK_XFLARE_LOWMEM // Reads the stored single bonds (m_complex_single_bond_vals)
 TEST_F(B3Test, ReducedAngularBasis) {
 #if defined(PK_XFLARE_LOWPREC_DESC_VALS) && (PK_XFLARE_LOWPREC_DESC_VALS == 32)
 	const double desc_tol = 1e-7; // Single-precision descriptor values: rounding up to 6e-8
@@ -139,3 +140,4 @@ TEST_F(B3Test, ReducedAngularBasis) {
 		} // species
 	}
 }
+#endif
