@@ -642,12 +642,6 @@ void CXF_AgnesiParams::Init(
 		PKABORT;
 	}
 
-	//if (!r0_mat.isApprox(r0_mat.transpose(), 1e-12)) {
-	if (!r0_mat.IsSymmetric( 1.0e-12 )) {
-		m_IN.pkiprintf_err( "\nCXF_AgnesiParams::Init(): Error: The r0 matrix of %s is not symmetric.\n\n", desc_name );
-		PKABORT;
-	}
-
 	r0 = r0_mat;
 	p = agnesi_p;
 	q = agnesi_q;

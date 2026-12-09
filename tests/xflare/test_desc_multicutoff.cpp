@@ -88,12 +88,12 @@ protected:
 		return nbas_rad;
 	}
 
-	// Symmetric r0 for the Agnesi radial basis, different for every pair of species
+	// r0 for the Agnesi radial basis, different for every pair of species and direction
 	CPKLAMatrixD agnesi_r0() const {
 		CPKLAMatrixD r0 = CPKLAMatrixD::Zero(m_IN, nos, nos);
 		for (int i = 0; i < nos; i++)
 			for (int j = 0; j < nos; j++)
-				r0(i, j) = 0.9 + 0.03 * (i + j) + 0.01 * i * j;
+				r0(i, j) = 0.9 + 0.02 * i + 0.04 * j + 0.01 * i * j;
 		return r0;
 	}
 

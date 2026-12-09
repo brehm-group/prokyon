@@ -136,7 +136,7 @@ restart = false
 			nbas_rad_mode = uniform
 			# Radial basis set: {chebyshev, agnesi} (default: chebyshev)
 			# chebyshev : Chebyshev polynomials of the distance on [0, cutoff]
-			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance (p = 2, q = 4, r0 per species pair from covalent radii)
+			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance (p = 2, q = 4, r0 per central/neighbor species pair from covalent radii, cutoffs and nbas_rad)
 			radial_basis = chebyshev
 			# Cutoff function: {quadratic, polynomial} (default: quadratic)
 			# quadratic  : (cutoff - r)^2
