@@ -3873,25 +3873,44 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 	CPKLAMatrixD r0_mat( inst, n_species, n_species ); // = agnesi_r0_matrix( m_IN, GetSystem()->m_iaTypeOrd, cutoffs );
 
 	for (int zr=0;zr<n_species;zr++) {
+
 		for (int zc=0;zc<n_species;zc++) {
+
+			// Pick the smaller of both nbas_rad, but only if the corresponding cutoff is >= 0.5.
+			int tnbas = std::min<int>(
+				// MB: I hope I did not switch the rows and columns here...
+				cutoffs( zr, zc ) >= 0.5 ? nbas_rad[ zr ] : 1000,
+				cutoffs( zc, zr ) >= 0.5 ? nbas_rad[ zc ] : 1000
+			);
+
+			// If both cutoffs are < 0.5, use nbas_rad=4 as default
+			if (tnbas > 500)
+				tnbas = 4;
+
 			double r0 = agnesi_r0_from_rmin_and_N(
 				closest_mat( zr, zc ),
 				std::min<int>( nbas_rad[ zr ], nbas_rad[ zc ] )
 			);
+
 			//const double min_cut = std::min( cutoffs( zr, zc ), cutoffs( zc, zr ) );
+			// 
 			// Use smaller of both cutoffs, but ignore values < 0.5 (used to switch off certain neighbor species)
 			double min_cut = std::min(
 				cutoffs( zr, zc ) >= 0.5 ? cutoffs( zr, zc ) : 1000.0,
 				cutoffs( zc, zr ) >= 0.5 ? cutoffs( zc, zr ) : 1000.0
 			);
+
 			// If both values are < 0.5, just use 3.0
 			if (min_cut > 500.0)
 				min_cut = 3.0;
+
 			if (r0 > 0.5 * min_cut)
 				r0 = 0.5 * min_cut; // Never larger than 0.5 * min_cut
+
 			r0_mat( zr, zc ) = r0;
 		}
 	}
+
 
 	if (print) {
 
