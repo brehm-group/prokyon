@@ -130,7 +130,7 @@ CPKModel_XFlare::~CPKModel_XFlare() {
 
 
 int CPKModel_XFlare::SetPredictEnergy( bool b ) {
-	
+
 	m_bPredictEnergy = b;
 
 	return PK_SUCCESS;
@@ -140,7 +140,7 @@ int CPKModel_XFlare::SetPredictEnergy( bool b ) {
 
 
 int CPKModel_XFlare::SetPredictStressTensor( bool b ) {
-	
+
 	#ifdef PK_XFLARE_STRESS
 
 		m_bPredictStress = b;
@@ -1317,7 +1317,7 @@ int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs ) {
 		for (int ikernel = 0; ikernel < (int)m_pImpl->m_pSGPModel->m_sparse_indices.size(); ikernel++) {
 
 			// last structure already taken care of while cleaning after CUR
-			for (int istr =0; istr < (int)m_pImpl->m_pSGPModel->m_sparse_indices[ ikernel ].size()-1; istr++) { 
+			for (int istr =0; istr < (int)m_pImpl->m_pSGPModel->m_sparse_indices[ ikernel ].size()-1; istr++) {
 
 				// clear the bit
 				for (int ienv=0; ienv < GetSystem()->GetAtomCount() ; ienv++)
@@ -1770,7 +1770,7 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cut
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -1823,7 +1823,7 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
@@ -1873,7 +1873,7 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, cons
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -1923,7 +1923,7 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
@@ -2021,7 +2021,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, cons
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
@@ -2069,7 +2069,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -2117,7 +2117,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
@@ -2165,7 +2165,7 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -2215,7 +2215,7 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
 
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial" 
+	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
@@ -2726,7 +2726,7 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 
 
 int CPKModel_XFlare::ReadRestartFile() {
-	
+
 	#ifdef PK_TIMING_LEVEL
 		if (m_bTimingNoRestart) // Don't include restart in timing measurements?
 			m_IN.m_Timer.DeactivateAllTimers();
@@ -3011,7 +3011,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 	m_IN.pkiprintf( "    Forming Kuu kernels...\n" );
 
 	double t_kuu = PKGetTime();
-	
+
 	// Restart Kuu
 	for (int i = 0; i < m_pImpl->m_pSGPModel->m_n_kernels; i++) {
 		m_pImpl->m_pSGPModel->m_Kuu_kernels[ i ] =
@@ -3658,7 +3658,7 @@ int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
 void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap ) {
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n >>>> Descriptor Statistics >>>>\n\n" );
-	
+
 	CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
 
 	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Radial Basis |  Cutoff Function | Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );

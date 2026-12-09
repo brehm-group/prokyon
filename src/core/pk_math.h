@@ -69,7 +69,7 @@ public:
 
 	~CPKVector3() {
 	}
-	
+
 
 	CPKVector3( const CPKVector3 & v ) {
 		m_pData[ 0 ] = v.m_pData[ 0 ];
@@ -617,7 +617,7 @@ public:
 	}
 
 
-	void ZeroMatrix() { 
+	void ZeroMatrix() {
 		GetAt( 0, 0 ) = 0;
 		GetAt( 1, 0 ) = 0;
 		GetAt( 2, 0 ) = 0;
@@ -630,7 +630,7 @@ public:
 	}
 
 
-	void Unity() { 
+	void Unity() {
 		GetAt( 0, 0 ) = 1.0;
 		GetAt( 1, 0 ) = 0;
 		GetAt( 2, 0 ) = 0;
@@ -751,7 +751,7 @@ public:
 
 	~CPKQuaternion() {
 	}
-	
+
 
 	CPKQuaternion( const CPKQuaternion & v ) {
 		m_pData[ 0 ] = v.m_pData[ 0 ];
@@ -981,13 +981,13 @@ public:
 
 		m_pData[ 0 ] = cos( phi_in/2.0 ) * cos( theta_in/2.0 ) * cos( psi_in/2.0 )
 		           + sin( phi_in/2.0 ) * sin( theta_in/2.0 ) * sin( psi_in/2.0 );
-						 			 		 			 		 		  
+
 		m_pData[ 1 ] = sin( phi_in/2.0 ) * cos( theta_in/2.0 ) * cos( psi_in/2.0 )
 		           - cos( phi_in/2.0 ) * sin( theta_in/2.0 ) * sin( psi_in/2.0 );
-						 			 		 			 		 		  
+
 		m_pData[ 2 ] = cos( phi_in/2.0 ) * sin( theta_in/2.0 ) * cos( psi_in/2.0 )
 		           + sin( phi_in/2.0 ) * cos( theta_in/2.0 ) * sin( psi_in/2.0 );
-						 			 		 			 		 		  
+
 		m_pData[ 3 ] = cos( phi_in/2.0 ) * cos( theta_in/2.0 ) * sin( psi_in/2.0 )
 		           - sin( phi_in/2.0 ) * sin( theta_in/2.0 ) * cos( psi_in/2.0 );
 	}
@@ -1428,7 +1428,7 @@ public:
 	double* GetRawPointer() {
 		return m_pData;
 	}
-	
+
 
 	const double* GetConstRawPointer() const {
 		return m_pData;
@@ -1657,7 +1657,7 @@ public:
 	}
 
 
-	void Unity() { 
+	void Unity() {
 		if (m_iCols != m_iRows) {
 			pkprintf_err( "\nCPKMatrixMN::Unity(): Only defined for square matrices (have " PK_PF_I "x" PK_PF_I ").\n\n", m_iRows, m_iCols );
 			PKABORT;
@@ -1772,7 +1772,7 @@ void QR_back_solve( double **mat, double *rhs, int rows, int cols, double *sol, 
 /* Apply a Householder transform to the matrix at a given spot. */
 void QR_householder( double **mat, int rows, int cols, int row_pos, int col_pos, double *result );
 
-/* Routine for applying the Householder transform to the matrix and the 
+/* Routine for applying the Householder transform to the matrix and the
  * right hand side. */
 void QR_apply_householder( double **mat, double *rhs, int rows, int cols, double *house, int row_pos, int *p );
 

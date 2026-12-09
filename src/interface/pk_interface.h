@@ -143,7 +143,7 @@ After the run:
 prokyon_destroy_instance( const int instance );
 
 // Finally: Release global Prokyon
-prokyon_finalize(); 
+prokyon_finalize();
 
 */
 

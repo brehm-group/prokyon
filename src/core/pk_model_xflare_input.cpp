@@ -187,15 +187,15 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    7.0,  "A",  PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  28,         PK_DATABASE_SOURCE_DEFAULT );
-															    
-		} else if (Match( ts, "B3" )) {						    
-															    
+
+		} else if (Match( ts, "B3" )) {
+
 			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    2.8,  "A",  PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  8,          PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "lmax",      3,          PK_DATABASE_SOURCE_DEFAULT );
-															    
-		} else { // B2 or other								    
-															    
+
+		} else { // B2 or other
+
 			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    3.7,  "A",  PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  12,         PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "lmax",      3,          PK_DATABASE_SOURCE_DEFAULT );
@@ -542,7 +542,7 @@ int CPKModel_XFlare::Parse_Input() {
 				m_bBranchPredVarFast  = true;
 				m_bBranchTrainFast    = true;
 			} else
-		#endif	
+		#endif
 		if (Match( ts, "orig" )) {
 			m_bBranchLoadFast     = false;
 			m_bBranchPredMeanFast = false;
@@ -1093,7 +1093,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 		m_oaKernelFingerprints.push_back( fp );
 
-		
+
 		// Here, the kind of environment selector is chosen for each kernel.
 		// The two env_thresh ranges only share 0, so a value meant for the other selector is caught.
 

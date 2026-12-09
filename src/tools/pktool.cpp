@@ -289,7 +289,7 @@ bool ReadTrajectory(
 			fclose( fpos );
 			return false;
 		}
-		
+
 		for (z=0;z<(int)coord.size();z++) {
 			if (strcmp_nocase( psnap->m_saLabels[ z ].c_str(), labels2[ z ].c_str() ) != 0) {
 				inst.pkiprintf_err( "\nReadTrajectory(): Error: Atom %d/" PK_PF_ST " has different labels in position and force trajectory (\"%s\" != \"%s\").\n\n",
@@ -717,7 +717,7 @@ int main( int argc, char *argv[] ) {
 		}
 		fprintf( percentile, "\n" );
 
-		
+
 		// Load first snapshot before starting the main part of the run
 		// to display detailed descriptor statistics
 

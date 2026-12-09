@@ -333,7 +333,7 @@ int CPKModel::SetModelParameter_Block_Int( int val ) {
 		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_Int(): Error: m_pTempParameter == NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
-	
+
 	CPKModelParameterValue *mpv = new CPKModelParameterValue();
 	mpv->m_iType = PK_PARAMETER_TYPE_INTEGER;
 	mpv->m_oValue.m_iValueInteger = val;

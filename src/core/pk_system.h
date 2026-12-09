@@ -98,7 +98,7 @@ public:
 
 	int CalcAtomForceDeviation( std::vector<double> & atomic ) const;
 
-	
+
 	// Unused
 	//int GetHighErrorAtomIndices( std::vector<int> & indices, double threshold ) const;
 
@@ -159,7 +159,7 @@ public:
 		m_iPeriodic[ 2 ] = 0;
 	}
 
-	
+
 	~CPKSystem() {
 	}
 

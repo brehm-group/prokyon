@@ -331,9 +331,9 @@ public:
 
 		#ifdef PK_TIMING_SELF_TIME
 
-			const double t2 = t - m_fTempSubTime; 
+			const double t2 = t - m_fTempSubTime;
 			m_fSelfTime += t2;
-			const double t2c = tc - m_fTempSubCPUTime; 
+			const double t2c = tc - m_fTempSubCPUTime;
 			m_fSelfCPUTime += t2c;
 			if (t2 > m_fSelfMax)
 				m_fSelfMax = t2;

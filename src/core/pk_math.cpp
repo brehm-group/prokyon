@@ -223,15 +223,15 @@ void CPKMatrix3::AlignmentMatrix( const CPKVector3 & vec1, const CPKVector3 & ve
 	vectemp2[ 2 ] = vec2n[ 2 ];
 
 	a = Angle( vectemp2, vecy );
-	
+
 	if (vectemp2.GetLength() == 0) {
 		pkprintf_err( "\nAlignmentMatrix(): Error caught.\n\n" );
 		a = Pi/2.0;
 	}
 
 	if (vec2n[ 2 ] > 0)
-		a = -a; 
-	
+		a = -a;
+
 	mat2.RotMat( vecx, a );
 
 	*this = mat2*mat;
@@ -625,7 +625,7 @@ or invert a matrix. */
 	PK_NEW_ARRAY( vv, double, n+1 );
 	*d=1.0; // No row interchanges yet.
 	for (i=1;i<=n;i++) { // Loop over rows to get the implicit scaling information.
-		big=0.0; 
+		big=0.0;
 		for (j=1;j<=n;j++)
 			if ((temp=fabs(a[ i ][ j ])) > big) big=temp;
 		if (big == 0.0) {
@@ -644,7 +644,7 @@ or invert a matrix. */
 		}
 		big=0.0; // Initialize for the search for largest pivot element.
 		for (i=j;i<=n;i++) { // This is i = j of equation (2.3.12) and i = j+1. . .N of equation (2.3.13).
-			sum=a[ i ][ j ]; 
+			sum=a[ i ][ j ];
 			for (k=1;k<j;k++)
 				sum -= a[ i ][ k ]*a[ k ][ j ];
 			a[ i ][ j ]=sum;
@@ -778,7 +778,7 @@ _end:
 
 
 /* QR Least-Squares Solver with Column Pivoting
- * 
+ *
  * Note: This code will overwrite the input matrix! Create a copy if needed.
  *
  * Implemented in ANSI C. To compile with gcc: gcc -o qr_fact qr_fact.c -lm
@@ -787,7 +787,7 @@ _end:
  *
  * Date: April 27th, 2010
  *
- * License: Public Domain. Redistribution and modification without 
+ * License: Public Domain. Redistribution and modification without
  * restriction is granted. If you find this code helpful, please let me know.
  */
 
@@ -992,7 +992,7 @@ int QR_get_next_col( double **mat, int rows, int cols, int row_pos, int *p ) {
 		}
 
 	// Collect garbge and return.
-	free( col_norms );  
+	free( col_norms );
 	return max_loc;
 }
 
@@ -1008,7 +1008,7 @@ int QR_get_next_col( double **mat, int rows, int cols, int row_pos, int *p ) {
  * Fifth argument : The number of columns in A.
  *
  * WARNING: This routine will overwrite the matrix A and the right-hand side
- * vector b. In other words, A*x = b is solved using QR least-squares with, 
+ * vector b. In other words, A*x = b is solved using QR least-squares with,
  * column pivoting, but neither the A nor b are what you started with. However,
  * the solution x corresponds to the solution of both the modified and original
  * systems. Please be aware of this.
@@ -1145,17 +1145,17 @@ int QR_Test() {
 	}
 
 	/* Assign the matrix and the right hand side. Notice the format. */
-	A[ 0 ][ 0 ] = 1;   A[ 0 ][ 1 ] = 2;   A[ 0 ][ 2 ] = 3;    b[ 0 ] = 3; 
-	A[ 1 ][ 0 ] = 4;   A[ 1 ][ 1 ] = 5;   A[ 1 ][ 2 ] = 6;    b[ 1 ] = 9; 
-	A[ 2 ][ 0 ] = 7;   A[ 2 ][ 1 ] = 8;   A[ 2 ][ 2 ] = 9;    b[ 2 ] = 15; 
-	A[ 3 ][ 0 ] = 10;  A[ 3 ][ 1 ] = 11;  A[ 3 ][ 2 ] = 12;   b[ 3 ] = 22; 
-	A[ 4 ][ 0 ] = 13;  A[ 4 ][ 1 ] = 14;  A[ 4 ][ 2 ] = 15;   b[ 4 ] = 27; 
+	A[ 0 ][ 0 ] = 1;   A[ 0 ][ 1 ] = 2;   A[ 0 ][ 2 ] = 3;    b[ 0 ] = 3;
+	A[ 1 ][ 0 ] = 4;   A[ 1 ][ 1 ] = 5;   A[ 1 ][ 2 ] = 6;    b[ 1 ] = 9;
+	A[ 2 ][ 0 ] = 7;   A[ 2 ][ 1 ] = 8;   A[ 2 ][ 2 ] = 9;    b[ 2 ] = 15;
+	A[ 3 ][ 0 ] = 10;  A[ 3 ][ 1 ] = 11;  A[ 3 ][ 2 ] = 12;   b[ 3 ] = 22;
+	A[ 4 ][ 0 ] = 13;  A[ 4 ][ 1 ] = 14;  A[ 4 ][ 2 ] = 15;   b[ 4 ] = 27;
 	A[ 5 ][ 0 ] = 16;  A[ 5 ][ 1 ] = 17;  A[ 5 ][ 2 ] = -5;   b[ 5 ] = 33;
 
 	/* Copy the matrix A into B since the QR routine will overwrite A. */
 	for(i = 0; i < M; i++)
 		for(j = 0; j < N; j++)
-			B[ i ][ j ] = A[ i ][ j ];  
+			B[ i ][ j ] = A[ i ][ j ];
 
 	/* Copy the vector b into d since the QR routine will overwrite b. */
 	for(i = 0; i < M; i++)
@@ -1216,17 +1216,17 @@ int QR_Test() {
 
 
 /***************************************************************************************************
-****    
+****
 ****    Ridder's method for numerical derivatives
 ****
 ****    https://www.foo.be/docs-free/Numerical_Recipe_In_C/c5-7.pdf
-****    
+****
 ****    http://ceres-solver.org/numerical_derivatives.html
-****    
+****
 ****    https://justindomke.wordpress.com/2017/04/22/you-deserve-better-than-two-sided-finite-differences/
-****    
+****
 ****    https://arxiv.org/pdf/1902.09058
-****    
+****
 ***************************************************************************************************/
 
 
@@ -1309,13 +1309,13 @@ bool Derivative_Ridder( double (*func)(double), double x, double h, double & res
 #define SIGN( a, b ) ((b) >= 0.0 ? fabs(a) : -fabs(a))
 
 
-/* 
- * svdcomp - SVD decomposition routine. 
+/*
+ * svdcomp - SVD decomposition routine.
  * Takes an mxn matrix a and decomposes it into udv, where u,v are
- * left and right orthogonal transformation matrices, and d is a 
+ * left and right orthogonal transformation matrices, and d is a
  * diagonal matrix of singular values.
  *
- * This routine is adapted from svdecomp.c in XLISP-STAT 2.1 which is 
+ * This routine is adapted from svdecomp.c in XLISP-STAT 2.1 which is
  * code from Numerical Recipes adapted by Luke Tierney and David Betz.
  *
  * Input to dsvd is as follows:
@@ -1327,7 +1327,7 @@ bool Derivative_Ridder( double (*func)(double), double x, double h, double & res
 */
 
 
- 
+
 static double PYTHAG(double a, double b) {
 
 	double at = fabs(a), bt = fabs(b), ct, result;
@@ -1355,12 +1355,12 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 	double anorm = 0.0, g = 0.0, scale = 0.0;
 	double *rv1, smallrv1[ 10 ];
 
-  
+
 	if (m < n) {
 		pkprintf_err( "\nPK_ComputeSVD_Flat(): Error: #rows must be >= #cols, found %d/%d.\n\n", m, n );
 		return false;
 	}
-  
+
 	if (n > 10) {
 		rv1 = (double*)malloc( n*sizeof(double) );
 		if (rv1 == NULL) {
@@ -1380,7 +1380,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 		s = 0.0;
 		scale = 0.0;
 		if (i < m) {
-			for (k = i; k < m; k++) 
+			for (k = i; k < m; k++)
 				scale += fabs(a[k*n+i]);
 			if (scale) {
 				for (k = i; k < m; k++) {
@@ -1393,26 +1393,26 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 				a[i*n+i] = f - g;
 				if (i != n - 1) {
 					for (j = l; j < n; j++) {
-						for (s = 0.0, k = i; k < m; k++) 
+						for (s = 0.0, k = i; k < m; k++)
 							s += a[k*n+i] * a[k*n+j];
 						f = s / h;
-						for (k = i; k < m; k++) 
+						for (k = i; k < m; k++)
 							a[k*n+j] += f * a[k*n+i];
 					}
 				}
-				for (k = i; k < m; k++) 
+				for (k = i; k < m; k++)
 					a[k*n+i] = a[k*n+i]*scale;
 			}
 		}
 		w[ i ] = scale * g;
-	
+
 		/* right-hand reduction */
 		g = 0.0;
 		s = 0.0;
 		scale = 0.0;
 		if (i < m && i != n - 1) {
 
-			for (k = l; k < n; k++) 
+			for (k = l; k < n; k++)
 				scale += fabs(a[i*n+k]);
 			if (scale) {
 				for (k = l; k < n; k++) {
@@ -1423,23 +1423,23 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 				g = -SIGN( sqrt(s), f );
 				h = f * g - s;
 				a[i*n+l] = f - g;
-				for (k = l; k < n; k++) 
+				for (k = l; k < n; k++)
 					rv1[ k ] = a[i*n+k] / h;
 				if (i != m - 1) {
 					for (j = l; j < m; j++) {
-						for (s = 0.0, k = l; k < n; k++) 
+						for (s = 0.0, k = l; k < n; k++)
 							s += a[j*n+k] * a[i*n+k];
-						for (k = l; k < n; k++) 
+						for (k = l; k < n; k++)
 							a[j*n+k] += s * rv1[ k ];
 					}
 				}
-				for (k = l; k < n; k++) 
+				for (k = l; k < n; k++)
 					a[i*n+k] = a[i*n+k]*scale;
 			}
 		}
 		anorm = MAX( anorm, (fabs(w[ i ]) + fabs(rv1[ i ])) );
 	}
-  
+
 	/* accumulate the right-hand transformation */
 	for (i = n - 1; i >= 0; i--) {
 		if (i < n - 1) {
@@ -1448,43 +1448,43 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 					v[j*n+i] = (a[i*n+j] / a[i*n+l]) / g;
 					/* double division to avoid underflow */
 				for (j = l; j < n; j++) {
-					for (s = 0.0, k = l; k < n; k++) 
+					for (s = 0.0, k = l; k < n; k++)
 						s += a[i*n+k] * v[k*n+j];
-					for (k = l; k < n; k++) 
+					for (k = l; k < n; k++)
 						v[k*n+j] += s * v[k*n+i];
 				}
 			}
-			for (j = l; j < n; j++) 
+			for (j = l; j < n; j++)
 				v[i*n+j] = v[j*n+i] = 0.0;
 		}
 		v[i*n+i] = 1.0;
 		g = rv1[ i ];
 		l = i;
 	}
-  
+
 	/* accumulate the left-hand transformation */
 	for (i = n - 1; i >= 0; i--) {
 
 		l = i + 1;
 		g = w[ i ];
-		if (i < n - 1) 
-			for (j = l; j < n; j++) 
+		if (i < n - 1)
+			for (j = l; j < n; j++)
 				a[i*n+j] = 0.0;
 		if (g) {
 			g = 1.0 / g;
 			if (i != n - 1) {
 				for (j = l; j < n; j++) {
-					for (s = 0.0, k = l; k < m; k++) 
+					for (s = 0.0, k = l; k < m; k++)
 						s += a[k*n+i] * a[k*n+j];
 					f = (s / a[i*n+i]) * g;
-					for (k = i; k < m; k++) 
+					for (k = i; k < m; k++)
 						a[k*n+j] += f * a[k*n+i];
 				}
 			}
-			for (j = i; j < m; j++) 
+			for (j = i; j < m; j++)
 				a[j*n+i] = a[j*n+i]*g;
 		} else {
-			for (j = i; j < m; j++) 
+			for (j = i; j < m; j++)
 				a[j*n+i] = 0.0;
 		}
 		++a[i*n+i];
@@ -1502,7 +1502,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 					flag = 0;
 					break;
 				}
-				if (fabs(w[ nm ]) + anorm == anorm) 
+				if (fabs(w[ nm ]) + anorm == anorm)
 					break;
 			}
 			if (flag) {
@@ -1513,7 +1513,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 					if (fabs(f) + anorm != anorm) {
 						g = w[ i ];
 						h = PYTHAG( f, g );
-						w[ i ] = h; 
+						w[ i ] = h;
 						h = 1.0 / h;
 						c = g * h;
 						s = (- f * h);
@@ -1530,7 +1530,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 			if (l == k) {	/* convergence */
 				if (z < 0.0) {	 /* make singular value nonnegative */
 					w[ k ] = -z;
-					for (j = 0; j < n; j++) 
+					for (j = 0; j < n; j++)
 						v[j*n+k] = (-v[j*n+k]);
 				}
 				break;
@@ -1541,7 +1541,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 				pkprintf_err( "\nPK_ComputeSVD_Flat(): Error: No convergence after %d iterations.\n\n", its );
 				return false;
 			}
-	
+
 			/* shift from bottom 2 x 2 minor */
 			x = w[ l ];
 			nm = k - 1;
@@ -1551,7 +1551,7 @@ bool PK_ComputeSVD_Flat( double *a, int m, int n, double *w, double *v ) {
 			f = ((y - z) * (y + z) + (g - h) * (g + h)) / (2.0 * h * y);
 			g = PYTHAG( f, 1.0 );
 			f = ((x - z) * (x + z) + h * ((y / (f + SIGN( g, f ))) - h)) / x;
-		  
+ 
 			/* next QR transformation */
 			c = 1.0;
 			s = 1.0;
@@ -2015,7 +2015,7 @@ double CPKClosestPairSolver_Nonperiodic::findClosestPair( const std::vector<CPKV
 void CPKClosestPairSolver_Nonperiodic::solve( std::vector<CPKVector3> & pts, std::vector<int> & indices,
 		std::vector<CPKVector3> & temp_pts, std::vector<int> & temp_indices, int left, int right,
 		double & min_dist_sq, int & best_id1, int & best_id2 ) {
-		
+
 	const int count = right - left;
 
 	// Base-Case fuer kleine Teilmengen
@@ -2333,7 +2333,7 @@ void CPKClosestPairSolver_Periodic::setupCellContext( const CPKMatrix3 & H, CPKM
 void CPKClosestPairSolver_Periodic::checkStrip( const std::vector<CPKVector3> & strip_pts,
 		const std::vector<int> & strip_indices, int offset, int strip_size, const BoxContext & box,
 		double & min_dist_sq, int & best_id1, int & best_id2) {
-		
+
 	// A) Direkte Nachbarn entlang uy
 	for (int s1=0;s1<strip_size;s1++) {
 
@@ -2432,7 +2432,7 @@ void CPKClosestPairSolver_Periodic::checkStrip( const std::vector<CPKVector3> & 
 void CPKClosestPairSolver_Periodic::solve( std::vector<CPKVector3> & pts, std::vector<int> & indices,
 		std::vector<CPKVector3> & temp_pts, std::vector<int> & temp_indices, int left, int right,
 		const BoxContext & box, double & min_dist_sq, int & best_id1, int & best_id2 ) {
-		
+
 	const int count = right - left;
 
 	if (count <= BASE_CASE_CUTOFF) {

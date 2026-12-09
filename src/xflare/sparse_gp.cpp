@@ -1282,7 +1282,7 @@ void CXF_SparseGP::update_Kuf( const std::vector<CXF_ClusterDescriptor> & cluste
 			const int n_atoms = m_training_structures[ j ]->m_noa;
 
 			// New environments x frame j: columns E, F of every atom, S, even if the frame lacks some of these labels
-			
+
 			CPKLAMatrixD envs_struc_kernels( m_IN );
 
 			#ifdef PK_NDP_FAST_BRANCH
@@ -2319,7 +2319,7 @@ void CXF_SparseGP::predict_mean( CXF_Structure & test_structure, bool loc_unc_al
 		else {
 
 	#endif
-			
+
 			// All other cases
 
 			CPKLAMatrixD local_kernel_mat( m_IN );
@@ -2546,7 +2546,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 
 	// Only when precompute_KnK() actually filled the cache
 	precomputed_KnK = precomputed_KnK && KnK_cache_usable();
-	
+
 	// Compute training data fitting loss
 
 	// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
@@ -3356,7 +3356,7 @@ void CXF_SparseGP::precompute_C_mat() {
 			LA_Cholesky_Solve( L, CPKLAMatrixD::Zero( m_IN, n, 0 ), unused );
 
 			L.SetID( PK_MEMLOG_MAT_SGP_CMat_L );
-			
+
 			m_C_mat_L[ i ].push_back( L );
 			pos += n;
 		}

@@ -412,7 +412,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				unique_neighbor_count,
 				cumulative_neighbor_count,
 				nos, n_radial
-			);	
+			);
 		}
 
 	#endif
@@ -726,10 +726,14 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				}
 			}
 
+
 			#ifdef CXF_PROFILE_B1
-				PK_PRAGMA_OMP( "omp master" )
-				{ t_after_pass1 = omp_get_wtime(); }
+				PK_PRAGMA_OMP_PRIMARY
+				{
+					t_after_pass1 = omp_get_wtime();
+				}
 			#endif
+
 
 			// Pass 2: Compute norms and unit-stride force dot products directly into species vectors
 			PK_PRAGMA_OMP( "omp for schedule(dynamic, 4)" )

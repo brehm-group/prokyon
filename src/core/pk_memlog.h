@@ -39,12 +39,12 @@
 
 
 #define PK_MEMLOG_OTHER                                   0
-														 
+
 #define PK_MEMLOG_MAT_OTHER                               1
 #define PK_MEMLOG_MAT_SP_OTHER                            2
-														 
+
 #define PK_MEMLOG_VEC_OTHER                               4
-														 
+
 #define PK_MEMLOG_MAT_SGP_Other                           9
 #define PK_MEMLOG_MAT_SGP_Kuu_kernels                    10
 #define PK_MEMLOG_MAT_SGP_Kuf_kernels                    11
@@ -61,16 +61,16 @@
 #define PK_MEMLOG_MAT_SGP_CMat_s                         23
 
 #define PK_MEMLOG_VEC_SGP_Other                          26
-														 
+
 #define PK_MEMLOG_MAT_DESCVALS_single_bond_vals          30
 #define PK_MEMLOG_MAT_DESCVALS_single_bond_frc_dervs     31
 #define PK_MEMLOG_MAT_SP_DESCVALS_single_bond_frc_dervs  32
 #define PK_MEMLOG_MAT_DESCVALS_descriptors               33
 #define PK_MEMLOG_MAT_DESCVALS_neighbor_coordinates      34
 #define PK_MEMLOG_MAT_DESCVALS_desc_force_dervs          35
-														 
+
 #define PK_MEMLOG_MAT_CLDESC_descriptors                 40
-														 
+
 #define PK_MEMLOG_MAT_STRUCTURE_relative_positions       45
 #define PK_MEMLOG_MAT_STRUCTURE_kernel_mat               46
 
@@ -239,11 +239,11 @@ public:
 	#endif
 #else
 	#define PK_MEMLOG_ALLOCATE(      X, Y )
-	#define PK_MEMLOG_FREE(          X, Y ) 
+	#define PK_MEMLOG_FREE(          X, Y )
 	#define PK_MEMLOG_ALLOCATE_VAR(  X, Y )
 	#define PK_MEMLOG_FREE_VAR(      X, Y )
 	#define PK_MEMLOG_ALLOCATE3(     X, Y, Z )
-	#define PK_MEMLOG_FREE3(         X, Y, Z ) 
+	#define PK_MEMLOG_FREE3(         X, Y, Z )
 	#define PK_MEMLOG_ALLOCATE_VAR3( X, Y, Z )
 	#define PK_MEMLOG_FREE_VAR3(     X, Y, Z )
 #endif

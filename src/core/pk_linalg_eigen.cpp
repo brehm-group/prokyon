@@ -50,7 +50,7 @@ const char *GetSourceVersion_pk_linalg_eigen() {
 #include "pk_math.h"
 
 
-#ifdef _MSC_VER	
+#ifdef _MSC_VER
 
 	#pragma warning(disable:4127) // Warning "Bedingter Ausdruck ist konstant"
 
@@ -156,7 +156,7 @@ namespace Eigen {
 
 CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst ) : m_IN( inst )
 	#ifdef PK_MEMLOG
-		, m_iMemLogID( PK_MEMLOG_VEC_OTHER ) 
+		, m_iMemLogID( PK_MEMLOG_VEC_OTHER )
 	#endif
 {
 	m_pVector = new Eigen::VectorXd();
@@ -167,7 +167,7 @@ CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst ) : m_IN( inst )
 
 CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( const CPKLAVectorD_Eigen & vec ) : m_IN( vec.m_IN )
 	#ifdef PK_MEMLOG
-		, m_iMemLogID( vec.m_iMemLogID ) 
+		, m_iMemLogID( vec.m_iMemLogID )
 	#endif
 {
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::VectorXd*)vec.m_pVector)->rows()*sizeof(double) );
@@ -193,7 +193,7 @@ CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, CPKMemLogID id ) : m
 
 CPKLAVectorD_Eigen::CPKLAVectorD_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
 	#ifdef PK_MEMLOG
-		, m_iMemLogID( PK_MEMLOG_VEC_OTHER ) 
+		, m_iMemLogID( PK_MEMLOG_VEC_OTHER )
 	#endif
 {
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)n*sizeof(double) );
@@ -501,7 +501,7 @@ CPKLAVectorD_Eigen CPKLAVectorD_Eigen::Constant( CPKInstance & inst, int n, doub
 
 CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst ) : m_IN( inst )
 	#ifdef PK_MEMLOG
-		, m_iMemLogID( PK_MEMLOG_VEC_OTHER ) 
+		, m_iMemLogID( PK_MEMLOG_VEC_OTHER )
 	#endif
 {
 	m_pVector = new Eigen::VectorXcd();
@@ -512,7 +512,7 @@ CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst ) : m_IN( inst )
 
 CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( const CPKLAVectorC_Eigen & vec ) : m_IN( vec.m_IN )
 	#ifdef PK_MEMLOG
-		, m_iMemLogID( vec.m_iMemLogID ) 
+		, m_iMemLogID( vec.m_iMemLogID )
 	#endif
 {
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, ((Eigen::VectorXcd*)vec.m_pVector)->rows()*2*sizeof(double) );
@@ -538,7 +538,7 @@ CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, CPKMemLogID id ) : m
 
 CPKLAVectorC_Eigen::CPKLAVectorC_Eigen( CPKInstance & inst, int n ) : m_IN( inst )
 	#ifdef PK_MEMLOG
-		, m_iMemLogID( PK_MEMLOG_VEC_OTHER ) 
+		, m_iMemLogID( PK_MEMLOG_VEC_OTHER )
 	#endif
 {
 	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)n*2*sizeof(double) );
@@ -1465,7 +1465,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
 				// mat.middleCols(col_begin, local_cols).setZero();
 			}
-		}	
+		}
 		_end:;
 	#else
 		mat.setZero();
@@ -2581,7 +2581,7 @@ PK_PRAGMA_OMP( "omp parallel" )
 				// Equivalent Eigen alternative (if your compiler lowers setZero to memset):
 				// mat.middleCols(col_begin, local_cols).setZero();
 			}
-		}	
+		}
 		_end:;
 	#else
 		mat.setZero();
@@ -4070,7 +4070,7 @@ void CPKLinAlg_Eigen::QR_Stuff( const CPKLAMatrixD_Eigen & A, const CPKLAVectorD
 			fprintf( a, "\n" );
 		}
 		fclose( a );
-	#endif 
+	#endif
 	//m_IN.pkiprintf( "@ A QR %d x %d\n", A.GetRows(), A.GetCols() );
 
 	PK_TIMER_START_3( LINALG_QR_Actual );
@@ -6569,32 +6569,32 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom( const CPKLAMatrixCustom_Ei
 // Explicitly instantiate the template member functions here
 
 
-template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom<CPKCustomFloat_DescVals>( 
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom<CPKCustomFloat_DescVals>(
 		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & A,
 		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & B );
 
 
-template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom<CPKCustomFloat_DescVals>( 
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom<CPKCustomFloat_DescVals>(
 		const CPKLAMatrixD_Eigen & A,
 		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & B );
 
 
-template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom<CPKCustomFloat_DescVals>( 
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_NT_Custom<CPKCustomFloat_DescVals>(
 		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & A,
 		const CPKLAMatrixD_Eigen & B );
 
 
-template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom<CPKCustomFloat_DescVals>( 
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom<CPKCustomFloat_DescVals>(
 		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & A,
 		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & B );
 
 
-template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom<CPKCustomFloat_DescVals>( 
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom<CPKCustomFloat_DescVals>(
 		const CPKLAMatrixD_Eigen & A,
 		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & B );
 
 
-template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom<CPKCustomFloat_DescVals>( 
+template CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatMatMul_Custom<CPKCustomFloat_DescVals>(
 		const CPKLAMatrixCustom_Eigen<CPKCustomFloat_DescVals> & A,
 		const CPKLAMatrixD_Eigen & B );
 

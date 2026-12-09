@@ -85,7 +85,7 @@ class CPKOutputLineBuffer;
 #define PK_PL_LOW             1
 #define PK_PL_MEDIUM          2
 #define PK_PL_HIGH            3
-#define PK_PL_DEBUG           4 
+#define PK_PL_DEBUG           4
 
 
 
@@ -139,9 +139,18 @@ inline const char* PK_GetErrorIDString( int ret ) {
 
 	#define PK_PRAGMA_OMP(X) _Pragma( X )
 
+	#if (defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 12)) || (_OPENMP >= 202011)
+		// New syntax
+		#define PK_PRAGMA_OMP_PRIMARY _Pragma( "omp masked" )
+	#else
+		// Deprecated since OpenMP 5.1
+		#define PK_PRAGMA_OMP_PRIMARY _Pragma( "omp master" )
+	#endif
+
 #else
 
 	#define PK_PRAGMA_OMP(X)
+	#define PK_PRAGMA_OMP_PRIMARY
 
 #endif
 

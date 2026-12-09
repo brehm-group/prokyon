@@ -1478,7 +1478,7 @@ void StringExplode( const std::string & sin, const std::vector<std::string> & sd
 	std::vector<char> stencil;
 	int zi, zd, zid;
 	bool b;
-	
+
 
 	stencil.resize( sin.length() );
 	for (zi=0;zi<(int)stencil.size();zi++)
@@ -1979,7 +1979,7 @@ std::string FormatList( const std::vector<int> & list, bool sort ) {
 					b = z;
 				continue;
 			}
-		} 
+		}
 
 		if (b != -1) {
 			if (z-b > 1)
@@ -2037,7 +2037,7 @@ long CheckLargestNumber( const char *s ) {
 
 		p++;
 	}
-	
+
 	return ti;
 }
 
@@ -2137,7 +2137,7 @@ void DumpLinuxBacktrace() {
 	unsigned long addr;
 	int n, z, i, ml1, ml2;
 	FILE *a;
-	
+
 	n = backtrace( buffer, 4096 );
 	if (n <= 0) {
 		pkprintf_err( "DumpLinuxBacktrace(): Could not retrieve stack trace.\n" );
@@ -2697,13 +2697,13 @@ bool ParseIntList( const char *s, std::vector<int> &ia ) {
 
 		p = q;
 	}
-	
+
 	if (m) {
 		for (z=i;z<=i2;z++)
 			ia.push_back( z );
 	} else if (i != -1)
 		ia.push_back( i );
-	
+
 	return true;
 }
 
@@ -3800,7 +3800,7 @@ void CPKCPUID::PrintInfo() const {
 		}
 
 	}
-	
+
 //>>>BETA
 
 	// https://stackoverflow.com/a/64607673
@@ -4223,9 +4223,9 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 
 
 			typedef BOOL WINAPI T( PK_PSYSTEM_LOGICAL_PROCESSOR_INFORMATION, PDWORD );
-			
+
 			T *p = (T *) GetProcAddress( GetModuleHandle( "kernel32.dll" ), "GetLogicalProcessorInformation" );
-			
+
 			if (p) {
 
 				bool done = false;
@@ -4252,7 +4252,7 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 
 						if (GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
 
-							if (buffer) 
+							if (buffer)
 								free( buffer );
 
 							buffer = (PK_PSYSTEM_LOGICAL_PROCESSOR_INFORMATION)malloc( returnLength );
@@ -4269,7 +4269,7 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 					} else
 						done = true;
 				}
-				
+
 				ptr = buffer;
 				i = 0;
 
@@ -4295,7 +4295,7 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 
 						case RelationCache:
 							pkprintf( "RelationCache" );
-							// Cache data is in ptr->Cache, one CACHE_DESCRIPTOR structure for each cache. 
+							// Cache data is in ptr->Cache, one CACHE_DESCRIPTOR structure for each cache.
 							Cache = &ptr->PK_DUMMYUNIONNAME.Cache;
 							if (Cache->Level == 1)  {
 								pkprintf( " L1" );
@@ -4448,7 +4448,7 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 				PK_PROCESSOR_GROUP_INFO GroupInfo[ANYSIZE_ARRAY];
 			} PK_GROUP_RELATIONSHIP, *PK_PGROUP_RELATIONSHIP;
 
-			
+
 			typedef struct PK_SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX {
 				PK_LOGICAL_PROCESSOR_RELATIONSHIP Relationship;
 				DWORD                          Size;
@@ -4462,9 +4462,9 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 
 
 			typedef BOOL WINAPI T( PK_LOGICAL_PROCESSOR_RELATIONSHIP, PK_PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX, PDWORD );
-			
+
 			T *p = (T *) GetProcAddress( GetModuleHandle( "kernel32.dll" ), "GetLogicalProcessorInformationEx" );
-			
+
 			if (p) {
 
 				bool done = false;
@@ -4490,7 +4490,7 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 
 						if (GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
 
-							if (buffer) 
+							if (buffer)
 								free( buffer );
 
 							buffer = (PK_PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)malloc( returnLength );
@@ -4529,7 +4529,7 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 				packages = 0;
 				nodes = 0;
 				dies = 0;
-				
+
 				ucptr = (unsigned char*)buffer;
 				i = 0;
 
@@ -4832,9 +4832,9 @@ void DumpCPUInfo( std::vector<std::string> & sa, bool verbose ) {
 
 
 			typedef ULONGLONG WINAPI T2( );
-			
+
 			T2 *p2 = (T2*)GetProcAddress( GetModuleHandle( "kernel32.dll" ), "GetTickCount64" );
-			
+
 			if (p2) {
 
 				ULONGLONG tc = p2( );
@@ -5669,11 +5669,11 @@ void DumpMemoryInfo( char *buf ) {
 			DWORDLONG ullAvailVirtual;
 			DWORDLONG ullAvailExtendedVirtual;
 		} PK_MEMORYSTATUSEX, *PK_LPMEMORYSTATUSEX;
-		
+
 		typedef BOOL WINAPI T(PK_LPMEMORYSTATUSEX);
-		
+
 		T *p = (T *) GetProcAddress( GetModuleHandle( "kernel32.dll" ), "GlobalMemoryStatusEx" );
-		
+
 		if (p) {
 			PK_MEMORYSTATUSEX status;
 			status.dwLength = sizeof( status );

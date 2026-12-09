@@ -601,10 +601,14 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 
 				std::memset( my_normsq, 0, n_rows_sz * sizeof(double) );
 
+
 				#ifdef CXF_PROFILE_B2
-					PK_PRAGMA_OMP( "omp master" )
-					{ t_mark = omp_get_wtime(); }
+					PK_PRAGMA_OMP_PRIMARY
+					{
+						t_mark = omp_get_wtime();
+					}
 				#endif
+
 
 				// Pass 0: Pack sbv for this group into V_blk[p * stride_r + r]
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
@@ -624,10 +628,16 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 					rad_active[ n_rad ] = any_nz ? 1 : 0;
 				}
 
+
 				#ifdef CXF_PROFILE_B2
-					PK_PRAGMA_OMP( "omp master" )
-					{ const double now = omp_get_wtime(); t_pack += now - t_mark; t_mark = now; }
+					PK_PRAGMA_OMP_PRIMARY
+					{
+						const double now = omp_get_wtime();
+						t_pack += now - t_mark;
+						t_mark = now;
+					}
 				#endif
+
 
 				// Pass 1: Column-parallel B2_vals (contiguous unit-stride writes per thread) + norm_sq
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
@@ -785,10 +795,16 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 					norms_vec( r ) = std::sqrt( nsq );
 				}
 
+
 				#ifdef CXF_PROFILE_B2
-					PK_PRAGMA_OMP( "omp master" )
-					{ const double now = omp_get_wtime(); t_pass1 += now - t_mark; t_mark = now; }
+					PK_PRAGMA_OMP_PRIMARY
+					{
+						const double now = omp_get_wtime();
+						t_pass1 += now - t_mark;
+						t_mark = now;
+					}
 				#endif
+
 
 				if (!with_force_dervs)
 					continue;
@@ -963,9 +979,14 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 					}
 				}
 
+
 				#ifdef CXF_PROFILE_B2
-					PK_PRAGMA_OMP( "omp master" )
-					{ const double now = omp_get_wtime(); t_pass2 += now - t_mark; t_mark = now; }
+					PK_PRAGMA_OMP_PRIMARY
+					{
+						const double now = omp_get_wtime();
+						t_pass2 += now - t_mark;
+						t_mark = now;
+					}
 				#endif
 			}
 
@@ -973,9 +994,12 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			if (with_force_dervs) {
 
 				#ifdef CXF_PROFILE_B2
-					PK_PRAGMA_OMP( "omp master" )
-					{ t_mark = omp_get_wtime(); }
+					PK_PRAGMA_OMP_PRIMARY
+					{
+						t_mark = omp_get_wtime();
+					}
 				#endif
+
 
 				PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 				for (int ch = 0; ch < n_chunks; ch++) {
@@ -1056,9 +1080,12 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 					}
 				}
 
+
 				#ifdef CXF_PROFILE_B2
-					PK_PRAGMA_OMP( "omp master" )
-					{ t_pass3 = omp_get_wtime() - t_mark; }
+					PK_PRAGMA_OMP_PRIMARY
+					{
+						t_pass3 = omp_get_wtime() - t_mark;
+					}
 				#endif
 			}
 		}

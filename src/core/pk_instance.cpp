@@ -350,7 +350,7 @@ void CPKInstance::InitParallelization() {
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		pkiprintf( PK_COL_WHITE, "  --> " );
-		pkiprintf( PK_COL_GREEN, "Will use OpenMP parallelization.\n\n" ); 
+		pkiprintf( PK_COL_GREEN, "Will use OpenMP parallelization.\n\n" );
 		pkiprintf( "  Original host values:\n" );
 		pkiprintf( "    Hardware threads avail.: %4d\n", omp_get_num_procs() );
 		pkiprintf( "    Host/Global max threads: %4d\n", omp_get_max_threads() );
@@ -492,7 +492,7 @@ int CPKInstance::SetHostSoftware( int id ) {
 
 
 int CPKInstance::SetMaxThreadCount( int nthreads ) {
-	
+
 	if (m_bInitialized) {
 		pkiprintf_err( "\nCPKInstance::SetMaxThreadCount(): Error: Needs to be called before instance is initialized.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -2311,7 +2311,7 @@ int CPKInstance::pkivprintf_or_file( PK_CONSOLE_COLOR col, FILE *a, const char *
 			vfprintf( m_fLogFile, s, args3 );
 			fflush( m_fLogFile );
 		}
-		
+
 		if (m_bUseOutLineBuf)
 			m_oOutLineBuf_Info.DigestMultiLineString( pk_vstring_format( s, args4 ) );
 

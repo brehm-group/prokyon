@@ -917,7 +917,7 @@ CPKLAMatrixD CXF_DotProduct::compute_mapping_coefficients( const CXF_SparseGP & 
 		mapping_coeffs = compute_map_coeff_pow1( gp_model, kernel_index );
 	} else if (m_power == 2) {
 		mapping_coeffs = compute_map_coeff_pow2( gp_model, kernel_index );
-	} else { 
+	} else {
 		m_IN.pkiprintf_err( "\nCXF_DotProduct::compute_mapping_coefficients(): Error: Mapping coefficients of the dot product kernel are implemented for power 1 or 2 only.\n\n" );
 		PKABORT;
 	}

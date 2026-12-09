@@ -436,7 +436,7 @@ void CPKTimerEngine::DeactivateAllTimers() {
 
 
 
-// Low-Level part 
+// Low-Level part
 
 
 #include <time.h>

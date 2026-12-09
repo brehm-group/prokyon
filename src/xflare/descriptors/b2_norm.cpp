@@ -257,7 +257,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 /*		desc.descriptors[ s ].row( s_count ) = B2_vals.row( i );
 		desc.descriptor_force_dervs[s].block(n_count * 3, 0, n_neigh * 3, n_d) =
 			B2_force_dervs.block(cum_neigh * 3, 0, n_neigh * 3, n_d);
-		
+
 		desc.neighbor_coordinates[s].block(n_count, 0, n_neigh, 3) =
 			neighbor_coords.block(cum_neigh, 0, n_neigh, 3);
 		desc.descriptor_norms[s](s_count) = B2_norms(i);

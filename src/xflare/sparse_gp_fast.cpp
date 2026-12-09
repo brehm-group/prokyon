@@ -1285,9 +1285,12 @@ static void compute_b1_force_dot_adjoint(
 			V_strip.noalias() = sc.E_T * W_strip;
 		}
 
+
 		#ifdef CXF_PROFILE_PRED
-			PK_PRAGMA_OMP( "omp master" )
-			{ t2 = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				t2 = omp_get_wtime();
+			}
 		#endif
 
 
@@ -2260,7 +2263,7 @@ static void compute_b2_force_dot_adjoint(
 		w.dot_off  = slot.cached_dot_off[ s ];
 
 		const std::vector<uint8_t> & valid_atom = slot.cached_valid_atom[ s ];
-		const std::vector<uint64_t> & sbv_mask  = slot.cached_sbv_mask[ s ];		
+		const std::vector<uint64_t> & sbv_mask  = slot.cached_sbv_mask[ s ];
 
 		w.neigh_mask.assign( n_struc, full_mask );
 
@@ -2409,9 +2412,12 @@ static void compute_b2_force_dot_adjoint(
 			}
 		}
 
+
 		#ifdef CXF_PROFILE_PRED
-			PK_PRAGMA_OMP( "omp master" )
-			{ t2 = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				t2 = omp_get_wtime();
+			}
 		#endif
 
 
@@ -2439,9 +2445,12 @@ static void compute_b2_force_dot_adjoint(
 			V_strip.noalias() = pb.E_sub_T * W_strip;
 		}
 
+
 		#ifdef CXF_PROFILE_PRED
-			PK_PRAGMA_OMP( "omp master" )
-			{ t3 = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				t3 = omp_get_wtime();
+			}
 		#endif
 
 
@@ -3727,10 +3736,14 @@ static void compute_b3_dot_vals(
 			}
 		}
 
+
 		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
-			PK_PRAGMA_OMP( "omp master" )
-			{ td2 = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				td2 = omp_get_wtime();
+			}
 		#endif
+
 
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_dot; t++) {
@@ -4242,9 +4255,12 @@ static void compute_b3_force_dot_adjoint(
 			}
 		}
 
+
 		#ifdef CXF_PROFILE_PRED
-			PK_PRAGMA_OMP( "omp master" )
-			{ t2 = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				t2 = omp_get_wtime();
+			}
 		#endif
 
 
@@ -4541,6 +4557,7 @@ static void compute_b3_force_dot_adjoint(
 				#endif
 			}
 
+
 			#ifdef CXF_PROFILE_PRED
 				const double a2 = omp_get_wtime();
 				my_lock   += task_lock;
@@ -4549,12 +4566,15 @@ static void compute_b3_force_dot_adjoint(
 
 		} // implicit barrier: w_bond_all ready
 
+
 		#ifdef CXF_PROFILE_PRED
 			prof_vgemm[ tid ]  = my_vgemm;
 			prof_tcontr[ tid ] = my_tcontr;
 			prof_lock[ tid ]   = my_lock;
-			PK_PRAGMA_OMP( "omp master" )
-			{ t3 = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				t3 = omp_get_wtime();
+			}
 		#endif
 
 
@@ -5163,7 +5183,7 @@ static void accumulate_ndp_predict_mean(
 				inv_ni[ s ][ i ] = 1.0 / ni;
 				sa[ s ][ i ]     = sig_sq * alpha_k[ c_sparse + i ];
 			}
-		}	
+		}
 	}
 
 	if (all_atoms.empty())
@@ -5207,7 +5227,7 @@ static void accumulate_ndp_predict_mean(
 			w_col, energy_j, f2_coeff[ s ][ j ]
 		);
 
-		energy_total += energy_j;	
+		energy_total += energy_j;
 	}
 
 	#ifdef CXF_PROFILE_PRED
@@ -5426,7 +5446,7 @@ struct EnvsStrucSchedule {
 		const int n_types = envs.m_n_types;
 		const int n_out   = 1 + 3 * struc.m_n_atoms + 6;
 		inv_ni.assign( n_types, {} );
-		inv_nj.assign( n_types, {} );		
+		inv_nj.assign( n_types, {} );
 		c_sparse.assign( n_types, 0 );
 		strips_per_species.assign( n_types, 0 );
 		strips.clear();
@@ -6408,9 +6428,12 @@ static void envs_struc_b1(
 			}
 		}
 
+
 		#ifdef CXF_PROFILE_ENVS_STRUC
-			PK_PRAGMA_OMP( "omp master" )
-			{ t2 = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				t2 = omp_get_wtime();
+			}
 		#endif
 
 
@@ -6616,9 +6639,12 @@ static void envs_struc_b1(
 
 		} // implicit barrier
 
+
 		#ifdef CXF_PROFILE_ENVS_STRUC
-			PK_PRAGMA_OMP( "omp master" )
-			{ t3_mid = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				t3_mid = omp_get_wtime();
+			}
 		#endif
 
 
@@ -7261,9 +7287,12 @@ static void envs_struc_b2(
 			}
 		}
 
+
 		#ifdef CXF_PROFILE_ENVS_STRUC
-			PK_PRAGMA_OMP( "omp master" )
-			{ t2 = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				t2 = omp_get_wtime();
+			}
 		#endif
 
 
@@ -7736,9 +7765,12 @@ static void envs_struc_b2(
 
 		} // implicit barrier: all tasks finished
 
+
 		#ifdef CXF_PROFILE_ENVS_STRUC
-			PK_PRAGMA_OMP( "omp master" )
-			{ t3_mid = omp_get_wtime(); }
+			PK_PRAGMA_OMP_PRIMARY
+			{
+				t3_mid = omp_get_wtime();
+			}
 		#endif
 
 
@@ -8785,9 +8817,12 @@ static void envs_struc_b3(
 				}
 			}
 
+
 			#ifdef CXF_PROFILE_ENVS_STRUC
-				PK_PRAGMA_OMP( "omp master" )
-				{ tp_mc = omp_get_wtime(); }
+				PK_PRAGMA_OMP_PRIMARY
+				{
+					tp_mc = omp_get_wtime();
+				}
 			#endif
 
 
@@ -8814,9 +8849,12 @@ static void envs_struc_b3(
 				}
 			}
 
+
 			#ifdef CXF_PROFILE_ENVS_STRUC
-				PK_PRAGMA_OMP( "omp master" )
-				{ tp2 = omp_get_wtime(); }
+				PK_PRAGMA_OMP_PRIMARY
+				{
+					tp2 = omp_get_wtime();
+				}
 			#endif
 
 
@@ -9649,7 +9687,7 @@ static CPKLAMatrixD compute_ndp_envs_struc(
 				inst, envs, static_cast<const B2PredCache &>( cache ), struc,
 				slot, sig_sq, power, kern_ptr, ld_K, ws.V_buf, ws.W_buf
 			);
-			break;	
+			break;
 
 		case DescKind::B3:
 			envs_struc_b3(

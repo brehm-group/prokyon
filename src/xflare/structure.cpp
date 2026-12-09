@@ -53,7 +53,7 @@
 CXF_Structure::CXF_Structure( CPKInstance & inst ) : m_IN( inst ), m_LA( inst.m_LA ), m_relative_positions( inst ),
 		m_energy( inst ), m_forces( inst ), m_stresses( inst ), m_mean_efs( inst ), m_variance_efs( inst ),
 		m_kernel_mat( inst ), m_bStoreClusters( false ) {
-	
+
 }
 
 

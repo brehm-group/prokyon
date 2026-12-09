@@ -214,7 +214,7 @@ extern "C" int prokyon_initialize() {
 	}
 
 	const int ret = InitializeProkyon_Early();
-	
+
 	if (ret != PK_SUCCESS) {
 		pkprintf_err( "\nprokyon_initialize(): Error: Could not initialize the Prokyon library (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
@@ -240,7 +240,7 @@ extern "C" int prokyon_finalize() {
 	#endif
 
 	const int ret = FinalizeProkyon();
-	
+
 	if (ret != PK_SUCCESS) {
 		pkprintf_err( "\nprokyon_finalize(): Error: Could not finalize the Prokyon library (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
@@ -272,9 +272,9 @@ extern "C" int prokyon_create_instance( int *pinstance ) {
 	}
 
 	CPKInstance *pi;
-	
+
 	const int ret = CreateProkyonInstance( &pi );
-	
+
 	if (ret != PK_SUCCESS) {
 		pkprintf_err( "\nprokyon_create_instance(): Error: Could not create Prokyon instance (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
@@ -313,7 +313,7 @@ extern "C" int prokyon_initialize_instance( const int instance ) {
 	const int ret = pi->InitializeInstance( first );
 
 	pi->ProkyonToHost();
-	
+
 	if (ret != PK_SUCCESS) {
 		pkprintf_err( "\nprokyon_initialize_instance(): Error: Could not initialize Prokyon instance (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
@@ -341,7 +341,7 @@ extern "C" int prokyon_destroy_instance( const int instance ) {
 	PK_INTERFACE_CHECK_INSTANCE( "prokyon_destroy_instance()", instance );
 
 	const int ret = DestroyProkyonInstance( instance );
-	
+
 	if (ret != PK_SUCCESS) {
 		pkprintf_err( "\nprokyon_destroy_instance(): Error: Could not destroy Prokyon instance (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
@@ -373,7 +373,7 @@ extern "C" int prokyon_set_max_threads( const int instance, const int i ) {
 	const int ret = pi->SetMaxThreadCount( i );
 
 	pi->ProkyonToHost();
-	
+
 	if (ret != PK_SUCCESS) {
 		pkprintf_err( "\nprokyon_set_max_threads(): Error: Could not set max thread count (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
@@ -2441,7 +2441,7 @@ extern "C" int prokyon_model_querystatus_intarray( const int instance, const cha
 		pkprintf_err( "\nprokyon_model_querystatus_intarray(): Error: parmname == NULL.\n\n" );
 		return PK_ERR_INVALID_PARAMETER;
 	}
-	
+
 	if (pnentries == NULL) {
 		pkprintf_err( "\nprokyon_model_querystatus_intarray(): Error: pnentries == NULL.\n\n" );
 		return PK_ERR_INVALID_PARAMETER;
@@ -2503,7 +2503,7 @@ extern "C" int prokyon_model_querystatus_stringarray( const int instance, const 
 		pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: parmname == NULL.\n\n" );
 		return PK_ERR_INVALID_PARAMETER;
 	}
-	
+
 	if (pnentries == NULL) {
 		pkprintf_err( "\nprokyon_model_querystatus_stringarray(): Error: pnentries == NULL.\n\n" );
 		return PK_ERR_INVALID_PARAMETER;

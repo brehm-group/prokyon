@@ -103,9 +103,9 @@ PK_INT_TYPE CPKRandom::UniformRandInteger( PK_INT_TYPE mi, PK_INT_TYPE ma ) {
 			}
 		} while (x >= t);
 
-	} else 
+	} else
 
-#endif	
+#endif
 	{
 
 		PK_UINT_TYPE t = m * (PK_UINT_TYPE)(0xffffffffUL / m);
@@ -156,17 +156,17 @@ double CPKRandom::NormalRand( double mu, double sigma ) {
 
 // Source:  https://github.com/clibs/mt19937ar
 
-/* 
+/*
    A C-program for MT19937, with initialization improved 2002/1/26.
    Coded by Takuji Nishimura and Makoto Matsumoto.
 
-   Before using, initialize the state by using init_genrand(seed)  
+   Before using, initialize the state by using init_genrand(seed)
    or init_by_array(init_key, key_length).
 
    Copyright (C) 1997 - 2002, Makoto Matsumoto and Takuji Nishimura,
-   All rights reserved.                          
+   All rights reserved.
    Copyright (C) 2005, Mutsuo Saito,
-   All rights reserved.                          
+   All rights reserved.
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions
@@ -179,8 +179,8 @@ double CPKRandom::NormalRand( double mu, double sigma ) {
         notice, this list of conditions and the following disclaimer in the
         documentation and/or other materials provided with the distribution.
 
-     3. The names of its contributors may not be used to endorse or promote 
-        products derived from this software without specific prior written 
+     3. The names of its contributors may not be used to endorse or promote
+        products derived from this software without specific prior written
         permission.
 
    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
@@ -202,7 +202,7 @@ double CPKRandom::NormalRand( double mu, double sigma ) {
 */
 
 
-/* Period parameters */  
+/* Period parameters */
 #define N 624
 #define M 397
 #define MATRIX_A 0x9908b0dfUL   /* constant vector a */
@@ -227,7 +227,7 @@ void CPKRandom::init_genrand( unsigned int s ) {
 
     m_iaMT[ 0 ]= s & 0xffffffffUL;
     for (m_iMTI=1; m_iMTI<N; m_iMTI++) {
-        m_iaMT[m_iMTI] = (1812433253UL * (m_iaMT[m_iMTI-1] ^ (m_iaMT[m_iMTI-1] >> 30)) + m_iMTI); 
+        m_iaMT[m_iMTI] = (1812433253UL * (m_iaMT[m_iMTI-1] ^ (m_iaMT[m_iMTI-1] >> 30)) + m_iMTI);
         /* See Knuth TAOCP Vol2. 3rd Ed. P.106 for multiplier. */
         /* In the previous versions, MSBs of the seed affect   */
         /* only MSBs of the array mt[  ].                        */
@@ -273,7 +273,7 @@ void CPKRandom::init_by_array( unsigned int init_key[], int key_length ) {
 		}
     }
 
-    m_iaMT[ 0 ] = 0x80000000UL; /* MSB is 1; assuring non-zero initial array */ 
+    m_iaMT[ 0 ] = 0x80000000UL; /* MSB is 1; assuring non-zero initial array */
 }
 
 
@@ -305,7 +305,7 @@ unsigned int CPKRandom::genrand_int32() {
 
         m_iMTI = 0;
     }
-  
+
     y = m_iaMT[m_iMTI++];
 
     /* Tempering */
@@ -332,8 +332,8 @@ int CPKRandom::genrand_int31() {
 /* generates a random number on [0,1]-real-interval */
 double CPKRandom::genrand_real1() {
 
-    return genrand_int32()*(1.0/4294967295.0); 
-    /* divided by 2^32-1 */ 
+    return genrand_int32()*(1.0/4294967295.0);
+    /* divided by 2^32-1 */
 }
 
 
@@ -342,7 +342,7 @@ double CPKRandom::genrand_real1() {
 /* generates a random number on [0,1)-real-interval */
 double CPKRandom::genrand_real2() {
 
-    return genrand_int32()*(1.0/4294967296.0); 
+    return genrand_int32()*(1.0/4294967296.0);
     /* divided by 2^32 */
 }
 
@@ -352,7 +352,7 @@ double CPKRandom::genrand_real2() {
 /* generates a random number on (0,1)-real-interval */
 double CPKRandom::genrand_real3() {
 
-    return (((double)genrand_int32()) + 0.5)*(1.0/4294967296.0); 
+    return (((double)genrand_int32()) + 0.5)*(1.0/4294967296.0);
     /* divided by 2^32 */
 }
 
@@ -362,9 +362,9 @@ double CPKRandom::genrand_real3() {
 /* generates a random number on [0,1) with 53-bit resolution*/
 double CPKRandom::genrand_res53() {
 
-    unsigned int a=genrand_int32()>>5, b=genrand_int32()>>6; 
-    return(a*67108864.0+b)*(1.0/9007199254740992.0); 
-} 
+    unsigned int a=genrand_int32()>>5, b=genrand_int32()>>6;
+    return(a*67108864.0+b)*(1.0/9007199254740992.0);
+}
 
 
 

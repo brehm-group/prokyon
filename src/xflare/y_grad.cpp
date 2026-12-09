@@ -1133,7 +1133,7 @@ void get_complex_Y(
 		PK_TIMER_STOP_2B( inst, XFLARE_get_complex_Y );
 		return;
 	}
-	
+
 	Y(  counter ) = (3.0 * sqrt(77 / Pi) * pow(x - cc1 * y, 5)) / (32.0 * r5);
 	Yx( counter ) = (15.0 * sqrt(77 / Pi) * pow(x - cc1 * y, 4) * (cc1 * x * y + y2 + z2)) / (32.0 * r7);
 	Yy( counter ) = (std::complex<double>(0, -0.46875) * sqrt(77 / Pi) * pow(x - cc1 * y, 4) * (x2 - cc1 * x * y + z2)) / r7;
@@ -1194,7 +1194,7 @@ void get_complex_Y(
 		PK_TIMER_STOP_2B( inst, XFLARE_get_complex_Y );
 		return;
 	}
-	
+
 	Y(  counter ) = (sqrt(3003 / Pi) * pow(x - cc1 * y, 6)) / (64.0 * r6);
 	Yx( counter ) = (3.0 * sqrt(3003 / Pi) * pow(x - cc1 * y, 5) * (cc1 * x * y + y2 + z2)) / (32.0 * r8);
 	Yy( counter ) = (std::complex<double>(0, -0.09375) * sqrt(3003 / Pi) * pow(x - cc1 * y, 5) * (x2 - cc1 * x * y + z2)) / r8;

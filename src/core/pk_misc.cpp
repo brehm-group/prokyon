@@ -182,7 +182,7 @@ int DestroyProkyonInstance( int instance ) {
 
 
 
-#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS) 
+#if defined(PK_USE_BLAS) && defined(PK_USE_BLAS_OPENBLAS)
 	// OpenBLAS functions to access info string
 	extern "C" {
 		char* openblas_get_config();
@@ -632,6 +632,31 @@ void WriteHeader( CPKInstance & inst ) {
 			inst.pkiprintf( ", __cplusplus=%s", TOSTRING(__cplusplus) );
 		#endif
 
+		#ifdef _OPENMP
+			inst.pkiprintf( ", _OPENMP=%s", TOSTRING(_OPENMP) );
+			#if _OPENMP == 200505
+				inst.pkiprintf( " (v 2.5)" );
+			#elif _OPENMP == 200805
+				inst.pkiprintf( " (v 3.0)" );
+			#elif _OPENMP == 201107
+				inst.pkiprintf( " (v 3.1)" );
+			#elif _OPENMP == 201307
+				inst.pkiprintf( " (v 4.0)" );
+			#elif _OPENMP == 201511
+				inst.pkiprintf( " (v 4.5)" );
+			#elif _OPENMP == 201811
+				inst.pkiprintf( " (v 5.0)" );
+			#elif _OPENMP == 202011
+				inst.pkiprintf( " (v 5.1)" );
+			#elif _OPENMP == 202111
+				inst.pkiprintf( " (v 5.2)" );
+			#elif _OPENMP == 202411
+				inst.pkiprintf( " (v 6.0)" );
+			#elif _OPENMP == 202511
+				inst.pkiprintf( " (v 6.1)" );
+			#endif
+		#endif
+
 
 		inst.pkiprintf( "\n" );
 
@@ -745,7 +770,7 @@ void WriteHeader( CPKInstance & inst ) {
 
 	} /****************************************************************************************************************/
 
-	
+
 	{ /*********   Compile Flags   **********************************************************************************/
 
 		b = false;
@@ -903,7 +928,7 @@ void WriteHeader( CPKInstance & inst ) {
 				inst.pkiprintf( PK_COL_WHITE, "  * " );
 				if (g_oaLibraryCredits[ z ]->m_sName.length() != 0)
 					ts = g_oaLibraryCredits[ z ]->m_sName;
-				else 
+				else
 					ts = g_oaLibraryCredits[ z ]->m_sShort;
 				inst.pkiprintf( PK_COL_YELLOW, "%s", ts.c_str() );
 
