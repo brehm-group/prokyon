@@ -3878,7 +3878,15 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 				closest_mat( zr, zc ),
 				std::min<int>( nbas_rad[ zr ], nbas_rad[ zc ] )
 			);
-			const double min_cut = std::min( cutoffs( zr, zc ), cutoffs( zc, zr ) );
+			//const double min_cut = std::min( cutoffs( zr, zc ), cutoffs( zc, zr ) );
+			// Use smaller of both cutoffs, but ignore values < 0.5 (used to switch off certain neighbor species)
+			double min_cut = std::min(
+				cutoffs( zr, zc ) >= 0.5 ? cutoffs( zr, zc ) : 1000.0,
+				cutoffs( zc, zr ) >= 0.5 ? cutoffs( zc, zr ) : 1000.0
+			);
+			// If both values are < 0.5, just use 3.0
+			if (min_cut > 500.0)
+				min_cut = 3.0;
 			if (r0 > 0.5 * min_cut)
 				r0 = 0.5 * min_cut; // Never larger than 0.5 * min_cut
 			r0_mat( zr, zc ) = r0;
