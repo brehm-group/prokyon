@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "test_descriptors.h"
 #include "../../src/xflare/descriptors/b1.h"
@@ -26,12 +29,12 @@ protected:
 		GTEST_FLAG_SET(death_test_style, "threadsafe");
 	}
 
-	// Symmetric, but different for every pair, so that mixed-up indices show
+	// Different for every pair and direction, so that mixed-up indices show
 	CPKLAMatrixD r0_matrix() const {
 		CPKLAMatrixD r0 = CPKLAMatrixD::Zero(m_IN, nos, nos);
 		for (int i = 0; i < nos; i++)
 			for (int j = 0; j < nos; j++)
-				r0(i, j) = 0.9 + 0.03 * (i + j) + 0.01 * i * j;
+				r0(i, j) = 0.9 + 0.02 * i + 0.04 * j + 0.01 * i * j;
 		return r0;
 	}
 
@@ -69,6 +72,46 @@ protected:
 
 		EXPECT_GT(scale, 0.0) << "All descriptors vanished, so the test proves nothing";
 		EXPECT_GT(max_diff, 1.0e-3 * scale) << agnesi.m_descriptor_name << ": Agnesi values equal the Chebyshev ones";
+	}
+
+	// As make(), with the given r0 matrix
+	template <typename DescriptorType>
+	std::unique_ptr<DescriptorType> make_r0(const std::vector<int> & settings, const CPKLAMatrixD & r0) {
+		auto desc = make<DescriptorType>(settings, false);
+		desc->init_agnesi(r0, 2.0, 4.0);
+		return desc;
+	}
+
+	// changed differs from base only in r0( central, n ): only the atoms of species central may change
+	void check_r0_direction(CXF_Descriptor & base, CXF_Descriptor & changed, int central) {
+		CXF_DescriptorValues vals_b = compute(base);
+		CXF_DescriptorValues vals_c = compute(changed);
+
+		ASSERT_EQ(vals_b.m_n_descriptors, vals_c.m_n_descriptors);
+
+	#if (defined(PK_XFLARE_LOWPREC_DESC_VALS) && (PK_XFLARE_LOWPREC_DESC_VALS < 64))
+		const double same_tol = 1e-6; // Values stored in reduced precision
+	#else
+		const double same_tol = 1e-12;
+	#endif
+
+		for (int s = 0; s < vals_b.m_n_types; s++) {
+			ASSERT_EQ(vals_b.m_n_clusters_by_type[s], vals_c.m_n_clusters_by_type[s]);
+			double max_diff = 0.0, scale = 0.0;
+			for (int a = 0; a < vals_b.m_n_clusters_by_type[s]; a++)
+				for (int n = 0; n < vals_b.m_n_descriptors; n++) {
+					const double b = (double)vals_b.m_descriptors[s](a, n);
+					max_diff = std::max(max_diff, std::abs((double)vals_c.m_descriptors[s](a, n) - b));
+					scale = std::max(scale, std::abs(b));
+				}
+			if (vals_b.m_n_clusters_by_type[s] == 0)
+				continue;
+			if (s == central)
+				EXPECT_GT(max_diff, 1.0e-3 * scale) << base.m_descriptor_name << ": r0 has no effect on its central species " << s;
+			else
+				EXPECT_LE(max_diff, same_tol * scale) << base.m_descriptor_name << ": r0 of central species " << central
+					<< " changes central species " << s;
+		}
 	}
 };
 
@@ -239,68 +282,108 @@ TEST_F(AgnesiTest, B3MatchesB1RadialPart) {
 
 
 // ---------------------------------------------------------------------------
-// An r0 matrix that does not fit the species, or is not symmetric, is refused
+// r0 is indexed (central, neighbor): changing r0( C, H ) changes the C atoms, but neither the H
+// nor the O atoms (catches a transposed r0, even if all descriptors transpose it alike)
+// ---------------------------------------------------------------------------
+TEST_F(AgnesiTest, R0OnlyAffectsItsDirection) {
+
+	const int c = 6, h = 1; // The test structure holds C, H and O; C-H lies well inside the cutoff
+
+	CPKLAMatrixD r0 = r0_matrix();
+	r0(c, h) *= 1.5;
+
+	check_r0_direction(*make<CXF_B1>({nos, N, 0}, true), *make_r0<CXF_B1>({nos, N, 0}, r0), c);
+	check_r0_direction(*make<CXF_B2>({nos, N, lmax}, true), *make_r0<CXF_B2>({nos, N, lmax}, r0), c);
+	check_r0_direction(*make<CXF_B2_Simple>({nos, N, lmax}, true), *make_r0<CXF_B2_Simple>({nos, N, lmax}, r0), c);
+	check_r0_direction(*make<CXF_B2_Norm>({nos, N, lmax}, true), *make_r0<CXF_B2_Norm>({nos, N, lmax}, r0), c);
+	check_r0_direction(*make<CXF_B3>({nos, 2, 2}, true), *make_r0<CXF_B3>({nos, 2, 2}, r0), c);
+}
+
+
+// ---------------------------------------------------------------------------
+// An r0 matrix that does not fit the species is refused
 // ---------------------------------------------------------------------------
 TEST_F(AgnesiTest, RejectsBadR0Matrix) {
 
 	CXF_B2 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, {nos, N, lmax}, asymmetric_cutoffs());
 
-	CPKLAMatrixD r0 = r0_matrix();
-	r0(0, 1) += 0.1;
-
-	EXPECT_DEATH(desc.init_agnesi(r0, 2.0, 4.0), "");
 	EXPECT_DEATH(desc.init_agnesi(CPKLAMatrixD::Constant(m_IN, nos - 1, nos - 1, 1.4), 2.0, 4.0), "");
 }
 
 
 // ---------------------------------------------------------------------------
-// The r0 rule of the model: covalent radii (H-H, N-N, O-O set), at least 1.4, at most rc / 2.2 with
-// the larger cutoff of the pair, so r0 stays symmetric
+// The r0 rule of the model, per direction (central c, neighbor n): fitted from the closest expected
+// distance of the pair and nbas_rad[ n ], at most half of cutoffs( c, n )
 // ---------------------------------------------------------------------------
 TEST_F(AgnesiTest, R0MatrixRule) {
 
-	// H2O, species 0 = O, 1 = H
+	// The fits of the model for N = 4, 6, 8 and 10
+	auto fit4  = [](double rmin) { return (rmin - 0.054) / 0.842; };
+	auto fit6  = [](double rmin) { return (rmin - 0.031) / 0.673; };
+	auto fit8  = [](double rmin) { return (rmin - 0.015) / 0.582; };
+	auto fit10 = [](double rmin) { return (rmin - 0.012) / 0.519; };
+
+	auto rule = [&](const std::vector<int> & ordinals, const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad) {
+		const std::vector<std::string> labels(ordinals.size());
+		return agnesi_r0_matrix(m_IN, labels, ordinals, cutoffs, nbas_rad, false);
+	};
+
+	// H2O, species 0 = O, 1 = H, with the closest expected distances
 	const std::vector<int> h2o = {8, 1};
+	const CPKLAMatrixD uniform = CPKLAMatrixD::Constant(m_IN, 2, 2, 4.0);
+	const double d_oh = (0.66 + 0.31) / 1.15; // Covalent radii
+	const double d_hh = 1.5 / 1.15;
 
-	CPKLAMatrixD r0 = agnesi_r0_matrix(m_IN, h2o, CPKLAMatrixD::Constant(m_IN, 2, 2, 4.0));
-	EXPECT_DOUBLE_EQ(r0(0, 0), 4.0 / 2.2); // O-O 2.50, capped
-	EXPECT_DOUBLE_EQ(r0(1, 1), 4.0 / 2.2); // H-H 1.85, capped
-	EXPECT_DOUBLE_EQ(r0(0, 1), 1.4);       // O-H 0.97, raised
-	EXPECT_DOUBLE_EQ(r0(1, 0), 1.4);
+	// N = 14: O-H from the N = 10 fit (1.602), O-O and H-H (2.489) capped at rc / 2
+	CPKLAMatrixD r0 = rule(h2o, uniform, {14, 14});
+	EXPECT_DOUBLE_EQ(r0(0, 1), fit10(d_oh));
+	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh));
+	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
+	EXPECT_DOUBLE_EQ(r0(1, 1), 2.0);
 
-	// Below rc = 3.08, the cap wins over the lower bound
-	r0 = agnesi_r0_matrix(m_IN, h2o, CPKLAMatrixD::Constant(m_IN, 2, 2, 2.8));
-	for (int i = 0; i < 2; i++)
-		for (int j = 0; j < 2; j++)
-			EXPECT_DOUBLE_EQ(r0(i, j), 2.8 / 2.2) << "pair " << i << ", " << j;
+	// Each fit covers the counts up to the next one
+	const std::vector<std::pair<int, double>> by_count = {
+		{1, fit4(d_oh)}, {5, fit4(d_oh)}, {6, fit6(d_oh)}, {7, fit6(d_oh)},
+		{8, fit8(d_oh)}, {9, fit8(d_oh)}, {10, fit10(d_oh)}, {36, fit10(d_oh)}
+	};
+	for (const auto & [n, expected] : by_count)
+		EXPECT_DOUBLE_EQ(rule(h2o, uniform, {n, n})(0, 1), expected) << "nbas_rad " << n;
 
-	// cutoff_mode = neighbor, element (c, n) is the range of neighbor species n: O 4.0, H 3.5
-	CPKLAMatrixD neighbor = CPKLAMatrixD::Constant(m_IN, 2, 2, 4.0);
-	neighbor(0, 1) = 3.5;
-	neighbor(1, 1) = 3.5;
-	r0 = agnesi_r0_matrix(m_IN, h2o, neighbor);
-	EXPECT_DOUBLE_EQ(r0(0, 0), 4.0 / 2.2);
-	EXPECT_DOUBLE_EQ(r0(1, 1), 3.5 / 2.2);
-	EXPECT_DOUBLE_EQ(r0(0, 1), 1.4);
-	EXPECT_DOUBLE_EQ(r0(1, 0), 1.4);
+	// nbas_rad_mode = neighbor, O 14, H 6: each direction takes the count of its neighbor species
+	r0 = rule(h2o, uniform, {14, 6});
+	EXPECT_DOUBLE_EQ(r0(0, 1), fit6(d_oh));  // O seeing H
+	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh)); // H seeing O
+	EXPECT_DOUBLE_EQ(r0(1, 1), fit6(d_hh));  // 1.892, below the cap
+	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
 
-	// C-Cl (0.76 + 1.02 = 1.78) with neighbor ranges C 3.0, Cl 3.5: capped by the larger cutoff in both directions
-	CPKLAMatrixD c_cl = CPKLAMatrixD::Constant(m_IN, 2, 2, 3.0);
-	c_cl(0, 1) = 3.5;
-	c_cl(1, 1) = 3.5;
-	r0 = agnesi_r0_matrix(m_IN, {6, 17}, c_cl);
-	EXPECT_DOUBLE_EQ(r0(0, 1), 3.5 / 2.2);
-	EXPECT_DOUBLE_EQ(r0(1, 0), 3.5 / 2.2);
+	// cutoff_mode = neighbor, element (c, n) is the range of neighbor species n: O 4.0, H 3.0.
+	// Each direction is capped by its own cutoff.
+	CPKLAMatrixD neighbor = uniform;
+	neighbor(0, 1) = 3.0;
+	neighbor(1, 1) = 3.0;
+	r0 = rule(h2o, neighbor, {14, 14});
+	EXPECT_DOUBLE_EQ(r0(0, 1), 1.5); // 1.602, capped
+	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh));
+	EXPECT_DOUBLE_EQ(r0(1, 1), 1.5);
+	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
 
-	// H excluded as neighbor by a tiny range: r0 of O seeing H stays as without the exclusion
-	CPKLAMatrixD excluded = CPKLAMatrixD::Constant(m_IN, 2, 2, 4.0);
-	excluded(0, 1) = 0.1;
-	excluded(1, 1) = 0.1;
-	r0 = agnesi_r0_matrix(m_IN, h2o, excluded);
-	EXPECT_DOUBLE_EQ(r0(0, 1), 1.4);
-	EXPECT_DOUBLE_EQ(r0(1, 0), 1.4);
+	// H switched off as neighbor (range 0.1) with a count of 1: O and H seeing H get a tiny r0,
+	// H seeing O keeps its own
+	CPKLAMatrixD h_off = uniform;
+	h_off(0, 1) = 0.1;
+	h_off(1, 1) = 0.1;
+	r0 = rule(h2o, h_off, {14, 1});
+	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh));
+	EXPECT_DOUBLE_EQ(r0(0, 1), 0.5 * 0.1);
+	EXPECT_DOUBLE_EQ(r0(1, 1), 0.5 * 0.1);
+	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
 
-	// C-C (1.52) lies between the bounds
-	r0 = agnesi_r0_matrix(m_IN, {6}, CPKLAMatrixD::Constant(m_IN, 1, 1, 5.0));
-	EXPECT_DOUBLE_EQ(r0(0, 0), 0.76 + 0.76);
+	// C, N, O with rc = 10.0 (no cap): C-C, C-N, C-O and O-O set, covalent radii otherwise
+	r0 = rule({6, 7, 8}, CPKLAMatrixD::Constant(m_IN, 3, 3, 10.0), {14, 14, 14});
+	EXPECT_DOUBLE_EQ(r0(0, 0), fit10(1.2 / 1.15));
+	EXPECT_DOUBLE_EQ(r0(0, 1), fit10(1.15 / 1.15));
+	EXPECT_DOUBLE_EQ(r0(0, 2), fit10(1.25 / 1.15));
+	EXPECT_DOUBLE_EQ(r0(1, 1), fit10((0.71 + 0.71) / 1.15));
+	EXPECT_DOUBLE_EQ(r0(1, 2), fit10((0.71 + 0.66) / 1.15));
+	EXPECT_DOUBLE_EQ(r0(2, 2), fit10(1.5 / 1.15));
 }

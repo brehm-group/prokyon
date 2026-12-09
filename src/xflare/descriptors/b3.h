@@ -105,7 +105,7 @@ public:
 	#endif
 
 
-	// Switches to the Agnesi radial basis; r0_mat holds r0 for each pair of species
+	// Switches to the Agnesi radial basis; r0_mat holds r0 for each (central, neighbor) pair of species
 	void init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q );
 
 

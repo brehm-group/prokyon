@@ -3777,12 +3777,12 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 	m_IN.pkiprintf( PK_COL_WHITE, "\n >>>> Agnesi Transformation Setup of Kernel %d >>>>\n\n", KernelCount() );
 
 	m_IN.pkiprintf( "    ID |  Label |  Count |  Ord | Cov. Radius\n" );
-	m_IN.pkiprintf( "  -----|--------|--------|------|--------------------\n" );
+	m_IN.pkiprintf( "  -----|--------|--------|------|------------\n" );
 
 	for (int z=0;z<n_species;z++) {
 		const int Z = GetSystem()->m_iaTypeOrd[ z ];
 		if (Z < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::PrepareAgnesiR0Matrix(): Error: The Agnesi radial basis needs the element of atom type \"%s\", which is not an element symbol (case-sensitive, e.g. \"Cl\").\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::PrepareAgnesiR0Matrix(): Error: The Agnesi radial basis needs the element of atom type \"%s\", which is not an element symbol.\n\n",
 				GetSystem()->m_saTypes[ z ].c_str() );
 			PKABORT;
 		}
@@ -3816,8 +3816,9 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 
 
 	// First step: Create matrix of closest expected distances for element pairs.
-	// We use the sum of covalent radii. An exception is hydrogen, where we take 1.5 instead
+	// We use the sum of covalent radii. An exception is H-H, where we take 1.5 instead
 	// (not considering H-H bonds here). And for C-C, we pick 1.2 to account for triple bonds.
+	// O-O, C-O and C-N are set as well.
 	// Then, we divide these values by 1.15 to account for thermal oscillations.
 
 	// It is not critical if a pair of atoms goes below that distance. It is just in a region
@@ -3851,24 +3852,25 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 
 		inst.pkiprintf( "\n" );
 		inst.pkiprintf( "  Closest expected distance matrix:\n" );
+		inst.pkiprintf( "  (rows: central atom type, columns: neighbor atom type):\n\n" );
 
-		inst.pkiprintf( "    " );
+		inst.pkiprintf( "    %-4s", "" );
 		for (int zc=0;zc<n_species;zc++)
-			inst.pkiprintf( "%7s", labels[ zc ].c_str() );
+			inst.pkiprintf( "%8s", labels[ zc ].c_str() );
 		inst.pkiprintf( "\n" );
 
 		for (int zr=0;zr<n_species;zr++) {
-			inst.pkiprintf( "  %2s", labels[ zr ].c_str() );
+			inst.pkiprintf( "    %-4s", labels[ zr ].c_str() );
 			for (int zc=0;zc<n_species;zc++)
-				inst.pkiprintf( "  %5.3f", closest_mat( zr, zc ) );
+				inst.pkiprintf( "%8.3f", closest_mat( zr, zc ) );
 			inst.pkiprintf( "\n" );
 		}
 	}
 
 
-	// Now, we construct the Agnesi r0 matrix. We chose r0 for each pair so that the smallest
-	// expected distance still resides in the high-resultion regime. This depends on the number
-	// of radial basis functions used.
+	// Now, we construct the Agnesi r0 matrix. We chose r0 for each direction (central, neighbor) so
+	// that the smallest expected distance still resides in the high-resolution regime. This depends
+	// on the number of radial basis functions used.
 
 	CPKLAMatrixD r0_mat( inst, n_species, n_species );
 
@@ -3876,36 +3878,15 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 
 		for (int zc=0;zc<n_species;zc++) {
 
-			// Pick the smaller of both nbas_rad, but only if the corresponding cutoff is >= 0.5.
-			int tnbas = std::min<int>(
-				// MB: I hope I did not switch the rows and columns here...
-				cutoffs( zr, zc ) >= 0.5 ? nbas_rad[ zr ] : 1000,
-				cutoffs( zc, zr ) >= 0.5 ? nbas_rad[ zc ] : 1000
-			);
-
-			// If both cutoffs are < 0.5, use nbas_rad=4 as default
-			if (tnbas > 500)
-				tnbas = 4;
-
+			// Rows are central, columns neighbor species: cutoffs( c, n ) goes with nbas_rad[ n ].
+			// A direction switched off by a tiny cutoff gets a tiny r0, which is never used.
 			double r0 = agnesi_r0_from_rmin_and_N(
 				closest_mat( zr, zc ),
-				tnbas
+				nbas_rad[ zc ]
 			);
 
-			//const double min_cut = std::min( cutoffs( zr, zc ), cutoffs( zc, zr ) );
-
-			// Use smaller of both cutoffs, but ignore values < 0.5 (used to switch off certain neighbor species)
-			double min_cut = std::min(
-				cutoffs( zr, zc ) >= 0.5 ? cutoffs( zr, zc ) : 1000.0,
-				cutoffs( zc, zr ) >= 0.5 ? cutoffs( zc, zr ) : 1000.0
-			);
-
-			// If both values are < 0.5, just use 3.0
-			if (min_cut > 500.0)
-				min_cut = 3.0;
-
-			if (r0 > 0.5 * min_cut)
-				r0 = 0.5 * min_cut; // Never larger than 0.5 * min_cut
+			if (r0 > 0.5 * cutoffs( zr, zc ))
+				r0 = 0.5 * cutoffs( zr, zc ); // Never larger than 0.5 * cutoff
 
 			r0_mat( zr, zc ) = r0;
 		}
@@ -3916,16 +3897,17 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 
 		inst.pkiprintf( "\n" );
 		inst.pkiprintf( "  Agnesi r0 matrix:\n" );
+		inst.pkiprintf( "  (rows: central atom type, columns: neighbor atom type):\n\n" );
 
-		inst.pkiprintf( "    " );
+		inst.pkiprintf( "    %-4s", "" );
 		for (int zc=0;zc<n_species;zc++)
-			inst.pkiprintf( "%7s", labels[ zc ].c_str() );
+			inst.pkiprintf( "%8s", labels[ zc ].c_str() );
 		inst.pkiprintf( "\n" );
 
 		for (int zr=0;zr<n_species;zr++) {
-			inst.pkiprintf( "  %2s", labels[ zr ].c_str() );
+			inst.pkiprintf( "    %-4s", labels[ zr ].c_str() );
 			for (int zc=0;zc<n_species;zc++)
-				inst.pkiprintf( "  %5.3f", r0_mat( zr, zc ) );
+				inst.pkiprintf( "%8.3f", r0_mat( zr, zc ) );
 			inst.pkiprintf( "\n" );
 		}
 	}
