@@ -3870,7 +3870,7 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 	// expected distance still resides in the high-resultion regime. This depends on the number
 	// of radial basis functions used.
 
-	CPKLAMatrixD r0_mat( inst, n_species, n_species ); // = agnesi_r0_matrix( m_IN, GetSystem()->m_iaTypeOrd, cutoffs );
+	CPKLAMatrixD r0_mat( inst, n_species, n_species );
 
 	for (int zr=0;zr<n_species;zr++) {
 
@@ -3889,11 +3889,11 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 
 			double r0 = agnesi_r0_from_rmin_and_N(
 				closest_mat( zr, zc ),
-				std::min<int>( nbas_rad[ zr ], nbas_rad[ zc ] )
+				tnbas
 			);
 
 			//const double min_cut = std::min( cutoffs( zr, zc ), cutoffs( zc, zr ) );
-			// 
+
 			// Use smaller of both cutoffs, but ignore values < 0.5 (used to switch off certain neighbor species)
 			double min_cut = std::min(
 				cutoffs( zr, zc ) >= 0.5 ? cutoffs( zr, zc ) : 1000.0,
