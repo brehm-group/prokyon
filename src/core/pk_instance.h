@@ -131,7 +131,7 @@ public:
 			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_iHostOpenBLASThreadCount( 0 ), m_pModel( NULL ),
 			m_pSystem( NULL ), m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ),
 			m_bInsideProkyon( false ), m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ), m_bPosLimited( true ),
-			m_bRefFrcLimited( true ), m_bPredFrcLimited( true) {
+			m_bRefFrcLimited( true ), m_bPredFrcLimited( true), m_bUseOutLineBuf( false ) {
 	}
 
 

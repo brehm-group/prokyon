@@ -3662,7 +3662,7 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 	CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
 
 	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Radial Basis |  Cutoff Function | Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );
-	m_IN.pkiprintf( "  -----|------------------------|-------------|---------------|------------------|-------------|-------------------|-----------------------------------\n" );
+	m_IN.pkiprintf( "  -----|------------------------|-------------|---------------|------------------|-------------|-------------------|------------------\n" );
 
 	for (int z=0;z<(int)m_pImpl->m_pSGPModel->m_oaDescriptors.size();z++) {
 
@@ -3740,13 +3740,13 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 			if (z2 != 0)
 				m_IN.pkiprintf( "," );
 			m_IN.pkiprintf(
-				" %s:%6.2f",
+				" %s:%6.1f",
 				m_IN.GetSystem()->m_saTypes[ z2 ].c_str(),
 				(double)pdv.m_n_neighbors_by_type[ z2 ] / pdv.m_n_clusters_by_type[ z2 ]
 			);
 		}
 
-		m_IN.pkiprintf( "  )\n" );
+		m_IN.pkiprintf( " )\n" );
 	}
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Descriptor Statistics <<<<\n\n" );

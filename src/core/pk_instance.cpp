@@ -446,9 +446,16 @@ void CPKInstance::DestroyInstance() {
 
 		g_fStreamOut = stdout;
 		g_fStreamError = stderr;
+		g_fStreamWarning = stderr;
 		g_pFuncOut = NULL;
 		g_pFuncError = NULL;
+		g_pFuncWarning = NULL;
 		g_fPKLog = NULL;
+
+		g_bUseOutLineBuf = false;
+		g_pOutLineBuf_Info = NULL;
+		g_pOutLineBuf_Warning = NULL;
+		g_pOutLineBuf_Error = NULL;
 	}
 
 	m_bInitialized = false;
@@ -514,11 +521,6 @@ int CPKInstance::SetMaxThreadCount( int nthreads ) {
 
 void CPKInstance::HostToProkyon() {
 
-	if (!m_bInitialized) {
-		pkiprintf_err( "\nCPKInstance::HostToProkyon(): Error: Instance is not initialized.\n\n" );
-		PKABORT;
-	}
-
 	if (m_bInsideProkyon) {
 		pkiprintf_err( "\nCPKInstance::HostToProkyon(): Error: Already inside Prokyon.\n\n" );
 		PKABORT;
@@ -551,11 +553,6 @@ void CPKInstance::HostToProkyon() {
 
 
 void CPKInstance::ProkyonToHost() {
-
-	if (!m_bInitialized) {
-		pkiprintf_err( "\nCPKInstance::ProkyonToHost(): Error: Instance is not initialized.\n\n" );
-		PKABORT;
-	}
 
 	if (!m_bInsideProkyon) {
 		pkiprintf_err( "\nCPKInstance::ProkyonToHost(): Error: Was not inside Prokyon.\n\n" );
@@ -2376,6 +2373,7 @@ int CPKInstance::pkivprintf_err( PK_CONSOLE_COLOR col, const char *s, va_list ar
 
 	va_copy( args2, args );
 	va_copy( args3, args );
+	va_copy( args4, args );
 
 	if (m_fStreamError != NULL) {
 
@@ -2418,6 +2416,7 @@ int CPKInstance::pkivprintf_warn( const char *s, va_list args ) {
 
 	va_copy( args2, args );
 	va_copy( args3, args );
+	va_copy( args4, args );
 
 	if (m_fStreamWarning != NULL) {
 

@@ -1127,6 +1127,13 @@ public:
 	}
 
 
+	int GetFirstLineLength() const {
+		if (m_saLines.empty())
+			return -1;
+		return (int)m_saLines.front().length();
+	}
+
+
 	bool ExtractFirstLine( std::string & line ) {
 		if (m_saLines.empty())
 			return false;
