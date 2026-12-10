@@ -106,6 +106,9 @@ public:
 	bool ComputeZBLForces();
 
 
+	bool ComputeClosestSpeciesDistance();
+
+
 	// Unused
 	//int GetHighErrorAtomIndices( std::vector<int> & indices, double threshold ) const;
 
@@ -149,6 +152,8 @@ public:
 	bool m_bSnapshotKeptForTraining;
 
 	double m_fHighestZBLEnergy;
+
+	std::vector<std::vector<double>> m_faaClosestSpeciesDistance;
 
 
 private:
@@ -539,6 +544,31 @@ bool RunZBLRandomTest(
 	int maxFDAtoms = 5,
 	bool verbose = true
 );
+
+
+
+
+/***************************************************************************************
+****                                                                                ****
+****    Short self-contained code to find the closest distance for each             ****
+****    pair of species in a snapshot, both in the periodic and non-periodic        ****
+****    case. Can be e.g. used to tune the ZBL or Agnesi matrix elements.           ****
+****                                                                                ****
+***************************************************************************************/
+
+
+// Non-periodic case: returns n_species x n_species symmetric distance matrix.
+// Entries with no distinct atom pair (empty species or single-atom self-pair) are -1.0.
+std::vector<std::vector<double>> computeClosestSpeciesDistancesNonPeriodic(
+	const std::vector<CPKVector3> & coords, const std::vector<int> & species, int n_species );
+
+
+// 3D periodic case (general triclinic cell; columns of 'cell' are A, B, C).
+// Input coordinates are Cartesian and may be unwrapped outside the primary cell.
+// Entries with no distinct atom pair (empty species or single-atom self-pair) are -1.0.
+std::vector<std::vector<double>> computeClosestSpeciesDistancesPeriodic(
+	const std::vector<CPKVector3> & coords, const std::vector<int> & species,
+	int n_species, const CPKMatrix3 & cell, const CPKMatrix3 & inv_cell );
 
 
 

@@ -51,6 +51,7 @@ const char *GetSourceVersion_pk_system() {
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <random>
 #include <stdexcept>
@@ -526,6 +527,29 @@ bool CPKSnapshot::ComputeZBLForces() {
 		m_IN.pkiprintf_warn( "\nCPKSnapshot::ComputeZBLForces(): Warning.\n\n" );
 
 	PK_TIMER_STOP_2( XFLARE_ML_ComputeZBL );
+
+	return true;
+}
+
+
+
+
+bool CPKSnapshot::ComputeClosestSpeciesDistance() {
+
+	if (m_SYS.IsPeriodic())
+		m_faaClosestSpeciesDistance = computeClosestSpeciesDistancesPeriodic(
+			m_vaPositions,
+			m_SYS.m_iaType,
+			m_SYS.m_iNSpecies,
+			m_mCell,
+			m_mCellInverse
+		);
+	else
+		m_faaClosestSpeciesDistance = computeClosestSpeciesDistancesNonPeriodic(
+			m_vaPositions,
+			m_SYS.m_iaType,
+			m_SYS.m_iNSpecies
+		);
 
 	return true;
 }
@@ -2452,6 +2476,647 @@ bool RunZBLRandomTest(
 
 	return allPassed;
 }
+
+
+
+
+
+
+/***************************************************************************************
+****                                                                                ****
+****    Short self-contained code to find the closest distance for each             ****
+****    pair of species in a snapshot, both in the periodic and non-periodic        ****
+****    case. Can be e.g. used to tune the ZBL or Agnesi matrix elements.           ****
+****                                                                                ****
+***************************************************************************************/
+
+
+
+
+namespace detail {
+
+
+
+struct AtomPoint {
+	double x[ 3 ];
+	int atom_id;
+};
+
+
+
+struct AxisCompare {
+
+	AxisCompare( int a ) : axis( a ) {
+	}
+
+	bool operator () ( const AtomPoint & a, const AtomPoint & b ) const {
+		return a.x[ axis ] < b.x[ axis ];
+	}
+
+	int axis;
+};
+
+
+
+
+static inline double colDot( const double H[ 3 ][ 3 ], int c1, int c2 ) {
+
+	return H[ 0 ][ c1 ] * H[ 0 ][ c2 ] + H[ 1 ][ c1 ] * H[ 1 ][ c2 ] + H[ 2 ][ c1 ] * H[ 2 ][ c2 ];
+}
+
+
+
+
+// 3D lattice reduction (pairwise + triple reduction) on columns of H.
+// Preserves the physical lattice (unimodular integer transforms) and makes
+// basis vectors nearly orthogonal so KD-tree pruning and MIC stay fast.
+static bool reduceLattice( double H[ 3 ][ 3 ] ) {
+
+	bool any_changed = false;
+	const double eps_factor = 1.0 - 1.0e-12;
+
+	for (int iter = 0; iter < 100; iter++) {
+
+		bool iter_changed = false;
+
+		// Pairwise size reduction
+		for (int i = 0; i < 3; i++) {
+			for (int j = 0; j < 3; j++) {
+
+				if (i == j)
+					continue;
+
+				double nj2 = colDot( H, j, j );
+
+				if (nj2 <= 0.0)
+					continue;
+
+				double q = std::floor( colDot( H, i, j ) / nj2 + 0.5 );
+
+				if (q != 0.0) {
+
+					double cand[ 3 ];
+
+					cand[ 0 ] = H[ 0 ][ i ] - q * H[ 0 ][ j ];
+					cand[ 1 ] = H[ 1 ][ i ] - q * H[ 1 ][ j ];
+					cand[ 2 ] = H[ 2 ][ i ] - q * H[ 2 ][ j ];
+
+					double cand2 = cand[ 0 ] * cand[ 0 ] + cand[ 1 ] * cand[ 1 ] + cand[ 2 ] * cand[ 2 ];
+					double ni2 = colDot( H, i, i );
+
+					if (cand2 < ni2 * eps_factor) {
+						H[ 0 ][ i ] = cand[ 0 ];
+						H[ 1 ][ i ] = cand[ 1 ];
+						H[ 2 ][ i ] = cand[ 2 ];
+						iter_changed = true;
+						any_changed = true;
+					}
+				}
+			}
+		}
+
+		// Triple combinations: v0 +/- v1 +/- v2 replacing the longest basis vector
+		const double signs[ 2 ] = { -1.0, 1.0 };
+
+		for (int a = 0; a < 2; a++) {
+			for (int b = 0; b < 2; b++) {
+
+				double s1 = signs[ a ];
+				double s2 = signs[ b ];
+				double cand[ 3 ];
+				cand[ 0 ] = H[ 0 ][ 0 ] + s1 * H[ 0 ][ 1 ] + s2 * H[ 0 ][ 2 ];
+				cand[ 1 ] = H[ 1 ][ 0 ] + s1 * H[ 1 ][ 1 ] + s2 * H[ 1 ][ 2 ];
+				cand[ 2 ] = H[ 2 ][ 0 ] + s1 * H[ 2 ][ 1 ] + s2 * H[ 2 ][ 2 ];
+
+				double cand2 = cand[ 0 ] * cand[ 0 ] + cand[ 1 ] * cand[ 1 ] + cand[ 2 ] * cand[ 2 ];
+
+				int max_col = 0;
+				double max_n2 = colDot( H, 0, 0 );
+
+				for (int c = 1; c < 3; c++) {
+					double n2 = colDot( H, c, c );
+					if (n2 > max_n2) {
+						max_n2 = n2;
+						max_col = c;
+					}
+				}
+
+				if (cand2 < max_n2 * eps_factor) {
+					H[ 0 ][ max_col ] = cand[ 0 ];
+					H[ 1 ][ max_col ] = cand[ 1 ];
+					H[ 2 ][ max_col ] = cand[ 2 ];
+					iter_changed = true;
+					any_changed = true;
+				}
+			}
+		}
+
+		if (!iter_changed)
+			break;
+	}
+
+	return any_changed;
+}
+
+
+
+
+inline void invert3x3( const double A[ 3 ][ 3 ], double inv[ 3 ][ 3 ] ) {
+
+	double c00 = A[ 1 ][ 1 ] * A[ 2 ][ 2 ] - A[ 1 ][ 2 ] * A[ 2 ][ 1 ];
+	double c01 = A[ 1 ][ 2 ] * A[ 2 ][ 0 ] - A[ 1 ][ 0 ] * A[ 2 ][ 2 ];
+	double c02 = A[ 1 ][ 0 ] * A[ 2 ][ 1 ] - A[ 1 ][ 1 ] * A[ 2 ][ 0 ];
+	double det = A[ 0 ][ 0 ] * c00 + A[ 0 ][ 1 ] * c01 + A[ 0 ][ 2 ] * c02;
+
+	if (std::fabs(det) < 1e-12) {
+		pkprintf_err( "\ninvert3x3(): Error: Cell matrix is singular or nearly singular.\n\n" );
+		PKABORT;
+	}
+
+	double inv_det = 1.0 / det;
+	inv[ 0 ][ 0 ] = c00 * inv_det;
+	inv[ 1 ][ 0 ] = c01 * inv_det;
+	inv[ 2 ][ 0 ] = c02 * inv_det;
+
+	inv[ 0 ][ 1 ] = (A[ 0 ][ 2 ] * A[ 2 ][ 1 ] - A[ 0 ][ 1 ] * A[ 2 ][ 2 ]) * inv_det;
+	inv[ 1 ][ 1 ] = (A[ 0 ][ 0 ] * A[ 2 ][ 2 ] - A[ 0 ][ 2 ] * A[ 2 ][ 0 ]) * inv_det;
+	inv[ 2 ][ 1 ] = (A[ 0 ][ 1 ] * A[ 2 ][ 0 ] - A[ 0 ][ 0 ] * A[ 2 ][ 1 ]) * inv_det;
+
+	inv[ 0 ][ 2 ] = (A[ 0 ][ 1 ] * A[ 1 ][ 2 ] - A[ 0 ][ 2 ] * A[ 1 ][ 1 ]) * inv_det;
+	inv[ 1 ][ 2 ] = (A[ 0 ][ 2 ] * A[ 1 ][ 0 ] - A[ 0 ][ 0 ] * A[ 1 ][ 2 ]) * inv_det;
+	inv[ 2 ][ 2 ] = (A[ 0 ][ 0 ] * A[ 1 ][ 1 ] - A[ 0 ][ 1 ] * A[ 1 ][ 0 ]) * inv_det;
+}
+
+
+
+
+struct EuclideanMetric {
+
+	double axisScale( int ) const {
+		return 1.0;
+	}
+
+
+	double boxMinDistSq( const double q[ 3 ], const double bmin[ 3 ], const double bmax[ 3 ] ) const {
+
+		double dist2 = 0.0;
+		for (int k = 0; k < 3; k++) {
+			double d = 0.0;
+			if (q[ k ] < bmin[ k ])
+				d = bmin[ k ] - q[ k ];
+			else if (q[ k ] > bmax[ k ])
+				d = q[ k ] - bmax[ k ];
+			dist2 += d * d;
+		}
+		return dist2;
+	}
+
+
+	double pointDistSq( const double q[ 3 ], const double p[ 3 ], double ) const {
+		double dx = p[ 0 ] - q[ 0 ];
+		double dy = p[ 1 ] - q[ 1 ];
+		double dz = p[ 2 ] - q[ 2 ];
+		return dx * dx + dy * dy + dz * dz;
+	}
+};
+
+
+
+
+struct PeriodicMetric {
+
+	double H[ 3 ][ 3 ];
+	double invH[ 3 ][ 3 ];
+	double w[ 3 ];        // Perpendicular face spacings: 1 / ||row_k(invH)||
+	double half_min_w_sq; // (0.5 * min(w))^2 for O(1) MIC fast path
+	bool is_orthorhombic;
+
+
+	PeriodicMetric( const CPKMatrix3 & cell, const CPKMatrix3 & inv_cell ) {
+
+		for (int r = 0; r < 3; r++)
+			for (int c = 0; c < 3; c++)
+				H[ r ][ c ] = cell( r, c );
+
+		if (reduceLattice( H ))
+			invert3x3( H, invH );
+		else
+			for (int r = 0; r < 3; r++)
+				for (int c = 0; c < 3; c++)
+					invH[ r ][ c ] = inv_cell( r, c );
+
+		double min_w = std::numeric_limits<double>::infinity();
+
+		for (int k = 0; k < 3; k++) {
+			double row_norm = std::sqrt(
+				invH[ k ][ 0 ] * invH[ k ][ 0 ] +
+				invH[ k ][ 1 ] * invH[ k ][ 1 ] +
+				invH[ k ][ 2 ] * invH[ k ][ 2 ]);
+			if (row_norm <= 0.0) {
+				pkprintf_err( "\nPeriodicMetric::PeriodicMetric(): Error: Invalid inverse cell matrix.\n\n" );
+				PKABORT;
+			}
+			w[ k ] = 1.0 / row_norm;
+			if (w[ k ] < min_w)
+				min_w = w[ k ];
+		}
+
+		double safe_half_w = 0.5 * min_w * (1.0 - 1.0e-9);
+		half_min_w_sq = safe_half_w * safe_half_w;
+
+		double n0 = std::sqrt( colDot( H, 0, 0 ) );
+		double n1 = std::sqrt( colDot( H, 1, 1 ) );
+		double n2 = std::sqrt( colDot( H, 2, 2 ) );
+		is_orthorhombic =
+			(std::fabs( colDot( H, 0, 1 ) ) <= 1e-12 * n0 * n1) &&
+			(std::fabs( colDot( H, 0, 2 ) ) <= 1e-12 * n0 * n2) &&
+			(std::fabs( colDot( H, 1, 2 ) ) <= 1e-12 * n1 * n2);
+	}
+
+
+	void toWrappedFractional( const CPKVector3 & r, double s[ 3 ] ) const {
+
+		for (int k = 0; k < 3; k++) {
+			double val = invH[ k ][ 0 ] * r[ 0 ] + invH[ k ][ 1 ] * r[ 1 ] + invH[ k ][ 2 ] * r[ 2 ];
+			val -= std::floor( val );
+			if (val >= 1.0)
+				val = 0.0;
+			s[ k ] = val;
+		}
+	}
+
+
+	double axisScale( int k ) const {
+		return w[ k ];
+	}
+
+
+	double boxMinDistSq( const double q[ 3 ], const double bmin[ 3 ], const double bmax[ 3 ] ) const {
+
+		double d2[ 3 ];
+		for (int k = 0; k < 3; k++) {
+			double d = 0.0;
+			if (q[ k ] < bmin[ k ]) {
+				double d_direct = bmin[ k ] - q[ k ];
+				double d_wrap = q[ k ] + (1.0 - bmax[ k ]);
+				d = (d_direct < d_wrap) ? d_direct : d_wrap;
+			} else if (q[ k ] > bmax[ k ]) {
+				double d_direct = q[ k ] - bmax[ k ];
+				double d_wrap = (1.0 - q[ k ]) + bmin[ k ];
+				d = (d_direct < d_wrap) ? d_direct : d_wrap;
+			}
+			double wd = w[ k ] * d;
+			d2[ k ] = wd * wd;
+		}
+		if (is_orthorhombic)
+			return d2[ 0 ] + d2[ 1 ] + d2[ 2 ];
+		double m = (d2[ 0 ] > d2[ 1 ]) ? d2[ 0 ] : d2[ 1 ];
+		return (m > d2[ 2 ]) ? m : d2[ 2 ];
+	}
+
+
+	// Exact Minimum Image Convention distance squared (only guarantees exactness
+	// for distances < best_dist2; otherwise returns a valid upper bound >= best_dist2).
+	double pointDistSq( const double q[ 3 ], const double p[ 3 ], double best_dist2 ) const {
+
+		double ds[ 3 ];
+		for (int k = 0; k < 3; k++) {
+			double d = p[ k ] - q[ k ];
+			ds[ k ] = d - std::floor( d + 0.5 );
+		}
+
+		double dr0 = H[ 0 ][ 0 ] * ds[ 0 ] + H[ 0 ][ 1 ] * ds[ 1 ] + H[ 0 ][ 2 ] * ds[ 2 ];
+		double dr1 = H[ 1 ][ 0 ] * ds[ 0 ] + H[ 1 ][ 1 ] * ds[ 1 ] + H[ 1 ][ 2 ] * ds[ 2 ];
+		double dr2 = H[ 2 ][ 0 ] * ds[ 0 ] + H[ 2 ][ 1 ] * ds[ 1 ] + H[ 2 ][ 2 ] * ds[ 2 ];
+		double min_d2 = dr0 * dr0 + dr1 * dr1 + dr2 * dr2;
+
+		double bound2 = (min_d2 < best_dist2) ? min_d2 : best_dist2;
+
+		if (is_orthorhombic || (bound2 < half_min_w_sq))
+			return min_d2;
+
+		double r_bound = std::sqrt( bound2 );
+		int max_n[ 3 ];
+
+		for (int k = 0; k < 3; k++)
+			max_n[ k ] = (int)std::floor( r_bound / w[ k ] + 0.5 + 1.0e-9 );
+
+		for (int n0 = -max_n[ 0 ]; n0 <= max_n[ 0 ]; n0++) {
+			double s0 = ds[ 0 ] + n0;
+			for (int n1 = -max_n[ 1 ]; n1 <= max_n[ 1 ]; n1++) {
+				double s1 = ds[ 1 ] + n1;
+				for (int n2 = -max_n[ 2 ]; n2 <= max_n[ 2 ]; n2++) {
+					if ((n0 == 0) && (n1 == 0) && (n2 == 0))
+						continue;
+					double s2 = ds[ 2 ] + n2;
+					double rx = H[ 0 ][ 0 ] * s0 + H[ 0 ][ 1 ] * s1 + H[ 0 ][ 2 ] * s2;
+					double ry = H[ 1 ][ 0 ] * s0 + H[ 1 ][ 1 ] * s1 + H[ 1 ][ 2 ] * s2;
+					double rz = H[ 2 ][ 0 ] * s0 + H[ 2 ][ 1 ] * s1 + H[ 2 ][ 2 ] * s2;
+					double d2 = rx * rx + ry * ry + rz * rz;
+					if (d2 < min_d2)
+						min_d2 = d2;
+				}
+			}
+		}
+
+		return min_d2;
+	}
+};
+
+
+
+
+template <typename Metric>
+class SpeciesKDTree {
+public:
+
+	std::vector<AtomPoint> points;
+
+	void build( std::vector<AtomPoint> & input_points, const Metric & metric ) {
+
+		points.swap( input_points );
+		nodes.clear();
+		if (points.empty())
+			return;
+		nodes.reserve( 2 * (points.size() / LEAF_SIZE + 1) );
+		buildNode( 0, (int)points.size(), metric );
+	}
+
+
+	void search(const AtomPoint &query, const Metric &metric, double &best_dist2) const {
+
+		if (nodes.empty())
+			return;
+
+		searchNode( 0, query, metric, best_dist2 );
+	}
+
+
+private:
+
+	static const int LEAF_SIZE = 16;
+
+	struct Node {
+		double bmin[ 3 ];
+		double bmax[ 3 ];
+		int left;
+		int right;
+		int start;
+		int count;
+	};
+
+
+	std::vector<Node> nodes;
+
+
+	int buildNode( int start, int count, const Metric & metric ) {
+
+		int node_idx = (int)nodes.size();
+		nodes.push_back(Node());
+
+		double bmin[ 3 ] = { points[ start ].x[ 0 ], points[ start ].x[ 1 ], points[ start ].x[ 2 ] };
+		double bmax[ 3 ] = { points[ start ].x[ 0 ], points[ start ].x[ 1 ], points[ start ].x[ 2 ] };
+		for (int i = start + 1; i < start + count; i++) {
+			for (int k = 0; k < 3; k++) {
+				double v = points[ i ].x[ k ];
+				if (v < bmin[ k ])
+					bmin[ k ] = v;
+				if (v > bmax[ k ])
+					bmax[ k ] = v;
+			}
+		}
+
+		for (int k = 0; k < 3; k++) {
+			nodes[ node_idx ].bmin[ k ] = bmin[ k ];
+			nodes[ node_idx ].bmax[ k ] = bmax[ k ];
+		}
+		nodes[ node_idx ].start = start;
+		nodes[ node_idx ].count = count;
+
+		if (count <= LEAF_SIZE) {
+			nodes[ node_idx ].left = -1;
+			nodes[ node_idx ].right = -1;
+			return node_idx;
+		}
+
+		int split_axis = 0;
+		double max_span = -1.0;
+		for (int k = 0; k < 3; k++) {
+			double span = (bmax[ k ] - bmin[ k ]) * metric.axisScale( k );
+			if (span > max_span) {
+				max_span = span;
+				split_axis = k;
+			}
+		}
+
+		int half = count / 2;
+		std::nth_element(
+			points.begin() + start,
+			points.begin() + start + half,
+			points.begin() + start + count,
+			AxisCompare( split_axis ) );
+
+		int left_idx = buildNode( start, half, metric );
+		int right_idx = buildNode( start + half, count - half, metric );
+		nodes[ node_idx ].left = left_idx;
+		nodes[ node_idx ].right = right_idx;
+		return node_idx;
+	}
+
+
+	void searchNode( int node_idx, const AtomPoint & query, const Metric & metric, double & best_dist2 ) const {
+
+		const Node & node = nodes[ node_idx ];
+
+		if (node.left == -1) {
+			int end = node.start + node.count;
+			for (int i = node.start; i < end; i++) {
+				if (points[ i ].atom_id == query.atom_id)
+					continue;
+				double d2 = metric.pointDistSq( query.x, points[ i ].x, best_dist2 );
+				if (d2 < best_dist2)
+					best_dist2 = d2;
+			}
+			return;
+		}
+
+		const Node & left_node  = nodes[ node.left ];
+		const Node & right_node = nodes[ node.right ];
+		double d_left  = metric.boxMinDistSq( query.x, left_node.bmin,  left_node.bmax );
+		double d_right = metric.boxMinDistSq( query.x, right_node.bmin, right_node.bmax );
+
+		if (d_left < d_right) {
+			if (d_left < best_dist2)
+				searchNode( node.left, query, metric, best_dist2 );
+			if (d_right < best_dist2)
+				searchNode( node.right, query, metric, best_dist2 );
+		} else {
+			if (d_right < best_dist2)
+				searchNode( node.right, query, metric, best_dist2 );
+			if (d_left < best_dist2)
+				searchNode( node.left, query, metric, best_dist2 );
+		}
+	}
+};
+
+
+
+
+template <typename Metric>
+std::vector<std::vector<double>> solveAllSpeciesPairs(
+	std::vector<std::vector<AtomPoint>> & grouped_points,
+	int n_species,
+	const Metric & metric ) {
+
+
+	std::vector<SpeciesKDTree<Metric>> trees( n_species );
+
+	for (int s = 0; s < n_species; s++)
+		trees[ s ].build( grouped_points[ s ], metric );
+
+	std::vector<std::vector<double>> result( n_species, std::vector<double>( n_species, -1.0 ) );
+
+	for (int s1 = 0; s1 < n_species; s1++) {
+		for (int s2 = s1; s2 < n_species; s2++) {
+
+			int n1 = (int)trees[ s1 ].points.size();
+			int n2 = (int)trees[ s2 ].points.size();
+
+			if (s1 == s2) {
+				if (n1 < 2)
+					continue;
+			} else {
+				if ((n1 == 0) || (n2 == 0))
+					continue;
+			}
+
+			// Always query the smaller species against the larger species' tree
+			const std::vector<AtomPoint> & query_pts  = (n1 <= n2) ? trees[ s1 ].points : trees[ s2 ].points;
+			const SpeciesKDTree<Metric> & target_tree = (n1 <= n2) ? trees[ s2 ] : trees[ s1 ];
+			const int n_queries = (int)query_pts.size();
+
+			double global_best2 = std::numeric_limits<double>::infinity();
+
+			PK_PRAGMA_OMP( "omp parallel if(n_queries >= 64)" )
+			{
+				double local_best2 = std::numeric_limits<double>::infinity();
+
+				PK_PRAGMA_OMP( "omp for schedule(dynamic, 32)" )
+				for (int i = 0; i < n_queries; i++)
+					target_tree.search( query_pts[ i ], metric, local_best2 );
+
+				PK_PRAGMA_OMP( "omp critical" )
+				{
+					if (local_best2 < global_best2)
+						global_best2 = local_best2;
+				}
+			}
+
+			double min_dist = std::sqrt( global_best2 );
+			result[ s1 ][ s2 ] = min_dist;
+			result[ s2 ][ s1 ] = min_dist;
+		}
+	}
+
+	return result;
+}
+
+
+
+
+inline void validateInputs(
+	const std::vector<CPKVector3> & coords,
+	const std::vector<int> & species,
+	int n_species ) {
+
+	if (coords.size() != species.size()) {
+		pkprintf_err( "\nvalidateInputs(): Error: Coords and species must have the same length.\n\n" );
+		PKABORT;
+	}
+
+	if (n_species < 0) {
+		pkprintf_err( "\nvalidateInputs(): Error: n_species must be non-negative.\n\n" );
+		PKABORT;
+	}
+
+	int n_atoms = (int)species.size();
+
+	for (int i = 0; i < n_atoms; i++) {
+		if ((species[ i ] < 0) || (species[ i ] >= n_species)) {
+			pkprintf_err( "\nvalidateInputs(): Error: Species index out of range [0, n_species - 1].\n\n" );
+			PKABORT;
+		}
+	}
+}
+
+} // namespace detail
+
+
+
+
+// Non-periodic case: returns n_species x n_species symmetric distance matrix.
+// Entries with no distinct atom pair (empty species or single-atom self-pair) are -1.0.
+std::vector<std::vector<double>> computeClosestSpeciesDistancesNonPeriodic(
+	const std::vector<CPKVector3> & coords,
+	const std::vector<int> & species,
+	int n_species ) {
+
+	detail::validateInputs( coords, species, n_species );
+
+	if (n_species == 0)
+		return std::vector<std::vector<double>>();
+
+	std::vector<std::vector<detail::AtomPoint>> grouped( n_species );
+
+	int n_atoms = (int)coords.size();
+
+	for (int i = 0; i < n_atoms; i++) {
+		detail::AtomPoint pt;
+		pt.x[ 0 ] = coords[ i ][ 0 ];
+		pt.x[ 1 ] = coords[ i ][ 1 ];
+		pt.x[ 2 ] = coords[ i ][ 2 ];
+		pt.atom_id = i;
+		grouped[ species[ i ] ].push_back( pt );
+	}
+
+	detail::EuclideanMetric metric;
+
+	return detail::solveAllSpeciesPairs( grouped, n_species, metric );
+}
+
+
+
+
+// 3D periodic case (general triclinic cell; columns of 'cell' are A, B, C).
+// Input coordinates are Cartesian and may be unwrapped outside the primary cell.
+// Entries with no distinct atom pair (empty species or single-atom self-pair) are -1.0.
+std::vector<std::vector<double>> computeClosestSpeciesDistancesPeriodic(
+	const std::vector<CPKVector3> & coords,
+	const std::vector<int> & species,
+	int n_species,
+	const CPKMatrix3 & cell,
+	const CPKMatrix3 & inv_cell ) {
+
+	detail::validateInputs( coords, species, n_species );
+
+	if (n_species == 0)
+		return std::vector<std::vector<double>>();
+
+	detail::PeriodicMetric metric( cell, inv_cell );
+
+	std::vector<std::vector<detail::AtomPoint>> grouped( n_species );
+	int n_atoms = (int)coords.size();
+
+	for (int i = 0; i < n_atoms; i++) {
+		detail::AtomPoint pt;
+		metric.toWrappedFractional( coords[ i ], pt.x );
+		pt.atom_id = i;
+		grouped[ species[ i ] ].push_back( pt );
+	}
+
+	return detail::solveAllSpeciesPairs( grouped, n_species, metric );
+}
+
 
 
 
