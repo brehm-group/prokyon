@@ -339,9 +339,9 @@ public:
 	int PreviewSnapshot();
 
 
-	// Continues the snapshot numbering of a restarted run; only before the first snapshot
+	// Continues the snapshot numbering of a restarted run; only before the first snapshot (a preview is not numbered)
 	int SetSnapshotCounter( int i ) {
-		if (m_pCurrentSnapshot != NULL) {
+		if ((m_pCurrentSnapshot != NULL) && (m_pCurrentSnapshot != m_pPreviewSnapshot)) {
 			pkiprintf_err( "\nCPKInstance::SetSnapshotCounter(): Error: Must be called before the first snapshot.\n\n" );
 			return PK_ERR_INVALID_CALL;
 		}

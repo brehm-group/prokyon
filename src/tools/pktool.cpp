@@ -83,7 +83,7 @@ public:
 		max  = 0.0;
 
 		for (z=0;z<(int)m_vaPositions.size()*3;z++) {
-			tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaAdjustedReferenceForces[ z/3 ][ z%3 ];
+			tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaReferenceForces[ z/3 ][ z%3 ];
 			mae += fabs( tf );
 			rmse += tf * tf;
 			if (fabs( tf ) > max)
@@ -97,7 +97,7 @@ public:
 
 		// Per-component RMS, as CPKSnapshot::CalcAtomForceDeviation() (the unit of high_err_thresh)
 		for (z=0;z<(int)m_vaPositions.size();z++)
-			m_faAtomForceErrors[ z ] = sqrt( (m_vaPredictedForces[ z ] - m_vaAdjustedReferenceForces[ z ]).GetLengthSqr() / 3.0 );
+			m_faAtomForceErrors[ z ] = sqrt( (m_vaPredictedForces[ z ] - m_vaReferenceForces[ z ]).GetLengthSqr() / 3.0 );
 	}
 
 
@@ -106,7 +106,6 @@ public:
 
 	std::vector<CPKVector3> m_vaPositions;        // In Angstrom
 	std::vector<CPKVector3> m_vaReferenceForces;  // In KJ mol^-1 Angstrom^-1
-	std::vector<CPKVector3> m_vaAdjustedReferenceForces;  // Only used to subtract ZBL forces later
 	std::vector<CPKVector3> m_vaPredictedForces;  // In KJ mol^-1 Angstrom^-1
 	std::vector<double> m_faAtomForceErrors;
 	std::vector<std::string> m_saLabels;
@@ -310,8 +309,6 @@ bool ReadTrajectory(
 		// Convert CP2k force unit (Hartree Bohr^-1) to Prokyon's unit (KJ mol^-1 Angstrom^-1)
 		for (z=0;z<(int)psnap->m_vaReferenceForces.size();z++)
 			psnap->m_vaReferenceForces[ z ] *= ENER_HARTREE2KJMOL / (LEN_AU2PM / 100.0);
-
-		psnap->m_vaAdjustedReferenceForces.assign( psnap->m_vaReferenceForces.begin(), psnap->m_vaReferenceForces.end() );
 
 		g_oaSnapshots.push_back( psnap );
 
@@ -842,13 +839,6 @@ int main( int argc, char *argv[] ) {
 
 
 			CPKSnapshot_XFlare *psnap_xf = (CPKSnapshot_XFlare*)m_IN.GetCurrentSnapshot();
-
-
-			// This part is a little hacky, it only concerns pktool.
-			// In the real run, we subtract the ZBL forces in TrainOnSnapshot().
-			if (model->IsZBLActive())
-				for (int z3=0;z3<m_IN.GetSystem()->GetAtomCount();z3++)
-					psnap->m_vaAdjustedReferenceForces[ z3 ] -= psnap_xf->m_vaZBLForces[ z3 ];
 
 
 			total_load_time += t_load;

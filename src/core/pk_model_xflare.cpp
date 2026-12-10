@@ -284,8 +284,21 @@ int CPKModel_XFlare::InitializeModel() {
 
 		m_IN.pkiprintf( PK_COL_WHITE, "\n  >>>> Ziegler-Biersack-Littmark (ZBL) Repulsion Potential Setup >>>>\n\n" );
 
-		if (m_SYS.m_bUnknownElements)
-			m_IN.pkiprintf_warn( "Warning: Some species have unknown ordinal number, can't compute ZBL forces for those.\n\n ");
+		// Species that are not elements get Z = 0, the non-interacting dummy of the engine
+		std::vector<int> zbl_ord( m_SYS.m_iaTypeOrd );
+
+		for (int za=0;za<m_SYS.m_iNSpecies;za++)
+			if (zbl_ord[ za ] < 0)
+				zbl_ord[ za ] = 0;
+
+		if (m_SYS.m_bUnknownElements) {
+			m_IN.pkiprintf_warn( "Warning: Some species have unknown ordinal number, can't compute ZBL forces for those.\n" );
+			m_IN.pkiprintf_warn( "    Species without ZBL:" );
+			for (int za=0;za<m_SYS.m_iNSpecies;za++)
+				if (zbl_ord[ za ] == 0)
+					m_IN.pkiprintf_warn( " %s", m_SYS.m_saTypes[ za ].c_str() );
+			m_IN.pkiprintf_warn( "\n\n" );
+		}
 
 		m_IN.pkiprintf( "    Using alpha = %f\n", m_fZBLAlpha );
 
@@ -295,8 +308,13 @@ int CPKModel_XFlare::InitializeModel() {
 
 			for (int zb=0;zb<m_SYS.m_iNSpecies;zb++) {
 
-				const int ZA = m_SYS.m_iaTypeOrd[ za ];
-				const int ZB = m_SYS.m_iaTypeOrd[ zb ];
+				const int ZA = zbl_ord[ za ];
+				const int ZB = zbl_ord[ zb ];
+
+				if ((ZA == 0) || (ZB == 0)) { // Not used by the engine
+					bondlenmatrix( za, zb ) = 0.0;
+					continue;
+				}
 
 				const double rA = cordero_covalent_radius( ZA );
 				const double rB = cordero_covalent_radius( ZB );
@@ -329,87 +347,69 @@ int CPKModel_XFlare::InitializeModel() {
 
 		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
 			m_IN.pkiprintf( "    %-4s", m_SYS.m_saTypes[ zr ].c_str() );
-			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
-				m_IN.pkiprintf( "%8.3f", bondlenmatrix( zr, zc ) );
+			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++) {
+				if ((zbl_ord[ zr ] == 0) || (zbl_ord[ zc ] == 0))
+					m_IN.pkiprintf( "%8s", "-" );
+				else
+					m_IN.pkiprintf( "%8.3f", bondlenmatrix( zr, zc ) );
+			}
 			m_IN.pkiprintf( "\n" );
 		}
 
 
 		if ((m_pPreviewSnapshot != NULL) && (m_pPreviewSnapshot->m_faaClosestSpeciesDistance.size() != 0)) {
+
+			// Lowest adapted bond length relative to the tabulated one: overlapping atoms or close contacts
+			// in the first frame must not switch ZBL off for the pair
+			constexpr double bondlen_floor = 0.8;
+
 			m_IN.pkiprintf( "\n    Adapting bond lengths to first frame...\n" );
 			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
-				for (int zc=0;zc<m_SYS.m_iNSpecies;zc++) {
+				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++) {
 					const double dist = m_pPreviewSnapshot->m_faaClosestSpeciesDistance[ zr ][ zc ];
 					if ((dist > 0.0) && (dist < bondlenmatrix( zr, zc ))) {
+						const double minlen = bondlen_floor * bondlenmatrix( zr, zc );
+						double newlen = dist;
+						if (dist < minlen) {
+							m_IN.pkiprintf_warn( "      Warning: The closest %s - %s distance %.3f in the preview snapshot is below %.1f times the tabulated bond length, using %.3f.\n",
+								m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), dist, bondlen_floor, minlen );
+							newlen = minlen;
+						}
 						m_IN.pkiprintf( "      %2s - %2s bond length was reduced to %.3f based on preview snapshot.\n",
-							m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), dist );
-						bondlenmatrix( zr, zc ) = dist;
-						bondlenmatrix( zc, zr ) = dist;
+							m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), newlen );
+						bondlenmatrix( zr, zc ) = newlen;
+						bondlenmatrix( zc, zr ) = newlen;
 					}
 				}
 			}
 		}
+
+		// Kept for the state file: a restart uses these instead of adapting to its own first frame
+		m_faZBLBondLengths.resize( m_SYS.m_iNSpecies * m_SYS.m_iNSpecies );
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
+				m_faZBLBondLengths[ zr*m_SYS.m_iNSpecies + zc ] = bondlenmatrix( zr, zc );
 
 		// Apply alpha distance scaling factor
 		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
 			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
 				bondlenmatrix( zr, zc ) *= m_fZBLAlpha;
 
+		PrintZBLCutoffs();
+
 		m_SYS.m_pZBLEngine = new CPKZBLPotential(
 			m_IN,
 			m_SYS.m_iaType,
-			m_SYS.m_iaTypeOrd,
+			zbl_ord,
 			bondlenmatrix,
-			1.0e6, // The highest ZBL energy [kJ mol^-1] which we allow before we ignore a pair
+			1.0e6, // The highest ZBL energy [kJ mol^-1] which we allow before we cap a pair
 			5
 		);
 
 
-		if (m_bZBLExportPotential) {
-
-			constexpr int resolution = 500;
-
-			std::vector<std::vector<std::vector<std::pair<double,double>>>> aapot;
-
-			aapot.resize( m_SYS.m_iNSpecies );
-			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
-				aapot[ zr ].resize( m_SYS.m_iNSpecies );
-
-			double rcutmax = 0.0;
-
-			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
-				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
-					if (bondlenmatrix( zr, zc ) > rcutmax)
-						rcutmax = bondlenmatrix( zr, zc );
-
-			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
-				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
-					aapot[ zr ][ zc ] = m_SYS.m_pZBLEngine->ExportPotentialGrid(
-						zr, zc, 0.1, rcutmax + 1.0, resolution );
-
-			FILE *a = fopen( "zbl_potential.csv", "wb" );
-
-			fprintf( a, "#Distance" );
-			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
-				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
-					fprintf( a, "; Pair %s-%s", m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str() );
-			fprintf( a, "\n" );
-
-			for (int i=0;i<resolution;i++) {
-				fprintf( a, "%10.7f", aapot[ 0 ][ 0 ][ i ].first );
-				for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
-					for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
-						fprintf( a, "; %.10E", aapot[ zr ][ zc ][ i ].second );
-				fprintf( a, "\n" );
-			}
-
-			fclose( a );
-		}
-
-
 		m_IN.pkiprintf( PK_COL_WHITE, "\n  <<<< Ziegler-Biersack-Littmark (ZBL) Repulsion Potential Setup <<<<\n\n" );
 	}
-	
+
 
 	if (m_IN.GetRestart() != 0) {
 		if ((ret = ReadRestartFile()) != PK_SUCCESS) {
@@ -418,6 +418,44 @@ int CPKModel_XFlare::InitializeModel() {
 			FreeModelData();
 			return ret;
 		}
+	}
+
+
+	// After the restart, which may restore the bond lengths of the earlier run
+	if (m_bZBLRepulsion && m_bZBLExportPotential) {
+
+		constexpr int resolution = 500;
+
+		std::vector<std::vector<std::vector<std::pair<double,double>>>> aapot;
+
+		aapot.resize( m_SYS.m_iNSpecies );
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+			aapot[ zr ].resize( m_SYS.m_iNSpecies );
+
+		const double rcutmax = m_SYS.m_pZBLEngine->GetMaxCutoff();
+
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+			for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
+				aapot[ zr ][ zc ] = m_SYS.m_pZBLEngine->ExportPotentialGrid(
+					zr, zc, 0.1, rcutmax + 1.0, resolution );
+
+		FILE *a = OpenFileWrite( "zbl-potential.csv" );
+
+		fprintf( a, "#Distance" );
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+			for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
+				fprintf( a, "; Pair %s-%s", m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str() );
+		fprintf( a, "\n" );
+
+		for (int i=0;i<resolution;i++) {
+			fprintf( a, "%10.7f", aapot[ 0 ][ 0 ][ i ].first );
+			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
+					fprintf( a, "; %.10E", aapot[ zr ][ zc ][ i ].second );
+			fprintf( a, "\n" );
+		}
+
+		fclose( a );
 	}
 
 
@@ -1007,9 +1045,12 @@ int CPKModel_XFlare::Predict() {
 	}
 
 
-	if (m_bZBLRepulsion)
+	if (m_bZBLRepulsion) {
 		for (z=0;z<AtomCount();z++)
 			pfs->m_vaPredictedForces[ z ] += pfs->m_vaZBLForces[ z ];
+		if (m_bPredictEnergy)
+			pfs->m_fPredictedEnergy += pfs->m_fZBLEnergy;
+	}
 
 
 	// ML step: no training on this snapshot follows, so the kept kernel is no longer needed
@@ -1184,11 +1225,6 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 	}
 
 
-	if (m_bZBLRepulsion)
-		for (z=0;z<AtomCount();z++)
-			pfs->m_vaReferenceForces[ z ] -= pfs->m_vaZBLForces[ z ];
-
-
 	if (m_oaTrainingStructures.size() == 0) {
 
 		// In the first frame, there is no prediction yet, and therefore also no real force error...
@@ -1346,12 +1382,19 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 	for (z=0;z<3*GetSystem()->GetAtomCount();z++)
 		str->m_forces( z ) = pfs->m_vaReferenceForces[ z/3 ][ z%3 ] * m_fUnitFactor;
 
+	// The model learns reference minus ZBL, Predict() adds ZBL back
+	if (m_bZBLRepulsion)
+		for (z=0;z<3*GetSystem()->GetAtomCount();z++)
+			str->m_forces( z ) -= pfs->m_vaZBLForces[ z/3 ][ z%3 ] * m_fUnitFactor;
+
 	if (m_bPredictEnergy && pfs->m_bRefEnergySet) {
 		str->m_energy.Resize( 1 );
 		if (m_bReferenceEnergyOffsetSet)
 			str->m_energy( 0 ) = (pfs->m_fReferenceEnergy - m_fReferenceEnergyOffset) * m_fUnitFactor;
 		else
 			str->m_energy( 0 ) = pfs->m_fReferenceEnergy * m_fUnitFactor;
+		if (m_bZBLRepulsion)
+			str->m_energy( 0 ) -= pfs->m_fZBLEnergy * m_fUnitFactor;
 	} else
 		str->m_energy.Clear();
 
@@ -3017,6 +3060,13 @@ int CPKModel_XFlare::ReadRestartFile() {
 	if (ps != NULL)
 		ps->GetFlag_Silent( m_sArchiveUnitLast, "archive_unit" );
 
+	// The labels below use the ZBL settings of the input and the bond lengths of the earlier run
+	if (ps != NULL) {
+		CheckZBLSettings( ps );
+		if (m_bZBLRepulsion)
+			RestoreZBLBondLengths( ps );
+	}
+
 	/*************************************************************************/
 
 	m_IN.pkiprintf( "(b) Restoring the model data...\n\n" );
@@ -3060,9 +3110,18 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 		snap->m_pStructure = (void*)str;
 
+		// The restart file holds the raw reference, the labels use the ZBL settings of this run
+		if (m_bZBLRepulsion)
+			if (!snap->ComputeZBLForces())
+				m_IN.pkiprintf_warn( "\nCPKModel_XFlare::ReadRestartFile(): Warning while computing ZBL forces.\n\n" );
+
 		str->m_forces.Resize( 3*GetSystem()->GetAtomCount() );
 		for (z2=0;z2<3*GetSystem()->GetAtomCount();z2++)
 			str->m_forces( z2 ) = snap->m_vaReferenceForces[ z2/3 ][ z2%3 ] * m_fUnitFactor;
+
+		if (m_bZBLRepulsion)
+			for (z2=0;z2<3*GetSystem()->GetAtomCount();z2++)
+				str->m_forces( z2 ) -= snap->m_vaZBLForces[ z2/3 ][ z2%3 ] * m_fUnitFactor;
 
 		// Mirror the AddTrainingStructure: only attach an energy label when energy training is enabled for this run
 		if (m_bPredictEnergy && snap->m_bRefEnergySet) {
@@ -3071,6 +3130,8 @@ int CPKModel_XFlare::ReadRestartFile() {
 				str->m_energy( 0 ) = (snap->m_fReferenceEnergy - m_fReferenceEnergyOffset) * m_fUnitFactor;
 			else
 				str->m_energy( 0 ) = snap->m_fReferenceEnergy * m_fUnitFactor;
+			if (m_bZBLRepulsion)
+				str->m_energy( 0 ) -= snap->m_fZBLEnergy * m_fUnitFactor;
 		} else
 			str->m_energy.Clear();
 
@@ -3282,8 +3343,18 @@ int CPKModel_XFlare::ReadRestartFile() {
 		delete pstate;
 
 	// Frames of the continued run are numbered after the last restored one
-	if (snaparr.back()->m_iID >= 0)
-		m_IN.SetSnapshotCounter( snaparr.back()->m_iID + 1 );
+	if (snaparr.back()->m_iID >= 0) {
+		if ((ret = m_IN.SetSnapshotCounter( snaparr.back()->m_iID + 1 )) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Could not continue the snapshot numbering (%s).\n\n",
+				PK_GetErrorIDString( ret ) );
+			PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
+			#ifdef PK_TIMING_LEVEL
+				if (m_bTimingNoRestart) // Switch all timers on again
+					m_IN.m_Timer.ActivateAllTimers();
+			#endif
+			return ret;
+		}
+	}
 
 
 	m_IN.pkiprintf( "    Total number of restored atom environments per type:\n" );
@@ -3444,6 +3515,12 @@ int CPKModel_XFlare::WriteStateFile() {
 		fprintf( a, "archive_unit = %s\n", m_sArchiveUnit.c_str() );
 	else if (!m_sArchiveUnitLast.empty())
 		fprintf( a, "archive_unit = %s\n", m_sArchiveUnitLast.c_str() );
+
+	// The ZBL settings the labels were built with
+	fprintf( a, "zbl_repulsion = %s\n", m_bZBLRepulsion ? "true" : "false" );
+	fprintf( a, "zbl_alpha = %.16e\n", m_fZBLAlpha );
+	if (m_bZBLRepulsion)
+		CPKDatabase::WriteRealList( a, "zbl_bond_lengths", m_faZBLBondLengths );
 
 	// Kernel hyperparameters, then the noises E, F, S
 	CPKDatabase::WriteRealList( a, "hyps", m_pImpl->m_pSGPModel->m_hyperparameters );
@@ -3804,6 +3881,105 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 	for (z=0;z<(int)sadiff.size();z++)
 		m_IN.pkiprintf_warn( "        %s\n", sadiff[ z ].c_str() );
 	m_IN.pkiprintf_warn( "\n" );
+}
+
+
+
+
+void CPKModel_XFlare::CheckZBLSettings( CPKDatabaseSection *ps ) {
+
+	std::vector<std::string> sadiff;
+	char buf[ 1024 ];
+	double tf;
+	bool tb;
+	int z;
+
+
+	// One line per setting that differs; a missing entry counts as differing
+	if (!ps->GetBoolean_Silent( tb, "zbl_repulsion" ))
+		sadiff.push_back( "zbl_repulsion: not stored" );
+	else if (tb != m_bZBLRepulsion) {
+		snprintf( buf, sizeof(buf), "zbl_repulsion: %s in the state file, %s in the input",
+			tb ? "true" : "false", m_bZBLRepulsion ? "true" : "false" );
+		sadiff.push_back( buf );
+	} else if (m_bZBLRepulsion) { // alpha matters only when both runs use ZBL
+		if (!ps->GetReal_Silent( tf, "zbl_alpha" ))
+			sadiff.push_back( "zbl_alpha: not stored" );
+		else if (tf != m_fZBLAlpha) {
+			snprintf( buf, sizeof(buf), "zbl_alpha: %g in the state file, %g in the input", tf, m_fZBLAlpha );
+			sadiff.push_back( buf );
+		}
+	}
+
+	if (sadiff.size() == 0)
+		return;
+
+	m_IN.pkiprintf_warn( "\n    Warning: The ZBL settings differ from the state file, using the input settings:\n" );
+	for (z=0;z<(int)sadiff.size();z++)
+		m_IN.pkiprintf_warn( "        %s\n", sadiff[ z ].c_str() );
+	m_IN.pkiprintf_warn( "\n" );
+}
+
+
+
+
+void CPKModel_XFlare::RestoreZBLBondLengths( CPKDatabaseSection *ps ) {
+
+	const int n = m_SYS.m_iNSpecies;
+	std::vector<double> fa;
+
+
+	if (!ps->GetRealList_Silent( fa, "zbl_bond_lengths" ) || ((int)fa.size() != n*n)) {
+		m_IN.pkiprintf_warn( "\n    Warning: ZBL bond lengths not restored, using the ones adapted to this run.\n\n" );
+		return;
+	}
+
+	if (fa == m_faZBLBondLengths)
+		return;
+
+	m_faZBLBondLengths = fa;
+
+	// The input alpha applies, as for the adapted bond lengths
+	CPKLAMatrixD bondlenmatrix( m_IN, n, n );
+
+	for (int zr=0;zr<n;zr++)
+		for (int zc=0;zc<n;zc++)
+			bondlenmatrix( zr, zc ) = m_faZBLBondLengths[ zr*n + zc ] * m_fZBLAlpha;
+
+	m_SYS.m_pZBLEngine->SetBondLenMatrix( bondlenmatrix );
+
+	m_IN.pkiprintf( "\n    Using the ZBL bond lengths of the earlier run instead of the ones adapted to this run.\n" );
+
+	PrintZBLCutoffs();
+
+	m_IN.pkiprintf( "\n" );
+}
+
+
+
+
+void CPKModel_XFlare::PrintZBLCutoffs() {
+
+	const int n = m_SYS.m_iNSpecies;
+
+
+	m_IN.pkiprintf( "\n    ZBL cutoffs in use (adapted bond lengths times alpha):\n\n" );
+
+	m_IN.pkiprintf( "    %-4s", "" );
+	for (int zc=0;zc<n;zc++)
+		m_IN.pkiprintf( "%8s", m_SYS.m_saTypes[ zc ].c_str() );
+	m_IN.pkiprintf( "\n" );
+
+	for (int zr=0;zr<n;zr++) {
+		m_IN.pkiprintf( "    %-4s", m_SYS.m_saTypes[ zr ].c_str() );
+		for (int zc=0;zc<n;zc++) {
+			if ((m_SYS.m_iaTypeOrd[ zr ] < 0) || (m_SYS.m_iaTypeOrd[ zc ] < 0))
+				m_IN.pkiprintf( "%8s", "-" );
+			else
+				m_IN.pkiprintf( "%8.3f", m_faZBLBondLengths[ zr*n + zc ] * m_fZBLAlpha );
+		}
+		m_IN.pkiprintf( "\n" );
+	}
 }
 
 

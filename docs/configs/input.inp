@@ -89,6 +89,14 @@ restart = false
 	# Write the sparse atom clusters/environments to clusters.xyz (default: false)
 	# Positions relative to the central atom, reference forces in kJ/mol/A
 	write_clusters = false
+	# Ziegler-Biersack-Littmark nuclear repulsion at short distances (default: false)
+	# Subtracted from the reference forces and energies before training, added back to the predictions
+	zbl_repulsion = false
+	# Scales the ZBL cutoffs, the covalent-radius sums of the species pairs (default: 1.0)
+	# With a preview snapshot, a shorter closest distance in the first frame replaces the sum, at least 0.8 x the sum
+	zbl_alpha = 1.0
+	# Write the ZBL pair energies to zbl-potential.csv (default: false)
+	zbl_export_pot = false
 
 	# One <Kernel> section per kernel; several kernels are allowed
 	# Without any <Kernel> section, the default option shown here is used

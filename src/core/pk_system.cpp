@@ -307,7 +307,7 @@ CPKSnapshot::CPKSnapshot( CPKSystem & sys ) : m_IN( sys.m_IN ), m_SYS( sys ), m_
 		m_fPredictedEnergy( 0.0 ), m_bCellOrtho( true ), m_iHostStepNumber( -1 ), m_bPositionsSet( false ),
 		m_bCellSet( false ), m_bRefEnergySet( false ), m_bRefForcesSet( false ), m_bRefStressTensorSet( false ),
 		m_bSnapshotLoaded( false ), m_bSnapshotPredicted( false ), m_bSnapshotKeptForTraining( false ),
-		m_fHighestZBLEnergy( 0.0) {
+		m_fZBLEnergy( 0.0 ), m_fHighestZBLEnergy( 0.0) {
 
 	m_mCell.Unity();
 	m_mCellInverse.Unity();
@@ -486,7 +486,7 @@ int CPKSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) const {
 bool CPKSnapshot::ComputeZBLForces() {
 
 	if (m_SYS.m_pZBLEngine == NULL) {
-		m_IN.pkiprintf_err( "\nCPKSnapshot::ComputeZBLForces(): Error: ZBL engine not initialized.\n\n ");
+		m_IN.pkiprintf_err( "\nCPKSnapshot::ComputeZBLForces(): Error: ZBL engine not initialized.\n\n" );
 		return false;
 	}
 
@@ -521,10 +521,14 @@ bool CPKSnapshot::ComputeZBLForces() {
 			  << " minSkipDist=" << result.minSkippedDist
 			  << " rMin_OH=" << m_SYS.m_pZBLEngine->GetPairMinDistance(8, 1) << "\n";*/
 
+	m_fZBLEnergy = result.totalEnergy;
 	m_fHighestZBLEnergy = result.maxPairEnergy;
 
 	if (result.hasWarning)
-		m_IN.pkiprintf_warn( "\nCPKSnapshot::ComputeZBLForces(): Warning.\n\n" );
+		m_IN.pkiprintf_warn( "\nCPKSnapshot::ComputeZBLForces(): Warning: %d atom pair(s) closer than the ZBL energy cap, shortest %.6f Angstrom between atoms %d (%s) and %d (%s).\n\n",
+			result.numSkippedPairs, result.minSkippedDist,
+			result.minSkippedAtomI+1, m_SYS.m_saLabels[ result.minSkippedAtomI ].c_str(),
+			result.minSkippedAtomJ+1, m_SYS.m_saLabels[ result.minSkippedAtomJ ].c_str() );
 
 	PK_TIMER_STOP_2( XFLARE_ML_ComputeZBL );
 
@@ -725,6 +729,10 @@ void CPKZBLPotential::SetBondLenMatrix(const CPKLAMatrixD & bondlenmatrix ) {
 
 void CPKZBLPotential::SetAtomSpecies( const std::vector<int> & atom_species, const std::vector<int> & species_ord ) {
 
+	for (int i=0;i<(int)species_ord.size();i++)
+		if (species_ord[ i ] < 0)
+			throw std::invalid_argument("CPKZBLPotential::SetAtomSpecies: atomic number must not be negative.");
+
 	m_SpeciesToType.clear();
 	m_PairTable.clear();
 	m_MaxRCut = 0.0;
@@ -802,6 +810,10 @@ CPKZBLPotential::SPairParams CPKZBLPotential::BuildPairParams( int spcA, int spc
 
 	params.rMin = SolveMinDistance( params.kCoulomb, params.invA, params.rCut );
 	params.rMinSq = params.rMin * params.rMin;
+
+	double forceScalarMin = 0.0;
+	EvaluatePairKernel( params, params.rMin, params.eMin, forceScalarMin );
+	params.dVdrMin = -forceScalarMin * params.rMin;
 
 	return params;
 }
@@ -914,6 +926,18 @@ void CPKZBLPotential::EvaluatePairKernel(
 	double & pairEnergy,
 	double & forceScalar) const
 {
+
+	// Energy cap: linear continuation of V(r) below rMin, so the repulsion does not vanish
+	if (r < params.rMin) {
+		if (r < HARD_MIN_DIST) { // Coincident atoms: no direction
+			pairEnergy = 0.0;
+			forceScalar = 0.0;
+			return;
+		}
+		pairEnergy = params.eMin + (r - params.rMin) * params.dVdrMin;
+		forceScalar = -params.dVdrMin / r;
+		return;
+	}
 
 	const double invR = 1.0 / r;
 	const double x = r * params.invA;
@@ -1291,10 +1315,8 @@ CPKZBLResult CPKZBLPotential::EvaluatePeriodic(
 
 					const double r = std::sqrt( rSq );
 
-					if (rSq < params.rMinSq) {
+					if (rSq < params.rMinSq)
 						RecordSkippedPair( localResult, i, j, r );
-						continue;
-					}
 
 					double pairEnergy = 0.0;
 					double forceScalar = 0.0;
@@ -1360,10 +1382,8 @@ CPKZBLResult CPKZBLPotential::EvaluatePeriodic(
 
 								const double r = std::sqrt( rSq );
 
-								if (rSq < params.rMinSq) {
+								if (rSq < params.rMinSq)
 									RecordSkippedPair( localResult, i, j, r );
-									continue;
-								}
 
 								double pairEnergy = 0.0;
 								double forceScalar = 0.0;
@@ -1472,10 +1492,8 @@ CPKZBLResult CPKZBLPotential::EvaluatePeriodicReference(
 
 						const double r = std::sqrt( rSq );
 
-						if (rSq < params.rMinSq) {
+						if (rSq < params.rMinSq)
 							RecordSkippedPair( result, i, j, r );
-							continue;
-						}
 
 						double pairEnergy = 0.0;
 						double forceScalar = 0.0;
@@ -1598,10 +1616,8 @@ CPKZBLResult CPKZBLPotential::EvaluateNonPeriodic(
 
 					const double r = std::sqrt( rSq );
 
-					if (rSq < params.rMinSq) {
+					if (rSq < params.rMinSq)
 						RecordSkippedPair( localResult, i, j, r );
-						continue;
-					}
 
 					double pairEnergy = 0.0;
 					double forceScalar = 0.0;
@@ -1667,10 +1683,8 @@ CPKZBLResult CPKZBLPotential::EvaluateNonPeriodic(
 
 								const double r = std::sqrt( rSq );
 
-								if (rSq < params.rMinSq) {
+								if (rSq < params.rMinSq)
 									RecordSkippedPair( localResult, i, j, r );
-									continue;
-								}
 
 								double pairEnergy = 0.0;
 								double forceScalar = 0.0;
@@ -1740,10 +1754,8 @@ CPKZBLResult CPKZBLPotential::EvaluateNonPeriodicReference(
 
 			const double r = std::sqrt( rSq );
 
-			if (rSq < params.rMinSq) {
+			if (rSq < params.rMinSq)
 				RecordSkippedPair( result, i, j, r );
-				continue;
-			}
 
 			double pairEnergy = 0.0;
 			double forceScalar = 0.0;
@@ -1767,21 +1779,13 @@ std::vector<std::pair<double,double>> CPKZBLPotential::ExportPotentialGrid(
 
 	std::vector<std::pair<double,double>> result( npoints );
 
-	if (!params.active)
-		return result;
-
 	for (int i=0;i<npoints;i++) {
 
 		const double r = rmin + (rmax-rmin) * ((double)i/(npoints-1));
 
 		result[ i ].first = r;
 
-		if (r*r >= params.rCutSq) {
-			result[ i ].second = 0.0;
-			continue;
-		}
-
-		if (r*r < params.rMinSq) {
+		if (!params.active || (r*r >= params.rCutSq)) {
 			result[ i ].second = 0.0;
 			continue;
 		}

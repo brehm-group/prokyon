@@ -151,6 +151,7 @@ public:
 	bool m_bSnapshotPredicted;
 	bool m_bSnapshotKeptForTraining;
 
+	double m_fZBLEnergy; // Total ZBL energy in kJ mol^-1
 	double m_fHighestZBLEnergy;
 
 	std::vector<std::vector<double>> m_faaClosestSpeciesDistance;
@@ -283,12 +284,12 @@ struct CPKZBLResult {
 	int    maxPairAtomI;         // First atom index of highest-energy pair (-1 if none)
 	int    maxPairAtomJ;         // Second atom index of highest-energy pair (-1 if none)
 	double maxPairDist;          // Distance of highest-energy pair [Angstrom]
-	long long numEvaluatedPairs; // Number of active pairs inside cutoff (and above rMin)
-	int    numSkippedPairs;      // Number of pairs skipped because r < rMin (energy > upper limit)
-	double minSkippedDist;       // Shortest distance among skipped pairs [Angstrom]
-	int    minSkippedAtomI;      // First atom index of shortest skipped pair (-1 if none)
-	int    minSkippedAtomJ;      // Second atom index of shortest skipped pair (-1 if none)
-	bool   hasWarning;           // True if at least one pair was skipped
+	long long numEvaluatedPairs; // Number of active pairs inside cutoff
+	int    numSkippedPairs;      // Number of pairs capped because r < rMin (energy > upper limit)
+	double minSkippedDist;       // Shortest distance among capped pairs [Angstrom]
+	int    minSkippedAtomI;      // First atom index of shortest capped pair (-1 if none)
+	int    minSkippedAtomJ;      // Second atom index of shortest capped pair (-1 if none)
+	bool   hasWarning;           // True if at least one pair was capped
 
 	CPKZBLResult()
 		: totalEnergy(0.0),
@@ -463,11 +464,13 @@ private:
 		double invRCut;  // 1.0 / rCut      [Angstrom^-1]
 		double rMin;     // safeguard min r [Angstrom]
 		double rMinSq;   // rMin^2          [Angstrom^2]
+		double eMin;     // V(rMin)         [kJ mol^-1]
+		double dVdrMin;  // dV/dr at rMin   [kJ mol^-1 Angstrom^-1], continued linearly below rMin
 		bool   active;   // false if Z_A == 0 or Z_B == 0
 
 		SPairParams()
 			: kCoulomb( 0.0 ), invA( 0.0 ), rCut( 0.0 ), rCutSq( 0.0 ),
-			  invRCut( 0.0 ), rMin( 0.0 ), rMinSq( 0.0 ), active( false )
+			  invRCut( 0.0 ), rMin( 0.0 ), rMinSq( 0.0 ), eMin( 0.0 ), dVdrMin( 0.0 ), active( false )
 		{
 		}
 	};
@@ -497,7 +500,7 @@ private:
 	double SolveMinDistance( double kCoulomb, double invA, double rCut ) const;
 
 
-	// Evaluates smoothed ZBL energy and forceScalar = -(dV/dr)/r for r in [rMin, rCut).
+	// Evaluates smoothed ZBL energy and forceScalar = -(dV/dr)/r for r < rCut (linear below rMin).
 	void EvaluatePairKernel(
 		const SPairParams & params,
 		double r,

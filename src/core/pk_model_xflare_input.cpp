@@ -762,6 +762,12 @@ int CPKModel_XFlare::Parse_Input() {
 	if (!m_pDBModelSection->GetReal( m_fZBLAlpha, "zbl_alpha", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
+	if (m_fZBLAlpha <= 0) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"zbl_alpha\" must be positive, but %f was given in input line %d.\n\n",
+			m_fZBLAlpha, li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
 	if (!m_pDBModelSection->GetBoolean( m_bZBLExportPotential, "zbl_export_pot", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
