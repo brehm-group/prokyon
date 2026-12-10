@@ -101,6 +101,9 @@ public:
 	}
 
 
+	/******************************************************************************************************/
+
+
 	std::vector<CPKVector3> m_vaPositions;        // In Angstrom
 	std::vector<CPKVector3> m_vaReferenceForces;  // In KJ mol^-1 Angstrom^-1
 	std::vector<CPKVector3> m_vaPredictedForces;  // In KJ mol^-1 Angstrom^-1
@@ -371,6 +374,9 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 
 	inst.pkiprintf( "        MAE       RMSE        MAX    Delta_E" );
 
+	if (model->IsZBLActive())
+		inst.pkiprintf( "   Max. ZBL" );
+
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		inst.pkiprintf( "   RMS(SOR)   MAX(SOR)" ); // SOR columns
 	#endif
@@ -398,6 +404,9 @@ void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
 	int z;
 
 	inst.pkiprintf( " ------------------------------------------------------------------------------------------------------------------------------" );
+
+	if (model->IsZBLActive())
+		inst.pkiprintf( "--------------" );
 
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		inst.pkiprintf( "----------------------" ); // SOR columns
@@ -459,6 +468,11 @@ int main( int argc, char *argv[] ) {
 
 	// Plot radial basis sets
 	//PlotRadBasis();
+	//return 0;
+
+
+	// Test the ZBL code
+	//RunZBLRandomTest( m_IN );
 	//return 0;
 
 
@@ -647,6 +661,24 @@ int main( int argc, char *argv[] ) {
 	}
 
 
+	// Already supply the model with one example snapshot before initializing it
+
+	m_IN.PreviewSnapshot();
+
+	if ((ret = m_IN.SetPositions( g_oaSnapshots[ 0 ]->m_vaPositions )) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nError in SetPositions().\n\n" );
+		PKABORT;
+	}
+
+	if (cell_ortho > 0) {
+		if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nError in SetCellOrtho().\n\n" );
+			PKABORT;
+		}
+	}
+
+
+
 	CPKModel_XFlare *model = (CPKModel_XFlare*)m_IN.Model();
 
 	if (model->InitializeModel() != PK_SUCCESS) {
@@ -749,6 +781,7 @@ int main( int argc, char *argv[] ) {
 			PKABORT;
 		}
 
+
 		t_load = PKGetTime() - t_load;
 
 		model->PrintDescriptorStatistics( (CPKSnapshot_XFlare*)m_IN.GetCurrentSnapshot() );
@@ -806,6 +839,7 @@ int main( int argc, char *argv[] ) {
 
 
 			CPKSnapshot_XFlare *psnap_xf = (CPKSnapshot_XFlare*)m_IN.GetCurrentSnapshot();
+
 
 			total_load_time += t_load;
 
@@ -937,6 +971,9 @@ _nopredict:
 
 				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 
+				if (model->IsZBLActive())
+					m_IN.pkiprintf( "  %9.3f", psnap_xf->m_fHighestZBLEnergy );
+
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					// SOR columns
 					if (model->IsForcedML())
@@ -1053,6 +1090,9 @@ _nopredict:
 					m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 				else
 					m_IN.pkiprintf( "  %9s  %9s  %9s  %9s", "", "", "", "" );
+
+				if (model->IsZBLActive())
+					m_IN.pkiprintf( "  %9.3f", psnap_xf->m_fHighestZBLEnergy );
 
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					// SOR columns

@@ -116,7 +116,7 @@ double cordero_covalent_radius( int Z );
 
 // Agnesi r0 for each (central, neighbor) pair of species from their atomic numbers, the cutoff matrix and nbas_rad
 CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string> & labels, const std::vector<int> & ordinals,
-		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, bool print );
+		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, CPKSnapshot_XFlare *previewsnap, bool print );
 
 
 
@@ -313,8 +313,13 @@ public:
 	int SpeciesCount() const;
 
 
-	int IsForcedML() const {
+	bool IsForcedML() const {
 		return m_bForcedML;
+	}
+
+
+	bool IsZBLActive() const {
+		return m_bZBLRepulsion;
 	}
 
 
@@ -455,6 +460,18 @@ private:
 	void CheckKernelFingerprint( CPKDatabaseSection *pk, int ikernel );
 
 
+	// Warns if the stored ZBL settings differ from the input; changes nothing
+	void CheckZBLSettings( CPKDatabaseSection *ps );
+
+
+	// Uses the adapted ZBL bond lengths of the earlier run, so a restart does not adapt to its own first frame
+	void RestoreZBLBondLengths( CPKDatabaseSection *ps );
+
+
+	// Prints the ZBL cutoffs in use: the adapted bond lengths times alpha
+	void PrintZBLCutoffs();
+
+
 	int SetHyperparameters( const std::vector<double> & hyps );
 
 
@@ -570,6 +587,11 @@ private:
 	bool m_bBranchPredMeanFast;
 	bool m_bBranchPredVarFast;
 	bool m_bBranchTrainFast;
+
+	bool m_bZBLRepulsion;
+	double m_fZBLAlpha;
+	bool m_bZBLExportPotential;
+	std::vector<double> m_faZBLBondLengths; // Adapted bond lengths before alpha, n x n row-major
 
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;

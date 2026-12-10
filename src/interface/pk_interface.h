@@ -91,6 +91,10 @@ prokyon_model_select( const int instance, const char *model );
 prokyon_model_setparameter_int( const int instance, const char *parmname, int parmval );
 prokyon_model_setparameter_real( const int instance, const char *parmname, double parmval );
 
+// Optional: a first configuration before the initialization (send its positions and cell after this call),
+// to which the model adapts the ZBL bond lengths
+prokyon_preview_snapshot( const int instance );
+
 // Initialize the model after all parameters have been set
 prokyon_model_initialize( const int instance );
 
@@ -179,6 +183,7 @@ extern "C" int prokyon_set_predict_stress_tensor( const int instance, const int 
 extern "C" int prokyon_set_energy_offset( const int instance, const double e0 );
 
 extern "C" int prokyon_next_snapshot( const int instance );
+extern "C" int prokyon_preview_snapshot( const int instance );
 extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, const double *pval );
 extern "C" int prokyon_set_cell_ortho( const int instance, const double px, const double py, const double pz );
 extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx );

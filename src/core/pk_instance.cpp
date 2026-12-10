@@ -817,6 +817,34 @@ int CPKInstance::NextSnapshot() {
 
 	m_iSnapshotCounter++;
 
+	m_pPreviewSnapshot = NULL;
+	m_pModel->m_pPreviewSnapshot = NULL;
+
+	PK_TIMER_STOP_1( IN_NextSnapshot );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::PreviewSnapshot() {
+
+	PK_TIMER_START_1( IN_NextSnapshot );
+
+	// Snapshots not kept for training are freed here
+	if ((m_pCurrentSnapshot != NULL) && !m_pCurrentSnapshot->m_bSnapshotKeptForTraining)
+		delete m_pCurrentSnapshot;
+
+	m_pCurrentSnapshot = m_pModel->CreateSnapshot();
+
+	m_pCurrentSnapshot->m_iID = -1;
+
+	m_pPreviewSnapshot = m_pCurrentSnapshot;
+	m_pModel->m_pPreviewSnapshot = m_pPreviewSnapshot;
+
+	// Note: It will be deallocated when NextSnapshot() is called first.
+
 	PK_TIMER_STOP_1( IN_NextSnapshot );
 
 	return PK_SUCCESS;
