@@ -179,6 +179,58 @@ void hard_cutoff( std::vector<double> & rcut_vals, double r, double rcut, const 
 
 
 
+// Evaluates the C2 Rational-Hermite cutoff and its radial derivative.
+// cutoff_hyps[0] = alpha in [0, 1] (0: quadratic-like, 1: polynomial-like)
+// cutoff_hyps[1] = k > 0           (default 0.6; higher = more inner-shell focus)
+void rational_hermite_cutoff( /*double &f, double &df_dr,*/ std::vector<double> & rcut_vals,
+                             double r, double rcut,
+                             const std::vector<double> &cutoff_hyps
+                             /* double *d2f_dr2 = nullptr */ ) {
+  if (r >= rcut) {
+    rcut_vals[ 0 ] = 0.0;
+    rcut_vals[ 1 ] = 0.0;
+    //if (d2f_dr2)
+	// *d2f_dr2 = 0.0;
+    return;
+  }
+
+  const double alpha = (cutoff_hyps.size() >= 1) ? cutoff_hyps[0] : 0.0;
+  const double k     = (cutoff_hyps.size() >= 2) ? cutoff_hyps[1] : 0.6;
+
+  // Enforce domain for strict monotonicity and C2 smoothness on [0, rcut]
+  if (alpha < 0.0 || alpha > 1.0 || k <= 0.0) {
+    pkprintf_err( "\nrational_hermite_cutoff(): Error: Requires alpha in [0, 1] and k > 0.\n\n" );
+	PKABORT;
+  }
+
+  const double inv_rc = 1.0 / rcut;
+  const double x      = r * inv_rc;
+  const double d      = 1.0 + (k - 1.0) * x;
+  const double inv_d  = 1.0 / d;
+
+  const double u  = k * x * inv_d;
+  const double v  = (1.0 - x) * inv_d;  // Exact (1 - u), cancellation-free near rcut
+  const double v2 = v * v;
+  const double u2 = u * u;
+
+  // g(u) and g'(u)
+  const double poly = 1.0 + alpha * u * (3.0 + 6.0 * u);
+  rcut_vals[ 0 ] = v2 * v * poly;
+
+  const double dg_du = -3.0 * v2 * ((1.0 - alpha) + 10.0 * alpha * u2);
+  const double du_dx = k * inv_d * inv_d;
+  rcut_vals[ 1 ] = dg_du * du_dx * inv_rc;
+
+/*  if (d2f_dr2) {
+    const double d2g_du2 = 6.0 * v * ((1.0 - alpha) - 10.0 * alpha * u * (1.0 - 2.0 * u));
+    const double d2u_dx2 = -2.0 * k * (k - 1.0) * inv_d * inv_d * inv_d;
+    *d2f_dr2 = (d2g_du2 * du_dx * du_dx + dg_du * d2u_dx2) * inv_rc * inv_rc;
+  }*/
+}
+
+
+
+
 void set_cutoff(
 		const std::string & cutoff_function,
 		std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> & cutoff_pointer
@@ -195,6 +247,8 @@ void set_cutoff(
 		cutoff_pointer = polynomial_cutoff;
 	} else if (cutoff_function == "power") {
 		cutoff_pointer = power_cutoff;
+	} else if (cutoff_function == "rational_hermite") {
+		cutoff_pointer = rational_hermite_cutoff;
 	} else {
 		pkprintf_err( "\nset_cutoff(): Error: Unknown cutoff mode \"%s\".\n\n", cutoff_function.c_str() );
 		PKABORT;

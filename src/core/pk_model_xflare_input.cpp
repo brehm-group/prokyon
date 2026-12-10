@@ -178,10 +178,12 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL)
 			continue;
 
-		sec_desc->CreateMissingEntry_Flag(      "type",                  "B2",         PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateMissingEntry_Flag(      "cutoff_function",       "quadratic",  PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateMissingEntry_Integer(   "cutoff_expo",           6,            PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateMissingEntry_Flag(      "radial_basis",          "chebyshev",  PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Flag(      "type",                   "B2",         PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Flag(      "cutoff_function",        "quadratic",  PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Integer(   "cutoff_polynomial_expo", 6,            PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Real(      "cutoff_rh_alpha",        0.0,          PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Real(      "cutoff_rh_k",            0.6,          PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Flag(      "radial_basis",           "chebyshev",  PK_DATABASE_SOURCE_DEFAULT );
 
 		// The defaults depend on the descriptor type; an invalid type is reported in InitializeModel()
 		if (!sec_desc->GetFlag_Silent( ts, "type" ))
@@ -904,7 +906,8 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 		const char *cutoff_function, *radial_basis;
-		int cutoff_expo;
+		int cutoff_polynomial_expo;
+		double cutoff_rh_alpha, cutoff_rh_k;
 
 		if (!sec_desc->GetFlag( ts, "cutoff_function", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
@@ -913,18 +916,26 @@ int CPKModel_XFlare::Parse_Input() {
 			cutoff_function = "quadratic";
 		else if (Match( ts, "polynomial" ))
 			cutoff_function = "polynomial";
+		else if (Match( ts, "rational_hermite" ))
+			cutoff_function = "rational_hermite";
 		else {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown cutoff function \"%s\" in input line %d.\n\n",
 				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
-		if (!sec_desc->GetInteger( cutoff_expo, "cutoff_expo", "CPKModel_XFlare::Parse_Input()", &li ))
+		if (!sec_desc->GetInteger( cutoff_polynomial_expo, "cutoff_polynomial_expo", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
-		if (cutoff_expo < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_expo\" must be at least 1, but %d was given in input line %d.\n\n",
-				cutoff_expo, li );
+		if (!sec_desc->GetReal( cutoff_rh_alpha, "cutoff_rh_alpha", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (!sec_desc->GetReal( cutoff_rh_k, "cutoff_rh_k", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (cutoff_polynomial_expo < 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_polynomial_expo\" must be at least 1, but %d was given in input line %d.\n\n",
+				cutoff_polynomial_expo, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1047,6 +1058,21 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 
+		// The parameters for the cutoff function
+		std::vector<double> cutoff_params;
+
+		if (strcmp_nocase( cutoff_function, "quadratic" ) == 0) {
+			// No parameters
+		} else if (strcmp_nocase( cutoff_function, "polynomial" ) == 0) {
+			cutoff_params.push_back( cutoff_polynomial_expo );
+		} else if (strcmp_nocase( cutoff_function, "rational_hermite" ) == 0) {
+			cutoff_params.push_back( cutoff_rh_alpha );
+			cutoff_params.push_back( cutoff_rh_k );
+		} else {
+			PKABORT; // Never happens
+		}
+
+
 		if ((cutoff_mode == XFLARE_CUTOFF_MODE_UNIFORM) && !nbas_rad_by_type) {
 
 			if (cutoff.size() != 1) {
@@ -1056,11 +1082,11 @@ int CPKModel_XFlare::Parse_Input() {
 			}
 
 			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad[ 0 ],       cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad[ 0 ],       cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
 			}
 
 		} else {
@@ -1094,11 +1120,11 @@ int CPKModel_XFlare::Parse_Input() {
 				desc_nbas_rad.assign( GetSystem()->m_iNSpecies, nbas_rad[ 0 ] );
 
 			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, desc_nbas_rad,       cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_expo, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, desc_nbas_rad,       cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
 			}
 		}
 
@@ -1107,7 +1133,7 @@ int CPKModel_XFlare::Parse_Input() {
 		fp.m_faCutoff = cutoff;
 		fp.m_sRadialBasis = radial_basis;
 		fp.m_sCutoffFunction = cutoff_function;
-		fp.m_iCutoffExpo = cutoff_expo;
+		fp.m_iCutoffExpo = cutoff_polynomial_expo;
 
 		m_oaKernelFingerprints.push_back( fp );
 

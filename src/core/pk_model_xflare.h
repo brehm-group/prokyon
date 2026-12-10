@@ -339,44 +339,44 @@ private:
 
 
 	int AddDescriptor_B1( double cutoff, int n_rad, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	// n_rad: radial basis size for each neighbor species
 	int AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B3( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
-		int cutoff_expo=6, const char *radial_basis="chebyshev" );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_TwoBody( double cutoff );

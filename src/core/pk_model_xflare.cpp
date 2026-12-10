@@ -1992,10 +1992,9 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, in
 
 
 int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	if (cutoff > m_fMaxCutoff)
@@ -2003,8 +2002,6 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cut
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -2040,10 +2037,9 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cut
 
 
 int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	// The neighbor list has to reach the largest pair cutoff, and radial_hyps[ 1 ]
@@ -2056,8 +2052,6 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
@@ -2095,10 +2089,9 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::
 
 
 int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	if (cutoff > m_fMaxCutoff)
@@ -2106,8 +2099,6 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, cons
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -2143,10 +2134,9 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, cons
 
 
 int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	const double cutoff = max_cutoff( cutoffs );
@@ -2156,8 +2146,6 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
@@ -2195,10 +2183,9 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	if (cutoff > m_fMaxCutoff)
@@ -2206,8 +2193,6 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -2241,10 +2226,9 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	const double cutoff = max_cutoff( cutoffs );
@@ -2254,8 +2238,6 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, cons
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
@@ -2291,10 +2273,9 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, cons
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	if (cutoff > m_fMaxCutoff)
@@ -2302,8 +2283,6 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -2337,10 +2316,9 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	const double cutoff = max_cutoff( cutoffs );
@@ -2350,8 +2328,6 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const 
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
@@ -2387,10 +2363,9 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const 
 
 
 int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	if (cutoff > m_fMaxCutoff)
@@ -2398,8 +2373,6 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( n_rad );
@@ -2435,10 +2408,9 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 
 
 int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		int cutoff_expo, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
-	std::vector<double> cutoff_hyps;
 	std::vector<int> descriptor_settings;
 
 	const double cutoff = max_cutoff( cutoffs );
@@ -2448,8 +2420,6 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::
 
 	radial_hyps.push_back( 0 );
 	radial_hyps.push_back( cutoff );
-
-	cutoff_hyps.push_back( (double)cutoff_expo ); // Only used for cutoff_function "polynomial"
 
 	descriptor_settings.push_back( GetSystem()->m_iNSpecies );
 	descriptor_settings.push_back( *std::max_element( n_rad.begin(), n_rad.end() ) ); // Largest per-species size
