@@ -872,6 +872,38 @@ extern "C" int prokyon_next_snapshot( const int instance ) {
 
 
 
+extern "C" int prokyon_preview_snapshot( const int instance ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_preview_snapshot( %d ) >>>\n", instance );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_preview_snapshot()", instance, pi );
+
+	pi->HostToProkyon();
+
+	const int ret = pi->PreviewSnapshot();
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_preview_snapshot(): Error: Could not initialize preview snapshot (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_preview_snapshot <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
 extern "C" int prokyon_set_cell_vectors( const int instance, const int nval, const double *pval ) {
 
 	#ifdef PK_DEBUG_INTERFACE

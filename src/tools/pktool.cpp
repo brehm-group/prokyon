@@ -664,6 +664,24 @@ int main( int argc, char *argv[] ) {
 	}
 
 
+	// Already supply the model with one example snapshot before initializing it
+
+	m_IN.PreviewSnapshot();
+
+	if ((ret = m_IN.SetPositions( g_oaSnapshots[ 0 ]->m_vaPositions )) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nError in SetPositions().\n\n" );
+		PKABORT;
+	}
+
+	if (cell_ortho > 0) {
+		if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nError in SetCellOrtho().\n\n" );
+			PKABORT;
+		}
+	}
+
+
+
 	CPKModel_XFlare *model = (CPKModel_XFlare*)m_IN.Model();
 
 	if (model->InitializeModel() != PK_SUCCESS) {

@@ -403,6 +403,7 @@ protected:
 	bool m_bModelInitialized;
 
 	CPKSnapshot *m_pCurrentSnapshot;
+	CPKSnapshot *m_pPreviewSnapshot;
 
 	CPKDatabaseSection *m_pDBModelSection;
 

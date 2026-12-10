@@ -215,6 +215,28 @@ int CPKModel_XFlare::InitializeModel() {
 	}
 
 
+	if ((m_pPreviewSnapshot != NULL) && (m_pPreviewSnapshot->m_vaPositions.size() != 0)) {
+
+		m_IN.pkiprintf( "\nPreview snapshot is available, computing species pair minimal distances...\n" );
+
+		m_pPreviewSnapshot->ComputeClosestSpeciesDistance();
+
+		m_IN.pkiprintf( "\n" );
+		m_IN.pkiprintf( "    %-4s", "" );
+		for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
+			m_IN.pkiprintf( "%8s", m_SYS.m_saTypes[ zc ].c_str() );
+		m_IN.pkiprintf( "\n" );
+
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
+			m_IN.pkiprintf( "    %-4s", m_SYS.m_saTypes[ zr ].c_str() );
+			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
+				m_IN.pkiprintf( "%8.3f", m_pPreviewSnapshot->m_faaClosestSpeciesDistance[ zr ][ zc ] );
+			m_IN.pkiprintf( "\n" );
+		}
+
+		m_IN.pkiprintf( "\n" );
+	}
+
 
 	// The model works in units of m_fUnitFactor * kJ/mol, so the noises are converted to them
 	m_pImpl->m_pSGPModel = new CXF_SparseGP(
@@ -292,10 +314,11 @@ int CPKModel_XFlare::InitializeModel() {
 				else if (PairMatch( ZA, ZB, 6, 7 )) // C-N
 					crsum = 1.15; // C-N triple bond, instead of 1.47
 				
-				bondlenmatrix( za, zb ) = m_fZBLAlpha * crsum;
+				bondlenmatrix( za, zb ) = crsum;
 			}
 		}
 
+		// Still without alpha distance scaling factor here
 
 		m_IN.pkiprintf( "\n    Shortest bond length matrix (tabulated, not system dependent):\n\n" );
 
@@ -311,6 +334,26 @@ int CPKModel_XFlare::InitializeModel() {
 			m_IN.pkiprintf( "\n" );
 		}
 
+
+		if ((m_pPreviewSnapshot != NULL) && (m_pPreviewSnapshot->m_faaClosestSpeciesDistance.size() != 0)) {
+			m_IN.pkiprintf( "\n    Adapting bond lengths to first frame...\n" );
+			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
+				for (int zc=0;zc<m_SYS.m_iNSpecies;zc++) {
+					const double dist = m_pPreviewSnapshot->m_faaClosestSpeciesDistance[ zr ][ zc ];
+					if ((dist > 0.0) && (dist < bondlenmatrix( zr, zc ))) {
+						m_IN.pkiprintf( "      %2s - %2s bond length was reduced to %.3f based on preview snapshot.\n",
+							m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), dist );
+						bondlenmatrix( zr, zc ) = dist;
+						bondlenmatrix( zc, zr ) = dist;
+					}
+				}
+			}
+		}
+
+		// Apply alpha distance scaling factor
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
+				bondlenmatrix( zr, zc ) *= m_fZBLAlpha;
 
 		m_SYS.m_pZBLEngine = new CPKZBLPotential(
 			m_IN,

@@ -129,9 +129,9 @@ public:
 			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_fStreamWarning( stderr ),
 			m_pFuncWarning( NULL ), m_bWarningStreamIsTTY( true ), m_bNoConsoleWarningColor( false ), m_iDoRestart( -1 ),
 			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_iHostOpenBLASThreadCount( 0 ), m_pModel( NULL ),
-			m_pSystem( NULL ), m_pCurrentSnapshot( NULL ), m_iSnapshotCounter( 0 ), m_pDatabase( NULL ),
-			m_bInsideProkyon( false ), m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ), m_bPosLimited( true ),
-			m_bRefFrcLimited( true ), m_bPredFrcLimited( true), m_bUseOutLineBuf( false ) {
+			m_pSystem( NULL ), m_pCurrentSnapshot( NULL ), m_pPreviewSnapshot( NULL ), m_iSnapshotCounter( 0 ),
+			m_pDatabase( NULL ), m_bInsideProkyon( false ), m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ),
+			m_bPosLimited( true ), m_bRefFrcLimited( true ), m_bPredFrcLimited( true), m_bUseOutLineBuf( false ) {
 	}
 
 
@@ -334,6 +334,9 @@ public:
 
 
 	int NextSnapshot();
+
+
+	int PreviewSnapshot();
 
 
 	// Continues the snapshot numbering of a restarted run; only before the first snapshot
@@ -544,6 +547,7 @@ private:
 	CPKModel *m_pModel;
 	CPKSystem *m_pSystem;
 	CPKSnapshot *m_pCurrentSnapshot;
+	CPKSnapshot *m_pPreviewSnapshot;
 
 	int m_iSnapshotCounter;
 
