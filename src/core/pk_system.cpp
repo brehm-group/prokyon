@@ -45,7 +45,16 @@ const char *GetSourceVersion_pk_system() {
 
 #include "pk_system.h"
 
+#include "pk_model_xflare.h"
+
 #include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <random>
+#include <stdexcept>
+#include <vector>
 
 
 
@@ -177,15 +186,28 @@ static int FindElementOrd( const char *s ) {
 
 
 
+CPKSystem::~CPKSystem() {
+
+	if (m_pZBLEngine != NULL) {
+		delete m_pZBLEngine;
+		m_pZBLEngine = NULL;
+	}
+}
+
+
+
+
 void CPKSystem::BuildAtomTypes() {
 
-	int z, z2;
+	int z, z2, ord;
 	char buf[ 128 ], *p;
 
 	m_saTypes.clear();
 	m_iaTypeCount.clear();
 	m_iaTypeOrd.clear();
 	m_iaType.resize( m_iAtomCount );
+	m_iaAtomOrd.resize( m_iAtomCount );
+	m_bUnknownElements = false;
 
 	for (z=0;z<(int)m_saLabels.size();z++) {
 
@@ -194,6 +216,10 @@ void CPKSystem::BuildAtomTypes() {
 		p = strchr( buf, '_' );
 		if (p != NULL)
 			*p = 0;
+
+		ord = FindElementOrd( (const char*)buf );
+
+		m_iaAtomOrd[ z ] = ord;
 
 		for (z2=0;z2<(int)m_saTypes.size();z2++) {
 			if (strcmp_nocase( buf, m_saTypes[ z2 ].c_str() ) == 0) {
@@ -207,8 +233,12 @@ void CPKSystem::BuildAtomTypes() {
 		m_saTypes.push_back( (const char*)buf );
 		m_iaTypeCount.push_back( 1 );
 
+
+		if (ord == -1)
+			m_bUnknownElements = true;
+
 		// -1 if the label is not an element symbol, reported only where the element is needed
-		m_iaTypeOrd.push_back( FindElementOrd( (const char*)buf ) );
+		m_iaTypeOrd.push_back( ord );
 
 _found:;
 	}
@@ -275,7 +305,8 @@ bool CPKSystem::CheckLabelsMatch( const std::vector<std::string> & labels ) cons
 CPKSnapshot::CPKSnapshot( CPKSystem & sys ) : m_IN( sys.m_IN ), m_SYS( sys ), m_iID( -1 ), m_fReferenceEnergy( 0.0 ),
 		m_fPredictedEnergy( 0.0 ), m_bCellOrtho( true ), m_iHostStepNumber( -1 ), m_bPositionsSet( false ),
 		m_bCellSet( false ), m_bRefEnergySet( false ), m_bRefForcesSet( false ), m_bRefStressTensorSet( false ),
-		m_bSnapshotLoaded( false ), m_bSnapshotPredicted( false ), m_bSnapshotKeptForTraining( false ) {
+		m_bSnapshotLoaded( false ), m_bSnapshotPredicted( false ), m_bSnapshotKeptForTraining( false ),
+		m_fHighestZBLEnergy( 0.0) {
 
 	m_mCell.Unity();
 	m_mCellInverse.Unity();
@@ -447,6 +478,1982 @@ int CPKSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) const {
 
 	return PK_SUCCESS;
 }
+
+
+
+
+bool CPKSnapshot::ComputeZBLForces() {
+
+	if (m_SYS.m_pZBLEngine == NULL) {
+		m_IN.pkiprintf_err( "\nCPKSnapshot::ComputeZBLForces(): Error: ZBL engine not initialized.\n\n ");
+		return false;
+	}
+
+	PK_TIMER_START_2( XFLARE_ML_ComputeZBL );
+
+	CPKZBLResult result;
+	CPKMatrix3 dummy_virial; // Not used currently
+
+	if (m_SYS.IsPeriodic())
+		result = m_SYS.m_pZBLEngine->EvaluatePeriodic(
+			m_vaPositions,
+			m_mCell,
+			m_mCellInverse,
+			m_vaZBLForces,
+			dummy_virial
+		);
+	else
+		result = m_SYS.m_pZBLEngine->EvaluateNonPeriodic(
+			m_vaPositions,
+			m_vaZBLForces,
+			dummy_virial
+		);
+
+/*	std::cout << "totalE=" << result.totalEnergy
+			  << " maxE=" << result.maxPairEnergy
+			  << " maxPair=(" << result.maxPairAtomI << "[Z=" << m_SYS.m_iaAtomOrd[result.maxPairAtomI] << "],"
+			  << result.maxPairAtomJ << "[Z=" << m_SYS.m_iaAtomOrd[result.maxPairAtomJ] << "])"
+			  << " maxDist=" << result.maxPairDist
+			  << " evalPairs=" << result.numEvaluatedPairs
+			  << " warn=" << result.hasWarning
+			  << " skipped=" << result.numSkippedPairs
+			  << " minSkipDist=" << result.minSkippedDist
+			  << " rMin_OH=" << m_SYS.m_pZBLEngine->GetPairMinDistance(8, 1) << "\n";*/
+
+	m_fHighestZBLEnergy = result.maxPairEnergy;
+
+	if (result.hasWarning)
+		m_IN.pkiprintf_warn( "\nCPKSnapshot::ComputeZBLForces(): Warning.\n\n" );
+
+	PK_TIMER_STOP_2( XFLARE_ML_ComputeZBL );
+
+	return true;
+}
+
+
+
+
+
+
+/***************************************************************************************
+****                                                                                ****
+****    Code to efficiently compute the Ziegler-Biersack-Littmark (ZBL)             ****
+****    nuclear repulsion potential in both periodic and non-periodic               ****
+****    boundary conditions, with a slow reference implementation for comparison    ****
+****                                                                                ****
+***************************************************************************************/
+
+
+
+
+
+namespace {
+
+	// Exact 2019 SI / CODATA 2018 Coulomb constant e^2 * N_A / (4 * pi * eps_0)
+	// in [kJ mol^-1 Angstrom]
+	constexpr double COULOMB_KJ_MOL_ANG = 1389.35457644;
+
+	// LAMMPS 5-decimal universal ZBL parameters (sum of c_k == 1.00000 exactly)
+	constexpr double ZBL_AU       = 0.46850; // [Angstrom]
+	constexpr double ZBL_Z_EXP    = 0.23;
+	constexpr double ZBL_C[ 4 ]   = { 0.18175, 0.50986, 0.28022, 0.02817 };
+	constexpr double ZBL_D[ 4 ]   = { 3.19980, 0.94229, 0.40290, 0.20162 };
+
+	// Hard distance floor [Angstrom] to guarantee no division by zero even if energy cap is off
+	constexpr double HARD_MIN_DIST = 1.0e-10;
+	constexpr int    BISECT_ITERS  = 80;
+}
+
+
+
+
+
+CPKZBLPotential::CPKZBLPotential( CPKInstance & inst, double energyThreshold, double maxPairEnergy, int polyOrder )
+	: m_IN( inst ),
+	  m_CutoffMode( CutoffByEnergy ),
+	  m_EnergyThreshold( energyThreshold ),
+	  m_mBondLenMatrix( inst ),
+	  m_MaxPairEnergy( maxPairEnergy ),
+	  m_PolyOrder( polyOrder ),
+	  m_PolyC0( 0.0 ),
+	  m_PolyC1( 0.0 ),
+	  m_PolyC2( 0.0 ),
+	  m_PolyDerivCoeff( 0.0 ),
+	  m_NumSpecies( 0 ),
+	  m_MaxRCut( 0.0 )
+{
+
+	if (m_EnergyThreshold <= 0.0)
+		throw std::invalid_argument("CPKZBLPotential: energyThreshold must be positive.");
+
+	if ((m_MaxPairEnergy > 0.0) && (m_MaxPairEnergy <= m_EnergyThreshold))
+		throw std::invalid_argument("CPKZBLPotential: maxPairEnergy must exceed energyThreshold (or be <= 0 to disable).");
+
+	if (m_PolyOrder < 1)
+		throw std::invalid_argument("CPKZBLPotential: polyOrder must be at least 1.");
+
+	InitPolyCoeffs();
+}
+
+
+
+
+CPKZBLPotential::CPKZBLPotential(
+	CPKInstance & inst,
+	const std::vector<int> & atom_species,
+	const std::vector<int> & species_ord,
+	double energyThreshold,
+	double maxPairEnergy,
+	int polyOrder)
+	: CPKZBLPotential( inst, energyThreshold, maxPairEnergy, polyOrder )
+{
+
+	SetAtomSpecies( atom_species,species_ord );
+}
+
+
+
+
+CPKZBLPotential::CPKZBLPotential(
+	CPKInstance & inst,
+	const CPKLAMatrixD & bondlenmatrix,
+	double maxPairEnergy,
+	int polyOrder )
+	: m_IN( inst ),
+	  m_CutoffMode( CutoffByCovalentRadius ),
+	  m_EnergyThreshold( 0.0 ),
+	  m_mBondLenMatrix( bondlenmatrix ),
+	  m_MaxPairEnergy( maxPairEnergy ),
+	  m_PolyOrder( polyOrder ),
+	  m_PolyC0( 0.0 ),
+	  m_PolyC1( 0.0 ),
+	  m_PolyC2( 0.0 ),
+	  m_PolyDerivCoeff( 0.0 ),
+	  m_NumSpecies( 0 ),
+	  m_MaxRCut( 0.0 )
+{
+
+	if (m_PolyOrder < 1)
+		throw std::invalid_argument("CPKZBLPotential: polyOrder must be at least 1.");
+
+	InitPolyCoeffs();
+}
+
+
+
+
+CPKZBLPotential::CPKZBLPotential(
+	CPKInstance & inst,
+	const std::vector<int> & atom_species,
+	const std::vector<int> & species_ord,
+	const CPKLAMatrixD & bondlenmatrix,
+	double maxPairEnergy,
+	int polyOrder )
+	: CPKZBLPotential( inst, bondlenmatrix, maxPairEnergy, polyOrder )
+{
+
+	SetAtomSpecies(atom_species,species_ord);
+}
+
+
+
+
+void CPKZBLPotential::InitPolyCoeffs() {
+
+	const double p = (double)m_PolyOrder;
+	m_PolyC0 = 0.5 * (p + 1.0) * (p + 2.0);
+	m_PolyC1 = p * (p + 2.0);
+	m_PolyC2 = 0.5 * p * (p + 1.0);
+	m_PolyDerivCoeff = 0.5 * p * (p + 1.0) * (p + 2.0);
+}
+
+
+
+
+void CPKZBLPotential::SetEnergyCutoffMode( double energyThreshold ) {
+
+	if (energyThreshold <= 0.0)
+		throw std::invalid_argument("CPKZBLPotential::SetEnergyCutoffMode: energyThreshold must be positive.");
+
+	if (m_MaxPairEnergy > 0.0 && m_MaxPairEnergy <= energyThreshold)
+		throw std::invalid_argument("CPKZBLPotential::SetEnergyCutoffMode: maxPairEnergy must exceed energyThreshold.");
+
+	m_CutoffMode = CutoffByEnergy;
+	m_EnergyThreshold = energyThreshold;
+
+	RebuildPairTable();
+}
+
+
+
+
+void CPKZBLPotential::SetBondLenMatrix(const CPKLAMatrixD & bondlenmatrix ) {
+
+	m_CutoffMode = CutoffByCovalentRadius;
+	m_mBondLenMatrix = bondlenmatrix;
+
+	RebuildPairTable();
+}
+
+
+
+
+
+void CPKZBLPotential::SetAtomSpecies( const std::vector<int> & atom_species, const std::vector<int> & species_ord ) {
+
+	m_SpeciesToType.clear();
+	m_PairTable.clear();
+	m_MaxRCut = 0.0;
+
+	m_NumSpecies = (int)species_ord.size();
+	m_TypeToZ.assign( species_ord.begin(), species_ord.end() );
+	m_AtomTypes.assign( atom_species.begin(), atom_species.end() );
+
+	for (int i=0;i<m_NumSpecies;i++)
+		m_SpeciesToType[ species_ord[ i ] ] = i;
+
+	RebuildPairTable();
+}
+
+
+
+
+void CPKZBLPotential::RebuildPairTable() {
+
+	m_PairTable.clear();
+	m_MaxRCut = 0.0;
+
+	if (m_NumSpecies <= 0)
+		return;
+
+	m_PairTable.resize( m_NumSpecies * m_NumSpecies );
+
+	for (int tA = 0; tA < m_NumSpecies; tA++) {
+
+		for (int tB = tA; tB < m_NumSpecies; tB++) {
+
+			const SPairParams params = BuildPairParams( tA, tB, m_TypeToZ[ tA ], m_TypeToZ[ tB ] );
+
+			m_PairTable[ tA * m_NumSpecies + tB ] = params;
+			m_PairTable[ tB * m_NumSpecies + tA ] = params;
+
+			if (params.active && (params.rCut > m_MaxRCut))
+				m_MaxRCut = params.rCut;
+		}
+	}
+}
+
+
+
+
+CPKZBLPotential::SPairParams CPKZBLPotential::BuildPairParams( int spcA, int spcB, int zA, int zB ) const {
+
+	SPairParams params;
+
+	if ((zA == 0) || (zB == 0)) {
+		params.active = false;
+		return params;
+	}
+
+	params.active = true;
+	params.kCoulomb = COULOMB_KJ_MOL_ANG * (double)zA * (double)zB;
+
+	const double a = ZBL_AU / (std::pow( (double)zA, ZBL_Z_EXP ) + std::pow( (double)zB, ZBL_Z_EXP ));
+	params.invA = 1.0 / a;
+
+	if (m_CutoffMode == CutoffByEnergy) {
+
+		params.rCut = SolveCutoffRadius( params.kCoulomb, params.invA );
+
+	} else {
+
+		params.rCut = m_mBondLenMatrix( spcA, spcB );
+
+		if (params.rCut <= HARD_MIN_DIST)
+			throw std::invalid_argument("CPKZBLPotential: scaled covalent cutoff radius is too small.");
+	}
+
+	params.rCutSq = params.rCut * params.rCut;
+	params.invRCut = 1.0 / params.rCut;
+
+	params.rMin = SolveMinDistance( params.kCoulomb, params.invA, params.rCut );
+	params.rMinSq = params.rMin * params.rMin;
+
+	return params;
+}
+
+
+
+
+double CPKZBLPotential::IntPow( double base, int exp ) {
+
+	double result = 1.0;
+	double b = base;
+	int e = exp;
+	while (e > 0) {
+		if ((e & 1) != 0)
+			result *= b;
+		b *= b;
+		e >>= 1;
+	}
+	return result;
+}
+
+
+
+
+double CPKZBLPotential::EvaluateBareEnergy( double kCoulomb, double invA, double r ) {
+
+	const double x = r * invA;
+	double phi = 0.0;
+
+	for (int k = 0; k < 4; k++)
+		phi += ZBL_C[ k ] * std::exp( -ZBL_D[ k ] * x );
+
+	return (kCoulomb / r) * phi;
+}
+
+
+
+
+double CPKZBLPotential::EvaluateSmoothEnergy( double kCoulomb, double invA, double rCut, double r ) const {
+
+	if (r >= rCut)
+		return 0.0;
+
+	const double u = r / rCut;
+	const double uPowP = IntPow( u, m_PolyOrder );
+	const double fEnv = 1.0 - uPowP * (m_PolyC0 - u * (m_PolyC1 - u * m_PolyC2));
+
+	return EvaluateBareEnergy( kCoulomb, invA, r ) * fEnv;
+}
+
+
+
+
+double CPKZBLPotential::SolveCutoffRadius( double kCoulomb, double invA ) const {
+
+	double rLo = 1.0e-6;
+	double rHi = 1.0;
+
+	while ((EvaluateBareEnergy( kCoulomb, invA, rHi ) > m_EnergyThreshold) && (rHi < 1.0e4))
+		rHi *= 2.0;
+
+	while ((EvaluateBareEnergy(kCoulomb, invA, rLo) < m_EnergyThreshold) && (rLo > HARD_MIN_DIST))
+		rLo *= 0.5;
+
+	for (int iter = 0; iter < BISECT_ITERS; iter++) {
+		const double rMid = 0.5 * (rLo + rHi);
+		if (EvaluateBareEnergy( kCoulomb, invA, rMid ) > m_EnergyThreshold)
+			rLo = rMid;
+		else
+			rHi = rMid;
+	}
+
+	return 0.5 * (rLo + rHi);
+}
+
+
+
+
+double CPKZBLPotential::SolveMinDistance( double kCoulomb, double invA, double rCut ) const {
+
+	if (m_MaxPairEnergy <= 0.0)
+		return HARD_MIN_DIST;
+
+	double rHi = rCut;
+	double rLo = std::min( 1.0e-6, 0.5 * rCut );
+
+	while ((EvaluateSmoothEnergy( kCoulomb, invA, rCut, rLo ) < m_MaxPairEnergy) && (rLo > HARD_MIN_DIST))
+		rLo *= 0.5;
+
+	if (EvaluateSmoothEnergy( kCoulomb, invA, rCut, rLo ) < m_MaxPairEnergy)
+		return HARD_MIN_DIST;
+
+	for (int iter = 0; iter < BISECT_ITERS; iter++) {
+		const double rMid = 0.5 * (rLo + rHi);
+		if (EvaluateSmoothEnergy( kCoulomb, invA, rCut, rMid ) > m_MaxPairEnergy)
+			rLo = rMid;
+		else
+			rHi = rMid;
+	}
+
+	return std::max(0.5 * (rLo + rHi), HARD_MIN_DIST);
+}
+
+
+
+
+void CPKZBLPotential::EvaluatePairKernel(
+	const SPairParams & params,
+	double r,
+	double & pairEnergy,
+	double & forceScalar) const
+{
+
+	const double invR = 1.0 / r;
+	const double x = r * params.invA;
+
+	double phi = 0.0;
+	double dPhiDx = 0.0;
+
+	for (int k = 0; k < 4; k++) {
+		const double term = ZBL_C[ k ] * std::exp( -ZBL_D[ k ] * x );
+		phi += term;
+		dPhiDx -= ZBL_D[ k ] * term;
+	}
+
+	const double kOverR = params.kCoulomb * invR;
+	const double vBare = kOverR * phi;
+	const double dVBareDr = kOverR * (-phi * invR + dPhiDx * params.invA);
+
+	const double u = r * params.invRCut;
+	const double uPowPm1 = IntPow( u, m_PolyOrder - 1 );
+	const double uPowP = uPowPm1 * u;
+	const double oneMinusU = 1.0 - u;
+
+	const double fEnv = 1.0 - uPowP * (m_PolyC0 - u * (m_PolyC1 - u * m_PolyC2));
+	const double dFEnvDr = -m_PolyDerivCoeff * uPowPm1 * oneMinusU * oneMinusU * params.invRCut;
+
+	pairEnergy = vBare * fEnv;
+	const double dVDr = dVBareDr * fEnv + vBare * dFEnvDr;
+	forceScalar = -dVDr * invR;
+}
+
+
+
+
+double CPKZBLPotential::GetPairCutoff( int zA, int zB ) const {
+
+	std::map<int, int>::const_iterator itA = m_SpeciesToType.find( zA );
+	std::map<int, int>::const_iterator itB = m_SpeciesToType.find( zB );
+
+	if ((itA == m_SpeciesToType.end()) || (itB == m_SpeciesToType.end()))
+		return 0.0;
+
+	return m_PairTable[ itA->second * m_NumSpecies + itB->second ].rCut;
+}
+
+
+
+
+double CPKZBLPotential::GetPairMinDistance( int zA, int zB ) const {
+
+	std::map<int, int>::const_iterator itA = m_SpeciesToType.find( zA );
+	std::map<int, int>::const_iterator itB = m_SpeciesToType.find( zB );
+
+	if ((itA == m_SpeciesToType.end()) || (itB == m_SpeciesToType.end()))
+		return 0.0;
+
+	return m_PairTable[ itA->second * m_NumSpecies + itB->second ].rMin;
+}
+
+
+
+
+
+namespace {
+
+	constexpr int MAX_GRID_CELLS = 500000;
+
+
+
+
+	inline bool IsPositiveOffset( int d0, int d1, int d2 ) {
+
+		return (d0 > 0) || ((d0 == 0) && (d1 > 0)) || ((d0 == 0) && (d1 == 0) && (d2 > 0));
+	}
+
+
+
+
+	inline void FloorDivMod( int a, int n, int & q, int & r ) {
+
+		q = a / n;
+		r = a % n;
+		if (r < 0) {
+			r += n;
+			q--;
+		}
+	}
+
+
+
+
+	void ComputeCellHeights( const CPKMatrix3 & invCell, double heights[ 3 ] ) {
+
+		for (int d = 0; d < 3; d++) {
+			const double g0 = invCell( d, 0 );
+			const double g1 = invCell( d, 1 );
+			const double g2 = invCell( d, 2 );
+			const double norm = std::sqrt( g0 * g0 + g1 * g1 + g2 * g2 );
+			if (norm <= 0.0) {
+				pkprintf_err( "\nComputeCellHeights(): Error: Singular inverse cell matrix.\n\n" );
+				PKABORT;
+			}
+			heights[ d ] = 1.0 / norm;
+		}
+	}
+
+
+
+
+	void WrapPeriodicCoords(
+		const std::vector<CPKVector3> & coords,
+		const CPKMatrix3 & cell,
+		const CPKMatrix3 & invCell,
+		std::vector<CPKVector3> & wrappedCoords,
+		std::vector<CPKVector3> & fracCoords)
+	{
+
+		const int numAtoms = (int)coords.size();
+		wrappedCoords.resize( numAtoms );
+		fracCoords.resize( numAtoms );
+
+		for (int i = 0; i < numAtoms; i++) {
+
+			CPKVector3 frac = invCell * coords[ i ];
+			for (int d = 0; d < 3; d++) {
+				frac[ d ] -= std::floor( frac[ d ] );
+				if ((frac[ d ] >= 1.0) || (frac[ d ] < 0.0))
+					frac[ d ] = 0.0;
+			}
+			fracCoords[ i ] = frac;
+			wrappedCoords[ i ] = cell * frac;
+		}
+	}
+
+
+
+
+	inline void RecordSkippedPair( CPKZBLResult & res, int atomI, int atomJ, double dist ) {
+
+		if (atomI > atomJ)
+			std::swap( atomI, atomJ );
+
+		res.numSkippedPairs++;
+
+		if (!res.hasWarning || (dist < res.minSkippedDist)) {
+			res.minSkippedDist = dist;
+			res.minSkippedAtomI = atomI;
+			res.minSkippedAtomJ = atomJ;
+		}
+
+		res.hasWarning = true;
+	}
+
+
+
+
+	inline void RecordEvaluatedPair(
+		CPKZBLResult & res,
+		int atomI,
+		int atomJ,
+		double dist,
+		double pairEnergy)
+	{
+
+		if (atomI > atomJ)
+			std::swap( atomI, atomJ );
+
+		res.totalEnergy += pairEnergy;
+		res.numEvaluatedPairs++;
+
+		if ((res.maxPairAtomI < 0) || (pairEnergy > res.maxPairEnergy)) {
+			res.maxPairEnergy = pairEnergy;
+			res.maxPairAtomI = atomI;
+			res.maxPairAtomJ = atomJ;
+			res.maxPairDist = dist;
+		}
+	}
+
+
+
+
+	inline void AccumulatePairContribution(
+		int atomI,
+		int atomJ,
+		const CPKVector3 & dr,
+		double forceScalar,
+		std::vector<CPKVector3> & forces,
+		CPKMatrix3 & virial )
+	{
+
+		const double fx = forceScalar * dr[ 0 ];
+		const double fy = forceScalar * dr[ 1 ];
+		const double fz = forceScalar * dr[ 2 ];
+
+		// Self-image pairs (atomI == atomJ, shift != 0) have zero net force by symmetry,
+		// but still contribute to total energy and virial.
+		if (atomI != atomJ) {
+
+			forces[ atomI ][ 0 ] += fx;
+			forces[ atomI ][ 1 ] += fy;
+			forces[ atomI ][ 2 ] += fz;
+
+			forces[ atomJ ][ 0 ] -= fx;
+			forces[ atomJ ][ 1 ] -= fy;
+			forces[ atomJ ][ 2 ] -= fz;
+		}
+
+		// FLARE C++ / LAMMPS virial convention: W_ab = +sum r_ij,a * F_ij,b (positive for repulsion)
+		virial( 0, 0 ) += dr[ 0 ] * fx;
+		virial( 0, 1 ) += dr[ 0 ] * fy;
+		virial( 0, 2 ) += dr[ 0 ] * fz;
+
+		virial( 1, 0 ) += dr[ 1 ] * fx;
+		virial( 1, 1 ) += dr[ 1 ] * fy;
+		virial( 1, 2 ) += dr[ 1 ] * fz;
+
+		virial( 2, 0 ) += dr[ 2 ] * fx;
+		virial( 2, 1 ) += dr[ 2 ] * fy;
+		virial( 2, 2 ) += dr[ 2 ] * fz;
+	}
+
+
+
+
+	inline void AddVirial( CPKMatrix3 & dst, const CPKMatrix3 & src ) {
+
+		for (int r = 0; r < 3; r++)
+			for (int c = 0; c < 3; c++)
+				dst( r, c ) += src( r, c );
+	}
+
+
+
+
+	void MergeResult( CPKZBLResult & dst, const CPKZBLResult & src ) {
+
+		dst.totalEnergy += src.totalEnergy;
+		dst.numEvaluatedPairs += src.numEvaluatedPairs;
+
+		if ((src.maxPairAtomI >= 0) &&
+			((dst.maxPairAtomI < 0) || (src.maxPairEnergy > dst.maxPairEnergy))) {
+			dst.maxPairEnergy = src.maxPairEnergy;
+			dst.maxPairAtomI = src.maxPairAtomI;
+			dst.maxPairAtomJ = src.maxPairAtomJ;
+			dst.maxPairDist = src.maxPairDist;
+		}
+
+		if (src.hasWarning) {
+
+			dst.numSkippedPairs += src.numSkippedPairs;
+
+			if (!dst.hasWarning || (src.minSkippedDist < dst.minSkippedDist)) {
+				dst.minSkippedDist = src.minSkippedDist;
+				dst.minSkippedAtomI = src.minSkippedAtomI;
+				dst.minSkippedAtomJ = src.minSkippedAtomJ;
+			}
+
+			dst.hasWarning = true;
+		}
+	}
+}
+
+
+
+
+CPKZBLResult CPKZBLPotential::EvaluatePeriodic(
+	const std::vector<CPKVector3> & coords,
+	const CPKMatrix3 & cell,
+	const CPKMatrix3 & invCell,
+	std::vector<CPKVector3> & forces,
+	CPKMatrix3 & virial ) const
+{
+
+	const int numAtoms = (int)coords.size();
+
+	if (numAtoms != (int)m_AtomTypes.size()) {
+		m_IN.pkiprintf_err( "\nCPKZBLPotential::EvaluatePeriodic(): Error: Coordinate count does not match species count.\n\n" );
+		PKABORT;
+	}
+
+	forces.assign( numAtoms, CPKVector3() );
+	virial = CPKMatrix3();
+	CPKZBLResult result;
+
+	if ((numAtoms == 0) || (m_MaxRCut <= 0.0))
+		return result;
+
+	double heights[ 3 ];
+
+	ComputeCellHeights( invCell, heights );
+
+	int numBins[ 3 ];
+
+	for (int d = 0; d < 3; d++)
+		numBins[ d ] = std::max( 1, (int)std::floor( heights[ d ] / m_MaxRCut ) );
+
+	while (((long long)numBins[ 0 ] * (long long)numBins[ 1 ] * (long long)numBins[ 2 ]) > (long long)MAX_GRID_CELLS) {
+		int maxDim = 0;
+		if (numBins[ 1 ] > numBins[ maxDim ])
+			maxDim = 1;
+		if (numBins[ 2 ] > numBins[ maxDim ])
+			maxDim = 2;
+		numBins[ maxDim ] = std::max( 1, numBins[ maxDim ] / 2 );
+	}
+
+	int searchRange[ 3 ];
+
+	for (int d = 0; d < 3; d++) {
+		if (heights[ d ] >= (double)numBins[ d ] * m_MaxRCut)
+			searchRange[ d ] = 1;
+		else
+			searchRange[ d ] = (int)std::ceil( (double)numBins[ d ] * m_MaxRCut / heights[ d ] + 1.0e-12 );
+	}
+
+	std::vector<CPKVector3> wrappedCoords;
+	std::vector<CPKVector3> fracCoords;
+
+	WrapPeriodicCoords( coords, cell, invCell, wrappedCoords, fracCoords );
+
+	const int numCells = numBins[ 0 ] * numBins[ 1 ] * numBins[ 2 ];
+	std::vector<int> cellHead( numCells, -1 );
+	std::vector<int> nextAtom( numAtoms, -1 );
+
+	for (int i = 0; i < numAtoms; i++) {
+		int c[ 3 ];
+		for (int d = 0; d < 3; d++) {
+			c[ d ] = (int)(fracCoords[ i ][ d ] * (double)numBins[ d ]);
+			if (c[ d ] < 0)
+				c[ d ] = 0;
+			else if (c[ d ] >= numBins[ d ])
+				c[ d ] = numBins[ d ] - 1;
+		}
+		const int cellIdx = (c[ 0 ] * numBins[ 1 ] + c[ 1 ]) * numBins[ 2 ] + c[ 2 ];
+		nextAtom[ i ] = cellHead[ cellIdx ];
+		cellHead[ cellIdx ] = i;
+	}
+
+	CPKVector3 vecA, vecB, vecC;
+
+	for (int r = 0; r < 3; r++) {
+		vecA[ r ] = cell( r, 0 );
+		vecB[ r ] = cell( r, 1 );
+		vecC[ r ] = cell( r, 2 );
+	}
+
+	PK_PRAGMA_OMP( "omp parallel if(numAtoms >= 256 && numCells >= 8)" )
+	{
+		std::vector<CPKVector3> localForces( numAtoms );
+		CPKMatrix3 localVirial;
+		CPKZBLResult localResult;
+
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 16)" )
+		for (int cellIdx = 0; cellIdx < numCells; cellIdx++) {
+
+			if (cellHead[ cellIdx ] == -1)
+				continue;
+
+			// 1. Pairs within the same subcell (zero periodic shift)
+			for (int i = cellHead[ cellIdx ]; i != -1; i = nextAtom[ i ]) {
+
+				const int typeRow = m_AtomTypes[ i ] * m_NumSpecies;
+				const CPKVector3 & posI = wrappedCoords[ i ];
+
+				for (int j = nextAtom[ i ]; j != -1; j = nextAtom[ j ]) {
+
+					const SPairParams & params = m_PairTable[ typeRow + m_AtomTypes[ j ] ];
+
+					if (!params.active)
+						continue;
+
+					const CPKVector3 dr = posI - wrappedCoords[ j ];
+					const double rSq = dr.GetLengthSqr();
+
+					if (rSq >= params.rCutSq)
+						continue;
+
+					const double r = std::sqrt( rSq );
+
+					if (rSq < params.rMinSq) {
+						RecordSkippedPair( localResult, i, j, r );
+						continue;
+					}
+
+					double pairEnergy = 0.0;
+					double forceScalar = 0.0;
+					EvaluatePairKernel( params, r, pairEnergy, forceScalar );
+					RecordEvaluatedPair( localResult, i, j, r, pairEnergy );
+					AccumulatePairContribution( i, j, dr, forceScalar, localForces, localVirial );
+				}
+			}
+
+
+			// 2. Pairs across positive subcell offsets (exact half-shell for any cell size/skew)
+			const int c2 = cellIdx % numBins[ 2 ];
+			const int tmp = cellIdx / numBins[ 2 ];
+			const int c1 = tmp % numBins[ 1 ];
+			const int c0 = tmp / numBins[ 1 ];
+
+			for (int d0 = -searchRange[ 0 ]; d0 <= searchRange[ 0 ]; d0++) {
+
+				int k0 = 0, n0 = 0;
+				FloorDivMod( c0 + d0, numBins[ 0 ], k0, n0 );
+
+				for (int d1 = -searchRange[ 1 ]; d1 <= searchRange[ 1 ]; d1++) {
+
+					int k1 = 0, n1 = 0;
+					FloorDivMod( c1 + d1, numBins[ 1 ], k1, n1 );
+
+					for (int d2 = -searchRange[ 2 ]; d2 <= searchRange[ 2 ]; d2++) {
+
+						if (!IsPositiveOffset( d0, d1, d2 ))
+							continue;
+
+						int k2 = 0, n2 = 0;
+						FloorDivMod( c2 + d2, numBins[ 2 ], k2, n2 );
+
+						const int neighborIdx = (n0 * numBins[ 1 ] + n1) * numBins[ 2 ] + n2;
+
+						if (cellHead[ neighborIdx ] == -1)
+							continue;
+
+						CPKVector3 shiftVec;
+
+						if ((k0 != 0) || (k1 != 0) || (k2 != 0))
+							for (int r = 0; r < 3; r++)
+								shiftVec[ r ] = (double)k0 * vecA[ r ] + (double)k1 * vecB[ r ] + (double)k2 * vecC[ r ];
+
+						for (int i = cellHead[ cellIdx ]; i != -1; i = nextAtom[ i ]) {
+
+							const int typeRow = m_AtomTypes[ i ] * m_NumSpecies;
+							const CPKVector3 shiftedPosI = wrappedCoords[ i ] - shiftVec;
+
+							for (int j = cellHead[ neighborIdx ]; j != -1; j = nextAtom[ j ]) {
+
+								const SPairParams & params = m_PairTable[ typeRow + m_AtomTypes[ j ] ];
+
+								if (!params.active)
+									continue;
+
+								const CPKVector3 dr = shiftedPosI - wrappedCoords[ j ];
+								const double rSq = dr.GetLengthSqr();
+
+								if (rSq >= params.rCutSq)
+									continue;
+
+								const double r = std::sqrt( rSq );
+
+								if (rSq < params.rMinSq) {
+									RecordSkippedPair( localResult, i, j, r );
+									continue;
+								}
+
+								double pairEnergy = 0.0;
+								double forceScalar = 0.0;
+								EvaluatePairKernel( params, r, pairEnergy, forceScalar );
+								RecordEvaluatedPair( localResult, i, j, r, pairEnergy );
+								AccumulatePairContribution( i, j, dr, forceScalar, localForces, localVirial );
+							}
+						}
+					}
+				}
+			}
+		}
+
+		PK_PRAGMA_OMP( "omp critical" )
+		{
+			for (int i = 0; i < numAtoms; i++)
+				forces[ i ] += localForces[ i ];
+			AddVirial( virial, localVirial );
+			MergeResult( result, localResult );
+		}
+	}
+
+	return result;
+}
+
+
+
+
+CPKZBLResult CPKZBLPotential::EvaluatePeriodicReference(
+	const std::vector<CPKVector3> & coords,
+	const CPKMatrix3 & cell,
+	const CPKMatrix3 & invCell,
+	std::vector<CPKVector3> & forces,
+	CPKMatrix3 & virial ) const
+{
+
+	const int numAtoms = (int)coords.size();
+
+	if (numAtoms != (int)m_AtomTypes.size()) {
+		m_IN.pkiprintf_err( "\nCPKZBLPotential::EvaluatePeriodicReference(): Error: Coordinate count does not match species count.\n\n" );
+		PKABORT;
+	}
+
+	forces.assign( numAtoms, CPKVector3() );
+	virial = CPKMatrix3();
+	CPKZBLResult result;
+
+	if ((numAtoms == 0) || (m_MaxRCut <= 0.0))
+		return result;
+
+	double heights[ 3 ];
+	ComputeCellHeights( invCell, heights );
+
+	int maxShift[ 3 ];
+	for (int d = 0; d < 3; d++) {
+		if (heights[ d ] >= m_MaxRCut)
+			maxShift[ d ] = 1;
+		else
+			maxShift[ d ] = (int)std::ceil( m_MaxRCut / heights[ d ] + 1.0e-12 );
+	}
+
+	std::vector<CPKVector3> wrappedCoords;
+	std::vector<CPKVector3> fracCoords;
+
+	WrapPeriodicCoords( coords, cell, invCell, wrappedCoords, fracCoords );
+
+	CPKVector3 vecA, vecB, vecC;
+	for (int r = 0; r < 3; r++) {
+		vecA[ r ] = cell( r, 0 );
+		vecB[ r ] = cell( r, 1 );
+		vecC[ r ] = cell( r, 2 );
+	}
+
+	for (int i = 0; i < numAtoms; i++) {
+
+		const int typeRow = m_AtomTypes[ i ] * m_NumSpecies;
+		const CPKVector3 & posI = wrappedCoords[ i ];
+
+		for (int j = i; j < numAtoms; j++) {
+
+			const SPairParams & params = m_PairTable[ typeRow + m_AtomTypes[ j ] ];
+
+			if (!params.active)
+				continue;
+
+			const CPKVector3 baseDr = posI - wrappedCoords[ j ];
+
+			for (int k0 = -maxShift[ 0 ]; k0 <= maxShift[ 0 ]; k0++) {
+
+				for (int k1 = -maxShift[ 1 ]; k1 <= maxShift[ 1 ]; k1++) {
+
+					for (int k2 = -maxShift[ 2 ]; k2 <= maxShift[ 2 ]; k2++) {
+
+						if ((i == j) && !IsPositiveOffset( k0, k1, k2 ))
+							continue;
+
+						CPKVector3 dr = baseDr;
+						if ((k0 != 0) || (k1 != 0) || (k2 != 0))
+							for (int r = 0; r < 3; r++)
+								dr[ r ] -= (double)k0 * vecA[ r ] + (double)k1 * vecB[ r ] + (double)k2 * vecC[ r ];
+
+						const double rSq = dr.GetLengthSqr();
+
+						if (rSq >= params.rCutSq)
+							continue;
+
+						const double r = std::sqrt( rSq );
+
+						if (rSq < params.rMinSq) {
+							RecordSkippedPair( result, i, j, r );
+							continue;
+						}
+
+						double pairEnergy = 0.0;
+						double forceScalar = 0.0;
+						EvaluatePairKernel( params, r, pairEnergy, forceScalar );
+						RecordEvaluatedPair( result, i, j, r, pairEnergy );
+						AccumulatePairContribution( i, j, dr, forceScalar, forces, virial );
+					}
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+
+
+
+CPKZBLResult CPKZBLPotential::EvaluateNonPeriodic(
+	const std::vector<CPKVector3> & coords,
+	std::vector<CPKVector3> & forces,
+	CPKMatrix3 & virial ) const
+{
+
+	const int numAtoms = (int)coords.size();
+
+	if (numAtoms != (int)m_AtomTypes.size()) {
+		m_IN.pkiprintf_err( "\nCPKZBLPotential::EvaluateNonPeriodic(): Error: Coordinate count does not match species count.\n\n" );
+		PKABORT;
+	}
+
+	forces.assign( numAtoms, CPKVector3() );
+	virial = CPKMatrix3();
+	CPKZBLResult result;
+
+	if ((numAtoms < 2) || (m_MaxRCut <= 0.0))
+		return result;
+
+	CPKVector3 minPos = coords[ 0 ];
+	CPKVector3 maxPos = coords[ 0 ];
+
+	for (int i = 1; i < numAtoms; i++) {
+		for (int d = 0; d < 3; d++) {
+			if (coords[ i ][ d ] < minPos[ d ])
+				minPos[ d ] = coords[ i ][ d ];
+			if (coords[ i ][ d ] > maxPos[ d ])
+				maxPos[ d ] = coords[ i ][ d ];
+		}
+	}
+
+	double binSize = m_MaxRCut;
+	int numBins[ 3 ] = { 1, 1, 1 };
+
+	while (true) {
+
+		double totalCells = 1.0;
+
+		for (int d = 0; d < 3; d++)
+			totalCells *= (std::floor( (maxPos[ d ] - minPos[ d ]) / binSize) + 1.0 );
+
+		if (totalCells <= (double)MAX_GRID_CELLS) {
+			for (int d = 0; d < 3; d++)
+				numBins[ d ] = std::max( 1, (int)(std::floor( (maxPos[ d ] - minPos[ d ]) / binSize) + 1.0 ) );
+			break;
+		}
+		binSize *= 1.25;
+	}
+
+	const int numCells = numBins[ 0 ] * numBins[ 1 ] * numBins[ 2 ];
+	const double invBinSize = 1.0 / binSize;
+
+	std::vector<int> cellHead( numCells, -1 );
+	std::vector<int> nextAtom( numAtoms, -1 );
+
+	for (int i = 0; i < numAtoms; i++) {
+		int c[ 3 ];
+		for (int d = 0; d < 3; d++) {
+			c[ d ] = (int)((coords[ i ][ d ] - minPos[ d ]) * invBinSize);
+			if (c[ d ] < 0)
+				c[ d ] = 0;
+			else if (c[ d ] >= numBins[ d ])
+				c[ d ] = numBins[ d ] - 1;
+		}
+		const int cellIdx = (c[ 0 ] * numBins[ 1 ] + c[ 1 ]) * numBins[ 2 ] + c[ 2 ];
+		nextAtom[ i ] = cellHead[ cellIdx ];
+		cellHead[ cellIdx ] = i;
+	}
+
+	PK_PRAGMA_OMP( "omp parallel if(numAtoms >= 256 && numCells >= 8)" )
+	{
+		std::vector<CPKVector3> localForces( numAtoms );
+		CPKMatrix3 localVirial;
+		CPKZBLResult localResult;
+
+		PK_PRAGMA_OMP( "omp for schedule(dynamic, 16)" )
+		for (int cellIdx = 0; cellIdx < numCells; cellIdx++) {
+
+			if (cellHead[ cellIdx ] == -1)
+				continue;
+
+
+			// 1. Pairs within the same cell
+			for (int i = cellHead[ cellIdx ]; i != -1; i = nextAtom[ i ]) {
+
+				const int typeRow = m_AtomTypes[ i ] * m_NumSpecies;
+				const CPKVector3 & posI = coords[ i ];
+
+				for (int j = nextAtom[ i ]; j != -1; j = nextAtom[ j ]) {
+
+					const SPairParams & params = m_PairTable[ typeRow + m_AtomTypes[ j ] ];
+
+					if (!params.active)
+						continue;
+
+					const CPKVector3 dr = posI - coords[ j ];
+					const double rSq = dr.GetLengthSqr();
+
+					if (rSq >= params.rCutSq)
+						continue;
+
+					const double r = std::sqrt( rSq );
+
+					if (rSq < params.rMinSq) {
+						RecordSkippedPair( localResult, i, j, r );
+						continue;
+					}
+
+					double pairEnergy = 0.0;
+					double forceScalar = 0.0;
+					EvaluatePairKernel( params, r, pairEnergy, forceScalar );
+					RecordEvaluatedPair( localResult, i, j, r, pairEnergy );
+					AccumulatePairContribution( i, j, dr, forceScalar, localForces, localVirial );
+				}
+			}
+
+
+			// 2. Pairs with the 13 positive neighboring cells
+			const int c2 = cellIdx % numBins[ 2 ];
+			const int tmp = cellIdx / numBins[ 2 ];
+			const int c1 = tmp % numBins[ 1 ];
+			const int c0 = tmp / numBins[ 1 ];
+
+			for (int d0 = -1; d0 <= 1; d0++) {
+
+				const int n0 = c0 + d0;
+
+				if ((n0 < 0) || (n0 >= numBins[ 0 ]))
+					continue;
+
+				for (int d1 = -1; d1 <= 1; d1++) {
+
+					const int n1 = c1 + d1;
+
+					if ((n1 < 0) || (n1 >= numBins[ 1 ]))
+						continue;
+
+					for (int d2 = -1; d2 <= 1; d2++) {
+
+						if (!IsPositiveOffset( d0, d1, d2 ))
+							continue;
+
+						const int n2 = c2 + d2;
+
+						if ((n2 < 0) || (n2 >= numBins[ 2 ]))
+							continue;
+
+						const int neighborIdx = (n0 * numBins[ 1 ] + n1) * numBins[ 2 ] + n2;
+
+						if (cellHead[ neighborIdx ] == -1)
+							continue;
+
+						for (int i = cellHead[ cellIdx ]; i != -1; i = nextAtom[ i ]) {
+
+							const int typeRow = m_AtomTypes[ i ] * m_NumSpecies;
+							const CPKVector3 & posI = coords[ i ];
+
+							for (int j = cellHead[ neighborIdx ]; j != -1; j = nextAtom[ j ]) {
+
+								const SPairParams & params = m_PairTable[ typeRow + m_AtomTypes[ j ] ];
+
+								if (!params.active)
+									continue;
+
+								const CPKVector3 dr = posI - coords[ j ];
+								const double rSq = dr.GetLengthSqr();
+
+								if (rSq >= params.rCutSq)
+									continue;
+
+								const double r = std::sqrt( rSq );
+
+								if (rSq < params.rMinSq) {
+									RecordSkippedPair( localResult, i, j, r );
+									continue;
+								}
+
+								double pairEnergy = 0.0;
+								double forceScalar = 0.0;
+								EvaluatePairKernel( params, r, pairEnergy, forceScalar );
+								RecordEvaluatedPair( localResult, i, j, r, pairEnergy );
+								AccumulatePairContribution( i, j, dr, forceScalar, localForces, localVirial );
+							}
+						}
+					}
+				}
+			}
+		}
+
+
+		PK_PRAGMA_OMP( "omp critical" )
+		{
+			for (int i = 0; i < numAtoms; i++)
+				forces[ i ] += localForces[ i ];
+			AddVirial( virial, localVirial );
+			MergeResult( result, localResult );
+		}
+	}
+
+	return result;
+}
+
+
+
+
+CPKZBLResult CPKZBLPotential::EvaluateNonPeriodicReference(
+	const std::vector<CPKVector3> & coords,
+	std::vector<CPKVector3> & forces,
+	CPKMatrix3 & virial ) const
+{
+
+	const int numAtoms = (int)coords.size();
+
+	if (numAtoms != (int)m_AtomTypes.size()) {
+		m_IN.pkiprintf_err( "\nCPKZBLPotential::EvaluateNonPeriodicReference(): Error: Coordinate count does not match species count.\n\n" );
+		PKABORT;
+	}
+
+	forces.assign( numAtoms, CPKVector3() );
+	virial = CPKMatrix3();
+	CPKZBLResult result;
+
+	if ((numAtoms < 2) || (m_MaxRCut <= 0.0))
+		return result;
+
+	for (int i = 0; i < numAtoms; i++) {
+
+		const int typeRow = m_AtomTypes[ i ] * m_NumSpecies;
+		const CPKVector3 & posI = coords[ i ];
+
+		for (int j = i + 1; j < numAtoms; j++) {
+
+			const SPairParams & params = m_PairTable[ typeRow + m_AtomTypes[ j ] ];
+
+			if (!params.active)
+				continue;
+
+			const CPKVector3 dr = posI - coords[ j ];
+			const double rSq = dr.GetLengthSqr();
+
+			if (rSq >= params.rCutSq)
+				continue;
+
+			const double r = std::sqrt( rSq );
+
+			if (rSq < params.rMinSq) {
+				RecordSkippedPair( result, i, j, r );
+				continue;
+			}
+
+			double pairEnergy = 0.0;
+			double forceScalar = 0.0;
+			EvaluatePairKernel( params, r, pairEnergy, forceScalar );
+			RecordEvaluatedPair( result, i, j, r, pairEnergy );
+			AccumulatePairContribution( i, j, dr, forceScalar, forces, virial );
+		}
+	}
+
+	return result;
+}
+
+
+
+
+std::vector<std::pair<double,double>> CPKZBLPotential::ExportPotentialGrid(
+	int spc1, int spc2, double rmin, double rmax, int npoints ) const
+{
+
+	const SPairParams & params = m_PairTable[ spc1 + spc2 * m_NumSpecies ];
+
+	std::vector<std::pair<double,double>> result( npoints );
+
+	if (!params.active)
+		return result;
+
+	for (int i=0;i<npoints;i++) {
+
+		const double r = rmin + (rmax-rmin) * ((double)i/(npoints-1));
+
+		result[ i ].first = r;
+
+		if (r*r >= params.rCutSq) {
+			result[ i ].second = 0.0;
+			continue;
+		}
+
+		if (r*r < params.rMinSq) {
+			result[ i ].second = 0.0;
+			continue;
+		}
+
+		double energy, dummyforce;
+
+		EvaluatePairKernel( params, r, energy, dummyforce );
+
+		result[ i ].second = energy;
+	}
+
+	return result;
+}
+
+
+
+
+/*************************************************************************************************
+****                                                                                          ****
+****    Here is a small test suite for the code above, testing both if the energy, forces     ****
+****    and stresses agree between fast and reference code, and if the forces and stresses    ****
+****    agree to finite differences of the energy.                                            ****
+****                                                                                          ****
+*************************************************************************************************/
+
+
+
+
+namespace
+{
+
+	constexpr double TEST_PI = 3.14159265358979323846;
+
+
+
+
+	CPKMatrix3 MultiplyMatrices( const CPKMatrix3 & a, const CPKMatrix3 & b ) {
+
+		CPKMatrix3 out;
+		for (int r = 0; r < 3; r++) {
+			for (int c = 0; c < 3; c++) {
+				double sum = 0.0;
+				for (int k = 0; k < 3; k++)
+					sum += a( r, k ) * b( k, c );
+				out( r, c ) = sum;
+			}
+		}
+		return out;
+	}
+
+
+
+
+	bool InvertMatrix3( const CPKMatrix3 & m, CPKMatrix3 & inv ) {
+
+		const double c00 =  (m( 1, 1 ) * m( 2, 2 ) - m( 1, 2 ) * m( 2, 1) );
+		const double c01 = -(m( 1, 0 ) * m( 2, 2 ) - m( 1, 2 ) * m( 2, 0) );
+		const double c02 =  (m( 1, 0 ) * m( 2, 1 ) - m( 1, 1 ) * m( 2, 0) );
+							    
+		const double c10 = -(m( 0, 1 ) * m( 2, 2 ) - m( 0, 2 ) * m( 2, 1 ));
+		const double c11 =  (m( 0, 0 ) * m( 2, 2 ) - m( 0, 2 ) * m( 2, 0 ));
+		const double c12 = -(m( 0, 0 ) * m( 2, 1 ) - m( 0, 1 ) * m( 2, 0 ));
+							    
+		const double c20 =  (m( 0, 1 ) * m( 1, 2 ) - m( 0, 2 ) * m( 1, 1 ));
+		const double c21 = -(m( 0, 0 ) * m( 1, 2 ) - m( 0, 2 ) * m( 1, 0 ));
+		const double c22 =  (m( 0, 0 ) * m( 1, 1 ) - m( 0, 1 ) * m( 1, 0 ));
+
+		const double det = m( 0, 0 ) * c00 + m( 0, 1 ) * c01 + m( 0, 2 ) * c02;
+
+		if (std::fabs( det ) < 1.0e-12)
+			return false;
+
+		const double invDet = 1.0 / det;
+
+		inv( 0, 0 ) = c00 * invDet; inv( 0, 1 ) = c10 * invDet; inv( 0, 2 ) = c20 * invDet;
+		inv( 1, 0 ) = c01 * invDet; inv( 1, 1 ) = c11 * invDet; inv( 1, 2 ) = c21 * invDet;
+		inv( 2, 0 ) = c02 * invDet; inv( 2, 1 ) = c12 * invDet; inv( 2, 2 ) = c22 * invDet;
+
+		return true;
+	}
+
+
+
+
+	CPKMatrix3 BuildRandomRotation( std::mt19937 & rng ) {
+
+		std::uniform_real_distribution<double> angleDist( 0.0, 2.0 * TEST_PI );
+
+		const double rx = angleDist( rng );
+		const double ry = angleDist( rng );
+		const double rz = angleDist (rng );
+
+		const double cx = std::cos( rx ), sx = std::sin( rx );
+		const double cy = std::cos( ry ), sy = std::sin( ry );
+		const double cz = std::cos( rz ), sz = std::sin( rz );
+
+		CPKMatrix3 rotX, rotY, rotZ;
+
+		rotX( 0, 0 ) = 1.0; rotX( 1, 1 ) = cx;  rotX( 1, 2 ) = -sx; rotX( 2, 1 ) = sx;  rotX( 2, 2 ) = cx;
+		rotY( 0, 0 ) = cy;  rotY( 0, 2 ) = sy;  rotY( 1, 1 ) = 1.0; rotY( 2, 0 ) = -sy; rotY( 2, 2 ) = cy;
+		rotZ( 0, 0 ) = cz;  rotZ( 0, 1 ) = -sz; rotZ( 1, 0 ) = sz;  rotZ( 1, 1 ) = cz;  rotZ( 2, 2 ) = 1.0;
+
+		return MultiplyMatrices( rotZ, MultiplyMatrices( rotY, rotX ) );
+	}
+
+
+
+
+	// Generates a general rotated triclinic cell (columns = A, B, C) whose perpendicular
+	// heights are all >= 2.5 Angstrom so periodic self-images never overlap.
+	void GenerateRandomTriclinicCell(
+		std::mt19937 & rng,
+		double minLen,
+		double maxLen,
+		CPKMatrix3 & cell,
+		CPKMatrix3 & invCell,
+		double & volume )
+	{
+
+		std::uniform_real_distribution<double> lenDist( minLen, maxLen );
+		std::uniform_real_distribution<double> degDist( 65.0, 115.0 );
+
+		while (true) {
+
+			const double a = lenDist( rng );
+			const double b = lenDist( rng );
+			const double c = lenDist( rng );
+
+			const double alpha = degDist( rng ) * (TEST_PI / 180.0);
+			const double beta  = degDist( rng ) * (TEST_PI / 180.0);
+			const double gamma = degDist( rng ) * (TEST_PI / 180.0);
+
+			const double cosA = std::cos( alpha );
+			const double cosB = std::cos( beta );
+			const double cosG = std::cos( gamma );
+			const double sinG = std::sin( gamma );
+
+			const double cx = c * cosB;
+			const double cy = c * (cosA - cosB * cosG) / sinG;
+			const double czSq = c * c - cx * cx - cy * cy;
+
+			if (czSq <= 0.25 * c * c)
+				continue;
+
+			const double cz = std::sqrt( czSq );
+
+			CPKMatrix3 upper;
+			upper( 0, 0 ) = a;
+			upper( 0, 1 ) = b * cosG;
+			upper( 1, 1 ) = b * sinG;
+			upper( 0, 2 ) = cx;
+			upper( 1, 2 ) = cy;
+			upper( 2, 2 ) = cz;
+
+			const CPKMatrix3 rot = BuildRandomRotation( rng );
+
+			cell = MultiplyMatrices( rot, upper );
+
+			if (!InvertMatrix3( cell, invCell ))
+				continue;
+
+			bool heightsOk = true;
+
+			for (int d = 0; d < 3; d++) {
+				const double g0 = invCell( d, 0 );
+				const double g1 = invCell( d, 1 );
+				const double g2 = invCell( d, 2 );
+				const double h = 1.0 / std::sqrt( g0 * g0 + g1 * g1 + g2 * g2 );
+				if (h < 2.5)
+					heightsOk = false;
+			}
+
+			if (heightsOk) {
+				volume = a * b * sinG * cz;
+				return;
+			}
+		}
+	}
+
+
+
+
+	bool IsClearPeriodic(
+		const CPKVector3 & fracCand,
+		const std::vector<CPKVector3> & placedFrac,
+		const CPKMatrix3 & cell,
+		double minDistSq )
+	{
+
+		const int nPlaced = (int)placedFrac.size();
+
+		for (int j = 0; j < nPlaced; j++) {
+
+			CPKVector3 df = fracCand - placedFrac[ j ];
+
+			for (int d = 0; d < 3; d++)
+				df[ d ] -= std::floor( df[ d ] + 0.5 );
+
+			// Checking shifts in {-1, 0, 1}^3 guarantees exact minimum distance even for skewed cells
+			for (int k0 = -1; k0 <= 1; k0++) {
+
+				for (int k1 = -1; k1 <= 1; k1++) {
+
+					for (int k2 = -1; k2 <= 1; k2++) {
+
+						CPKVector3 shiftedDf = df;
+						shiftedDf[ 0 ] += (double)k0;
+						shiftedDf[ 1 ] += (double)k1;
+						shiftedDf[ 2 ] += (double)k2;
+
+						const CPKVector3 dr = cell * shiftedDf;
+
+						if (dr.GetLengthSqr() < minDistSq)
+							return false;
+					}
+				}
+			}
+		}
+
+		return true;
+	}
+
+
+
+
+	bool IsClearNonPeriodic(
+		const CPKVector3 & posCand,
+		const std::vector<CPKVector3> & placedPos,
+		double minDistSq )
+	{
+
+		const int nPlaced = (int)placedPos.size();
+		for (int j = 0; j < nPlaced; j++) {
+			const CPKVector3 dr = posCand - placedPos[ j ];
+			if (dr.GetLengthSqr() < minDistSq)
+				return false;
+		}
+		return true;
+	}
+
+
+
+
+	CPKZBLResult EvaluateEnergyFast(
+		const CPKZBLPotential & zbl,
+		bool isPeriodic,
+		const std::vector<CPKVector3> & coords,
+		const CPKMatrix3 & cell,
+		const CPKMatrix3 & invCell,
+		std::vector<CPKVector3> & scratchForces,
+		CPKMatrix3 & scratchVirial )
+	{
+
+		if (isPeriodic)
+			return zbl.EvaluatePeriodic( coords, cell, invCell, scratchForces, scratchVirial );
+
+		return zbl.EvaluateNonPeriodic( coords, scratchForces, scratchVirial );
+	}
+
+
+
+
+	// Central finite-difference verification of forces on up to `maxFDAtoms` atoms
+	// (prioritizing atoms with nonzero forces) and of all 6 unique virial components.
+	bool CheckFiniteDifferences(
+		const CPKZBLPotential & zbl,
+		bool isPeriodic,
+		const std::vector<CPKVector3> & coords,
+		const CPKMatrix3 & cell,
+		const CPKMatrix3 & invCell,
+		const std::vector<CPKVector3> & forcesAnalytic,
+		const CPKMatrix3 & virialAnalytic,
+		double totalEnergy,
+		int maxFDAtoms,
+		std::mt19937 & rng,
+		double & maxForceFDErr,
+		double & maxVirialFDErr )
+	{
+
+		const double deltaR   = 5.0e-6; // [Angstrom]
+		const double deltaEps = 5.0e-6; // dimensionless strain
+		const double fdRelTol = 1.0e-5;
+		const double energyNoiseFloor = 1.0e-7 * std::fabs( totalEnergy );
+
+		const int numAtoms = (int)coords.size();
+		maxForceFDErr  = 0.0;
+		maxVirialFDErr = 0.0;
+
+		bool forceFDOk  = true;
+		bool virialFDOk = true;
+
+		std::vector<CPKVector3> scratchForces;
+		CPKMatrix3 scratchVirial;
+
+
+		// 1. Force finite-difference check on a random subset of atoms
+		if ((numAtoms > 0) && (maxFDAtoms > 0)) {
+
+			std::vector<int> activeAtoms;
+			std::vector<int> inactiveAtoms;
+			activeAtoms.reserve( numAtoms );
+
+			for (int i = 0; i < numAtoms; i++) {
+				if (forcesAnalytic[ i ].GetLengthSqr() > 0.0)
+					activeAtoms.push_back( i );
+				else
+					inactiveAtoms.push_back( i );
+			}
+
+			std::shuffle( activeAtoms.begin(),   activeAtoms.end(),   rng );
+			std::shuffle( inactiveAtoms.begin(), inactiveAtoms.end(), rng );
+
+			std::vector<int> selectedAtoms;
+			const int nTest = std::min( numAtoms, maxFDAtoms );
+			selectedAtoms.reserve( nTest );
+
+			for (int i = 0; (i < (int)activeAtoms.size()) && ((int)selectedAtoms.size() < nTest); i++)
+				selectedAtoms.push_back( activeAtoms[ i ] );
+
+			for (int i = 0; (i < (int)inactiveAtoms.size()) && ((int)selectedAtoms.size() < nTest); i++)
+				selectedAtoms.push_back( inactiveAtoms[ i ] );
+
+			std::vector<CPKVector3> pertCoords = coords;
+
+			for (int idx = 0; idx < (int)selectedAtoms.size(); idx++) {
+
+				const int atomI = selectedAtoms[ idx ];
+
+				for (int d = 0; d < 3; d++) {
+
+					const double orig = pertCoords[ atomI ][ d ];
+
+					pertCoords[ atomI ][ d ] = orig + deltaR;
+
+					const CPKZBLResult resPlus = EvaluateEnergyFast(
+						zbl, isPeriodic, pertCoords, cell, invCell, scratchForces, scratchVirial );
+
+					pertCoords[ atomI ][ d ] = orig - deltaR;
+
+					const CPKZBLResult resMinus = EvaluateEnergyFast(
+						zbl, isPeriodic, pertCoords, cell, invCell, scratchForces, scratchVirial );
+
+					pertCoords[ atomI ][ d ] = orig;
+
+					const double fFD = -(resPlus.totalEnergy - resMinus.totalEnergy) / (2.0 * deltaR);
+					const double fAn = forcesAnalytic[ atomI ][ d ];
+					const double err = std::fabs( fFD - fAn );
+
+					if (err > maxForceFDErr)
+						maxForceFDErr = err;
+
+					const double tol = fdRelTol * std::max( 1.0, std::fabs( fAn ) ) + energyNoiseFloor;
+
+					if (resPlus.hasWarning || resMinus.hasWarning || (err > tol))
+						forceFDOk = false;
+				}
+			}
+		}
+
+
+		// 2. Virial finite-difference check via affine strain H' = (I +/- dEps * E_ab) * H,
+		//    r'_i = (I +/- dEps * E_ab) * r_i  =>  W_ab = -dE / d(eps_ab)
+		std::vector<CPKVector3> strainCoords( numAtoms );
+
+		for (int a = 0; a < 3; a++) {
+
+			for (int b = a; b < 3; b++) {
+
+				double energySign[ 2 ] = { 0.0, 0.0 };
+				bool warnSign[ 2 ] = { false, false };
+
+				for (int s = 0; s < 2; s++) {
+
+					const double eps = (s == 0) ? deltaEps : -deltaEps;
+
+					CPKMatrix3 deform;
+					deform( 0, 0 ) = 1.0;
+					deform( 1, 1 ) = 1.0;
+					deform( 2, 2 ) = 1.0;
+					deform( a, b ) += eps;
+
+					for (int i = 0; i < numAtoms; i++)
+						strainCoords[ i ] = deform * coords[ i ];
+
+					CPKMatrix3 strainCell, strainInvCell;
+
+					if (isPeriodic) {
+						strainCell = MultiplyMatrices( deform, cell );
+						if (!InvertMatrix3( strainCell, strainInvCell ))
+							return false;
+					}
+
+					const CPKZBLResult resPert = EvaluateEnergyFast(
+						zbl, isPeriodic, strainCoords, strainCell, strainInvCell, scratchForces, scratchVirial );
+
+					energySign[ s ] = resPert.totalEnergy;
+					warnSign[ s ] = resPert.hasWarning;
+				}
+
+				const double wFD = -(energySign[ 0 ] - energySign[ 1 ]) / (2.0 * deltaEps);
+				const double wAn = virialAnalytic( a, b );
+				const double err = std::fabs( wFD - wAn );
+
+				if (err > maxVirialFDErr)
+					maxVirialFDErr = err;
+
+				const double tol = fdRelTol * std::max( 1.0, std::fabs( wAn ) ) + energyNoiseFloor;
+
+				if (warnSign[ 0 ] || warnSign[ 1 ] || (err > tol))
+					virialFDOk = false;
+			}
+		}
+
+		return forceFDOk && virialFDOk;
+	}
+}
+
+
+
+
+// Runs `numTrials` randomized verification tests comparing fast cell-list and double-loop
+// reference ZBL evaluators, plus central finite-difference checks on forces (up to `maxFDAtoms`
+// atoms per trial) and the virial tensor. Returns true if all trials pass within tolerance.
+bool RunZBLRandomTest(
+	CPKInstance & inst,
+	int numTrials /* = 20*/,
+	unsigned int seed /* = 42*/,
+	int maxFDAtoms /* = 5*/,
+	bool verbose /*= true*/ )
+{
+
+	std::mt19937 rng( seed );
+
+	std::uniform_int_distribution<int> modeDist( 0, 2 );      // 0: small periodic, 1: large periodic, 2: non-periodic
+	std::uniform_int_distribution<int> nSpeciesDist( 1, 8 );
+	std::uniform_int_distribution<int> zDist( 1, 92 );        // H through U
+	std::uniform_int_distribution<int> wrapShiftDist( -3, 3 );
+	std::uniform_real_distribution<double> unitDist( 0.0, 1.0 );
+
+	// Minimum separation [Angstrom]: safely above rMin for all Z <= 92 at maxPairEnergy = 1e6 kJ/mol,
+	// while dense enough to create many active pairs inside rCut (~3.3 - 4.7 Angstrom).
+	const double minSeparation = 1.0;
+	const double minDistSq = minSeparation * minSeparation;
+	const double relTol = 1.0e-10;
+	const int maxPlaceAttempts = 200;
+
+	bool allPassed = true;
+
+	for (int trial = 0; trial < numTrials; trial++) {
+
+		const int mode = modeDist( rng );
+		const bool isPeriodic = (mode != 2);
+
+		// Pick a random palette of atomic numbers for this trial
+		const int numSpecies = nSpeciesDist( rng );
+		std::vector<int> speciesPalette( numSpecies );
+
+		for (int s = 0; s < numSpecies; s++)
+			speciesPalette[ s ] = zDist( rng );
+
+		std::uniform_int_distribution<int> speciesPickDist( 0, numSpecies - 1 );
+
+		CPKMatrix3 cell, invCell;
+		std::vector<CPKVector3> coords;
+		std::vector<int> atomic_species;
+
+		if (isPeriodic) {
+
+			double volume = 0.0;
+			int targetAtoms = 0;
+
+			if (mode == 0) {
+
+				// Small skewed cell (multi-image periodic boundary conditions)
+				GenerateRandomTriclinicCell( rng, 3.5, 7.5, cell, invCell, volume );
+				const int maxFit = std::max( 4, (int)(volume * 0.10) );
+				std::uniform_int_distribution<int> countDist( 3, std::min( 50, maxFit ) );
+				targetAtoms = countDist( rng );
+
+			} else {
+
+				// Medium/large skewed cell (multi-bin cell list + OpenMP when >= 256 atoms)
+				GenerateRandomTriclinicCell( rng, 12.0, 26.0, cell, invCell, volume );
+				const int maxFit = std::max( 20, (int)(volume * 0.06) );
+				std::uniform_int_distribution<int> countDist( 60, std::min( 600, maxFit ) );
+				targetAtoms = countDist( rng );
+			}
+
+			std::vector<CPKVector3> placedFrac;
+			placedFrac.reserve( targetAtoms );
+			coords.reserve( targetAtoms );
+			atomic_species.reserve( targetAtoms );
+
+			for (int i = 0; i < targetAtoms; i++) {
+
+				bool placed = false;
+
+				for (int attempt = 0; attempt < maxPlaceAttempts; attempt++) {
+
+					CPKVector3 fCand;
+					fCand[ 0 ] = unitDist( rng );
+					fCand[ 1 ] = unitDist( rng );
+					fCand[ 2 ] = unitDist( rng );
+
+					if (IsClearPeriodic( fCand, placedFrac, cell, minDistSq )) {
+
+						placedFrac.push_back( fCand );
+
+						// Deliberately unwrap coordinates by random integer cell shifts
+						CPKVector3 unwrappedFrac = fCand;
+						unwrappedFrac[ 0 ] += (double)wrapShiftDist( rng );
+						unwrappedFrac[ 1 ] += (double)wrapShiftDist( rng );
+						unwrappedFrac[ 2 ] += (double)wrapShiftDist( rng );
+
+						coords.push_back( cell * unwrappedFrac );
+						atomic_species.push_back( speciesPickDist( rng ) );
+						placed = true;
+
+						break;
+					}
+				}
+
+				if (!placed)
+					break;
+			}
+
+		} else {
+
+			// Non-periodic cluster
+			std::uniform_int_distribution<int> countDist( 20, 600 );
+			const int targetAtoms = countDist( rng );
+			const double boxSide = std::pow( (double)targetAtoms / 0.05, 1.0 / 3.0 );
+
+			std::uniform_real_distribution<double> posDist( -0.5 * boxSide, 0.5 * boxSide );
+			coords.reserve( targetAtoms );
+			atomic_species.reserve( targetAtoms );
+
+			for (int i = 0; i < targetAtoms; i++) {
+
+				bool placed = false;
+
+				for (int attempt = 0; attempt < maxPlaceAttempts; attempt++) {
+
+					CPKVector3 posCand;
+					posCand[ 0 ] = posDist( rng );
+					posCand[ 1 ] = posDist( rng );
+					posCand[ 2 ] = posDist( rng );
+
+					if (IsClearNonPeriodic( posCand, coords, minDistSq )) {
+						coords.push_back( posCand );
+						atomic_species.push_back( speciesPickDist( rng ) );
+						placed = true;
+						break;
+					}
+				}
+
+				if (!placed)
+					break;
+			}
+		}
+
+		CPKZBLPotential zbl( inst, atomic_species, speciesPalette, 1.0, 1.0e6, 5 );
+
+		std::vector<CPKVector3> forcesFast, forcesRef;
+		CPKMatrix3 virialFast, virialRef;
+		CPKZBLResult resFast, resRef;
+
+		if (isPeriodic) {
+			resFast = zbl.EvaluatePeriodic( coords, cell, invCell, forcesFast, virialFast );
+			resRef  = zbl.EvaluatePeriodicReference( coords, cell, invCell, forcesRef, virialRef );
+		} else {
+			resFast = zbl.EvaluateNonPeriodic( coords, forcesFast, virialFast );
+			resRef  = zbl.EvaluateNonPeriodicReference( coords, forcesRef, virialRef );
+		}
+
+		const int numAtoms = (int)coords.size();
+
+		// Compare total energy and max pair energy
+		const double energyDiff = std::fabs( resFast.totalEnergy - resRef.totalEnergy );
+		const double energyTol  = relTol * std::max( 1.0, std::fabs( resRef.totalEnergy ) );
+
+		const double maxPairDiff = std::fabs( resFast.maxPairEnergy - resRef.maxPairEnergy );
+		const double maxPairTol  = relTol * std::max( 1.0, std::fabs( resRef.maxPairEnergy ) );
+
+		// Compare forces and verify net force == 0 (Newton's 3rd law)
+		double maxForceDiff = 0.0;
+		double maxForceScale = 1.0;
+		CPKVector3 netForceFast;
+
+		for (int i = 0; i < numAtoms; i++) {
+
+			netForceFast += forcesFast[ i ];
+
+			for (int d = 0; d < 3; d++) {
+				const double diff = std::fabs( forcesFast[ i ][ d ] - forcesRef[ i ][ d ]);
+				if (diff > maxForceDiff)
+					maxForceDiff = diff;
+				const double mag = std::fabs( forcesRef[ i ][ d ]);
+				if (mag > maxForceScale)
+					maxForceScale = mag;
+			}
+		}
+
+		const double forceTol = relTol * maxForceScale;
+		const double netForceNorm = netForceFast.GetLength();
+		const double netForceTol = relTol * std::max( 1.0, maxForceScale * std::sqrt( (double)numAtoms ) );
+
+		// Compare virial tensor and check symmetry W(r, c) == W(c, r)
+		double maxVirialDiff = 0.0;
+		double maxVirialScale = 1.0;
+		double maxVirialAsym = 0.0;
+
+		for (int r = 0; r < 3; r++) {
+			for (int c = 0; c < 3; c++) {
+				const double diff = std::fabs( virialFast( r, c ) - virialRef( r, c ) );
+				if (diff > maxVirialDiff)
+					maxVirialDiff = diff;
+				const double mag = std::fabs( virialRef( r, c ) );
+				if (mag > maxVirialScale)
+					maxVirialScale = mag;
+			}
+		}
+
+		for (int r = 0; r < 3; r++) {
+			for (int c = r + 1; c < 3; c++) {
+				const double asym = std::fabs( virialFast( r, c ) - virialFast( c, r ) );
+				if (asym > maxVirialAsym)
+					maxVirialAsym = asym;
+			}
+		}
+
+		const double virialTol = relTol * maxVirialScale;
+
+		// Central finite-difference verification of forces and virial
+		double maxForceFDErr  = 0.0;
+		double maxVirialFDErr = 0.0;
+
+		const bool fdPassed = CheckFiniteDifferences(
+			zbl, isPeriodic, coords, cell, invCell,
+			forcesFast, virialFast, resFast.totalEnergy,
+			maxFDAtoms, rng, maxForceFDErr, maxVirialFDErr );
+
+		const bool trialPassed =
+			(!resFast.hasWarning) &&
+			(!resRef.hasWarning) &&
+			(resFast.numSkippedPairs == 0) &&
+			(resRef.numSkippedPairs == 0) &&
+			(resFast.numEvaluatedPairs == resRef.numEvaluatedPairs) &&
+			(energyDiff <= energyTol) &&
+			(maxPairDiff <= maxPairTol) &&
+			(maxForceDiff <= forceTol) &&
+			(netForceNorm <= netForceTol) &&
+			(maxVirialDiff <= virialTol) &&
+			(maxVirialAsym <= virialTol) &&
+			fdPassed;
+
+		if (!trialPassed)
+			allPassed = false;
+
+		if (verbose || !trialPassed) {
+
+			const char* modeName = (mode == 0) ? "Periodic(small)"
+								 : (mode == 1) ? "Periodic(large)"
+											   : "NonPeriodic    ";
+
+			std::cout << "[Trial " << std::setw(2) << (trial + 1) << "/" << numTrials << "] "
+					  << modeName
+					  << " | N=" << std::setw(3) << numAtoms
+					  << " | pairs=" << std::setw(5) << resFast.numEvaluatedPairs
+					  << " | dE=" << std::scientific << std::setprecision(2) << energyDiff
+					  << " | dF=" << maxForceDiff
+					  << " | dW=" << maxVirialDiff
+					  << " | fdF=" << maxForceFDErr
+					  << " | fdW=" << maxVirialFDErr
+					  << " | " << (trialPassed ? "PASS" : "FAIL")
+					  << std::defaultfloat << "\n";
+
+			if (!trialPassed) {
+				std::cout << "  FAIL details: fastPairs=" << resFast.numEvaluatedPairs
+						  << " refPairs=" << resRef.numEvaluatedPairs
+						  << " fastWarn=" << resFast.hasWarning
+						  << " refWarn=" << resRef.hasWarning
+						  << " netF=" << netForceNorm
+						  << " virialAsym=" << maxVirialAsym
+						  << " fdPassed=" << fdPassed << "\n";
+			}
+		}
+	}
+
+	if (verbose)
+		std::cout << "ZBL Random Test Summary: " << (allPassed ? "ALL PASSED" : "FAILED") << "\n";
+
+	return allPassed;
+}
+
+
 
 
 

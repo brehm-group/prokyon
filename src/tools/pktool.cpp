@@ -83,7 +83,7 @@ public:
 		max  = 0.0;
 
 		for (z=0;z<(int)m_vaPositions.size()*3;z++) {
-			tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaReferenceForces[ z/3 ][ z%3 ];
+			tf = m_vaPredictedForces[ z/3 ][ z%3 ] - m_vaAdjustedReferenceForces[ z/3 ][ z%3 ];
 			mae += fabs( tf );
 			rmse += tf * tf;
 			if (fabs( tf ) > max)
@@ -97,12 +97,16 @@ public:
 
 		// Per-component RMS, as CPKSnapshot::CalcAtomForceDeviation() (the unit of high_err_thresh)
 		for (z=0;z<(int)m_vaPositions.size();z++)
-			m_faAtomForceErrors[ z ] = sqrt( (m_vaPredictedForces[ z ] - m_vaReferenceForces[ z ]).GetLengthSqr() / 3.0 );
+			m_faAtomForceErrors[ z ] = sqrt( (m_vaPredictedForces[ z ] - m_vaAdjustedReferenceForces[ z ]).GetLengthSqr() / 3.0 );
 	}
+
+
+	/******************************************************************************************************/
 
 
 	std::vector<CPKVector3> m_vaPositions;        // In Angstrom
 	std::vector<CPKVector3> m_vaReferenceForces;  // In KJ mol^-1 Angstrom^-1
+	std::vector<CPKVector3> m_vaAdjustedReferenceForces;  // Only used to subtract ZBL forces later
 	std::vector<CPKVector3> m_vaPredictedForces;  // In KJ mol^-1 Angstrom^-1
 	std::vector<double> m_faAtomForceErrors;
 	std::vector<std::string> m_saLabels;
@@ -307,6 +311,8 @@ bool ReadTrajectory(
 		for (z=0;z<(int)psnap->m_vaReferenceForces.size();z++)
 			psnap->m_vaReferenceForces[ z ] *= ENER_HARTREE2KJMOL / (LEN_AU2PM / 100.0);
 
+		psnap->m_vaAdjustedReferenceForces.assign( psnap->m_vaReferenceForces.begin(), psnap->m_vaReferenceForces.end() );
+
 		g_oaSnapshots.push_back( psnap );
 
 		inst.pkiprintf( "." );
@@ -371,6 +377,9 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 
 	inst.pkiprintf( "        MAE       RMSE        MAX    Delta_E" );
 
+	if (model->IsZBLActive())
+		inst.pkiprintf( "   Max. ZBL" );
+
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		inst.pkiprintf( "   RMS(SOR)   MAX(SOR)" ); // SOR columns
 	#endif
@@ -398,6 +407,9 @@ void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
 	int z;
 
 	inst.pkiprintf( " ------------------------------------------------------------------------------------------------------------------------------" );
+
+	if (model->IsZBLActive())
+		inst.pkiprintf( "--------------" );
 
 	#ifdef PK_XFLARE_COMPUTE_SOR
 		inst.pkiprintf( "----------------------" ); // SOR columns
@@ -459,6 +471,11 @@ int main( int argc, char *argv[] ) {
 
 	// Plot radial basis sets
 	//PlotRadBasis();
+	//return 0;
+
+
+	// Test the ZBL code
+	//RunZBLRandomTest( m_IN );
 	//return 0;
 
 
@@ -749,6 +766,7 @@ int main( int argc, char *argv[] ) {
 			PKABORT;
 		}
 
+
 		t_load = PKGetTime() - t_load;
 
 		model->PrintDescriptorStatistics( (CPKSnapshot_XFlare*)m_IN.GetCurrentSnapshot() );
@@ -806,6 +824,14 @@ int main( int argc, char *argv[] ) {
 
 
 			CPKSnapshot_XFlare *psnap_xf = (CPKSnapshot_XFlare*)m_IN.GetCurrentSnapshot();
+
+
+			// This part is a little hacky, it only concerns pktool.
+			// In the real run, we subtract the ZBL forces in TrainOnSnapshot().
+			if (model->IsZBLActive())
+				for (int z3=0;z3<m_IN.GetSystem()->GetAtomCount();z3++)
+					psnap->m_vaAdjustedReferenceForces[ z3 ] -= psnap_xf->m_vaZBLForces[ z3 ];
+
 
 			total_load_time += t_load;
 
@@ -937,6 +963,9 @@ _nopredict:
 
 				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 
+				if (model->IsZBLActive())
+					m_IN.pkiprintf( "  %9.3f", psnap_xf->m_fHighestZBLEnergy );
+
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					// SOR columns
 					if (model->IsForcedML())
@@ -1053,6 +1082,9 @@ _nopredict:
 					m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 				else
 					m_IN.pkiprintf( "  %9s  %9s  %9s  %9s", "", "", "", "" );
+
+				if (model->IsZBLActive())
+					m_IN.pkiprintf( "  %9.3f", psnap_xf->m_fHighestZBLEnergy );
 
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					// SOR columns

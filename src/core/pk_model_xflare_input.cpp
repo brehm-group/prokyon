@@ -134,6 +134,10 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		m_pDBModelSection->CreateMissingEntry_Flag(    "branch",         "orig",        PK_DATABASE_SOURCE_DEFAULT );
 	#endif
 
+	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_repulsion",      false,         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "zbl_alpha",          1.0,           PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_export_pot",     false,         PK_DATABASE_SOURCE_DEFAULT );
+
 
 	// No kernels set yet --> Add default kernel
 
@@ -752,6 +756,14 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
+	if (!m_pDBModelSection->GetBoolean( m_bZBLRepulsion, "zbl_repulsion", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (!m_pDBModelSection->GetReal( m_fZBLAlpha, "zbl_alpha", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (!m_pDBModelSection->GetBoolean( m_bZBLExportPotential, "zbl_export_pot", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
 
 
 	CPKDatabaseSection *sec_kernel;

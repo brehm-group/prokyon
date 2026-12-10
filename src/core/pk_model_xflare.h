@@ -313,8 +313,13 @@ public:
 	int SpeciesCount() const;
 
 
-	int IsForcedML() const {
+	bool IsForcedML() const {
 		return m_bForcedML;
+	}
+
+
+	bool IsZBLActive() const {
+		return m_bZBLRepulsion;
 	}
 
 
@@ -570,6 +575,10 @@ private:
 	bool m_bBranchPredMeanFast;
 	bool m_bBranchPredVarFast;
 	bool m_bBranchTrainFast;
+
+	bool m_bZBLRepulsion;
+	double m_fZBLAlpha;
+	bool m_bZBLExportPotential;
 
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;

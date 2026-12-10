@@ -72,6 +72,7 @@ class CPKInstance;
 #define PK_TIMER_XFLARE_ML_WriteStateFile              22
 #define PK_TIMER_XFLARE_ML_ReadStateFile               23
 #define PK_TIMER_XFLARE_ML_RestoreState                24
+#define PK_TIMER_XFLARE_ML_ComputeZBL                  25
 
 // Number gap here
 

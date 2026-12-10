@@ -95,16 +95,17 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_fMaxCutoff( 0.0 ),
 		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_iInitialRef( 2 ),
 		m_fThresholdRef( 10.0 ), m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ),
-		m_iSolverMethod( XFLARE_SOLVER_QR ),
-		m_bCUR( true ), m_bCURSeqScores( true ), m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ),
-		m_iMinEnvPerType( 500 ), m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ),
-		m_sArchiveUnit( "eV" ), m_bWriteArchive( false ), m_bArchiveStarted( false ),
-		m_bRestartStarted( false ), m_bWriteClusters( false ), m_bClustersStarted( false ),
-		m_bStateStarted( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ),
-		m_fLast_t_load( -1.0 ), m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
-		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ), m_bForcedML( false ),
-		m_bTimingNoRestart( false ), m_bBranchLoadFast( false ), m_bBranchPredMeanFast( false ),
-		m_bBranchPredVarFast( false ), m_bBranchTrainFast( false ), m_pImpl( NULL ) {
+		m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ), m_bCURSeqScores( true ),
+		m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ), m_iMinEnvPerType( 500 ),
+		m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ), m_sArchiveUnit( "eV" ),
+		m_bWriteArchive( false ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
+		m_bWriteClusters( false ), m_bClustersStarted( false ), m_bStateStarted( false ),
+		m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ),
+		m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
+		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ),
+		m_bForcedML( false ), m_bTimingNoRestart( false ), m_bBranchLoadFast( false ),
+		m_bBranchPredMeanFast( false ), m_bBranchPredVarFast( false ), m_bBranchTrainFast( false ),
+		m_bZBLRepulsion( false ), m_fZBLAlpha( 1.0 ), m_bZBLExportPotential( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -180,6 +181,14 @@ bool CPKModel_XFlare::IsEnergyOffsetSet() {
 
 
 
+static bool PairMatch( int za1, int zb1, int za2, int zb2 ) {
+
+	return (((za1 == za2) && (zb1 == zb2)) || ((za1 == zb2) && (zb1 == za2)));
+}
+
+
+
+
 int CPKModel_XFlare::InitializeModel() {
 
 	int ret;
@@ -248,6 +257,116 @@ int CPKModel_XFlare::InitializeModel() {
 	m_oaHistoryFrames.SetDepth( m_iHistoryRef + 1 );
 	m_oaHistoryFrames.Clear();
 
+	
+	if (m_bZBLRepulsion) {
+
+		m_IN.pkiprintf( PK_COL_WHITE, "\n  >>>> Ziegler-Biersack-Littmark (ZBL) Repulsion Potential Setup >>>>\n\n" );
+
+		if (m_SYS.m_bUnknownElements)
+			m_IN.pkiprintf_warn( "Warning: Some species have unknown ordinal number, can't compute ZBL forces for those.\n\n ");
+
+		m_IN.pkiprintf( "    Using alpha = %f\n", m_fZBLAlpha );
+
+		CPKLAMatrixD bondlenmatrix( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies );
+
+		for (int za=0;za<m_SYS.m_iNSpecies;za++) {
+
+			for (int zb=0;zb<m_SYS.m_iNSpecies;zb++) {
+
+				const int ZA = m_SYS.m_iaTypeOrd[ za ];
+				const int ZB = m_SYS.m_iaTypeOrd[ zb ];
+
+				const double rA = cordero_covalent_radius( ZA );
+				const double rB = cordero_covalent_radius( ZB );
+
+				// Here we need to do some special cases, such as C-C triple bonds and C-O double bonds.
+				// Covalent radii only capture single bonds... So with higher bond orders, we would be
+				// already in the extremely repulsive range.
+
+				double crsum = rA + rB;
+				
+				if (PairMatch( ZA, ZB, 6, 6 )) // C-C
+					crsum = 1.2; // C-C triple bond, instead of 1.52
+				else if (PairMatch( ZA, ZB, 6, 8 )) // C-O
+					crsum = 1.22; // C-O double bond, instead of 1.42
+				else if (PairMatch( ZA, ZB, 6, 7 )) // C-N
+					crsum = 1.15; // C-N triple bond, instead of 1.47
+				
+				bondlenmatrix( za, zb ) = m_fZBLAlpha * crsum;
+			}
+		}
+
+
+		m_IN.pkiprintf( "\n    Shortest bond length matrix (tabulated, not system dependent):\n\n" );
+
+		m_IN.pkiprintf( "    %-4s", "" );
+		for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
+			m_IN.pkiprintf( "%8s", m_SYS.m_saTypes[ zc ].c_str() );
+		m_IN.pkiprintf( "\n" );
+
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
+			m_IN.pkiprintf( "    %-4s", m_SYS.m_saTypes[ zr ].c_str() );
+			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
+				m_IN.pkiprintf( "%8.3f", bondlenmatrix( zr, zc ) );
+			m_IN.pkiprintf( "\n" );
+		}
+
+
+		m_SYS.m_pZBLEngine = new CPKZBLPotential(
+			m_IN,
+			m_SYS.m_iaType,
+			m_SYS.m_iaTypeOrd,
+			bondlenmatrix,
+			1.0e6, // The highest ZBL energy [kJ mol^-1] which we allow before we ignore a pair
+			5
+		);
+
+
+		if (m_bZBLExportPotential) {
+
+			constexpr int resolution = 500;
+
+			std::vector<std::vector<std::vector<std::pair<double,double>>>> aapot;
+
+			aapot.resize( m_SYS.m_iNSpecies );
+			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+				aapot[ zr ].resize( m_SYS.m_iNSpecies );
+
+			double rcutmax = 0.0;
+
+			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
+					if (bondlenmatrix( zr, zc ) > rcutmax)
+						rcutmax = bondlenmatrix( zr, zc );
+
+			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
+					aapot[ zr ][ zc ] = m_SYS.m_pZBLEngine->ExportPotentialGrid(
+						zr, zc, 0.1, rcutmax + 1.0, resolution );
+
+			FILE *a = fopen( "zbl_potential.csv", "wb" );
+
+			fprintf( a, "#Distance" );
+			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
+					fprintf( a, "; Pair %s-%s", m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str() );
+			fprintf( a, "\n" );
+
+			for (int i=0;i<resolution;i++) {
+				fprintf( a, "%10.7f", aapot[ 0 ][ 0 ][ i ].first );
+				for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+					for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++)
+						fprintf( a, "; %.10E", aapot[ zr ][ zc ][ i ].second );
+				fprintf( a, "\n" );
+			}
+
+			fclose( a );
+		}
+
+
+		m_IN.pkiprintf( PK_COL_WHITE, "\n  <<<< Ziegler-Biersack-Littmark (ZBL) Repulsion Potential Setup <<<<\n\n" );
+	}
+	
 
 	if (m_IN.GetRestart() != 0) {
 		if ((ret = ReadRestartFile()) != PK_SUCCESS) {
@@ -618,6 +737,10 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
+	if (m_bZBLRepulsion)
+		if (!pfs->ComputeZBLForces())
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::LoadSnapshot(): Warning while computing ZBL forces.\n\n" );
+
 	CXF_Structure *str;
 
 	if (GetSystem()->IsPeriodic())
@@ -841,6 +964,11 @@ int CPKModel_XFlare::Predict() {
 	}
 
 
+	if (m_bZBLRepulsion)
+		for (z=0;z<AtomCount();z++)
+			pfs->m_vaPredictedForces[ z ] += pfs->m_vaZBLForces[ z ];
+
+
 	// ML step: no training on this snapshot follows, so the kept kernel is no longer needed
 	if (pfs->m_iCanPredict == 1)
 		m_pImpl->m_pSGPModel->free_kernel_mat( *str );
@@ -1011,6 +1139,11 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		m_IN.pkiprintf_warn( "\nCPKModel_XFlare::TrainOnSnapshot(): Warning: Energy offset not set, using a value of %f kJ mol^-1.\n\n",
 			m_fReferenceEnergyOffset );
 	}
+
+
+	if (m_bZBLRepulsion)
+		for (z=0;z<AtomCount();z++)
+			pfs->m_vaReferenceForces[ z ] -= pfs->m_vaZBLForces[ z ];
 
 
 	if (m_oaTrainingStructures.size() == 0) {
