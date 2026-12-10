@@ -483,7 +483,7 @@ int CPKSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) const {
 
 
 
-bool CPKSnapshot::ComputeZBLForces() {
+bool CPKSnapshot::ComputeZBLForces( bool warn_close_pairs ) {
 
 	if (m_SYS.m_pZBLEngine == NULL) {
 		m_IN.pkiprintf_err( "\nCPKSnapshot::ComputeZBLForces(): Error: ZBL engine not initialized.\n\n" );
@@ -523,6 +523,16 @@ bool CPKSnapshot::ComputeZBLForces() {
 
 	m_fZBLEnergy = result.totalEnergy;
 	m_fHighestZBLEnergy = result.maxPairEnergy;
+
+	// Warn if some pair distance drops below 80% of the ZBL cutoff
+	constexpr double DIST_WARN_THRESH = 0.8;
+
+	if (warn_close_pairs && (result.minRatioAtomI >= 0) && (result.minCutoffRatio < DIST_WARN_THRESH))
+		m_IN.pkiprintf_warn( "Warning: Frame %d: atoms %d (%s) and %d (%s) are %.3f Angstrom apart, below %.1f times their ZBL cutoff %.3f.\n",
+			m_iID+1,
+			result.minRatioAtomI+1, m_SYS.m_saLabels[ result.minRatioAtomI ].c_str(),
+			result.minRatioAtomJ+1, m_SYS.m_saLabels[ result.minRatioAtomJ ].c_str(),
+			result.minRatioDist, DIST_WARN_THRESH, result.minRatioDist / result.minCutoffRatio );
 
 	if (result.hasWarning)
 		m_IN.pkiprintf_warn( "\nCPKSnapshot::ComputeZBLForces(): Warning: %d atom pair(s) closer than the ZBL energy cap, shortest %.6f Angstrom between atoms %d (%s) and %d (%s).\n\n",
@@ -1102,7 +1112,8 @@ namespace {
 		int atomI,
 		int atomJ,
 		double dist,
-		double pairEnergy)
+		double pairEnergy,
+		double rCut)
 	{
 
 		if (atomI > atomJ)
@@ -1116,6 +1127,14 @@ namespace {
 			res.maxPairAtomI = atomI;
 			res.maxPairAtomJ = atomJ;
 			res.maxPairDist = dist;
+		}
+
+		// The pair deepest inside its cutoff, for the close-pair warning
+		if ((res.minRatioAtomI < 0) || (dist < res.minCutoffRatio * rCut)) {
+			res.minCutoffRatio = dist / rCut;
+			res.minRatioAtomI = atomI;
+			res.minRatioAtomJ = atomJ;
+			res.minRatioDist = dist;
 		}
 	}
 
@@ -1186,6 +1205,14 @@ namespace {
 			dst.maxPairAtomI = src.maxPairAtomI;
 			dst.maxPairAtomJ = src.maxPairAtomJ;
 			dst.maxPairDist = src.maxPairDist;
+		}
+
+		if ((src.minRatioAtomI >= 0) &&
+			((dst.minRatioAtomI < 0) || (src.minCutoffRatio < dst.minCutoffRatio))) {
+			dst.minCutoffRatio = src.minCutoffRatio;
+			dst.minRatioAtomI = src.minRatioAtomI;
+			dst.minRatioAtomJ = src.minRatioAtomJ;
+			dst.minRatioDist = src.minRatioDist;
 		}
 
 		if (src.hasWarning) {
@@ -1325,7 +1352,7 @@ CPKZBLResult CPKZBLPotential::EvaluatePeriodic(
 					double pairEnergy = 0.0;
 					double forceScalar = 0.0;
 					EvaluatePairKernel( params, r, pairEnergy, forceScalar );
-					RecordEvaluatedPair( localResult, i, j, r, pairEnergy );
+					RecordEvaluatedPair( localResult, i, j, r, pairEnergy, params.rCut );
 					AccumulatePairContribution( i, j, dr, forceScalar, localForces, localVirial );
 				}
 			}
@@ -1392,7 +1419,7 @@ CPKZBLResult CPKZBLPotential::EvaluatePeriodic(
 								double pairEnergy = 0.0;
 								double forceScalar = 0.0;
 								EvaluatePairKernel( params, r, pairEnergy, forceScalar );
-								RecordEvaluatedPair( localResult, i, j, r, pairEnergy );
+								RecordEvaluatedPair( localResult, i, j, r, pairEnergy, params.rCut );
 								AccumulatePairContribution( i, j, dr, forceScalar, localForces, localVirial );
 							}
 						}
@@ -1502,7 +1529,7 @@ CPKZBLResult CPKZBLPotential::EvaluatePeriodicReference(
 						double pairEnergy = 0.0;
 						double forceScalar = 0.0;
 						EvaluatePairKernel( params, r, pairEnergy, forceScalar );
-						RecordEvaluatedPair( result, i, j, r, pairEnergy );
+						RecordEvaluatedPair( result, i, j, r, pairEnergy, params.rCut );
 						AccumulatePairContribution( i, j, dr, forceScalar, forces, virial );
 					}
 				}
@@ -1626,7 +1653,7 @@ CPKZBLResult CPKZBLPotential::EvaluateNonPeriodic(
 					double pairEnergy = 0.0;
 					double forceScalar = 0.0;
 					EvaluatePairKernel( params, r, pairEnergy, forceScalar );
-					RecordEvaluatedPair( localResult, i, j, r, pairEnergy );
+					RecordEvaluatedPair( localResult, i, j, r, pairEnergy, params.rCut );
 					AccumulatePairContribution( i, j, dr, forceScalar, localForces, localVirial );
 				}
 			}
@@ -1693,7 +1720,7 @@ CPKZBLResult CPKZBLPotential::EvaluateNonPeriodic(
 								double pairEnergy = 0.0;
 								double forceScalar = 0.0;
 								EvaluatePairKernel( params, r, pairEnergy, forceScalar );
-								RecordEvaluatedPair( localResult, i, j, r, pairEnergy );
+								RecordEvaluatedPair( localResult, i, j, r, pairEnergy, params.rCut );
 								AccumulatePairContribution( i, j, dr, forceScalar, localForces, localVirial );
 							}
 						}
@@ -1764,7 +1791,7 @@ CPKZBLResult CPKZBLPotential::EvaluateNonPeriodicReference(
 			double pairEnergy = 0.0;
 			double forceScalar = 0.0;
 			EvaluatePairKernel( params, r, pairEnergy, forceScalar );
-			RecordEvaluatedPair( result, i, j, r, pairEnergy );
+			RecordEvaluatedPair( result, i, j, r, pairEnergy, params.rCut );
 			AccumulatePairContribution( i, j, dr, forceScalar, forces, virial );
 		}
 	}

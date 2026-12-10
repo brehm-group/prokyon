@@ -214,6 +214,15 @@ int CPKModel_XFlare::InitializeModel() {
 
 		m_pPreviewSnapshot->ComputeClosestSpeciesDistance();
 
+		if (m_IN.GetRestart() != 0)
+			RestorePreviewClosestDistances();
+
+		// Kept for the state file
+		m_faClosestDistances.resize( m_SYS.m_iNSpecies * m_SYS.m_iNSpecies );
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
+				m_faClosestDistances[ zr*m_SYS.m_iNSpecies + zc ] = m_pPreviewSnapshot->m_faaClosestSpeciesDistance[ zr ][ zc ];
+
 		m_IN.pkiprintf( "\n" );
 		m_IN.pkiprintf( "    %-4s", "" );
 		for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
@@ -378,7 +387,7 @@ int CPKModel_XFlare::InitializeModel() {
 								m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), dist, bondlen_floor, minlen );
 							newlen = minlen;
 						}
-						m_IN.pkiprintf( "      %2s - %2s bond length was reduced to %.3f based on preview snapshot.\n",
+						m_IN.pkiprintf( "      %2s - %2s bond length was reduced to %.3f based on preview snapshot\n",
 							m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), newlen );
 						bondlenmatrix( zr, zc ) = newlen;
 						bondlenmatrix( zc, zr ) = newlen;
@@ -823,24 +832,8 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 	if (m_bZBLRepulsion) {
 
-		// Warn if some pair distance drops below 80% of the ZBL bond length
-		// (not counting alpha here)
-		constexpr double DIST_WARN_THRESH = 0.8;
-
-		pfs->ComputeClosestSpeciesDistance();
-
-		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
-			for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++) {
-				const double observed_dist = pfs->m_faaClosestSpeciesDistance[ zr ][ zc ];
-				const double cutoff_dist = m_faZBLBondLengths[ zr * m_SYS.m_iNSpecies + zc ] /* * m_fZBLAlpha*/;
-				if ((observed_dist >= 0) && (observed_dist < DIST_WARN_THRESH * cutoff_dist))
-					m_IN.pkiprintf_warn( "Warning: Observed a closest %2s-%-2s distance of %.3f Angstrom, which is shorter than the ZBL cutoff of %.3f.\n",
-						m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), observed_dist, cutoff_dist );
-			}
-		}
-
 		// Compute the actual ZBL forces
-		if (!pfs->ComputeZBLForces())
+		if (!pfs->ComputeZBLForces( true ))
 			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::LoadSnapshot(): Warning while computing ZBL forces.\n\n" );
 	}
 
@@ -3134,7 +3127,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 		// The restart file holds the raw reference, the labels use the ZBL settings of this run
 		if (m_bZBLRepulsion)
-			if (!snap->ComputeZBLForces())
+			if (!snap->ComputeZBLForces( false ))
 				m_IN.pkiprintf_warn( "\nCPKModel_XFlare::ReadRestartFile(): Warning while computing ZBL forces.\n\n" );
 
 		str->m_forces.Resize( 3*GetSystem()->GetAtomCount() );
@@ -3543,6 +3536,10 @@ int CPKModel_XFlare::WriteStateFile() {
 	fprintf( a, "zbl_alpha = %.16e\n", m_fZBLAlpha );
 	if (m_bZBLRepulsion)
 		CPKDatabase::WriteRealList( a, "zbl_bond_lengths", m_faZBLBondLengths );
+
+	// The first frame of the run, so a restart adapts the ZBL bond lengths and the Agnesi r0 to the same distances
+	if (!m_faClosestDistances.empty())
+		CPKDatabase::WriteRealList( a, "closest_distances", m_faClosestDistances );
 
 	// Kernel hyperparameters, then the noises E, F, S
 	CPKDatabase::WriteRealList( a, "hyps", m_pImpl->m_pSGPModel->m_hyperparameters );
@@ -3980,6 +3977,55 @@ void CPKModel_XFlare::RestoreZBLBondLengths( CPKDatabaseSection *ps ) {
 
 
 
+void CPKModel_XFlare::RestorePreviewClosestDistances() {
+
+	const int n = m_SYS.m_iNSpecies;
+	const std::string fname = m_IN.GetOutputFileName( "prokyon.state" );
+	const CPKDatabaseEntry *pe;
+	std::vector<double> fa;
+	CPKDatabase db;
+	CPKDatabaseSection *ps;
+	bool fits;
+
+
+	// Without a state file, ReadRestartFile() reports it
+	if (!FileExists( fname.c_str() ))
+		return;
+
+	ps = NULL;
+	if (db.ReadFile( fname.c_str() ) && (db.GetRootSection() != NULL))
+		ps = db.GetRootSection()->GetNextSubsectionByName( "State" );
+
+	// The species, in the order of the system, as in ReadStateFile()
+	fits = (ps != NULL) && ps->KeyExists( "species" );
+	if (fits) {
+		pe = ps->GetNextEntryByKey( "species" );
+		if ((pe->GetType() != PK_DATABASE_TYPE_LIST) || ((int)pe->GetListSize() != n))
+			fits = false;
+		else
+			for (int z=0;z<n;z++)
+				if ((pe->GetListEntry( z )->GetType() != PK_DATABASE_TYPE_STRING) ||
+						(m_SYS.m_saTypes[ z ] != pe->GetListEntry( z )->GetString())) {
+					fits = false;
+					break;
+				}
+	}
+
+	if (!fits || !ps->GetRealList_Silent( fa, "closest_distances" ) || ((int)fa.size() != n*n)) {
+		m_IN.pkiprintf_warn( "\n    Warning: Closest distances of the earlier run's first frame not restored, using this run's first frame.\n\n" );
+		return;
+	}
+
+	for (int zr=0;zr<n;zr++)
+		for (int zc=0;zc<n;zc++)
+			m_pPreviewSnapshot->m_faaClosestSpeciesDistance[ zr ][ zc ] = fa[ zr*n + zc ];
+
+	m_IN.pkiprintf( "    Using the closest distances of the earlier run's first frame from \"%s\".\n", fname.c_str() );
+}
+
+
+
+
 void CPKModel_XFlare::PrintZBLCutoffs() {
 
 	const int n = m_SYS.m_iNSpecies;
@@ -4196,7 +4242,7 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 	// We use the sum of covalent radii. An exception is H-H, where we take 1.5 instead
 	// (not considering H-H bonds here). And for C-C, we pick 1.2 to account for triple bonds.
 	// O-O, C-O and C-N are set as well.
-	// Then, we divide these values by 1.15 to account for thermal oscillations.
+	// Then, we divide these values by 1.1 to account for thermal oscillations.
 
 	// It is not critical if a pair of atoms goes below that distance. It is just in a region
 	// of slightly lower spatial basis resolution then.
@@ -4222,7 +4268,6 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 				closest_dist = 1.15;
 			else
 				closest_dist = cordero_covalent_radius( Z1 ) + cordero_covalent_radius( Z2 );
-			closest_dist /= 1.1;
 			closest_mat( zr, zc ) = closest_dist;
 		}
 	}

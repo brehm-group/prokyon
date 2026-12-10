@@ -108,6 +108,7 @@ class CPKXFlareTrigger_RMScaledLocal;
 class CPKXFlareSelector;
 class CPKXFlareSelector_RawLocal;
 class CPKXFlareSelector_ScaledLocal;
+class CPKSnapshot_XFlare;
 
 
 
@@ -468,6 +469,11 @@ private:
 	void RestoreZBLBondLengths( CPKDatabaseSection *ps );
 
 
+	// On a restart, the preview snapshot gets the closest distances of the earlier run's first frame from the
+	// state file, before the Agnesi r0 and the ZBL bond lengths are adapted to them
+	void RestorePreviewClosestDistances();
+
+
 	// Prints the ZBL cutoffs in use: the adapted bond lengths times alpha
 	void PrintZBLCutoffs();
 
@@ -592,6 +598,7 @@ private:
 	double m_fZBLAlpha;
 	bool m_bZBLExportPotential;
 	std::vector<double> m_faZBLBondLengths; // Adapted bond lengths before alpha, n x n row-major
+	std::vector<double> m_faClosestDistances; // Closest species pair distances of the first frame, n x n row-major
 
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;

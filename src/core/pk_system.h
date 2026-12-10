@@ -103,7 +103,8 @@ public:
 	int CalcAtomForceDeviation( std::vector<double> & atomic ) const;
 
 
-	bool ComputeZBLForces();
+	// warn_close_pairs: warn about a pair below 0.8 times its ZBL cutoff (false for the frames restored on a restart)
+	bool ComputeZBLForces( bool warn_close_pairs );
 
 
 	bool ComputeClosestSpeciesDistance();
@@ -290,6 +291,10 @@ struct CPKZBLResult {
 	int    minSkippedAtomI;      // First atom index of shortest capped pair (-1 if none)
 	int    minSkippedAtomJ;      // Second atom index of shortest capped pair (-1 if none)
 	bool   hasWarning;           // True if at least one pair was capped
+	double minCutoffRatio;       // Smallest r / rCut among evaluated pairs (1 if none)
+	int    minRatioAtomI;        // First atom index of that pair (-1 if none)
+	int    minRatioAtomJ;        // Second atom index of that pair (-1 if none)
+	double minRatioDist;         // Distance of that pair [Angstrom]
 
 	CPKZBLResult()
 		: totalEnergy(0.0),
@@ -302,7 +307,11 @@ struct CPKZBLResult {
 		  minSkippedDist(0.0),
 		  minSkippedAtomI(-1),
 		  minSkippedAtomJ(-1),
-		  hasWarning(false)
+		  hasWarning(false),
+		  minCutoffRatio(1.0),
+		  minRatioAtomI(-1),
+		  minRatioAtomJ(-1),
+		  minRatioDist(0.0)
 	{
 	}
 };

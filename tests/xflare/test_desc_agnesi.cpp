@@ -325,16 +325,19 @@ TEST_F(AgnesiTest, R0MatrixRule) {
 
 	auto rule = [&](const std::vector<int> & ordinals, const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad) {
 		const std::vector<std::string> labels(ordinals.size());
-		return agnesi_r0_matrix(m_IN, labels, ordinals, cutoffs, nbas_rad, false);
+		return agnesi_r0_matrix(m_IN, labels, ordinals, cutoffs, nbas_rad, NULL, false);
 	};
+
+	// The closest expected distances are scaled down once, after the (here absent) preview adaptation
+	const double down = 1.0 / 1.1;
 
 	// H2O, species 0 = O, 1 = H, with the closest expected distances
 	const std::vector<int> h2o = {8, 1};
 	const CPKLAMatrixD uniform = CPKLAMatrixD::Constant(m_IN, 2, 2, 4.0);
-	const double d_oh = (0.66 + 0.31) / 1.15; // Covalent radii
-	const double d_hh = 1.5 / 1.15;
+	const double d_oh = (0.66 + 0.31) * down; // Covalent radii
+	const double d_hh = 1.5 * down;
 
-	// N = 14: O-H from the N = 10 fit (1.602), O-O and H-H (2.489) capped at rc / 2
+	// N = 14: O-H from the N = 10 fit (1.676), O-O and H-H (2.604) capped at rc / 2
 	CPKLAMatrixD r0 = rule(h2o, uniform, {14, 14});
 	EXPECT_DOUBLE_EQ(r0(0, 1), fit10(d_oh));
 	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh));
@@ -353,7 +356,7 @@ TEST_F(AgnesiTest, R0MatrixRule) {
 	r0 = rule(h2o, uniform, {14, 6});
 	EXPECT_DOUBLE_EQ(r0(0, 1), fit6(d_oh));  // O seeing H
 	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh)); // H seeing O
-	EXPECT_DOUBLE_EQ(r0(1, 1), fit6(d_hh));  // 1.892, below the cap
+	EXPECT_DOUBLE_EQ(r0(1, 1), fit6(d_hh));  // 1.980, below the cap
 	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
 
 	// cutoff_mode = neighbor, element (c, n) is the range of neighbor species n: O 4.0, H 3.0.
@@ -362,7 +365,7 @@ TEST_F(AgnesiTest, R0MatrixRule) {
 	neighbor(0, 1) = 3.0;
 	neighbor(1, 1) = 3.0;
 	r0 = rule(h2o, neighbor, {14, 14});
-	EXPECT_DOUBLE_EQ(r0(0, 1), 1.5); // 1.602, capped
+	EXPECT_DOUBLE_EQ(r0(0, 1), 1.5); // 1.676, capped
 	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh));
 	EXPECT_DOUBLE_EQ(r0(1, 1), 1.5);
 	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
@@ -380,10 +383,50 @@ TEST_F(AgnesiTest, R0MatrixRule) {
 
 	// C, N, O with rc = 10.0 (no cap): C-C, C-N, C-O and O-O set, covalent radii otherwise
 	r0 = rule({6, 7, 8}, CPKLAMatrixD::Constant(m_IN, 3, 3, 10.0), {14, 14, 14});
-	EXPECT_DOUBLE_EQ(r0(0, 0), fit10(1.2 / 1.15));
-	EXPECT_DOUBLE_EQ(r0(0, 1), fit10(1.15 / 1.15));
-	EXPECT_DOUBLE_EQ(r0(0, 2), fit10(1.25 / 1.15));
-	EXPECT_DOUBLE_EQ(r0(1, 1), fit10((0.71 + 0.71) / 1.15));
-	EXPECT_DOUBLE_EQ(r0(1, 2), fit10((0.71 + 0.66) / 1.15));
-	EXPECT_DOUBLE_EQ(r0(2, 2), fit10(1.5 / 1.15));
+	EXPECT_DOUBLE_EQ(r0(0, 0), fit10(1.2 * down));
+	EXPECT_DOUBLE_EQ(r0(0, 1), fit10(1.15 * down));
+	EXPECT_DOUBLE_EQ(r0(0, 2), fit10(1.25 * down));
+	EXPECT_DOUBLE_EQ(r0(1, 1), fit10((0.71 + 0.71) * down));
+	EXPECT_DOUBLE_EQ(r0(1, 2), fit10((0.71 + 0.66) * down));
+	EXPECT_DOUBLE_EQ(r0(2, 2), fit10(1.5 * down));
+}
+
+
+// ---------------------------------------------------------------------------
+// The closest distances of a preview snapshot replace shorter table values, at least 0.8 of the table,
+// before the common downscaling; longer and absent (-1) distances are ignored
+// ---------------------------------------------------------------------------
+TEST_F(AgnesiTest, R0MatrixPreviewAdaptation) {
+
+	auto fit10 = [](double rmin) { return (rmin - 0.012) / 0.519; };
+	const double down = 1.0 / 1.1;
+
+	// C, N, O with rc = 10.0 (no cap); table: C-C 1.2, C-N 1.15, C-O 1.25, N-N 1.42, N-O 1.37, O-O 1.5
+	const std::vector<int> ordinals = {6, 7, 8};
+	const std::vector<std::string> labels = {"C", "N", "O"};
+	const CPKLAMatrixD cutoffs = CPKLAMatrixD::Constant(m_IN, 3, 3, 10.0);
+
+	CPKSystem sys(m_IN);
+	CPKModel_XFlare model(m_IN, sys);
+	CPKSnapshot_XFlare *snap = model.CreateSnapshot();
+
+	snap->m_faaClosestSpeciesDistance = {
+		{ 1.10, 1.30, 0.50 },  // C-C shorter: used; C-N longer: ignored; C-O below 0.8 x 1.25: clamped to 1.0
+		{ 1.30, -1.0, 1.20 },  // N-N absent: ignored; N-O shorter: used
+		{ 0.50, 1.20, 2.40 }   // O-O longer: ignored
+	};
+
+	const CPKLAMatrixD r0 = agnesi_r0_matrix(m_IN, labels, ordinals, cutoffs, {14, 14, 14}, snap, false);
+
+	EXPECT_DOUBLE_EQ(r0(0, 0), fit10(1.10 * down));
+	EXPECT_DOUBLE_EQ(r0(0, 1), fit10(1.15 * down));
+	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(1.15 * down));
+	EXPECT_DOUBLE_EQ(r0(0, 2), fit10(0.8 * 1.25 * down));
+	EXPECT_DOUBLE_EQ(r0(2, 0), fit10(0.8 * 1.25 * down));
+	EXPECT_DOUBLE_EQ(r0(1, 1), fit10((0.71 + 0.71) * down));
+	EXPECT_DOUBLE_EQ(r0(1, 2), fit10(1.20 * down));
+	EXPECT_DOUBLE_EQ(r0(2, 1), fit10(1.20 * down));
+	EXPECT_DOUBLE_EQ(r0(2, 2), fit10(1.5 * down));
+
+	delete snap;
 }
