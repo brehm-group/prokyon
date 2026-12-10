@@ -540,6 +540,8 @@ bool CPKSnapshot::ComputeZBLForces() {
 
 bool CPKSnapshot::ComputeClosestSpeciesDistance() {
 
+	PK_TIMER_START_2( XFLARE_ML_ComputeClosestDist );
+
 	if (m_SYS.IsPeriodic())
 		m_faaClosestSpeciesDistance = computeClosestSpeciesDistancesPeriodic(
 			m_vaPositions,
@@ -554,6 +556,8 @@ bool CPKSnapshot::ComputeClosestSpeciesDistance() {
 			m_SYS.m_iaType,
 			m_SYS.m_iNSpecies
 		);
+
+	PK_TIMER_STOP_2( XFLARE_ML_ComputeClosestDist );
 
 	return true;
 }

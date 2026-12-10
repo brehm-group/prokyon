@@ -116,7 +116,7 @@ double cordero_covalent_radius( int Z );
 
 // Agnesi r0 for each (central, neighbor) pair of species from their atomic numbers, the cutoff matrix and nbas_rad
 CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string> & labels, const std::vector<int> & ordinals,
-		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, bool print );
+		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, CPKSnapshot_XFlare *previewsnap, bool print );
 
 
 

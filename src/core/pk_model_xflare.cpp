@@ -105,7 +105,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ),
 		m_bForcedML( false ), m_bTimingNoRestart( false ), m_bBranchLoadFast( false ),
 		m_bBranchPredMeanFast( false ), m_bBranchPredVarFast( false ), m_bBranchTrainFast( false ),
-		m_bZBLRepulsion( false ), m_fZBLAlpha( 1.0 ), m_bZBLExportPotential( false ), m_pImpl( NULL ) {
+		m_bZBLRepulsion( false ), m_fZBLAlpha( 0.95 ), m_bZBLExportPotential( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -205,17 +205,10 @@ int CPKModel_XFlare::InitializeModel() {
 	m_sModelName = "XFlare";
 
 
-
-	if ((ret = Parse_Input()) != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not parse input file (%s).\n\n",
-			PK_GetErrorIDString( ret ) );
-		// The model is not marked as initialized, so ReleaseModel() would not free what Parse_Input() created
-		FreeModelData();
-		return ret;
-	}
-
-
 	if ((m_pPreviewSnapshot != NULL) && (m_pPreviewSnapshot->m_vaPositions.size() != 0)) {
+
+		// We need that block before input file parsing, because during parsing, the descriptors
+		// are already constructed, and they may need closest pair distances (e.g. for Agnesi basis).
 
 		m_IN.pkiprintf( "\nPreview snapshot is available, computing species pair minimal distances...\n" );
 
@@ -235,6 +228,16 @@ int CPKModel_XFlare::InitializeModel() {
 		}
 
 		m_IN.pkiprintf( "\n" );
+	}
+
+
+
+	if ((ret = Parse_Input()) != PK_SUCCESS) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not parse input file (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		// The model is not marked as initialized, so ReleaseModel() would not free what Parse_Input() created
+		FreeModelData();
+		return ret;
 	}
 
 
@@ -818,9 +821,28 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
 
-	if (m_bZBLRepulsion)
+	if (m_bZBLRepulsion) {
+
+		// Warn if some pair distance drops below 80% of the ZBL bond length
+		// (not counting alpha here)
+		constexpr double DIST_WARN_THRESH = 0.8;
+
+		pfs->ComputeClosestSpeciesDistance();
+
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
+			for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++) {
+				const double observed_dist = pfs->m_faaClosestSpeciesDistance[ zr ][ zc ];
+				const double cutoff_dist = m_faZBLBondLengths[ zr * m_SYS.m_iNSpecies + zc ] /* * m_fZBLAlpha*/;
+				if ((observed_dist >= 0) && (observed_dist < DIST_WARN_THRESH * cutoff_dist))
+					m_IN.pkiprintf_warn( "Warning: Observed a closest %2s-%-2s distance of %.3f Angstrom, which is shorter than the ZBL cutoff of %.3f.\n",
+						m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), observed_dist, cutoff_dist );
+			}
+		}
+
+		// Compute the actual ZBL forces
 		if (!pfs->ComputeZBLForces())
 			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::LoadSnapshot(): Warning while computing ZBL forces.\n\n" );
+	}
 
 	CXF_Structure *str;
 
@@ -4150,7 +4172,10 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 	}
 
 
-	CPKLAMatrixD r0_mat = agnesi_r0_matrix( m_IN, GetSystem()->m_saTypes, GetSystem()->m_iaTypeOrd, cutoffs, nbas_rad, true /*print*/ );
+	CPKLAMatrixD r0_mat = agnesi_r0_matrix( m_IN, GetSystem()->m_saTypes, GetSystem()->m_iaTypeOrd,
+		cutoffs, nbas_rad, (CPKSnapshot_XFlare*)m_pPreviewSnapshot, true /*print*/ );
+
+
 
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Agnesi Transformation Setup of Kernel %d <<<<\n\n", KernelCount() );
@@ -4162,7 +4187,7 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 
 
 CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string> & labels, const std::vector<int> & ordinals,
-		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, bool print ) {
+		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, CPKSnapshot_XFlare *previewsnap, bool print ) {
 
 	const int n_species = (int)ordinals.size();
 
@@ -4175,6 +4200,8 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 
 	// It is not critical if a pair of atoms goes below that distance. It is just in a region
 	// of slightly lower spatial basis resolution then.
+
+	constexpr double distance_downscale = 1.0 / 1.1;
 
 	CPKLAMatrixD closest_mat = CPKLAMatrixD( inst, n_species, n_species );
 
@@ -4195,7 +4222,7 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 				closest_dist = 1.15;
 			else
 				closest_dist = cordero_covalent_radius( Z1 ) + cordero_covalent_radius( Z2 );
-			closest_dist /= 1.15;
+			closest_dist /= 1.1;
 			closest_mat( zr, zc ) = closest_dist;
 		}
 	}
@@ -4203,7 +4230,61 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 	if (print) {
 
 		inst.pkiprintf( "\n" );
-		inst.pkiprintf( "  Closest expected distance matrix:\n" );
+		inst.pkiprintf( "  Raw pair covalent distance matrix (literature values):\n" );
+		inst.pkiprintf( "  (rows: central atom type, columns: neighbor atom type):\n\n" );
+
+		inst.pkiprintf( "    %-4s", "" );
+		for (int zc=0;zc<n_species;zc++)
+			inst.pkiprintf( "%8s", labels[ zc ].c_str() );
+		inst.pkiprintf( "\n" );
+
+		for (int zr=0;zr<n_species;zr++) {
+			inst.pkiprintf( "    %-4s", labels[ zr ].c_str() );
+			for (int zc=0;zc<n_species;zc++)
+				inst.pkiprintf( "%8.3f", closest_mat( zr, zc ) );
+			inst.pkiprintf( "\n" );
+		}
+	}
+
+
+	if ((previewsnap != NULL) && (previewsnap->m_faaClosestSpeciesDistance.size() != 0)) {
+
+		// Lowest adapted bond length relative to the tabulated one: overlapping atoms or close contacts
+		// in the first frame must not disturb the r0 value
+		constexpr double bondlen_floor = 0.8;
+
+		inst.pkiprintf( "\n  Adapting bond lengths to first frame...\n" );
+		for (int zr=0;zr<n_species;zr++) {
+			for (int zc=zr;zc<n_species;zc++) {
+				const double dist = previewsnap->m_faaClosestSpeciesDistance[ zr ][ zc ];
+				if ((dist > 0.0) && (dist < closest_mat( zr, zc ))) {
+					const double minlen = bondlen_floor * closest_mat( zr, zc );
+					double newlen = dist;
+					if (dist < minlen) {
+						inst.pkiprintf_warn( "    Warning: The closest %s - %s distance %.3f in the preview snapshot is below %.1f times the tabulated value, using %.3f.\n",
+							labels[ zr ].c_str(), labels[ zc ].c_str(), dist, bondlen_floor, minlen );
+						newlen = minlen;
+					}
+					inst.pkiprintf( "    %2s - %2s closest distance was reduced to %.3f based on preview snapshot.\n",
+						labels[ zr ].c_str(), labels[ zc ].c_str(), newlen );
+					closest_mat( zr, zc ) = newlen;
+					closest_mat( zc, zr ) = newlen;
+				}
+			}
+		}
+	}
+
+
+	// Apply the distance downscaling factor
+	for (int zr=0;zr<n_species;zr++)
+		for (int zc=0;zc<n_species;zc++)
+			closest_mat( zr, zc ) *= distance_downscale;
+
+
+	if (print) {
+
+		inst.pkiprintf( "\n" );
+		inst.pkiprintf( "  Closest expected distance matrix (after downscaling with factor %.4f):\n", distance_downscale );
 		inst.pkiprintf( "  (rows: central atom type, columns: neighbor atom type):\n\n" );
 
 		inst.pkiprintf( "    %-4s", "" );

@@ -111,6 +111,7 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_ML_ReadStateFile             );
 	ADD_TIMER( XFLARE_ML_RestoreState              );
 	ADD_TIMER( XFLARE_ML_ComputeZBL                );
+	ADD_TIMER( XFLARE_ML_ComputeClosestDist        );
 
 
 	ADD_TIMER( XFLARE_B1_compute_b1                );

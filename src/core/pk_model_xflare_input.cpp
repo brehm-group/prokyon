@@ -135,7 +135,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	#endif
 
 	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_repulsion",      false,         PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "zbl_alpha",          1.0,           PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "zbl_alpha",          0.95,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_export_pot",     false,         PK_DATABASE_SOURCE_DEFAULT );
 
 
