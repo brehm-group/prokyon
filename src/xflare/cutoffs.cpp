@@ -60,6 +60,12 @@ void polynomial_cutoff( std::vector<double> & rcut_vals, double r, double rcut, 
 		return;
 	}
 
+	if (cutoff_hyps.size() != 1) {
+		pkprintf_err( "\npolynomial_cutoff(): Error: Expected 1 hyperparameter, found " PK_PF_ST ".\n\n",
+			cutoff_hyps.size() );
+		PKABORT;
+	}
+
 	#if 0 // Original code
 
 		const int p = (int)cutoff_hyps[ 0 ];
@@ -76,7 +82,7 @@ void polynomial_cutoff( std::vector<double> & rcut_vals, double r, double rcut, 
 
 	#else // Both faster and more accurate (see r --> rcut)
 
-		const int p = (int)cutoff_hyps[0];
+		const int p = (int)cutoff_hyps[ 0 ];
 		const double d = r / rcut;
 
 		// Fast integer power d^(p - 1) without std::pow
@@ -97,8 +103,8 @@ void polynomial_cutoff( std::vector<double> & rcut_vals, double r, double rcut, 
 		const double one_minus_d = 1.0 - d;
 
 		// Horner scheme for f_c(r) and factorized derivative f_c'(r)
-		rcut_vals[0] = 1.0 - d_p * (c1 - d * (c2 - c3 * d));
-		rcut_vals[1] = -c4 * d_pm1 * one_minus_d * one_minus_d;
+		rcut_vals[ 0 ] = 1.0 - d_p * (c1 - d * (c2 - c3 * d));
+		rcut_vals[ 1 ] = -c4 * d_pm1 * one_minus_d * one_minus_d;
 
 	#endif
 }
@@ -112,6 +118,12 @@ void power_cutoff( std::vector<double> & rcut_vals, double r, double rcut, const
 		rcut_vals[ 0 ] = 0;
 		rcut_vals[ 1 ] = 0;
 		return;
+	}
+
+	if (cutoff_hyps.size() != 1) {
+		pkprintf_err( "\npower_cutoff(): Error: Expected 1 hyperparameter, found " PK_PF_ST ".\n\n",
+			cutoff_hyps.size() );
+		PKABORT;
 	}
 
 	const double pow_val = cutoff_hyps[ 0 ];
@@ -182,50 +194,62 @@ void hard_cutoff( std::vector<double> & rcut_vals, double r, double rcut, const 
 // Evaluates the C2 Rational-Hermite cutoff and its radial derivative.
 // cutoff_hyps[0] = alpha in [0, 1] (0: quadratic-like, 1: polynomial-like)
 // cutoff_hyps[1] = k > 0           (default 0.6; higher = more inner-shell focus)
-void rational_hermite_cutoff( /*double &f, double &df_dr,*/ std::vector<double> & rcut_vals,
-                             double r, double rcut,
-                             const std::vector<double> &cutoff_hyps
-                             /* double *d2f_dr2 = nullptr */ ) {
-  if (r >= rcut) {
-    rcut_vals[ 0 ] = 0.0;
-    rcut_vals[ 1 ] = 0.0;
-    //if (d2f_dr2)
-	// *d2f_dr2 = 0.0;
-    return;
-  }
+void rational_hermite_cutoff( std::vector<double> & rcut_vals,
+							  double r, double rcut,
+							  const std::vector<double> & cutoff_hyps
+							  /* double *d2f_dr2 = nullptr */  // Second derivative, if needed
+) {
 
-  const double alpha = (cutoff_hyps.size() >= 1) ? cutoff_hyps[0] : 0.0;
-  const double k     = (cutoff_hyps.size() >= 2) ? cutoff_hyps[1] : 0.6;
+	// Equation: u = kx / (1+(k-1)x),   v = 1-u,   f = v^3 [1 + alpha u(3+6u)]
 
-  // Enforce domain for strict monotonicity and C2 smoothness on [0, rcut]
-  if (alpha < 0.0 || alpha > 1.0 || k <= 0.0) {
-    pkprintf_err( "\nrational_hermite_cutoff(): Error: Requires alpha in [0, 1] and k > 0.\n\n" );
-	PKABORT;
-  }
+	if (r >= rcut) {
+		rcut_vals[ 0 ] = 0.0;
+		rcut_vals[ 1 ] = 0.0;
+		//if (d2f_dr2 != NULL) // Second derivative, if needed
+		//	*d2f_dr2 = 0.0;
+		return;
+	}
 
-  const double inv_rc = 1.0 / rcut;
-  const double x      = r * inv_rc;
-  const double d      = 1.0 + (k - 1.0) * x;
-  const double inv_d  = 1.0 / d;
+	if (cutoff_hyps.size() != 2) {
+		pkprintf_err( "\nrational_hermite_cutoff(): Error: Expected 2 hyperparameters, found " PK_PF_ST ".\n\n",
+			cutoff_hyps.size() );
+		PKABORT;
+	}
 
-  const double u  = k * x * inv_d;
-  const double v  = (1.0 - x) * inv_d;  // Exact (1 - u), cancellation-free near rcut
-  const double v2 = v * v;
-  const double u2 = u * u;
+	const double alpha = cutoff_hyps[ 0 ];
+	const double k     = cutoff_hyps[ 1 ];
 
-  // g(u) and g'(u)
-  const double poly = 1.0 + alpha * u * (3.0 + 6.0 * u);
-  rcut_vals[ 0 ] = v2 * v * poly;
+	// Enforce domain for strict monotonicity and C2 smoothness on [0, rcut]
+	if ((alpha < 0.0) || (alpha > 1.0) || (k <= 0.0)) {
+		pkprintf_err( "\nrational_hermite_cutoff(): Error: Requires alpha in [0, 1] and k > 0.\n\n" );
+		PKABORT;
+	}
 
-  const double dg_du = -3.0 * v2 * ((1.0 - alpha) + 10.0 * alpha * u2);
-  const double du_dx = k * inv_d * inv_d;
-  rcut_vals[ 1 ] = dg_du * du_dx * inv_rc;
+	const double inv_rc = 1.0 / rcut;
+	const double x      = r * inv_rc;
+	const double d      = 1.0 + (k - 1.0) * x;
+	const double inv_d  = 1.0 / d;
 
-/*  if (d2f_dr2) {
-    const double d2g_du2 = 6.0 * v * ((1.0 - alpha) - 10.0 * alpha * u * (1.0 - 2.0 * u));
-    const double d2u_dx2 = -2.0 * k * (k - 1.0) * inv_d * inv_d * inv_d;
-    *d2f_dr2 = (d2g_du2 * du_dx * du_dx + dg_du * d2u_dx2) * inv_rc * inv_rc;
-  }*/
+	const double u  = k * x * inv_d;
+	const double v  = (1.0 - x) * inv_d;  // Exact (1 - u), cancellation-free near rcut
+	const double v2 = v * v;
+	const double u2 = u * u;
+
+	// g(u) and g'(u)
+	const double poly = 1.0 + alpha * u * (3.0 + 6.0 * u);
+	rcut_vals[ 0 ] = v2 * v * poly;
+
+	const double dg_du = -3.0 * v2 * ((1.0 - alpha) + 10.0 * alpha * u2);
+	const double du_dx = k * inv_d * inv_d;
+	rcut_vals[ 1 ] = dg_du * du_dx * inv_rc;
+
+	/*
+	if (d2f_dr2 != NULL) { // Second derivative, if needed
+		const double d2g_du2 = 6.0 * v * ((1.0 - alpha) - 10.0 * alpha * u * (1.0 - 2.0 * u));
+		const double d2u_dx2 = -2.0 * k * (k - 1.0) * inv_d * inv_d * inv_d;
+		*d2f_dr2 = (d2g_du2 * du_dx * du_dx + dg_du * d2u_dx2) * inv_rc * inv_rc;
+	}
+	*/
 }
 
 
