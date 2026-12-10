@@ -2481,6 +2481,100 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_Boolean( const char *
 
 
 
+CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_IntList( const char *key, const std::vector<int> & value, int source ) {
+
+	CPKDatabaseEntry *pent;
+
+	pent = GetNextEntryByKey( key );
+
+	if (pent == NULL) {
+
+		pent = new CPKDatabaseEntry( this );
+		pent->m_sKey = key;
+		pent->m_bDuplicateAllowed = false;
+		pent->m_bTouched = false;
+		pent->m_oValue.m_iType = PK_DATABASE_TYPE_LIST;
+
+		m_oaEntries.push_back( pent );
+
+	} else {
+
+		if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_LIST) {
+			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_IntList(): Error: Expected entry \"%s\" of section \"%s\" to be a list, but found %s.\n\n",
+				key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
+			return NULL;
+		}
+	}
+
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+
+	std::vector<CPKDatabaseValue*> & tmparray = * (std::vector<CPKDatabaseValue*>*)pent->m_oValue.m_pData;
+
+	for (int z=0;z<(int)tmparray.size();z++)
+		delete tmparray[ z ];
+
+	tmparray.clear();
+
+	for (int z=0;z<(int)value.size();z++) {
+		tmparray.push_back( new CPKDatabaseValue() );
+		tmparray.back()->m_iType = PK_DATABASE_TYPE_INTEGER;
+		tmparray.back()->m_iInteger = value[ z ];
+	}
+
+	return pent;
+}
+
+
+
+
+CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_RealList( const char *key, const std::vector<double> & value, int source ) {
+
+	CPKDatabaseEntry *pent;
+
+	pent = GetNextEntryByKey( key );
+
+	if (pent == NULL) {
+
+		pent = new CPKDatabaseEntry( this );
+		pent->m_sKey = key;
+		pent->m_bDuplicateAllowed = false;
+		pent->m_bTouched = false;
+		pent->m_oValue.m_iType = PK_DATABASE_TYPE_LIST;
+
+		m_oaEntries.push_back( pent );
+
+	} else {
+
+		if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_LIST) {
+			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_RealList(): Error: Expected entry \"%s\" of section \"%s\" to be a list, but found %s.\n\n",
+				key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
+			return NULL;
+		}
+	}
+
+	pent->m_iSource = source;
+	pent->m_iLine = -1;
+
+	std::vector<CPKDatabaseValue*> & tmparray = * (std::vector<CPKDatabaseValue*>*)pent->m_oValue.m_pData;
+
+	for (int z=0;z<(int)tmparray.size();z++)
+		delete tmparray[ z ];
+
+	tmparray.clear();
+
+	for (int z=0;z<(int)value.size();z++) {
+		tmparray.push_back( new CPKDatabaseValue() );
+		tmparray.back()->m_iType = PK_DATABASE_TYPE_REAL;
+		tmparray.back()->m_fReal = value[ z ];
+	}
+
+	return pent;
+}
+
+
+
+
 
 CPKDatabase::~CPKDatabase() {
 

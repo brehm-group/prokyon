@@ -357,6 +357,10 @@ public:
 
 	CPKDatabaseEntry* CreateOrReplaceEntry_Boolean( const char *key, bool value, int source );
 
+	CPKDatabaseEntry* CreateOrReplaceEntry_IntList( const char *key, const std::vector<int> & value, int source );
+
+	CPKDatabaseEntry* CreateOrReplaceEntry_RealList( const char *key, const std::vector<double> & value, int source );
+
 
 private:
 

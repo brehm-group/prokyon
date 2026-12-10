@@ -4051,8 +4051,8 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 
 	CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
 
-	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Radial Basis |  Cutoff Function | Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );
-	m_IN.pkiprintf( "  -----|------------------------|-------------|---------------|------------------|-------------|-------------------|------------------\n" );
+	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Radial Basis |    Cutoff Function | Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );
+	m_IN.pkiprintf( "  -----|------------------------|-------------|---------------|--------------------|-------------|-------------------|------------------\n" );
 
 	for (int z=0;z<(int)m_pImpl->m_pSGPModel->m_oaDescriptors.size();z++) {
 
@@ -4108,12 +4108,14 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 			strcpy( cfunc, "Quadratic" );
 		else if (strcmp_nocase( cutoff_function->c_str(), "polynomial" ) == 0)
 			snprintf( cfunc, sizeof(cfunc), "Polynomial (p=%d)", (int)(*cutoff_hyps)[ 0 ] );
+		else if (strcmp_nocase( cutoff_function->c_str(), "rational_hermite" ) == 0)
+			snprintf( cfunc, sizeof(cfunc), "RH a=%.3f k=%.3f", (*cutoff_hyps)[ 0 ], (*cutoff_hyps)[ 1 ] );
 		else
 			strcpy( cfunc, "Unknown" );
 
 
 		m_IN.pkiprintf(
-			"    %2d | %22s | %11s | %13s | %16s | %11.3f | %17d |  %7.2f",
+			"    %2d | %22s | %11s | %13s | %18s | %11.3f | %17d |  %7.2f",
 			z+1,
 			m_pImpl->m_pSGPModel->m_kernels[ z ]->m_kernel_name.c_str(),
 			m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(),
@@ -4384,12 +4386,12 @@ double cordero_covalent_radius( int Z ) {
 		2.00, 1.96, 1.90, 1.87, 1.80, 1.69                          // 91–96: Pa – Cm
 	};
 
-	if (Z < 1 || Z >= static_cast<int>(cRadii.size())) {
+	if ((Z < 1) || (Z >= static_cast<int>(cRadii.size()))) {
 		pkprintf_err( "\ncordero_covalent_radius(): Error: No covalent radius for atomic number %d (known for 1 to %d).\n\n",
 			Z, (int)cRadii.size() - 1 );
 		PKABORT;
 	}
-	return cRadii[Z];
+	return cRadii[ Z ];
 }
 
 

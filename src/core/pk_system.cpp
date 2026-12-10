@@ -694,7 +694,7 @@ CPKZBLPotential::CPKZBLPotential(
 	: CPKZBLPotential( inst, bondlenmatrix, maxPairEnergy, polyOrder )
 {
 
-	SetAtomSpecies(atom_species,species_ord);
+	SetAtomSpecies( atom_species, species_ord );
 }
 
 
@@ -729,7 +729,7 @@ void CPKZBLPotential::SetEnergyCutoffMode( double energyThreshold ) {
 
 
 
-void CPKZBLPotential::SetBondLenMatrix(const CPKLAMatrixD & bondlenmatrix ) {
+void CPKZBLPotential::SetBondLenMatrix( const CPKLAMatrixD & bondlenmatrix ) {
 
 	m_CutoffMode = CutoffByCovalentRadius;
 	m_mBondLenMatrix = bondlenmatrix;
@@ -889,7 +889,7 @@ double CPKZBLPotential::SolveCutoffRadius( double kCoulomb, double invA ) const 
 	while ((EvaluateBareEnergy( kCoulomb, invA, rHi ) > m_EnergyThreshold) && (rHi < 1.0e4))
 		rHi *= 2.0;
 
-	while ((EvaluateBareEnergy(kCoulomb, invA, rLo) < m_EnergyThreshold) && (rLo > HARD_MIN_DIST))
+	while ((EvaluateBareEnergy( kCoulomb, invA, rLo ) < m_EnergyThreshold) && (rLo > HARD_MIN_DIST))
 		rLo *= 0.5;
 
 	for (int iter = 0; iter < BISECT_ITERS; iter++) {
@@ -928,7 +928,7 @@ double CPKZBLPotential::SolveMinDistance( double kCoulomb, double invA, double r
 			rHi = rMid;
 	}
 
-	return std::max(0.5 * (rLo + rHi), HARD_MIN_DIST);
+	return std::max( 0.5 * (rLo + rHi), HARD_MIN_DIST );
 }
 
 
@@ -2663,7 +2663,7 @@ inline void invert3x3( const double A[ 3 ][ 3 ], double inv[ 3 ][ 3 ] ) {
 	double c02 = A[ 1 ][ 0 ] * A[ 2 ][ 1 ] - A[ 1 ][ 1 ] * A[ 2 ][ 0 ];
 	double det = A[ 0 ][ 0 ] * c00 + A[ 0 ][ 1 ] * c01 + A[ 0 ][ 2 ] * c02;
 
-	if (std::fabs(det) < 1e-12) {
+	if (std::fabs( det ) < 1.0e-12) {
 		pkprintf_err( "\ninvert3x3(): Error: Cell matrix is singular or nearly singular.\n\n" );
 		PKABORT;
 	}
@@ -2878,7 +2878,7 @@ public:
 	}
 
 
-	void search(const AtomPoint &query, const Metric &metric, double &best_dist2) const {
+	void search( const AtomPoint & query, const Metric & metric, double & best_dist2 ) const {
 
 		if (nodes.empty())
 			return;
@@ -2907,7 +2907,7 @@ private:
 	int buildNode( int start, int count, const Metric & metric ) {
 
 		int node_idx = (int)nodes.size();
-		nodes.push_back(Node());
+		nodes.push_back( Node() );
 
 		double bmin[ 3 ] = { points[ start ].x[ 0 ], points[ start ].x[ 1 ], points[ start ].x[ 2 ] };
 		double bmax[ 3 ] = { points[ start ].x[ 0 ], points[ start ].x[ 1 ], points[ start ].x[ 2 ] };

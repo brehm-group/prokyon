@@ -186,6 +186,16 @@ public:
 	}
 
 
+	std::vector<int> ConstIntArray() const {
+		if (m_iType != PK_PARAMETER_TYPE_INTARRAY) {
+			pkprintf_err( "\nCPKModelParameterValue::ConstIntArray(): Error: Type is %s instead of IntArray.\n\n",
+				PKModelParameterTypeString( m_iType ) );
+			PKABORT;
+		}
+		return *(std::vector<int>*)m_oValue.m_pValuePointer;
+	}
+
+
 	/*********************************************************/
 
 

@@ -297,21 +297,21 @@ struct CPKZBLResult {
 	double minRatioDist;         // Distance of that pair [Angstrom]
 
 	CPKZBLResult()
-		: totalEnergy(0.0),
-		  maxPairEnergy(0.0),
-		  maxPairAtomI(-1),
-		  maxPairAtomJ(-1),
-		  maxPairDist(0.0),
-		  numEvaluatedPairs(0),
-		  numSkippedPairs(0),
-		  minSkippedDist(0.0),
-		  minSkippedAtomI(-1),
-		  minSkippedAtomJ(-1),
-		  hasWarning(false),
-		  minCutoffRatio(1.0),
-		  minRatioAtomI(-1),
-		  minRatioAtomJ(-1),
-		  minRatioDist(0.0)
+		: totalEnergy( 0.0 ),
+		  maxPairEnergy( 0.0 ),
+		  maxPairAtomI( -1 ),
+		  maxPairAtomJ( -1 ),
+		  maxPairDist( 0.0 ),
+		  numEvaluatedPairs( 0 ),
+		  numSkippedPairs( 0 ),
+		  minSkippedDist( 0.0 ),
+		  minSkippedAtomI( -1 ),
+		  minSkippedAtomJ( -1 ),
+		  hasWarning( false ),
+		  minCutoffRatio( 1.0 ),
+		  minRatioAtomI( -1 ),
+		  minRatioAtomJ( -1 ),
+		  minRatioDist( 0.0 )
 	{
 	}
 };
@@ -456,10 +456,10 @@ public:
 
 
 	// Returns cached rCut or rMin for a pair of atomic numbers present in the system (0.0 if absent/Z=0).
-	double GetPairCutoff(int zA, int zB) const;
+	double GetPairCutoff( int zA, int zB ) const;
 
 
-	double GetPairMinDistance(int zA, int zB) const;
+	double GetPairMinDistance( int zA, int zB ) const;
 
 
 private:

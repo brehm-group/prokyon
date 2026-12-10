@@ -1823,6 +1823,35 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "optimize_hyps" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType == PK_PARAMETER_TYPE_INTARRAY) {
+
+			if (!m_pDBModelSection->CreateOrReplaceEntry_IntList( "optimize_hyps", pval->ConstIntArray(), PK_DATABASE_SOURCE_HOST ))
+				return PK_ERR_INVALID_PARAMETER;
+
+		} else if (pval->m_iType == PK_PARAMETER_TYPE_INTEGER) {
+
+			if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "optimize_hyps", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+				return PK_ERR_INVALID_PARAMETER;
+
+		} else {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer or IntArray after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+
+	/*******************************************************************************************************/
 	} else {
 	/*******************************************************************************************************/
 

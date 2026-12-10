@@ -281,9 +281,28 @@ int CPKModel::SetModelParameter_Flag( const char *s, const char *val ) {
 
 int CPKModel::SetModelParameter_IntArray( const char *s, const std::vector<int> & val ) {
 
-	UNUSED(s); UNUSED(val);
+	if (m_pTempParameter != NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_IntArray(): Error: m_pTempParameter != NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
 
-	return PK_SUCCESS;
+	m_pTempParameter = new CPKModelParameter();
+	m_pTempParameter->m_sParameterName = s;
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_INTARRAY;
+	std::vector<int> *pia = new std::vector<int>();
+	pia->assign( val.begin(), val.end() );
+	mpv->m_oValue.m_pValuePointer = (void*)pia;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	int ret = SetModelParameter_Process();
+
+	delete m_pTempParameter;
+	m_pTempParameter = NULL;
+
+	return ret;
 }
 
 
@@ -291,9 +310,28 @@ int CPKModel::SetModelParameter_IntArray( const char *s, const std::vector<int> 
 
 int CPKModel::SetModelParameter_RealArray( const char *s, const std::vector<double> & val ) {
 
-	UNUSED(s); UNUSED(val);
+	if (m_pTempParameter != NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_RealArray(): Error: m_pTempParameter != NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
 
-	return PK_SUCCESS;
+	m_pTempParameter = new CPKModelParameter();
+	m_pTempParameter->m_sParameterName = s;
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_REALARRAY;
+	std::vector<double> *pfa = new std::vector<double>();
+	pfa->assign( val.begin(), val.end() );
+	mpv->m_oValue.m_pValuePointer = (void*)pfa;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
+
+	int ret = SetModelParameter_Process();
+
+	delete m_pTempParameter;
+	m_pTempParameter = NULL;
+
+	return ret;
 }
 
 
