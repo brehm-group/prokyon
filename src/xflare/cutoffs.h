@@ -57,6 +57,8 @@ void cos_cutoff( std::vector<double> & rcut_vals, double r, double rcut, const s
 
 void hard_cutoff( std::vector<double> & rcut_vals, double r, double rcut, const std::vector<double> & cutoff_hyps );
 
+void rational_hermite_cutoff( std::vector<double> & rcut_vals, double r, double rcut, const std::vector<double> & cutoff_hyps );
+
 void set_cutoff(
 		const std::string & cutoff_function,
 		std::function<void(std::vector<double> &, double, double, const std::vector<double> & )> & cutoff_pointer

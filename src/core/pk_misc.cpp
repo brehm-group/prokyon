@@ -251,7 +251,7 @@ void WriteHeader( CPKInstance & inst ) {
 	struct tm *today;
 	time_t ltime;
 	char buf[ 256 ], host[ 256 ];
-	const char *cwd;
+	char *cwd;
 	int z, ti;
 	std::vector<std::string> tsa;
 	std::string ts;
@@ -488,6 +488,7 @@ void WriteHeader( CPKInstance & inst ) {
 	if (cwd != NULL) {
 		inst.pkiprintf( PK_COL_WHITE, "  * " );
 		inst.pkiprintf( "Running in %s\n", cwd );
+		free( cwd ); // Allocated by getcwd()
 	}
 
 	inst.pkiprintf( "\n  -----------------------------------------------\n\n" );

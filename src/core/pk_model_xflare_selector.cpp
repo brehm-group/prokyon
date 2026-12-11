@@ -49,6 +49,7 @@ const char *GetSourceVersion_pk_model_xflare_selector() {
 
 
 #include "pk_model_xflare_selector.h"
+#include "pk_database.h"
 
 #include <algorithm>
 #include <cmath>
@@ -241,6 +242,30 @@ bool CPKXFlareTrigger_RMScaledLocal::DecideReferenceCalculation(
 
 	// Reset in ProcessReferenceFrame(), so the request is repeated until a reference step is done
 	return (m_fAccRMSL >= m_fInterval);
+}
+
+
+
+
+void CPKXFlareTrigger_RMScaledLocal::WriteState( FILE *a ) const {
+
+	// The sum of the ML steps since the last reference step
+	fprintf( a, "<Trigger>\n" );
+	fprintf( a, "acc_rmsl = %.16e\n", m_fAccRMSL );
+	fprintf( a, "</Trigger>\n" );
+}
+
+
+
+
+void CPKXFlareTrigger_RMScaledLocal::RestoreState( CPKDatabaseSection *pt ) {
+
+	double tf;
+
+	if ((pt != NULL) && pt->GetReal_Silent( tf, "acc_rmsl" ))
+		m_fAccRMSL = tf;
+	else
+		m_Model.m_IN.pkiprintf_warn( "\nWarning: Sum of the rms_local trigger not restored, starting from zero.\n\n" );
 }
 
 

@@ -58,6 +58,16 @@ CPKTimerEngine::CPKTimerEngine( CPKInstance & inst ) : m_IN( inst ), m_bTimersAc
 
 
 
+CPKTimerEngine::~CPKTimerEngine() {
+
+	// Unused timer IDs are NULL
+	for (int z=0;z<(int)m_oaTimerSlots.size();z++)
+		delete m_oaTimerSlots[ z ];
+}
+
+
+
+
 void CPKTimerEngine::AddTimerSlot( const char *name, int id ) {
 
 	CPKTimerSlot *t;

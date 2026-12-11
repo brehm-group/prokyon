@@ -7,6 +7,7 @@ max_threads = 32
 # Restart from the restart file of an earlier run and append to it: {true, false} (default: false)
 # The restart file is "<base name>-prokyon.restart", or "prokyon.restart" without a base name
 # A value set by the host through prokyon_set_restart() takes precedence
+# pktool continues the run exactly with nstart = processed steps * nstride
 restart = false
 
 
@@ -146,12 +147,17 @@ restart = false
 			# chebyshev : Chebyshev polynomials of the distance on [0, cutoff]
 			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance (p = 2, q = 4, r0 per central/neighbor species pair from covalent radii, cutoffs and nbas_rad)
 			radial_basis = chebyshev
-			# Cutoff function: {quadratic, polynomial} (default: quadratic)
-			# quadratic  : (cutoff - r)^2
-			# polynomial : smooth polynomial of Klicpera et al. (arXiv:2003.03123) with exponent cutoff_expo
+			# Cutoff function: {quadratic, polynomial, rational_hermite} (default: quadratic)
+			# quadratic        : (cutoff - r)^2
+			# polynomial       : smooth polynomial of Klicpera et al. (arXiv:2003.03123) with exponent cutoff_polynomial_expo
+			# rational_hermite : C2 rational Hermite function of a Moebius-warped distance, shape set by cutoff_rh_alpha and cutoff_rh_k
 			cutoff_function = quadratic
-			# Exponent of the polynomial cutoff function, an integer >= 1 (default: 6)
-			cutoff_expo = 6
+			# Exponent of the polynomial cutoff function, an integer >= 1 (default: 5)
+			cutoff_polynomial_expo = 5
+			# rational_hermite: shape in [0, 1], 0 = quadratic-like, 1 = polynomial-like (default: 0.0)
+			cutoff_rh_alpha = 0.0
+			# rational_hermite: warp factor > 0, larger values weight the inner shell more (default: 0.6)
+			cutoff_rh_k = 0.6
 
 		</Descriptor>
 

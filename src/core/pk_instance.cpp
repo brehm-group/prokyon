@@ -456,6 +456,9 @@ void CPKInstance::DestroyInstance() {
 		g_pOutLineBuf_Info = NULL;
 		g_pOutLineBuf_Warning = NULL;
 		g_pOutLineBuf_Error = NULL;
+
+		// Added by the first instance in InitializeInstance()
+		ClearLibraryCredits();
 	}
 
 	m_bInitialized = false;

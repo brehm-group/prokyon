@@ -357,6 +357,7 @@ public:
 
 	CPKDatabaseEntry* CreateOrReplaceEntry_Boolean( const char *key, bool value, int source );
 
+	// The list setters also replace a single value, which the list getters read as a list with one entry
 	CPKDatabaseEntry* CreateOrReplaceEntry_IntList( const char *key, const std::vector<int> & value, int source );
 
 	CPKDatabaseEntry* CreateOrReplaceEntry_RealList( const char *key, const std::vector<double> & value, int source );

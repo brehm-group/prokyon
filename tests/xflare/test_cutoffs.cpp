@@ -66,6 +66,10 @@ TEST_F(CutoffTest, BeyondCutoff) {
 	hard_cutoff(rcut_vals, r, rcut, cutoff_hyps);
 	EXPECT_DOUBLE_EQ(rcut_vals[0], 0.0);
 	EXPECT_DOUBLE_EQ(rcut_vals[1], 0.0);
+
+	rational_hermite_cutoff(rcut_vals, r, rcut, { 0.5, 1.4 });
+	EXPECT_DOUBLE_EQ(rcut_vals[0], 0.0);
+	EXPECT_DOUBLE_EQ(rcut_vals[1], 0.0);
 }
 
 
@@ -165,4 +169,43 @@ TEST_F(CutoffTest, HardCutoff) {
 	// Always 1.0 inside, derivative always 0.0
 	EXPECT_DOUBLE_EQ(rcut_vals[0], 1.0);
 	EXPECT_DOUBLE_EQ(rcut_vals[1], 0.0);
+}
+
+
+// Rational Hermite cutoff: f(0) = 1, f'(0) = -3 (1 - alpha) k / rcut, f(rcut) = f'(rcut) = 0, and f' inside the cutoff
+TEST_F(CutoffTest, RationalHermiteCutoff) {
+	for (double alpha : {0.0, 0.5, 1.0}) {
+		for (double k : {0.3, 0.6, 1.0, 1.8}) {
+			cutoff_hyps = { alpha, k };
+
+			rational_hermite_cutoff(rcut_vals, 0.0, rcut, cutoff_hyps);
+			EXPECT_NEAR(rcut_vals[0], 1.0, tolerance) << "alpha = " << alpha << ", k = " << k;
+			EXPECT_NEAR(rcut_vals[1], -3.0 * (1.0 - alpha) * k / rcut, tolerance) << "alpha = " << alpha << ", k = " << k;
+
+			rational_hermite_cutoff(rcut_vals, rcut, rcut, cutoff_hyps);
+			EXPECT_DOUBLE_EQ(rcut_vals[0], 0.0);
+			EXPECT_DOUBLE_EQ(rcut_vals[1], 0.0);
+
+			for (double r : {0.3, 0.9, 1.5, 1.9})
+				check_derivative(rational_hermite_cutoff, r, cutoff_hyps);
+		}
+	}
+}
+
+
+// Rational Hermite cutoff without warping (k = 1): alpha = 1 is the polynomial cutoff with p = 3, alpha = 0 is (1 - r/rcut)^3
+TEST_F(CutoffTest, RationalHermiteLimits) {
+	std::vector<double> poly_vals = { 0.0, 0.0 };
+
+	for (double r : {0.0, 0.3, 0.9, 1.5, 1.9}) {
+		rational_hermite_cutoff(rcut_vals, r, rcut, { 1.0, 1.0 });
+		polynomial_cutoff(poly_vals, r, rcut, { 3.0 });
+		EXPECT_NEAR(rcut_vals[0], poly_vals[0], tolerance) << "r = " << r;
+		EXPECT_NEAR(rcut_vals[1], poly_vals[1], tolerance) << "r = " << r;
+
+		const double v = 1.0 - r / rcut;
+		rational_hermite_cutoff(rcut_vals, r, rcut, { 0.0, 1.0 });
+		EXPECT_NEAR(rcut_vals[0], v * v * v, tolerance) << "r = " << r;
+		EXPECT_NEAR(rcut_vals[1], -3.0 * v * v / rcut, tolerance) << "r = " << r;
+	}
 }

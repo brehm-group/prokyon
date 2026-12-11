@@ -90,6 +90,14 @@ public:
 			delete (std::string*)m_oValue.m_pValuePointer;
 			m_oValue.m_pValuePointer = NULL;
 		}
+		if ((m_iType == PK_PARAMETER_TYPE_INTARRAY) && (m_oValue.m_pValuePointer != NULL)) {
+			delete (std::vector<int>*)m_oValue.m_pValuePointer;
+			m_oValue.m_pValuePointer = NULL;
+		}
+		if ((m_iType == PK_PARAMETER_TYPE_REALARRAY) && (m_oValue.m_pValuePointer != NULL)) {
+			delete (std::vector<double>*)m_oValue.m_pValuePointer;
+			m_oValue.m_pValuePointer = NULL;
+		}
 	}
 
 

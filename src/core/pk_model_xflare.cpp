@@ -100,7 +100,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ), m_sArchiveUnit( "eV" ),
 		m_bWriteArchive( false ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
 		m_bWriteClusters( false ), m_bClustersStarted( false ), m_bStateStarted( false ),
-		m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ),
+		m_bStateOutdated( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ),
 		m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
 		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ),
 		m_bForcedML( false ), m_bTimingNoRestart( false ), m_bBranchLoadFast( false ),
@@ -273,11 +273,9 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel->m_bBranchPredVarFast  = m_bBranchPredVarFast;
 	m_pImpl->m_pSGPModel->m_bBranchTrainFast    = m_bBranchTrainFast;
 
-	if (m_bCUR)
-		PrintCURTypeCaps();
-
 	m_bRestartStarted = false; // prokyon.restart is started on the first write
 	m_bStateStarted = false; // prokyon.state is started on the first write
+	m_bStateOutdated = false;
 	m_bArchiveStarted = false; // structures.xyz is started on the first write
 	m_bClustersStarted = false; // clusters.xyz is started on the first write
 	m_sArchiveUnitLast.clear(); // Set from the state file on a restart
@@ -294,7 +292,7 @@ int CPKModel_XFlare::InitializeModel() {
 	
 	if (m_bZBLRepulsion) {
 
-		m_IN.pkiprintf( PK_COL_WHITE, "\n  >>>> Ziegler-Biersack-Littmark (ZBL) Repulsion Potential Setup >>>>\n\n" );
+		m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> Ziegler-Biersack-Littmark (ZBL) Repulsion Potential Setup >>>>\n\n" );
 
 		// Species that are not elements get Z = 0, the non-interacting dummy of the engine
 		std::vector<int> zbl_ord( m_SYS.m_iaTypeOrd );
@@ -312,7 +310,7 @@ int CPKModel_XFlare::InitializeModel() {
 			m_IN.pkiprintf_warn( "\n\n" );
 		}
 
-		m_IN.pkiprintf( "    Using alpha = %f\n", m_fZBLAlpha );
+		m_IN.pkiprintf( "  Using alpha = %f\n", m_fZBLAlpha );
 
 		CPKLAMatrixD bondlenmatrix( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies );
 
@@ -350,7 +348,7 @@ int CPKModel_XFlare::InitializeModel() {
 
 		// Still without alpha distance scaling factor here
 
-		m_IN.pkiprintf( "\n    Shortest bond length matrix (tabulated, not system dependent):\n\n" );
+		m_IN.pkiprintf( "\n  Shortest bond length matrix (tabulated, not system dependent):\n\n" );
 
 		m_IN.pkiprintf( "    %-4s", "" );
 		for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
@@ -375,7 +373,7 @@ int CPKModel_XFlare::InitializeModel() {
 			// in the first frame must not switch ZBL off for the pair
 			constexpr double bondlen_floor = 0.8;
 
-			m_IN.pkiprintf( "\n    Adapting bond lengths to first frame...\n" );
+			m_IN.pkiprintf( "\n  Adapting bond lengths to first frame...\n" );
 			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
 				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++) {
 					const double dist = m_pPreviewSnapshot->m_faaClosestSpeciesDistance[ zr ][ zc ];
@@ -383,11 +381,11 @@ int CPKModel_XFlare::InitializeModel() {
 						const double minlen = bondlen_floor * bondlenmatrix( zr, zc );
 						double newlen = dist;
 						if (dist < minlen) {
-							m_IN.pkiprintf_warn( "      Warning: The closest %s - %s distance %.3f in the preview snapshot is below %.1f times the tabulated bond length, using %.3f.\n",
+							m_IN.pkiprintf_warn( "    Warning: The closest %s - %s distance %.3f in the preview snapshot is below %.1f times the tabulated bond length, using %.3f.\n",
 								m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), dist, bondlen_floor, minlen );
 							newlen = minlen;
 						}
-						m_IN.pkiprintf( "      %2s - %2s bond length was reduced to %.3f based on preview snapshot\n",
+						m_IN.pkiprintf( "    %2s - %-2s bond length was reduced to %.3f based on preview snapshot\n",
 							m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), newlen );
 						bondlenmatrix( zr, zc ) = newlen;
 						bondlenmatrix( zc, zr ) = newlen;
@@ -419,8 +417,12 @@ int CPKModel_XFlare::InitializeModel() {
 		);
 
 
-		m_IN.pkiprintf( PK_COL_WHITE, "\n  <<<< Ziegler-Biersack-Littmark (ZBL) Repulsion Potential Setup <<<<\n\n" );
+		m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Ziegler-Biersack-Littmark (ZBL) Repulsion Potential Setup <<<<\n\n" );
 	}
+
+
+	if (m_bCUR)
+		PrintCURTypeCaps();
 
 
 	if (m_IN.GetRestart() != 0) {
@@ -496,6 +498,10 @@ int CPKModel_XFlare::ReleaseModel() {
 
 	if (!m_bModelInitialized)
 		return PK_SUCCESS;
+
+	// The snapshot counter and the trigger sum of the ML steps after the last reference step
+	if (m_bStateOutdated && (WriteStateFile() != PK_SUCCESS))
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error: Could not write the state file, a restart continues from the last reference step.\n\n" );
 
 	if ((ret = ReleaseModel_Before()) != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error before model release (%s).\n\n",
@@ -937,6 +943,10 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 			else
 				i = 1;
 		}
+
+		// A reference step writes the state itself
+		if (i == 1)
+			m_bStateOutdated = true;
 	}
 
 	pfs->m_iCanPredict = i;
@@ -2738,7 +2748,7 @@ void CPKModel_XFlare::PrintCURTypeCaps() const {
 	m_IN.pkiprintf( "\nMaximum number of retained sparse atom environments per type%s:\n\n",
 		(KernelCount() > 1) ? " for each kernel" : "" );
 	for (z=0;z<(int)caps.size();z++)
-		m_IN.pkiprintf( "    Type %2d:  %-8s  (%6d envs)\n", z+1, GetSystem()->m_saTypes[ z ].c_str(), caps[ z ] );
+		m_IN.pkiprintf( "    %-18s  (%6d envs)\n", GetSystem()->m_saTypes[ z ].c_str(), caps[ z ] );
 	m_IN.pkiprintf( "    ---------------------------------\n" );
 	m_IN.pkiprintf( "    Total:    %-8s  (%6d envs)\n", "", cap_total );
 	m_IN.pkiprintf( "\n" );
@@ -3324,12 +3334,21 @@ int CPKModel_XFlare::ReadRestartFile() {
 	if (ps != NULL)
 		RestoreState( ps );
 
+	// Frames of the continued run are numbered after the last processed one, which may be an ML step.
+	// Without the state, after the last restored one
+	int counter = -1;
+	if ((ps != NULL) && !ps->GetInteger_Silent( counter, "snapshots" )) {
+		counter = -1;
+		m_IN.pkiprintf_warn( "\nWarning: Snapshot count not stored, the frames are numbered after the last reference step.\n\n" );
+	}
+	if ((counter < 0) && (snaparr.back()->m_iID >= 0))
+		counter = snaparr.back()->m_iID + 1;
+
 	if (pstate != NULL)
 		delete pstate;
 
-	// Frames of the continued run are numbered after the last restored one
-	if (snaparr.back()->m_iID >= 0) {
-		if ((ret = m_IN.SetSnapshotCounter( snaparr.back()->m_iID + 1 )) != PK_SUCCESS) {
+	if (counter >= 0) {
+		if ((ret = m_IN.SetSnapshotCounter( counter )) != PK_SUCCESS) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFile(): Error: Could not continue the snapshot numbering (%s).\n\n",
 				PK_GetErrorIDString( ret ) );
 			PK_TIMER_STOP_1( XFLARE_ML_ReadRestartFile );
@@ -3384,7 +3403,7 @@ int CPKModel_XFlare::ReadRestartFile() {
 
 	// New frames are appended to the restart file. The archive and clusters files of the
 	// earlier run are continued as well; a missing one is started with the restored frames.
-	// The state file is replaced at the next reference step
+	// The state file is replaced at the next reference step, or at the end of the run after ML steps
 	m_bRestartStarted = true;
 	m_bStateStarted = true;
 
@@ -3491,6 +3510,9 @@ int CPKModel_XFlare::WriteStateFile() {
 
 	fprintf( a, "ref_steps = %d\n", m_iRefSteps );
 
+	// The frame_index of the last processed snapshot, which may be an ML step
+	fprintf( a, "snapshots = %d\n", m_IN.GetSnapshotCounter() );
+
 	if (m_bReferenceEnergyOffsetSet)
 		fprintf( a, "energy_offset = %.16e\n", m_fReferenceEnergyOffset );
 
@@ -3532,7 +3554,9 @@ int CPKModel_XFlare::WriteStateFile() {
 		CPKDatabase::WriteRealList( a, "cutoff", fp.m_faCutoff );
 		fprintf( a, "radial_basis = %s\n", fp.m_sRadialBasis.c_str() );
 		fprintf( a, "cutoff_function = %s\n", fp.m_sCutoffFunction.c_str() );
-		fprintf( a, "cutoff_expo = %d\n", fp.m_iCutoffExpo );
+		fprintf( a, "cutoff_polynomial_expo = %d\n", fp.m_iCutoffPolynomialExpo );
+		fprintf( a, "cutoff_rh_alpha = %.16e\n", fp.m_fCutoffRHAlpha );
+		fprintf( a, "cutoff_rh_k = %.16e\n", fp.m_fCutoffRHK );
 		fprintf( a, "</Descriptor>\n" );
 		fprintf( a, "</Kernel>\n" );
 	}
@@ -3552,6 +3576,8 @@ int CPKModel_XFlare::WriteStateFile() {
 	}
 	fprintf( a, "</History>\n" );
 
+	m_pTrigger->WriteState( a );
+
 	fprintf( a, "</State>\n" );
 
 	fclose( a );
@@ -3563,6 +3589,9 @@ int CPKModel_XFlare::WriteStateFile() {
 	}
 
 	int ret = RenameFileReplace( tmp.c_str(), m_sStateFileName.c_str() );
+
+	if (ret == PK_SUCCESS)
+		m_bStateOutdated = false;
 
 	PK_TIMER_STOP_1( XFLARE_ML_WriteStateFile );
 
@@ -3734,6 +3763,9 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 		}
 
 		m_IN.pkiprintf( "        Number of history frames: %d\n", n );
+
+		// After the replay, which resets the trigger as on every reference step
+		m_pTrigger->RestoreState( ps->GetNextSubsectionByName( "Trigger" ) );
 	}
 
 	m_IN.pkiprintf( "    Done (%.5f seconds).\n\n", PKGetTime() - t0 );
@@ -3753,7 +3785,7 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 	std::vector<int> ia;
 	std::string ts;
 	char buf[ 1024 ];
-	//double tf;
+	double tf;
 	int z, ti;
 
 
@@ -3854,11 +3886,31 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 			sadiff.push_back( buf );
 		}
 
-		if (!pd->GetInteger_Silent( ti, "cutoff_expo" ))
-			sadiff.push_back( "cutoff_expo: not stored" );
-		else if (ti != fp.m_iCutoffExpo) {
-			snprintf( buf, sizeof(buf), "cutoff_expo: %d in the state file, %d in the input", ti, fp.m_iCutoffExpo );
-			sadiff.push_back( buf );
+		// Only the parameters of the cutoff function in the input
+		if (Match( fp.m_sCutoffFunction.c_str(), "polynomial" )) {
+
+			if (!pd->GetInteger_Silent( ti, "cutoff_polynomial_expo" ))
+				sadiff.push_back( "cutoff_polynomial_expo: not stored" );
+			else if (ti != fp.m_iCutoffPolynomialExpo) {
+				snprintf( buf, sizeof(buf), "cutoff_polynomial_expo: %d in the state file, %d in the input", ti, fp.m_iCutoffPolynomialExpo );
+				sadiff.push_back( buf );
+			}
+
+		} else if (Match( fp.m_sCutoffFunction.c_str(), "rational_hermite" )) {
+
+			if (!pd->GetReal_Silent( tf, "cutoff_rh_alpha" ))
+				sadiff.push_back( "cutoff_rh_alpha: not stored" );
+			else if (tf != fp.m_fCutoffRHAlpha) {
+				snprintf( buf, sizeof(buf), "cutoff_rh_alpha: %g in the state file, %g in the input", tf, fp.m_fCutoffRHAlpha );
+				sadiff.push_back( buf );
+			}
+
+			if (!pd->GetReal_Silent( tf, "cutoff_rh_k" ))
+				sadiff.push_back( "cutoff_rh_k: not stored" );
+			else if (tf != fp.m_fCutoffRHK) {
+				snprintf( buf, sizeof(buf), "cutoff_rh_k: %g in the state file, %g in the input", tf, fp.m_fCutoffRHK );
+				sadiff.push_back( buf );
+			}
 		}
 	}
 
@@ -4001,7 +4053,7 @@ void CPKModel_XFlare::PrintZBLCutoffs() {
 	const int n = m_SYS.m_iNSpecies;
 
 
-	m_IN.pkiprintf( "\n    ZBL cutoffs in use (adapted bond lengths times alpha):\n\n" );
+	m_IN.pkiprintf( "\n  ZBL cutoffs in use (adapted bond lengths times alpha):\n\n" );
 
 	m_IN.pkiprintf( "    %-4s", "" );
 	for (int zc=0;zc<n;zc++)
@@ -4166,7 +4218,7 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 
 	const int n_species = GetSystem()->m_iNSpecies;
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n >>>> Agnesi Transformation Setup of Kernel %d >>>>\n\n", KernelCount() );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> Agnesi Transformation Setup of Kernel %d >>>>\n\n", KernelCount() );
 
 	m_IN.pkiprintf( "    ID |  Label |  Count |  Ord | Cov. Radius\n" );
 	m_IN.pkiprintf( "  -----|--------|--------|------|------------\n" );
@@ -4196,7 +4248,7 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 
 
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Agnesi Transformation Setup of Kernel %d <<<<\n\n", KernelCount() );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Agnesi Transformation Setup of Kernel %d <<<<\n\n", KernelCount() );
 
 	return r0_mat;
 }

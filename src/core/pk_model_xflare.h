@@ -143,7 +143,8 @@ public:
 
 	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode, m_sNBasRadMode, m_sRadialBasis, m_sCutoffFunction;
 	int m_iKernelPower;
-	int m_iLMax, m_iCutoffExpo;
+	int m_iLMax, m_iCutoffPolynomialExpo;
+	double m_fCutoffRHAlpha, m_fCutoffRHK;
 	std::vector<int> m_iaNBasRad; // As given, before the expansion by nbas_rad_mode
 	std::vector<double> m_faCutoff; // As given, before the expansion by cutoff_mode
 };
@@ -563,6 +564,7 @@ private:
 	bool m_bClustersStarted;
 
 	bool m_bStateStarted;
+	bool m_bStateOutdated; // ML steps since the last write, ReleaseModel() writes the state again
 
 	CPKXFlareTrigger *m_pTrigger;
 	std::vector<CPKXFlareSelector*> m_oaSelectors; // One per kernel

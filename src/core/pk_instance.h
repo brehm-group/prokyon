@@ -350,6 +350,12 @@ public:
 	}
 
 
+	// The number the next snapshot gets, which is the frame_index of the last one
+	int GetSnapshotCounter() const {
+		return m_iSnapshotCounter;
+	}
+
+
 	int SetCellVectors( const CPKVector3 & va, const CPKVector3 & vb, const CPKVector3 & vc );
 
 

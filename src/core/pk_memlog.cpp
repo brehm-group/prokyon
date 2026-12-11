@@ -59,6 +59,9 @@ CPKMemLogEngine::CPKMemLogEngine( CPKInstance & inst ) : m_IN( inst ), m_iMemlog
 
 
 CPKMemLogEngine::~CPKMemLogEngine() {
+
+	for (int z=0;z<(int)m_oaMemLogSlots.size();z++)
+		delete m_oaMemLogSlots[ z ];
 }
 
 

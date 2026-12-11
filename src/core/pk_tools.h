@@ -909,6 +909,8 @@ void AddLibraryCredits( const char *shname, const char *name, const char *versio
 
 void AddLibraryCredits();
 
+void ClearLibraryCredits();
+
 
 
 

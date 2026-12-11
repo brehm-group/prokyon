@@ -137,6 +137,18 @@ public:
 	) = 0;
 
 
+	// The run state that the history replay of a restart does not rebuild, as a <Trigger> section of the state file
+	virtual void WriteState( FILE *a ) const {
+		UNUSED(a);
+	}
+
+
+	// Called after the history replay; pt is NULL without a <Trigger> section
+	virtual void RestoreState( CPKDatabaseSection *pt ) {
+		UNUSED(pt);
+	}
+
+
 protected:
 
 	CPKModel_XFlare & m_Model;
@@ -253,6 +265,12 @@ public:
 			const std::vector<double> *psor,
 			const std::vector<double> *pdtc
 		) override;
+
+
+	void WriteState( FILE *a ) const override;
+
+
+	void RestoreState( CPKDatabaseSection *pt ) override;
 
 
 private:

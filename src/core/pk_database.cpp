@@ -769,6 +769,7 @@ CPKDatabaseValue::~CPKDatabaseValue() {
 			for (int z=0;z<(int)tpa->size();z++)
 				delete (*tpa)[ z ];
 			tpa->clear();
+			delete tpa;
 			break;
 	}
 
@@ -2494,13 +2495,18 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_IntList( const char *
 		pent->m_bDuplicateAllowed = false;
 		pent->m_bTouched = false;
 		pent->m_oValue.m_iType = PK_DATABASE_TYPE_LIST;
+		pent->m_oValue.m_pData = (void*)new std::vector<CPKDatabaseValue*>();
 
 		m_oaEntries.push_back( pent );
 
 	} else {
 
-		if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_LIST) {
-			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_IntList(): Error: Expected entry \"%s\" of section \"%s\" to be a list, but found %s.\n\n",
+		// GetIntegerList() reads a single Integer as a list with one entry
+		if (pent->m_oValue.m_iType == PK_DATABASE_TYPE_INTEGER) {
+			pent->m_oValue.m_iType = PK_DATABASE_TYPE_LIST;
+			pent->m_oValue.m_pData = (void*)new std::vector<CPKDatabaseValue*>();
+		} else if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_LIST) {
+			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_IntList(): Error: Expected entry \"%s\" of section \"%s\" to be an Integer or a list, but found %s.\n\n",
 				key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
 			return NULL;
 		}
@@ -2541,13 +2547,18 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_RealList( const char 
 		pent->m_bDuplicateAllowed = false;
 		pent->m_bTouched = false;
 		pent->m_oValue.m_iType = PK_DATABASE_TYPE_LIST;
+		pent->m_oValue.m_pData = (void*)new std::vector<CPKDatabaseValue*>();
 
 		m_oaEntries.push_back( pent );
 
 	} else {
 
-		if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_LIST) {
-			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_RealList(): Error: Expected entry \"%s\" of section \"%s\" to be a list, but found %s.\n\n",
+		// GetRealList() reads a single Real or Integer as a list with one entry
+		if ((pent->m_oValue.m_iType == PK_DATABASE_TYPE_REAL) || (pent->m_oValue.m_iType == PK_DATABASE_TYPE_INTEGER)) {
+			pent->m_oValue.m_iType = PK_DATABASE_TYPE_LIST;
+			pent->m_oValue.m_pData = (void*)new std::vector<CPKDatabaseValue*>();
+		} else if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_LIST) {
+			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_RealList(): Error: Expected entry \"%s\" of section \"%s\" to be a Real or a list, but found %s.\n\n",
 				key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
 			return NULL;
 		}

@@ -3458,6 +3458,17 @@ void AddLibraryCredits() {
 
 
 
+void ClearLibraryCredits() {
+
+	for (int z=0;z<(int)g_oaLibraryCredits.size();z++)
+		delete g_oaLibraryCredits[ z ];
+
+	g_oaLibraryCredits.clear();
+}
+
+
+
+
 
 // Keep this part at the end (includes may perturb the code above)
 

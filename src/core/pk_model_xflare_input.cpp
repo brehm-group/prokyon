@@ -180,7 +180,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		sec_desc->CreateMissingEntry_Flag(      "type",                   "B2",         PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Flag(      "cutoff_function",        "quadratic",  PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateMissingEntry_Integer(   "cutoff_polynomial_expo", 6,            PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Integer(   "cutoff_polynomial_expo", 5,            PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Real(      "cutoff_rh_alpha",        0.0,          PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Real(      "cutoff_rh_k",            0.6,          PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Flag(      "radial_basis",           "chebyshev",  PK_DATABASE_SOURCE_DEFAULT );
@@ -927,15 +927,27 @@ int CPKModel_XFlare::Parse_Input() {
 		if (!sec_desc->GetInteger( cutoff_polynomial_expo, "cutoff_polynomial_expo", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
+		if (cutoff_polynomial_expo < 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_polynomial_expo\" must be at least 1, but %d was given in input line %d.\n\n",
+				cutoff_polynomial_expo, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
 		if (!sec_desc->GetReal( cutoff_rh_alpha, "cutoff_rh_alpha", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if ((cutoff_rh_alpha < 0) || (cutoff_rh_alpha > 1)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_rh_alpha\" must be in [0, 1], but %g was given in input line %d.\n\n",
+				cutoff_rh_alpha, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 
 		if (!sec_desc->GetReal( cutoff_rh_k, "cutoff_rh_k", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
-		if (cutoff_polynomial_expo < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_polynomial_expo\" must be at least 1, but %d was given in input line %d.\n\n",
-				cutoff_polynomial_expo, li );
+		if (cutoff_rh_k <= 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_rh_k\" must be greater than 0, but %g was given in input line %d.\n\n",
+				cutoff_rh_k, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1133,7 +1145,9 @@ int CPKModel_XFlare::Parse_Input() {
 		fp.m_faCutoff = cutoff;
 		fp.m_sRadialBasis = radial_basis;
 		fp.m_sCutoffFunction = cutoff_function;
-		fp.m_iCutoffExpo = cutoff_polynomial_expo;
+		fp.m_iCutoffPolynomialExpo = cutoff_polynomial_expo;
+		fp.m_fCutoffRHAlpha = cutoff_rh_alpha;
+		fp.m_fCutoffRHK = cutoff_rh_k;
 
 		m_oaKernelFingerprints.push_back( fp );
 
@@ -1841,7 +1855,8 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 		} else if (pval->m_iType == PK_PARAMETER_TYPE_INTEGER) {
 
-			if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "optimize_hyps", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			// As a list with one entry, so it replaces both forms in the input file
+			if (!m_pDBModelSection->CreateOrReplaceEntry_IntList( "optimize_hyps", std::vector<int>( 1, (int)pval->ConstInteger() ), PK_DATABASE_SOURCE_HOST ))
 				return PK_ERR_INVALID_PARAMETER;
 
 		} else {

@@ -486,7 +486,23 @@ int CPKModel::SetModelParameter_Block_Flag( const char *val ) {
 
 int CPKModel::SetModelParameter_Block_IntArray( const std::vector<int> & val ) {
 
-	UNUSED(val);
+	if (!m_bParameterBlockOpen) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_IntArray(): Error: No parameter block is open.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pTempParameter == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_IntArray(): Error: m_pTempParameter == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_INTARRAY;
+	std::vector<int> *pia = new std::vector<int>();
+	pia->assign( val.begin(), val.end() );
+	mpv->m_oValue.m_pValuePointer = (void*)pia;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
 
 	return PK_SUCCESS;
 }
@@ -496,7 +512,23 @@ int CPKModel::SetModelParameter_Block_IntArray( const std::vector<int> & val ) {
 
 int CPKModel::SetModelParameter_Block_RealArray( const std::vector<double> & val ) {
 
-	UNUSED(val);
+	if (!m_bParameterBlockOpen) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_RealArray(): Error: No parameter block is open.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (m_pTempParameter == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Block_RealArray(): Error: m_pTempParameter == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	CPKModelParameterValue *mpv = new CPKModelParameterValue();
+	mpv->m_iType = PK_PARAMETER_TYPE_REALARRAY;
+	std::vector<double> *pfa = new std::vector<double>();
+	pfa->assign( val.begin(), val.end() );
+	mpv->m_oValue.m_pValuePointer = (void*)pfa;
+
+	m_pTempParameter->m_oaValues.push_back( mpv );
 
 	return PK_SUCCESS;
 }

@@ -686,6 +686,11 @@ int main( int argc, char *argv[] ) {
 		PKABORT;
 	}
 
+	// The step table continues after nstart / nstride steps, the snapshot numbering after the last step of the run before
+	if ((m_IN.GetRestart() != 0) && (m_IN.GetSnapshotCounter() != nstart / nstride))
+		m_IN.pkiprintf_warn( "\nWarning: The restart continues after step %d (nstart / nstride), but the state is from step %d.\n\n",
+			nstart / nstride, m_IN.GetSnapshotCounter() );
+
 
 	m_IN.pkiprintf( "\n" );
 
@@ -1175,6 +1180,10 @@ _nopredict:
 
 			n_proc_frames++;
 
+			// Each frame is only used in its own step
+			delete psnap;
+			g_oaSnapshots[ stepidx ] = NULL;
+
 			// You can softly stop the PKTool via "touch EXIT" (as with CP2k).
 			// This will still write memory and timing analysis.
 
@@ -1185,6 +1194,11 @@ _nopredict:
 			}
 
 		} // END FOR stepidx
+
+		// The frames not reached after an EXIT file
+		for (z=0;z<(int)g_oaSnapshots.size();z++)
+			delete g_oaSnapshots[ z ];
+		g_oaSnapshots.clear();
 
 
 
