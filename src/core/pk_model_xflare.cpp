@@ -105,7 +105,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ),
 		m_bForcedML( false ), m_bTimingNoRestart( false ), m_bBranchLoadFast( false ),
 		m_bBranchPredMeanFast( false ), m_bBranchPredVarFast( false ), m_bBranchTrainFast( false ),
-		m_bZBLRepulsion( false ), m_fZBLAlpha( 0.95 ), m_bZBLExportPotential( false ), m_pImpl( NULL ) {
+		m_bZBLRepulsion( false ), m_fZBLAlpha( 0.95 ), m_bZBLExportPotential( false ),
+		m_bExportRadialBasis( false ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();

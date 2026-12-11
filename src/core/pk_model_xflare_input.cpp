@@ -68,6 +68,7 @@ const char *GetSourceVersion_pk_model_xflare_input() {
 #include "../xflare/kernels/norm_dot_icm.h"
 #include "../xflare/kernels/squared_exponential.h"
 #include "../xflare/sparse_gp.h"
+#include "../xflare/radial.h"
 
 
 #define PK_MODEL_XFLARE_IMPLEMENTATION // Second time to include the PIMPL class declaration
@@ -134,9 +135,11 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		m_pDBModelSection->CreateMissingEntry_Flag(    "branch",         "orig",        PK_DATABASE_SOURCE_DEFAULT );
 	#endif
 
-	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_repulsion",      false,         PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "zbl_alpha",          0.95,          PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_export_pot",     false,         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_repulsion",        false,         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "zbl_alpha",            0.95,          PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_export_pot",       false,         PK_DATABASE_SOURCE_DEFAULT );
+
+	m_pDBModelSection->CreateMissingEntry_Boolean( "export_radial_basis",  false,         PK_DATABASE_SOURCE_DEFAULT );
 
 
 	// No kernels set yet --> Add default kernel
@@ -773,6 +776,9 @@ int CPKModel_XFlare::Parse_Input() {
 	if (!m_pDBModelSection->GetBoolean( m_bZBLExportPotential, "zbl_export_pot", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
+	if (!m_pDBModelSection->GetBoolean( m_bExportRadialBasis, "export_radial_basis", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
 
 	CPKDatabaseSection *sec_kernel;
 
@@ -1101,6 +1107,88 @@ int CPKModel_XFlare::Parse_Input() {
 				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
 			}
 
+			if (m_bExportRadialBasis) {
+
+				m_IN.pkiprintf( "Exporting radial basis for kernel %d...\n", (int)m_pImpl->m_oaDescriptors.size() );
+
+				char buf1[ 128 ];
+				char buf2[ 128 ];
+
+				sprintf( buf1, "radial_basis_kernel%d_%s.csv", (int)m_pImpl->m_oaDescriptors.size(), cutoff_function );
+				sprintf( buf2, "radial_basis_kernel%d_nocutoff.csv", (int)m_pImpl->m_oaDescriptors.size() );
+
+				if (strcmp_nocase( radial_basis, "chebyshev" ) == 0) {
+
+					// With cutoff function
+					PlotRadBasis_Chebyshev(
+						buf1,
+						cutoff[ 0 ],
+						200,
+						nbas_rad[ 0 ],
+						cutoff[ 0 ],
+						cutoff_function,
+						cutoff_params
+					);
+
+					// Without cutoff function
+					PlotRadBasis_Chebyshev(
+						buf2,
+						cutoff[ 0 ],
+						200,
+						nbas_rad[ 0 ],
+						cutoff[ 0 ],
+						NULL,
+						std::vector<double>()
+					);
+
+				} else if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+
+					CXF_AgnesiParams *pagnesi = NULL;
+
+					switch( desc_type ) {
+						case XFLARE_DESCRIPTOR_B1:        pagnesi = &((CXF_B1*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+						case XFLARE_DESCRIPTOR_B2:        pagnesi = &((CXF_B2*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+						case XFLARE_DESCRIPTOR_B2_SIMPLE: pagnesi = &((CXF_B2_Simple*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+						case XFLARE_DESCRIPTOR_B2_NORM:   pagnesi = &((CXF_B2_Norm*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+						case XFLARE_DESCRIPTOR_B3:        pagnesi = &((CXF_B3*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+					}
+
+					// With cutoff function
+					PlotRadBasis_Agnesi(
+						buf1,
+						cutoff[ 0 ],
+						200,
+						nbas_rad[ 0 ],
+						cutoff[ 0 ],
+						pagnesi->r0( 0, 0 ), // r0
+						pagnesi->p, // p
+						pagnesi->q, // q
+						cutoff_function,
+						cutoff_params
+					);
+
+					// Without cutoff function
+					PlotRadBasis_Agnesi(
+						buf2,
+						cutoff[ 0 ],
+						200,
+						nbas_rad[ 0 ],
+						cutoff[ 0 ],
+						pagnesi->r0( 0, 0 ), // r0
+						pagnesi->p, // p
+						pagnesi->q, // q
+						NULL,
+						std::vector<double>()
+					);
+
+				} else {
+					PKABORT;
+				}
+
+				m_IN.pkiprintf( "Done.\n" );
+
+			} // END if m_bExportRadialBasis
+
 		} else {
 
 			// The number of values needed depends on the species, so they must be known here
@@ -1138,6 +1226,100 @@ int CPKModel_XFlare::Parse_Input() {
 				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
 				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
 			}
+
+			if (m_bExportRadialBasis) {
+
+				m_IN.pkiprintf( "Exporting radial basis for kernel %d...\n", (int)m_pImpl->m_oaDescriptors.size() );
+
+				for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
+
+					for (int zc=0;zc<m_SYS.m_iNSpecies;zc++) {
+
+						char buf1[ 128 ];
+						char buf2[ 128 ];
+
+						sprintf( buf1, "radial_basis_kernel%d_%s_%s_%s.csv",
+							(int)m_pImpl->m_oaDescriptors.size(), m_SYS.m_saTypes[ zr ].c_str(),
+							m_SYS.m_saTypes[ zc ].c_str(), cutoff_function );
+
+						sprintf( buf2, "radial_basis_kernel%d_%s_%s_nocutoff.csv",
+							(int)m_pImpl->m_oaDescriptors.size(), m_SYS.m_saTypes[ zr ].c_str(),
+							m_SYS.m_saTypes[ zc ].c_str() );
+
+						if (strcmp_nocase( radial_basis, "chebyshev" ) == 0) {
+
+							// With cutoff function
+							PlotRadBasis_Chebyshev(
+								buf1,
+								desc_cutoffs( zr, zc ),
+								200,
+								desc_nbas_rad[ zr ],
+								desc_cutoffs( zr, zc ),
+								cutoff_function,
+								cutoff_params
+							);
+
+							// Without cutoff function
+							PlotRadBasis_Chebyshev(
+								buf2,
+								desc_cutoffs( zr, zc ),
+								200,
+								desc_nbas_rad[ zr ],
+								desc_cutoffs( zr, zc ),
+								NULL,
+								std::vector<double>()
+							);
+
+						} else if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+
+							CXF_AgnesiParams *pagnesi = NULL;
+
+							switch( desc_type ) {
+								case XFLARE_DESCRIPTOR_B1:        pagnesi = &((CXF_B1*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+								case XFLARE_DESCRIPTOR_B2:        pagnesi = &((CXF_B2*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+								case XFLARE_DESCRIPTOR_B2_SIMPLE: pagnesi = &((CXF_B2_Simple*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+								case XFLARE_DESCRIPTOR_B2_NORM:   pagnesi = &((CXF_B2_Norm*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+								case XFLARE_DESCRIPTOR_B3:        pagnesi = &((CXF_B3*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
+							}
+
+							// With cutoff function
+							PlotRadBasis_Agnesi(
+								buf1,
+								desc_cutoffs( zr, zc ),
+								200,
+								desc_nbas_rad[ zr ],
+								desc_cutoffs( zr, zc ),
+								pagnesi->r0( zr, zc ), // r0
+								pagnesi->p, // p
+								pagnesi->q, // q
+								cutoff_function,
+								cutoff_params
+							);
+
+							// Without cutoff function
+							PlotRadBasis_Agnesi(
+								buf2,
+								desc_cutoffs( zr, zc ),
+								200,
+								desc_nbas_rad[ zr ],
+								desc_cutoffs( zr, zc ),
+								pagnesi->r0( zr, zc ), // r0
+								pagnesi->p, // p
+								pagnesi->q, // q
+								NULL,
+								std::vector<double>()
+							);
+
+						} else {
+							PKABORT;
+						}
+					}
+				}
+
+				m_IN.pkiprintf( "Done.\n" );
+
+			} // END if m_bExportRadialBasis
+
 		}
 
 		fp.m_iaNBasRad = nbas_rad;

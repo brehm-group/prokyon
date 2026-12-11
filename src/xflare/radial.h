@@ -197,4 +197,43 @@ struct CXF_AgnesiParams {
 
 
 
+
+/*********************************************************************************
+****                                                                          ****
+****    Stand-alone code to plot different kinds of radial basis functions    ****
+****                                                                          ****
+*********************************************************************************/
+
+
+
+void PlotRadBasis_Chebyshev(
+		const char *fname,
+		double r_max,
+		int n_res,
+		int n_bas,
+		double r_cut,
+		const char *cutoff_function,
+		std::vector<double> cutoff_hyps
+	);
+
+
+void PlotRadBasis_Agnesi(
+		const char *fname,
+		double r_max,
+		int n_res,
+		int n_bas,
+		double r_cut,
+		double agnesi_r0,
+		double agnesi_p,
+		double agnesi_q,
+		const char *cutoff_function,
+		std::vector<double> cutoff_hyps
+	);
+
+
+void PlotAllRadBases();
+
+
+
+
 #endif

@@ -44,6 +44,7 @@
 
 #include "../core/pk_math.h"
 #include "../core/pk_instance.h"
+#include "cutoffs.h"
 
 #include <cmath>
 #include <iostream>
@@ -657,6 +658,384 @@ void CXF_AgnesiParams::Init(
 	}
 
 	enabled = true;
+}
+
+
+
+
+
+
+/*********************************************************************************
+****                                                                          ****
+****    Stand-alone code to plot different kinds of radial basis functions    ****
+****                                                                          ****
+*********************************************************************************/
+
+
+
+enum class CutoffType {
+	None,       // f_c(r) = 1 for r <= r_cut
+	Quadratic,  // FLARE default: f_c(r) = (r_cut - r)^2
+	Polynomial, // Klicpera/DimeNet: C2-smooth polynomial with exponent cutoff_p
+	RationalHermite
+};
+
+
+
+
+namespace {
+
+double eval_cutoff_factor( double r, double r_cut, CutoffType cutoff_type,
+								 const std::vector<double> cutoff_hyps ) {
+
+	if (cutoff_type == CutoffType::None)
+		return (r <= r_cut) ? 1.0 : 0.0;
+
+	if (r >= r_cut)
+		return 0.0;
+
+	std::vector<double> rcut_vals( 2, 0 );
+
+	if (cutoff_type == CutoffType::Quadratic)
+		quadratic_cutoff( rcut_vals, r, r_cut, cutoff_hyps );
+	else if (cutoff_type == CutoffType::Polynomial)
+		polynomial_cutoff( rcut_vals, r, r_cut, cutoff_hyps );
+	else if (cutoff_type == CutoffType::RationalHermite)
+		rational_hermite_cutoff( rcut_vals, r, r_cut, cutoff_hyps );
+	else {
+		PKABORT;
+	}
+
+	return rcut_vals[ 0 ];
+}
+
+
+
+
+std::vector<double> eval_scaled_chebyshev(double x, double fc, int N) {
+
+	std::vector<double> vals( N, 0.0 );
+
+	if ((N <= 0) || (fc == 0.0))
+		return vals;
+
+	vals[ 0 ] = 1.0;
+
+	if (N > 1)
+		vals[ 1 ] = x;
+
+	for (int n = 2; n < N; n++)
+		vals[ n ] = 2.0 * x * vals[ n - 1 ] - vals[ n - 2 ];
+
+	if (fc != 1.0)
+		for (int n = 0; n < N; n++)
+			vals[ n ] *= fc;
+
+	return vals;
+}
+
+
+
+} // namespace
+
+
+
+
+// 1. Agnesi-Chebyshev basis functions (selectable cutoff)
+std::vector<double> eval_agnesi_chebyshev_basis(
+	double r, int N, double r_cut, double r0,
+	double agnesi_p = 2.0, double agnesi_q = 4.0,
+	CutoffType cutoff_type = CutoffType::Quadratic,
+	std::vector<double> cutoff_hyps = std::vector<double>() ) {
+
+	if (N <= 0)
+		return {};
+
+	if (r < 0.0) {
+		pkprintf_err( "\neval_agnesi_chebyshev_basis(): Error: Atom distance r must be >= 0.\n\n" );
+		PKABORT;
+	}
+
+	if ((r_cut <= 0.0) || (r0 <= 0.0)) {
+		pkprintf_err( "\neval_agnesi_chebyshev_basis(): Error: r_cut and r0 must be strictly positive.\n\n" );
+	}
+
+	if ((agnesi_p <= 0.0) || (agnesi_q <= agnesi_p) || (agnesi_q <= 1.0)) {
+		pkprintf_err( "\neval_agnesi_chebyshev_basis(): Error: Agnesi exponents must fulfill q > p > 0 and q > 1.\n\n" );
+		PKABORT;
+	}
+
+	double fc = eval_cutoff_factor( r, r_cut, cutoff_type, cutoff_hyps );
+
+	if (fc == 0.0)
+		return std::vector<double>( N, 0.0 );
+
+	double a = 2.0 * (2.0 * agnesi_p * agnesi_q - agnesi_p - agnesi_q) /
+				(agnesi_p * agnesi_p + agnesi_q * agnesi_q + agnesi_p + agnesi_q);
+
+	double u_c = r_cut / r0;
+	double g_c = std::pow( u_c, agnesi_q ) / (1.0 + std::pow( u_c, agnesi_q - agnesi_p ));
+	double y_rc = 1.0 / (1.0 + a * g_c);
+
+	double x = -1.0;
+
+	if (r > 0.0) {
+		double u = r / r0;
+		double g_u = std::pow( u, agnesi_q ) / (1.0 + std::pow( u, agnesi_q - agnesi_p ));
+		double y = 1.0 / (1.0 + a * g_u);
+		x = 1.0 - 2.0 * (y - y_rc) / (1.0 - y_rc);
+	}
+
+	return eval_scaled_chebyshev( x, fc, N );
+}
+
+
+
+
+// 2. Standard Chebyshev basis functions on [r_min, r_cut] (selectable cutoff)
+std::vector<double> eval_chebyshev_basis(
+	double r, int N, double r_cut, double r_min = 0.0,
+	CutoffType cutoff_type = CutoffType::Quadratic,
+	std::vector<double> cutoff_hyps = std::vector<double>() ) {
+
+	if (N <= 0)
+		return {};
+
+	if (r < 0.0) {
+		pkprintf_err( "\neval_chebyshev_basis(): Error: Atom distance r must be >= 0.\n\n" );
+		PKABORT;
+	}
+
+	if (r_cut <= r_min || r_min < 0.0) {
+		pkprintf_err( "\neval_chebyshev_basis(): Error: 0 <= r_min < r_cut must hold.\n\n" );
+		PKABORT;
+	}
+
+	double fc = eval_cutoff_factor(r, r_cut, cutoff_type, cutoff_hyps);
+
+	if (fc == 0.0) {
+		return std::vector<double>(N, 0.0);
+	}
+
+	double x = 2.0 * (r - r_min) / (r_cut - r_min) - 1.0;
+
+	return eval_scaled_chebyshev(x, fc, N);
+}
+
+
+
+
+void PlotRadBasis_Chebyshev(
+	const char *fname,
+	double r_max,
+	int n_res,
+	int n_bas,
+	double r_cut,
+	const char *cutoff_function,
+	std::vector<double> cutoff_hyps
+) {
+
+	constexpr double r_min = 0.0;
+
+	CutoffType ct;
+	double nfac=1.0;
+
+	if (cutoff_function == NULL)
+		ct = CutoffType::None;
+	else if (strcmp_nocase( cutoff_function, "quadratic" ) == 0)
+		ct = CutoffType::Quadratic;
+	else if (strcmp_nocase( cutoff_function, "polynomial" ) == 0)
+		ct = CutoffType::Polynomial;
+	else if (strcmp_nocase( cutoff_function, "rationalhermite" ) == 0)
+		ct = CutoffType::RationalHermite;
+	else {
+		PKABORT;
+	}
+
+	FILE *a = OpenFileWrite( fname, false );
+
+	for (int zr=0;zr<n_res;zr++) {
+
+		const double r = r_min + ((double)zr/(n_res-1))*(r_max-r_min);
+
+		std::vector<double> dat = eval_chebyshev_basis(
+			r,
+			n_bas,
+			r_cut,
+			0.0,
+			ct,
+			cutoff_hyps
+		);
+
+		if (zr == 0)
+			nfac = 1.0 / dat[ 0 ];
+
+		fprintf( a, "%f", r );
+
+		for (int zc=0;zc<(int)dat.size();zc++)
+			fprintf( a, ";  %f", nfac * dat[ zc ] );
+
+		fprintf( a, "\n" );
+	}
+
+	fclose( a );
+}
+
+
+
+
+void PlotRadBasis_Agnesi(
+	const char *fname,
+	double r_max,
+	int n_res,
+	int n_bas,
+	double r_cut,
+	double agnesi_r0,
+	double agnesi_p,
+	double agnesi_q,
+	const char *cutoff_function,
+	std::vector<double> cutoff_hyps
+) {
+
+	constexpr double r_min = 0.0;
+
+	CutoffType ct;
+	double nfac=1.0;
+
+	if (cutoff_function == NULL)
+		ct = CutoffType::None;
+	else if (strcmp_nocase( cutoff_function, "quadratic" ) == 0)
+		ct = CutoffType::Quadratic;
+	else if (strcmp_nocase( cutoff_function, "polynomial" ) == 0)
+		ct = CutoffType::Polynomial;
+	else if (strcmp_nocase( cutoff_function, "rationalhermite" ) == 0)
+		ct = CutoffType::RationalHermite;
+	else {
+		PKABORT;
+	}
+
+	FILE *a = OpenFileWrite( fname, false );
+
+	for (int zr=0;zr<n_res;zr++) {
+
+		const double r = r_min + ((double)zr/(n_res-1))*(r_max-r_min);
+
+		std::vector<double> dat = eval_agnesi_chebyshev_basis(
+			r,
+			n_bas,
+			r_cut,
+			agnesi_r0,
+			agnesi_p,
+			agnesi_q,
+			ct,
+			cutoff_hyps
+		);
+
+		if (zr == 0)
+			nfac = 1.0 / dat[ 0 ];
+
+		fprintf( a, "%f", r );
+
+		for (int zc=0;zc<(int)dat.size();zc++)
+			fprintf( a, ";  %f", nfac * dat[ zc ] );
+
+		fprintf( a, "\n" );
+	}
+
+	fclose( a );
+}
+
+
+
+
+void PlotAllRadBases() {
+
+	constexpr double r_cut = 3.7;
+	constexpr double plotrange = 4.0;
+	constexpr double agnesi_r0 = 1.5;
+	constexpr int nbas = 12;
+	constexpr int resolution = 200;
+	constexpr double agnesi_p = 2.0;
+	constexpr double agnesi_q = 4.0;
+
+
+	int z;
+	const char *fname;
+	const char *cutoff_func;
+	std::vector<double> cutoff_hyps;
+
+
+	for (z=0;z<8;z++) {
+
+		switch( z ) {
+			case 0:
+				fname = "radbasis_chebyshev_none.csv";
+				cutoff_func = NULL;
+				cutoff_hyps = {};
+				break;
+			case 1:
+				fname = "radbasis_chebyshev_quadratic.csv";
+				cutoff_func = "quadratic";
+				cutoff_hyps = {};
+				break;
+			case 2:
+				fname = "radbasis_chebyshev_polynomial.csv";
+				cutoff_func = "polynomial";
+				cutoff_hyps = { 6.0 };
+				break;
+			case 3:
+				fname = "radbasis_chebyshev_rh.csv";
+				cutoff_func = "rationalhermite";
+				cutoff_hyps = { 1.0, 1.8 };
+				break;
+			case 4:
+				fname = "radbasis_agnesi_none.csv";
+				cutoff_func = NULL;
+				cutoff_hyps = {};
+				break;
+			case 5:
+				fname = "radbasis_agnesi_quadratic.csv";
+				cutoff_func = "quadratic";
+				cutoff_hyps = {};
+				break;
+			case 6:
+				fname = "radbasis_agnesi_polynomial.csv";
+				cutoff_func = "polynomial";
+				cutoff_hyps = { 6.0 };
+				break;
+			case 7:
+				fname = "radbasis_agnesi_rh.csv";
+				cutoff_func = "rationalhermite";
+				cutoff_hyps = { 1.0, 1.8 };
+				break;
+			default:
+				PKABORT;
+		}
+
+		if (z < 4)
+			PlotRadBasis_Chebyshev(
+				fname,
+				plotrange,
+				resolution,
+				nbas,
+				r_cut,
+				cutoff_func,
+				cutoff_hyps
+			);
+		else
+			PlotRadBasis_Agnesi(
+				fname,
+				plotrange,
+				resolution,
+				nbas,
+				r_cut,
+				agnesi_r0,
+				agnesi_p,
+				agnesi_q,
+				cutoff_func,
+				cutoff_hyps
+			);
+	}
 }
 
 

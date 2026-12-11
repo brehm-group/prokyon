@@ -602,6 +602,8 @@ private:
 	std::vector<double> m_faZBLBondLengths; // Adapted bond lengths before alpha, n x n row-major
 	std::vector<double> m_faClosestDistances; // Closest species pair distances of the first frame, n x n row-major
 
+	bool m_bExportRadialBasis;
+
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;
 };
