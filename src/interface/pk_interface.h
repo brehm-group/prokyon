@@ -69,6 +69,15 @@ prokyon_set_restart( const int instance, int i );
 // This will allocate the log file and print the screen banner.
 prokyon_initialize_instance( const int instance );
 
+// With CP2k as host, the screen output is buffered: fetch it after each call from here on.
+// The line count is the return value; *pnbuflen: buffer size in, line length out.
+prokyon_get_output_linecount_info( const int instance );
+prokyon_get_next_output_line_info( const int instance, int *pnbuflen, char *pbuf );
+prokyon_get_output_linecount_warning( const int instance );
+prokyon_get_next_output_line_warning( const int instance, int *pnbuflen, char *pbuf );
+prokyon_get_output_linecount_error( const int instance );
+prokyon_get_next_output_line_error( const int instance, int *pnbuflen, char *pbuf );
+
 
 After the instance has been initialized:
 
@@ -81,6 +90,9 @@ prokyon_set_atom_labels( const int instance, const int nlabels, const char **lab
 // Sets the periodicity (once in the beginning, per Cartesian direction)
 prokyon_set_periodicity( const int instance, const int px, const int py, const int pz );
 
+// Optional: Sets the frozen atoms, 0-based indices, after the atom count (stored, but not used by the model yet)
+prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx );
+
 
 Model setup:
 
@@ -90,6 +102,35 @@ prokyon_model_select( const int instance, const char *model );
 // Set model parameters before initialization
 prokyon_model_setparameter_int( const int instance, const char *parmname, int parmval );
 prokyon_model_setparameter_real( const int instance, const char *parmname, double parmval );
+prokyon_model_setparameter_string( const int instance, const char *parmname, const char *parmval );
+prokyon_model_setparameter_flag( const int instance, const char *parmname, const char *parmval );
+prokyon_model_setparameter_bool( const int instance, const char *parmname, const int parmval );
+prokyon_model_setparameter_intarray( const int instance, const char *parmname, const int nentries, const int *parray );
+prokyon_model_setparameter_realarray( const int instance, const char *parmname, const int nentries, const double *parray );
+
+// A parameter without a value
+prokyon_model_setparameter( const int instance, const char *parmname );
+
+// A parameter with several values: begin, one call per value, end
+prokyon_model_setparameter_block_begin( const int instance, const char *parmname );
+prokyon_model_setparameter_block_int( const int instance, const int value );
+prokyon_model_setparameter_block_real( const int instance, const double value );
+prokyon_model_setparameter_block_string( const int instance, const char *pvalue );
+prokyon_model_setparameter_block_flag( const int instance, const char *pvalue );
+prokyon_model_setparameter_block_bool( const int instance, const int value );
+prokyon_model_setparameter_block_intarray( const int instance, const int nentries, const int *parray );
+prokyon_model_setparameter_block_realarray( const int instance, const int nentries, const double *parray );
+prokyon_model_setparameter_block_end( const int instance );
+
+// Not implemented yet, returns an error
+prokyon_model_setparameter_inline( const int instance, const char *str );
+
+// Optional, also only between model selection and initialization: energy prediction (default on),
+// stress prediction (needs PK_XFLARE_STRESS, not implemented yet), and the reference energy offset
+// (without one, the first trained frame sets it)
+prokyon_set_predict_energy( const int instance, const int i );
+prokyon_set_predict_stress_tensor( const int instance, const int i );
+prokyon_set_energy_offset( const int instance, const double e0 );
 
 // Optional: a first configuration before the initialization (send its positions and cell after this call),
 // to which the model adapts the ZBL bond lengths
@@ -126,6 +167,9 @@ prokyon_receive_can_predict( const int instance, int *nres );
 prokyon_send_ref_forces( const int instance, int nfrc, const double *pfrc );
 prokyon_send_ref_energy( const int instance, const double ener );
 
+// Optional: Reference stress tensor, 9 values row-major (written to the archive and restart files, not trained on yet)
+prokyon_send_ref_stress_tensor( const int instance, const int nstress, const double *pstress );
+
 // Then train the model on this snapshot
 prokyon_train_on_snapshot( const int instance );
 
@@ -136,9 +180,18 @@ prokyon_predict( const int instance );
 prokyon_receive_predicted_forces( const int instance, int nfrc, double *pfrc );
 prokyon_receive_predicted_energy( const int instance, double *penergy );
 
+// Needs stress prediction turned on (see model setup)
+prokyon_receive_predicted_stress_tensor( const int instance, const int nstress, double *pstress );
+
 // Optional: Query some model stats (e.g. for display in CP2k)
 prokyon_model_querystatus_int( const int instance, const char *parmname, int idx, int *parmval );
 prokyon_model_querystatus_real( const int instance, const char *parmname, int idx, double *parmval );
+
+// *pnbuflen / *pnentries: buffer size in, actual length / count out
+// (for the string array, *pnbuflen is the size of each string buffer and stays unchanged)
+prokyon_model_querystatus_string( const int instance, const char *parmname, const int idx, int *pnbuflen, char *pbuf );
+prokyon_model_querystatus_intarray( const int instance, const char *parmname, const int idx, int *pnentries, int *pdata );
+prokyon_model_querystatus_stringarray( const int instance, const char *parmname, const int idx, int *pnentries, const int *pnbuflen, char **pbuf );
 
 
 After the run:

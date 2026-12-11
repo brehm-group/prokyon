@@ -36,8 +36,51 @@ restart = false
 # Settings of the xFlare model
 <xFlare>
 
-	# Decomposition used to update the model: {QR, Cholesky_M, Cholesky_C} (default: Cholesky_C)
-	solver_method = Cholesky_C
+	# Energy offset in kJ/mol: subtracted from the reference energies before training, added back to the predicted energies.
+	# Needed for raw reference total energies. If omitted, it is estimated from the first trained frame.
+	# A value set by the host takes precedence
+	#energy_offset = 0.0
+	# Ziegler-Biersack-Littmark nuclear repulsion at short distances (default: false)
+	# Subtracted from the reference forces and energies before training, added back to the predictions
+	zbl_repulsion = false
+	# Scales the ZBL cutoffs, the covalent-radius sums of the species pairs (default: 0.95)
+	# With a preview snapshot, a shorter closest distance in the first frame replaces the sum, at least 0.8 x the sum
+	zbl_alpha = 0.95
+	# Write the ZBL pair energies to zbl-potential.csv (default: false)
+	zbl_export_pot = false
+
+	# Noise hyperparameters: assumed standard deviation of the reference labels around the model
+	# Energy noise per atom (kJ/mol) (default: 0.5)
+	noise_e = 0.5
+	# Force noise per Cartesian component (kJ/mol/Angstrom) (default: 10.0)
+	noise_f = 10.0
+	# Stress noise per tensor component (kJ/mol/Angstrom^3) (default: 0.06)
+	noise_s = 0.06
+	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 10)
+	optimize_hyps = 10
+
+	# Predict every step with the model from the restart file, needs restart = true; no reference steps, ref_initial and the trigger are not used: {true, false} (default: false)
+	forced_ml = false
+	# Number of initial steps that are always reference steps (default: 2, at least 1; rms_local: at least 2)
+	ref_initial = 2
+	# Trigger metric for reference calculations: {max_local, rms_local} (default: rms_local)
+	# max_local : the largest local uncertainty over all atoms and kernels exceeds ref_thresh
+	# rms_local : the accumulated root mean of the per-atom scaled local uncertainty (RMSL) reaches ref_interval;
+	#             (each kernel's local uncertainty is scaled to a force error, then averaged over the kernels)
+	ref_trigger = rms_local
+	# Trigger threshold (default: max_local: 0.005, a local uncertainty in (0, 1]; rms_local: 10.0 kJ/mol/Angstrom, in the range of the expected force errors)
+	ref_thresh = 10.0
+	# rms_local: reference steps interval while RMSL stays at ref_thresh (default: 15)
+	ref_interval = 15
+	# rms_local: exponent of the sum; 0 gives equidistant reference steps at each ref_interval (default: 4.0)
+	ref_exponent = 4.0
+	# Number of past reference steps used to fit scaling factors (default: 5)
+	ref_history = 5
+
+	# Number of atom environments with highest force error to be added to the sparse set (default: 0)
+	high_err_nenvs = 0
+	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0, 0 = no threshold)
+	high_err_thresh = 20.0
 	# Sparsification method used to cap the number of sparse atom environments: {None, CUR} (default: CUR)
 	sparse_method = CUR
 	# CUR: covariance matrix used to score the sparse atom environments: {Kuu, KnK, Kuu_KnK} (default: Kuu)
@@ -48,56 +91,21 @@ restart = false
 	nenvs_avg = 2000
 	# CUR: lower bound for the per-type cap (default: 500)
 	nenvs_min = 500
-	# Trigger metric for reference calculations: {max_local, rms_local} (default: rms_local)
-	# max_local : the largest local uncertainty over all atoms and kernels exceeds ref_thresh
-	# rms_local : the accumulated root mean of the per-atom scaled local uncertainty (RMSL) reaches ref_interval;
-	#             (each kernel's local uncertainty is scaled to a force error, then averaged over the kernels)
-	ref_trigger = rms_local
-	# Number of initial steps that are always reference steps (default: 2, at least 1; rms_local: at least 2)
-	ref_initial = 2
-	# Only ML steps after the ref_initial reference steps, the trigger is not used: {true, false} (default: false)
-	forced_ml = false
-	# Trigger threshold (default: max_local: 0.005, a local uncertainty in (0, 1]; rms_local: 10.0 kJ/mol/Angstrom, in the range of the expected force errors)
-	ref_thresh = 10.0
-	# Number of past reference steps used to fit scaling factors (default: 5)
-	ref_history = 5
-	# rms_local: reference steps interval while RMSL stays at ref_thresh (default: 15)
-	ref_interval = 15
-	# rms_local: exponent of the sum; 0 gives equidistant reference steps at each ref_interval (default: 4.0)
-	ref_exponent = 4.0
-	# Number of atom environments with highest force error to be added to the sparse set (default: 0)
-	high_err_nenvs = 0
-	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0, 0 = no threshold)
-	high_err_thresh = 20.0
-	# Noise hyperparameters: assumed standard deviation of the reference labels around the model
-	# Energy noise per atom (kJ/mol) (default: 0.5)
-	noise_e = 0.5
-	# Force noise per Cartesian component (kJ/mol/Angstrom) (default: 10.0)
-	noise_f = 10.0
-	# Stress noise per tensor component (kJ/mol/Angstrom^3) (default: 0.06)
-	noise_s = 0.06
-	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 10)
-	optimize_hyps = 10
-	# Energy offset in kJ/mol: subtracted from the reference energies before training, added back to the predicted energies.
-	# Needed for raw reference total energies. If omitted, it is estimated from the first trained frame.
-	# A value set by the host takes precedence
-	#energy_offset = 0.0
+
+	# Decomposition method used to update the model: {QR, Cholesky_M, Cholesky_C} (default: Cholesky_C)
+	solver_method = Cholesky_C
+
+	# Write the sparse atom clusters/environments to clusters.xyz (default: false)
+	# Positions relative to the central atom, reference forces in kJ/mol/A
+	write_clusters = false
 	# Write each reference frame to structures.xyz (extended XYZ), including frames CUR drops later (default: false)
 	write_archive = false
 	# Unit of energies, forces and stress in structures.xyz: {kJ, kcal, eV} (default: eV)
 	# kJ = kJ/mol, kcal = kcal/mol; a restart with another unit backs up the old archive
 	archive_unit = eV
-	# Write the sparse atom clusters/environments to clusters.xyz (default: false)
-	# Positions relative to the central atom, reference forces in kJ/mol/A
-	write_clusters = false
-	# Ziegler-Biersack-Littmark nuclear repulsion at short distances (default: false)
-	# Subtracted from the reference forces and energies before training, added back to the predictions
-	zbl_repulsion = false
-	# Scales the ZBL cutoffs, the covalent-radius sums of the species pairs (default: 0.95)
-	# With a preview snapshot, a shorter closest distance in the first frame replaces the sum, at least 0.8 x the sum
-	zbl_alpha = 0.95
-	# Write the ZBL pair energies to zbl-potential.csv (default: false)
-	zbl_export_pot = false
+	# Write the radial basis functions of each kernel, with and without the cutoff function, to radial-basis-kernel<k>-*.csv (default: false)
+	# On [0, cutoff], scaled to 1 for the first function at r = 0; one file per central and neighbor species pair unless all pairs are the same
+	export_radial_basis = false
 
 	# One <Kernel> section per kernel; several kernels are allowed
 	# Without any <Kernel> section, the default option shown here is used
@@ -126,12 +134,7 @@ restart = false
 
 			# Descriptor type: {B1, B2, B2_Simple, B2_Norm, B3} (default: B2)
 			type = B2
-			# Cutoff radius in Angstrom (default: B1: 7.0, B2*: 3.7, B3: 2.8)
-			cutoff = 3.7
-			# Number of radial basis functions (default: B1: 28, B2*: 12, B3: 8), one value per species with nbas_rad_mode = neighbor
-			nbas_rad = 12
-			# Maximum angular momentum (default: 3) (not B1)
-			lmax = 3
+
 			# How the cutoff matrix is built from cutoff value(s) {uniform, central, neighbor, pairs}:
 			# uniform  : requires a single value used for all atom species (default)
 			# central  : requires n values, the cutoff of each species as the central atom
@@ -139,14 +142,8 @@ restart = false
 			# pairs    : requires n*(n+1)/2 values, the cutoff per pair of species, e.g. {c_11, c_12, c_13, c_22, c_23, c_33} for 3 species
 			# Species are ordered by first appearance in the trajectory
 			cutoff_mode = uniform
-			# How the radial basis sizes are given by nbas_rad {uniform, neighbor}:
-			# uniform  : requires a single value used for all atom species (default)
-			# neighbor : requires n values, the number of radial basis functions of each species as a neighbor
-			nbas_rad_mode = uniform
-			# Radial basis set: {chebyshev, agnesi} (default: chebyshev)
-			# chebyshev : Chebyshev polynomials of the distance on [0, cutoff]
-			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance (p = 2, q = 4, r0 per central/neighbor species pair from covalent radii, cutoffs and nbas_rad)
-			radial_basis = chebyshev
+			# Cutoff radius in Angstrom (default: B1: 7.0, B2*: 3.7, B3: 2.8)
+			cutoff = 3.7
 			# Cutoff function: {quadratic, polynomial, rational_hermite} (default: quadratic)
 			# quadratic        : (cutoff - r)^2
 			# polynomial       : smooth polynomial of Klicpera et al. (arXiv:2003.03123) with exponent cutoff_polynomial_expo
@@ -158,6 +155,20 @@ restart = false
 			cutoff_rh_alpha = 0.0
 			# rational_hermite: warp factor > 0, larger values weight the inner shell more (default: 0.6)
 			cutoff_rh_k = 0.6
+
+			# How the radial basis sizes are given by nbas_rad {uniform, neighbor}:
+			# uniform  : requires a single value used for all atom species (default)
+			# neighbor : requires n values, the number of radial basis functions of each species as a neighbor
+			nbas_rad_mode = uniform
+			# Number of radial basis functions (default: B1: 28, B2*: 12, B3: 8), one value per species with nbas_rad_mode = neighbor
+			nbas_rad = 12
+			# Radial basis set: {chebyshev, agnesi} (default: chebyshev)
+			# chebyshev : Chebyshev polynomials of the distance on [0, cutoff]
+			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance (p = 2, q = 4, r0 per central/neighbor species pair from covalent radii, cutoffs and nbas_rad)
+			radial_basis = chebyshev
+
+			# Maximum angular momentum (default: 3) (not B1)
+			lmax = 3
 
 		</Descriptor>
 

@@ -498,6 +498,13 @@ int CPKModel_XFlare::Parse_Input() {
 	if (!m_pDBModelSection->GetBoolean( m_bForcedML, "forced_ml", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
+	// forced_ml never trains, so a fresh run has no model for its first step
+	if (m_bForcedML && (m_IN.GetRestart() == 0)) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: forced_ml = true in input line %d predicts with the model from a restart file and needs restart = true.\n\n",
+			li );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
 
 	if (!m_pDBModelSection->GetBoolean( m_bTimingNoRestart, "timing_no_restart", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
@@ -1114,8 +1121,8 @@ int CPKModel_XFlare::Parse_Input() {
 				char buf1[ 128 ];
 				char buf2[ 128 ];
 
-				sprintf( buf1, "radial_basis_kernel%d_%s.csv", (int)m_pImpl->m_oaDescriptors.size(), cutoff_function );
-				sprintf( buf2, "radial_basis_kernel%d_nocutoff.csv", (int)m_pImpl->m_oaDescriptors.size() );
+				sprintf( buf1, "radial-basis-kernel%d-%s.csv", (int)m_pImpl->m_oaDescriptors.size(), cutoff_function );
+				sprintf( buf2, "radial-basis-kernel%d-nocutoff.csv", (int)m_pImpl->m_oaDescriptors.size() );
 
 				if (strcmp_nocase( radial_basis, "chebyshev" ) == 0) {
 
@@ -1153,33 +1160,48 @@ int CPKModel_XFlare::Parse_Input() {
 						case XFLARE_DESCRIPTOR_B3:        pagnesi = &((CXF_B3*)m_pImpl->m_oaDescriptors.back())->m_agnesi_params; break;
 					}
 
-					// With cutoff function
-					PlotRadBasis_Agnesi(
-						buf1,
-						cutoff[ 0 ],
-						200,
-						nbas_rad[ 0 ],
-						cutoff[ 0 ],
-						pagnesi->r0( 0, 0 ), // r0
-						pagnesi->p, // p
-						pagnesi->q, // q
-						cutoff_function,
-						cutoff_params
-					);
+					// r0 is per species pair, also with a uniform cutoff
+					for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
 
-					// Without cutoff function
-					PlotRadBasis_Agnesi(
-						buf2,
-						cutoff[ 0 ],
-						200,
-						nbas_rad[ 0 ],
-						cutoff[ 0 ],
-						pagnesi->r0( 0, 0 ), // r0
-						pagnesi->p, // p
-						pagnesi->q, // q
-						NULL,
-						std::vector<double>()
-					);
+						for (int zc=0;zc<m_SYS.m_iNSpecies;zc++) {
+
+							sprintf( buf1, "radial-basis-kernel%d-%s-%s-%s.csv",
+								(int)m_pImpl->m_oaDescriptors.size(), m_SYS.m_saTypes[ zr ].c_str(),
+								m_SYS.m_saTypes[ zc ].c_str(), cutoff_function );
+
+							sprintf( buf2, "radial-basis-kernel%d-%s-%s-nocutoff.csv",
+								(int)m_pImpl->m_oaDescriptors.size(), m_SYS.m_saTypes[ zr ].c_str(),
+								m_SYS.m_saTypes[ zc ].c_str() );
+
+							// With cutoff function
+							PlotRadBasis_Agnesi(
+								buf1,
+								cutoff[ 0 ],
+								200,
+								nbas_rad[ 0 ],
+								cutoff[ 0 ],
+								pagnesi->r0( zr, zc ), // r0
+								pagnesi->p, // p
+								pagnesi->q, // q
+								cutoff_function,
+								cutoff_params
+							);
+
+							// Without cutoff function
+							PlotRadBasis_Agnesi(
+								buf2,
+								cutoff[ 0 ],
+								200,
+								nbas_rad[ 0 ],
+								cutoff[ 0 ],
+								pagnesi->r0( zr, zc ), // r0
+								pagnesi->p, // p
+								pagnesi->q, // q
+								NULL,
+								std::vector<double>()
+							);
+						}
+					}
 
 				} else {
 					PKABORT;
@@ -1238,14 +1260,15 @@ int CPKModel_XFlare::Parse_Input() {
 						char buf1[ 128 ];
 						char buf2[ 128 ];
 
-						sprintf( buf1, "radial_basis_kernel%d_%s_%s_%s.csv",
+						sprintf( buf1, "radial-basis-kernel%d-%s-%s-%s.csv",
 							(int)m_pImpl->m_oaDescriptors.size(), m_SYS.m_saTypes[ zr ].c_str(),
 							m_SYS.m_saTypes[ zc ].c_str(), cutoff_function );
 
-						sprintf( buf2, "radial_basis_kernel%d_%s_%s_nocutoff.csv",
+						sprintf( buf2, "radial-basis-kernel%d-%s-%s-nocutoff.csv",
 							(int)m_pImpl->m_oaDescriptors.size(), m_SYS.m_saTypes[ zr ].c_str(),
 							m_SYS.m_saTypes[ zc ].c_str() );
 
+						// zr is the central species, zc the neighbor, whose nbas_rad the descriptors use
 						if (strcmp_nocase( radial_basis, "chebyshev" ) == 0) {
 
 							// With cutoff function
@@ -1253,7 +1276,7 @@ int CPKModel_XFlare::Parse_Input() {
 								buf1,
 								desc_cutoffs( zr, zc ),
 								200,
-								desc_nbas_rad[ zr ],
+								desc_nbas_rad[ zc ],
 								desc_cutoffs( zr, zc ),
 								cutoff_function,
 								cutoff_params
@@ -1264,7 +1287,7 @@ int CPKModel_XFlare::Parse_Input() {
 								buf2,
 								desc_cutoffs( zr, zc ),
 								200,
-								desc_nbas_rad[ zr ],
+								desc_nbas_rad[ zc ],
 								desc_cutoffs( zr, zc ),
 								NULL,
 								std::vector<double>()
@@ -1287,7 +1310,7 @@ int CPKModel_XFlare::Parse_Input() {
 								buf1,
 								desc_cutoffs( zr, zc ),
 								200,
-								desc_nbas_rad[ zr ],
+								desc_nbas_rad[ zc ],
 								desc_cutoffs( zr, zc ),
 								pagnesi->r0( zr, zc ), // r0
 								pagnesi->p, // p
@@ -1301,7 +1324,7 @@ int CPKModel_XFlare::Parse_Input() {
 								buf2,
 								desc_cutoffs( zr, zc ),
 								200,
-								desc_nbas_rad[ zr ],
+								desc_nbas_rad[ zc ],
 								desc_cutoffs( zr, zc ),
 								pagnesi->r0( zr, zc ), // r0
 								pagnesi->p, // p

@@ -471,7 +471,7 @@ int CPKModel::SetModelParameter_Block_Flag( const char *val ) {
 	}
 
 	CPKModelParameterValue *mpv = new CPKModelParameterValue();
-	mpv->m_iType = PK_PARAMETER_TYPE_STRING;
+	mpv->m_iType = PK_PARAMETER_TYPE_FLAG;
 	std::string *pstr = new std::string();
 	*pstr = val;
 	mpv->m_oValue.m_pValuePointer = (void*)pstr;

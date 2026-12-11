@@ -817,7 +817,8 @@ std::vector<double> eval_chebyshev_basis(
 		return std::vector<double>(N, 0.0);
 	}
 
-	double x = 2.0 * (r - r_min) / (r_cut - r_min) - 1.0;
+	// x in [0, 1], as in chebyshev() of the descriptors
+	double x = (r - r_min) / (r_cut - r_min);
 
 	return eval_scaled_chebyshev(x, fc, N);
 }
@@ -846,13 +847,19 @@ void PlotRadBasis_Chebyshev(
 		ct = CutoffType::Quadratic;
 	else if (strcmp_nocase( cutoff_function, "polynomial" ) == 0)
 		ct = CutoffType::Polynomial;
-	else if (strcmp_nocase( cutoff_function, "rationalhermite" ) == 0)
+	else if (strcmp_nocase( cutoff_function, "rational_hermite" ) == 0)
 		ct = CutoffType::RationalHermite;
 	else {
+		pkprintf_err( "\nPlotRadBasis_Chebyshev(): Error: Unknown cutoff function \"%s\".\n\n", cutoff_function );
 		PKABORT;
 	}
 
 	FILE *a = OpenFileWrite( fname, false );
+
+	fprintf( a, "# Distance" );
+	for (int zc=0;zc<n_bas;zc++)
+		fprintf( a, ";  g_%d", zc );
+	fprintf( a, "\n" );
 
 	for (int zr=0;zr<n_res;zr++) {
 
@@ -908,13 +915,19 @@ void PlotRadBasis_Agnesi(
 		ct = CutoffType::Quadratic;
 	else if (strcmp_nocase( cutoff_function, "polynomial" ) == 0)
 		ct = CutoffType::Polynomial;
-	else if (strcmp_nocase( cutoff_function, "rationalhermite" ) == 0)
+	else if (strcmp_nocase( cutoff_function, "rational_hermite" ) == 0)
 		ct = CutoffType::RationalHermite;
 	else {
+		pkprintf_err( "\nPlotRadBasis_Agnesi(): Error: Unknown cutoff function \"%s\".\n\n", cutoff_function );
 		PKABORT;
 	}
 
 	FILE *a = OpenFileWrite( fname, false );
+
+	fprintf( a, "# Distance" );
+	for (int zc=0;zc<n_bas;zc++)
+		fprintf( a, ";  g_%d", zc );
+	fprintf( a, "\n" );
 
 	for (int zr=0;zr<n_res;zr++) {
 
@@ -985,7 +998,7 @@ void PlotAllRadBases() {
 				break;
 			case 3:
 				fname = "radbasis_chebyshev_rh.csv";
-				cutoff_func = "rationalhermite";
+				cutoff_func = "rational_hermite";
 				cutoff_hyps = { 1.0, 1.8 };
 				break;
 			case 4:
@@ -1005,7 +1018,7 @@ void PlotAllRadBases() {
 				break;
 			case 7:
 				fname = "radbasis_agnesi_rh.csv";
-				cutoff_func = "rationalhermite";
+				cutoff_func = "rational_hermite";
 				cutoff_hyps = { 1.0, 1.8 };
 				break;
 			default:

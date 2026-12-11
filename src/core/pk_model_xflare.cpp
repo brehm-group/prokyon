@@ -2738,6 +2738,8 @@ void CPKModel_XFlare::PrintNBasRad( const std::vector<int> & nbas_rad ) const {
 
 void CPKModel_XFlare::PrintCURTypeCaps() const {
 
+	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> CUR Sparsification >>>>\n\n" );
+
 	// The caps follow from nenvs_avg, nenvs_min and the composition; all kernels share them
 	const std::vector<int> caps = m_pImpl->m_pSGPModel->CUR_type_caps( 0 );
 	int z, cap_total;
@@ -2746,13 +2748,14 @@ void CPKModel_XFlare::PrintCURTypeCaps() const {
 	for (z=0;z<(int)caps.size();z++)
 		cap_total += caps[ z ];
 
-	m_IN.pkiprintf( "\nMaximum number of retained sparse atom environments per type%s:\n\n",
+	m_IN.pkiprintf( "  Maximum number of retained sparse atom environments per atom type%s:\n\n",
 		(KernelCount() > 1) ? " for each kernel" : "" );
 	for (z=0;z<(int)caps.size();z++)
 		m_IN.pkiprintf( "    %-18s  (%6d envs)\n", GetSystem()->m_saTypes[ z ].c_str(), caps[ z ] );
 	m_IN.pkiprintf( "    ---------------------------------\n" );
 	m_IN.pkiprintf( "    Total:    %-8s  (%6d envs)\n", "", cap_total );
-	m_IN.pkiprintf( "\n" );
+
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< CUR Sparsification <<<<\n\n" );
 }
 
 
@@ -3338,9 +3341,9 @@ int CPKModel_XFlare::ReadRestartFile() {
 	// Frames of the continued run are numbered after the last processed one, which may be an ML step.
 	// Without the state, after the last restored one
 	int counter = -1;
-	if ((ps != NULL) && !ps->GetInteger_Silent( counter, "snapshots" )) {
+	if ((ps != NULL) && !ps->GetInteger_Silent( counter, "last_frame_index" )) {
 		counter = -1;
-		m_IN.pkiprintf_warn( "\nWarning: Snapshot count not stored, the frames are numbered after the last reference step.\n\n" );
+		m_IN.pkiprintf_warn( "\nWarning: Last frame index not stored, the frames are numbered after the last reference step.\n\n" );
 	}
 	if ((counter < 0) && (snaparr.back()->m_iID >= 0))
 		counter = snaparr.back()->m_iID + 1;
@@ -3500,7 +3503,7 @@ int CPKModel_XFlare::WriteStateFile() {
 	fprintf( a, "<State>\n" );
 
 	// Stamp, checked against the restart file on reading
-	fprintf( a, "frames = %d\n", (int)m_oaTrainingStructures.size() );
+	fprintf( a, "restart_frames = %d\n", (int)m_oaTrainingStructures.size() );
 	fprintf( a, "last_ref_index = %d\n", m_pImpl->m_pSGPModel->m_ref_frame_ids.back() );
 
 	fprintf( a, "atoms = %d\n", GetSystem()->GetAtomCount() );
@@ -3509,10 +3512,10 @@ int CPKModel_XFlare::WriteStateFile() {
 		fprintf( a, "%s \"%s\"", (z == 0) ? "" : ",", GetSystem()->m_saTypes[ z ].c_str() );
 	fprintf( a, " }\n" );
 
-	fprintf( a, "ref_steps = %d\n", m_iRefSteps );
+	fprintf( a, "total_ref_steps = %d\n", m_iRefSteps );
 
 	// The frame_index of the last processed snapshot, which may be an ML step
-	fprintf( a, "snapshots = %d\n", m_IN.GetSnapshotCounter() );
+	fprintf( a, "last_frame_index = %d\n", m_IN.GetSnapshotCounter() );
 
 	if (m_bReferenceEnergyOffsetSet)
 		fprintf( a, "energy_offset = %.16e\n", m_fReferenceEnergyOffset );
@@ -3633,7 +3636,7 @@ CPKDatabaseSection* CPKModel_XFlare::ReadStateFile( CPKDatabase *& pdb, const st
 
 	if (ps == NULL)
 		reason = "it could not be read";
-	else if (!ps->GetInteger( frames, "frames", fname ) || !ps->GetInteger( last_ref_index, "last_ref_index", fname ) ||
+	else if (!ps->GetInteger( frames, "restart_frames", fname ) || !ps->GetInteger( last_ref_index, "last_ref_index", fname ) ||
 			!ps->GetInteger( atoms, "atoms", fname ) || !ps->KeyExists( "species" ))
 		reason = "entries are missing";
 	else if ((frames != (int)snaparr.size()) || (last_ref_index != ref_id_last))
@@ -3689,7 +3692,7 @@ void CPKModel_XFlare::RestoreState( CPKDatabaseSection *ps ) {
 
 	m_IN.pkiprintf( "    Restoring the run state from \"%s\"...\n", m_sStateFileName.c_str() );
 
-	if (!ps->GetInteger( m_iRefSteps, "ref_steps", fname ))
+	if (!ps->GetInteger( m_iRefSteps, "total_ref_steps", fname ))
 		m_IN.pkiprintf_warn( "\nWarning: Reference step count not restored.\n\n" );
 
 	// The hyperparameters and the per-kernel parts need the same kernels
@@ -4100,7 +4103,7 @@ int CPKModel_XFlare::SetHyperparameters( const std::vector<double> & hyps ) {
 
 void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap ) {
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n >>>> Descriptor Statistics >>>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> Descriptor Statistics >>>>\n\n" );
 
 	CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
 
@@ -4194,7 +4197,7 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 		m_IN.pkiprintf( " )\n" );
 	}
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n <<<< Descriptor Statistics <<<<\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Descriptor Statistics <<<<\n\n" );
 }
 
 
@@ -4335,7 +4338,7 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 							labels[ zr ].c_str(), labels[ zc ].c_str(), dist, bondlen_floor, minlen );
 						newlen = minlen;
 					}
-					inst.pkiprintf( "    %2s - %2s closest distance was reduced to %.3f based on preview snapshot.\n",
+					inst.pkiprintf( "    %2s - %-2s closest distance was reduced to %.3f based on preview snapshot\n",
 						labels[ zr ].c_str(), labels[ zc ].c_str(), newlen );
 					closest_mat( zr, zc ) = newlen;
 					closest_mat( zc, zr ) = newlen;

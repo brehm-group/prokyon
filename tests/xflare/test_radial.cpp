@@ -1,8 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <iomanip>
+#include <sstream>
+#include <string>
 #include <utility>
 
 #include "../test_instance.h"
@@ -361,4 +365,105 @@ TEST_F(RadialTest, CalculateRadialGradients) {
 		// out_file << gz[n] << ", " << num_z <<  ", " << std::abs(gz[n] - num_z) << "\n";
 	}
 	// out_file.close();
+}
+
+
+// ------------------------------------------------------------
+// Radial basis export (export_radial_basis)
+// ------------------------------------------------------------
+
+// Compares a CSV of PlotRadBasis_*() (a header, then "r;  g_0;  g_1; ...", n_res rows on [0, r_max]) with the
+// descriptors' basis times the cutoff function, scaled as the export scales it (f_0 = 1 at r = 0)
+static void ExpectExportMatches( const char *fname, int N, double r_max, int n_res, double r_cut,
+		const char *cutoff_name, const std::vector<double> & cutoff_hyps,
+		const std::function<void(std::vector<double> &, std::vector<double> &, double)> & basis ) {
+
+	std::function<void(std::vector<double> &, double, double, const std::vector<double> &)> cutoff;
+	if (cutoff_name != NULL)
+		set_cutoff( cutoff_name, cutoff );
+
+	auto basis_times_cutoff = [&]( double r ) {
+		std::vector<double> g( N, 0.0 ), gx( N, 0.0 ), rcut_vals( 2, 1.0 );
+		basis( g, gx, r );
+		if (cutoff_name != NULL)
+			cutoff( rcut_vals, r, r_cut, cutoff_hyps );
+		for (int n = 0; n < N; n++)
+			g[ n ] *= rcut_vals[ 0 ];
+		return g;
+	};
+
+	const double scale = 1.0 / basis_times_cutoff( 0.0 )[ 0 ];
+	const std::string label = (cutoff_name != NULL) ? cutoff_name : "no cutoff";
+
+	std::ifstream in( fname );
+	std::string line;
+	int row = 0;
+
+	// Header: the distance and one column per basis function
+	ASSERT_TRUE( (bool)std::getline( in, line ) ) << label;
+	EXPECT_EQ( line.rfind( "# Distance;  g_0", 0 ), 0u ) << label << ": " << line;
+	EXPECT_EQ( (int)std::count( line.begin(), line.end(), ';' ), N ) << label << ": " << line;
+
+	while (std::getline( in, line )) {
+
+		std::vector<double> vals;
+		std::stringstream ss( line );
+		std::string tok;
+		while (std::getline( ss, tok, ';' ))
+			vals.push_back( std::stod( tok ) );
+
+		ASSERT_EQ( (int)vals.size(), N + 1 ) << label << ", row " << row;
+
+		// The distance of the row as the export computes it, the CSV holds only 6 decimals
+		const double r = ((double)row / (n_res - 1)) * r_max;
+		const std::vector<double> g = basis_times_cutoff( r );
+
+		for (int n = 0; n < N; n++)
+			EXPECT_NEAR( vals[ 1 + n ], scale * g[ n ], 1e-5 ) << label << ", r = " << r << ", n = " << n;
+
+		row++;
+	}
+
+	EXPECT_EQ( row, n_res ) << label;
+}
+
+
+static const std::vector<std::pair<const char*, std::vector<double> > > g_export_cutoffs = {
+	{ NULL, {} }, { "quadratic", {} }, { "polynomial", { 5.0 } }, { "rational_hermite", { 0.5, 1.4 } }
+};
+
+
+// The export shows the descriptors' Chebyshev basis, x = r / r_cut in [0, 1], for every cutoff function
+TEST_F(RadialTest, ExportChebyshevMatchesBasis) {
+	const char *fname = "test-radial-export.csv";
+	const double r_cut = 3.5;
+	const int n_res = 50;
+
+	for (const auto & c : g_export_cutoffs) {
+		remove( fname ); // OpenFileWrite() would keep a backup of an earlier file
+		PlotRadBasis_Chebyshev( fname, r_cut, n_res, N, r_cut, c.first, c.second );
+		ExpectExportMatches( fname, N, r_cut, n_res, r_cut, c.first, c.second,
+			[&]( std::vector<double> & g, std::vector<double> & gx, double rr ) {
+				chebyshev( g, gx, rr, N, { 0.0, r_cut } );
+			} );
+		remove( fname );
+	}
+}
+
+
+// The export shows the descriptors' Agnesi basis for every cutoff function
+TEST_F(RadialTest, ExportAgnesiMatchesBasis) {
+	const char *fname = "test-radial-export.csv";
+	const double r_cut = 3.5, r0 = 1.2, p = 2.0, q = 4.0;
+	const int n_res = 50;
+
+	for (const auto & c : g_export_cutoffs) {
+		remove( fname );
+		PlotRadBasis_Agnesi( fname, r_cut, n_res, N, r_cut, r0, p, q, c.first, c.second );
+		ExpectExportMatches( fname, N, r_cut, n_res, r_cut, c.first, c.second,
+			[&]( std::vector<double> & g, std::vector<double> & gx, double rr ) {
+				chebyshev_agnesi( g, gx, rr, N, { r0, r_cut, p, q } );
+			} );
+		remove( fname );
+	}
 }
