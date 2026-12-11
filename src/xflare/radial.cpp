@@ -207,8 +207,13 @@ void chebyshev(
 	if ((r < r1) || (r > r2))
 		return;
 
-	const double c = 1.0 / (r2 - r1);
-	const double x = (r - r1) * c;
+	#if 0 // Probably wrong... Chebyshev polynomials are defined on [-1,1], not [0,1]...
+		const double c = 1.0 / (r2 - r1);
+		const double x = (r - r1) * c;
+	#else // That would fix it.
+		const double c = 2.0 / (r2 - r1);
+		const double x = (r - r1) * c - 1.0; // maps [r1, r2] -> [-1, 1]
+	#endif
 
 	for (int n = 0; n < N; n++) {
 		if (n == 0) {
@@ -712,7 +717,7 @@ double eval_cutoff_factor( double r, double r_cut, CutoffType cutoff_type,
 
 
 
-std::vector<double> eval_scaled_chebyshev(double x, double fc, int N) {
+std::vector<double> eval_scaled_chebyshev( double x, double fc, int N ) {
 
 	std::vector<double> vals( N, 0.0 );
 
@@ -806,21 +811,24 @@ std::vector<double> eval_chebyshev_basis(
 		PKABORT;
 	}
 
-	if (r_cut <= r_min || r_min < 0.0) {
+	if ((r_cut <= r_min) || (r_min < 0.0)) {
 		pkprintf_err( "\neval_chebyshev_basis(): Error: 0 <= r_min < r_cut must hold.\n\n" );
 		PKABORT;
 	}
 
-	double fc = eval_cutoff_factor(r, r_cut, cutoff_type, cutoff_hyps);
+	double fc = eval_cutoff_factor( r, r_cut, cutoff_type, cutoff_hyps );
 
-	if (fc == 0.0) {
-		return std::vector<double>(N, 0.0);
-	}
+	if (fc == 0.0)
+		return std::vector<double>( N, 0.0 );
 
-	// x in [0, 1], as in chebyshev() of the descriptors
-	double x = (r - r_min) / (r_cut - r_min);
+	#if 0 // Probably wrong... Chebyshev polynomials are defined on [-1,1], not [0,1]...
+		// x in [0, 1], as in chebyshev() of the descriptors
+		double x = (r - r_min) / (r_cut - r_min);
+	#else // That would fix it.
+		double x = 2.0 * (r - r_min) / (r_cut - r_min) - 1.0;
+	#endif
 
-	return eval_scaled_chebyshev(x, fc, N);
+	return eval_scaled_chebyshev( x, fc, N );
 }
 
 
