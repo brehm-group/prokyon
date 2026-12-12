@@ -144,7 +144,7 @@ public:
 	std::string m_sKernelType, m_sDescriptorType, m_sCutoffMode, m_sNBasRadMode, m_sRadialBasis, m_sCutoffFunction;
 	int m_iKernelPower;
 	int m_iLMax, m_iCutoffPolynomialExpo;
-	double m_fCutoffRHAlpha, m_fCutoffRHK;
+	double m_fCutoffRHAlpha, m_fCutoffRHK, m_fAgnesiP, m_fAgnesiQ;
 	std::vector<int> m_iaNBasRad; // As given, before the expansion by nbas_rad_mode
 	std::vector<double> m_faCutoff; // As given, before the expansion by cutoff_mode
 };

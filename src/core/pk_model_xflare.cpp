@@ -3557,6 +3557,8 @@ int CPKModel_XFlare::WriteStateFile() {
 		fprintf( a, "cutoff_mode = %s\n", fp.m_sCutoffMode.c_str() );
 		CPKDatabase::WriteRealList( a, "cutoff", fp.m_faCutoff );
 		fprintf( a, "radial_basis = %s\n", fp.m_sRadialBasis.c_str() );
+		fprintf( a, "agnesi_p = %.16e\n", fp.m_fAgnesiP );
+		fprintf( a, "agnesi_q = %.16e\n", fp.m_fAgnesiQ );
 		fprintf( a, "cutoff_function = %s\n", fp.m_sCutoffFunction.c_str() );
 		fprintf( a, "cutoff_polynomial_expo = %d\n", fp.m_iCutoffPolynomialExpo );
 		fprintf( a, "cutoff_rh_alpha = %.16e\n", fp.m_fCutoffRHAlpha );
@@ -3883,6 +3885,24 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 			sadiff.push_back( buf );
 		}
 
+		// Only used by the Agnesi basis
+		if (Match( fp.m_sRadialBasis.c_str(), "agnesi" )) {
+
+			if (!pd->GetReal_Silent( tf, "agnesi_p" ))
+				sadiff.push_back( "agnesi_p: not stored" );
+			else if (tf != fp.m_fAgnesiP) {
+				snprintf( buf, sizeof(buf), "agnesi_p: %g in the state file, %g in the input", tf, fp.m_fAgnesiP );
+				sadiff.push_back( buf );
+			}
+
+			if (!pd->GetReal_Silent( tf, "agnesi_q" ))
+				sadiff.push_back( "agnesi_q: not stored" );
+			else if (tf != fp.m_fAgnesiQ) {
+				snprintf( buf, sizeof(buf), "agnesi_q: %g in the state file, %g in the input", tf, fp.m_fAgnesiQ );
+				sadiff.push_back( buf );
+			}
+		}
+
 		if (!pd->GetFlag_Silent( ts, "cutoff_function" ))
 			sadiff.push_back( "cutoff_function: not stored" );
 		else if (!Match( ts, fp.m_sCutoffFunction.c_str() )) {
@@ -4159,7 +4179,7 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 		else if (strcmp_nocase( radial_basis->c_str(), "chebyshev" ) == 0)
 			strcpy( rbasis, "Chebyshev" );
 		else if (strcmp_nocase( radial_basis->c_str(), "chebyshev_agnesi" ) == 0)
-			sprintf( rbasis, "Agnesi(%.2f,%.2f)", pagnesi->p, pagnesi->q );
+			snprintf( rbasis, sizeof(rbasis), "Agnesi(%.2f,%.2f)", pagnesi->p, pagnesi->q );
 		else
 			strcpy( rbasis, "Unknown" );
 

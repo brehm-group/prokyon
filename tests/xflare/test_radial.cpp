@@ -130,6 +130,25 @@ TEST_F(RadialTest, PositiveChebyshevGradients) {
 	check_derivatives(positive_chebyshev, {2.0, 4.0});
 }
 
+// positive_chebyshev() is (1 - T_n) / 2 of chebyshev() on the same support, whichever x mapping both use;
+// the gradient test alone does not see a wrong recursion that values and derivatives share
+TEST_F(RadialTest, PositiveChebyshevMatchesChebyshev) {
+	const std::vector<double> hyps = {0.5, 4.0};
+	std::vector<double> t(N), tx(N), g(N), gx(N);
+
+	for (double rr : {0.5, 0.9, 1.7, 2.25, 3.1, 4.0}) {
+		chebyshev(t, tx, rr, N, hyps);
+		positive_chebyshev(g, gx, rr, N, hyps);
+
+		EXPECT_DOUBLE_EQ(g[0], 1.0) << "r = " << rr;
+		EXPECT_DOUBLE_EQ(gx[0], 0.0) << "r = " << rr;
+		for (int n = 1; n < N; n++) {
+			EXPECT_NEAR(g[n], 0.5 * (1.0 - t[n]), 1e-12) << "r = " << rr << ", n = " << n;
+			EXPECT_NEAR(gx[n], -0.5 * tx[n], 1e-10) << "r = " << rr << ", n = " << n;
+		}
+	}
+}
+
 TEST_F(RadialTest, WeightedChebyshevGradients) {
 	check_derivatives(weighted_chebyshev, {2.0, 4.0, 5.0}); // r1, r2, lambda
 }

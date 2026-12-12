@@ -164,8 +164,13 @@ restart = false
 			nbas_rad = 12
 			# Radial basis set: {chebyshev, agnesi} (default: chebyshev)
 			# chebyshev : Chebyshev polynomials of the distance on [0, cutoff]
-			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance (p = 2, q = 4, r0 per central/neighbor species pair from covalent radii, cutoffs and nbas_rad)
+			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance
+			#             (exponents agnesi_p and agnesi_q, r0 per central/neighbor species pair from covalent radii, cutoffs and nbas_rad)
 			radial_basis = chebyshev
+			# agnesi: the r0 rule is calibrated for p = 2, q = 4; other values may lose resolution near the closest distances
+			# agnesi: exponents p and q of the Agnesi transform, q > p > 0 and q > 1 (default: 2.0, 4.0)
+			agnesi_p = 2.0
+			agnesi_q = 4.0
 
 			# Maximum angular momentum (default: 3) (not B1)
 			lmax = 3

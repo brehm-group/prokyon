@@ -223,8 +223,7 @@ void chebyshev(
 			basis_vals[ n ] = x;
 			basis_derivs[ n ] = c;
 		} else {
-			// TODO: Check if using Chebyshev polynomials of the second kind improves
-			// the derivative.
+			// TODO: Check if using Chebyshev polynomials of the second kind improves the derivative.
 			basis_vals[ n ] = 2.0 * x * basis_vals[ n - 1 ] - basis_vals[ n - 2 ];
 			basis_derivs[ n ] = 2.0 * basis_vals[ n - 1 ] * c + 2.0 * x * basis_derivs[ n - 1 ] - basis_derivs[ n - 2 ];
 		}
@@ -249,8 +248,13 @@ void positive_chebyshev(
 	std::vector<double> cheby_vals = std::vector<double>( N, 0 );
 	std::vector<double> cheby_derivs = std::vector<double>( N, 0 );
 
-	const double c = 1.0 / (r2 - r1);
-	const double x = (r - r1) * c;
+	#if 0 // Chebyshev polynomials are defined on [-1,1], not [0,1]...
+		const double c = 1.0 / (r2 - r1);
+		const double x = (r - r1) * c;
+	#else // That would fix it.
+		const double c = 2.0 / (r2 - r1);
+		const double x = (r - r1) * c - 1.0; // maps [r1, r2] -> [-1, 1]
+	#endif
 	const double half = 1.0 / 2.0;
 
 	for (int n = 0; n < N; n++) {
@@ -267,8 +271,9 @@ void positive_chebyshev(
 			basis_vals[ n ] = half * (1.0 - x);
 			basis_derivs[ n ] = -half * c;
 		} else {
-			cheby_vals[ n ] = 2.0 * x * basis_vals[ n - 1 ] - basis_vals[ n - 2 ];
-			cheby_derivs[ n ] = 2.0 * basis_vals[ n - 1 ] * c + 2.0 * x * basis_derivs[ n - 1 ] - basis_derivs[ n - 2 ];
+			// The recursion runs on T_n, not on the basis values (1 - T_n) / 2
+			cheby_vals[ n ] = 2.0 * x * cheby_vals[ n - 1 ] - cheby_vals[ n - 2 ];
+			cheby_derivs[ n ] = 2.0 * cheby_vals[ n - 1 ] * c + 2.0 * x * cheby_derivs[ n - 1 ] - cheby_derivs[ n - 2 ];
 
 			basis_vals[ n ] = half * (1.0 - cheby_vals[ n ]);
 			basis_derivs[ n ] = -half * cheby_derivs[ n ];

@@ -65,28 +65,28 @@ const char *GetSourceVersion_pk_interface() {
 
 /*
 
-Here is my proposed protocol for communication between CP2k and Prokyon:
+Here is my proposed protocol for communication between CP2K and Prokyon:
 
 (*) All interface functions return "int". They return 0 on success, or otherwise on error.
     Actual "values" are never communicated via function return value, this is reserved
     for error checking.
 
-(*) When CP2k detects the presence of an input section requiring Prokyon,
+(*) When CP2K detects the presence of an input section requiring Prokyon,
     it should call "prokyon_initialize()" once (only once!) in the beginning.
 
-(*) At the very end, when CP2k is leaving, it should call "prokyon_finalize()"
+(*) At the very end, when CP2K is leaving, it should call "prokyon_finalize()"
     once if "prokyon_initialize()" had been called before.
 
 (*) Directly after this, it should call "prokyon_create_instance()" to create a new instance
     and store the returned instance id - it will be needed in every call from now on. After creating
-    the instance, it should call "prokyon_set_host_is_cp2k()" to let Prokyon know that it is CP2k.
+    the instance, it should call "prokyon_set_host_is_cp2k()" to let Prokyon know that it is CP2K.
     All settings (host, thread count, print level, colors, base/log/input/restart file names)
     go between "prokyon_create_instance()" and "prokyon_initialize_instance()".
 
 (*) At the very end, before calling "prokyon_finalize()", each created instance should be released
     via calling "prokyon_destroy_instance()".
 
-(*) Before using Prokyon for the first time, CP2k should first communicate the
+(*) Before using Prokyon for the first time, CP2K should first communicate the
     total atom count via calling "prokyon_set_atom_count()", and then the atom labels
     via calling "prokyon_set_atom_labels()"
 
@@ -95,21 +95,21 @@ Here is my proposed protocol for communication between CP2k and Prokyon:
     second argument. This is even the case when the expected entry count is already
     known. It is a safeguard to avoid reading/writing from/to uninitialized memory.
 
-(*) After the atoms have been communicated, CP2k should tell Prokyon which directions
+(*) After the atoms have been communicated, CP2K should tell Prokyon which directions
     are periodic by calling "prokyon_set_periodicity()" with three integer arguments
     (1=periodic, 0=non-periodic) for X, Y, and Z direction. In case of periodic systems,
     a call to "prokyon_set_cell_vectors()" should follow. For now, we only implement
     fully periodic systems, where we can send all nine cell vector components to this method.
 
-(*) In each time step, CP2k calls "prokyon_send_positions()" to tell Prokyon the current positions.
+(*) In each time step, CP2K calls "prokyon_send_positions()" to tell Prokyon the current positions.
 
-(*) Then, CP2k calls "prokyon_receive_can_predict()" to query if Prokyon can reliably predict
+(*) Then, CP2K calls "prokyon_receive_can_predict()" to query if Prokyon can reliably predict
     this frame (1=yes, 0=no).
 
-(*) If no, CP2k does the QM calculation and sends the reference forces and energy to Prokyon
+(*) If no, CP2K does the QM calculation and sends the reference forces and energy to Prokyon
     via calling "prokyon_send_ref_forces()" and "prokyon_send_ref_energy()".
 
-(*) If yes, CP2k calls "prokyon_predict()", and subsequently receives the predicted forces
+(*) If yes, CP2K calls "prokyon_predict()", and subsequently receives the predicted forces
     and energy via calling "prokyon_receive_predicted_forces()" and "prokyon_receive_predicted_energy()".
 
 */

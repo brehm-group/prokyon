@@ -984,8 +984,20 @@ int CPKModel_XFlare::Parse_Input() {
 		if (!sec_desc->GetReal( agnesi_p, "agnesi_p", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
 
+		if (agnesi_p <= 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"agnesi_p\" must be greater than 0, but %g was given in input line %d.\n\n",
+				agnesi_p, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
 		if (!sec_desc->GetReal( agnesi_q, "agnesi_q", "CPKModel_XFlare::Parse_Input()", &li ))
 			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if ((agnesi_q <= agnesi_p) || (agnesi_q <= 1)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"agnesi_q\" must be greater than agnesi_p (%g) and 1, but %g was given in input line %d.\n\n",
+				agnesi_p, agnesi_q, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
 
 		std::vector<int> nbas_rad;
 		int nbas_rad_li, lmax;
@@ -1363,6 +1375,8 @@ int CPKModel_XFlare::Parse_Input() {
 		fp.m_iCutoffPolynomialExpo = cutoff_polynomial_expo;
 		fp.m_fCutoffRHAlpha = cutoff_rh_alpha;
 		fp.m_fCutoffRHK = cutoff_rh_k;
+		fp.m_fAgnesiP = agnesi_p;
+		fp.m_fAgnesiQ = agnesi_q;
 
 		m_oaKernelFingerprints.push_back( fp );
 

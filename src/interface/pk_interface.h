@@ -29,7 +29,7 @@
 
 
 
-/* This is how a typical call sequence from CP2k would look:
+/* This is how a typical call sequence from CP2K would look:
 
 
 // Needs to be called first
@@ -38,13 +38,13 @@ prokyon_initialize();
 // Needs to be called in second place, returns the instance ID which is always needed
 prokyon_create_instance( int *pinstance );
 
-// Tells Prokyon that it is inside CP2k
+// Tells Prokyon that it is inside CP2K
 prokyon_set_host_is_cp2k( const int instance );
 
 // Set the maximum desired thread count
 prokyon_set_max_threads( const int instance, const int i );
 
-// Send the CP2k print level to Prokyon
+// Send the CP2K print level to Prokyon
 prokyon_set_printlevel( const int instance, const int i );
 
 // Allow console color in screen output?
@@ -56,7 +56,7 @@ prokyon_set_basename( const int instance, const char *s );
 // Optional: Override log file name
 prokyon_set_logfile_name( const int instance, const char *s );
 
-// Optional: Set Prokyon input file name (e.g. given in CP2k input)
+// Optional: Set Prokyon input file name (e.g. given in CP2K input)
 prokyon_set_input_file_name( const int instance, const char *s );
 
 // Optional: Override restart file name
@@ -69,7 +69,7 @@ prokyon_set_restart( const int instance, int i );
 // This will allocate the log file and print the screen banner.
 prokyon_initialize_instance( const int instance );
 
-// With CP2k as host, the screen output is buffered: fetch it after each call from here on.
+// With CP2K as host, the screen output is buffered: fetch it after each call from here on.
 // The line count is the return value; *pnbuflen: buffer size in, line length out.
 prokyon_get_output_linecount_info( const int instance );
 prokyon_get_next_output_line_info( const int instance, int *pnbuflen, char *pbuf );
@@ -183,7 +183,7 @@ prokyon_receive_predicted_energy( const int instance, double *penergy );
 // Needs stress prediction turned on (see model setup)
 prokyon_receive_predicted_stress_tensor( const int instance, const int nstress, double *pstress );
 
-// Optional: Query some model stats (e.g. for display in CP2k)
+// Optional: Query some model stats (e.g. for display in CP2K)
 prokyon_model_querystatus_int( const int instance, const char *parmname, int idx, int *parmval );
 prokyon_model_querystatus_real( const int instance, const char *parmname, int idx, double *parmval );
 
