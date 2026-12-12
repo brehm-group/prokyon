@@ -2003,7 +2003,7 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, in
 
 
 int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2033,8 +2033,8 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cut
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
@@ -2048,7 +2048,7 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cut
 
 
 int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2085,8 +2085,8 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
@@ -2100,7 +2100,7 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::
 
 
 int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2130,8 +2130,8 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, cons
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
@@ -2145,7 +2145,7 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, cons
 
 
 int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2179,8 +2179,8 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
@@ -2194,7 +2194,7 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2224,8 +2224,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	m_pImpl->m_oaDescriptors.push_back( pdesc );
@@ -2237,7 +2237,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2271,8 +2271,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, cons
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	m_pImpl->m_oaDescriptors.push_back( pdesc );
@@ -2284,7 +2284,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, cons
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2314,8 +2314,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	m_pImpl->m_oaDescriptors.push_back( pdesc );
@@ -2327,7 +2327,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2361,8 +2361,8 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const 
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	m_pImpl->m_oaDescriptors.push_back( pdesc );
@@ -2374,7 +2374,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const 
 
 
 int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2404,8 +2404,8 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
@@ -2419,7 +2419,7 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 
 
 int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2453,8 +2453,8 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::
 	if (agnesi)
 		pdesc->init_agnesi(
 			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			CXF_AgnesiParams::default_p,
-			CXF_AgnesiParams::default_q
+			agnesi_p,
+			agnesi_q
 		);
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
@@ -4107,8 +4107,8 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 
 	CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
 
-	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |  Radial Basis |    Cutoff Function | Max. Cutoff |  Num. Descriptors |  Avg. Nb.s / Atom\n" );
-	m_IN.pkiprintf( "  -----|------------------------|-------------|---------------|--------------------|-------------|-------------------|------------------\n" );
+	m_IN.pkiprintf( "    ID |            Kernel Type |  Desc. Type |      Radial Basis |    Cutoff Function | Max. Cutoff |  Num. Desc. |  Avg. Nb.s / Atom\n" );
+	m_IN.pkiprintf( "  -----|------------------------|-------------|-------------------|--------------------|-------------|-------------|------------------\n" );
 
 	for (int z=0;z<(int)m_pImpl->m_pSGPModel->m_oaDescriptors.size();z++) {
 
@@ -4123,38 +4123,43 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 		const CXF_Descriptor *pd = m_pImpl->m_pSGPModel->m_oaDescriptors[ z ];
 		const std::string *radial_basis = NULL, *cutoff_function = NULL;
 		const std::vector<double> *cutoff_hyps = NULL;
+		const CXF_AgnesiParams *pagnesi = NULL;
 
 		if (strcmp_nocase( pd->m_descriptor_name.c_str(), "B1" ) == 0) {
 			const CXF_B1 *pdesc = (const CXF_B1*)pd;
 			radial_basis = &pdesc->m_radial_basis;
 			cutoff_function = &pdesc->m_cutoff_function;
 			cutoff_hyps = &pdesc->m_cutoff_hyps;
+			pagnesi = &pdesc->m_agnesi_params;
 		} else if ((strcmp_nocase( pd->m_descriptor_name.c_str(), "B2" ) == 0) ||
 				(strcmp_nocase( pd->m_descriptor_name.c_str(), "B2_Norm" ) == 0)) {
 			const CXF_B2 *pdesc = (const CXF_B2*)pd;
 			radial_basis = &pdesc->m_radial_basis;
 			cutoff_function = &pdesc->m_cutoff_function;
 			cutoff_hyps = &pdesc->m_cutoff_hyps;
+			pagnesi = &pdesc->m_agnesi_params;
 		} else if (strcmp_nocase( pd->m_descriptor_name.c_str(), "B2_Simple" ) == 0) {
 			const CXF_B2_Simple *pdesc = (const CXF_B2_Simple*)pd;
 			radial_basis = &pdesc->m_radial_basis;
 			cutoff_function = &pdesc->m_cutoff_function;
 			cutoff_hyps = &pdesc->m_cutoff_hyps;
+			pagnesi = &pdesc->m_agnesi_params;
 		} else if (strcmp_nocase( pd->m_descriptor_name.c_str(), "B3" ) == 0) {
 			const CXF_B3 *pdesc = (const CXF_B3*)pd;
 			radial_basis = &pdesc->m_radial_basis;
 			cutoff_function = &pdesc->m_cutoff_function;
 			cutoff_hyps = &pdesc->m_cutoff_hyps;
+			pagnesi = &pdesc->m_agnesi_params;
 		}
 
-		char rbasis[ 16 ], cfunc[ 32 ];
+		char rbasis[ 32 ], cfunc[ 32 ];
 
 		if (radial_basis == NULL)
 			strcpy( rbasis, "" );
 		else if (strcmp_nocase( radial_basis->c_str(), "chebyshev" ) == 0)
 			strcpy( rbasis, "Chebyshev" );
 		else if (strcmp_nocase( radial_basis->c_str(), "chebyshev_agnesi" ) == 0)
-			strcpy( rbasis, "Agnesi" );
+			sprintf( rbasis, "Agnesi(%.2f,%.2f)", pagnesi->p, pagnesi->q );
 		else
 			strcpy( rbasis, "Unknown" );
 
@@ -4171,7 +4176,7 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 
 
 		m_IN.pkiprintf(
-			"    %2d | %22s | %11s | %13s | %18s | %11.3f | %17d |  %7.2f",
+			"    %2d | %22s | %11s | %17s | %18s | %11.3f | %11d |  %7.2f",
 			z+1,
 			m_pImpl->m_pSGPModel->m_kernels[ z ]->m_kernel_name.c_str(),
 			m_pImpl->m_pSGPModel->m_oaDescriptors[ z ]->m_descriptor_name.c_str(),
@@ -4188,7 +4193,7 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 			if (z2 != 0)
 				m_IN.pkiprintf( "," );
 			m_IN.pkiprintf(
-				" %s:%6.1f",
+				" %s:%5.1f",
 				m_IN.GetSystem()->m_saTypes[ z2 ].c_str(),
 				(double)pdv.m_n_neighbors_by_type[ z2 ] / pdv.m_n_clusters_by_type[ z2 ]
 			);

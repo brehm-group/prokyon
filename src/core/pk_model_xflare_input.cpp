@@ -187,6 +187,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		sec_desc->CreateMissingEntry_Real(      "cutoff_rh_alpha",        0.0,          PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Real(      "cutoff_rh_k",            0.6,          PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Flag(      "radial_basis",           "chebyshev",  PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Real(      "agnesi_p",               2.0,          PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Real(      "agnesi_q",               4.0,          PK_DATABASE_SOURCE_DEFAULT );
 
 		// The defaults depend on the descriptor type; an invalid type is reported in InitializeModel()
 		if (!sec_desc->GetFlag_Silent( ts, "type" ))
@@ -977,6 +979,14 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
+		double agnesi_p, agnesi_q;
+
+		if (!sec_desc->GetReal( agnesi_p, "agnesi_p", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (!sec_desc->GetReal( agnesi_q, "agnesi_q", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
 		std::vector<int> nbas_rad;
 		int nbas_rad_li, lmax;
 
@@ -1107,11 +1117,11 @@ int CPKModel_XFlare::Parse_Input() {
 			}
 
 			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad[ 0 ],       cutoff_function, cutoff_params, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad[ 0 ],       cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
 			}
 
 			if (m_bExportRadialBasis) {
@@ -1242,11 +1252,11 @@ int CPKModel_XFlare::Parse_Input() {
 				desc_nbas_rad.assign( GetSystem()->m_iNSpecies, nbas_rad[ 0 ] );
 
 			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, desc_nbas_rad,       cutoff_function, cutoff_params, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, desc_nbas_rad,       cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
 			}
 
 			if (m_bExportRadialBasis) {
