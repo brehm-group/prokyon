@@ -31,8 +31,6 @@
 #include "../pk_config.h"
 
 #include "pk_file.h"
-#include "pk_instance.h"
-#include "pk_linalg.h"
 
 #include <string>
 #include <vector>
