@@ -1014,6 +1014,18 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 
+		// Here, we already have the infrastructure to manually override either all
+		// (or some) Agnesi r_min matrix elements or all (or some) Agnesi r0 matrix elements.
+		// Entries <= 0.0 mean no override, i.e. take the default or automatic value.
+		// I will add functions to read either full matrices (as list of lists of doubles)
+		// or only specific matrix elements in the input file soon.
+		// For now, we set all entries to -1.0 = automatic.
+
+		CPKLAMatrixD agnesi_manual_rmin_mat = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
+		CPKLAMatrixD agnesi_manual_r0_mat   = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
+
+
+
 		// "neighbor": one radial basis size per neighbor species
 		bool nbas_rad_by_type;
 
@@ -1105,14 +1117,19 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 
+		CutoffType cutoff_type; // Enum for the cutoff function type
+
 		// The parameters for the cutoff function
 		std::vector<double> cutoff_params;
 
 		if (strcmp_nocase( cutoff_function, "quadratic" ) == 0) {
+			cutoff_type = CutoffType::Quadratic;
 			// No parameters
 		} else if (strcmp_nocase( cutoff_function, "polynomial" ) == 0) {
+			cutoff_type = CutoffType::Polynomial;
 			cutoff_params.push_back( cutoff_polynomial_expo );
 		} else if (strcmp_nocase( cutoff_function, "rational_hermite" ) == 0) {
+			cutoff_type = CutoffType::RationalHermite;
 			cutoff_params.push_back( cutoff_rh_alpha );
 			cutoff_params.push_back( cutoff_rh_k );
 		} else {
@@ -1129,12 +1146,76 @@ int CPKModel_XFlare::Parse_Input() {
 			}
 
 			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad[ 0 ],       cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        cutoff[ 0 ], nbas_rad[ 0 ],       cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        cutoff[ 0 ], nbas_rad[ 0 ], lmax, cutoff_function, cutoff_params, radial_basis ); break;
 			}
+
+
+			if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+
+				CXF_AgnesiParams *pagnesi = NULL;
+				const CPKLAMatrixD *pcutoffs = NULL;
+				const std::string *pdesc_name = NULL;
+				const std::vector<int> *pnbas_rad = NULL;
+
+				switch( desc_type ) {
+					case XFLARE_DESCRIPTOR_B1: {
+						CXF_B1 *pdesc = (CXF_B1*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+					case XFLARE_DESCRIPTOR_B2: {
+						CXF_B2 *pdesc = (CXF_B2*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+					case XFLARE_DESCRIPTOR_B2_SIMPLE: {
+						CXF_B2_Simple *pdesc = (CXF_B2_Simple*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+					case XFLARE_DESCRIPTOR_B2_NORM: {
+						CXF_B2_Norm *pdesc = (CXF_B2_Norm*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+					case XFLARE_DESCRIPTOR_B3: {
+						CXF_B3 *pdesc = (CXF_B3*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+				}
+
+				if (pagnesi != NULL) {
+
+					CPKLAMatrixD r0_mat = PrepareAgnesiR0Matrix(
+						&agnesi_manual_rmin_mat,
+						&agnesi_manual_r0_mat,
+						*pcutoffs,
+						*pnbas_rad,
+						agnesi_p,
+						agnesi_q,
+						cutoff_type,
+						cutoff_params
+					);
+
+					pagnesi->Init( r0_mat, *pcutoffs, agnesi_p, agnesi_q, pdesc_name->c_str() );
+				}
+			}
+
 
 			if (m_bExportRadialBasis) {
 
@@ -1264,12 +1345,76 @@ int CPKModel_XFlare::Parse_Input() {
 				desc_nbas_rad.assign( GetSystem()->m_iNSpecies, nbas_rad[ 0 ] );
 
 			switch( desc_type ) {
-				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, desc_nbas_rad,       cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
-				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
-				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
-				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
-				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis, agnesi_p, agnesi_q ); break;
+				case XFLARE_DESCRIPTOR_B1:        AddDescriptor_B1(        desc_cutoffs, desc_nbas_rad,       cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2:        AddDescriptor_B2(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_SIMPLE: AddDescriptor_B2_Simple( desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B2_NORM:   AddDescriptor_B2_Norm(   desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
+				case XFLARE_DESCRIPTOR_B3:        AddDescriptor_B3(        desc_cutoffs, desc_nbas_rad, lmax, cutoff_function, cutoff_params, radial_basis ); break;
 			}
+
+
+			if (strcmp_nocase( radial_basis, "agnesi" ) == 0) {
+
+				CXF_AgnesiParams *pagnesi = NULL;
+				const CPKLAMatrixD *pcutoffs = NULL;
+				const std::string *pdesc_name = NULL;
+				const std::vector<int> *pnbas_rad = NULL;
+
+				switch( desc_type ) {
+					case XFLARE_DESCRIPTOR_B1: {
+						CXF_B1 *pdesc = (CXF_B1*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+					case XFLARE_DESCRIPTOR_B2: {
+						CXF_B2 *pdesc = (CXF_B2*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+					case XFLARE_DESCRIPTOR_B2_SIMPLE: {
+						CXF_B2_Simple *pdesc = (CXF_B2_Simple*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+					case XFLARE_DESCRIPTOR_B2_NORM: {
+						CXF_B2_Norm *pdesc = (CXF_B2_Norm*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+					case XFLARE_DESCRIPTOR_B3: {
+						CXF_B3 *pdesc = (CXF_B3*)m_pImpl->m_oaDescriptors.back();
+						pagnesi    = &pdesc->m_agnesi_params;
+						pcutoffs   = &pdesc->m_cutoffs;
+						pdesc_name = &pdesc->m_descriptor_name;
+						pnbas_rad  = &pdesc->m_nbas_rad;
+					}	break;
+				}
+
+				if (pagnesi != NULL) {
+
+					CPKLAMatrixD r0_mat = PrepareAgnesiR0Matrix(
+						&agnesi_manual_rmin_mat,
+						&agnesi_manual_r0_mat,
+						*pcutoffs,
+						*pnbas_rad,
+						agnesi_p,
+						agnesi_q,
+						cutoff_type,
+						cutoff_params
+					);
+
+					pagnesi->Init( r0_mat, *pcutoffs, agnesi_p, agnesi_q, pdesc_name->c_str() );
+				}
+			}
+
 
 			if (m_bExportRadialBasis) {
 

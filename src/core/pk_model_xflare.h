@@ -58,6 +58,8 @@
 // This file must always be the first include
 #include "../pk_config.h"
 
+#include "../xflare/cutoffs.h"
+
 #include "pk_model.h"
 #include "pk_instance.h"
 #include "pk_system.h"
@@ -115,9 +117,23 @@ class CPKSnapshot_XFlare;
 
 double cordero_covalent_radius( int Z );
 
+
 // Agnesi r0 for each (central, neighbor) pair of species from their atomic numbers, the cutoff matrix and nbas_rad
-CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string> & labels, const std::vector<int> & ordinals,
-		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, CPKSnapshot_XFlare *previewsnap, bool print );
+CPKLAMatrixD agnesi_r0_matrix(
+	CPKInstance & inst,
+	const CPKLAMatrixD *p_manual_rmin,
+	const CPKLAMatrixD *p_manual_r0,
+	const std::vector<std::string> & labels,
+	const std::vector<int> & ordinals,
+	const CPKLAMatrixD & cutoffs,
+	const std::vector<int> & nbas_rad,
+	CPKSnapshot_XFlare *previewsnap,
+	double agnesi_p,
+	double agnesi_q,
+	CutoffType cutoff_function,
+	const std::vector<double> & cutoff_hyps,
+	bool print
+);
 
 
 
@@ -340,54 +356,44 @@ private:
 
 
 	int AddDescriptor_B1( double cutoff, int n_rad, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	// n_rad: radial basis size for each neighbor species
 	int AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B3( double cutoff, int n_rad, int l_max, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function="quadratic",
-		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev",
-		double agnesi_p=2.0, double agnesi_q=4.0 );
+		std::vector<double> cutoff_hyps=std::vector<double>(), const char *radial_basis="chebyshev" );
 
 
 	int AddDescriptor_TwoBody( double cutoff );
@@ -503,7 +509,16 @@ private:
 	void HostKernelSet();
 
 
-	CPKLAMatrixD PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad );
+	CPKLAMatrixD PrepareAgnesiR0Matrix(
+		const CPKLAMatrixD *p_manual_rmin,
+		const CPKLAMatrixD *p_manual_r0,
+		const CPKLAMatrixD & cutoffs,
+		const std::vector<int> & nbas_rad,
+		double agnesi_p,
+		double agnesi_q,
+		CutoffType cutoff_function,
+		const std::vector<double> & cutoff_hyps
+	);
 
 
 	/***************************************************************************/

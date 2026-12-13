@@ -2276,9 +2276,10 @@ CPKLAMatrixD CXF_B2::compute_force_dervs(
 
 
 
-void CXF_B2::init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q ) {
+void CXF_B2::init_agnesi() {
 
-	m_agnesi_params.Init( r0_mat, m_cutoffs, p, q, m_descriptor_name.c_str() );
+	// This call has now moved directly into pk_model_xflare_input.cpp
+	//m_agnesi_params.Init( r0_mat, m_cutoffs, p, q, m_descriptor_name.c_str() );
 	m_radial_basis = "chebyshev_agnesi"; // Keeps the string member in sync
 	m_radial_pointer = chebyshev_agnesi;
 }

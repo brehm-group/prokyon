@@ -46,6 +46,17 @@
 
 
 
+
+enum class CutoffType {
+	None,        // f_c(r) = 1 for r <= r_cut
+	Quadratic,	 // FLARE default: f_c(r) = (r_cut - r)^2
+	Polynomial,	 // Klicpera/DimeNet: C2-smooth polynomial with exponent cutoff_p
+	RationalHermite
+};
+
+
+
+
 // Radial cutoff functions.
 void polynomial_cutoff( std::vector<double> & rcut_vals, double r, double rcut, const std::vector<double> & cutoff_hyps );
 

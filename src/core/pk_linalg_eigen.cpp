@@ -1135,6 +1135,53 @@ CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::HouseholderQ() const {
 
 
 
+// Computes rank-revealing column-pivoted QR factorization: A * P = Q * R.
+// Writes the (rank x rank) upper-triangular factor R1 into R_out,
+// writes the column permutation indices (length = number of columns of A) into perm_out,
+// and returns the numerical rank using relative pivot tolerance relTol.
+int CPKLAMatrixD_Eigen::ColPivQR( CPKLAMatrixD_Eigen & R_out, std::vector<int> & perm_out, double relTol ) const {
+
+	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)m_pMatrix;
+	const int rows = (int)mat.rows();
+	const int cols = (int)mat.cols();
+
+	if ((rows <= 0) || (cols <= 0)) {
+		R_out.Resize( 0, 0 );
+		perm_out.clear();
+		return 0;
+	}
+
+	PK_TIMER_START_3( LINALG_QR_Actual );
+	// The actual QR decomposition is computed in the constructor here
+	Eigen::ColPivHouseholderQR<Eigen::MatrixXd> qr( mat );
+	PK_TIMER_STOP_3( LINALG_QR_Actual );
+
+	qr.setThreshold( relTol );
+
+	int rank = (int)qr.rank();
+
+	if (qr.maxPivot() <= 1.0e-15)
+		rank = 0;
+
+	R_out.Resize( rank, rank );
+
+	if (rank > 0) {
+		Eigen::MatrixXd R = Eigen::MatrixXd::Zero( rank, rank );
+		R.triangularView<Eigen::Upper>() = qr.matrixQR().topLeftCorner( rank, rank );
+		*(Eigen::MatrixXd*)R_out.m_pMatrix = R;
+	}
+
+	const Eigen::VectorXi & idx = qr.colsPermutation().indices();
+	perm_out.resize( cols );
+	for (int j = 0; j < cols; j++)
+		perm_out[ j ] = idx( j );
+
+	return rank;
+}
+
+
+
+
 CPKLAMatrixD_Eigen CPKLAMatrixD_Eigen::SolveUpperTriangular( const CPKLAMatrixD_Eigen & m ) const {
 	CPKLAMatrixD_Eigen tmp( m_IN );
 	(*(Eigen::MatrixXd*)tmp.m_pMatrix).noalias() =

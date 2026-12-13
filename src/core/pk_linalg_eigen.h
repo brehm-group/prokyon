@@ -249,6 +249,12 @@ public:
 
 	CPKLAMatrixD_Eigen HouseholderQ() const;
 
+	// Computes rank-revealing column-pivoted QR factorization: A * P = Q * R.
+	// Writes the (rank x rank) upper-triangular factor R1 into R_out,
+	// writes the column permutation indices (length = number of columns of A) into perm_out,
+	// and returns the numerical rank using relative pivot tolerance relTol.
+	int ColPivQR( CPKLAMatrixD_Eigen & R_out, std::vector<int> & perm_out, double relTol = 1.0e-12 ) const;
+
 	CPKLAMatrixD_Eigen SolveUpperTriangular( const CPKLAMatrixD_Eigen & m ) const;
 
 	void ConservativeResize( int r, int c );

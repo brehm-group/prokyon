@@ -39,6 +39,7 @@
 
 
 #include "../core/pk_linalg.h"
+#include "cutoffs.h"
 
 #include <functional>
 #include <vector>
@@ -193,6 +194,91 @@ struct CXF_AgnesiParams {
 	CPKLAMatrixD inv_span;
 	CPKInstance & m_IN;
 };
+
+
+
+
+
+
+/******************************************************************************
+****                                                                       ****
+****    Code to automatically adjust the Agnesi r0 parameter so that       ****
+****    the spatial resolution of the basis on the distance interval       ****
+****    [ r_min, r_cut ] becomes optimal. For atom distances below         ****
+****    r_min, nothing bad happens, just the resolution is not as good.    ****
+****                                                                       ****
+******************************************************************************/
+
+
+
+// Automatically determines the Agnesi transform scale parameter r0 for a given
+// species pair using a lambda-free, rank-revealing QR spatial-resolution analysis
+// of the actual radial basis functions on [0, r_cut].
+//
+// Core idea:
+//   Moving r0 to larger values transfers radial resolution out of the unphysical
+//   zone [0, r_min) into the active interaction range [r_min, r_cut]. This solver
+//   chooses the LARGEST r0 that still respects three independent physical limits:
+//
+//     r0 = min( r_bowl(beta), r_detach(rho_max), r_cap(f_min) )
+//
+// Parameters:
+//   r_min            Closest physically relevant distance for the pair (Angstrom).
+//   r_cut            Outer cutoff radius (Angstrom).
+//   N                Number of Chebyshev radial basis functions (T_0 .. T_{N-1}).
+//   p, q             Generalized Agnesi exponents (q >= p > 0, typically p=2, q=4).
+//   cutoff_type      Cutoff envelope family applied to the radial basis.
+//   cutoff_hyps      Hyperparameters forwarded to the cutoff function
+//                    (ignored for Quadratic and None; {p_cut} for Polynomial;
+//                     {alpha, k} for RationalHermite).
+//
+//   beta             Bowl-ratio limit (default 1.50, typical range 1.15 .. 1.80).
+//                    Limits how far up the steep left resolution wall r_min may sit:
+//                      w_QR(r_min) <= beta * min_{r in [r_min, r_upper]} w_QR(r)
+//                    where w_QR(r) is the local spatial resolution width (Gaussian-
+//                    equivalent FWHM).
+//                    - Larger beta  -> allows r_min further up the left slope -> LARGER r0
+//                      (sharper outer-range resolution, slightly coarser right at r_min).
+//                    - Smaller beta -> keeps r_min closer to the flat valley floor -> SMALLER r0.
+//
+//   rho_max          Boundary-detachment correlation limit (default 0.15, typical range 0.00 .. 0.30).
+//                    Requires the normalized delta-peak approximation centered at r_min
+//                    to drop to at most rho_max somewhere on (0, r_min]:
+//                      min_{r in (0, r_min]} rho_QR(r, r_min) <= rho_max
+//                    Prevents the delta peak at r_min from fusing with the r = 0 boundary
+//                    (primarily active at small N, e.g. N <= 8, or large q).
+//                    - Larger rho_max  -> weaker separation requirement -> LARGER r0
+//                      (do not approach 0.50, where the half-max merges into r = 0).
+//                    - Smaller rho_max -> stricter separation from r = 0 -> SMALLER r0.
+//
+//   f_min            Relative cutoff attenuation ceiling (default 0.30, typical range 0.15 .. 0.50).
+//                    Prevents r0 from drifting into the heavily damped outer cutoff tail
+//                    (primarily active for large r_min or fast-decaying cutoffs like Quadratic):
+//                      f_cut(r0) >= f_min * f_cut(r_min)
+//                    Ignored when cutoff_type == CutoffType::None.
+//                    - Smaller f_min -> lets r0 move further into the outer tail -> LARGER r0.
+//                    - Larger f_min  -> keeps r0 closer to the unattenuated interior -> SMALLER r0.
+//
+//   use_force_basis  If true (default), analyzes the Force-derivative basis R'_n(r)
+//                    (stricter left-wall behavior, recommended for force-trained models).
+//                    If false, analyzes the Energy value basis R_n(r).
+//
+// Define DEBUG_AUTO_R0 before compiling agnesi_auto_r0.cpp to print detailed
+// diagnostic output for every call.
+double compute_agnesi_auto_r0(
+	CPKInstance & inst,
+	double r_min,
+	double r_cut,
+	int N,
+	double p,
+	double q,
+	CutoffType cutoff_type,
+	const std::vector<double> & cutoff_hyps,
+	double beta = 1.50,
+	double rho_max = 0.15,
+	double f_min = 0.30,
+	bool use_force_basis = true
+);
 
 
 

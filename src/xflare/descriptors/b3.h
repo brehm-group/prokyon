@@ -105,8 +105,8 @@ public:
 	#endif
 
 
-	// Switches to the Agnesi radial basis; r0_mat holds r0 for each (central, neighbor) pair of species
-	void init_agnesi( const CPKLAMatrixD & r0_mat, double p, double q );
+	// Switches to the Agnesi radial basis
+	void init_agnesi();
 
 
 	/*************************************************************/
@@ -117,9 +117,11 @@ public:
 		double w3j;  // times 2 when the triplet also stands for its (-m) mirror
 	};
 
+
 	struct lTriplet {
 		std::vector<mTriplet> triplets;
 	};
+
 
 	std::vector<lTriplet> m_angular_basis;
 

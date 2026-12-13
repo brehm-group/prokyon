@@ -2003,7 +2003,7 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, in
 
 
 int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2031,11 +2031,7 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cut
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -2048,7 +2044,7 @@ int CPKModel_XFlare::AddDescriptor_B1( double cutoff, int n_rad, const char *cut
 
 
 int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2083,11 +2079,7 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -2100,7 +2092,7 @@ int CPKModel_XFlare::AddDescriptor_B1( const CPKLAMatrixD & cutoffs, const std::
 
 
 int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2128,11 +2120,7 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, cons
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -2145,7 +2133,7 @@ int CPKModel_XFlare::AddDescriptor_B2( double cutoff, int n_rad, int l_max, cons
 
 
 int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2177,11 +2165,7 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -2194,7 +2178,7 @@ int CPKModel_XFlare::AddDescriptor_B2( const CPKLAMatrixD & cutoffs, const std::
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2222,11 +2206,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
@@ -2237,7 +2217,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( double cutoff, int n_rad, int l_ma
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2269,11 +2249,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, cons
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
@@ -2284,7 +2260,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Simple( const CPKLAMatrixD & cutoffs, cons
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2312,11 +2288,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
@@ -2327,7 +2299,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( double cutoff, int n_rad, int l_max,
 
 
 int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2359,11 +2331,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const 
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	m_pImpl->m_oaDescriptors.push_back( pdesc );
 
@@ -2374,7 +2342,7 @@ int CPKModel_XFlare::AddDescriptor_B2_Norm( const CPKLAMatrixD & cutoffs, const 
 
 
 int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2402,11 +2370,7 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -2419,7 +2383,7 @@ int CPKModel_XFlare::AddDescriptor_B3( double cutoff, int n_rad, int l_max, cons
 
 
 int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::vector<int> & n_rad, int l_max, const char *cutoff_function,
-		std::vector<double> cutoff_hyps, const char *radial_basis, double agnesi_p, double agnesi_q ) {
+		std::vector<double> cutoff_hyps, const char *radial_basis ) {
 
 	std::vector<double> radial_hyps;
 	std::vector<int> descriptor_settings;
@@ -2451,11 +2415,7 @@ int CPKModel_XFlare::AddDescriptor_B3( const CPKLAMatrixD & cutoffs, const std::
 	);
 
 	if (agnesi)
-		pdesc->init_agnesi(
-			PrepareAgnesiR0Matrix( pdesc->m_cutoffs, pdesc->m_nbas_rad ),
-			agnesi_p,
-			agnesi_q
-		);
+		pdesc->init_agnesi();
 
 	pdesc->m_bFastBranch = m_bBranchLoadFast;
 
@@ -4228,26 +4188,38 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 
 
 
-static double agnesi_r0_from_rmin_and_N( double rmin, int nbas ) {
+// This was the old function for fixed Agnesi p = 2, q = 4
 
-	if (nbas < 6)
-		return (rmin - 0.054) / 0.842; // Fitted for N=4
-	else if (nbas < 8)
-		return (rmin - 0.031) / 0.673; // Fitted for N=6
-	else if (nbas < 10)
-		return (rmin - 0.015) / 0.582; // Fitted for N=8
-	else
-		return (rmin - 0.012) / 0.519; // Fitted for N=10
-}
+//static double agnesi_r0_from_rmin_and_N( double rmin, int nbas ) {
+//
+//	if (nbas < 6)
+//		return (rmin - 0.054) / 0.842; // Fitted for N=4
+//	else if (nbas < 8)
+//		return (rmin - 0.031) / 0.673; // Fitted for N=6
+//	else if (nbas < 10)
+//		return (rmin - 0.015) / 0.582; // Fitted for N=8
+//	else
+//		return (rmin - 0.012) / 0.519; // Fitted for N=10
+//}
 
 
 
 
-CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad ) {
+CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix(
+		const CPKLAMatrixD *p_manual_rmin,
+		const CPKLAMatrixD *p_manual_r0,
+		const CPKLAMatrixD & cutoffs,
+		const std::vector<int> & nbas_rad,
+		double agnesi_p,
+		double agnesi_q,
+		CutoffType cutoff_function,
+		const std::vector<double> & cutoff_hyps
+) {
 
 	const int n_species = GetSystem()->m_iNSpecies;
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> Agnesi Transformation Setup of Kernel %d >>>>\n\n", KernelCount() );
+
 
 	m_IN.pkiprintf( "    ID |  Label |  Count |  Ord | Cov. Radius\n" );
 	m_IN.pkiprintf( "  -----|--------|--------|------|------------\n" );
@@ -4271,10 +4243,25 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 	}
 
 
-	CPKLAMatrixD r0_mat = agnesi_r0_matrix( m_IN, GetSystem()->m_saTypes, GetSystem()->m_iaTypeOrd,
-		cutoffs, nbas_rad, (CPKSnapshot_XFlare*)m_pPreviewSnapshot, true /*print*/ );
+	m_IN.pkiprintf( "\n  Agnesi parameters:  p = %.6f,  q = %.6f,  a = %.6f\n",
+		agnesi_p, agnesi_q, agnesi_a_coeff( agnesi_p,  agnesi_q ) );
 
 
+	CPKLAMatrixD r0_mat = agnesi_r0_matrix(
+		m_IN,
+		p_manual_rmin,
+		p_manual_r0,
+		GetSystem()->m_saTypes,
+		GetSystem()->m_iaTypeOrd,
+		cutoffs,
+		nbas_rad,
+		(CPKSnapshot_XFlare*)m_pPreviewSnapshot,
+		agnesi_p,
+		agnesi_q,
+		cutoff_function,
+		cutoff_hyps,
+		true /*print*/
+	);
 
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Agnesi Transformation Setup of Kernel %d <<<<\n\n", KernelCount() );
@@ -4285,8 +4272,39 @@ CPKLAMatrixD CPKModel_XFlare::PrepareAgnesiR0Matrix( const CPKLAMatrixD & cutoff
 
 
 
-CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string> & labels, const std::vector<int> & ordinals,
-		const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad, CPKSnapshot_XFlare *previewsnap, bool print ) {
+void agnesi_print_matrix( CPKInstance & inst, const CPKLAMatrixD & mat, const std::vector<std::string> & labels ) {
+
+	inst.pkiprintf( "    %-4s", "" );
+	for (int zc=0;zc<(int)labels.size();zc++)
+		inst.pkiprintf( "%8s", labels[ zc ].c_str() );
+	inst.pkiprintf( "\n" );
+
+	for (int zr=0;zr<(int)labels.size();zr++) {
+		inst.pkiprintf( "    %-4s", labels[ zr ].c_str() );
+		for (int zc=0;zc<(int)labels.size();zc++)
+			inst.pkiprintf( "%8.3f", mat( zr, zc ) );
+		inst.pkiprintf( "\n" );
+	}
+}
+
+
+
+
+CPKLAMatrixD agnesi_r0_matrix(
+	CPKInstance & inst,
+	const CPKLAMatrixD *p_manual_rmin,
+	const CPKLAMatrixD *p_manual_r0,
+	const std::vector<std::string> & labels,
+	const std::vector<int> & ordinals,
+	const CPKLAMatrixD & cutoffs,
+	const std::vector<int> & nbas_rad,
+	CPKSnapshot_XFlare *previewsnap,
+	double agnesi_p,
+	double agnesi_q,
+	CutoffType cutoff_function,
+	const std::vector<double> & cutoff_hyps,
+	bool print
+) {
 
 	const int n_species = (int)ordinals.size();
 
@@ -4325,23 +4343,14 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 		}
 	}
 
+
 	if (print) {
 
 		inst.pkiprintf( "\n" );
 		inst.pkiprintf( "  Raw pair covalent distance matrix (literature values):\n" );
 		inst.pkiprintf( "  (rows: central atom type, columns: neighbor atom type):\n\n" );
 
-		inst.pkiprintf( "    %-4s", "" );
-		for (int zc=0;zc<n_species;zc++)
-			inst.pkiprintf( "%8s", labels[ zc ].c_str() );
-		inst.pkiprintf( "\n" );
-
-		for (int zr=0;zr<n_species;zr++) {
-			inst.pkiprintf( "    %-4s", labels[ zr ].c_str() );
-			for (int zc=0;zc<n_species;zc++)
-				inst.pkiprintf( "%8.3f", closest_mat( zr, zc ) );
-			inst.pkiprintf( "\n" );
-		}
+		agnesi_print_matrix( inst, closest_mat, labels );
 	}
 
 
@@ -4385,16 +4394,31 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 		inst.pkiprintf( "  Closest expected distance matrix (after downscaling with factor %.4f):\n", distance_downscale );
 		inst.pkiprintf( "  (rows: central atom type, columns: neighbor atom type):\n\n" );
 
-		inst.pkiprintf( "    %-4s", "" );
-		for (int zc=0;zc<n_species;zc++)
-			inst.pkiprintf( "%8s", labels[ zc ].c_str() );
-		inst.pkiprintf( "\n" );
+		agnesi_print_matrix( inst, closest_mat, labels );
+	}
 
+
+	// User override for minimal distance matrix
+
+	if ((p_manual_rmin != NULL) && (p_manual_rmin->MaxEntry() > 0.0)) {
+
+		// Only elements > 0 in the supplied matrix will override the default entries
+		int ti = 0;
 		for (int zr=0;zr<n_species;zr++) {
-			inst.pkiprintf( "    %-4s", labels[ zr ].c_str() );
-			for (int zc=0;zc<n_species;zc++)
-				inst.pkiprintf( "%8.3f", closest_mat( zr, zc ) );
+			for (int zc=0;zc<n_species;zc++) {
+				if ((*p_manual_rmin)( zr, zc ) > 0) {
+					closest_mat( zr, zc ) = (*p_manual_rmin)( zr, zc );
+					ti++;
+				}
+			}
+		}
+
+		if (print) {
 			inst.pkiprintf( "\n" );
+			inst.pkiprintf( "  Manual override of %d distance matrix elements. Result:\n", ti );
+			inst.pkiprintf( "  (rows: central atom type, columns: neighbor atom type):\n\n" );
+
+			agnesi_print_matrix( inst, closest_mat, labels );
 		}
 	}
 
@@ -4411,13 +4435,32 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 
 			// Rows are central, columns neighbor species: cutoffs( c, n ) goes with nbas_rad[ n ].
 			// A direction switched off by a tiny cutoff gets a tiny r0, which is never used.
-			double r0 = agnesi_r0_from_rmin_and_N(
-				closest_mat( zr, zc ),
-				nbas_rad[ zc ]
-			);
 
-			if (r0 > 0.5 * cutoffs( zr, zc ))
-				r0 = 0.5 * cutoffs( zr, zc ); // Never larger than 0.5 * cutoff
+			//double r0 = agnesi_r0_from_rmin_and_N(
+			//	closest_mat( zr, zc ),
+			//	nbas_rad[ zc ]
+			//);
+			//
+			//if (r0 > 0.5 * cutoffs( zr, zc ))
+			//	r0 = 0.5 * cutoffs( zr, zc ); // Never larger than 0.5 * cutoff
+			
+
+			// The last four parameters are internal to the "auto r0" algorithm
+
+			const double r0 = compute_agnesi_auto_r0(
+				inst,
+				closest_mat( zr, zc ),  // r_min
+				cutoffs( zr, zc ),      // r_cut
+				nbas_rad[ zc ],         // N
+				agnesi_p,               // agnesi_p
+				agnesi_q,               // agnesi_q
+				cutoff_function,        // cutoff_type
+				cutoff_hyps,            // cutoff_hyps
+				1.5,                    // beta = 1.50
+				0.15,                   // rho_max = 0.15
+				0.3,                    // f_min = 0.30
+				true                    // use_force_basis = true
+			);
 
 			r0_mat( zr, zc ) = r0;
 		}
@@ -4430,16 +4473,31 @@ CPKLAMatrixD agnesi_r0_matrix( CPKInstance & inst, const std::vector<std::string
 		inst.pkiprintf( "  Agnesi r0 matrix:\n" );
 		inst.pkiprintf( "  (rows: central atom type, columns: neighbor atom type):\n\n" );
 
-		inst.pkiprintf( "    %-4s", "" );
-		for (int zc=0;zc<n_species;zc++)
-			inst.pkiprintf( "%8s", labels[ zc ].c_str() );
-		inst.pkiprintf( "\n" );
+		agnesi_print_matrix( inst, r0_mat, labels );
+	}
 
+
+	// User override for r0 matrix
+
+	if ((p_manual_r0 != NULL) && (p_manual_r0->MaxEntry() > 0.0)) {
+
+		// Only elements > 0 in the supplied matrix will override the default entries
+		int ti = 0;
 		for (int zr=0;zr<n_species;zr++) {
-			inst.pkiprintf( "    %-4s", labels[ zr ].c_str() );
-			for (int zc=0;zc<n_species;zc++)
-				inst.pkiprintf( "%8.3f", r0_mat( zr, zc ) );
+			for (int zc=0;zc<n_species;zc++) {
+				if ((*p_manual_r0)( zr, zc ) > 0) {
+					r0_mat( zr, zc ) = (*p_manual_r0)( zr, zc );
+					ti++;
+				}
+			}
+		}
+
+		if (print) {
 			inst.pkiprintf( "\n" );
+			inst.pkiprintf( "  Manual override of %d r0 matrix elements. Result:\n", ti );
+			inst.pkiprintf( "  (rows: central atom type, columns: neighbor atom type):\n\n" );
+
+			agnesi_print_matrix( inst, r0_mat, labels );
 		}
 	}
 
