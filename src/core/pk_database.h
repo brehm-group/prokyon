@@ -31,7 +31,8 @@
 #include "../pk_config.h"
 
 #include "pk_file.h"
-
+#include "pk_instance.h"
+#include "pk_linalg.h"
 
 #include <string>
 #include <vector>
@@ -304,6 +305,7 @@ public:
 
 	bool GetIntegerList( std::vector<int> & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
+	bool GetRealMatrix( std::vector<std::vector<double>> & dest, const char *key, const char *fname, int *pline );
 
 
 	bool GetString_Silent( std::string & dest, const char *key, const char *fname=NULL, int *pline=NULL );
@@ -372,6 +374,9 @@ private:
 	void FindSourceTypes( std::vector<int> & sources ) const;
 
 
+	/************************************************************************************************/
+
+
 	std::string m_sName;
 	std::string m_sAbsPath;
 
@@ -435,6 +440,9 @@ private:
 	void REC_PrintOrFileTree( FILE *a, const CPKDatabaseSection *elem, int depth, unsigned int bitmask, bool w, bool color ) const;
 
 	void REC_PrintValue( FILE *a, const CPKDatabaseValue *val, PK_CONSOLE_COLOR col = PK_COL_NORMAL ) const;
+
+
+	/************************************************************************************************/
 
 
 	CPKDatabaseSection *m_pRootNode;

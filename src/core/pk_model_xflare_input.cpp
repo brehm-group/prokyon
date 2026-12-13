@@ -1017,13 +1017,35 @@ int CPKModel_XFlare::Parse_Input() {
 		// Here, we already have the infrastructure to manually override either all
 		// (or some) Agnesi r_min matrix elements or all (or some) Agnesi r0 matrix elements.
 		// Entries <= 0.0 mean no override, i.e. take the default or automatic value.
-		// I will add functions to read either full matrices (as list of lists of doubles)
-		// or only specific matrix elements in the input file soon.
-		// For now, we set all entries to -1.0 = automatic.
+		// I will add functions to read specific matrix elements in the input file soon.
+		// As default, we set all entries to -1.0 = automatic.
 
 		CPKLAMatrixD agnesi_manual_rmin_mat = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
 		CPKLAMatrixD agnesi_manual_r0_mat   = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
 
+		if (sec_desc->KeyExists( "agnesi_mindist_matrix" )) {
+			std::vector<std::vector<double>> temp_faa;
+			if (!sec_desc->GetRealMatrix( temp_faa, "agnesi_mindist_matrix", "CPKModel_XFlare::Parse_Input()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+			agnesi_manual_rmin_mat = CPKLAMatrixD( m_IN, temp_faa );
+			if ((agnesi_manual_rmin_mat.GetRows() != m_SYS.m_iNSpecies) || (agnesi_manual_rmin_mat.GetCols() != m_SYS.m_iNSpecies)) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: agnesi_mindist_matrix must be a square matrix matching species count, but found %d x %d in input line %d.\n\n",
+					agnesi_manual_rmin_mat.GetRows(), agnesi_manual_rmin_mat.GetCols(), li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+		}
+
+		if (sec_desc->KeyExists( "agnesi_r0_matrix" )) {
+			std::vector<std::vector<double>> temp_faa;
+			if (!sec_desc->GetRealMatrix( temp_faa, "agnesi_r0_matrix", "CPKModel_XFlare::Parse_Input()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+			agnesi_manual_r0_mat = CPKLAMatrixD( m_IN, temp_faa );
+			if ((agnesi_manual_r0_mat.GetRows() != m_SYS.m_iNSpecies) || (agnesi_manual_r0_mat.GetCols() != m_SYS.m_iNSpecies)) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: agnesi_r0_matrix must be a square matrix matching species count, but found %d x %d in input line %d.\n\n",
+					agnesi_manual_r0_mat.GetRows(), agnesi_manual_r0_mat.GetCols(), li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+		}
 
 
 		// "neighbor": one radial basis size per neighbor species

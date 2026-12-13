@@ -1798,6 +1798,105 @@ bool CPKDatabaseSection::GetRealList( std::vector<double> & dest, const char *ke
 
 
 
+bool CPKDatabaseSection::GetRealMatrix( std::vector<std::vector<double>> & dest, const char *key, const char *fname, int *pline ) {
+
+	if (!KeyExists( key )) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Missing entry \"%s\" in input file section \"%s\".\n\n",
+			key, GetName() );
+		return false;
+	}
+
+	CPKDatabaseEntry *temp_mat = GetNextEntryByKey( key );
+
+	if (temp_mat->GetType() != PK_DATABASE_TYPE_LIST) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a List, but found \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_mat->GetType() ) );
+		return false;
+	}
+
+	const int rows = (int)temp_mat->GetListSize();
+
+	if (rows == 0) {
+		// Empty matrix might be allowed - caller decides
+		dest = std::vector<std::vector<double>>();
+		return true;
+	}
+
+	CPKDatabaseValue *temp_row = temp_mat->GetListEntry( 0 );
+
+	if (temp_row->GetType() != PK_DATABASE_TYPE_LIST) {
+		pkprintf_err( "\n" );
+		if (fname != NULL)
+			pkprintf_err( "%s: ", fname );
+		pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a List of Lists, but found List of \"%s\".\n\n",
+			key, GetName(), PKDatabaseTypeString( temp_row->GetType() ) );
+		return false;
+	}
+
+	const int cols = (int)temp_row->GetListSize();
+
+	std::vector<std::vector<double>> temp_faa( rows );
+
+	for (int zr=0;zr<rows;zr++) {
+
+		temp_row = temp_mat->GetListEntry( zr );
+
+		if (temp_row->GetType() != PK_DATABASE_TYPE_LIST) {
+			pkprintf_err( "\n" );
+			if (fname != NULL)
+				pkprintf_err( "%s: ", fname );
+			pkprintf_err( "Error: Expected entry \"%s\" in input file section \"%s\" to be a List of Lists, but row %d is a \"%s\".\n\n",
+				key, GetName(), zr+1, PKDatabaseTypeString( temp_row->GetType() ) );
+			return false;
+		}
+
+		if ((int)temp_row->GetListSize() != cols) {
+			pkprintf_err( "\n" );
+			if (fname != NULL)
+				pkprintf_err( "%s: ", fname );
+			pkprintf_err( "Error: Entry \"%s\" in input file section \"%s\" has non-uniform row lengths (%d vs. %d).\n\n",
+				key, GetName(), (int)temp_row->GetListSize(), cols );
+			return false;
+		}
+
+		temp_faa[ zr ].resize( cols );
+
+		for (int zc=0;zc<cols;zc++) {
+
+			CPKDatabaseValue *temp_col = temp_row->GetListEntry( zc );
+
+			if ((temp_col->GetType() != PK_DATABASE_TYPE_REAL) && (temp_col->GetType() != PK_DATABASE_TYPE_INTEGER)) {
+				pkprintf_err( "\n" );
+				if (fname != NULL)
+					pkprintf_err( "%s: ", fname );
+				pkprintf_err( "Error: Entry \"%s\" in input file section \"%s\" should have Real matrix elements, but found \"%s\".\n\n",
+					key, GetName(), PKDatabaseTypeString( temp_col->GetType() ) );
+				return false;
+			}
+
+			temp_faa[ zr ][ zc ] = temp_col->GetReal();
+		}
+	}
+
+	dest = std::move( temp_faa );
+
+	temp_mat->Touch();
+
+	if (pline != NULL)
+		*pline = temp_mat->GetLineNumber();
+
+	return true;
+}
+
+
+
+
 bool CPKDatabaseSection::GetIntegerList( std::vector<int> & dest, const char *key, const char *fname, int *pline ) {
 
 	int z;

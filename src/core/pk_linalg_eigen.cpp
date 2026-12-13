@@ -795,6 +795,43 @@ CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKLAMatrixD_Eigen && mat ) noexcept : m
 
 
 
+CPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen( CPKInstance & inst, const std::vector<std::vector<double>> & src ) : m_IN( inst )
+	#ifdef PK_MEMLOG
+		, m_iMemLogID( PK_MEMLOG_MAT_OTHER )
+	#endif
+{
+	PK_TIMER_START_4( LINALG_Mat_Construct );
+	const int rows = (int)src.size();
+	if (rows == 0) {
+		// Empty matrix
+		m_pMatrix = new Eigen::MatrixXd();
+		PK_TIMER_STOP_4( LINALG_Mat_Construct );
+		return;
+	}
+	const int cols = (int)src[ 0 ].size();
+	if (cols == 0) {
+		// Empty matrix
+		m_pMatrix = new Eigen::MatrixXd();
+		PK_TIMER_STOP_4( LINALG_Mat_Construct );
+		return;
+	}
+	m_pMatrix = new Eigen::MatrixXd( rows, cols );
+	for (int zr=0;zr<rows;zr++) {
+		if ((int)src[ zr ].size() != cols) {
+			m_IN.pkiprintf_err( "\nCPKLAMatrixD_Eigen::CPKLAMatrixD_Eigen(): Error: Source 2D array has non-uniform row sizes.\n\n" );
+			PKABORT;
+		}
+		for (int zc=0;zc<cols;zc++) {
+			(*(Eigen::MatrixXd*)m_pMatrix)( zr, zc ) = src[ zr ][ zc ];
+		}
+	}
+	PK_TIMER_STOP_4( LINALG_Mat_Construct );
+	PK_MEMLOG_ALLOCATE_VAR( m_iMemLogID, (PK_INT_TYPE)rows*cols*sizeof(double) );
+}
+
+
+
+
 CPKLAMatrixD_Eigen::~CPKLAMatrixD_Eigen() {
 	if (m_pMatrix != NULL) {
 		PK_MEMLOG_FREE_VAR( m_iMemLogID, ((Eigen::MatrixXd*)m_pMatrix)->rows() * ((Eigen::MatrixXd*)m_pMatrix)->cols()*sizeof(double) );

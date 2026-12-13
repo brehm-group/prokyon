@@ -199,6 +199,8 @@ public:
 
 	CPKLAMatrixD_Eigen( CPKLAMatrixD_Eigen && ) noexcept;
 
+	CPKLAMatrixD_Eigen( CPKInstance & inst, const std::vector<std::vector<double>> & src );
+
 	~CPKLAMatrixD_Eigen();
 
 	CPKLAMatrixD_Eigen & operator = ( const CPKLAMatrixD_Eigen & mat );
