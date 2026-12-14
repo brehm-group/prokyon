@@ -1286,6 +1286,7 @@ double compute_agnesi_auto_r0(
 		}
 		*/
 
+		/*
 		// Soft first crossing: walk up from the anchor and stop with a chance that rises smoothly as the
 		// bowl ratio nears beta; r_bowl is the expected stopping point, continuous in the bowl ratios
 		const double soft_tau = 0.01; // Width of the transition, in units of the bowl ratio
@@ -1297,6 +1298,29 @@ double compute_agnesi_auto_r0(
 			const double hazard = std::exp( std::min( (grid[ i ].bowl - beta) / soft_tau, 50.0 ) ) / soft_len;
 			r_bowl += survive * -std::expm1( -h * hazard ) / hazard; // Expected advance in this interval, h for a tiny hazard
 			survive *= std::exp( -h * hazard );
+			if (survive < 1.0e-12)
+				break;
+		}
+		*/
+
+		// Soft first crossing: walk up from the anchor and stop with a chance that rises smoothly once the
+		// bowl ratio exceeds beta; r_bowl is the expected stopping point, continuous in the bowl ratios
+		const double soft_tau = 0.01; // Width of the transition above beta, in units of the bowl ratio
+		const double soft_len = 0.02; // Mean walking distance at bowl ratio = beta + ln(2)*soft_tau (Angstrom)
+		double survive = 1.0;
+		r_bowl = grid[ anchor_idx ].r0;
+		for (int i = anchor_idx; i < M; i++) {
+			const double h = grid[ i + 1 ].r0 - grid[ i ].r0;
+			const double bowl_mid = 0.5 * (grid[ i ].bowl + grid[ i + 1 ].bowl);
+			if (bowl_mid <= beta) {
+				r_bowl += survive * h;
+				continue;
+			}
+			const double excess = std::min( (bowl_mid - beta) / soft_tau, 50.0 );
+			const double hazard = std::expm1( excess ) / soft_len;
+			const double x = h * hazard;
+			r_bowl += survive * ((x > 1.0e-8) ? (-std::expm1( -x ) / hazard) : (h * (1.0 - 0.5 * x)));
+			survive *= std::exp( -x );
 			if (survive < 1.0e-12)
 				break;
 		}
