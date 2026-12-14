@@ -1017,13 +1017,17 @@ int CPKModel_XFlare::Parse_Input() {
 		// Here, we already have the infrastructure to manually override either all
 		// (or some) Agnesi r_min matrix elements or all (or some) Agnesi r0 matrix elements.
 		// Entries <= 0.0 mean no override, i.e. take the default or automatic value.
-		// I will add functions to read specific matrix elements in the input file soon.
 		// As default, we set all entries to -1.0 = automatic.
 
 		CPKLAMatrixD agnesi_manual_rmin_mat = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
-		CPKLAMatrixD agnesi_manual_r0_mat   = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
+
+		std::vector<CPKDatabaseEntry*> list_rmin = sec_desc->GetEntriesStartingWith( "agnesi_mindist_pair_" );
 
 		if (sec_desc->KeyExists( "agnesi_mindist_matrix" )) {
+			if (list_rmin.size() != 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Cannot specify agnesi_mindist_matrix and agnesi_mindist_pair_X_X at the same time.\n\n" );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
 			std::vector<std::vector<double>> temp_faa;
 			if (!sec_desc->GetRealMatrix( temp_faa, "agnesi_mindist_matrix", "CPKModel_XFlare::Parse_Input()", &li ))
 				return PK_ERR_INVALID_FILE_FORMAT;
@@ -1035,7 +1039,50 @@ int CPKModel_XFlare::Parse_Input() {
 			}
 		}
 
+		for ( z=0;z<(int)list_rmin.size();z++) {
+			const char *tkey = list_rmin[ z ]->GetKey() + 20; // After "agnesi_mindist_pair_"
+			const char *p = strchr( tkey, '_' );
+			if (p == NULL) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
+					list_rmin[ z ]->GetKey(), list_rmin[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			const std::string species1 = std::string( tkey, p-tkey );
+			const std::string species2 = std::string( p+1 );
+			const int is1 = m_SYS.FindSpecies( species1 );
+			const int is2 = m_SYS.FindSpecies( species2 );
+			if (is1 < 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species1.c_str(), list_rmin[ z ]->GetKey(), list_rmin[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			if (is2 < 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species2.c_str(), list_rmin[ z ]->GetKey(), list_rmin[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			if ((list_rmin[ z ]->GetType() != PK_DATABASE_TYPE_REAL) && (list_rmin[ z ]->GetType() != PK_DATABASE_TYPE_INTEGER)) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in input line %d.\n\n",
+					list_rmin[ z ]->GetKey(), PKDatabaseTypeString( list_rmin[ z ]->GetType() ), list_rmin[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			const double tval = list_rmin[ z ]->GetReal();
+			// The rmin matrix is always symmetric by definition
+			agnesi_manual_rmin_mat( is1, is2 ) = tval;
+			agnesi_manual_rmin_mat( is2, is1 ) = tval;
+			list_rmin[ z ]->Touch();
+		}
+
+
+		CPKLAMatrixD agnesi_manual_r0_mat   = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
+
+		std::vector<CPKDatabaseEntry*> list_r0 = sec_desc->GetEntriesStartingWith( "agnesi_r0_pair_" );
+
 		if (sec_desc->KeyExists( "agnesi_r0_matrix" )) {
+			if (list_r0.size() != 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Cannot specify agnesi_r0_matrix and agnesi_r0_pair_X_X at the same time.\n\n" );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
 			std::vector<std::vector<double>> temp_faa;
 			if (!sec_desc->GetRealMatrix( temp_faa, "agnesi_r0_matrix", "CPKModel_XFlare::Parse_Input()", &li ))
 				return PK_ERR_INVALID_FILE_FORMAT;
@@ -1045,6 +1092,39 @@ int CPKModel_XFlare::Parse_Input() {
 					agnesi_manual_r0_mat.GetRows(), agnesi_manual_r0_mat.GetCols(), li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
+		}
+
+		for ( z=0;z<(int)list_r0.size();z++) {
+			const char *tkey = list_r0[ z ]->GetKey() + 20; // After "agnesi_mindist_pair_"
+			const char *p = strchr( tkey, '_' );
+			if (p == NULL) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
+					list_r0[ z ]->GetKey(), list_r0[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			const std::string species1 = std::string( tkey, p-tkey );
+			const std::string species2 = std::string( p+1 );
+			const int is1 = m_SYS.FindSpecies( species1 );
+			const int is2 = m_SYS.FindSpecies( species2 );
+			if (is1 < 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species1.c_str(), list_r0[ z ]->GetKey(), list_r0[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			if (is2 < 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species2.c_str(), list_r0[ z ]->GetKey(), list_r0[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			if ((list_r0[ z ]->GetType() != PK_DATABASE_TYPE_REAL) && (list_r0[ z ]->GetType() != PK_DATABASE_TYPE_INTEGER)) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in input line %d.\n\n",
+					list_r0[ z ]->GetKey(), PKDatabaseTypeString( list_r0[ z ]->GetType() ), list_r0[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			const double tval = list_r0[ z ]->GetReal();
+			// The r0 matrix is not necessarily symmetric
+			agnesi_manual_r0_mat( is1, is2 ) = tval;
+			list_r0[ z ]->Touch();
 		}
 
 

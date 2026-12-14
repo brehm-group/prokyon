@@ -239,6 +239,8 @@ public:
 
 	bool CheckLabelsMatch( const std::vector<std::string> & labels ) const;
 
+	int FindSpecies( std::string species ) const;
+
 
 	/********************************************************************/
 

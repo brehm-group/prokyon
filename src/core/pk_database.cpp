@@ -1438,6 +1438,25 @@ _found:
 
 
 
+std::vector<CPKDatabaseEntry*> CPKDatabaseSection::GetEntriesStartingWith( const char *key_start ) const {
+
+	std::vector<CPKDatabaseEntry*> ta;
+
+	for (int z=0;z<(int)m_oaEntries.size();z++) {
+
+		if (m_oaEntries[ z ]->m_sKey.length() < strlen( key_start ))
+			continue;
+
+		if (strcmp_nocase( key_start, m_oaEntries[ z ]->m_sKey.c_str(), (int)strlen( key_start ) ) == 0)
+			ta.push_back( m_oaEntries[ z ] );
+	}
+
+	return ta;
+}
+
+
+
+
 CPKDatabaseSection* CPKDatabaseSection::GetNextSubsection( const CPKDatabaseSection *previous ) {
 
 	if (m_oaChildSections.size() == 0)

@@ -285,6 +285,8 @@ public:
 
 	CPKDatabaseEntry* GetNextEntryByKey( const char *key, const CPKDatabaseEntry *previous=NULL );
 
+	std::vector<CPKDatabaseEntry*> GetEntriesStartingWith( const char *key_start ) const;
+
 
 
 	bool GetString( std::string & dest, const char *key, const char *fname=NULL, int *pline=NULL );

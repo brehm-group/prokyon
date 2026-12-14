@@ -303,6 +303,18 @@ bool CPKSystem::CheckLabelsMatch( const std::vector<std::string> & labels ) cons
 
 
 
+int CPKSystem::FindSpecies( std::string species ) const {
+
+	for (int z=0;z<m_saTypes.size();z++)
+		if (strcmp_nocase( species.c_str(), m_saTypes[ z ].c_str() ) == 0)
+			return z;
+
+	return -1;
+}
+
+
+
+
 CPKSnapshot::CPKSnapshot( CPKSystem & sys ) : m_IN( sys.m_IN ), m_SYS( sys ), m_iID( -1 ), m_fReferenceEnergy( 0.0 ),
 		m_fPredictedEnergy( 0.0 ), m_bCellOrtho( true ), m_iHostStepNumber( -1 ), m_bPositionsSet( false ),
 		m_bCellSet( false ), m_bRefEnergySet( false ), m_bRefForcesSet( false ), m_bRefStressTensorSet( false ),
