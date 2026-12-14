@@ -1095,7 +1095,7 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 		for ( z=0;z<(int)list_r0.size();z++) {
-			const char *tkey = list_r0[ z ]->GetKey() + 20; // After "agnesi_mindist_pair_"
+			const char *tkey = list_r0[ z ]->GetKey() + 15; // After "agnesi_r0_pair_"
 			const char *p = strchr( tkey, '_' );
 			if (p == NULL) {
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
