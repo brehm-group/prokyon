@@ -106,7 +106,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_bForcedML( false ), m_bTimingNoRestart( false ), m_bBranchLoadFast( false ),
 		m_bBranchPredMeanFast( false ), m_bBranchPredVarFast( false ), m_bBranchTrainFast( false ),
 		m_bZBLRepulsion( false ), m_fZBLAlpha( 0.95 ), m_bZBLExportPotential( false ),
-		m_bExportRadialBasis( false ), m_pImpl( NULL ) {
+		m_bExportRadialBasis( false ), m_mZBLCutoffs( inst ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -394,6 +394,47 @@ int CPKModel_XFlare::InitializeModel() {
 				}
 			}
 		}
+
+
+		// Custom override for ZBL cutoffs from input file.
+		// We need to decide if we want this before or after multiplying with alpha.
+		if (m_mZBLCutoffs.GetRows() != 0) {
+
+			int ti = 0;
+
+			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
+				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++) {
+					if (m_mZBLCutoffs( zr, zc ) >= 0) {
+						// Values of < 0 mean no override (auto).
+						// Values of = 0 switch this pair off.
+						bondlenmatrix( zr, zc ) = m_mZBLCutoffs( zr, zc );
+						ti++;
+					}
+				}
+			}
+
+			if (ti > 0) {
+				m_IN.pkiprintf( "\n" );
+				m_IN.pkiprintf( "\n  Manual override of %d ZBL matrix components.\n\n", ti );
+				m_IN.pkiprintf( "  Shortest bond length matrix after override:\n\n" );
+				m_IN.pkiprintf( "    %-4s", "" );
+				for (int zc=0;zc<m_SYS.m_iNSpecies;zc++)
+					m_IN.pkiprintf( "%8s", m_SYS.m_saTypes[ zc ].c_str() );
+				m_IN.pkiprintf( "\n" );
+
+				for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
+					m_IN.pkiprintf( "    %-4s", m_SYS.m_saTypes[ zr ].c_str() );
+					for (int zc=0;zc<m_SYS.m_iNSpecies;zc++) {
+						if (bondlenmatrix( zr, zc ) <= 0) // Entries <= 0 mean no repulsion
+							m_IN.pkiprintf( "%8s", "-" );
+						else
+							m_IN.pkiprintf( "%8.3f", bondlenmatrix( zr, zc ) );
+					}
+					m_IN.pkiprintf( "\n" );
+				}
+			}
+		}
+
 
 		// Kept for the state file: a restart uses these instead of adapting to its own first frame
 		m_faZBLBondLengths.resize( m_SYS.m_iNSpecies * m_SYS.m_iNSpecies );

@@ -630,6 +630,8 @@ private:
 
 	bool m_bExportRadialBasis;
 
+	CPKLAMatrixD m_mZBLCutoffs;
+
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;
 };

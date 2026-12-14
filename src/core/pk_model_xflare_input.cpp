@@ -766,6 +766,66 @@ int CPKModel_XFlare::Parse_Input() {
 	if (!m_pDBModelSection->GetBoolean( m_bZBLExportPotential, "zbl_export_pot", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
+
+	if (m_bZBLRepulsion) {
+
+		m_mZBLCutoffs = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
+
+		std::vector<CPKDatabaseEntry*> list_zblcut = m_pDBModelSection->GetEntriesStartingWith( "zbl_cutoff_pair_" );
+
+		if (m_pDBModelSection->KeyExists( "zbl_cutoff_matrix" )) {
+			if (list_zblcut.size() != 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Cannot specify zbl_cutoff_matrix and zbl_cutoff_pair_X_X at the same time.\n\n" );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			std::vector<std::vector<double>> temp_faa;
+			if (!m_pDBModelSection->GetRealMatrix( temp_faa, "zbl_cutoff_matrix", "CPKModel_XFlare::Parse_Input()", &li ))
+				return PK_ERR_INVALID_FILE_FORMAT;
+			m_mZBLCutoffs = CPKLAMatrixD( m_IN, temp_faa );
+			if ((m_mZBLCutoffs.GetRows() != m_SYS.m_iNSpecies) || (m_mZBLCutoffs.GetCols() != m_SYS.m_iNSpecies)) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: zbl_cutoff_matrix must be a square matrix matching species count, but found %d x %d in input line %d.\n\n",
+					m_mZBLCutoffs.GetRows(), m_mZBLCutoffs.GetCols(), li );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+		}
+
+		for ( z=0;z<(int)list_zblcut.size();z++) {
+			const char *tkey = list_zblcut[ z ]->GetKey() + strlen( "zbl_cutoff_pair_" ); // After "zbl_cutoff_pair_"
+			const char *p = strchr( tkey, '_' );
+			if (p == NULL) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
+					list_zblcut[ z ]->GetKey(), list_zblcut[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			const std::string species1 = std::string( tkey, p-tkey );
+			const std::string species2 = std::string( p+1 );
+			const int is1 = m_SYS.FindSpecies( species1 );
+			const int is2 = m_SYS.FindSpecies( species2 );
+			if (is1 < 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species1.c_str(), list_zblcut[ z ]->GetKey(), list_zblcut[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			if (is2 < 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species2.c_str(), list_zblcut[ z ]->GetKey(), list_zblcut[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			if ((list_zblcut[ z ]->GetType() != PK_DATABASE_TYPE_REAL) && (list_zblcut[ z ]->GetType() != PK_DATABASE_TYPE_INTEGER)) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in input line %d.\n\n",
+					list_zblcut[ z ]->GetKey(), PKDatabaseTypeString( list_zblcut[ z ]->GetType() ), list_zblcut[ z ]->GetLineNumber() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+			const double tval = list_zblcut[ z ]->GetReal();
+			// The zbl_cutoff matrix is always symmetric by definition
+			// With both A_B and B_A given, the key later in alphabetical order sets both (the database sorts the keys)
+			m_mZBLCutoffs( is1, is2 ) = tval;
+			m_mZBLCutoffs( is2, is1 ) = tval;
+			list_zblcut[ z ]->Touch();
+		}
+	}
+
+
 	if (!m_pDBModelSection->GetBoolean( m_bExportRadialBasis, "export_radial_basis", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
