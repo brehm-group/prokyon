@@ -11,8 +11,8 @@
 ######                                                              ######
 ######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
-######    (c) Hossam Elgabarty, Omid Shayestehpour,                 ######
-######        Robert Schade, Martin Brehm                           ######
+######    (c) Omid Shayestehpour, Hossam Elgabarty,                 ######
+######        Robert Schade, Christian Dressler, Martin Brehm       ######
 ######        2024 - 2026                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
@@ -277,8 +277,8 @@ void WriteHeader( CPKInstance & inst ) {
 	inst.pkiprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
 	inst.pkiprintf( PK_COL_WHITE, "  ##    https://prokyon-lib.org/                                  ##\n" );
 	inst.pkiprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##    (c) Hossam Elgabarty, Omid Shayestehpour,                 ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##        Robert Schade, Martin Brehm                           ##\n" );
+	inst.pkiprintf( PK_COL_WHITE, "  ##    (c) Omid Shayestehpour, Hossam Elgabarty,                 ##\n" );
+	inst.pkiprintf( PK_COL_WHITE, "  ##        Robert Schade, Christian Dressler, Martin Brehm       ##\n" );
 	inst.pkiprintf( PK_COL_WHITE, "  ##        2024 - 2026                                           ##\n" );
 	inst.pkiprintf( PK_COL_WHITE, "  ##        Paderborn University, Germany                         ##\n" );
 	inst.pkiprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
