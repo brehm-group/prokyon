@@ -1,6 +1,6 @@
 Prokyon is a free and open-source library for on-the-fly machine learning of interatomic potentials from ab initio simulations.
-It currently includes an optimized implementation of the [FLARE](https://github.com/mir-group/flare) model based on atomic
-cluster expansion (ACE) and sparse Gaussian process regression.
+It currently includes our xFLARE model (a highly optimized and extended implementation of the [FLARE](https://github.com/mir-group/flare) model),
+based on atomic cluster expansion (ACE) descriptors and sparse Gaussian process regression.
 
 ## Installation
 
@@ -28,7 +28,7 @@ cmake --install build --prefix /your-custom-path/
 
 Run the tests
 ```bash
-ctest --test-dir build --output-on-failure
+ctest --test-dir build [--output-on-failure]
 ```
 
 ### make

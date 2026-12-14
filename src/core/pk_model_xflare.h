@@ -552,6 +552,8 @@ private:
 	// Per-kernel settings, one entry per <Kernel>
 	std::vector<int> m_iaMaxNEnvs;
 	std::vector<int> m_iaCURBuffer;
+	std::vector<int> m_iaAvgEnvPerType;
+	std::vector<int> m_iaMinEnvPerType;
 	std::vector<double> m_faThresholdEnv;
 	std::vector<CPKXFlareKernelFingerprint> m_oaKernelFingerprints;
 
@@ -562,8 +564,6 @@ private:
 	bool m_bCUR;
 	bool m_bCURSeqScores;
 	int m_iCURMethod;
-	int m_iAvgEnvPerType;
-	int m_iMinEnvPerType;
 
 	// Hyperparameter optimization
 	std::vector<int> m_iaOptimizeHyps; // Reference step counts after which to optimize, ascending
