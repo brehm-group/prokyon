@@ -305,7 +305,7 @@ public:
 
 	bool GetIntegerList( std::vector<int> & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
-	bool GetRealMatrix( std::vector<std::vector<double>> & dest, const char *key, const char *fname, int *pline );
+	bool GetRealMatrix( std::vector<std::vector<double>> & dest, const char *key, const char *fname=NULL, int *pline=NULL );
 
 
 	bool GetString_Silent( std::string & dest, const char *key, const char *fname=NULL, int *pline=NULL );

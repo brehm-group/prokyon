@@ -3519,6 +3519,8 @@ int CPKModel_XFlare::WriteStateFile() {
 		fprintf( a, "radial_basis = %s\n", fp.m_sRadialBasis.c_str() );
 		fprintf( a, "agnesi_p = %.16e\n", fp.m_fAgnesiP );
 		fprintf( a, "agnesi_q = %.16e\n", fp.m_fAgnesiQ );
+		CPKDatabase::WriteRealList( a, "agnesi_mindist_matrix", fp.m_faAgnesiMinDistMatrix );
+		CPKDatabase::WriteRealList( a, "agnesi_r0_matrix", fp.m_faAgnesiR0Matrix );
 		fprintf( a, "cutoff_function = %s\n", fp.m_sCutoffFunction.c_str() );
 		fprintf( a, "cutoff_polynomial_expo = %d\n", fp.m_iCutoffPolynomialExpo );
 		fprintf( a, "cutoff_rh_alpha = %.16e\n", fp.m_fCutoffRHAlpha );
@@ -3860,6 +3862,41 @@ void CPKModel_XFlare::CheckKernelFingerprint( CPKDatabaseSection *pk, int ikerne
 			else if (tf != fp.m_fAgnesiQ) {
 				snprintf( buf, sizeof(buf), "agnesi_q: %g in the state file, %g in the input", tf, fp.m_fAgnesiQ );
 				sadiff.push_back( buf );
+			}
+
+			// The manual overrides, n x n row-major, -1 = automatic
+			if (!pd->GetRealList_Silent( fa, "agnesi_mindist_matrix" ))
+				sadiff.push_back( "agnesi_mindist_matrix: not stored" );
+			else if (fa != fp.m_faAgnesiMinDistMatrix) {
+				ts = "agnesi_mindist_matrix: {";
+				for (z=0;z<(int)fa.size();z++) {
+					snprintf( buf, sizeof(buf), "%s %g", (z == 0) ? "" : ",", fa[ z ] );
+					ts += buf;
+				}
+				ts += " } in the state file, {";
+				for (z=0;z<(int)fp.m_faAgnesiMinDistMatrix.size();z++) {
+					snprintf( buf, sizeof(buf), "%s %g", (z == 0) ? "" : ",", fp.m_faAgnesiMinDistMatrix[ z ] );
+					ts += buf;
+				}
+				ts += " } in the input";
+				sadiff.push_back( ts );
+			}
+
+			if (!pd->GetRealList_Silent( fa, "agnesi_r0_matrix" ))
+				sadiff.push_back( "agnesi_r0_matrix: not stored" );
+			else if (fa != fp.m_faAgnesiR0Matrix) {
+				ts = "agnesi_r0_matrix: {";
+				for (z=0;z<(int)fa.size();z++) {
+					snprintf( buf, sizeof(buf), "%s %g", (z == 0) ? "" : ",", fa[ z ] );
+					ts += buf;
+				}
+				ts += " } in the state file, {";
+				for (z=0;z<(int)fp.m_faAgnesiR0Matrix.size();z++) {
+					snprintf( buf, sizeof(buf), "%s %g", (z == 0) ? "" : ",", fp.m_faAgnesiR0Matrix[ z ] );
+					ts += buf;
+				}
+				ts += " } in the input";
+				sadiff.push_back( ts );
 			}
 		}
 

@@ -1018,6 +1018,8 @@ int CPKModel_XFlare::Parse_Input() {
 		// (or some) Agnesi r_min matrix elements or all (or some) Agnesi r0 matrix elements.
 		// Entries <= 0.0 mean no override, i.e. take the default or automatic value.
 		// As default, we set all entries to -1.0 = automatic.
+		// Closest distances given here are used as they are: unlike the automatic ones,
+		// they are not scaled by 1/1.1 for thermal vibrations, so the input has to give the final value.
 
 		CPKLAMatrixD agnesi_manual_rmin_mat = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
 
@@ -1040,7 +1042,7 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 		for ( z=0;z<(int)list_rmin.size();z++) {
-			const char *tkey = list_rmin[ z ]->GetKey() + 20; // After "agnesi_mindist_pair_"
+			const char *tkey = list_rmin[ z ]->GetKey() + strlen( "agnesi_mindist_pair_" ); // After "agnesi_mindist_pair_"
 			const char *p = strchr( tkey, '_' );
 			if (p == NULL) {
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
@@ -1068,6 +1070,7 @@ int CPKModel_XFlare::Parse_Input() {
 			}
 			const double tval = list_rmin[ z ]->GetReal();
 			// The rmin matrix is always symmetric by definition
+			// With both A_B and B_A given, the key later in alphabetical order sets both (the database sorts the keys)
 			agnesi_manual_rmin_mat( is1, is2 ) = tval;
 			agnesi_manual_rmin_mat( is2, is1 ) = tval;
 			list_rmin[ z ]->Touch();
@@ -1095,7 +1098,7 @@ int CPKModel_XFlare::Parse_Input() {
 		}
 
 		for ( z=0;z<(int)list_r0.size();z++) {
-			const char *tkey = list_r0[ z ]->GetKey() + 15; // After "agnesi_r0_pair_"
+			const char *tkey = list_r0[ z ]->GetKey() + strlen( "agnesi_r0_pair_" ); // After "agnesi_r0_pair_"
 			const char *p = strchr( tkey, '_' );
 			if (p == NULL) {
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
@@ -1624,6 +1627,13 @@ int CPKModel_XFlare::Parse_Input() {
 		fp.m_fCutoffRHK = cutoff_rh_k;
 		fp.m_fAgnesiP = agnesi_p;
 		fp.m_fAgnesiQ = agnesi_q;
+		fp.m_faAgnesiMinDistMatrix.clear();
+		fp.m_faAgnesiR0Matrix.clear();
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++)
+			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++) {
+				fp.m_faAgnesiMinDistMatrix.push_back( agnesi_manual_rmin_mat( zr, zc ) );
+				fp.m_faAgnesiR0Matrix.push_back( agnesi_manual_r0_mat( zr, zc ) );
+			}
 
 		m_oaKernelFingerprints.push_back( fp );
 

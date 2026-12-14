@@ -305,7 +305,7 @@ bool CPKSystem::CheckLabelsMatch( const std::vector<std::string> & labels ) cons
 
 int CPKSystem::FindSpecies( std::string species ) const {
 
-	for (int z=0;z<m_saTypes.size();z++)
+	for (int z=0;z<(int)m_saTypes.size();z++)
 		if (strcmp_nocase( species.c_str(), m_saTypes[ z ].c_str() ) == 0)
 			return z;
 

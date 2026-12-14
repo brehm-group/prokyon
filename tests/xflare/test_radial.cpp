@@ -452,9 +452,9 @@ static const std::vector<std::pair<const char*, std::vector<double> > > g_export
 };
 
 
-// The export shows the descriptors' Chebyshev basis, x = r / r_cut in [0, 1], for every cutoff function
+// The export shows the descriptors' Chebyshev basis for every cutoff function
 TEST_F(RadialTest, ExportChebyshevMatchesBasis) {
-	const char *fname = "test-radial-export.csv";
+	const char *fname = "test-radial-export-chebyshev.csv"; // Own name: ctest may run the export tests at the same time
 	const double r_cut = 3.5;
 	const int n_res = 50;
 
@@ -472,7 +472,7 @@ TEST_F(RadialTest, ExportChebyshevMatchesBasis) {
 
 // The export shows the descriptors' Agnesi basis for every cutoff function
 TEST_F(RadialTest, ExportAgnesiMatchesBasis) {
-	const char *fname = "test-radial-export.csv";
+	const char *fname = "test-radial-export-agnesi.csv"; // Own name: ctest may run the export tests at the same time
 	const double r_cut = 3.5, r0 = 1.2, p = 2.0, q = 4.0;
 	const int n_res = 50;
 

@@ -163,6 +163,7 @@ public:
 	double m_fCutoffRHAlpha, m_fCutoffRHK, m_fAgnesiP, m_fAgnesiQ;
 	std::vector<int> m_iaNBasRad; // As given, before the expansion by nbas_rad_mode
 	std::vector<double> m_faCutoff; // As given, before the expansion by cutoff_mode
+	std::vector<double> m_faAgnesiMinDistMatrix, m_faAgnesiR0Matrix; // Manual overrides, n x n row-major, -1 = automatic
 };
 
 

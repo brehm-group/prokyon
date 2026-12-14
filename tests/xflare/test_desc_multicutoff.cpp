@@ -97,6 +97,14 @@ protected:
 		return r0;
 	}
 
+	// As Parse_Input() does: init_agnesi() switches the basis, Init() sets r0, p and q
+	template <typename DescriptorType>
+	void set_agnesi(DescriptorType & desc) const {
+		desc.init_agnesi();
+		desc.m_agnesi_params.Init(agnesi_r0(), desc.m_cutoffs, CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q,
+			desc.m_descriptor_name.c_str());
+	}
+
 	// Tuples n1 <= n2 <= ... of "order" radial channels, in the order the descriptors enumerate them.
 	static std::vector<std::vector<int>> channel_tuples(int n_radial, int order) {
 		std::vector<std::vector<int>> tuples;
@@ -689,8 +697,8 @@ TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetAgnesiB1) {
 	CXF_B1 desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, asymmetric_cutoffs(), nbas_rad);
 	CXF_B1 desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, asymmetric_cutoffs());
 
-	desc_sub.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
-	desc_full.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc_sub);
+	set_agnesi(desc_full);
 
 	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
 	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
@@ -712,8 +720,8 @@ TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetAgnesiB2) {
 	CXF_B2 desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
 	CXF_B2 desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs());
 
-	desc_sub.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
-	desc_full.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc_sub);
+	set_agnesi(desc_full);
 
 	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
 	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
@@ -735,8 +743,8 @@ TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetAgnesiB2Simple) {
 	CXF_B2_Simple desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
 	CXF_B2_Simple desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs());
 
-	desc_sub.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
-	desc_full.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc_sub);
+	set_agnesi(desc_full);
 
 	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
 	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
@@ -760,8 +768,8 @@ TEST_F(MultiCutoffTest, PerSpeciesNbasRadIsColumnSubsetAgnesiB3) {
 	CXF_B3 desc_sub(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs(), nbas_rad);
 	CXF_B3 desc_full(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs());
 
-	desc_sub.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
-	desc_full.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc_sub);
+	set_agnesi(desc_full);
 
 	std::vector<CXF_Descriptor*> sub_calcs = {&desc_sub};
 	std::vector<CXF_Descriptor*> full_calcs = {&desc_full};
@@ -784,8 +792,8 @@ TEST_F(MultiCutoffTest, PerSpeciesNbasRadNormalizationAgnesiB2Norm) {
 	CXF_B2_Norm desc_norm(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
 	CXF_B2 desc_raw(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), nbas_rad);
 
-	desc_norm.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
-	desc_raw.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc_norm);
+	set_agnesi(desc_raw);
 
 	check_normalization(desc_norm, desc_raw);
 }
@@ -802,7 +810,7 @@ TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB1) {
 	std::vector<int> b1_settings = {nos, N, 0};
 
 	CXF_B1 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b1_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
-	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc);
 
 	check_gradient(desc);
 	#ifdef PK_XFLARE_LOWMEM
@@ -817,7 +825,7 @@ TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB2) {
 		GTEST_SKIP() << "Different radial basis sizes need at least two species";
 
 	CXF_B2 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
-	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc);
 
 	check_gradient(desc);
 	#ifdef PK_XFLARE_LOWMEM
@@ -832,7 +840,7 @@ TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB2Simple) {
 		GTEST_SKIP() << "Different radial basis sizes need at least two species";
 
 	CXF_B2_Simple desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
-	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc);
 
 	check_gradient(desc);
 	#ifdef PK_XFLARE_LOWMEM
@@ -847,7 +855,7 @@ TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB2Norm) {
 		GTEST_SKIP() << "Different radial basis sizes need at least two species";
 
 	CXF_B2_Norm desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs(), per_species_nbas_rad(N));
-	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc);
 
 	check_gradient(desc);
 	#ifdef PK_XFLARE_LOWMEM
@@ -864,7 +872,7 @@ TEST_F(MultiCutoffTest, GradientWithPerSpeciesNbasRadAgnesiB3) {
 	std::vector<int> b3_settings = {nos, 3, 2};
 
 	CXF_B3 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs(), per_species_nbas_rad(3));
-	desc.init_agnesi(agnesi_r0(), CXF_AgnesiParams::default_p, CXF_AgnesiParams::default_q);
+	set_agnesi(desc);
 
 	check_gradient(desc);
 	#ifdef PK_XFLARE_LOWMEM

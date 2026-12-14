@@ -226,7 +226,7 @@ struct CXF_AgnesiParams {
 //   r_min            Closest physically relevant distance for the pair (Angstrom).
 //   r_cut            Outer cutoff radius (Angstrom).
 //   N                Number of Chebyshev radial basis functions (T_0 .. T_{N-1}).
-//   p, q             Generalized Agnesi exponents (q >= p > 0, typically p=2, q=4).
+//   p, q             Generalized Agnesi exponents (q > p > 0 and q > 1, typically p=2, q=4).
 //   cutoff_type      Cutoff envelope family applied to the radial basis.
 //   cutoff_hyps      Hyperparameters forwarded to the cutoff function
 //                    (ignored for Quadratic and None; {p_cut} for Polynomial;
@@ -263,7 +263,7 @@ struct CXF_AgnesiParams {
 //                    (stricter left-wall behavior, recommended for force-trained models).
 //                    If false, analyzes the Energy value basis R_n(r).
 //
-// Define DEBUG_AUTO_R0 before compiling agnesi_auto_r0.cpp to print detailed
+// Define DEBUG_AUTO_R0 before compiling radial.cpp to print detailed
 // diagnostic output for every call.
 double compute_agnesi_auto_r0(
 	CPKInstance & inst,

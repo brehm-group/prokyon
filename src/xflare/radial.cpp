@@ -765,7 +765,7 @@ void eval_cutoff(
 
 
 // Holds the exact lambda=0 orthonormalized radial basis for a single trial r0.
-// Built via column-equilibrated, column-pivoted Householder QR on a Möbius-stretched
+// Built via column-equilibrated, column-pivoted Householder QR on a Moebius-stretched
 // quadrature grid, so there is no Gram matrix (G = A^T A) and no ridge parameter lambda.
 struct QrBasis {
 
@@ -800,7 +800,7 @@ struct QrBasis {
 
 
 
-	// Builds the QR factorization on a Möbius-stretched quadrature grid concentrating
+	// Builds the QR factorization on a Moebius-stretched quadrature grid concentrating
 	// half its nodes in [0, r_mid] so oscillations near small r0 are always resolved.
 	void build(
 			double trial_r0, double r_cut_in, int N_in, double p_in, double q_in,
@@ -827,7 +827,7 @@ struct QrBasis {
 		if (dim <= 0)
 			return;
 
-		// Smooth Möbius-stretched midpoint quadrature over [0, r_cut]
+		// Smooth Moebius-stretched midpoint quadrature over [0, r_cut]
 		const double r_mid = std::min( std::max( 1.3 * r0, 0.03 * r_cut ), 0.5 * r_cut );
 		const double c_map = r_mid / std::max( r_cut - r_mid, 1e-12 );
 		const double dt = 1.0 / num_quad;
@@ -1205,7 +1205,9 @@ double compute_agnesi_auto_r0(
 
 
 	// Build log-spaced coarse grid on [r0_lo, r0_hi] (dense at small r0) plus r_min_safe
-	const int N_LOG = 28;
+	// About 0.02 A apart near r0 = 1.8 A: resolves the stretches where the bowl ratio exceeds beta,
+	// and matches the length scale of the soft crossing below
+	const int N_LOG = 28 * 8;
 	std::vector<double> r_grid;
 	r_grid.reserve( N_LOG + 2 );
 	const double log_ratio = std::log( r0_hi / r0_lo );
@@ -1258,6 +1260,8 @@ double compute_agnesi_auto_r0(
 
 	if (grid[ anchor_idx ].bowl <= beta) {
 
+		// First crossing of beta, refined by bisection; jumps where a bump of the bowl ratio crosses beta
+		/*
 		int cross_idx = -1;
 		for (int i = anchor_idx + 1; i <= M; i++) {
 			if (grid[ i ].bowl > beta) {
@@ -1279,6 +1283,22 @@ double compute_agnesi_auto_r0(
 					b = mid;
 			}
 			r_bowl = a;
+		}
+		*/
+
+		// Soft first crossing: walk up from the anchor and stop with a chance that rises smoothly as the
+		// bowl ratio nears beta; r_bowl is the expected stopping point, continuous in the bowl ratios
+		const double soft_tau = 0.01; // Width of the transition, in units of the bowl ratio
+		const double soft_len = 0.02; // Mean walking distance at bowl ratio = beta (Angstrom)
+		double survive = 1.0;
+		r_bowl = grid[ anchor_idx ].r0;
+		for (int i = anchor_idx; i < M; i++) {
+			const double h = grid[ i + 1 ].r0 - grid[ i ].r0;
+			const double hazard = std::exp( std::min( (grid[ i ].bowl - beta) / soft_tau, 50.0 ) ) / soft_len;
+			r_bowl += survive * -std::expm1( -h * hazard ) / hazard; // Expected advance in this interval, h for a tiny hazard
+			survive *= std::exp( -h * hazard );
+			if (survive < 1.0e-12)
+				break;
 		}
 
 	} else {
@@ -1386,7 +1406,7 @@ double compute_agnesi_auto_r0(
 
 	#ifdef DEBUG_AUTO_R0
 		{
-			QrBasis qr_final;
+			QrBasis qr_final( inst );
 			qr_final.build( r_auto, r_cut, N, p, q, cutoff_type, cutoff_hyps, use_force_basis );
 			double bowl_final = 0.0, w_min_final = 0.0;
 			eval_bowl_stats( qr_final, r_min_safe, r_upper, bowl_final, w_min_final );
@@ -1400,7 +1420,7 @@ double compute_agnesi_auto_r0(
 				f_rel_final = f_r0 / std::max( f_rmin, 1e-12 );
 			}
 
-			std::printf(
+			inst.pkiprintf(
 				"[AUTO_R0] r_min=%.3f r_cut=%.3f N=%d p=%.2f q=%.2f mode=%s\n"
 				"          limits: r_bowl=%.4f (beta=%.2f), r_detach=%.4f (rho_max=%.2f), r_cap=%.4f (f_min=%.2f)\n"
 				"          selected r0=%.4f A (bound by %s) | at r_min: w_QR=%.4f A, bowl=%.2fx, rho_det=%.3f, f_rel=%.3f, rank=%d/%d\n",

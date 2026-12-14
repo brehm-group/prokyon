@@ -79,7 +79,7 @@ restart = false
 
 	# Number of atom environments with highest force error to be added to the sparse set (default: 0)
 	high_err_nenvs = 0
-	# Force error threshold for selecting high-error atom environments (kJ/mol·Angstrom) (default: 20.0, 0 = no threshold)
+	# Force error threshold for selecting high-error atom environments (kJ/mol/Angstrom) (default: 20.0, 0 = no threshold)
 	high_err_thresh = 20.0
 	# Sparsification method used to cap the number of sparse atom environments: {None, CUR} (default: CUR)
 	sparse_method = CUR
@@ -96,7 +96,7 @@ restart = false
 	solver_method = Cholesky_C
 
 	# Write the sparse atom clusters/environments to clusters.xyz (default: false)
-	# Positions relative to the central atom, reference forces in kJ/mol/A
+	# Positions relative to the central atom, reference forces in kJ/mol/Angstrom
 	write_clusters = false
 	# Write each reference frame to structures.xyz (extended XYZ), including frames CUR drops later (default: false)
 	write_archive = false
@@ -107,7 +107,7 @@ restart = false
 	# On [0, cutoff], scaled to 1 for the first function at r = 0; one file per central and neighbor species pair unless all pairs are the same
 	export_radial_basis = false
 
-	# One <Kernel> section per kernel; several kernels are allowed
+	# One <Kernel> section per GP kernel; several kernels are allowed
 	# Without any <Kernel> section, the default option shown here is used
 	<Kernel>
 
@@ -137,8 +137,8 @@ restart = false
 
 			# How the cutoff matrix is built from cutoff value(s) {uniform, central, neighbor, pairs}:
 			# uniform  : requires a single value used for all atom species (default)
-			# central  : requires n values, the cutoff of each species as the central atom
-			# neighbor : requires n values, the visibility range of each species as a neighbor
+			# central  : requires n values, the cutoff of each species as the central atom, e.g. {c_1, c_2, c_3} for 3 species
+			# neighbor : requires n values, the visibility range of each species as a neighbor, e.g. {c_1, c_2, c_3} for 3 species
 			# pairs    : requires n*(n+1)/2 values, the cutoff per pair of species, e.g. {c_11, c_12, c_13, c_22, c_23, c_33} for 3 species
 			# Species are ordered by first appearance in the trajectory
 			cutoff_mode = uniform
@@ -158,16 +158,16 @@ restart = false
 
 			# How the radial basis sizes are given by nbas_rad {uniform, neighbor}:
 			# uniform  : requires a single value used for all atom species (default)
-			# neighbor : requires n values, the number of radial basis functions of each species as a neighbor
+			# neighbor : requires n values, the number of radial basis functions of each species as a neighbor, e.g. {nb_1, nb_2, nb_3} for 3 species
 			nbas_rad_mode = uniform
-			# Number of radial basis functions (default: B1: 28, B2*: 12, B3: 8), one value per species with nbas_rad_mode = neighbor
+			# Number of radial basis functions (default: B1: 28, B2*: 12, B3: 8)
 			nbas_rad = 12
 			# Radial basis set: {chebyshev, agnesi} (default: chebyshev)
 			# chebyshev : Chebyshev polynomials of the distance on [0, cutoff]
 			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance
-			#             (exponents agnesi_p and agnesi_q, r0 per central/neighbor species pair from covalent radii, cutoffs and nbas_rad)
+			#             (exponents agnesi_p and agnesi_q; r0 per central/neighbor species pair, set automatically from the
+			#             closest expected distance of the pair, the cutoff, nbas_rad, agnesi_p, agnesi_q and the cutoff function)
 			radial_basis = chebyshev
-			# agnesi: the r0 rule is calibrated for p = 2, q = 4; other values may lose resolution near the closest distances
 			# agnesi: exponents p and q of the Agnesi transform, q > p > 0 and q > 1 (default: 2.0, 4.0)
 			agnesi_p = 2.0
 			agnesi_q = 4.0

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <utility>
@@ -11,6 +13,7 @@
 #include "../../src/xflare/descriptors/b2_norm.h"
 #include "../../src/xflare/descriptors/b2_simple.h"
 #include "../../src/xflare/descriptors/b3.h"
+#include "../../src/xflare/radial.h"
 
 
 
@@ -38,13 +41,20 @@ protected:
 		return r0;
 	}
 
+	// As Parse_Input() does: init_agnesi() switches the basis, Init() sets r0, p and q
+	template <typename DescriptorType>
+	static void set_agnesi(DescriptorType & desc, const CPKLAMatrixD & r0) {
+		desc.init_agnesi();
+		desc.m_agnesi_params.Init(r0, desc.m_cutoffs, 2.0, 4.0, desc.m_descriptor_name.c_str());
+	}
+
 	// A descriptor with the non-symmetric cutoff matrix (matrix path, y_rc and inv_span differ per pair)
 	template <typename DescriptorType>
 	std::unique_ptr<DescriptorType> make(const std::vector<int> & settings, bool agnesi) {
 		auto desc = std::make_unique<DescriptorType>(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps,
 			settings, asymmetric_cutoffs());
 		if (agnesi)
-			desc->init_agnesi(r0_matrix(), 2.0, 4.0);
+			set_agnesi(*desc, r0_matrix());
 		return desc;
 	}
 
@@ -78,7 +88,7 @@ protected:
 	template <typename DescriptorType>
 	std::unique_ptr<DescriptorType> make_r0(const std::vector<int> & settings, const CPKLAMatrixD & r0) {
 		auto desc = make<DescriptorType>(settings, false);
-		desc->init_agnesi(r0, 2.0, 4.0);
+		set_agnesi(*desc, r0);
 		return desc;
 	}
 
@@ -203,8 +213,8 @@ TEST_F(AgnesiTest, ConstantMatrixMatchesScalarB2) {
 	CXF_B2 desc_matrix(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, settings,
 		CPKLAMatrixD::Constant(m_IN, nos, nos, cutoff));
 
-	desc_scalar.init_agnesi(r0_matrix(), 2.0, 4.0);
-	desc_matrix.init_agnesi(r0_matrix(), 2.0, 4.0);
+	set_agnesi(desc_scalar, r0_matrix());
+	set_agnesi(desc_matrix, r0_matrix());
 
 	CXF_DescriptorValues vals_scalar = compute(desc_scalar);
 	CXF_DescriptorValues vals_matrix = compute(desc_matrix);
@@ -307,25 +317,56 @@ TEST_F(AgnesiTest, RejectsBadR0Matrix) {
 
 	CXF_B2 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, {nos, N, lmax}, asymmetric_cutoffs());
 
-	EXPECT_DEATH(desc.init_agnesi(CPKLAMatrixD::Constant(m_IN, nos - 1, nos - 1, 1.4), 2.0, 4.0), "");
+	EXPECT_DEATH(desc.m_agnesi_params.Init(CPKLAMatrixD::Constant(m_IN, nos - 1, nos - 1, 1.4), desc.m_cutoffs, 2.0, 4.0,
+		desc.m_descriptor_name.c_str()), "");
 }
 
 
 // ---------------------------------------------------------------------------
-// The r0 rule of the model, per direction (central c, neighbor n): fitted from the closest expected
-// distance of the pair and nbas_rad[ n ], at most half of cutoffs( c, n )
+// The automatic r0 of one direction: finite, inside its search range [ r0_lo, r0_hi ], and repeatable
+// ---------------------------------------------------------------------------
+TEST_F(AgnesiTest, AutoR0WithinSearchRange) {
+
+	struct Cut { CutoffType type; std::vector<double> hyps; };
+	const std::vector<Cut> cuts = {
+		{CutoffType::Quadratic, {}}, {CutoffType::Polynomial, {5.0}},
+		{CutoffType::RationalHermite, {0.5, 1.4}}, {CutoffType::None, {}}
+	};
+
+	for (const Cut & cut : cuts)
+		for (const auto & [p, q] : std::vector<std::pair<double, double>>{{2.0, 4.0}, {1.5, 3.5}})
+			for (int n : {2, 6, 14})
+				for (double rc : {3.5, 5.0})
+					for (double rmin : {0.8, 1.4}) {
+						// The search range of compute_agnesi_auto_r0()
+						const double r0_lo = std::min(0.25, 0.25 * rc);
+						const double r0_hi = std::max(r0_lo + 0.05, rc - 0.10);
+
+						const double r0 = compute_agnesi_auto_r0(m_IN, rmin, rc, n, p, q, cut.type, cut.hyps);
+
+						ASSERT_TRUE(std::isfinite(r0)) << "N " << n << ", rc " << rc << ", r_min " << rmin;
+						EXPECT_GE(r0, r0_lo) << "N " << n << ", rc " << rc << ", r_min " << rmin;
+						EXPECT_LE(r0, r0_hi) << "N " << n << ", rc " << rc << ", r_min " << rmin;
+						EXPECT_EQ(r0, compute_agnesi_auto_r0(m_IN, rmin, rc, n, p, q, cut.type, cut.hyps));
+					}
+}
+
+
+// ---------------------------------------------------------------------------
+// The r0 matrix of the model, per direction (central c, neighbor n): the automatic r0 from the closest
+// expected distance of the pair, cutoffs( c, n ) and nbas_rad[ n ]
 // ---------------------------------------------------------------------------
 TEST_F(AgnesiTest, R0MatrixRule) {
 
-	// The fits of the model for N = 4, 6, 8 and 10
-	auto fit4  = [](double rmin) { return (rmin - 0.054) / 0.842; };
-	auto fit6  = [](double rmin) { return (rmin - 0.031) / 0.673; };
-	auto fit8  = [](double rmin) { return (rmin - 0.015) / 0.582; };
-	auto fit10 = [](double rmin) { return (rmin - 0.012) / 0.519; };
+	// What agnesi_r0_matrix() has to pass for one direction
+	auto expected = [&](double rmin, double rc, int nbas) {
+		return compute_agnesi_auto_r0(m_IN, rmin, rc, nbas, 2.0, 4.0, CutoffType::Quadratic, {});
+	};
 
 	auto rule = [&](const std::vector<int> & ordinals, const CPKLAMatrixD & cutoffs, const std::vector<int> & nbas_rad) {
 		const std::vector<std::string> labels(ordinals.size());
-		return agnesi_r0_matrix(m_IN, labels, ordinals, cutoffs, nbas_rad, NULL, false);
+		return agnesi_r0_matrix(m_IN, NULL, NULL, labels, ordinals, cutoffs, nbas_rad, NULL, 2.0, 4.0,
+			CutoffType::Quadratic, {}, false);
 	};
 
 	// The closest expected distances are scaled down once, after the (here absent) preview adaptation
@@ -335,40 +376,38 @@ TEST_F(AgnesiTest, R0MatrixRule) {
 	const std::vector<int> h2o = {8, 1};
 	const CPKLAMatrixD uniform = CPKLAMatrixD::Constant(m_IN, 2, 2, 4.0);
 	const double d_oh = (0.66 + 0.31) * down; // Covalent radii
+	const double d_oo = 1.5 * down;
 	const double d_hh = 1.5 * down;
 
-	// N = 14: O-H from the N = 10 fit (1.676), O-O and H-H (2.604) capped at rc / 2
 	CPKLAMatrixD r0 = rule(h2o, uniform, {14, 14});
-	EXPECT_DOUBLE_EQ(r0(0, 1), fit10(d_oh));
-	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh));
-	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
-	EXPECT_DOUBLE_EQ(r0(1, 1), 2.0);
+	EXPECT_DOUBLE_EQ(r0(0, 1), expected(d_oh, 4.0, 14));
+	EXPECT_DOUBLE_EQ(r0(1, 0), expected(d_oh, 4.0, 14));
+	EXPECT_DOUBLE_EQ(r0(0, 0), expected(d_oo, 4.0, 14));
+	EXPECT_DOUBLE_EQ(r0(1, 1), expected(d_hh, 4.0, 14));
 
-	// Each fit covers the counts up to the next one
-	const std::vector<std::pair<int, double>> by_count = {
-		{1, fit4(d_oh)}, {5, fit4(d_oh)}, {6, fit6(d_oh)}, {7, fit6(d_oh)},
-		{8, fit8(d_oh)}, {9, fit8(d_oh)}, {10, fit10(d_oh)}, {36, fit10(d_oh)}
-	};
-	for (const auto & [n, expected] : by_count)
-		EXPECT_DOUBLE_EQ(rule(h2o, uniform, {n, n})(0, 1), expected) << "nbas_rad " << n;
+	// The count goes to the automatic r0 as it is
+	for (int n : {1, 4, 6, 10, 36})
+		EXPECT_DOUBLE_EQ(rule(h2o, uniform, {n, n})(0, 1), expected(d_oh, 4.0, n)) << "nbas_rad " << n;
 
 	// nbas_rad_mode = neighbor, O 14, H 6: each direction takes the count of its neighbor species
+	ASSERT_NE(expected(d_oh, 4.0, 6), expected(d_oh, 4.0, 14)) << "The counts give the same r0, so the test proves nothing";
 	r0 = rule(h2o, uniform, {14, 6});
-	EXPECT_DOUBLE_EQ(r0(0, 1), fit6(d_oh));  // O seeing H
-	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh)); // H seeing O
-	EXPECT_DOUBLE_EQ(r0(1, 1), fit6(d_hh));  // 1.980, below the cap
-	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
+	EXPECT_DOUBLE_EQ(r0(0, 1), expected(d_oh, 4.0, 6));  // O seeing H
+	EXPECT_DOUBLE_EQ(r0(1, 0), expected(d_oh, 4.0, 14)); // H seeing O
+	EXPECT_DOUBLE_EQ(r0(1, 1), expected(d_hh, 4.0, 6));
+	EXPECT_DOUBLE_EQ(r0(0, 0), expected(d_oo, 4.0, 14));
 
 	// cutoff_mode = neighbor, element (c, n) is the range of neighbor species n: O 4.0, H 3.0.
-	// Each direction is capped by its own cutoff.
+	// Each direction takes its own cutoff.
+	ASSERT_NE(expected(d_oh, 3.0, 14), expected(d_oh, 4.0, 14)) << "The cutoffs give the same r0, so the test proves nothing";
 	CPKLAMatrixD neighbor = uniform;
 	neighbor(0, 1) = 3.0;
 	neighbor(1, 1) = 3.0;
 	r0 = rule(h2o, neighbor, {14, 14});
-	EXPECT_DOUBLE_EQ(r0(0, 1), 1.5); // 1.676, capped
-	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh));
-	EXPECT_DOUBLE_EQ(r0(1, 1), 1.5);
-	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
+	EXPECT_DOUBLE_EQ(r0(0, 1), expected(d_oh, 3.0, 14));
+	EXPECT_DOUBLE_EQ(r0(1, 0), expected(d_oh, 4.0, 14));
+	EXPECT_DOUBLE_EQ(r0(1, 1), expected(d_hh, 3.0, 14));
+	EXPECT_DOUBLE_EQ(r0(0, 0), expected(d_oo, 4.0, 14));
 
 	// H switched off as neighbor (range 0.1) with a count of 1: O and H seeing H get a tiny r0,
 	// H seeing O keeps its own
@@ -376,19 +415,21 @@ TEST_F(AgnesiTest, R0MatrixRule) {
 	h_off(0, 1) = 0.1;
 	h_off(1, 1) = 0.1;
 	r0 = rule(h2o, h_off, {14, 1});
-	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(d_oh));
-	EXPECT_DOUBLE_EQ(r0(0, 1), 0.5 * 0.1);
-	EXPECT_DOUBLE_EQ(r0(1, 1), 0.5 * 0.1);
-	EXPECT_DOUBLE_EQ(r0(0, 0), 2.0);
+	EXPECT_DOUBLE_EQ(r0(1, 0), expected(d_oh, 4.0, 14));
+	EXPECT_DOUBLE_EQ(r0(0, 1), expected(d_oh, 0.1, 1));
+	EXPECT_DOUBLE_EQ(r0(1, 1), expected(d_hh, 0.1, 1));
+	EXPECT_LE(r0(0, 1), 0.1);
+	EXPECT_LE(r0(1, 1), 0.1);
+	EXPECT_DOUBLE_EQ(r0(0, 0), expected(d_oo, 4.0, 14));
 
-	// C, N, O with rc = 10.0 (no cap): C-C, C-N, C-O and O-O set, covalent radii otherwise
+	// C, N, O with rc = 10.0: C-C, C-N, C-O and O-O set, covalent radii otherwise
 	r0 = rule({6, 7, 8}, CPKLAMatrixD::Constant(m_IN, 3, 3, 10.0), {14, 14, 14});
-	EXPECT_DOUBLE_EQ(r0(0, 0), fit10(1.2 * down));
-	EXPECT_DOUBLE_EQ(r0(0, 1), fit10(1.15 * down));
-	EXPECT_DOUBLE_EQ(r0(0, 2), fit10(1.25 * down));
-	EXPECT_DOUBLE_EQ(r0(1, 1), fit10((0.71 + 0.71) * down));
-	EXPECT_DOUBLE_EQ(r0(1, 2), fit10((0.71 + 0.66) * down));
-	EXPECT_DOUBLE_EQ(r0(2, 2), fit10(1.5 * down));
+	EXPECT_DOUBLE_EQ(r0(0, 0), expected(1.2 * down, 10.0, 14));
+	EXPECT_DOUBLE_EQ(r0(0, 1), expected(1.15 * down, 10.0, 14));
+	EXPECT_DOUBLE_EQ(r0(0, 2), expected(1.25 * down, 10.0, 14));
+	EXPECT_DOUBLE_EQ(r0(1, 1), expected((0.71 + 0.71) * down, 10.0, 14));
+	EXPECT_DOUBLE_EQ(r0(1, 2), expected((0.71 + 0.66) * down, 10.0, 14));
+	EXPECT_DOUBLE_EQ(r0(2, 2), expected(1.5 * down, 10.0, 14));
 }
 
 
@@ -398,10 +439,12 @@ TEST_F(AgnesiTest, R0MatrixRule) {
 // ---------------------------------------------------------------------------
 TEST_F(AgnesiTest, R0MatrixPreviewAdaptation) {
 
-	auto fit10 = [](double rmin) { return (rmin - 0.012) / 0.519; };
+	auto expected = [&](double rmin) {
+		return compute_agnesi_auto_r0(m_IN, rmin, 10.0, 14, 2.0, 4.0, CutoffType::Quadratic, {});
+	};
 	const double down = 1.0 / 1.1;
 
-	// C, N, O with rc = 10.0 (no cap); table: C-C 1.2, C-N 1.15, C-O 1.25, N-N 1.42, N-O 1.37, O-O 1.5
+	// C, N, O with rc = 10.0; table: C-C 1.2, C-N 1.15, C-O 1.25, N-N 1.42, N-O 1.37, O-O 1.5
 	const std::vector<int> ordinals = {6, 7, 8};
 	const std::vector<std::string> labels = {"C", "N", "O"};
 	const CPKLAMatrixD cutoffs = CPKLAMatrixD::Constant(m_IN, 3, 3, 10.0);
@@ -416,17 +459,18 @@ TEST_F(AgnesiTest, R0MatrixPreviewAdaptation) {
 		{ 0.50, 1.20, 2.40 }   // O-O longer: ignored
 	};
 
-	const CPKLAMatrixD r0 = agnesi_r0_matrix(m_IN, labels, ordinals, cutoffs, {14, 14, 14}, snap, false);
+	const CPKLAMatrixD r0 = agnesi_r0_matrix(m_IN, NULL, NULL, labels, ordinals, cutoffs, {14, 14, 14}, snap, 2.0, 4.0,
+		CutoffType::Quadratic, {}, false);
 
-	EXPECT_DOUBLE_EQ(r0(0, 0), fit10(1.10 * down));
-	EXPECT_DOUBLE_EQ(r0(0, 1), fit10(1.15 * down));
-	EXPECT_DOUBLE_EQ(r0(1, 0), fit10(1.15 * down));
-	EXPECT_DOUBLE_EQ(r0(0, 2), fit10(0.8 * 1.25 * down));
-	EXPECT_DOUBLE_EQ(r0(2, 0), fit10(0.8 * 1.25 * down));
-	EXPECT_DOUBLE_EQ(r0(1, 1), fit10((0.71 + 0.71) * down));
-	EXPECT_DOUBLE_EQ(r0(1, 2), fit10(1.20 * down));
-	EXPECT_DOUBLE_EQ(r0(2, 1), fit10(1.20 * down));
-	EXPECT_DOUBLE_EQ(r0(2, 2), fit10(1.5 * down));
+	EXPECT_DOUBLE_EQ(r0(0, 0), expected(1.10 * down));
+	EXPECT_DOUBLE_EQ(r0(0, 1), expected(1.15 * down));
+	EXPECT_DOUBLE_EQ(r0(1, 0), expected(1.15 * down));
+	EXPECT_DOUBLE_EQ(r0(0, 2), expected(0.8 * 1.25 * down));
+	EXPECT_DOUBLE_EQ(r0(2, 0), expected(0.8 * 1.25 * down));
+	EXPECT_DOUBLE_EQ(r0(1, 1), expected((0.71 + 0.71) * down));
+	EXPECT_DOUBLE_EQ(r0(1, 2), expected(1.20 * down));
+	EXPECT_DOUBLE_EQ(r0(2, 1), expected(1.20 * down));
+	EXPECT_DOUBLE_EQ(r0(2, 2), expected(1.5 * down));
 
 	delete snap;
 }
