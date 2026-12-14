@@ -92,8 +92,6 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Flag(    "sparse_method",  "CUR",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_matrix", "Kuu",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_method", "sequential",  PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Integer( "nenvs_avg",      2000,          PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Integer( "nenvs_min",      500,           PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Integer( "ref_initial",    2,             PK_DATABASE_SOURCE_DEFAULT );
 
@@ -177,6 +175,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		sec_kernel->CreateMissingEntry_Integer( "env_buffer",            400,     PK_DATABASE_SOURCE_DEFAULT );
 
+		// The defaults of nenvs_avg and nenvs_min depend on the descriptor type, they are set below
+
 		// A missing descriptor is reported in InitializeModel()
 		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL)
 			continue;
@@ -197,19 +197,25 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		if (Match( ts, "B1" )) {
 
 			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    7.0,  "A",  PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  28,         PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  12,         PK_DATABASE_SOURCE_DEFAULT );
+			sec_kernel->CreateMissingEntry_Integer( "nenvs_avg", 1200,       PK_DATABASE_SOURCE_DEFAULT );
+			sec_kernel->CreateMissingEntry_Integer( "nenvs_min", 400,        PK_DATABASE_SOURCE_DEFAULT );
 
 		} else if (Match( ts, "B3" )) {
 
 			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    2.8,  "A",  PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  8,          PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  6,          PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "lmax",      3,          PK_DATABASE_SOURCE_DEFAULT );
+			sec_kernel->CreateMissingEntry_Integer( "nenvs_avg", 1500,       PK_DATABASE_SOURCE_DEFAULT );
+			sec_kernel->CreateMissingEntry_Integer( "nenvs_min", 500,        PK_DATABASE_SOURCE_DEFAULT );
 
 		} else { // B2 or other
 
 			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    3.7,  "A",  PK_DATABASE_SOURCE_DEFAULT );
-			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  12,         PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  8,          PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "lmax",      3,          PK_DATABASE_SOURCE_DEFAULT );
+			sec_kernel->CreateMissingEntry_Integer( "nenvs_avg", 2000,       PK_DATABASE_SOURCE_DEFAULT );
+			sec_kernel->CreateMissingEntry_Integer( "nenvs_min", 600,        PK_DATABASE_SOURCE_DEFAULT );
 		}
 
 		sec_desc->CreateMissingEntry_Flag( "cutoff_mode", "uniform", PK_DATABASE_SOURCE_DEFAULT );
@@ -366,48 +372,23 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	if (!m_pDBModelSection->GetInteger( m_iAvgEnvPerType, "nenvs_avg", "CPKModel_XFlare::Parse_Input()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (m_iAvgEnvPerType < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_avg\" must be at least 0, but %d was given in input line %d.\n\n",
-			m_iAvgEnvPerType, li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if (!m_pDBModelSection->GetInteger( m_iMinEnvPerType, "nenvs_min", "CPKModel_XFlare::Parse_Input()", &li ))
-		return PK_ERR_INVALID_FILE_FORMAT;
-
-	if (m_iMinEnvPerType < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" must be at least 0, but %d was given in input line %d.\n\n",
-			m_iMinEnvPerType, li );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
-	if ((m_iAvgEnvPerType > 0) && (m_iMinEnvPerType > m_iAvgEnvPerType)) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" (%d) must not exceed \"nenvs_avg\" (%d).\n\n",
-			m_iMinEnvPerType, m_iAvgEnvPerType );
-		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-
 	// The CUR settings were read above (so they count as known), but without CUR they have no effect
 	if (!m_bCUR) {
 
 		bool cur_given = false;
 
-		const char *cur_keys[ 4 ] = { "scoring_matrix", "scoring_method", "nenvs_avg", "nenvs_min" };
-		for (z=0;z<4;z++)
+		const char *cur_keys[ 2 ] = { "scoring_matrix", "scoring_method" };
+		for (z=0;z<2;z++)
 			if (m_pDBModelSection->GetNextEntryByKey( cur_keys[ z ] )->GetSource() != PK_DATABASE_SOURCE_DEFAULT)
 				cur_given = true;
 
-		// env_buffer is set per kernel
+		// env_buffer, nenvs_avg and nenvs_min are set per kernel
+		const char *cur_kernel_keys[ 3 ] = { "env_buffer", "nenvs_avg", "nenvs_min" };
 		const CPKDatabaseSection *sec_cur = NULL;
 		while ((sec_cur = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_cur )) != NULL)
-			if (sec_cur->GetNextEntryByKey( "env_buffer" )->GetSource() != PK_DATABASE_SOURCE_DEFAULT)
-				cur_given = true;
+			for (z=0;z<3;z++)
+				if (sec_cur->GetNextEntryByKey( cur_kernel_keys[ z ] )->GetSource() != PK_DATABASE_SOURCE_DEFAULT)
+					cur_given = true;
 
 		if (cur_given)
 			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: CUR settings are ignored because sparse_method = None.\n\n" );
@@ -919,6 +900,41 @@ int CPKModel_XFlare::Parse_Input() {
 				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
+
+
+		// Read after the descriptor type, which sets their defaults
+		int avg_nenvs, min_nenvs;
+
+		if (!sec_kernel->GetInteger( avg_nenvs, "nenvs_avg", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (avg_nenvs < 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_avg\" must be at least 0, but %d was given in input line %d.\n\n",
+				avg_nenvs, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		if (!sec_kernel->GetInteger( min_nenvs, "nenvs_min", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+
+		if (min_nenvs < 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" must be at least 0, but %d was given in input line %d.\n\n",
+				min_nenvs, li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		if ((avg_nenvs > 0) && (min_nenvs > avg_nenvs)) {
+			// A default nenvs_min the user never set would be confusing in the message
+			const bool min_default = (sec_kernel->GetNextEntryByKey( "nenvs_min" )->GetSource() == PK_DATABASE_SOURCE_DEFAULT);
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" (%d%s%s) must not exceed \"nenvs_avg\" (%d) in \"Kernel\" section in input line %d.\n\n",
+				min_nenvs, min_default ? ", the default for " : "", min_default ? fp.m_sDescriptorType.c_str() : "",
+				avg_nenvs, sec_kernel->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+
+		m_iaAvgEnvPerType.push_back( avg_nenvs );
+		m_iaMinEnvPerType.push_back( min_nenvs );
+
 
 		const char *cutoff_function, *radial_basis;
 		int cutoff_polynomial_expo;
@@ -2095,6 +2111,8 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 	} else if (Match( m_pTempParameter->m_sParameterName, "nenvs_min" )) {
 	/*******************************************************************************************************/
 
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
@@ -2109,13 +2127,20 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 		}
 
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "nenvs_min", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		if (!sec_kernel->CreateOrReplaceEntry_Integer( "nenvs_min", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
 	} else if (Match( m_pTempParameter->m_sParameterName, "nenvs_avg" )) {
 	/*******************************************************************************************************/
 
+		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
+
 		if (m_pTempParameter->m_oaValues.size() != 1) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
@@ -2130,7 +2155,12 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 		}
 
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "nenvs_avg", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
+
+		if (sec_kernel == NULL)
+			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
+
+		if (!sec_kernel->CreateOrReplaceEntry_Integer( "nenvs_avg", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/

@@ -1188,12 +1188,13 @@ int CPKLAMatrixD_Eigen::ColPivQR( CPKLAMatrixD_Eigen & R_out, std::vector<int> &
 		return 0;
 	}
 
-	PK_TIMER_START_3( LINALG_QR_Actual );
-	// The actual QR decomposition is computed in the constructor here
-	Eigen::ColPivHouseholderQR<Eigen::MatrixXd> qr( mat );
-	PK_TIMER_STOP_3( LINALG_QR_Actual );
-
+	Eigen::ColPivHouseholderQR<Eigen::MatrixXd> qr( rows, cols );
 	qr.setThreshold( relTol );
+
+	PK_TIMER_START_3( LINALG_QR_Actual );
+	// The actual QR decomposition is computed in compute() here
+	qr.compute( mat );
+	PK_TIMER_STOP_3( LINALG_QR_Actual );
 
 	int rank = (int)qr.rank();
 

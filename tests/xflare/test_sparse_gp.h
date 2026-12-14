@@ -1207,8 +1207,8 @@ protected:
 					CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 					gp.m_CUR_method = cur_method;
 					gp.m_CUR_seq_scores = (seq != 0);
-					gp.m_avg_env_per_type = 0;
-					gp.m_min_env_per_type = 2; // flat cap of two envs per type
+					gp.m_avg_env_per_type.assign(kernels.size(), 0);
+					gp.m_min_env_per_type.assign(kernels.size(), 2); // flat cap of two envs per type
 
 					gp.add_training_structure(*struc_1);
 					gp.add_all_environments(*struc_1, false); // No CUR

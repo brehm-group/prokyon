@@ -634,8 +634,8 @@ TEST_F(SparseGPTest, CURTypeCapsFlatWhenAvgZero) {
 
 	const int n_types = sparse_gp->m_sparse_descriptors[0].m_n_types;
 
-	sparse_gp->m_avg_env_per_type = 0;
-	sparse_gp->m_min_env_per_type = 7;
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 0);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), 7);
 	// A composition is set, but it must be ignored entirely
 	sparse_gp->m_counts_per_type = std::vector<int>(n_types, 3);
 
@@ -661,8 +661,8 @@ TEST_F(SparseGPTest, CURTypeCapsAllZeroCounts) {
 
 	const int n_types = sparse_gp->m_sparse_descriptors[0].m_n_types;
 
-	sparse_gp->m_avg_env_per_type = 12;
-	sparse_gp->m_min_env_per_type = 3;
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 12);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), 3);
 
 	sparse_gp->m_counts_per_type = std::vector<int>(n_types, 0);
 
@@ -685,8 +685,8 @@ TEST_F(SparseGPTest, CURTypeCapsAnchorsAtMean) {
 
 	const int n_types = sparse_gp->m_sparse_descriptors[0].m_n_types;
 
-	sparse_gp->m_avg_env_per_type = 10;
-	sparse_gp->m_min_env_per_type = 3;
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 10);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), 3);
 	sparse_gp->m_counts_per_type = std::vector<int>(n_types, 1); // s_avg == 1.0 exactly
 
 	const std::vector<int> caps = sparse_gp->CUR_type_caps(0);
@@ -709,16 +709,47 @@ TEST_F(SparseGPTest, CURTypeCapsFloorBites) {
 	if (n_types < 2)
 		GTEST_SKIP() << "Needs at least 2 atom types";
 
-	sparse_gp->m_avg_env_per_type = 100;
-	sparse_gp->m_min_env_per_type = 20;
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 100);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), 20);
 	sparse_gp->m_counts_per_type = std::vector<int>(n_types, 1);
 	sparse_gp->m_counts_per_type[0] = 100; // one dominant type carries s_avg close to sqrt(100)
 
 	const std::vector<int> caps = sparse_gp->CUR_type_caps(0);
 
-	EXPECT_GT(caps[0], sparse_gp->m_min_env_per_type) << "The dominant type must exceed the floor";
+	EXPECT_GT(caps[0], sparse_gp->m_min_env_per_type[0]) << "The dominant type must exceed the floor";
 	for (int t = 1; t < n_types; t++)
-		EXPECT_EQ(caps[t], sparse_gp->m_min_env_per_type) << "Rare type " << t << " was not floored";
+		EXPECT_EQ(caps[t], sparse_gp->m_min_env_per_type[0]) << "Rare type " << t << " was not floored";
+}
+
+
+// ------------------------------------------------------------
+// CUR Per-Type Caps (Each Kernel Has Its Own Values)
+// ------------------------------------------------------------
+// CUR_type_caps(k) must use kernel k's own avg_env_per_type and min_env_per_type:
+// a flat cap for kernel 0, the composition-anchored cap for kernel 1.
+TEST_F(SparseGPTest, CURTypeCapsPerKernel) {
+
+	ASSERT_GE((int)kernels.size(), 2) << "Needs at least two kernels";
+
+	sparse_gp->add_training_structure(*struc_1);
+	sparse_gp->add_all_environments(*struc_1, false); // No CUR
+
+	const int n_types = sparse_gp->m_sparse_descriptors[0].m_n_types;
+
+	sparse_gp->m_counts_per_type = std::vector<int>(n_types, 1); // s_avg == 1.0 exactly
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 0);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), 4);
+	sparse_gp->m_avg_env_per_type[1] = 10;
+	sparse_gp->m_min_env_per_type[1] = 3;
+
+	const std::vector<int> caps_0 = sparse_gp->CUR_type_caps(0);
+	const std::vector<int> caps_1 = sparse_gp->CUR_type_caps(1);
+	ASSERT_EQ((int)caps_0.size(), n_types);
+	ASSERT_EQ((int)caps_1.size(), n_types);
+	for (int t = 0; t < n_types; t++) {
+		EXPECT_EQ(caps_0[t], 4)  << "Kernel 0 (flat cap) at type " << t;
+		EXPECT_EQ(caps_1[t], 10) << "Kernel 1 (anchored at its own avg) at type " << t;
+	}
 }
 
 
@@ -760,8 +791,8 @@ TEST_F(SparseGPTest, CURKuuDropsMostRedundantFirst) {
 	}
 
 	// Flat cap at the old maximum: tmax is now the only over-cap type
-	sparse_gp->m_avg_env_per_type = 0;
-	sparse_gp->m_min_env_per_type = before[tmax];
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 0);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), before[tmax]);
 
 	sparse_gp->CUR_Kuu();
 
@@ -791,7 +822,7 @@ TEST_F(SparseGPTest, CURKuuNoOpBelowCaps) {
 
 	// Default caps (avg_env_per_type == 0 -> flat cap at min_env_per_type)
 	const std::vector<int> before = counts(0);
-	ASSERT_LT(before[argmax_type(before)], sparse_gp->m_min_env_per_type)
+	ASSERT_LT(before[argmax_type(before)], sparse_gp->m_min_env_per_type[0])
 		<< "The fixture must stay below the default cap for this to be a no-op";
 
 	// Snapshot before CUR
@@ -836,8 +867,8 @@ TEST_F(SparseGPTest, CURKuuCapsAllTypes) {
 	const int n_present = count_present_types(before);
 	const int initial_kuf_cols = stacked_Kuf(*sparse_gp).GetCols();
 
-	sparse_gp->m_avg_env_per_type = 0;
-	sparse_gp->m_min_env_per_type = 1; // flat cap of one env per type
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 0);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), 1); // flat cap of one env per type
 
 	sparse_gp->CUR_Kuu();
 
@@ -874,8 +905,8 @@ TEST_F(SparseGPTest, CURKuuAfterPrune) {
 		GTEST_SKIP() << "Needs a type with at least 2 atoms (environments)";
 
 	// Trim the most populated type(s) by one env; the survivors stay distinct
-	sparse_gp->m_avg_env_per_type = 0;
-	sparse_gp->m_min_env_per_type = n_max - 1;
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 0);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), n_max - 1);
 
 	sparse_gp->CUR_Kuu();
 
@@ -1144,8 +1175,8 @@ TEST_F(SparseGPTest, RunCURRespectsCapsAllMethods) {
 			CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 			gp.m_CUR_method = method;
 			gp.m_CUR_seq_scores = (seq != 0);
-			gp.m_avg_env_per_type = 0;
-			gp.m_min_env_per_type = 1; // flat cap of one env per type
+			gp.m_avg_env_per_type.assign(kernels.size(), 0);
+			gp.m_min_env_per_type.assign(kernels.size(), 1); // flat cap of one env per type
 
 			// KnK is built from Kuf, so the labels must be present
 			gp.add_training_structure(*struc_1);
@@ -1247,8 +1278,8 @@ TEST_F(SparseGPTest, CURPrunesKernelsWithFullBuffer) {
 	const CPKLAMatrixD old_Kuu_1 = sparse_gp->m_Kuu_kernels[1];
 
 	// Flat cap of one env per type
-	sparse_gp->m_avg_env_per_type = 0;
-	sparse_gp->m_min_env_per_type = 1;
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 0);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), 1);
 
 	sparse_gp->run_CUR(prune_kernel);
 
@@ -1276,6 +1307,58 @@ TEST_F(SparseGPTest, CURPrunesKernelsWithFullBuffer) {
 	EXPECT_EQ(sparse_gp->m_Kuu.GetRows(), sum_clusters) << "Number of Kuu rows do not match";
 	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetRows(), sum_clusters) << "Number of Kuf rows do not match";
 	EXPECT_EQ(stacked_Kuf(*sparse_gp).GetCols(), sparse_gp->m_n_labels) << "Number of Kuf cols do not match";
+}
+
+
+// ------------------------------------------------------------
+// CUR (Each Kernel Is Pruned to Its Own Caps)
+// ------------------------------------------------------------
+// With a flat cap of 1 for kernel 0 and n_max - 1 for kernel 1, every CUR method
+// and scoring path must prune each kernel to its own cap.
+TEST_F(SparseGPTest, CURPrunesToEachKernelsCaps) {
+
+	ASSERT_GE((int)kernels.size(), 2) << "Needs at least two kernels";
+
+	for (int seq = 0; seq <= 1; seq++) {
+		for (int method = 1; method <= 3; method++) {
+
+			CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
+			gp.m_CUR_method = method;
+			gp.m_CUR_seq_scores = (seq != 0);
+
+			// KnK is built from Kuf, so the labels must be present
+			gp.add_training_structure(*struc_1);
+			gp.add_all_environments(*struc_1, false); // No CUR
+
+			std::vector<std::vector<int> > before(kernels.size());
+			for (size_t k = 0; k < kernels.size(); k++)
+				before[k] = gp.m_sparse_descriptors[k].m_n_clusters_by_type;
+			const int n_max = before[1][argmax_type(before[1])];
+			if (n_max < 3)
+				GTEST_SKIP() << "Needs a type with at least 3 atoms (environments)";
+
+			// Flat caps: 1 for kernel 0, n_max - 1 for the other kernels
+			std::vector<int> caps(kernels.size(), n_max - 1);
+			caps[0] = 1;
+			gp.m_avg_env_per_type.assign(kernels.size(), 0);
+			gp.m_min_env_per_type = caps;
+
+			gp.run_CUR();
+
+			int sum_clusters = 0;
+			for (size_t k = 0; k < kernels.size(); k++) {
+				const std::vector<int>& after = gp.m_sparse_descriptors[k].m_n_clusters_by_type;
+				for (size_t t = 0; t < after.size(); t++)
+					EXPECT_EQ(after[t], std::min(before[k][t], caps[k]))
+						<< "method " << method << " (seq " << seq << "), kernel " << k << ", type " << t;
+				sum_clusters += gp.m_sparse_descriptors[k].m_n_clusters;
+			}
+
+			EXPECT_EQ(gp.m_n_sparse, sum_clusters)      << "Number of clusters do not match for method " << method << " (seq " << seq << ")";
+			EXPECT_EQ(gp.m_Kuu.GetRows(), sum_clusters) << "Number of Kuu rows do not match for method " << method << " (seq " << seq << ")";
+			EXPECT_EQ(stacked_Kuf(gp).GetRows(), sum_clusters) << "Number of Kuf rows do not match for method " << method << " (seq " << seq << ")";
+		}
+	}
 }
 
 
@@ -1336,8 +1419,8 @@ TEST_F(SparseGPTest, CUROneShotScoresEraseWholeFamily) {
 
 	// Flat cap at the old count: exactly the 3 duplicate copies must go
 	sparse_gp->m_CUR_seq_scores = false;
-	sparse_gp->m_avg_env_per_type = 0;
-	sparse_gp->m_min_env_per_type = before[tmax];
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 0);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), before[tmax]);
 
 	sparse_gp->CUR_Kuu();
 
@@ -1415,8 +1498,8 @@ TEST_F(SparseGPTest, CURSeqScoresKeepsOneCopyPerFamily) {
 
 	// Flat cap at the old count: exactly the 3 duplicate copies must go
 	sparse_gp->m_CUR_seq_scores = true;
-	sparse_gp->m_avg_env_per_type = 0;
-	sparse_gp->m_min_env_per_type = before[tmax];
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 0);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), before[tmax]);
 
 	sparse_gp->CUR_Kuu();
 
@@ -1456,8 +1539,8 @@ TEST_F(SparseGPTest, CURSeqScoresMatchesOneShotOnPairs) {
 
 		CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
 		gp.m_CUR_seq_scores = (seq != 0);
-		gp.m_avg_env_per_type = 0;
-		gp.m_min_env_per_type = before[tmax];
+		gp.m_avg_env_per_type.assign(kernels.size(), 0);
+		gp.m_min_env_per_type.assign(kernels.size(), before[tmax]);
 
 		gp.add_training_structure(*struc_1);
 		gp.add_all_environments(*struc_1, false); // No CUR
@@ -2113,8 +2196,8 @@ TEST_F(SparseGPTest, CURKuuKeepsPopulatedFrames) {
 	ASSERT_EQ(sparse_gp->m_n_strucs, 2);
 
 	// Flat cap at the old maximum: only tmax is over cap, by exactly one env
-	sparse_gp->m_avg_env_per_type = 0;
-	sparse_gp->m_min_env_per_type = before[tmax];
+	sparse_gp->m_avg_env_per_type.assign(kernels.size(), 0);
+	sparse_gp->m_min_env_per_type.assign(kernels.size(), before[tmax]);
 
 	sparse_gp->CUR_Kuu();
 

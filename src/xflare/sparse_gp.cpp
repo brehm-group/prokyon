@@ -108,8 +108,6 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	m_frame_id_counter = 0;
 	m_CUR_method = XFLARE_CUR_KUU; // default: Kuu-based CUR
 	m_CUR_seq_scores = true; // default: sequential scoring
-	m_avg_env_per_type = 0; // per-type cap (0 = flat cap at min_env_per_type)
-	m_min_env_per_type = 500; // floor for the per-type cap
 	m_eps_floor = 1.0e-10; // regularizer for the CUR diag-inverse scores
 	m_tie_rel_tol = 1.0e-2; // CUR score tie tolerance (relative)
 	m_alpha_refine_steps = 5; // default value
@@ -119,6 +117,8 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	m_n_kernels = (int)kernels.size();
 
 	m_CUR_buffer_threshold.assign( m_n_kernels, 400 );
+	m_avg_env_per_type.assign( m_n_kernels, 0 ); // per-type cap (0 = flat cap at min_env_per_type)
+	m_min_env_per_type.assign( m_n_kernels, 500 ); // floor for the per-type cap
 
 	// Count hyperparameters.
 	int n_hyps = 0;
@@ -5052,6 +5052,7 @@ std::vector<bool> CXF_SparseGP::CUR_full_buffer() const {
 /**
  * @brief Per-type sparse-env caps for one kernel.
  *
+ * Uses the kernel's own avg_env_per_type and min_env_per_type.
  * With avg_env_per_type == 0 every type is capped at min_env_per_type. Otherwise the
  * cap is mean-anchored by the system composition (sqrt, floored):
  *     p_t    = N_t / sum_u N_u,
@@ -5069,16 +5070,23 @@ std::vector<bool> CXF_SparseGP::CUR_full_buffer() const {
  */
 std::vector<int> CXF_SparseGP::CUR_type_caps( const int ikernel ) {
 
-	// TODO: Make the avg/min_env_per_type kernel specific?
+	if (((int)m_avg_env_per_type.size() != m_n_kernels) || ((int)m_min_env_per_type.size() != m_n_kernels)) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::CUR_type_caps(): Error: avg_env_per_type has " PK_PF_ST " and min_env_per_type " PK_PF_ST " entries, but there are %d kernels.\n\n",
+			m_avg_env_per_type.size(), m_min_env_per_type.size(), m_n_kernels );
+		PKABORT;
+	}
+
+	const int avg_env = m_avg_env_per_type[ ikernel ];
+	const int min_env = m_min_env_per_type[ ikernel ];
 
 	const int n_types = m_sparse_descriptors.empty() ? (int)m_counts_per_type.size()
 		: m_sparse_descriptors[ ikernel ].m_n_types;
 
 	// avg_env_per_type == 0: cap at the floor for every type
-	if (m_avg_env_per_type == 0)
-		return std::vector<int>( n_types, m_min_env_per_type );
+	if (avg_env == 0)
+		return std::vector<int>( n_types, min_env );
 
-	std::vector<int> cap( n_types, m_avg_env_per_type );
+	std::vector<int> cap( n_types, avg_env );
 
 	if ((int)m_counts_per_type.size() == n_types) {
 
@@ -5098,8 +5106,8 @@ std::vector<int> CXF_SparseGP::CUR_type_caps( const int ikernel ) {
 
 			if (s_avg > 0.0) {
 				for (int t = 0; t < n_types; t++) {
-					const double c = m_avg_env_per_type * sqrt( (double)std::max( m_counts_per_type[ t ], 0 ) ) / s_avg;
-					cap[ t ] = std::max( m_min_env_per_type, (int)lround( c ) );
+					const double c = avg_env * sqrt( (double)std::max( m_counts_per_type[ t ], 0 ) ) / s_avg;
+					cap[ t ] = std::max( min_env, (int)lround( c ) );
 				}
 			}
 		}

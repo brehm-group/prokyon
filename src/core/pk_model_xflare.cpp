@@ -96,7 +96,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_iInitialRef( 2 ),
 		m_fThresholdRef( 10.0 ), m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ),
 		m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ), m_bCURSeqScores( true ),
-		m_iCURMethod( XFLARE_CUR_KUU ), m_iAvgEnvPerType( 2000 ), m_iMinEnvPerType( 500 ),
+		m_iCURMethod( XFLARE_CUR_KUU ),
 		m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ), m_sArchiveUnit( "eV" ),
 		m_bWriteArchive( false ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
 		m_bWriteClusters( false ), m_bClustersStarted( false ), m_bStateStarted( false ),
@@ -264,8 +264,8 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel->m_CUR_seq_scores = m_bCURSeqScores;
 	m_pImpl->m_pSGPModel->m_CUR_method = m_iCURMethod;
 	m_pImpl->m_pSGPModel->m_CUR_buffer_threshold = m_iaCURBuffer;
-	m_pImpl->m_pSGPModel->m_avg_env_per_type = m_iAvgEnvPerType;
-	m_pImpl->m_pSGPModel->m_min_env_per_type = m_iMinEnvPerType;
+	m_pImpl->m_pSGPModel->m_avg_env_per_type = m_iaAvgEnvPerType;
+	m_pImpl->m_pSGPModel->m_min_env_per_type = m_iaMinEnvPerType;
 	m_pImpl->m_pSGPModel->m_counts_per_type = GetSystem()->m_iaTypeCount;
 	m_pImpl->m_pSGPModel->m_type_names = GetSystem()->m_saTypes;
 
@@ -559,6 +559,8 @@ void CPKModel_XFlare::FreeModelData() {
 	m_faThresholdEnv.clear();
 	m_iaMaxNEnvs.clear();
 	m_iaCURBuffer.clear();
+	m_iaAvgEnvPerType.clear();
+	m_iaMinEnvPerType.clear();
 	m_oaKernelFingerprints.clear();
 
 	if (m_pImpl->m_pSGPModel != NULL) {
@@ -2700,20 +2702,43 @@ void CPKModel_XFlare::PrintCURTypeCaps() const {
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> CUR Sparsification >>>>\n\n" );
 
-	// The caps follow from nenvs_avg, nenvs_min and the composition; all kernels share them
-	const std::vector<int> caps = m_pImpl->m_pSGPModel->CUR_type_caps( 0 );
-	int z, cap_total;
+	// The caps follow from each kernel's nenvs_avg and nenvs_min and the composition
+	std::vector<std::vector<int> > caps( KernelCount() );
+	std::vector<int> cap_total( KernelCount(), 0 );
+	char buf[ 32 ];
+	int z, k;
 
-	cap_total = 0;
-	for (z=0;z<(int)caps.size();z++)
-		cap_total += caps[ z ];
+	for (k=0;k<KernelCount();k++) {
+		caps[ k ] = m_pImpl->m_pSGPModel->CUR_type_caps( k );
+		for (z=0;z<(int)caps[ k ].size();z++)
+			cap_total[ k ] += caps[ k ][ z ];
+	}
 
-	m_IN.pkiprintf( "  Maximum number of retained sparse atom environments per atom type%s:\n\n",
-		(KernelCount() > 1) ? " for each kernel" : "" );
-	for (z=0;z<(int)caps.size();z++)
-		m_IN.pkiprintf( "    %-18s  (%6d envs)\n", GetSystem()->m_saTypes[ z ].c_str(), caps[ z ] );
-	m_IN.pkiprintf( "    ---------------------------------\n" );
-	m_IN.pkiprintf( "    Total:    %-8s  (%6d envs)\n", "", cap_total );
+	m_IN.pkiprintf( "  Maximum number of retained sparse atom environments per atom type:\n\n" );
+
+	m_IN.pkiprintf( "    %-8s", "" );
+	for (k=0;k<KernelCount();k++) {
+		snprintf( buf, sizeof(buf), "Kernel %d", k+1 );
+		m_IN.pkiprintf( "%13s", buf );
+	}
+	m_IN.pkiprintf( "\n" );
+
+	for (z=0;z<GetSystem()->m_iNSpecies;z++) {
+		m_IN.pkiprintf( "    %-8s", GetSystem()->m_saTypes[ z ].c_str() );
+		for (k=0;k<KernelCount();k++)
+			m_IN.pkiprintf( "%13d", caps[ k ][ z ] );
+		m_IN.pkiprintf( "\n" );
+	}
+
+	m_IN.pkiprintf( "    --------" );
+	for (k=0;k<KernelCount();k++)
+		m_IN.pkiprintf( "-------------" );
+	m_IN.pkiprintf( "\n" );
+
+	m_IN.pkiprintf( "    %-8s", "Total" );
+	for (k=0;k<KernelCount();k++)
+		m_IN.pkiprintf( "%13d", cap_total[ k ] );
+	m_IN.pkiprintf( "\n" );
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< CUR Sparsification <<<<\n\n" );
 }

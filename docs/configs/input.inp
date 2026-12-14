@@ -87,10 +87,6 @@ restart = false
 	scoring_matrix = Kuu
 	# CUR: scoring method used to score the sparse atom environments: {sequential, onetime} (default: sequential)
 	scoring_method = sequential
-	# CUR: reference number of sparse atom environments to set composition-weighted per-type caps (default: 2000, 0 = flat cap at nenvs_min)
-	nenvs_avg = 2000
-	# CUR: lower bound for the per-type cap (default: 500)
-	nenvs_min = 500
 
 	# Decomposition method used to update the model: {QR, Cholesky_M, Cholesky_C} (default: Cholesky_C)
 	solver_method = Cholesky_C
@@ -128,6 +124,10 @@ restart = false
 		env_add_max = 0
 		# CUR: minimum number of newly collected sparse atom environments for this kernel to trigger its CUR sparsification (default: 400)
 		env_buffer = 400
+		# CUR: reference number of sparse atom environments of this kernel to set composition-weighted per-type caps (default: B1: 1200, B2: 2000, B3: 1500; 0 = flat cap at nenvs_min)
+		nenvs_avg = 2000
+		# CUR: lower bound for the per-type cap of this kernel (default: B1: 400, B2: 600, B3: 500)
+		nenvs_min = 600
 
 		# Exactly one <Descriptor> per kernel
 		<Descriptor>
@@ -142,7 +142,7 @@ restart = false
 			# pairs    : requires n*(n+1)/2 values, the cutoff per pair of species, e.g. {c_11, c_12, c_13, c_22, c_23, c_33} for 3 species
 			# Species are ordered by first appearance in the trajectory
 			cutoff_mode = uniform
-			# Cutoff radius in Angstrom (default: B1: 7.0, B2*: 3.7, B3: 2.8)
+			# Cutoff radius in Angstrom (default: B1: 7.0, B2: 3.7, B3: 2.8)
 			cutoff = 3.7
 			# Cutoff function: {quadratic, polynomial, rational_hermite} (default: quadratic)
 			# quadratic        : (cutoff - r)^2
@@ -160,8 +160,8 @@ restart = false
 			# uniform  : requires a single value used for all atom species (default)
 			# neighbor : requires n values, the number of radial basis functions of each species as a neighbor, e.g. {nb_1, nb_2, nb_3} for 3 species
 			nbas_rad_mode = uniform
-			# Number of radial basis functions (default: B1: 28, B2*: 12, B3: 8)
-			nbas_rad = 12
+			# Number of radial basis functions (default: B1: 12, B2: 8, B3: 6)
+			nbas_rad = 8
 			# Radial basis set: {chebyshev, agnesi} (default: chebyshev)
 			# chebyshev : Chebyshev polynomials of the distance on [0, cutoff]
 			# agnesi    : Chebyshev polynomials of the Agnesi-transformed distance
