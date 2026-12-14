@@ -182,11 +182,13 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 			continue;
 
 		sec_desc->CreateMissingEntry_Flag(      "type",                   "B2",         PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateMissingEntry_Flag(      "cutoff_function",        "quadratic",  PK_DATABASE_SOURCE_DEFAULT );
+		//sec_desc->CreateMissingEntry_Flag(      "cutoff_function",        "quadratic",  PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Flag(      "cutoff_function",        "rational_hermite",  PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Integer(   "cutoff_polynomial_expo", 5,            PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Real(      "cutoff_rh_alpha",        0.0,          PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Real(      "cutoff_rh_k",            0.6,          PK_DATABASE_SOURCE_DEFAULT );
-		sec_desc->CreateMissingEntry_Flag(      "radial_basis",           "chebyshev",  PK_DATABASE_SOURCE_DEFAULT );
+		//sec_desc->CreateMissingEntry_Flag(      "radial_basis",           "chebyshev",  PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Flag(      "radial_basis",           "agnesi",     PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Real(      "agnesi_p",               2.0,          PK_DATABASE_SOURCE_DEFAULT );
 		sec_desc->CreateMissingEntry_Real(      "agnesi_q",               4.0,          PK_DATABASE_SOURCE_DEFAULT );
 
