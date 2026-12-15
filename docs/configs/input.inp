@@ -27,8 +27,10 @@ restart = false
 	nsteps = 100
 	# Optional: use every n-th frame (default: 1)
 	nstride = 1
-	# Optional: cubic cell edge in Angstrom; omit for a non-periodic system
-	cell_ortho = 14.0
+	# Optional: periodic cell in Angstrom; omit for a non-periodic system
+	# One value: cubic cell edge; {a, b, c}: orthorhombic cell edges;
+	# { {ax, ay, az}, {bx, by, bz}, {cx, cy, cz} }: the three cell vectors, one per row
+	cell = 14.0
 
 </PKTool>
 

@@ -61,6 +61,8 @@ const char *GetSourceVersion_pktool() {
 #include <vector>
 #include <algorithm>
 #include <numeric>
+#include <filesystem>
+#include <system_error>
 
 
 
@@ -510,7 +512,8 @@ int main( int argc, char *argv[] ) {
 	// Parse the PKTool settings
 
 	std::string mode, postrj, frctrj;
-	double cell_ortho;
+	bool periodic;
+	CPKVector3 cell_a, cell_b, cell_c;
 	int nstart, nsteps, nstride;
 
 	if (!pdb_pktool->GetFlag( mode, "Mode", "PKTool", &li ))
@@ -527,6 +530,14 @@ int main( int argc, char *argv[] ) {
 
 	if (!pdb_pktool->GetString( frctrj, "traj_frc", "PKTool", &li ))
 		PKABORT;
+
+	// Also through other paths or links; a missing file gives false and is reported when it is read
+	std::error_code ec;
+	if (std::filesystem::equivalent( postrj, frctrj, ec )) {
+		m_IN.pkiprintf_err( "\nError: \"traj_pos\" (\"%s\") and \"traj_frc\" (\"%s\") are the same file.\n\n",
+			postrj.c_str(), frctrj.c_str() );
+		PKABORT;
+	}
 
 	// The optional entries are only checked when present (a present entry of wrong type is an error)
 
@@ -560,15 +571,52 @@ int main( int argc, char *argv[] ) {
 	} else
 		nstride = 1;
 
-	if (pdb_pktool->KeyExists( "cell_ortho" )) {
-		if (!pdb_pktool->GetReal( cell_ortho, "cell_ortho", "PKTool", &li ))
-			PKABORT;
-		if (cell_ortho <= 0) {
-			m_IN.pkiprintf_err( "\nError: \"cell_ortho\" must be positive, but %f was given in input line %d.\n\n", cell_ortho, li );
-			PKABORT;
+	// One value: cubic, {a, b, c}: orthorhombic, { {ax, ay, az}, {bx, by, bz}, {cx, cy, cz} }: cell vectors
+	if (pdb_pktool->KeyExists( "cell" )) {
+		periodic = true;
+		CPKDatabaseEntry *pe = pdb_pktool->GetNextEntryByKey( "cell" );
+		if ((pe->GetType() == PK_DATABASE_TYPE_LIST) && (pe->GetListSize() > 0) &&
+				(pe->GetListEntry( 0 )->GetType() == PK_DATABASE_TYPE_LIST)) {
+			std::vector<std::vector<double>> temp_faa;
+			if (!pdb_pktool->GetRealMatrix( temp_faa, "cell", "PKTool", &li ))
+				PKABORT;
+			if ((temp_faa.size() != 3) || (temp_faa[ 0 ].size() != 3)) {
+				m_IN.pkiprintf_err( "\nError: \"cell\" as a list of lists needs 3 cell vectors with 3 components each, but %d x %d were given in input line %d.\n\n",
+					(int)temp_faa.size(), (int)temp_faa[ 0 ].size(), li );
+				PKABORT;
+			}
+			cell_a = CPKVector3( temp_faa[ 0 ][ 0 ], temp_faa[ 0 ][ 1 ], temp_faa[ 0 ][ 2 ] );
+			cell_b = CPKVector3( temp_faa[ 1 ][ 0 ], temp_faa[ 1 ][ 1 ], temp_faa[ 1 ][ 2 ] );
+			cell_c = CPKVector3( temp_faa[ 2 ][ 0 ], temp_faa[ 2 ][ 1 ], temp_faa[ 2 ][ 2 ] );
+			const double volume = fabs( DotP( cell_a, CrossP( cell_b, cell_c ) ) );
+			if (volume < 1.0e-6) {
+				m_IN.pkiprintf_err( "\nError: The \"cell\" vectors in input line %d span a volume of %g Angstrom^3, they must not lie in one plane.\n\n",
+					li, volume );
+				PKABORT;
+			}
+		} else {
+			std::vector<double> temp_fa;
+			if (!pdb_pktool->GetRealList( temp_fa, "cell", "PKTool", &li ))
+				PKABORT;
+			if ((temp_fa.size() != 1) && (temp_fa.size() != 3)) {
+				m_IN.pkiprintf_err( "\nError: \"cell\" needs 1 value (cubic), 3 values (orthorhombic) or 3 cell vectors, but %d values were given in input line %d.\n\n",
+					(int)temp_fa.size(), li );
+				PKABORT;
+			}
+			for (z=0;z<(int)temp_fa.size();z++) {
+				if (temp_fa[ z ] <= 0) {
+					m_IN.pkiprintf_err( "\nError: All \"cell\" lengths must be positive, but %f was given in input line %d.\n\n", temp_fa[ z ], li );
+					PKABORT;
+				}
+			}
+			if (temp_fa.size() == 1)
+				temp_fa.assign( 3, temp_fa[ 0 ] );
+			cell_a = CPKVector3( temp_fa[ 0 ], 0, 0 );
+			cell_b = CPKVector3( 0, temp_fa[ 1 ], 0 );
+			cell_c = CPKVector3( 0, 0, temp_fa[ 2 ] );
 		}
 	} else
-		cell_ortho = -1.0; // Non-periodic
+		periodic = false; // Non-periodic
 
 
 
@@ -632,10 +680,16 @@ int main( int argc, char *argv[] ) {
 	m_IN.GetSystem()->PrintTypeInfo();
 
 	// The cell vector now lives in each snapshot, not in the system
-	if (cell_ortho > 0)
-		m_IN.GetSystem()->SetPeriodicity( true );
-	else
-		m_IN.GetSystem()->SetPeriodicity( false );
+	m_IN.GetSystem()->SetPeriodicity( periodic );
+
+	if (periodic) {
+		m_IN.pkiprintf( "Cell vectors (Angstrom):\n\n" );
+		m_IN.pkiprintf( "    a:  %12.6f  %12.6f  %12.6f\n", cell_a[ 0 ], cell_a[ 1 ], cell_a[ 2 ] );
+		m_IN.pkiprintf( "    b:  %12.6f  %12.6f  %12.6f\n", cell_b[ 0 ], cell_b[ 1 ], cell_b[ 2 ] );
+		m_IN.pkiprintf( "    c:  %12.6f  %12.6f  %12.6f\n", cell_c[ 0 ], cell_c[ 1 ], cell_c[ 2 ] );
+		m_IN.pkiprintf( "\n" );
+	} else
+		m_IN.pkiprintf( "Non-periodic system.\n\n" );
 
 	// Predict energies if the input snapshots have them
 	predict_energy = psnap->m_bHaveEnergy;
@@ -668,9 +722,9 @@ int main( int argc, char *argv[] ) {
 		PKABORT;
 	}
 
-	if (cell_ortho > 0) {
-		if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
-			m_IN.pkiprintf_err( "\nError in SetCellOrtho().\n\n" );
+	if (periodic) {
+		if ((ret = m_IN.SetCellVectors( cell_a, cell_b, cell_c )) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nError in SetCellVectors().\n\n" );
 			PKABORT;
 		}
 	}
@@ -772,9 +826,9 @@ int main( int argc, char *argv[] ) {
 			PKABORT;
 		}
 
-		if (cell_ortho > 0) {
-			if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
-				m_IN.pkiprintf_err( "\nError in SetCellOrtho().\n\n" );
+		if (periodic) {
+			if ((ret = m_IN.SetCellVectors( cell_a, cell_b, cell_c )) != PK_SUCCESS) {
+				m_IN.pkiprintf_err( "\nError in SetCellVectors().\n\n" );
 				PKABORT;
 			}
 		}
@@ -825,9 +879,9 @@ int main( int argc, char *argv[] ) {
 					PKABORT;
 				}
 
-				if (cell_ortho > 0) {
-					if ((ret = m_IN.SetCellOrtho( cell_ortho, cell_ortho, cell_ortho )) != PK_SUCCESS) {
-						m_IN.pkiprintf_err( "\nError in SetCellOrtho().\n\n" );
+				if (periodic) {
+					if ((ret = m_IN.SetCellVectors( cell_a, cell_b, cell_c )) != PK_SUCCESS) {
+						m_IN.pkiprintf_err( "\nError in SetCellVectors().\n\n" );
 						PKABORT;
 					}
 				}

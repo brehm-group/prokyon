@@ -422,28 +422,28 @@ double CXF_Structure::get_single_sweep_cutoff() const {
 	const CPKVector3 vec2 = CPKVector3( m_cell( 0, 1 ), m_cell( 1, 1 ), m_cell( 2, 1 ) );
 	const CPKVector3 vec3 = CPKVector3( m_cell( 0, 2 ), m_cell( 1, 2 ), m_cell( 2, 2 ) );
 
-	double max_candidates[ 6 ];
+	// Smallest lattice plane spacing: each vector on the unit normal of the other two.
+	// The in-plane heights of the vector pairs overestimate it for triclinic cells.
+	// Normalizing before the dot product keeps orthogonal cells exact.
+	CPKVector3 normal1 = CrossP( vec2, vec3 );
+	CPKVector3 normal2 = CrossP( vec3, vec1 );
+	CPKVector3 normal3 = CrossP( vec1, vec2 );
 
-	const double a_dot_b = vec1[ 0 ] * vec2[ 0 ] + vec1[ 1 ] * vec2[ 1 ] + vec1[ 2 ] * vec2[ 2 ];
-	const double a_dot_c = vec1[ 0 ] * vec3[ 0 ] + vec1[ 1 ] * vec3[ 1 ] + vec1[ 2 ] * vec3[ 2 ];
-	const double b_dot_c = vec2[ 0 ] * vec3[ 0 ] + vec2[ 1 ] * vec3[ 1 ] + vec2[ 2 ] * vec3[ 2 ];
+	normal1.Normalize();
+	normal2.Normalize();
+	normal3.Normalize();
 
-	const double a = sqrt( vec1[ 0 ] * vec1[ 0 ] + vec1[ 1 ] * vec1[ 1 ] + vec1[ 2 ] * vec1[ 2 ] );
-	const double b = sqrt( vec2[ 0 ] * vec2[ 0 ] + vec2[ 1 ] * vec2[ 1 ] + vec2[ 2 ] * vec2[ 2 ] );
-	const double c = sqrt( vec3[ 0 ] * vec3[ 0 ] + vec3[ 1 ] * vec3[ 1 ] + vec3[ 2 ] * vec3[ 2 ] );
+	const double spacings[ 3 ] = {
+		fabs( DotP( vec1, normal1 ) ),
+		fabs( DotP( vec2, normal2 ) ),
+		fabs( DotP( vec3, normal3 ) )
+	};
 
-	max_candidates[ 0 ] = a * sqrt( 1.0 - pow( a_dot_b / (a * b), 2 ) );
-	max_candidates[ 1 ] = b * sqrt( 1.0 - pow( a_dot_b / (a * b), 2 ) );
-	max_candidates[ 2 ] = a * sqrt( 1.0 - pow( a_dot_c / (a * c), 2 ) );
-	max_candidates[ 3 ] = c * sqrt( 1.0 - pow( a_dot_c / (a * c), 2 ) );
-	max_candidates[ 4 ] = b * sqrt( 1.0 - pow( b_dot_c / (b * c), 2 ) );
-	max_candidates[ 5 ] = c * sqrt( 1.0 - pow( b_dot_c / (b * c), 2 ) );
+	double single_sweep_cutoff = spacings[ 0 ];
 
-	double single_sweep_cutoff = max_candidates[ 0 ];
-
-	for (int i = 0; i < 6; i++)
-		if (max_candidates[ i ] < single_sweep_cutoff)
-			single_sweep_cutoff = max_candidates[ i ];
+	for (int i = 1; i < 3; i++)
+		if (spacings[ i ] < single_sweep_cutoff)
+			single_sweep_cutoff = spacings[ i ];
 
 	return single_sweep_cutoff;
 }
