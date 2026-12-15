@@ -197,6 +197,16 @@ Here is my proposed protocol for communication between CP2K and Prokyon:
 
 
 
+// After PK_INTERFACE_GET_INSTANCE(), in every function that calls PINST->Model()
+#define PK_INTERFACE_CHECK_MODEL( FNAME, PINST )                                                            \
+		if (PINST->Model() == NULL) {                                                                       \
+			pkprintf_err( "\n%s: Error: No model was selected.\n", FNAME );                                 \
+			pkprintf_err( "You need to call \"prokyon_model_select()\" first.\n\n" );                       \
+			return PK_ERR_INVALID_CALL;                                                                     \
+		}
+
+
+
 
 
 extern "C" int prokyon_initialize() {
@@ -1590,6 +1600,7 @@ extern "C" int prokyon_model_setparameter_inline( const int instance, const char
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_inline()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_inline()", pi );
 
 	pi->HostToProkyon();
 
@@ -1627,6 +1638,7 @@ extern "C" int prokyon_model_setparameter( const int instance, const char *parmn
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter()", pi );
 
 	pi->HostToProkyon();
 
@@ -1664,6 +1676,7 @@ extern "C" int prokyon_model_setparameter_int( const int instance, const char *p
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_int()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_int()", pi );
 
 	pi->HostToProkyon();
 
@@ -1701,6 +1714,7 @@ extern "C" int prokyon_model_setparameter_real( const int instance, const char *
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_real()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_real()", pi );
 
 	pi->HostToProkyon();
 
@@ -1743,6 +1757,7 @@ extern "C" int prokyon_model_setparameter_string( const int instance, const char
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_string()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_string()", pi );
 
 	pi->HostToProkyon();
 
@@ -1785,6 +1800,7 @@ extern "C" int prokyon_model_setparameter_flag( const int instance, const char *
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_flag()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_flag()", pi );
 
 	pi->HostToProkyon();
 
@@ -1822,6 +1838,7 @@ extern "C" int prokyon_model_setparameter_bool( const int instance, const char *
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_bool()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_bool()", pi );
 
 	pi->HostToProkyon();
 
@@ -1862,9 +1879,15 @@ extern "C" int prokyon_model_setparameter_intarray( const int instance, const ch
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
+	if (nentries < 1) {
+		pkprintf_err( "\nprokyon_model_setparameter_intarray(): Error: nentries < 1 (%d).\n\n", nentries );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_intarray()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_intarray()", pi );
 
 	std::vector<int> ta( nentries );
 
@@ -1910,9 +1933,15 @@ extern "C" int prokyon_model_setparameter_realarray( const int instance, const c
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
+	if (nentries < 1) {
+		pkprintf_err( "\nprokyon_model_setparameter_realarray(): Error: nentries < 1 (%d).\n\n", nentries );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_realarray()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_realarray()", pi );
 
 	std::vector<double> ta( nentries );
 
@@ -1955,6 +1984,7 @@ extern "C" int prokyon_model_setparameter_block_begin( const int instance, const
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_begin()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_block_begin()", pi );
 
 	pi->HostToProkyon();
 
@@ -1987,6 +2017,7 @@ extern "C" int prokyon_model_setparameter_block_int( const int instance, const i
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_int()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_block_int()", pi );
 
 	pi->HostToProkyon();
 
@@ -2019,6 +2050,7 @@ extern "C" int prokyon_model_setparameter_block_real( const int instance, const 
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_real()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_block_real()", pi );
 
 	pi->HostToProkyon();
 
@@ -2056,6 +2088,7 @@ extern "C" int prokyon_model_setparameter_block_string( const int instance, cons
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_string()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_block_string()", pi );
 
 	pi->HostToProkyon();
 
@@ -2093,6 +2126,7 @@ extern "C" int prokyon_model_setparameter_block_flag( const int instance, const 
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_flag()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_block_flag()", pi );
 
 	pi->HostToProkyon();
 
@@ -2125,6 +2159,7 @@ extern "C" int prokyon_model_setparameter_block_bool( const int instance, const 
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_bool()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_block_bool()", pi );
 
 	pi->HostToProkyon();
 
@@ -2156,7 +2191,7 @@ extern "C" int prokyon_model_setparameter_block_intarray( const int instance, co
 	#endif
 
 	if (parray == NULL) {
-		pkprintf_err( "\nprokyon_model_setparameter_block_intarray(): Error: pvalue == NULL.\n\n" );
+		pkprintf_err( "\nprokyon_model_setparameter_block_intarray(): Error: parray == NULL.\n\n" );
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
@@ -2168,6 +2203,7 @@ extern "C" int prokyon_model_setparameter_block_intarray( const int instance, co
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_intarray()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_block_intarray()", pi );
 
 	std::vector<int> ta( nentries );
 
@@ -2204,7 +2240,7 @@ extern "C" int prokyon_model_setparameter_block_realarray( const int instance, c
 	#endif
 
 	if (parray == NULL) {
-		pkprintf_err( "\nprokyon_model_setparameter_block_realarray(): Error: pvalue == NULL.\n\n" );
+		pkprintf_err( "\nprokyon_model_setparameter_block_realarray(): Error: parray == NULL.\n\n" );
 		return PK_ERR_INVALID_PARAMETER;
 	}
 
@@ -2216,6 +2252,7 @@ extern "C" int prokyon_model_setparameter_block_realarray( const int instance, c
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_realarray()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_block_realarray()", pi );
 
 	std::vector<double> ta( nentries );
 
@@ -2253,6 +2290,7 @@ extern "C" int prokyon_model_setparameter_block_end( const int instance ) {
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_setparameter_block_end()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_setparameter_block_end()", pi );
 
 	pi->HostToProkyon();
 
@@ -2285,6 +2323,7 @@ extern "C" int prokyon_model_initialize( const int instance ) {
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_initialize()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_initialize()", pi );
 
 	pi->HostToProkyon();
 
@@ -2328,6 +2367,7 @@ extern "C" int prokyon_model_querystatus_int( const int instance, const char *pa
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_int()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_querystatus_int()", pi );
 
 	pi->HostToProkyon();
 
@@ -2375,6 +2415,7 @@ extern "C" int prokyon_model_querystatus_real( const int instance, const char *p
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_real()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_querystatus_real()", pi );
 
 	pi->HostToProkyon();
 
@@ -2427,6 +2468,7 @@ extern "C" int prokyon_model_querystatus_string( const int instance, const char 
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_string()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_querystatus_string()", pi );
 
 	pi->HostToProkyon();
 
@@ -2487,6 +2529,7 @@ extern "C" int prokyon_model_querystatus_intarray( const int instance, const cha
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_intarray()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_querystatus_intarray()", pi );
 
 	pi->HostToProkyon();
 
@@ -2554,6 +2597,7 @@ extern "C" int prokyon_model_querystatus_stringarray( const int instance, const 
 	CPKInstance *pi;
 
 	PK_INTERFACE_GET_INSTANCE( "prokyon_model_querystatus_stringarray()", instance, pi );
+	PK_INTERFACE_CHECK_MODEL( "prokyon_model_querystatus_stringarray()", pi );
 
 	pi->HostToProkyon();
 
