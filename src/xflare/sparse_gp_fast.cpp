@@ -81,10 +81,11 @@
 
 
 
-// Output detailed timing profiles
+// Output detailed timing profiles - only works with enabled OpenMP for now
 //#define CXF_PROFILE_UNCERT
 //#define CXF_PROFILE_PRED
 //#define CXF_PROFILE_ENVS_STRUC
+//#define CXF_DIAG_B2
 
 
 
@@ -1772,6 +1773,31 @@ struct B2PredCache : DescCacheBase {
 			PK_MEMLOG_ALLOCATE( FAST_Pred_Cache_B2, m_size );
 		}
 
+
+		#ifdef CXF_DIAG_B2
+		{
+			std::printf( "\n=== [DIAG B2PredCache] nos=%d n_radial=%d lmax=%d expected_nd=%d n_blocks=%d total_cache=%.1f MB ===\n",
+				nos, n_radial, lmax, expected_nd, n_blocks, (double)m_size / (1024.0 * 1024.0) );
+			for (int s = 0; s < n_types; s++) {
+				const B2PredCache::SpeciesCache & sc = by_species[ s ];
+				int n_diag_act = 0, n_off_act = 0, d_act = 0;
+				size_t bytes_s = 0;
+				for (const auto & pb : sc.blocks) {
+					if (!pb.e_rows.empty()) {
+						if (pb.s1 == pb.s2) n_diag_act++; else n_off_act++;
+						d_act += pb.n_cols;
+						bytes_s += (size_t)pb.E_sub_T.size() * sizeof(double);
+					}
+				}
+				std::printf( "  sp=%d: n_sparse=%4d | active_blocks=%2d (diag=%d, off=%2d) | D_active=%5d | E_sub_T=%.1f MB\n",
+					s, sc.n_sparse, n_diag_act + n_off_act, n_diag_act, n_off_act,
+					d_act, (double)bytes_s / (1024.0 * 1024.0) );
+			}
+			std::fflush( stdout );
+		}
+		#endif
+
+
 		PK_TIMER_STOP_3( XFLARE_FNDP_BuildPredCache_B2 );
 	}
 
@@ -1803,7 +1829,7 @@ static void compute_b2_dot_vals(
 
 	PK_TIMER_START_3B( inst, XFLARE_FNDP_ComputeDotVals_B2 );
 
-	#ifdef CXF_PROFILE_ENVS_STRUC
+	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
 		const double td0 = omp_get_wtime();
 	#endif
 
@@ -1820,7 +1846,9 @@ static void compute_b2_dot_vals(
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
-		const int max_threads    = omp_get_max_threads();
+		const int max_threads = omp_get_max_threads();
+	#else
+		constexpr int max_threads = 1;
 	#endif
 
 	slot.valid          = false;
@@ -1856,18 +1884,28 @@ static void compute_b2_dot_vals(
 	};
 
 
+	struct DotBlockRef {
+		int s;
+		int b;
+		int64_t weight;
+	};
+
+
 	struct DotTask {
 		int s;
 		int b;
+		int r0;
+		int mr;
 		int c0;
 		int nc;
-		int64_t weight;
 	};
+
 
 	std::vector<int> c_struc( n_types, 0 );
 	int total_struc = 0;
 
 	std::vector<std::vector<std::vector<int>>> s_atoms( n_types );
+	std::vector<DotBlockRef> dot_blocks;
 	std::vector<DotTask> dot_tasks;
 	size_t total_dot = 0;
 
@@ -1952,23 +1990,8 @@ static void compute_b2_dot_vals(
 
 			const int ns = (int)s_atoms[ s ][ b ].size();
 
-			if (ns == 0)
-				continue;
-
-			// Keep thread-local S_tile <= ~300 KB (L2-resident) while saturating all cores
-			const int ld_p    = padded_ld( pb.n_cols );
-			const int c_chunk = std::max( 16, std::min( 64, (48 * 1024) / std::max( 1, ld_p ) ) );
-			const int n_ch    = std::max( 1, (ns + c_chunk - 1) / c_chunk );
-			int c0 = 0;
-			for (int ch = 0; ch < n_ch; ch++) {
-				const int rem    = ns - c0;
-				const int rem_ch = n_ch - ch;
-				const int nc     = (rem + rem_ch - 1) / rem_ch;
-				if (nc <= 0)
-					break;
-				dot_tasks.push_back( { s, b, c0, nc, (int64_t)pb.n_cols * (int64_t)mb * (int64_t)nc } );
-				c0 += nc;
-			}
+			if (ns > 0)
+ 				dot_blocks.push_back( { s, b, (int64_t)pb.n_cols * (int64_t)mb * (int64_t)ns } );		
 		}
 	}
 
@@ -1980,21 +2003,109 @@ static void compute_b2_dot_vals(
 		return;
 	}
 
-	std::sort( dot_tasks.begin(), dot_tasks.end(), []( const DotTask & x, const DotTask & y ) {
+	// Heaviest (s, b) blocks first; sibling c0 strips consecutive for L3 reuse of E_sub_T
+	// and disjoint atom sets across concurrently executing sibling threads.
+	std::sort( dot_blocks.begin(), dot_blocks.end(), []( const DotBlockRef & x, const DotBlockRef & y ) {
 			return x.weight > y.weight;
 		} );
+
+
+auto count_j_tasks = [&]( int jb_t ) {
+		int cnt = 0;
+		for (const auto & db : dot_blocks) {
+			const int ns = (int)s_atoms[ db.s ][ db.b ].size();
+			cnt += std::max( 1, (ns + jb_t - 1) / jb_t );
+		}
+		return cnt;
+	};
+
+	int jb_target = 48;
+	int est_tasks = count_j_tasks( jb_target );
+	if (est_tasks < 2 * max_threads) {
+		jb_target = 24;
+		est_tasks = count_j_tasks( jb_target );
+	}
+	if (est_tasks < 2 * max_threads) {
+		jb_target = 16;
+		est_tasks = count_j_tasks( jb_target );
+	}
+
+	// Only split along mb into separate tasks when few blocks/atoms would under-saturate cores
+	const int r_split_factor = (est_tasks < 2 * max_threads)
+		? std::max( 1, (2 * max_threads + est_tasks - 1) / std::max( 1, est_tasks ) )
+		: 1;
+
+	dot_tasks.reserve( (size_t)est_tasks * (size_t)r_split_factor );
+
+	for (const auto & db : dot_blocks) {
+
+		const B2PredCache::PairBlock & pb = pred_cache.by_species[ db.s ].blocks[ db.b ];
+		const int mb = (int)pb.e_rows.size();
+		const int ns = (int)s_atoms[ db.s ][ db.b ].size();
+		const int ld_p = padded_ld( pb.n_cols );
+		const int jb_lim = std::max( 16, std::min( jb_target, (48 * 1024) / std::max( 1, ld_p ) ) );
+		const int n_j_strips = std::max( 1, (ns + jb_lim - 1) / jb_lim );
+		const int n_r_strips = (r_split_factor > 1)
+			? std::max( 1, std::min( r_split_factor, mb / 256 ) )
+			: 1;
+
+		int r0 = 0;
+		for (int rs = 0; rs < n_r_strips; rs++) {
+			const int rem_r  = mb - r0;
+			const int rem_rs = n_r_strips - rs;
+			const int mr = (rem_rs == 1)
+				? rem_r
+				: std::min( rem_r, (((rem_r + rem_rs - 1) / rem_rs + 7) / 8) * 8 );
+			if (mr <= 0)
+				break;
+
+			int c0 = 0;
+			for (int js = 0; js < n_j_strips; js++) {
+				const int rem_c  = ns - c0;
+				const int rem_js = n_j_strips - js;
+				const int nc = (rem_js == 1)
+					? rem_c
+					: std::min( rem_c, (((rem_c + rem_js - 1) / rem_js + 7) / 8) * 8 );
+				if (nc <= 0)
+					break;
+				dot_tasks.push_back( { db.s, db.b, r0, mr, c0, nc } );
+				c0 += nc;
+			}
+			r0 += mr;
+		}
+	}
 
 	const int n_dot = (int)dot_tasks.size();
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( 1, n_dot ) );
+	#elif defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+		constexpr int use_threads = 1;
 	#endif
 
 	double *dot_ptr = slot.dot_buf.ensure( total_dot );
 	std::unique_ptr<DotSpinLock[]> col_locks( new DotSpinLock[ std::max( 1, total_struc ) ] );
 
+	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+		const double td1 = omp_get_wtime();
+		double td2 = td1;
+		std::vector<double> prof_pack( use_threads, 0.0 );
+		std::vector<double> prof_gemm( use_threads, 0.0 );
+		std::vector<double> prof_lock( use_threads, 0.0 );
+		std::vector<double> prof_fl(   use_threads, 0.0 );
+	#endif
+
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				const int tid = omp_get_thread_num();
+			#else
+				constexpr int tid = 0;
+			#endif
+			double my_pack = 0.0, my_gemm = 0.0, my_lock = 0.0, my_fl = 0.0;
+		#endif
+
 		thread_local std::vector<double> s_tile_buf;
 		thread_local std::vector<double> tmp_dot_buf;
 		alignas(64) double tile[ 8 ][ 32 ];
@@ -2015,8 +2126,12 @@ static void compute_b2_dot_vals(
 				);
 		}
 
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+			PK_PRAGMA_OMP_PRIMARY { td2 = omp_get_wtime(); }
+		#endif
 
-		// 2. L2-fused packS_tile + TN DGEMM + per-atom locked scatter
+
+		// 2. L2-fused packS_tile + wide-panel TN DGEMM + staggered per-atom scatter
 		PK_PRAGMA_OMP( "omp for schedule(dynamic, 1)" )
 		for (int t = 0; t < n_dot; t++) {
 
@@ -2036,7 +2151,9 @@ static void compute_b2_dot_vals(
 			if (s_tile_buf.size() < need_s)
 				s_tile_buf.resize( need_s );
 
-			// Pack S_tile (n_cols x dt.nc, stride ld_p) directly into L2 using 8x32 stack tile
+			#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+				const double tp0 = omp_get_wtime();
+			#endif
 
 			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 				const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & S = struc.m_descriptors[ s ];
@@ -2046,7 +2163,7 @@ static void compute_b2_dot_vals(
 				const double *Sp = S.GetRawPointer_CM_Const();
 			#endif
 
-			const size_t ld_S = (size_t)S.GetRows();
+			const size_t ld_S  = (size_t)S.GetRows();
 			const bool dense_j = (ns == n_st);
 
 			for (int cc0 = 0; cc0 < n_cols; cc0 += 32) {
@@ -2093,30 +2210,57 @@ static void compute_b2_dot_vals(
 				}
 			}
 
+			#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+				my_pack += (omp_get_wtime() - tp0);
+			#endif
+
 			Eigen::Map<const Eigen::MatrixXd, 0, Eigen::OuterStride<>> S_slice(
 				s_tile_buf.data(), n_cols, dt.nc,
-				Eigen::OuterStride<>((Eigen::Index)ld_p)
+				Eigen::OuterStride<>( (Eigen::Index)ld_p )
 			);
 
 			double *dot_s_base = dot_ptr + slot.cached_dot_off[ s ];
-			const bool dense_r  = (mb == n_sp);
-			constexpr int mr_step = 256;
+			const bool dense_r = (mb == n_sp);
 
-			for (int r0 = 0; r0 < mb; r0 += mr_step) {
+			// Keep tmp_dot <= ~512 KB (L2-resident) with balanced panels (1-2 DGEMMs/task)
+			const int mr_cap  = std::max( 256, (64 * 1024) / std::max( 1, dt.nc ) );
+			const int n_rsub  = std::max( 1, (dt.mr + mr_cap - 1) / mr_cap );
+			const int mr_step = (n_rsub == 1)
+				? dt.mr
+				: ((((dt.mr + n_rsub - 1) / n_rsub) + 7) / 8) * 8;
 
-				const int mr = std::min( mr_step, mb - r0 );
+			for (int r_off = 0; r_off < dt.mr; r_off += mr_step) {
+
+				const int r_cur = dt.r0 + r_off;
+				const int mr    = std::min( mr_step, dt.mr - r_off );
 				const size_t need_tmp = (size_t)mr * (size_t)dt.nc;
 
 				if (tmp_dot_buf.size() < need_tmp)
 					tmp_dot_buf.resize( need_tmp );
 
-				const auto E_slice = pb.E_sub_T.middleCols( r0, mr );
+				const auto E_slice = pb.E_sub_T.middleCols( r_cur, mr );
 				Eigen::Map<Eigen::MatrixXd> tmp_dot( tmp_dot_buf.data(), mr, dt.nc );
+
+				#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+					const double tg0 = omp_get_wtime();
+				#endif
+
 				tmp_dot.noalias() = E_slice.transpose() * S_slice;
 
-				const int *erows = pb.e_rows.data() + r0;
+				#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+					const double tg1 = omp_get_wtime();
+					my_gemm += (tg1 - tg0);
+					my_fl   += 2.0 * (double)mr * (double)dt.nc * (double)n_cols;
+				#endif
 
-				for (int cc = 0; cc < dt.nc; cc++) {
+				const int *erows = pb.e_rows.data() + r_cur;
+				const int cc_off = (dt.nc > 1) ? ((b * 7 + (r_cur >> 8) * 13) % dt.nc) : 0;
+
+				for (int cc_i = 0; cc_i < dt.nc; cc_i++) {
+
+					int cc = cc_i + cc_off;
+					if (cc >= dt.nc)
+						cc -= dt.nc;
 
 					const int j           = satom[ dt.c0 + cc ];
 					double *dst_col       = dot_s_base + (size_t)j * n_sp;
@@ -2124,24 +2268,83 @@ static void compute_b2_dot_vals(
 
 					col_locks[ c_struc[ s ] + j ].lock();
 					if (dense_r) {
-						double *dst_sub = dst_col + r0;
+						double *dst_sub = dst_col + r_cur;
 						for (int rr = 0; rr < mr; rr++)
 							dst_sub[ rr ] += src_col[ rr ];
 					} else
 						for (int rr = 0; rr < mr; rr++)
 							dst_col[ erows[ rr ] ] += src_col[ rr ];
-
 					col_locks[ c_struc[ s ] + j ].unlock();
 				}
+
+				#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+					my_lock += (omp_get_wtime() - tg1);
+				#endif
 			}
 		}
+
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+			prof_pack[ tid ] = my_pack;
+			prof_gemm[ tid ] = my_gemm;
+			prof_lock[ tid ] = my_lock;
+			prof_fl[ tid ]   = my_fl;
+		#endif
 	}
 
-	#ifdef CXF_PROFILE_ENVS_STRUC
-		const double td1 = omp_get_wtime();
-		std::printf( "  B2Dot: total=%.2f ms (n_dot=%d, thr=%d)\n",
-			(td1 - td0) * 1e3, n_dot, use_threads );
+
+	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_PRED) || defined(CXF_PROFILE_ENVS_STRUC)
+		const double td3 = omp_get_wtime();
+		double s_pk = 0.0, s_gm = 0.0, s_lk = 0.0, fl_tot = 0.0;
+		double min_t = 1e30, max_t = 0.0;
+		for (int t = 0; t < use_threads; t++) {
+			s_pk   += prof_pack[ t ];
+			s_gm   += prof_gemm[ t ];
+			s_lk   += prof_lock[ t ];
+			fl_tot += prof_fl[ t ];
+			const double tot = prof_pack[ t ] + prof_gemm[ t ] + prof_lock[ t ];
+			if (tot < min_t) min_t = tot;
+			if (tot > max_t) max_t = tot;
+		}
+		const double avg_gm = s_gm / use_threads;
+		const double gm_tf  = (avg_gm > 0.0) ? (fl_tot / avg_gm * 1e-12) : 0.0;
+		std::printf( "  B2Dot: total=%.2f | setup=%.2f zero=%.2f work=%.2f ms (n_dot=%d, thr=%d)\n",
+			(td3 - td0) * 1e3, (td1 - td0) * 1e3, (td2 - td1) * 1e3, (td3 - td2) * 1e3, n_dot, use_threads );
+		std::printf( "    B2Dot split: avg[ packS=%.2f gemm=%.2f (%.2f TF/s) lock+scat=%.2f ] thr[ min=%.2f max=%.2f ] ms\n",
+			(s_pk / use_threads) * 1e3, avg_gm * 1e3, gm_tf, (s_lk / use_threads) * 1e3,
+			min_t * 1e3, max_t * 1e3 );
 	#endif
+
+
+	#ifdef CXF_DIAG_B2
+	{
+		//static bool diag_dot_done = false;
+		//if (!diag_dot_done) {
+			//diag_dot_done = true;
+			double dot_gf = 0.0, max_task_gf = 0.0;
+			for (const auto & dt : dot_tasks) {
+				const B2PredCache::PairBlock & pb = pred_cache.by_species[ dt.s ].blocks[ dt.b ];
+				const double gf = 2.0e-9 * (double)pb.n_cols * (double)dt.mr * (double)dt.nc;
+				//const double gf = 2.0e-9 * (double)dt.weight;
+				dot_gf += gf;
+				if (gf > max_task_gf) max_task_gf = gf;
+			}
+			int n_valid = 0, sum_pop = 0;
+			for (int s = 0; s < n_types; s++) {
+				for (int j = 0; j < slot.cached_n_struc[ s ]; j++) {
+					if (!slot.cached_valid_atom[ s ][ j ]) continue;
+					n_valid++;
+					uint64_t m = slot.cached_sbv_mask[ s ][ j ];
+					while (m) { sum_pop += (int)(m & 1); m >>= 1; }
+				}
+			}
+			std::printf( "=== [DIAG B2Dot] n_dot=%d | total=%.2f GFLOPs | avg_task=%.4f GF | max_task=%.4f GF | avg_active_sp/atom=%.2f ===\n",
+				n_dot, dot_gf, n_dot > 0 ? dot_gf / n_dot : 0.0, max_task_gf,
+				n_valid > 0 ? (double)sum_pop / n_valid : 0.0 );
+			std::fflush( stdout );
+		//}
+	}
+	#endif
+
 
 	slot.valid = true;
 
@@ -2371,6 +2574,8 @@ static void compute_b2_force_dot_adjoint(
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( {1, n_v, n_atoms } ) );
+	#elif defined(CXF_PROFILE_PRED)
+		constexpr int use_threads = 1;
 	#endif
 
 	double *Wsub_ptr = ws.W_sub_buf.ensure( std::max<size_t>( 1, total_Wsub ) );
@@ -2379,10 +2584,20 @@ static void compute_b2_force_dot_adjoint(
 	#ifdef CXF_PROFILE_PRED
 		const double t1 = omp_get_wtime();
 		double t2 = t1, t3 = t1;
+		std::vector<double> prof_v( use_threads, 0.0 ), prof_vfl( use_threads, 0.0 );
 	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
+		#ifdef CXF_PROFILE_PRED
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				const int tid = omp_get_thread_num();
+			#else
+				constexpr int tid = 0;
+			#endif
+			double my_v = 0.0, my_vfl = 0.0;
+		#endif
+
 		thread_local std::vector<double> w_bond;
 		if (w_bond.size() < (size_t)n_radial * n_harmonics)
 			w_bond.resize( (size_t)n_radial * n_harmonics );
@@ -2442,11 +2657,21 @@ static void compute_b2_force_dot_adjoint(
 				V_packed + w.v_off[ vt.b ] + (size_t)vt.j0 * pb.n_cols, pb.n_cols, vt.jb
 			);
 
+			#ifdef CXF_PROFILE_PRED
+				const double tv0 = omp_get_wtime();
+			#endif
+			
 			V_strip.noalias() = pb.E_sub_T * W_strip;
+
+			#ifdef CXF_PROFILE_PRED
+				my_v   += (omp_get_wtime() - tv0);
+				my_vfl += 2.0 * (double)pb.n_cols * (double)mb * (double)vt.jb;
+			#endif
 		}
 
-
 		#ifdef CXF_PROFILE_PRED
+			prof_v[ tid ]   = my_v;
+			prof_vfl[ tid ] = my_vfl;
 			PK_PRAGMA_OMP_PRIMARY
 			{
 				t3 = omp_get_wtime();
@@ -2597,10 +2822,43 @@ static void compute_b2_force_dot_adjoint(
 		}
 	}
 
+
 	#ifdef CXF_PROFILE_PRED
 		const double t4 = omp_get_wtime();
+		double sum_v = 0.0, fl_tot = 0.0;
+		double min_v = 1e30, max_v = 0.0;
+		for (int t = 0; t < use_threads; t++) {
+			sum_v  += prof_v[ t ];
+			fl_tot += prof_vfl[ t ];
+			if (prof_v[ t ] < min_v) min_v = prof_v[ t ];
+			if (prof_v[ t ] > max_v) max_v = prof_v[ t ];
+		}
+		const double avg_v = sum_v / use_threads;
+		const double v_tf  = (avg_v > 0.0) ? (fl_tot / avg_v * 1e-12) : 0.0;
 		std::printf( "  B2Adjoint: setup=%.2f  packW=%.2f  V=%.2f  contr=%.2f ms\n",
 			(t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3, (t4 - t3) * 1e3 );
+		std::printf( "    B2V split (n_v=%d, thr=%d): avg[ gemm=%.2f (%.2f TF/s) ] thr[ min=%.2f max=%.2f ] ms\n",
+			n_v, use_threads, avg_v * 1e3, v_tf, min_v * 1e3, max_v * 1e3 );
+	#endif
+
+
+	#ifdef CXF_DIAG_B2
+	{
+		//static bool diag_v_done = false;
+		//if (!diag_v_done) {
+			//diag_v_done = true;
+			double v_gf = 0.0, max_task_gf = 0.0;
+			for (const auto & vt : v_tasks) {
+				const B2PredCache::PairBlock & pb = pred_cache.by_species[ vt.s ].blocks[ vt.b ];
+				const double gf = 2.0e-9 * (double)pb.n_cols * (double)pb.e_rows.size() * (double)vt.jb;
+				v_gf += gf;
+				if (gf > max_task_gf) max_task_gf = gf;
+			}
+			std::printf( "=== [DIAG B2V] n_v_blocks=%d n_v_tasks=%d | total=%.2f GFLOPs | avg_task=%.4f GF | max_task=%.4f GF ===\n",
+				(int)v_blocks.size(), n_v, v_gf, n_v > 0 ? v_gf / n_v : 0.0, max_task_gf );
+			std::fflush( stdout );
+		//}
+	}
 	#endif
 }
 
@@ -3432,6 +3690,8 @@ static void compute_b3_dot_vals(
 
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
 			const int use_threads = std::min( max_threads, std::max( 1, n_fused ) );
+		#elif defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+			constexpr int use_threads = 1;
 		#endif
 
 		double *dot_ptr = slot.dot_buf.ensure( total_dot );
@@ -3592,8 +3852,37 @@ static void compute_b3_dot_vals(
 			return x.weight > y.weight;
 		} );
 
-	constexpr int mr_target = 256;
-	constexpr int jb_target = 32;
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int min_tasks = 4 * max_threads;
+	#else
+		constexpr int min_tasks = 1;
+	#endif
+
+	auto count_b3_tasks = [&]( int mr_t, int jb_t ) {
+		int cnt = 0;
+		for (const auto & db : dot_blocks) {
+			const int mb = (int)pred_cache.by_species[ db.s ].blocks[ db.b ].e_rows.size();
+			const int ns = (int)s_atoms[ db.s ][ db.b ].size();
+			cnt += std::max( 1, (mb + mr_t - 1) / mr_t )
+			     * std::max( 1, (ns + jb_t - 1) / jb_t );
+		}
+		return cnt;
+	};
+
+	// Maximize TN-DGEMM reuse of E_sub_T (keeping tmp_dot <= 393 KB in L2) while
+	// stepping down automatically on small systems so all cores stay saturated.
+	constexpr int kTileChoices[][ 2 ] = {
+		{ 384, 128 }, { 384, 96 }, { 256, 64 }, { 256, 32 }, { 192, 24 }, { 128, 16 }
+	};
+	int mr_target = 128;
+	int jb_target = 16;
+	for (const auto & tc : kTileChoices) {
+		mr_target = tc[ 0 ];
+		jb_target = tc[ 1 ];
+		if (count_b3_tasks( mr_target, jb_target ) >= min_tasks)
+			break;
+	}
+
 	dot_tasks.reserve( dot_blocks.size() * 4 );
 
 	for (const auto & db : dot_blocks) {
@@ -3639,6 +3928,8 @@ static void compute_b3_dot_vals(
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_packS, n_dot } ) );
+	#elif defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+		constexpr int use_threads = 1;
 	#endif
 
 	double *dot_ptr  = slot.dot_buf.ensure( total_dot );
@@ -3649,10 +3940,22 @@ static void compute_b3_dot_vals(
 	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
 		const double td1 = omp_get_wtime();
 		double td2 = td1;
+		std::vector<double> prof_b3gm( use_threads, 0.0 );
+		std::vector<double> prof_b3lk( use_threads, 0.0 );
+		std::vector<double> prof_b3fl( use_threads, 0.0 );
 	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				const int tid = omp_get_thread_num();
+			#else
+				constexpr int tid = 0;
+			#endif
+			double my_gm = 0.0, my_lk = 0.0, my_fl = 0.0;
+		#endif
+
 		thread_local std::vector<double> tmp_dot_buf;
 		alignas(64) double tile[ 8 ][ 32 ];
 
@@ -3772,13 +4075,28 @@ static void compute_b3_dot_vals(
 
 			Eigen::Map<Eigen::MatrixXd> tmp_dot( tmp_dot_buf.data(), dt.mr, dt.nc );
 
+			#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+				const double tg0 = omp_get_wtime();
+			#endif
+			
 			tmp_dot.noalias() = E_slice.transpose() * S_slice;
+
+			#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+				const double tg1 = omp_get_wtime();
+				my_gm += (tg1 - tg0);
+				my_fl += 2.0 * (double)dt.mr * (double)dt.nc * (double)bm.n_cols;
+			#endif
 
 			double *dot_s_base = dot_ptr + slot.cached_dot_off[ s ];
 			const int *erows   = tb.e_rows.data() + dt.r0;
 			const bool dense_r = (mb == n_sp);
+			const int cc_off = (dt.nc > 1) ? ((b * 7 + (dt.r0 >> 8) * 13) % dt.nc) : 0;
 
-			for (int cc = 0; cc < dt.nc; cc++) {
+			for (int cc_i = 0; cc_i < dt.nc; cc_i++) {
+
+				int cc = cc_i + cc_off;
+				if (cc >= dt.nc)
+					cc -= dt.nc;
 
 				const int j           = satom[ dt.c0 + cc ];
 				double *dst_col       = dot_s_base + (size_t)j * n_sp;
@@ -3796,13 +4114,37 @@ static void compute_b3_dot_vals(
 
 				col_locks[ c_struc[ s ] + j ].unlock();
 			}
+
+			#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+				my_lk += (omp_get_wtime() - tg1);
+			#endif
 		}
+
+		#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
+			prof_b3gm[ tid ] = my_gm;
+			prof_b3lk[ tid ] = my_lk;
+			prof_b3fl[ tid ] = my_fl;
+		#endif
 	}
 
 	#if defined(CXF_PROFILE_UNCERT) || defined(CXF_PROFILE_ENVS_STRUC)
 		const double td3 = omp_get_wtime();
-		std::printf( "  B3Dot: setup=%.2f  packS=%.2f  gemm=%.2f ms (n_packS=%d, n_dot=%d)\n",
-					(td1 - td0) * 1e3, (td2 - td1) * 1e3, (td3 - td2) * 1e3, n_packS, n_dot );
+		double s_gm = 0.0, s_lk = 0.0, fl_tot = 0.0;
+		double min_t = 1e30, max_t = 0.0;
+		for (int t = 0; t < use_threads; t++) {
+			s_gm   += prof_b3gm[ t ];
+			s_lk   += prof_b3lk[ t ];
+			fl_tot += prof_b3fl[ t ];
+			const double tot = prof_b3gm[ t ] + prof_b3lk[ t ];
+			if (tot < min_t) min_t = tot;
+			if (tot > max_t) max_t = tot;
+		}
+		const double avg_gm = s_gm / use_threads;
+		const double gm_tf  = (avg_gm > 0.0) ? (fl_tot / avg_gm * 1e-12) : 0.0;
+		std::printf( "  B3Dot: setup=%.2f  packS=%.2f  gemm=%.2f ms (n_packS=%d, n_dot=%d, thr=%d)\n",
+			(td1 - td0) * 1e3, (td2 - td1) * 1e3, (td3 - td2) * 1e3, n_packS, n_dot, use_threads );
+		std::printf( "    B3Dot split: avg[ gemm=%.2f (%.2f TF/s) lock+scat=%.2f ] thr[ min=%.2f max=%.2f ] ms\n",
+			avg_gm * 1e3, gm_tf, (s_lk / use_threads) * 1e3, min_t * 1e3, max_t * 1e3 );
 	#endif
 
 	slot.valid = true;
@@ -4116,6 +4458,65 @@ static void compute_b3_force_dot_adjoint(
 	if (all_atoms.empty())
 		return;
 
+	int64_t total_v_work = 0;
+	for (const auto & vb : v_blocks)
+		total_v_work += vb.weight;
+
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int min_v_tasks    = 5 * max_threads;
+		const int64_t max_task_w = std::max<int64_t>( 1, (total_v_work * 3) / (5 * max_threads) );
+	#else
+		constexpr int min_v_tasks = 1;
+		const int64_t max_task_w  = std::max<int64_t>( 1, total_v_work );
+	#endif
+
+	auto n_strips_for_block = [&]( int s, int b, int jb_cap, int v_buf_cap, int jb_min ) -> int {
+		const int nv         = (int)sw[ s ].v_atoms[ b ].size();
+		const int n_cols     = pred_cache.block_meta[ b ].n_cols;
+		const int mb         = (int)pred_cache.by_species[ s ].blocks[ b ].e_rows.size();
+		const int jb_buf     = std::max( jb_min, std::min( jb_cap, v_buf_cap / std::max( 1, n_cols ) ) );
+		const int n_buf      = std::max( 1, (nv + jb_buf - 1) / jb_buf );
+		const int64_t blk_w  = (int64_t)n_cols * (int64_t)mb * (int64_t)nv;
+		const int n_w        = (int)std::max<int64_t>( 1, (blk_w + max_task_w - 1) / max_task_w );
+		return std::min( nv, std::max( n_buf, n_w ) );
+	};
+
+	auto count_v_tasks = [&]( int jb_cap, int v_buf_cap, int jb_min ) {
+		int cnt = 0;
+		for (const auto & vb : v_blocks)
+			cnt += n_strips_for_block( vb.s, vb.b, jb_cap, v_buf_cap, jb_min );
+		return cnt;
+	};
+
+	// Widen jb toward 96-128 for BLAS-3 NN-DGEMM efficiency while keeping >= 5 waves/core
+	constexpr int kVChoices[][ 3 ] = {
+		{ 128, 786432, 16 },
+		{  96, 655360, 16 },
+		{  64, 524288, 12 },
+		{  48, 327680,  8 },
+		{  32, 262144,  8 },
+		{  16, 131072,  8 }
+	};
+	int jb_cap = 48, v_buf_cap = 327680, jb_min = 8;
+	for (const auto & vc : kVChoices) {
+		jb_cap    = vc[ 0 ];
+		v_buf_cap = vc[ 1 ];
+		jb_min    = vc[ 2 ];
+		if (count_v_tasks( jb_cap, v_buf_cap, jb_min ) >= min_v_tasks)
+			break;
+	}
+
+	// Sort blocks by heaviest single-strip weight (LPT) so large tasks launch at t=0
+	// while sibling j-strips remain consecutive for L3 reuse of E_sub_T.
+	for (auto & vb : v_blocks) {
+		const int nv       = (int)sw[ vb.s ].v_atoms[ vb.b ].size();
+		const int n_cols   = pred_cache.block_meta[ vb.b ].n_cols;
+		const int mb       = (int)pred_cache.by_species[ vb.s ].blocks[ vb.b ].e_rows.size();
+		const int n_strips = n_strips_for_block( vb.s, vb.b, jb_cap, v_buf_cap, jb_min );
+		const int max_jb   = (nv + n_strips - 1) / n_strips;
+		vb.weight          = (int64_t)n_cols * (int64_t)mb * (int64_t)max_jb;
+	}
+
 	std::sort( v_blocks.begin(), v_blocks.end(), []( const VBlockRef & x, const VBlockRef & y ) {
 			return x.weight > y.weight;
 		} );
@@ -4124,10 +4525,8 @@ static void compute_b3_force_dot_adjoint(
 
 	for (const auto & vb : v_blocks) {
 
-		const int nv        = (int)sw[ vb.s ].v_atoms[ vb.b ].size();
-		const int n_cols    = pred_cache.block_meta[ vb.b ].n_cols;
-		const int jb_target = std::max( 8, std::min( 48, 327680 / std::max( 1, n_cols ) ) );
-		const int n_strips  = std::max( 1, (nv + jb_target - 1) / jb_target );
+		const int nv       = (int)sw[ vb.s ].v_atoms[ vb.b ].size();
+		const int n_strips = n_strips_for_block( vb.s, vb.b, jb_cap, v_buf_cap, jb_min );
 		int j0 = 0;
 
 		for (int st = 0; st < n_strips; st++) {
@@ -4150,6 +4549,8 @@ static void compute_b3_force_dot_adjoint(
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_v, n_atoms } ) );
+	#elif defined(CXF_PROFILE_PRED)
+		constexpr int use_threads = 1;
 	#endif
 
 	const size_t w_bond_plane = (size_t)n_atoms_tot * (size_t)n_rad_harm;
@@ -5066,6 +5467,129 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 
 
 
+namespace {
+
+#ifdef CXF_DIAG_B2
+static void diagnose_b2_beta_spectrum(
+		const CXF_ClusterDescriptor & envs,
+		const B2PredCache & pred_cache,
+		const double sig_sq,
+		const double *alpha_k
+) {
+	const int n_types = (int)pred_cache.by_species.size();
+	std::printf( "\n=== [DIAG B2 beta_s & E_hat spectra] (sig_sq=%.6g) ===\n", sig_sq );
+
+	for (int s = 0; s < n_types; s++) {
+		const B2PredCache::SpeciesCache & sc = pred_cache.by_species[ s ];
+		const int n_sp = sc.n_sparse;
+		if ((n_sp == 0) || sc.blocks.empty()) continue;
+
+		int d_act = 0;
+		for (const auto & pb : sc.blocks)
+			if (!pb.e_rows.empty()) d_act += pb.n_cols;
+		if (d_act == 0) continue;
+
+		const int c_sparse = envs.m_cumulative_type_count[ s ];
+		const double *en   = envs.m_descriptor_norms[ s ].GetRawPointer_Const();
+		std::vector<double> inv_ni( n_sp, 0.0 );
+		Eigen::VectorXd a = Eigen::VectorXd::Zero( n_sp );
+		double tr_exact = 0.0, max_abs_a = 0.0;
+		int n_valid = 0;
+
+		for (int i = 0; i < n_sp; i++) {
+			if (en[ i ] >= kEmptyThresh) {
+				inv_ni[ i ] = 1.0 / en[ i ];
+				a( i )      = sig_sq * alpha_k[ c_sparse + i ];
+				tr_exact   += a( i );
+				max_abs_a   = std::max( max_abs_a, std::abs( a( i ) ) );
+				n_valid++;
+			}
+		}
+
+		// Assemble compact normalized sparse descriptor matrix E_hat (d_act x n_sp)
+		Eigen::MatrixXd E_hat = Eigen::MatrixXd::Zero( d_act, n_sp );
+		int row_off = 0;
+		for (const auto & pb : sc.blocks) {
+			const int mb = (int)pb.e_rows.size();
+			if (mb == 0) continue;
+			for (int rr = 0; rr < mb; rr++) {
+				const int i = pb.e_rows[ rr ];
+				if (inv_ni[ i ] > 0.0)
+					E_hat.block( row_off, i, pb.n_cols, 1 ) = pb.E_sub_T.col( rr ) * inv_ni[ i ];
+			}
+			row_off += pb.n_cols;
+		}
+
+		// Build core symmetric matrix B (same nonzero eigenvalues as beta_s) and G (sigma^2 of E_hat)
+		Eigen::MatrixXd B, G;
+		if (d_act <= n_sp) {
+			Eigen::MatrixXd Ea = E_hat;
+			for (int i = 0; i < n_sp; i++) Ea.col( i ) *= a( i );
+			B.noalias() = Ea * E_hat.transpose();
+			G.noalias() = E_hat * E_hat.transpose();
+		} else {
+			Eigen::HouseholderQR<Eigen::MatrixXd> qr( E_hat );
+			Eigen::MatrixXd R = Eigen::MatrixXd::Zero( n_sp, n_sp );
+			R.triangularView<Eigen::Upper>() = qr.matrixQR().topRows( n_sp ).triangularView<Eigen::Upper>();
+			Eigen::MatrixXd Ra = R;
+			for (int i = 0; i < n_sp; i++) Ra.col( i ) *= a( i );
+			B.noalias() = Ra * R.transpose();
+			G.noalias() = R * R.transpose();
+		}
+		B = 0.5 * (B + B.transpose());
+		G = 0.5 * (G + G.transpose());
+
+		Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es_b( B, Eigen::EigenvaluesOnly );
+		Eigen::VectorXd ev_b = es_b.eigenvalues();
+		const double tr_err = std::abs( tr_exact - ev_b.sum() );
+
+		std::vector<double> abs_lam( (size_t)ev_b.size() );
+		for (int i = 0; i < ev_b.size(); i++) abs_lam[ i ] = std::abs( ev_b( i ) );
+		std::sort( abs_lam.begin(), abs_lam.end(), std::greater<double>() );
+
+		auto count_gt = [&]( double tau ) {
+			return (int)(std::lower_bound( abs_lam.begin(), abs_lam.end(), tau, std::greater<double>() ) - abs_lam.begin());
+		};
+		auto lam_at = [&]( int r ) {
+			return (r < (int)abs_lam.size()) ? abs_lam[ r ] : 0.0;
+		};
+
+		// Singular value energy capture of E_hat (for SVD-compressed xi=2 uncertainty)
+		Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es_g( G, Eigen::EigenvaluesOnly );
+		Eigen::VectorXd ev_g = es_g.eigenvalues(); // ascending
+		double total_var = 0.0;
+		for (int i = 0; i < ev_g.size(); i++)
+			if (ev_g( i ) > 0.0) total_var += ev_g( i );
+		auto svd_rank = [&]( double frac ) {
+			double acc = 0.0;
+			int k = 0;
+			for (int i = (int)ev_g.size() - 1; i >= 0; i--) {
+				if (ev_g( i ) > 0.0) acc += ev_g( i );
+				k++;
+				if (acc >= frac * total_var) return k;
+			}
+			return k;
+		};
+
+		std::printf( "  sp=%d (M=%d, D_act=%d, |a|_max=%.2e, tr_err=%.2e):\n",
+			s, n_sp, d_act, max_abs_a, tr_err );
+		std::printf( "    beta_s rank(|lam|>tau): 1e-2:%4d  1e-3:%4d  1e-4:%4d  1e-5:%4d  1e-6:%4d\n",
+			count_gt(1e-2), count_gt(1e-3), count_gt(1e-4), count_gt(1e-5), count_gt(1e-6) );
+		std::printf( "    beta_s |lam[r]|:        r=0:%.2e  r=50:%.2e  r=100:%.2e  r=200:%.2e  r=300:%.2e  r=500:%.2e\n",
+			lam_at(0), lam_at(50), lam_at(100), lam_at(200), lam_at(300), lam_at(500) );
+		std::printf( "    E_hat  SVD rank(var):   99%%:%4d  99.9%%:%4d  99.99%%:%4d  99.999%%:%4d\n",
+			svd_rank(0.99), svd_rank(0.999), svd_rank(0.9999), svd_rank(0.99999) );
+		std::fflush( stdout );
+	}
+}
+#endif
+
+
+}
+
+
+
+
 // -----------------------------------------------------------------------------
 // 3. Shared NormalizedDotProduct mean predictor (Variant A: real f1 boundary)
 //    Accumulates kernel k's energy, forces, and optional stress directly into pred_acc.
@@ -5114,6 +5638,18 @@ static void accumulate_ndp_predict_mean(
 	const double sig_sq = hyps[ 0 ] * hyps[ 0 ];
 	const int n_types   = envs.m_n_types;
 	const int n_atoms   = struc.m_n_atoms;
+
+
+	#ifdef CXF_DIAG_B2
+	{
+		static bool diag_beta_done = false;
+		if (!diag_beta_done && (cache.kind == DescKind::B2) && (power == 2) && (envs.m_n_clusters >= 9000)) {
+			diag_beta_done = true;
+			diagnose_b2_beta_spectrum( envs, static_cast<const B2PredCache &>( cache ), sig_sq, alpha_k );
+		}
+	}
+	#endif
+
 
 	// Precompute atom_species & force_start for this descriptor's neighbor list (needed by B2/B3)
 	std::vector<int> atom_species;
@@ -6337,6 +6873,8 @@ static void envs_struc_b1(
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_packD, n_tasks } ) );
+	#elif defined(CXF_PROFILE_ENVS_STRUC)
+		constexpr int use_threads = 1;
 	#endif
 
 	const int stress_base = 1 + 3 * struc.m_n_atoms;
@@ -7214,6 +7752,8 @@ static void envs_struc_b2(
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
 		const int use_threads = std::min( max_threads, std::max( { 1, n_pack_atoms, n_tasks } ) );
+	#elif defined(CXF_PROFILE_ENVS_STRUC)
+		constexpr int use_threads = 1;
 	#endif
 
 	const int stress_base = 1 + 3 * struc.m_n_atoms;
@@ -8707,6 +9247,8 @@ static void envs_struc_b3(
 
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
 			const int use_threads = std::min( max_threads, std::max( { 1, n_m_atoms, n_pack_atoms, n_tasks } ) );
+		#elif defined(CXF_PROFILE_ENVS_STRUC)
+			constexpr int use_threads = 1;
 		#endif
 
 		#ifdef CXF_PROFILE_ENVS_STRUC
