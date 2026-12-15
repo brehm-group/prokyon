@@ -477,7 +477,7 @@ private:
 		double rMinSq;   // rMin^2          [Angstrom^2]
 		double eMin;     // V(rMin)         [kJ mol^-1]
 		double dVdrMin;  // dV/dr at rMin   [kJ mol^-1 Angstrom^-1], continued linearly below rMin
-		bool   active;   // false if Z_A == 0 or Z_B == 0
+		bool   active;   // false if Z_A == 0 or Z_B == 0 or the bond length is 0
 
 		SPairParams()
 			: kCoulomb( 0.0 ), invA( 0.0 ), rCut( 0.0 ), rCutSq( 0.0 ),
@@ -551,6 +551,9 @@ private:
 
 
 
+// Copied to tests/xflare/test_zbl_random.cpp
+#if 0
+
 bool RunZBLRandomTest(
 	CPKInstance & inst,
 	int numTrials = 20,
@@ -558,6 +561,8 @@ bool RunZBLRandomTest(
 	int maxFDAtoms = 5,
 	bool verbose = true
 );
+
+#endif
 
 
 

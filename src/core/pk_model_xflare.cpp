@@ -106,7 +106,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_bForcedML( false ), m_bTimingNoRestart( false ), m_bBranchLoadFast( false ),
 		m_bBranchPredMeanFast( false ), m_bBranchPredVarFast( false ), m_bBranchTrainFast( false ),
 		m_bZBLRepulsion( false ), m_fZBLAlpha( 0.95 ), m_bZBLExportPotential( false ),
-		m_bExportRadialBasis( false ), m_mZBLCutoffs( inst ), m_pImpl( NULL ) {
+		m_bExportRadialBasis( false ), m_mZBLManualBondLengths( inst ), m_pImpl( NULL ) {
 
 	// PIMPL idiom
 	m_pImpl = new CPKModel_XFlare_Implementation();
@@ -396,19 +396,35 @@ int CPKModel_XFlare::InitializeModel() {
 		}
 
 
-		// Custom override for ZBL cutoffs from input file.
-		// We need to decide if we want this before or after multiplying with alpha.
-		if (m_mZBLCutoffs.GetRows() != 0) {
+		// Custom override for ZBL bond lengths from input file.
+		// Before alpha, like the tabulated and adapted bond lengths.
+		if (m_mZBLManualBondLengths.GetRows() != 0) {
 
 			int ti = 0;
 
 			for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
 				for (int zc=zr;zc<m_SYS.m_iNSpecies;zc++) {
-					if (m_mZBLCutoffs( zr, zc ) >= 0) {
+					if (m_mZBLManualBondLengths( zr, zc ) >= 0) {
+						if ((zbl_ord[ zr ] == 0) || (zbl_ord[ zc ] == 0)) {
+							m_IN.pkiprintf_warn( "    Warning: The ZBL bond length of %s - %s in the input is ignored, %s has no ZBL.\n",
+								m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(),
+								m_SYS.m_saTypes[ (zbl_ord[ zr ] == 0) ? zr : zc ].c_str() );
+							continue;
+						}
 						// Values of < 0 mean no override (auto).
 						// Values of = 0 switch this pair off.
-						bondlenmatrix( zr, zc ) = m_mZBLCutoffs( zr, zc );
+						bondlenmatrix( zr, zc ) = m_mZBLManualBondLengths( zr, zc );
+						bondlenmatrix( zc, zr ) = m_mZBLManualBondLengths( zr, zc );
 						ti++;
+						// The first frame's closest distance is in ZBL range
+						const double cut = bondlenmatrix( zr, zc ) * m_fZBLAlpha;
+						if ((cut > 0) && (m_pPreviewSnapshot != NULL) && (m_pPreviewSnapshot->m_faaClosestSpeciesDistance.size() != 0)) {
+							const double dist = m_pPreviewSnapshot->m_faaClosestSpeciesDistance[ zr ][ zc ];
+							if ((dist > 0.0) && (dist < cut))
+								m_IN.pkiprintf_warn( "    Warning: The %s - %s ZBL cutoff %.3f from the input is above the closest %s - %s distance %.3f in the first frame, ZBL acts on that pair.\n",
+									m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), cut,
+									m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), dist );
+						}
 					}
 				}
 			}
@@ -4062,6 +4078,20 @@ void CPKModel_XFlare::RestoreZBLBondLengths( CPKDatabaseSection *ps ) {
 		return;
 	}
 
+	// The input overrides apply, as the input alpha does
+	for (int zr=0;zr<n;zr++) {
+		for (int zc=zr;zc<n;zc++) {
+			const double tval = m_mZBLManualBondLengths( zr, zc );
+			if ((tval < 0) || (m_SYS.m_iaTypeOrd[ zr ] < 0) || (m_SYS.m_iaTypeOrd[ zc ] < 0))
+				continue;
+			if (fa[ zr*n + zc ] != tval)
+				m_IN.pkiprintf_warn( "\n    Warning: The %s - %s ZBL bond length differs from the state file (%.3f), using the input value %.3f.\n",
+					m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), fa[ zr*n + zc ], tval );
+			fa[ zr*n + zc ] = tval;
+			fa[ zc*n + zr ] = tval;
+		}
+	}
+
 	if (fa == m_faZBLBondLengths)
 		return;
 
@@ -4150,7 +4180,7 @@ void CPKModel_XFlare::PrintZBLCutoffs() {
 	for (int zr=0;zr<n;zr++) {
 		m_IN.pkiprintf( "    %-4s", m_SYS.m_saTypes[ zr ].c_str() );
 		for (int zc=0;zc<n;zc++) {
-			if ((m_SYS.m_iaTypeOrd[ zr ] < 0) || (m_SYS.m_iaTypeOrd[ zc ] < 0))
+			if ((m_SYS.m_iaTypeOrd[ zr ] < 0) || (m_SYS.m_iaTypeOrd[ zc ] < 0) || (m_faZBLBondLengths[ zr*n + zc ] <= 0))
 				m_IN.pkiprintf( "%8s", "-" );
 			else
 				m_IN.pkiprintf( "%8.3f", m_faZBLBondLengths[ zr*n + zc ] * m_fZBLAlpha );

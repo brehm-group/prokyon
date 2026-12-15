@@ -769,62 +769,94 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 
-	if (m_bZBLRepulsion) {
+	// Read also without ZBL, as the Agnesi overrides are read for any radial basis
+	m_mZBLManualBondLengths = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
 
-		m_mZBLCutoffs = CPKLAMatrixD::Constant( m_IN, m_SYS.m_iNSpecies, m_SYS.m_iNSpecies, -1.0 );
+	std::vector<CPKDatabaseEntry*> list_zblbl = m_pDBModelSection->GetEntriesStartingWith( "zbl_bond_length_pair_" );
 
-		std::vector<CPKDatabaseEntry*> list_zblcut = m_pDBModelSection->GetEntriesStartingWith( "zbl_cutoff_pair_" );
-
-		if (m_pDBModelSection->KeyExists( "zbl_cutoff_matrix" )) {
-			if (list_zblcut.size() != 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Cannot specify zbl_cutoff_matrix and zbl_cutoff_pair_X_X at the same time.\n\n" );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-			std::vector<std::vector<double>> temp_faa;
-			if (!m_pDBModelSection->GetRealMatrix( temp_faa, "zbl_cutoff_matrix", "CPKModel_XFlare::Parse_Input()", &li ))
-				return PK_ERR_INVALID_FILE_FORMAT;
-			m_mZBLCutoffs = CPKLAMatrixD( m_IN, temp_faa );
-			if ((m_mZBLCutoffs.GetRows() != m_SYS.m_iNSpecies) || (m_mZBLCutoffs.GetCols() != m_SYS.m_iNSpecies)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: zbl_cutoff_matrix must be a square matrix matching species count, but found %d x %d in input line %d.\n\n",
-					m_mZBLCutoffs.GetRows(), m_mZBLCutoffs.GetCols(), li );
-				return PK_ERR_INVALID_FILE_FORMAT;
+	if (m_pDBModelSection->KeyExists( "zbl_bond_length_matrix" )) {
+		if (list_zblbl.size() != 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Cannot specify zbl_bond_length_matrix and zbl_bond_length_pair_X_X at the same time.\n\n" );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+		std::vector<std::vector<double>> temp_faa;
+		if (!m_pDBModelSection->GetRealMatrix( temp_faa, "zbl_bond_length_matrix", "CPKModel_XFlare::Parse_Input()", &li ))
+			return PK_ERR_INVALID_FILE_FORMAT;
+		m_mZBLManualBondLengths = CPKLAMatrixD( m_IN, temp_faa );
+		if ((m_mZBLManualBondLengths.GetRows() != m_SYS.m_iNSpecies) || (m_mZBLManualBondLengths.GetCols() != m_SYS.m_iNSpecies)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: zbl_bond_length_matrix must be a square matrix matching species count, but found %d x %d in input line %d.\n\n",
+				m_mZBLManualBondLengths.GetRows(), m_mZBLManualBondLengths.GetCols(), li );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
+			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++) {
+				const double tval = m_mZBLManualBondLengths( zr, zc );
+				if ((tval != -1.0) && (tval != 0.0) && (tval < 0.1)) {
+					m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: The %s - %s entry of zbl_bond_length_matrix must be -1 (automatic), 0 (off) or at least 0.1 Angstrom, but %g was given in input line %d.\n\n",
+						m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), tval, li );
+					return PK_ERR_INVALID_FILE_FORMAT;
+				}
 			}
 		}
-
-		for ( z=0;z<(int)list_zblcut.size();z++) {
-			const char *tkey = list_zblcut[ z ]->GetKey() + strlen( "zbl_cutoff_pair_" ); // After "zbl_cutoff_pair_"
-			const char *p = strchr( tkey, '_' );
-			if (p == NULL) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
-					list_zblcut[ z ]->GetKey(), list_zblcut[ z ]->GetLineNumber() );
-				return PK_ERR_INVALID_FILE_FORMAT;
+		// If X-Y is -1 and Y-X is set (or vice versa), the set value is used for both
+		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
+			for (int zc=zr+1;zc<m_SYS.m_iNSpecies;zc++) {
+				const double tval = m_mZBLManualBondLengths( zr, zc );
+				const double tval_t = m_mZBLManualBondLengths( zc, zr );
+				if (tval == tval_t)
+					continue;
+				if (tval == -1.0)
+					m_mZBLManualBondLengths( zr, zc ) = tval_t;
+				else if (tval_t == -1.0)
+					m_mZBLManualBondLengths( zc, zr ) = tval;
+				else {
+					m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: zbl_bond_length_matrix must be symmetric, but the %s - %s entry is %g and the %s - %s entry is %g in input line %d.\n\n",
+						m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), tval,
+						m_SYS.m_saTypes[ zc ].c_str(), m_SYS.m_saTypes[ zr ].c_str(), tval_t, li );
+					return PK_ERR_INVALID_FILE_FORMAT;
+				}
 			}
-			const std::string species1 = std::string( tkey, p-tkey );
-			const std::string species2 = std::string( p+1 );
-			const int is1 = m_SYS.FindSpecies( species1 );
-			const int is2 = m_SYS.FindSpecies( species2 );
-			if (is1 < 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in input line %d.\n\n",
-					species1.c_str(), list_zblcut[ z ]->GetKey(), list_zblcut[ z ]->GetLineNumber() );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-			if (is2 < 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in input line %d.\n\n",
-					species2.c_str(), list_zblcut[ z ]->GetKey(), list_zblcut[ z ]->GetLineNumber() );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-			if ((list_zblcut[ z ]->GetType() != PK_DATABASE_TYPE_REAL) && (list_zblcut[ z ]->GetType() != PK_DATABASE_TYPE_INTEGER)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in input line %d.\n\n",
-					list_zblcut[ z ]->GetKey(), PKDatabaseTypeString( list_zblcut[ z ]->GetType() ), list_zblcut[ z ]->GetLineNumber() );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-			const double tval = list_zblcut[ z ]->GetReal();
-			// The zbl_cutoff matrix is always symmetric by definition
-			// With both A_B and B_A given, the key later in alphabetical order sets both (the database sorts the keys)
-			m_mZBLCutoffs( is1, is2 ) = tval;
-			m_mZBLCutoffs( is2, is1 ) = tval;
-			list_zblcut[ z ]->Touch();
 		}
+	}
+
+	for ( z=0;z<(int)list_zblbl.size();z++) {
+		const char *tkey = list_zblbl[ z ]->GetKey() + strlen( "zbl_bond_length_pair_" ); // After "zbl_bond_length_pair_"
+		const char *p = strchr( tkey, '_' );
+		if (p == NULL) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
+				list_zblbl[ z ]->GetKey(), list_zblbl[ z ]->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+		const std::string species1 = std::string( tkey, p-tkey );
+		const std::string species2 = std::string( p+1 );
+		const int is1 = m_SYS.FindSpecies( species1 );
+		const int is2 = m_SYS.FindSpecies( species2 );
+		if (is1 < 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in input line %d.\n\n",
+				species1.c_str(), list_zblbl[ z ]->GetKey(), list_zblbl[ z ]->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+		if (is2 < 0) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in input line %d.\n\n",
+				species2.c_str(), list_zblbl[ z ]->GetKey(), list_zblbl[ z ]->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+		if ((list_zblbl[ z ]->GetType() != PK_DATABASE_TYPE_REAL) && (list_zblbl[ z ]->GetType() != PK_DATABASE_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in input line %d.\n\n",
+				list_zblbl[ z ]->GetKey(), PKDatabaseTypeString( list_zblbl[ z ]->GetType() ), list_zblbl[ z ]->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+		const double tval = list_zblbl[ z ]->GetReal();
+		if ((tval != -1.0) && (tval != 0.0) && (tval < 0.1)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"%s\" must be -1 (automatic), 0 (off) or at least 0.1 Angstrom, but %g was given in input line %d.\n\n",
+				list_zblbl[ z ]->GetKey(), tval, list_zblbl[ z ]->GetLineNumber() );
+			return PK_ERR_INVALID_FILE_FORMAT;
+		}
+		// The zbl_bond_length matrix is always symmetric by definition
+		// With both A_B and B_A given, the key later in alphabetical order sets both (the database sorts the keys)
+		m_mZBLManualBondLengths( is1, is2 ) = tval;
+		m_mZBLManualBondLengths( is2, is1 ) = tval;
+		list_zblbl[ z ]->Touch();
 	}
 
 
