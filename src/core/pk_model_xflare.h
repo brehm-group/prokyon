@@ -507,7 +507,7 @@ private:
 	int Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double trust_radius );
 
 
-	void HostKernelSet();
+	int HostKernelSet();
 
 
 	CPKLAMatrixD PrepareAgnesiR0Matrix(

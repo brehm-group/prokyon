@@ -153,11 +153,11 @@ restart = false
 			cutoff_mode = uniform
 			# Cutoff radius in Angstrom (default: B1: 7.0, B2: 3.7, B3: 2.8)
 			cutoff = 3.7
-			# Cutoff function: {quadratic, polynomial, rational_hermite} (default: quadratic)
+			# Cutoff function: {quadratic, polynomial, rational_hermite} (default: rational_hermite)
 			# quadratic        : (cutoff - r)^2
 			# polynomial       : smooth polynomial of Klicpera et al. (arXiv:2003.03123) with exponent cutoff_polynomial_expo
 			# rational_hermite : C2 rational Hermite function of a Moebius-warped distance, shape set by cutoff_rh_alpha and cutoff_rh_k
-			cutoff_function = quadratic
+			cutoff_function = rational_hermite
 			# Exponent of the polynomial cutoff function, an integer >= 1 (default: 5)
 			cutoff_polynomial_expo = 5
 			# rational_hermite: shape in [0, 1], 0 = quadratic-like, 1 = polynomial-like (default: 0.0)

@@ -243,7 +243,7 @@ int CPKModel_XFlare::InitializeModel() {
 
 
 	if ((ret = Parse_Input()) != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not parse input file (%s).\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not parse the model parameters (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
 		// The model is not marked as initialized, so ReleaseModel() would not free what Parse_Input() created
 		FreeModelData();
