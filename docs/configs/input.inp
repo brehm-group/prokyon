@@ -40,12 +40,19 @@ restart = false
 	# Needed for raw reference total energies. If omitted, it is estimated from the first trained frame.
 	# A value set by the host takes precedence
 	#energy_offset = 0.0
+
 	# Ziegler-Biersack-Littmark nuclear repulsion at short distances (default: false)
 	# Subtracted from the reference forces and energies before training, added back to the predictions
 	zbl_repulsion = false
 	# Scales the ZBL cutoffs, the covalent-radius sums of the species pairs (default: 0.95)
 	# With a preview snapshot, a shorter closest distance in the first frame replaces the sum, at least 0.8 x the sum
 	zbl_alpha = 0.95
+	# Bond length per species pair in Angstrom, replacing the tabulated or adapted one before alpha; 0 switches the pair off
+	# (with both A_B and B_A given, the key later in alphabetical order sets both)
+	#zbl_bond_length_pair_O_H = 0.9
+	# A symmetric n x n matrix of bond length per species pair in Angstrom, in the species order of the log tables, -1 keeps the automatic value;
+	# not together with zbl_bond_length_pair_X_Y; if X-Y is -1 and Y-X is set (or vice versa), the set value is used for both
+	#zbl_bond_length_matrix = { { -1, 0.9 }, { 0.9, -1 } }
 	# Write the ZBL pair energies to zbl-potential.csv (default: false)
 	zbl_export_pot = false
 

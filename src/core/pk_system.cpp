@@ -827,6 +827,12 @@ CPKZBLPotential::SPairParams CPKZBLPotential::BuildPairParams( int spcA, int spc
 
 		params.rCut = m_mBondLenMatrix( spcA, spcB );
 
+		// A bond length of 0 switches the pair off
+		if (params.rCut <= 0.0) {
+			params = SPairParams();
+			return params;
+		}
+
 		if (params.rCut <= HARD_MIN_DIST)
 			throw std::invalid_argument("CPKZBLPotential: scaled covalent cutoff radius is too small.");
 	}
@@ -1846,6 +1852,9 @@ std::vector<std::pair<double,double>> CPKZBLPotential::ExportPotentialGrid(
 
 
 
+// Copied to tests/xflare/test_zbl_random.cpp
+#if 0
+
 /*************************************************************************************************
 ****                                                                                          ****
 ****    Here is a small test suite for the code above, testing both if the energy, forces     ****
@@ -2523,6 +2532,8 @@ bool RunZBLRandomTest(
 
 	return allPassed;
 }
+
+#endif
 
 
 

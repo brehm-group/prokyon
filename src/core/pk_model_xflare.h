@@ -630,7 +630,7 @@ private:
 
 	bool m_bExportRadialBasis;
 
-	CPKLAMatrixD m_mZBLCutoffs;
+	CPKLAMatrixD m_mZBLManualBondLengths; // Input bond lengths per species pair before alpha: -1 automatic, 0 off
 
 	// PIMPL idiom
 	CPKModel_XFlare_Implementation *m_pImpl;

@@ -40,11 +40,6 @@ protected:
 };
 
 
-TEST_F(ZBLTest, RandomFastMatchesReferenceAndFiniteDifferences) {
-	EXPECT_TRUE(RunZBLRandomTest( g_IN, 20, 42, 5, false ));
-}
-
-
 TEST_F(ZBLTest, CovalentModeForcesMatchFiniteDifferences) {
 	const double h = 1.0e-6;
 	for (double r : { 0.3, 0.5, 0.7, 0.85, 0.9, 0.95, 0.965 }) {
@@ -186,4 +181,40 @@ TEST_F(ZBLTest, DeepestPairInsideCutoff) {
 	EXPECT_EQ(none.numEvaluatedPairs, 0);
 	EXPECT_EQ(none.minRatioAtomI, -1);
 	EXPECT_DOUBLE_EQ(none.minCutoffRatio, 1.0);
+}
+
+
+// A bond length of 0 (zbl_bond_length_pair_X_Y = 0) switches the pair off, the other pairs stay
+
+TEST_F(ZBLTest, ZeroBondLengthSwitchesPairOff) {
+	bl( 0, 1 ) = 0.0;
+	bl( 1, 0 ) = 0.0;
+	const std::vector<int> types = { 0, 1, 0 };
+	CPKZBLPotential zbl( g_IN, types, ord, bl, 1.0e6, 5 );
+	EXPECT_DOUBLE_EQ(zbl.GetMaxCutoff(), bl( 0, 0 ));
+
+	std::vector<CPKVector3> c( 3 ), f[ 4 ];
+	CPKMatrix3 w;
+	c[ 0 ] = CPKVector3( 5.0, 5.0, 5.0 );
+	c[ 1 ] = CPKVector3( 5.5, 5.0, 5.0 ); // O-H 0.5, off
+	c[ 2 ] = CPKVector3( 5.0, 6.0, 5.0 ); // O-O 1.0, inside 1.32
+
+	CPKMatrix3 cell, inv;
+	cell( 0, 0 ) = 10.0; cell( 1, 1 ) = 10.0; cell( 2, 2 ) = 10.0;
+	inv = cell;
+	inv.Invert();
+
+	const CPKZBLResult res[ 4 ] = {
+		zbl.EvaluateNonPeriodic( c, f[ 0 ], w ),
+		zbl.EvaluateNonPeriodicReference( c, f[ 1 ], w ),
+		zbl.EvaluatePeriodic( c, cell, inv, f[ 2 ], w ),
+		zbl.EvaluatePeriodicReference( c, cell, inv, f[ 3 ], w )
+	};
+
+	for (int k=0;k<4;k++) {
+		EXPECT_EQ(res[ k ].numEvaluatedPairs, 1) << "evaluator " << k;
+		EXPECT_EQ(f[ k ][ 1 ].GetLength(), 0.0) << "evaluator " << k;
+		EXPECT_GT(f[ k ][ 2 ][ 1 ], 0.0) << "evaluator " << k;
+		EXPECT_NEAR(res[ k ].totalEnergy, res[ 0 ].totalEnergy, 1.0e-10 * res[ 0 ].totalEnergy) << "evaluator " << k;
+	}
 }
