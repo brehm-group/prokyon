@@ -3850,9 +3850,16 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecKeepVals( const CPKLAVectorD_Eigen & v, s
 
 
 
+//#define PK_PROFILE_MAT_KEEP_ROWS
+
+
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixD_Eigen & m, std::vector<int> & i ) {
 
 	PK_TIMER_START_4( LINALG_Mat_KeepRows );
+
+	#if defined(PK_PROFILE_MAT_KEEP_ROWS) && defined(PK_USE_OMP) && defined(_OPENMP)
+		const double t0 = omp_get_wtime();
+	#endif
 
 	CPKLAMatrixD_Eigen tmp( m_IN );
 	const Eigen::MatrixXd & src = *(const Eigen::MatrixXd *)m.m_pMatrix;
@@ -3863,6 +3870,17 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixD_Eigen & m, s
 	const Eigen::Index dst_rows = (Eigen::Index)i.size();
 
 	dst.resize( dst_rows, cols ); // uninitialized allocation; parallel loop performs first-touch
+
+	#if defined(PK_PROFILE_MAT_KEEP_ROWS) && defined(PK_USE_OMP) && defined(_OPENMP)
+		const double t1 = omp_get_wtime();
+		double t2 = t1;
+		bool prof_in_par  = (omp_in_parallel() != 0);
+		bool prof_use_omp = false;
+		bool prof_runs    = false;
+		size_t prof_nruns = 0;
+		int actual_thr    = 1;
+		double min_thr_t  = 0.0, max_thr_t = 0.0;
+	#endif
 
 	if ((dst_rows > 0) && (cols > 0)) {
 
@@ -3897,32 +3915,96 @@ CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixD_Eigen & m, s
 			const bool use_omp = (!omp_in_parallel()) && ((size_t)dst_rows * (size_t)cols >= 32768);
 		#endif
 
+		#if defined(PK_PROFILE_MAT_KEEP_ROWS) && defined(PK_USE_OMP) && defined(_OPENMP)
+			t2           = omp_get_wtime();
+			prof_use_omp = use_omp;
+			prof_runs    = use_runs;
+			prof_nruns   = runs.size();
+			std::vector<double> prof_thr( (size_t)(use_omp ? omp_get_max_threads() : 1), 0.0 );
+		#endif
+
 		if (use_runs) {
 			const size_t n_runs = runs.size();
 			const RowRun * __restrict run_ptr = runs.data();
 
-			PK_PRAGMA_OMP( "omp parallel for schedule(static) if(use_omp)" )
-			for (Eigen::Index c = 0; c < cols; c++) {
-				const double * __restrict sc = src_ptr + (size_t)c * (size_t)src_rows;
-				double * __restrict dc       = dst_ptr + (size_t)c * (size_t)dst_rows;
-				for (size_t u = 0; u < n_runs; u++) {
-					std::memcpy(
-						dc + run_ptr[ u ].dst_r,
-						sc + run_ptr[ u ].src_r,
-						(size_t)run_ptr[ u ].len * sizeof(double)
-					);
+			PK_PRAGMA_OMP( "omp parallel if(use_omp)" )
+			{
+				#if defined(PK_PROFILE_MAT_KEEP_ROWS) && defined(PK_USE_OMP) && defined(_OPENMP)
+					const int tid = omp_get_thread_num();
+					if (tid == 0)
+						actual_thr = omp_get_num_threads();
+					const double tw0 = omp_get_wtime();
+				#endif
+
+				PK_PRAGMA_OMP( "omp for schedule(static)" )
+				for (Eigen::Index c = 0; c < cols; c++) {
+					const double * __restrict sc = src_ptr + (size_t)c * (size_t)src_rows;
+					double * __restrict dc       = dst_ptr + (size_t)c * (size_t)dst_rows;
+					for (size_t u = 0; u < n_runs; u++) {
+						std::memcpy(
+							dc + run_ptr[ u ].dst_r,
+							sc + run_ptr[ u ].src_r,
+							(size_t)run_ptr[ u ].len * sizeof(double)
+						);
+					}
 				}
+
+				#if defined(PK_PROFILE_MAT_KEEP_ROWS) && defined(PK_USE_OMP) && defined(_OPENMP)
+					prof_thr[ (size_t)tid ] = omp_get_wtime() - tw0;
+				#endif
 			}
 		} else {
-			PK_PRAGMA_OMP( "omp parallel for schedule(static) if(use_omp)" )
-			for (Eigen::Index c = 0; c < cols; c++) {
-				const double * __restrict sc = src_ptr + (size_t)c * (size_t)src_rows;
-				double * __restrict dc       = dst_ptr + (size_t)c * (size_t)dst_rows;
-				for (Eigen::Index r = 0; r < dst_rows; r++)
-					dc[ r ] = sc[ idx[ r ] ];
+			PK_PRAGMA_OMP( "omp parallel if(use_omp)" )
+			{
+				#if defined(PK_PROFILE_MAT_KEEP_ROWS) && defined(PK_USE_OMP) && defined(_OPENMP)
+					const int tid = omp_get_thread_num();
+					if (tid == 0)
+						actual_thr = omp_get_num_threads();
+					const double tw0 = omp_get_wtime();
+				#endif
+
+				PK_PRAGMA_OMP( "omp for schedule(static)" )
+				for (Eigen::Index c = 0; c < cols; c++) {
+					const double * __restrict sc = src_ptr + (size_t)c * (size_t)src_rows;
+					double * __restrict dc       = dst_ptr + (size_t)c * (size_t)dst_rows;
+					for (Eigen::Index r = 0; r < dst_rows; r++)
+						dc[ r ] = sc[ idx[ r ] ];
+				}
+
+				#if defined(PK_PROFILE_MAT_KEEP_ROWS) && defined(PK_USE_OMP) && defined(_OPENMP)
+					prof_thr[ (size_t)tid ] = omp_get_wtime() - tw0;
+				#endif
 			}
 		}
+
+		#if defined(PK_PROFILE_MAT_KEEP_ROWS) && defined(PK_USE_OMP) && defined(_OPENMP)
+			min_thr_t = prof_thr[ 0 ];
+			max_thr_t = prof_thr[ 0 ];
+			for (int t = 1; t < actual_thr; t++) {
+				if (prof_thr[ (size_t)t ] < min_thr_t) min_thr_t = prof_thr[ (size_t)t ];
+				if (prof_thr[ (size_t)t ] > max_thr_t) max_thr_t = prof_thr[ (size_t)t ];
+			}
+		#endif
 	}
+
+	#if defined(PK_PROFILE_MAT_KEEP_ROWS) && defined(PK_USE_OMP) && defined(_OPENMP)
+		const double t3 = omp_get_wtime();
+		const double copy_s  = t3 - t2;
+		const double dst_mb  = (double)dst_rows * (double)cols * sizeof(double) / (1024.0 * 1024.0);
+		const double bw_gbs  = (copy_s > 0.0)
+			? (2.0 * (double)dst_rows * (double)cols * sizeof(double) / (copy_s * 1.0e9))
+			: 0.0;
+		const double avg_run = (prof_nruns > 0) ? ((double)dst_rows / (double)prof_nruns) : 0.0;
+		std::printf(
+			"  MatKeepRows: (%lldx%lld)->(%lldx%lld) [%.1f MB] | total=%.2f (alloc=%.2f runs=%.2f copy=%.2f ms) | "
+			"in_par=%d omp=%d thr=%d | mode=%s (n_runs=%zu, avg=%.1f) | BW=%.1f GB/s | thr[%.2f..%.2f] ms\n",
+			(long long)src_rows, (long long)cols, (long long)dst_rows, (long long)cols, dst_mb,
+			(t3 - t0) * 1e3, (t1 - t0) * 1e3, (t2 - t1) * 1e3, copy_s * 1e3,
+			prof_in_par ? 1 : 0, prof_use_omp ? 1 : 0, actual_thr,
+			prof_runs ? "runs" : "gather", prof_nruns, avg_run,
+			bw_gbs, min_thr_t * 1e3, max_thr_t * 1e3
+		);
+	#endif
 
 	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, (size_t)dst.rows() * (size_t)dst.cols() * sizeof(double) );
 	PK_TIMER_STOP_4( LINALG_Mat_KeepRows );
