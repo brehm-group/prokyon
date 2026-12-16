@@ -151,7 +151,10 @@ CXF_DescriptorValues::CXF_DescriptorValues( CPKInstance & inst, CXF_Descriptor *
 
 #if defined(PK_XFLARE_LOWPREC_DESC_VALS) || defined(PK_XFLARE_LOWPREC_FORCE_DERVS)
 
+
 void CXF_DescriptorValues::CheckLowPrecRange( int kernel ) const {
+
+	PK_TIMER_START_2( XFLARE_DESCVALS_CheckLowPrecRange );
 
 	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 		if constexpr (CPKCustomFloat_DescVals::_p1 == 16) {
@@ -181,7 +184,10 @@ void CXF_DescriptorValues::CheckLowPrecRange( int kernel ) const {
 			}
 		}
 	#endif
+
+	PK_TIMER_STOP_2( XFLARE_DESCVALS_CheckLowPrecRange );
 }
+
 
 #endif
 
@@ -190,11 +196,53 @@ void CXF_DescriptorValues::CheckLowPrecRange( int kernel ) const {
 
 #ifdef PK_XFLARE_LOWPREC_DESC_VALS
 
+
+//void CXF_DescriptorValues::SetNormsFromStoredValues() {
+//
+//	PK_TIMER_START_2( XFLARE_DESCVALS_SetNormsFromVals );
+//
+//	// At 64 bits the stored rows are the computed ones, so the norms already match
+//	if constexpr (CPKCustomFloat_DescVals::_p1 < 64) {
+//		for (int s = 0; s < (int)m_descriptors.size(); s++) {
+//
+//			const int rows = m_descriptors[ s ].GetRows();
+//			const int cols = m_descriptors[ s ].GetCols();
+//
+//			if ((s >= (int)m_descriptor_norms.size()) || (m_descriptor_norms[ s ].GetDim() != rows)) {
+//				m_IN.pkiprintf_err( "\nCXF_DescriptorValues::SetNormsFromStoredValues(): Error: The norms of species %d do not match its %d descriptor rows. This signals a bug!\n\n",
+//					s, rows );
+//				PKABORT;
+//			}
+//
+//			std::vector<double> norm_sq( rows, 0.0 );
+//			const CPKCustomFloat_DescVals *p = m_descriptors[ s ].GetRawPointer_CM_Const();
+//			for (int c = 0; c < cols; c++)
+//				for (int r = 0; r < rows; r++) {
+//					const double v = (double)p[ (size_t)c * rows + r ];
+//					norm_sq[ r ] += v * v;
+//				}
+//
+//			for (int r = 0; r < rows; r++)
+//				m_descriptor_norms[ s ]( r ) = sqrt( norm_sq[ r ] );
+//		}
+//	}
+//
+//	PK_TIMER_STOP_2( XFLARE_DESCVALS_SetNormsFromVals );
+//}
+
+
 void CXF_DescriptorValues::SetNormsFromStoredValues() {
+
+	PK_TIMER_START_2( XFLARE_DESCVALS_SetNormsFromVals );
 
 	// At 64 bits the stored rows are the computed ones, so the norms already match
 	if constexpr (CPKCustomFloat_DescVals::_p1 < 64) {
-		for (int s = 0; s < (int)m_descriptors.size(); s++) {
+
+		const int n_species = (int)m_descriptors.size();
+		size_t total_elems  = 0;
+		int max_rows        = 0;
+
+		for (int s = 0; s < n_species; s++) {
 
 			const int rows = m_descriptors[ s ].GetRows();
 			const int cols = m_descriptors[ s ].GetCols();
@@ -205,19 +253,80 @@ void CXF_DescriptorValues::SetNormsFromStoredValues() {
 				PKABORT;
 			}
 
-			std::vector<double> norm_sq( rows, 0.0 );
-			const CPKCustomFloat_DescVals *p = m_descriptors[ s ].GetRawPointer_CM_Const();
-			for (int c = 0; c < cols; c++)
-				for (int r = 0; r < rows; r++) {
-					const double v = (double)p[ (size_t)c * rows + r ];
-					norm_sq[ r ] += v * v;
-				}
+			total_elems += (size_t)rows * (size_t)cols;
+			if (rows > max_rows)
+				max_rows = rows;
+		}
 
-			for (int r = 0; r < rows; r++)
-				m_descriptor_norms[ s ]( r ) = sqrt( norm_sq[ r ] );
+		if (max_rows > 0) {
+
+			#if defined(PK_USE_OMP) && defined(_OPENMP)
+				const bool use_omp    = (!omp_in_parallel()) && (total_elems >= 32768);
+				const int max_threads = use_omp ? omp_get_max_threads() : 1;
+			#else
+				constexpr int max_threads = 1;
+			#endif
+
+			std::vector<double *> thr_ptrs( (size_t)max_threads, nullptr );
+
+			PK_PRAGMA_OMP( "omp parallel if(use_omp)" )
+			{
+				#if defined(PK_USE_OMP) && defined(_OPENMP)
+					const int tid       = omp_get_thread_num();
+					const int n_threads = omp_get_num_threads();
+				#else
+					constexpr int tid       = 0;
+					constexpr int n_threads = 1;
+				#endif
+
+				std::vector<double> local_sq( (size_t)max_rows );
+				double * __restrict sq  = local_sq.data();
+				thr_ptrs[ (size_t)tid ] = sq;
+
+				for (int s = 0; s < n_species; s++) {
+
+					const int rows = m_descriptors[ s ].GetRows();
+					const int cols = m_descriptors[ s ].GetCols();
+
+					if (rows == 0)
+						continue;
+
+					if (cols == 0) {
+						PK_PRAGMA_OMP( "omp for schedule(static)" )
+						for (int r = 0; r < rows; r++)
+							m_descriptor_norms[ s ]( r ) = 0.0;
+						continue;
+					}
+
+					for (int r = 0; r < rows; r++)
+						sq[ r ] = 0.0;
+
+					const CPKCustomFloat_DescVals * __restrict p = m_descriptors[ s ].GetRawPointer_CM_Const();
+
+					PK_PRAGMA_OMP( "omp for schedule(static)" )
+					for (int c = 0; c < cols; c++) {
+						const CPKCustomFloat_DescVals * __restrict col = p + (size_t)c * (size_t)rows;
+						for (int r = 0; r < rows; r++) {
+							const double v = (double)col[ r ];
+							sq[ r ] += v * v;
+						}
+					} // implicit barrier: all threads have written thr_ptrs[t] and local_sq
+
+					PK_PRAGMA_OMP( "omp for schedule(static)" )
+					for (int r = 0; r < rows; r++) {
+						double sum = 0.0;
+						for (int t = 0; t < n_threads; t++)
+							sum += thr_ptrs[ (size_t)t ][ r ];
+						m_descriptor_norms[ s ]( r ) = sqrt( sum );
+					} // implicit barrier before next species reuses local_sq
+				}
+			}
 		}
 	}
+
+	PK_TIMER_STOP_2( XFLARE_DESCVALS_SetNormsFromVals );
 }
+
 
 #endif
 

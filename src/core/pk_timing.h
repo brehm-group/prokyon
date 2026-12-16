@@ -137,6 +137,8 @@ class CPKInstance;
 #define PK_TIMER_XFLARE_predict_SOR                    88
 #define PK_TIMER_XFLARE_predict_DTC                    89
 #define PK_TIMER_XFLARE_keep_kernel_mat                90
+#define PK_TIMER_XFLARE_DESCVALS_CheckLowPrecRange     91
+#define PK_TIMER_XFLARE_DESCVALS_SetNormsFromVals      92
 
 // Number gap here
 

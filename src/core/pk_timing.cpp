@@ -183,6 +183,8 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_predict_SOR                  );
 	ADD_TIMER( XFLARE_predict_DTC                  );
 	ADD_TIMER( XFLARE_keep_kernel_mat              );
+	ADD_TIMER( XFLARE_DESCVALS_CheckLowPrecRange   );
+	ADD_TIMER( XFLARE_DESCVALS_SetNormsFromVals    );
 
 
 	ADD_TIMER( XFLARE_CLDESC_AddClusters           );
