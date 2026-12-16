@@ -4,18 +4,27 @@ project(prokyon LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ standard")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Default to Debug unless the user asked for something else (-DCMAKE_BUILD_TYPE=Release).
+# Default to Release unless the user asked for something else (-DCMAKE_BUILD_TYPE=Debug).
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-	set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
+	set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
 if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
 	set(CMAKE_INSTALL_PREFIX ${CMAKE_SOURCE_DIR} CACHE PATH "Install prefix" FORCE)
 endif()
 
-option(BUILD_TESTS      "Build the unit tests"                             OFF)
-option(BUILD_SERIAL     "Build the serial prokyon binary"                  OFF)
-option(USE_MARCH_NATIVE "Build prokyon.omp and pktests with -march=native"  ON)
+option(BUILD_TESTS       "Build the unit tests"                                     OFF)
+option(BUILD_OMP         "Build the OpenMP variant (prokyon.omp, libprokyon_omp)"    ON)
+option(BUILD_SERIAL      "Build the serial variant (prokyon, libprokyon)"           OFF)
+option(BUILD_EXECUTABLES "Build the executables of the chosen variants"             OFF)
+option(BUILD_SHARED_LIB  "Build shared libraries (.so) of the chosen variants"       ON)
+option(BUILD_STATIC_LIB  "Build static libraries (.a) of the chosen variants"        ON)
+option(USE_MARCH_NATIVE  "Build the OpenMP variant and pktests with -march=native"   ON)
+
+if(NOT ((BUILD_OMP OR BUILD_SERIAL) AND (BUILD_EXECUTABLES OR BUILD_SHARED_LIB OR BUILD_STATIC_LIB)) AND NOT BUILD_TESTS)
+	message(FATAL_ERROR "Nothing to build: switch on BUILD_OMP or BUILD_SERIAL together with BUILD_EXECUTABLES, "
+		"BUILD_SHARED_LIB or BUILD_STATIC_LIB, or switch on BUILD_TESTS.")
+endif()
 
 # ---------------------------------------------------------------------------
 # Dependencies
@@ -131,18 +140,28 @@ set_source_files_properties(
 # ---------------------------------------------------------------------------
 # Targets
 # ---------------------------------------------------------------------------
+set(prokyon_install_targets "")
+
 # The serial build has its own flags (no OpenMP, no BLAS, no -march=native).
-if(BUILD_SERIAL)
+if(BUILD_SERIAL AND BUILD_EXECUTABLES)
 	add_executable(prokyon ${prokyon_sources})
 	target_link_libraries(prokyon PRIVATE prokyon_common)
 	# Keeps BLAS off even if PK_USE_BLAS is switched on in pk_config.h
 	target_compile_definitions(prokyon PRIVATE PK_NO_BLAS)
+	list(APPEND prokyon_install_targets prokyon)
 endif()
 
-# Objects shared by prokyon.omp and pktests, which keeps the tests byte-identical
-# to the binary they test.
-add_library(prokyon_core OBJECT ${prokyon_shared_sources})
-target_link_libraries(prokyon_core PUBLIC
+# PIC objects for the serial libraries, with the flags of the serial binary.
+if(BUILD_SERIAL AND (BUILD_SHARED_LIB OR BUILD_STATIC_LIB))
+	add_library(prokyon_serial_pic OBJECT ${prokyon_shared_sources})
+	set_target_properties(prokyon_serial_pic PROPERTIES POSITION_INDEPENDENT_CODE ON)
+	target_link_libraries(prokyon_serial_pic PUBLIC prokyon_common)
+	target_compile_definitions(prokyon_serial_pic PUBLIC PK_NO_BLAS)
+endif()
+
+# Settings of the OpenMP variant, shared by its objects and its PIC objects.
+add_library(prokyon_omp_common INTERFACE)
+target_link_libraries(prokyon_omp_common INTERFACE
 	prokyon_common
 	OpenMP::OpenMP_CXX
 	${PROKYON_BLAS_TARGET}
@@ -150,30 +169,77 @@ target_link_libraries(prokyon_core PUBLIC
 # target_compile_definitions(prokyon_core PUBLIC EIGEN_USE_BLAS EIGEN_USE_LAPACKE)
 # These two are now defined inside of Prokyon when PK_USE_BLAS is defined.
 if(PROKYON_BLAS_TARGET)
-	target_compile_definitions(prokyon_core PUBLIC PK_USE_BLAS)
+	target_compile_definitions(prokyon_omp_common INTERFACE PK_USE_BLAS)
 	if(PROKYON_BLAS_IS_OPENBLAS)
-		target_compile_definitions(prokyon_core PUBLIC PK_USE_BLAS_OPENBLAS)
+		target_compile_definitions(prokyon_omp_common INTERFACE PK_USE_BLAS_OPENBLAS)
 	endif()
 endif()
 
 if(USE_MARCH_NATIVE AND PROKYON_HAS_MARCH_NATIVE)
-	target_compile_options(prokyon_core PUBLIC -march=native)
+	target_compile_options(prokyon_omp_common INTERFACE -march=native)
 endif()
 
-add_executable(prokyon.omp ${prokyon_main_sources})
-target_link_libraries(prokyon.omp PRIVATE prokyon_core)
+# Objects shared by prokyon.omp and pktests, which keeps the tests byte-identical to the binary they test.
+if((BUILD_OMP AND BUILD_EXECUTABLES) OR BUILD_TESTS)
+	add_library(prokyon_core OBJECT ${prokyon_shared_sources})
+	target_link_libraries(prokyon_core PUBLIC prokyon_omp_common)
+endif()
+
+if(BUILD_OMP AND BUILD_EXECUTABLES)
+	add_executable(prokyon.omp ${prokyon_main_sources})
+	target_link_libraries(prokyon.omp PRIVATE prokyon_core)
+	list(APPEND prokyon_install_targets prokyon.omp)
+endif()
+
+# PIC objects for the OpenMP libraries.
+if(BUILD_OMP AND (BUILD_SHARED_LIB OR BUILD_STATIC_LIB))
+	add_library(prokyon_omp_pic OBJECT ${prokyon_shared_sources})
+	set_target_properties(prokyon_omp_pic PROPERTIES POSITION_INDEPENDENT_CODE ON)
+	target_link_libraries(prokyon_omp_pic PUBLIC prokyon_omp_common)
+endif()
+
+# Libraries: libprokyon_omp from the OpenMP objects, libprokyon from the serial ones.
+if(BUILD_OMP AND BUILD_SHARED_LIB)
+	add_library(prokyon_omp_shared SHARED)
+	target_link_libraries(prokyon_omp_shared PRIVATE prokyon_omp_pic)
+	set_target_properties(prokyon_omp_shared PROPERTIES OUTPUT_NAME prokyon_omp)
+	list(APPEND prokyon_install_targets prokyon_omp_shared)
+endif()
+
+if(BUILD_OMP AND BUILD_STATIC_LIB)
+	add_library(prokyon_omp_static STATIC)
+	target_link_libraries(prokyon_omp_static PRIVATE prokyon_omp_pic)
+	set_target_properties(prokyon_omp_static PROPERTIES OUTPUT_NAME prokyon_omp)
+	list(APPEND prokyon_install_targets prokyon_omp_static)
+endif()
+
+if(BUILD_SERIAL AND BUILD_SHARED_LIB)
+	add_library(prokyon_serial_shared SHARED)
+	target_link_libraries(prokyon_serial_shared PRIVATE prokyon_serial_pic)
+	set_target_properties(prokyon_serial_shared PROPERTIES OUTPUT_NAME prokyon)
+	list(APPEND prokyon_install_targets prokyon_serial_shared)
+endif()
+
+if(BUILD_SERIAL AND BUILD_STATIC_LIB)
+	add_library(prokyon_serial_static STATIC)
+	target_link_libraries(prokyon_serial_static PRIVATE prokyon_serial_pic)
+	set_target_properties(prokyon_serial_static PROPERTIES OUTPUT_NAME prokyon)
+	list(APPEND prokyon_install_targets prokyon_serial_static)
+endif()
+
+include(GNUInstallDirs)
 
 # These are the targets that actually get installed, so they are the ones that
 # need to keep an RPATH to a non-system BLAS.
-set(prokyon_install_targets prokyon.omp)
-if(BUILD_SERIAL)
-	list(APPEND prokyon_install_targets prokyon)
-endif()
-set_target_properties(${prokyon_install_targets} PROPERTIES
-	INSTALL_RPATH_USE_LINK_PATH ON)
+if(prokyon_install_targets)
+	set_target_properties(${prokyon_install_targets} PROPERTIES
+		INSTALL_RPATH_USE_LINK_PATH ON)
 
-include(GNUInstallDirs)
-install(TARGETS ${prokyon_install_targets} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+	install(TARGETS ${prokyon_install_targets}
+		RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+		LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+		ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
 
 # ---------------------------------------------------------------------------
 if(BUILD_TESTS)

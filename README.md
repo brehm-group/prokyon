@@ -6,9 +6,14 @@ based on atomic cluster expansion (ACE) descriptors and sparse Gaussian process 
 
 ### CMake
 
-Configure
+Configure (Release build of the libraries `libprokyon_omp.so` and `libprokyon_omp.a`)
 ```bash
 cmake -S . -B build
+```
+
+Configure with the stand-alone executable `prokyon.omp` (see below)
+```bash
+cmake -S . -B build -DBUILD_EXECUTABLES=ON
 ```
 
 Configure with tests
@@ -21,10 +26,27 @@ Build
 cmake --build build -j 4
 ```
 
-Install to a custom location (default = `bin/`)
+Install to a custom location (default = `lib/`, and `bin/` for the executables, in the source tree)
 ```bash
 cmake --install build --prefix /your-custom-path/
 ```
+
+Options (`-D<option>=ON` or `OFF`)
+
+| Option | Default | Builds |
+|---|---|---|
+| `BUILD_OMP` | ON | the OpenMP variant: `prokyon.omp`, `libprokyon_omp` |
+| `BUILD_SERIAL` | OFF | the serial variant, without OpenMP and BLAS: `prokyon`, `libprokyon` |
+| `BUILD_EXECUTABLES` | OFF | the executables of the chosen variants |
+| `BUILD_SHARED_LIB` | ON | the shared libraries (`.so`) of the chosen variants |
+| `BUILD_STATIC_LIB` | ON | the static libraries (`.a`) of the chosen variants |
+| `BUILD_TESTS` | OFF | the unit tests |
+| `USE_MARCH_NATIVE` | ON | the OpenMP variant and the tests with `-march=native` |
+
+`-DCMAKE_BUILD_TYPE=Debug` gives a debug build (still optimized, with `-g` and assertions).
+
+A program that links `libprokyon_omp.a` also needs `-fopenmp`, the BLAS/LAPACK libraries CMake found, and `-ldl`
+(`libprokyon.a` needs only `-ldl`). If it is linked with a C or Fortran compiler, it also needs `-lstdc++`.
 
 Run the tests
 ```bash
@@ -39,8 +61,8 @@ make release
 
 ## Running the stand-alone executable
 
-Besides the library, Prokyon builds a stand-alone executable that replays existing trajectories through the on-the-fly
-learning loop. It can be used for:
+Besides the library, Prokyon can build a stand-alone executable (CMake option `-DBUILD_EXECUTABLES=ON`) that replays
+existing trajectories through the on-the-fly learning loop. It can be used for:
 
 - testing Prokyon by building a model from existing position and force trajectories;
 - selecting a diverse subset of all the frames from the provided trajectories: the frames that become reference steps
