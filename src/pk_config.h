@@ -84,6 +84,9 @@
 // MB's fast code branch for NDP kernels with B1/B2/B3 descriptors, requires LOWMEM
 #define PK_NDP_FAST_BRANCH
 
+// MB: Work in progress
+#define PK_FASTPRED_STANDALONE
+
 
 
 // Support for color in the console output

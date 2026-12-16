@@ -243,7 +243,7 @@ int CPKModel_XFlare::InitializeModel() {
 
 
 	if ((ret = Parse_Input()) != PK_SUCCESS) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not parse the model parameters (%s).\n\n",
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not parse input file (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
 		// The model is not marked as initialized, so ReleaseModel() would not free what Parse_Input() created
 		FreeModelData();
@@ -4317,6 +4317,20 @@ void CPKModel_XFlare::PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Descriptor Statistics <<<<\n\n" );
 }
+
+
+
+
+#ifdef PK_FASTPRED_STANDALONE
+
+
+	void* CPKModel_XFlare::GetInternalPointer_SparseGP() const {
+
+		return (void*)m_pImpl->m_pSGPModel;
+	}
+
+
+#endif
 
 
 

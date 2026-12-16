@@ -60,20 +60,6 @@
 #define PK_DATABASE_SOURCE_HOST       3
 
 
-// GetLineNumber() of an entry or section set by the host; input file lines count from 1, defaults have 0
-#define PK_DATABASE_LINE_HOST         (-1)
-
-
-
-// For messages: where a value with this GetLineNumber() came from
-static inline std::string PKDatabaseLineString( int line ) {
-	if (line == PK_DATABASE_LINE_HOST)
-		return "the host settings";
-	if (line < 1)
-		return "the defaults";
-	return "input line " + std::to_string( line );
-}
-
 
 
 static inline const char* PKDatabaseTypeString( int id ) {
@@ -373,15 +359,10 @@ public:
 
 	CPKDatabaseEntry* CreateOrReplaceEntry_Boolean( const char *key, bool value, int source );
 
-	CPKDatabaseEntry* CreateOrReplaceEntry_Flag( const char *key, const char *value, int source );
-
 	// The list setters also replace a single value, which the list getters read as a list with one entry
 	CPKDatabaseEntry* CreateOrReplaceEntry_IntList( const char *key, const std::vector<int> & value, int source );
 
 	CPKDatabaseEntry* CreateOrReplaceEntry_RealList( const char *key, const std::vector<double> & value, int source );
-
-	// A list of lists, one per row, as GetRealMatrix() reads it
-	CPKDatabaseEntry* CreateOrReplaceEntry_RealMatrix( const char *key, const std::vector<std::vector<double>> & value, int source );
 
 
 private:

@@ -808,11 +808,6 @@ int CPKInstance::SetPeriodicity( bool px, bool py, bool pz ) {
 
 int CPKInstance::NextSnapshot() {
 
-	if (m_pModel == NULL) {
-		pkiprintf_err( "\nCPKInstance::NextSnapshot(): Error: No model was selected yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
-
 	PK_TIMER_START_1( IN_NextSnapshot );
 
 	// Snapshots not kept for training are freed here
@@ -837,11 +832,6 @@ int CPKInstance::NextSnapshot() {
 
 
 int CPKInstance::PreviewSnapshot() {
-
-	if (m_pModel == NULL) {
-		pkiprintf_err( "\nCPKInstance::PreviewSnapshot(): Error: No model was selected yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
 
 	PK_TIMER_START_1( IN_NextSnapshot );
 
@@ -868,11 +858,6 @@ int CPKInstance::PreviewSnapshot() {
 
 int CPKInstance::SetCellVectors( const CPKVector3 & va, const CPKVector3 & vb, const CPKVector3 & vc ) {
 
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::SetCellVectors(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
-
 	if (m_pCurrentSnapshot->m_bCellSet) {
 		pkiprintf_err( "\nCPKInstance::SetCellVectors(): Error: Cell vector already set for this snapshot.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -889,11 +874,6 @@ int CPKInstance::SetCellVectors( const CPKVector3 & va, const CPKVector3 & vb, c
 
 
 int CPKInstance::SetCellOrtho( double x, double y, double z ) {
-
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::SetCellOrtho(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
 
 	if (m_pCurrentSnapshot->m_bCellSet) {
 		pkiprintf_err( "\nCPKInstance::SetCellOrtho(): Error: Cell vector already set for this snapshot.\n\n" );
@@ -915,11 +895,6 @@ int CPKInstance::SetCellOrtho( double x, double y, double z ) {
 
 
 int CPKInstance::SetPositions( const std::vector<CPKVector3> & pos ) {
-
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::SetPositions(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
 
 	if (m_pCurrentSnapshot->m_bPositionsSet) {
 		pkiprintf_err( "\nCPKInstance::SetPositions(): Error: Positions already set for this snapshot.\n\n" );
@@ -990,11 +965,6 @@ int CPKInstance::SetHostStepNumber( int nstep ) {
 
 int CPKInstance::SetReferenceForces( const std::vector<CPKVector3> & frc ) {
 
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::SetReferenceForces(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
-
 	if (m_pCurrentSnapshot->m_bRefForcesSet) {
 		pkiprintf_err( "\nCPKInstance::SetReferenceForces(): Error: Reference forces already set for this snapshot.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -1038,11 +1008,6 @@ int CPKInstance::SetReferenceForces( const std::vector<CPKVector3> & frc ) {
 
 int CPKInstance::SetReferenceStressTensor( const CPKMatrix3 & stress ) {
 
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::SetReferenceStressTensor(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
-
 	if (m_pCurrentSnapshot->m_bRefStressTensorSet) {
 		pkiprintf_err( "\nCPKInstance::SetReferenceStressTensor(): Error: Reference stress tensor already set for this snapshot.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -1059,11 +1024,6 @@ int CPKInstance::SetReferenceStressTensor( const CPKMatrix3 & stress ) {
 
 
 int CPKInstance::SetReferenceEnergy( double e ) {
-
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::SetReferenceEnergy(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
 
 	if (m_pCurrentSnapshot->m_bRefEnergySet) {
 		pkiprintf_err( "\nCPKInstance::SetReferenceEnergy(): Error: Reference energy already set for this snapshot.\n\n" );
@@ -1089,11 +1049,6 @@ int CPKInstance::ReceiveCanPredict( int & i ) {
 
 	if (!m_pModel->m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKInstance::ReceiveCanPredict(): Error: The model was not yet initialized.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
-
-	if (m_pCurrentSnapshot == NULL) {
-		m_IN.pkiprintf_err( "\nCPKInstance::ReceiveCanPredict(): Error: No snapshot was started yet.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -1134,11 +1089,6 @@ int CPKInstance::Predict() {
 		return PK_ERR_INVALID_CALL;
 	}
 
-	if (m_pCurrentSnapshot == NULL) {
-		m_IN.pkiprintf_err( "\nCPKInstance::Predict(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
-
 	PK_TIMER_START_1( IN_Predict );
 
 	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
@@ -1176,11 +1126,6 @@ int CPKInstance::LoadSnapshot() {
 
 	if (!m_pModel->m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: The model was not yet initialized.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
-
-	if (m_pCurrentSnapshot == NULL) {
-		m_IN.pkiprintf_err( "\nCPKInstance::LoadSnapshot(): Error: No snapshot was started yet.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -1275,12 +1220,6 @@ int CPKInstance::LoadSnapshot() {
 
 int CPKInstance::TrainOnSnapshot() {
 
-	// A snapshot comes from the model, so a snapshot also means a model
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::TrainOnSnapshot(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
-
 	PK_TIMER_START_1( IN_TrainOnSnapshot );
 
 	if (!m_pCurrentSnapshot->m_bSnapshotLoaded) {
@@ -1307,11 +1246,6 @@ int CPKInstance::TrainOnSnapshot() {
 
 
 int CPKInstance::ReceivePredictedForces( std::vector<CPKVector3> & va ) {
-
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::ReceivePredictedForces(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
 
 	if (!m_pCurrentSnapshot->m_bSnapshotPredicted) {
 		pkiprintf_err( "\nCPKInstance::ReceivePredictedForces(): Error: Need to perform prediction first.\n\n" );
@@ -1348,11 +1282,6 @@ int CPKInstance::ReceivePredictedForces( std::vector<CPKVector3> & va ) {
 
 int CPKInstance::ReceivePredictedStressTensor( CPKMatrix3 & stress ) {
 
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::ReceivePredictedStressTensor(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
-
 	if (!m_pCurrentSnapshot->m_bSnapshotPredicted) {
 		pkiprintf_err( "\nCPKInstance::ReceivePredictedStressTensor(): Error: Need to perform prediction first.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -1372,11 +1301,6 @@ int CPKInstance::ReceivePredictedStressTensor( CPKMatrix3 & stress ) {
 
 
 int CPKInstance::ReceivePredictedEnergy( double & f ) {
-
-	if (m_pCurrentSnapshot == NULL) {
-		pkiprintf_err( "\nCPKInstance::ReceivePredictedEnergy(): Error: No snapshot was started yet.\n\n" );
-		return PK_ERR_INVALID_CALL;
-	}
 
 	if (!m_pCurrentSnapshot->m_bSnapshotPredicted) {
 		pkiprintf_err( "\nCPKInstance::ReceivePredictedEnergy(): Error: Need to perform prediction first.\n\n" );

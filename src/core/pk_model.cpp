@@ -111,7 +111,7 @@ int CPKModel::GetAtomCount() const {
 int CPKModel::SetModelParameter( const char *s ) {
 
 	if (m_pTempParameter != NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter(): Error: A parameter block is still open, it needs to be ended first.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter(): Error: m_pTempParameter != NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -143,7 +143,7 @@ int CPKModel::SetModelParameter_Inline( const char *s ) {
 int CPKModel::SetModelParameter_Int( const char *s, int val ) {
 
 	if (m_pTempParameter != NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Int(): Error: A parameter block is still open, it needs to be ended first.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Int(): Error: m_pTempParameter != NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -170,7 +170,7 @@ int CPKModel::SetModelParameter_Int( const char *s, int val ) {
 int CPKModel::SetModelParameter_Real( const char *s, double val ) {
 
 	if (m_pTempParameter != NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Real(): Error: A parameter block is still open, it needs to be ended first.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Real(): Error: m_pTempParameter != NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -197,7 +197,7 @@ int CPKModel::SetModelParameter_Real( const char *s, double val ) {
 int CPKModel::SetModelParameter_String( const char *s, const char *val ) {
 
 	if (m_pTempParameter != NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_String(): Error: A parameter block is still open, it needs to be ended first.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_String(): Error: m_pTempParameter != NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -226,7 +226,7 @@ int CPKModel::SetModelParameter_String( const char *s, const char *val ) {
 int CPKModel::SetModelParameter_Bool( const char *s, bool val ) {
 
 	if (m_pTempParameter != NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Bool(): Error: A parameter block is still open, it needs to be ended first.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Bool(): Error: m_pTempParameter != NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -253,7 +253,7 @@ int CPKModel::SetModelParameter_Bool( const char *s, bool val ) {
 int CPKModel::SetModelParameter_Flag( const char *s, const char *val ) {
 
 	if (m_pTempParameter != NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Flag(): Error: A parameter block is still open, it needs to be ended first.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_Flag(): Error: m_pTempParameter != NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -282,7 +282,7 @@ int CPKModel::SetModelParameter_Flag( const char *s, const char *val ) {
 int CPKModel::SetModelParameter_IntArray( const char *s, const std::vector<int> & val ) {
 
 	if (m_pTempParameter != NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_IntArray(): Error: A parameter block is still open, it needs to be ended first.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_IntArray(): Error: m_pTempParameter != NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -311,7 +311,7 @@ int CPKModel::SetModelParameter_IntArray( const char *s, const std::vector<int> 
 int CPKModel::SetModelParameter_RealArray( const char *s, const std::vector<double> & val ) {
 
 	if (m_pTempParameter != NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_RealArray(): Error: A parameter block is still open, it needs to be ended first.\n\n" );
+		m_IN.pkiprintf_err( "\nCPKModel::SetModelParameter_RealArray(): Error: m_pTempParameter != NULL.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -552,8 +552,6 @@ int CPKModel::SetModelParameter_Block_End() {
 
 	delete m_pTempParameter;
 	m_pTempParameter = NULL;
-
-	m_bParameterBlockOpen = false;
 
 	return ret;
 }

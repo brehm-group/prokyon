@@ -307,8 +307,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 	} else {
 
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown solver method \"%s\" in %s.\n\n",
-			ts.c_str(), PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown solver method \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -326,8 +326,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 	} else {
 
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown sparse method \"%s\" in %s.\n\n",
-			ts.c_str(), PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown sparse method \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -349,8 +349,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 	} else {
 
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown scoring matrix \"%s\" in %s.\n\n",
-			ts.c_str(), PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown scoring matrix \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -368,8 +368,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 	} else {
 
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown scoring method \"%s\" in %s.\n\n",
-			ts.c_str(), PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown scoring method \"%s\" in input line %d.\n\n",
+			ts.c_str(), li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -401,8 +401,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_iHighErrorEnvs < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"high_err_nenvs\" must be at least 0, but %d was given in %s.\n\n",
-			m_iHighErrorEnvs, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"high_err_nenvs\" must be at least 0, but %d was given in input line %d.\n\n",
+			m_iHighErrorEnvs, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -411,8 +411,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_fThresholdError < 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"high_err_thresh\" must be at least 0, but %f was given in %s.\n\n",
-			m_fThresholdError, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"high_err_thresh\" must be at least 0, but %f was given in input line %d.\n\n",
+			m_fThresholdError, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -421,8 +421,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_fUnitFactor <= 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"unit_factor\" must be positive, but %f was given in %s.\n\n",
-			m_fUnitFactor, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"unit_factor\" must be positive, but %f was given in input line %d.\n\n",
+			m_fUnitFactor, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -433,8 +433,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (noise_e <= 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"noise_e\" must be positive, but %f was given in %s.\n\n",
-			noise_e, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"noise_e\" must be positive, but %f was given in input line %d.\n\n",
+			noise_e, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -442,8 +442,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (noise_f <= 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"noise_f\" must be positive, but %f was given in %s.\n\n",
-			noise_f, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"noise_f\" must be positive, but %f was given in input line %d.\n\n",
+			noise_f, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -451,8 +451,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (noise_s <= 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"noise_s\" must be positive, but %f was given in %s.\n\n",
-			noise_s, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"noise_s\" must be positive, but %f was given in input line %d.\n\n",
+			noise_s, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -468,13 +468,13 @@ int CPKModel_XFlare::Parse_Input() {
 
 	for (z=0;z<(int)m_iaOptimizeHyps.size();z++) {
 		if (m_iaOptimizeHyps[ z ] < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"optimize_hyps\" entries must be at least 1 (or a single 0 = off), but %d was given in %s.\n\n",
-				m_iaOptimizeHyps[ z ], PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"optimize_hyps\" entries must be at least 1 (or a single 0 = off), but %d was given in input line %d.\n\n",
+				m_iaOptimizeHyps[ z ], li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 		if ((z > 0) && (m_iaOptimizeHyps[ z ] <= m_iaOptimizeHyps[ z-1 ])) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"optimize_hyps\" must be strictly increasing, but %d follows %d in %s.\n\n",
-				m_iaOptimizeHyps[ z ], m_iaOptimizeHyps[ z-1 ], PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"optimize_hyps\" must be strictly increasing, but %d follows %d in input line %d.\n\n",
+				m_iaOptimizeHyps[ z ], m_iaOptimizeHyps[ z-1 ], li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 	}
@@ -485,8 +485,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 	// forced_ml never trains, so a fresh run has no model for its first step
 	if (m_bForcedML && (m_IN.GetRestart() == 0)) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: forced_ml = true in %s predicts with the model from a restart file and needs restart = true.\n\n",
-			PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: forced_ml = true in input line %d predicts with the model from a restart file and needs restart = true.\n\n",
+			li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -524,8 +524,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 	} else {
 
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown archive unit \"%s\" in %s (allowed: kJ, kcal, eV).\n\n",
-			ts.c_str(), PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown archive unit \"%s\" in input line %d (allowed: kJ, kcal, eV).\n\n",
+			ts.c_str(), li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -550,8 +550,8 @@ int CPKModel_XFlare::Parse_Input() {
 			m_bBranchPredVarFast  = false;
 			m_bBranchTrainFast    = false;
 		} else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 	}
@@ -571,8 +571,8 @@ int CPKModel_XFlare::Parse_Input() {
 		if (Match( ts, "orig" ))
 			m_bBranchLoadFast = false;
 		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 	}
@@ -590,8 +590,8 @@ int CPKModel_XFlare::Parse_Input() {
 		if (Match( ts, "orig" ))
 			m_bBranchPredMeanFast = false;
 		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 	}
@@ -609,8 +609,8 @@ int CPKModel_XFlare::Parse_Input() {
 		if (Match( ts, "orig" ))
 			m_bBranchPredVarFast = false;
 		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 	}
@@ -628,8 +628,8 @@ int CPKModel_XFlare::Parse_Input() {
 		if (Match( ts, "orig" ))
 			m_bBranchTrainFast = false;
 		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown branch \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 	}
@@ -644,8 +644,8 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (m_bReferenceEnergyOffsetSet)
-			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: Energy offset %f kJ mol^-1 from %s is ignored, the host has set %f kJ mol^-1.\n\n",
-				e0, PKDatabaseLineString( li ).c_str(), m_fReferenceEnergyOffset );
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: Energy offset %f kJ mol^-1 from input line %d is ignored, the host has set %f kJ mol^-1.\n\n",
+				e0, li, m_fReferenceEnergyOffset );
 		else {
 			m_fReferenceEnergyOffset = e0;
 			m_bReferenceEnergyOffsetSet = true;
@@ -672,8 +672,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_iHistoryRef < 1) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_history\" must be at least 1, but %d was given in %s.\n\n",
-			m_iHistoryRef, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_history\" must be at least 1, but %d was given in input line %d.\n\n",
+			m_iHistoryRef, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -685,8 +685,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_iInitialRef < 1) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_initial\" must be at least 1, but %d was given in %s.\n\n",
-			m_iInitialRef, PKDatabaseLineString( initial_ref_line ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_initial\" must be at least 1, but %d was given in input line %d.\n\n",
+			m_iInitialRef, initial_ref_line );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -695,8 +695,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_fIntervalRef <= 0.0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_interval\" must be positive, but %f was given in %s.\n\n",
-			m_fIntervalRef, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_interval\" must be positive, but %f was given in input line %d.\n\n",
+			m_fIntervalRef, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -705,8 +705,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_fRMScaledLocalExponent < 0.0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_exponent\" must not be negative, but %f was given in %s.\n\n",
-			m_fRMScaledLocalExponent, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"ref_exponent\" must not be negative, but %f was given in input line %d.\n\n",
+			m_fRMScaledLocalExponent, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -717,8 +717,8 @@ int CPKModel_XFlare::Parse_Input() {
 	if (Match( trigger_ref, "max_local" )) {
 
 		if ((m_fThresholdRef <= 0.0) || (m_fThresholdRef > 1.0)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With ref_trigger = max_local, \"ref_thresh\" is a raw local uncertainty in (0, 1], but %f was given in %s.\n\n",
-				m_fThresholdRef, PKDatabaseLineString( thresh_ref_line ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With ref_trigger = max_local, \"ref_thresh\" is a raw local uncertainty in (0, 1], but %f was given in input line %d.\n\n",
+				m_fThresholdRef, thresh_ref_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -727,14 +727,14 @@ int CPKModel_XFlare::Parse_Input() {
 	} else if (Match( trigger_ref, "rms_local" )) {
 
 		if (m_fThresholdRef <= 1.0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With rms_local as trigger, \"ref_thresh\" is a force error in kJ mol^-1 Angstrom^-1 and should be in the range of the expected force errors, but %f was given in %s.\n\n",
-				m_fThresholdRef, PKDatabaseLineString( thresh_ref_line ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With rms_local as trigger, \"ref_thresh\" is a force error in kJ mol^-1 Angstrom^-1 and should be in the range of the expected force errors, but %f was given in input line %d.\n\n",
+				m_fThresholdRef, thresh_ref_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
 		if (m_iInitialRef < 2) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With ref_trigger = rms_local, \"ref_initial\" must be at least 2, as the scale factors need one past reference step, but %d was given in %s.\n\n",
-				m_iInitialRef, PKDatabaseLineString( initial_ref_line ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With ref_trigger = rms_local, \"ref_initial\" must be at least 2, as the scale factors need one past reference step, but %d was given in input line %d.\n\n",
+				m_iInitialRef, initial_ref_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -748,8 +748,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 	} else {
 
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown ref_trigger \"%s\" in %s.\n\n",
-			trigger_ref.c_str(), PKDatabaseLineString( trigger_ref_line ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown ref_trigger \"%s\" in input line %d.\n\n",
+			trigger_ref.c_str(), trigger_ref_line );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -760,8 +760,8 @@ int CPKModel_XFlare::Parse_Input() {
 		return PK_ERR_INVALID_FILE_FORMAT;
 
 	if (m_fZBLAlpha <= 0) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"zbl_alpha\" must be positive, but %f was given in %s.\n\n",
-			m_fZBLAlpha, PKDatabaseLineString( li ).c_str() );
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"zbl_alpha\" must be positive, but %f was given in input line %d.\n\n",
+			m_fZBLAlpha, li );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
@@ -784,16 +784,16 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 		m_mZBLManualBondLengths = CPKLAMatrixD( m_IN, temp_faa );
 		if ((m_mZBLManualBondLengths.GetRows() != m_SYS.m_iNSpecies) || (m_mZBLManualBondLengths.GetCols() != m_SYS.m_iNSpecies)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: zbl_bond_length_matrix must be a square matrix matching species count, but found %d x %d in %s.\n\n",
-				m_mZBLManualBondLengths.GetRows(), m_mZBLManualBondLengths.GetCols(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: zbl_bond_length_matrix must be a square matrix matching species count, but found %d x %d in input line %d.\n\n",
+				m_mZBLManualBondLengths.GetRows(), m_mZBLManualBondLengths.GetCols(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 		for (int zr=0;zr<m_SYS.m_iNSpecies;zr++) {
 			for (int zc=0;zc<m_SYS.m_iNSpecies;zc++) {
 				const double tval = m_mZBLManualBondLengths( zr, zc );
 				if ((tval != -1.0) && (tval != 0.0) && (tval < 0.1)) {
-					m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: The %s - %s entry of zbl_bond_length_matrix must be -1 (automatic), 0 (off) or at least 0.1 Angstrom, but %g was given in %s.\n\n",
-						m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), tval, PKDatabaseLineString( li ).c_str() );
+					m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: The %s - %s entry of zbl_bond_length_matrix must be -1 (automatic), 0 (off) or at least 0.1 Angstrom, but %g was given in input line %d.\n\n",
+						m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), tval, li );
 					return PK_ERR_INVALID_FILE_FORMAT;
 				}
 			}
@@ -810,9 +810,9 @@ int CPKModel_XFlare::Parse_Input() {
 				else if (tval_t == -1.0)
 					m_mZBLManualBondLengths( zc, zr ) = tval;
 				else {
-					m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: zbl_bond_length_matrix must be symmetric, but the %s - %s entry is %g and the %s - %s entry is %g in %s.\n\n",
+					m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: zbl_bond_length_matrix must be symmetric, but the %s - %s entry is %g and the %s - %s entry is %g in input line %d.\n\n",
 						m_SYS.m_saTypes[ zr ].c_str(), m_SYS.m_saTypes[ zc ].c_str(), tval,
-						m_SYS.m_saTypes[ zc ].c_str(), m_SYS.m_saTypes[ zr ].c_str(), tval_t, PKDatabaseLineString( li ).c_str() );
+						m_SYS.m_saTypes[ zc ].c_str(), m_SYS.m_saTypes[ zr ].c_str(), tval_t, li );
 					return PK_ERR_INVALID_FILE_FORMAT;
 				}
 			}
@@ -823,8 +823,8 @@ int CPKModel_XFlare::Parse_Input() {
 		const char *tkey = list_zblbl[ z ]->GetKey() + strlen( "zbl_bond_length_pair_" ); // After "zbl_bond_length_pair_"
 		const char *p = strchr( tkey, '_' );
 		if (p == NULL) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in %s.\n\n",
-				list_zblbl[ z ]->GetKey(), PKDatabaseLineString( list_zblbl[ z ]->GetLineNumber() ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
+				list_zblbl[ z ]->GetKey(), list_zblbl[ z ]->GetLineNumber() );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 		const std::string species1 = std::string( tkey, p-tkey );
@@ -832,24 +832,24 @@ int CPKModel_XFlare::Parse_Input() {
 		const int is1 = m_SYS.FindSpecies( species1 );
 		const int is2 = m_SYS.FindSpecies( species2 );
 		if (is1 < 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in %s.\n\n",
-				species1.c_str(), list_zblbl[ z ]->GetKey(), PKDatabaseLineString( list_zblbl[ z ]->GetLineNumber() ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in input line %d.\n\n",
+				species1.c_str(), list_zblbl[ z ]->GetKey(), list_zblbl[ z ]->GetLineNumber() );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 		if (is2 < 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in %s.\n\n",
-				species2.c_str(), list_zblbl[ z ]->GetKey(), PKDatabaseLineString( list_zblbl[ z ]->GetLineNumber() ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in input line %d.\n\n",
+				species2.c_str(), list_zblbl[ z ]->GetKey(), list_zblbl[ z ]->GetLineNumber() );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 		if ((list_zblbl[ z ]->GetType() != PK_DATABASE_TYPE_REAL) && (list_zblbl[ z ]->GetType() != PK_DATABASE_TYPE_INTEGER)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in %s.\n\n",
-				list_zblbl[ z ]->GetKey(), PKDatabaseTypeString( list_zblbl[ z ]->GetType() ), PKDatabaseLineString( list_zblbl[ z ]->GetLineNumber() ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in input line %d.\n\n",
+				list_zblbl[ z ]->GetKey(), PKDatabaseTypeString( list_zblbl[ z ]->GetType() ), list_zblbl[ z ]->GetLineNumber() );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 		const double tval = list_zblbl[ z ]->GetReal();
 		if ((tval != -1.0) && (tval != 0.0) && (tval < 0.1)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"%s\" must be -1 (automatic), 0 (off) or at least 0.1 Angstrom, but %g was given in %s.\n\n",
-				list_zblbl[ z ]->GetKey(), tval, PKDatabaseLineString( list_zblbl[ z ]->GetLineNumber() ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"%s\" must be -1 (automatic), 0 (off) or at least 0.1 Angstrom, but %g was given in input line %d.\n\n",
+				list_zblbl[ z ]->GetKey(), tval, list_zblbl[ z ]->GetLineNumber() );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 		// The zbl_bond_length matrix is always symmetric by definition
@@ -890,8 +890,8 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 
 			if (power <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"power\" must be positive, but %d was given in %s.\n\n",
-					power, PKDatabaseLineString( li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"power\" must be positive, but %d was given in input line %d.\n\n",
+					power, li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
@@ -899,8 +899,8 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 
 			if (sigma <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"sigma\" must be positive, but %f was given in %s.\n\n",
-					sigma, PKDatabaseLineString( li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"sigma\" must be positive, but %f was given in input line %d.\n\n",
+					sigma, li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
@@ -911,8 +911,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 		} else {
 
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown kernel type \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown kernel type \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -940,8 +940,8 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (max_nenvs < 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"env_add_max\" must be at least 0, but %d was given in %s.\n\n",
-				max_nenvs, PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"env_add_max\" must be at least 0, but %d was given in input line %d.\n\n",
+				max_nenvs, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -954,8 +954,8 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (buffer_size < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"env_buffer\" must be at least 1, but %d was given in %s.\n\n",
-				buffer_size, PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"env_buffer\" must be at least 1, but %d was given in input line %d.\n\n",
+				buffer_size, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -965,8 +965,8 @@ int CPKModel_XFlare::Parse_Input() {
 		CPKDatabaseSection *sec_desc;
 
 		if ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" )) == NULL) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing \"Descriptor\" subsection in \"Kernel\" section in %s.\n\n",
-				PKDatabaseLineString( sec_kernel->GetLineNumber() ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing \"Descriptor\" subsection in \"Kernel\" section in input line %d.\n\n",
+				sec_kernel->GetLineNumber() );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -990,8 +990,8 @@ int CPKModel_XFlare::Parse_Input() {
 		else if (Match( ts, "B3" ))
 			desc_type = XFLARE_DESCRIPTOR_B3;
 		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown descriptor type \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown descriptor type \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1003,8 +1003,8 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (avg_nenvs < 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_avg\" must be at least 0, but %d was given in %s.\n\n",
-				avg_nenvs, PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_avg\" must be at least 0, but %d was given in input line %d.\n\n",
+				avg_nenvs, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1012,17 +1012,17 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (min_nenvs < 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" must be at least 0, but %d was given in %s.\n\n",
-				min_nenvs, PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" must be at least 0, but %d was given in input line %d.\n\n",
+				min_nenvs, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
 		if ((avg_nenvs > 0) && (min_nenvs > avg_nenvs)) {
 			// A default nenvs_min the user never set would be confusing in the message
 			const bool min_default = (sec_kernel->GetNextEntryByKey( "nenvs_min" )->GetSource() == PK_DATABASE_SOURCE_DEFAULT);
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" (%d%s%s) must not exceed \"nenvs_avg\" (%d) in \"Kernel\" section in %s.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nenvs_min\" (%d%s%s) must not exceed \"nenvs_avg\" (%d) in \"Kernel\" section in input line %d.\n\n",
 				min_nenvs, min_default ? ", the default for " : "", min_default ? fp.m_sDescriptorType.c_str() : "",
-				avg_nenvs, PKDatabaseLineString( sec_kernel->GetLineNumber() ).c_str() );
+				avg_nenvs, sec_kernel->GetLineNumber() );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1044,8 +1044,8 @@ int CPKModel_XFlare::Parse_Input() {
 		else if (Match( ts, "rational_hermite" ))
 			cutoff_function = "rational_hermite";
 		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown cutoff function \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown cutoff function \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1053,8 +1053,8 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (cutoff_polynomial_expo < 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_polynomial_expo\" must be at least 1, but %d was given in %s.\n\n",
-				cutoff_polynomial_expo, PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_polynomial_expo\" must be at least 1, but %d was given in input line %d.\n\n",
+				cutoff_polynomial_expo, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1062,8 +1062,8 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if ((cutoff_rh_alpha < 0) || (cutoff_rh_alpha > 1)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_rh_alpha\" must be in [0, 1], but %g was given in %s.\n\n",
-				cutoff_rh_alpha, PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_rh_alpha\" must be in [0, 1], but %g was given in input line %d.\n\n",
+				cutoff_rh_alpha, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1071,8 +1071,8 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (cutoff_rh_k <= 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_rh_k\" must be greater than 0, but %g was given in %s.\n\n",
-				cutoff_rh_k, PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"cutoff_rh_k\" must be greater than 0, but %g was given in input line %d.\n\n",
+				cutoff_rh_k, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1084,8 +1084,8 @@ int CPKModel_XFlare::Parse_Input() {
 		else if (Match( ts, "agnesi" ))
 			radial_basis = "agnesi";
 		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown radial basis set \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown radial basis set \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1095,8 +1095,8 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if (agnesi_p <= 0) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"agnesi_p\" must be greater than 0, but %g was given in %s.\n\n",
-				agnesi_p, PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"agnesi_p\" must be greater than 0, but %g was given in input line %d.\n\n",
+				agnesi_p, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1104,8 +1104,8 @@ int CPKModel_XFlare::Parse_Input() {
 			return PK_ERR_INVALID_FILE_FORMAT;
 
 		if ((agnesi_q <= agnesi_p) || (agnesi_q <= 1)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"agnesi_q\" must be greater than agnesi_p (%g) and 1, but %g was given in %s.\n\n",
-				agnesi_p, agnesi_q, PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"agnesi_q\" must be greater than agnesi_p (%g) and 1, but %g was given in input line %d.\n\n",
+				agnesi_p, agnesi_q, li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1117,8 +1117,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 		for (z=0;z<(int)nbas_rad.size();z++) {
 			if (nbas_rad[ z ] < 1) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nbas_rad\" must be at least 1, but %d was given in %s.\n\n",
-					nbas_rad[ z ], PKDatabaseLineString( nbas_rad_li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"nbas_rad\" must be at least 1, but %d was given in input line %d.\n\n",
+					nbas_rad[ z ], nbas_rad_li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 		}
@@ -1145,8 +1145,8 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			agnesi_manual_rmin_mat = CPKLAMatrixD( m_IN, temp_faa );
 			if ((agnesi_manual_rmin_mat.GetRows() != m_SYS.m_iNSpecies) || (agnesi_manual_rmin_mat.GetCols() != m_SYS.m_iNSpecies)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: agnesi_mindist_matrix must be a square matrix matching species count, but found %d x %d in %s.\n\n",
-					agnesi_manual_rmin_mat.GetRows(), agnesi_manual_rmin_mat.GetCols(), PKDatabaseLineString( li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: agnesi_mindist_matrix must be a square matrix matching species count, but found %d x %d in input line %d.\n\n",
+					agnesi_manual_rmin_mat.GetRows(), agnesi_manual_rmin_mat.GetCols(), li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 		}
@@ -1155,8 +1155,8 @@ int CPKModel_XFlare::Parse_Input() {
 			const char *tkey = list_rmin[ z ]->GetKey() + strlen( "agnesi_mindist_pair_" ); // After "agnesi_mindist_pair_"
 			const char *p = strchr( tkey, '_' );
 			if (p == NULL) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in %s.\n\n",
-					list_rmin[ z ]->GetKey(), PKDatabaseLineString( list_rmin[ z ]->GetLineNumber() ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
+					list_rmin[ z ]->GetKey(), list_rmin[ z ]->GetLineNumber() );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 			const std::string species1 = std::string( tkey, p-tkey );
@@ -1164,18 +1164,18 @@ int CPKModel_XFlare::Parse_Input() {
 			const int is1 = m_SYS.FindSpecies( species1 );
 			const int is2 = m_SYS.FindSpecies( species2 );
 			if (is1 < 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in %s.\n\n",
-					species1.c_str(), list_rmin[ z ]->GetKey(), PKDatabaseLineString( list_rmin[ z ]->GetLineNumber() ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species1.c_str(), list_rmin[ z ]->GetKey(), list_rmin[ z ]->GetLineNumber() );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 			if (is2 < 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in %s.\n\n",
-					species2.c_str(), list_rmin[ z ]->GetKey(), PKDatabaseLineString( list_rmin[ z ]->GetLineNumber() ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species2.c_str(), list_rmin[ z ]->GetKey(), list_rmin[ z ]->GetLineNumber() );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 			if ((list_rmin[ z ]->GetType() != PK_DATABASE_TYPE_REAL) && (list_rmin[ z ]->GetType() != PK_DATABASE_TYPE_INTEGER)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in %s.\n\n",
-					list_rmin[ z ]->GetKey(), PKDatabaseTypeString( list_rmin[ z ]->GetType() ), PKDatabaseLineString( list_rmin[ z ]->GetLineNumber() ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in input line %d.\n\n",
+					list_rmin[ z ]->GetKey(), PKDatabaseTypeString( list_rmin[ z ]->GetType() ), list_rmin[ z ]->GetLineNumber() );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 			const double tval = list_rmin[ z ]->GetReal();
@@ -1201,8 +1201,8 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			agnesi_manual_r0_mat = CPKLAMatrixD( m_IN, temp_faa );
 			if ((agnesi_manual_r0_mat.GetRows() != m_SYS.m_iNSpecies) || (agnesi_manual_r0_mat.GetCols() != m_SYS.m_iNSpecies)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: agnesi_r0_matrix must be a square matrix matching species count, but found %d x %d in %s.\n\n",
-					agnesi_manual_r0_mat.GetRows(), agnesi_manual_r0_mat.GetCols(), PKDatabaseLineString( li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: agnesi_r0_matrix must be a square matrix matching species count, but found %d x %d in input line %d.\n\n",
+					agnesi_manual_r0_mat.GetRows(), agnesi_manual_r0_mat.GetCols(), li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 		}
@@ -1211,8 +1211,8 @@ int CPKModel_XFlare::Parse_Input() {
 			const char *tkey = list_r0[ z ]->GetKey() + strlen( "agnesi_r0_pair_" ); // After "agnesi_r0_pair_"
 			const char *p = strchr( tkey, '_' );
 			if (p == NULL) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in %s.\n\n",
-					list_r0[ z ]->GetKey(), PKDatabaseLineString( list_r0[ z ]->GetLineNumber() ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Missing underscore in \"%s\" in input line %d.\n\n",
+					list_r0[ z ]->GetKey(), list_r0[ z ]->GetLineNumber() );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 			const std::string species1 = std::string( tkey, p-tkey );
@@ -1220,18 +1220,18 @@ int CPKModel_XFlare::Parse_Input() {
 			const int is1 = m_SYS.FindSpecies( species1 );
 			const int is2 = m_SYS.FindSpecies( species2 );
 			if (is1 < 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in %s.\n\n",
-					species1.c_str(), list_r0[ z ]->GetKey(), PKDatabaseLineString( list_r0[ z ]->GetLineNumber() ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 1 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species1.c_str(), list_r0[ z ]->GetKey(), list_r0[ z ]->GetLineNumber() );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 			if (is2 < 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in %s.\n\n",
-					species2.c_str(), list_r0[ z ]->GetKey(), PKDatabaseLineString( list_r0[ z ]->GetLineNumber() ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Did not find species 2 (\"%s\") from \"%s\" in input line %d.\n\n",
+					species2.c_str(), list_r0[ z ]->GetKey(), list_r0[ z ]->GetLineNumber() );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 			if ((list_r0[ z ]->GetType() != PK_DATABASE_TYPE_REAL) && (list_r0[ z ]->GetType() != PK_DATABASE_TYPE_INTEGER)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in %s.\n\n",
-					list_r0[ z ]->GetKey(), PKDatabaseTypeString( list_r0[ z ]->GetType() ), PKDatabaseLineString( list_r0[ z ]->GetLineNumber() ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Expected \"%s\" to be Real, but found \"%s\" in input line %d.\n\n",
+					list_r0[ z ]->GetKey(), PKDatabaseTypeString( list_r0[ z ]->GetType() ), list_r0[ z ]->GetLineNumber() );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 			const double tval = list_r0[ z ]->GetReal();
@@ -1254,14 +1254,14 @@ int CPKModel_XFlare::Parse_Input() {
 		else if (Match( ts, "neighbor" ))
 			nbas_rad_by_type = true;
 		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown nbas_rad mode \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown nbas_rad mode \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
 		if (!nbas_rad_by_type && (nbas_rad.size() != 1)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: nbas_rad mode \"uniform\" needs exactly 1 value, but %d were given in %s.\n\n",
-				(int)nbas_rad.size(), PKDatabaseLineString( nbas_rad_li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: nbas_rad mode \"uniform\" needs exactly 1 value, but %d were given in input line %d.\n\n",
+				(int)nbas_rad.size(), nbas_rad_li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1273,8 +1273,8 @@ int CPKModel_XFlare::Parse_Input() {
 			}
 
 			if ((int)nbas_rad.size() != GetSystem()->m_iNSpecies) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: nbas_rad mode \"neighbor\" needs %d value(s) for %d species, but %d were given in %s.\n\n",
-					GetSystem()->m_iNSpecies, GetSystem()->m_iNSpecies, (int)nbas_rad.size(), PKDatabaseLineString( nbas_rad_li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: nbas_rad mode \"neighbor\" needs %d value(s) for %d species, but %d were given in input line %d.\n\n",
+					GetSystem()->m_iNSpecies, GetSystem()->m_iNSpecies, (int)nbas_rad.size(), nbas_rad_li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 		}
@@ -1288,8 +1288,8 @@ int CPKModel_XFlare::Parse_Input() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 
 			if (lmax < 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"lmax\" must be at least 0, but %d was given in %s.\n\n",
-					lmax, PKDatabaseLineString( li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"lmax\" must be at least 0, but %d was given in input line %d.\n\n",
+					lmax, li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 		}
@@ -1303,8 +1303,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 		for (z=0;z<(int)cutoff.size();z++) {
 			if (cutoff[ z ] <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: All cutoff values must be positive, but %f was given in %s.\n\n",
-					cutoff[ z ], PKDatabaseLineString( cutoff_li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: All cutoff values must be positive, but %f was given in input line %d.\n\n",
+					cutoff[ z ], cutoff_li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 		}
@@ -1326,8 +1326,8 @@ int CPKModel_XFlare::Parse_Input() {
 		else if (Match( ts, "pairs" ))
 			cutoff_mode = XFLARE_CUTOFF_MODE_PAIRS;
 		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown cutoff mode \"%s\" in %s.\n\n",
-				ts.c_str(), PKDatabaseLineString( li ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown cutoff mode \"%s\" in input line %d.\n\n",
+				ts.c_str(), li );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1355,8 +1355,8 @@ int CPKModel_XFlare::Parse_Input() {
 		if ((cutoff_mode == XFLARE_CUTOFF_MODE_UNIFORM) && !nbas_rad_by_type) {
 
 			if (cutoff.size() != 1) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Cutoff mode \"uniform\" needs exactly 1 value, but %d were given in %s.\n\n",
-					(int)cutoff.size(), PKDatabaseLineString( cutoff_li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Cutoff mode \"uniform\" needs exactly 1 value, but %d were given in input line %d.\n\n",
+					(int)cutoff.size(), cutoff_li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
@@ -1542,8 +1542,8 @@ int CPKModel_XFlare::Parse_Input() {
 			std::string err;
 
 			if (BuildCutoffMatrix( cutoff_mode, cutoff, desc_cutoffs, err ) != PK_SUCCESS) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: %s (%s)\n\n",
-					err.c_str(), PKDatabaseLineString( cutoff_li ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: %s (input line %d)\n\n",
+					err.c_str(), cutoff_li );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
@@ -1756,8 +1756,8 @@ int CPKModel_XFlare::Parse_Input() {
 		if (Match( selector_env, "raw_local" )) {
 
 			if ((thresh_env < 0.0) || (thresh_env > 1.0)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With env_selector = raw_local, \"env_thresh\" is a raw local uncertainty in [0, 1], but %f was given in %s.\n\n",
-					thresh_env, PKDatabaseLineString( thresh_env_line ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With env_selector = raw_local, \"env_thresh\" is a raw local uncertainty in [0, 1], but %f was given in input line %d.\n\n",
+					thresh_env, thresh_env_line );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
@@ -1774,8 +1774,8 @@ int CPKModel_XFlare::Parse_Input() {
 		} else if (Match( selector_env, "scaled_local" )) {
 
 			if ((thresh_env != 0.0) && (thresh_env <= 1.0)) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With scaled_local as selector, \"env_thresh\" is a force error in kJ mol^-1 Angstrom^-1 and should be 0 or in the range of the expected force errors, but %f was given in %s.\n\n",
-					thresh_env, PKDatabaseLineString( thresh_env_line ).c_str() );
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: With scaled_local as selector, \"env_thresh\" is a force error in kJ mol^-1 Angstrom^-1 and should be 0 or in the range of the expected force errors, but %f was given in input line %d.\n\n",
+					thresh_env, thresh_env_line );
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
@@ -1786,8 +1786,8 @@ int CPKModel_XFlare::Parse_Input() {
 
 		} else {
 
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown env_selector \"%s\" in %s.\n\n",
-				selector_env.c_str(), PKDatabaseLineString( selector_env_line ).c_str() );
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown env_selector \"%s\" in input line %d.\n\n",
+				selector_env.c_str(), selector_env_line );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
 
@@ -1837,44 +1837,13 @@ int CPKModel_XFlare::Parse_Input() {
 
 
 
-int CPKModel_XFlare::HostKernelSet() {
+void CPKModel_XFlare::HostKernelSet() {
 
 	// When there were some kernel(s) defined in the input file, but the host also defines kernels or descriptors,
 	// delete all kernels from the input file (override).
 
 	if (!m_bHostKernelSet) {
 
-		// Per-kernel values the host sent before its first kernel would be deleted with the kernels
-		std::string lost;
-		CPKDatabaseSection *sec_kernel = NULL;
-
-		while ((sec_kernel = m_pDBModelSection->GetNextSubsectionByName( "Kernel", sec_kernel )) != NULL) {
-
-			CPKDatabaseEntry *pe = NULL;
-
-			while ((pe = sec_kernel->GetNextEntry( pe )) != NULL)
-				if (pe->GetSource() == PK_DATABASE_SOURCE_HOST)
-					lost += std::string( lost.empty() ? "" : ", " ) + pe->GetKey();
-
-			CPKDatabaseSection *sec_desc = NULL;
-
-			while ((sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor", sec_desc )) != NULL) {
-				pe = NULL;
-				while ((pe = sec_desc->GetNextEntry( pe )) != NULL)
-					if (pe->GetSource() == PK_DATABASE_SOURCE_HOST)
-						lost += std::string( lost.empty() ? "" : ", " ) + pe->GetKey();
-			}
-		}
-
-		if (!lost.empty()) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: \"%s\" replaces all kernels, which would discard the\n",
-				m_pTempParameter->m_sParameterName.c_str() );
-			m_IN.pkiprintf_err( "    per-kernel values the host has already set: %s.\n", lost.c_str() );
-			m_IN.pkiprintf_err( "    Send \"Kernel\" and \"Descriptor\" first, then the per-kernel values.\n\n" );
-			return PK_ERR_INVALID_CALL;
-		}
-
-		// Only kernels from the input file are left: one made by the host always holds a host value
 		// Get number of deleted "Kernel" subsections
 		const int ti = m_pDBModelSection->DeleteAllSubsectionsByName( "Kernel" );
 
@@ -1886,8 +1855,6 @@ int CPKModel_XFlare::HostKernelSet() {
 
 		m_bHostKernelSet = true;
 	}
-
-	return PK_SUCCESS;
 }
 
 
@@ -1896,13 +1863,6 @@ int CPKModel_XFlare::HostKernelSet() {
 int CPKModel_XFlare::SetModelParameter_Process() {
 
 	const CPKModelParameterValue *pval;
-
-	// Parse_Input() reads the database only when the model is initialized
-	if (m_bModelInitialized) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Cannot set \"%s\", the model was already initialized.\n\n",
-			m_pTempParameter->m_sParameterName.c_str() );
-		return PK_ERR_INVALID_CALL;
-	}
 
 	// Each branch validates the values before touching the database, so a rejected call changes nothing
 
@@ -1924,10 +1884,7 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 		}
 
-		const int ret = HostKernelSet();
-
-		if (ret != PK_SUCCESS)
-			return ret;
+		HostKernelSet();
 
 		CPKDatabaseSection *sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
 
@@ -1951,10 +1908,7 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 		}
 
-		const int ret = HostKernelSet();
-
-		if (ret != PK_SUCCESS)
-			return ret;
+		HostKernelSet();
 
 		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
 
@@ -1985,14 +1939,8 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 		pval = m_pTempParameter->m_oaValues[ 0 ];
 
-		std::vector<double> cutoff;
-
-		if (pval->m_iType == PK_PARAMETER_TYPE_REALARRAY)
-			cutoff = pval->ConstRealArray();
-		else if ((pval->m_iType == PK_PARAMETER_TYPE_REAL) || (pval->m_iType == PK_PARAMETER_TYPE_INTEGER))
-			cutoff.assign( 1, pval->ConstReal() );
-		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real or Real Array after \"%s\", found %s.\n\n",
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
 			return PK_ERR_INVALID_PARAMETER;
 		}
@@ -2007,8 +1955,7 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 		if (sec_desc == NULL)
 			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
 
-		// Always as a list, so it replaces both forms in the input file
-		if (!sec_desc->CreateOrReplaceEntry_RealList( "cutoff", cutoff, PK_DATABASE_SOURCE_HOST ))
+		if (!sec_desc->CreateOrReplaceEntry_Real( "cutoff", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
@@ -2026,14 +1973,8 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 		pval = m_pTempParameter->m_oaValues[ 0 ];
 
-		std::vector<int> nbas_rad;
-
-		if (pval->m_iType == PK_PARAMETER_TYPE_INTARRAY)
-			nbas_rad = pval->ConstIntArray();
-		else if (pval->m_iType == PK_PARAMETER_TYPE_INTEGER)
-			nbas_rad.assign( 1, (int)pval->ConstInteger() );
-		else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer or Integer Array after \"%s\", found %s.\n\n",
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
 			return PK_ERR_INVALID_PARAMETER;
 		}
@@ -2048,8 +1989,7 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 		if (sec_desc == NULL)
 			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
 
-		// Always as a list, so it replaces both forms in the input file
-		if (!sec_desc->CreateOrReplaceEntry_IntList( "nbas_rad", nbas_rad, PK_DATABASE_SOURCE_HOST ))
+		if (!sec_desc->CreateOrReplaceEntry_Integer( "nbas_rad", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
@@ -2086,303 +2026,6 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "cutoff_mode" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_desc->CreateOrReplaceEntry_Flag( "cutoff_mode", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "cutoff_function" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_desc->CreateOrReplaceEntry_Flag( "cutoff_function", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "cutoff_polynomial_expo" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_desc->CreateOrReplaceEntry_Integer( "cutoff_polynomial_expo", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "cutoff_rh_alpha" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_desc->CreateOrReplaceEntry_Real( "cutoff_rh_alpha", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "cutoff_rh_k" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_desc->CreateOrReplaceEntry_Real( "cutoff_rh_k", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "radial_basis" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_desc->CreateOrReplaceEntry_Flag( "radial_basis", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "agnesi_p" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_desc->CreateOrReplaceEntry_Real( "agnesi_p", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "agnesi_q" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_desc->CreateOrReplaceEntry_Real( "agnesi_q", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "nbas_rad_mode" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		CPKDatabaseSection *sec_desc = sec_kernel->GetLastSubsectionByName( "Descriptor" );
-
-		if (sec_desc == NULL)
-			sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_desc->CreateOrReplaceEntry_Flag( "nbas_rad_mode", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
 	} else if (Match( m_pTempParameter->m_sParameterName, "kernel_pow" )) {
 	/*******************************************************************************************************/
 
@@ -2396,9 +2039,9 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 
 		pval = m_pTempParameter->m_oaValues[ 0 ];
 
-		// "power" is an Integer in the defaults and in Parse_Input()
-		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+		// "power" is a Real in the defaults and in Parse_Input()
+		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
 			return PK_ERR_INVALID_PARAMETER;
 		}
@@ -2408,7 +2051,7 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 		if (sec_kernel == NULL)
 			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
 
-		if (!sec_kernel->CreateOrReplaceEntry_Integer( "power", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+		if (!sec_kernel->CreateOrReplaceEntry_Real( "power", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
@@ -2493,62 +2136,6 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
 
 		if (!sec_kernel->CreateOrReplaceEntry_Integer( "env_buffer", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "env_selector" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_kernel->CreateOrReplaceEntry_Flag( "env_selector", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "env_add_max" )) {
-	/*******************************************************************************************************/
-
-		// Do *not* delete existing kernels from the input file when the host overrides just some keyword
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		CPKDatabaseSection *sec_kernel = m_pDBModelSection->GetLastSubsectionByName( "Kernel" );
-
-		if (sec_kernel == NULL)
-			sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_HOST );
-
-		if (!sec_kernel->CreateOrReplaceEntry_Integer( "env_add_max", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
@@ -2883,239 +2470,10 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 				return PK_ERR_INVALID_PARAMETER;
 
 		} else {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer or Integer Array after \"%s\", found %s.\n\n",
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer or IntArray after \"%s\", found %s.\n\n",
 				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
 			return PK_ERR_INVALID_PARAMETER;
 		}
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "solver_method" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Flag( "solver_method", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "sparse_method" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Flag( "sparse_method", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "scoring_matrix" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Flag( "scoring_matrix", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "scoring_method" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Flag( "scoring_method", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "ref_trigger" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Flag( "ref_trigger", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "ref_initial" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "ref_initial", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "zbl_repulsion" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_BOOLEAN) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Boolean after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Boolean( "zbl_repulsion", pval->ConstBoolean(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "zbl_alpha" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "zbl_alpha", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "zbl_bond_length_matrix" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_REALARRAY) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real Array after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		// The n x n matrix as one array in row order; Parse_Input() checks n against the species count
-		const std::vector<double> fa = pval->ConstRealArray();
-		int n = 0;
-
-		while ((n + 1) * (n + 1) <= (int)fa.size())
-			n++;
-
-		if (n * n != (int)fa.size()) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: \"%s\" needs n x n values in row order, but " PK_PF_ST " were given.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), fa.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		std::vector<std::vector<double>> faa( n );
-
-		for (int zr=0;zr<n;zr++)
-			faa[ zr ].assign( fa.begin() + zr * n, fa.begin() + (zr + 1) * n );
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_RealMatrix( "zbl_bond_length_matrix", faa, PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
-	} else if (strcmp_nocase( "zbl_bond_length_pair_", m_pTempParameter->m_sParameterName.c_str(), strlen( "zbl_bond_length_pair_" ) ) == 0) {
-	/*******************************************************************************************************/
-
-		// The species pair is part of the name, e.g. zbl_bond_length_pair_O_H; Parse_Input() checks it
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if ((pval->m_iType != PK_PARAMETER_TYPE_REAL) && (pval->m_iType != PK_PARAMETER_TYPE_INTEGER)) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Real after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( m_pTempParameter->m_sParameterName.c_str(), pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
 
 
 	/*******************************************************************************************************/

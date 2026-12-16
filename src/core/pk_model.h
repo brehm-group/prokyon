@@ -196,21 +196,11 @@ public:
 
 	std::vector<int> ConstIntArray() const {
 		if (m_iType != PK_PARAMETER_TYPE_INTARRAY) {
-			pkprintf_err( "\nCPKModelParameterValue::ConstIntArray(): Error: Type is %s instead of Integer Array.\n\n",
+			pkprintf_err( "\nCPKModelParameterValue::ConstIntArray(): Error: Type is %s instead of IntArray.\n\n",
 				PKModelParameterTypeString( m_iType ) );
 			PKABORT;
 		}
 		return *(std::vector<int>*)m_oValue.m_pValuePointer;
-	}
-
-
-	std::vector<double> ConstRealArray() const {
-		if (m_iType != PK_PARAMETER_TYPE_REALARRAY) {
-			pkprintf_err( "\nCPKModelParameterValue::ConstRealArray(): Error: Type is %s instead of Real Array.\n\n",
-				PKModelParameterTypeString( m_iType ) );
-			PKABORT;
-		}
-		return *(std::vector<double>*)m_oValue.m_pValuePointer;
 	}
 
 

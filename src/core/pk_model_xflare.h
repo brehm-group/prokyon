@@ -345,6 +345,19 @@ public:
 	void PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap );
 
 
+	#ifdef PK_FASTPRED_STANDALONE
+
+		// These are more or less hacks, but please keep them for now. Disabled by default.
+		void* GetInternalPointer_SparseGP() const;
+
+
+		CPKSnapshot_XFlare* GetTrainingStructure( int idx ) const {
+			return m_oaTrainingStructures[ idx ];
+		}
+
+	#endif
+
+
 private:
 
 	int SetDefaults_XFlare();
@@ -507,7 +520,7 @@ private:
 	int Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, double trust_radius );
 
 
-	int HostKernelSet();
+	void HostKernelSet();
 
 
 	CPKLAMatrixD PrepareAgnesiR0Matrix(

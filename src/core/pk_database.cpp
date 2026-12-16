@@ -932,9 +932,6 @@ const CPKDatabaseValue* CPKDatabaseEntry::GetValue() const {
 
 int CPKDatabaseEntry::GetLineNumber() const {
 
-	if (m_iSource == PK_DATABASE_SOURCE_HOST)
-		return PK_DATABASE_LINE_HOST;
-
 	return m_iLine+1;
 }
 
@@ -1059,9 +1056,6 @@ const char* CPKDatabaseSection::GetName() const {
 
 int CPKDatabaseSection::GetLineNumber() const {
 
-	if (m_iSource == PK_DATABASE_SOURCE_HOST)
-		return PK_DATABASE_LINE_HOST;
-
 	return m_iLine+1;
 }
 
@@ -1110,14 +1104,14 @@ void CPKDatabaseSection::CheckDuplicates( std::vector<std::string> & sa ) const 
 	char buf[ 256 ];
 
 	if (!m_bDuplicateAllowed && !IsNameUnique()) {
-		sprintf( buf, "  (%s)", PKDatabaseLineString( GetLineNumber() ).c_str() );
+		sprintf( buf, "  (Line %d)", GetLineNumber() );
 		sa.push_back( m_sAbsPath + buf );
 	}
 
 	for (z=0;z<(int)m_oaEntries.size();z++) {
 		entry = m_oaEntries[ z ];
 		if (!entry->m_bDuplicateAllowed && !entry->IsKeyUnique()) {
-			sprintf( buf, "  (%s)", PKDatabaseLineString( entry->GetLineNumber() ).c_str() );
+			sprintf( buf, "  (Line %d)", entry->GetLineNumber() );
 			sa.push_back( m_sAbsPath + entry->m_sKey + buf );
 		}
 	}
@@ -1160,14 +1154,14 @@ void CPKDatabaseSection::CheckUntouched( std::vector<std::string> & sa ) const {
 	char buf[ 256 ];
 
 	if (!m_bTouched) {
-		sprintf( buf, "  (%s)", PKDatabaseLineString( GetLineNumber() ).c_str() );
+		sprintf( buf, "  (Line %d)", GetLineNumber() );
 		sa.push_back( m_sAbsPath + buf );
 	}
 
 	for (z=0;z<(int)m_oaEntries.size();z++) {
 		entry = m_oaEntries[ z ];
 		if (!entry->m_bTouched) {
-			sprintf( buf, "  (%s)", PKDatabaseLineString( entry->GetLineNumber() ).c_str() );
+			sprintf( buf, "  (Line %d)", entry->GetLineNumber() );
 			sa.push_back( m_sAbsPath + entry->m_sKey + buf );
 		}
 	}
@@ -2606,42 +2600,6 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_Boolean( const char *
 
 
 
-CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_Flag( const char *key, const char *value, int source ) {
-
-	CPKDatabaseEntry *pent;
-
-	pent = GetNextEntryByKey( key );
-
-	if (pent == NULL) {
-
-		pent = new CPKDatabaseEntry( this );
-		pent->m_sKey = key;
-		pent->m_bDuplicateAllowed = false;
-		pent->m_bTouched = false;
-		pent->m_oValue.m_iType = PK_DATABASE_TYPE_FLAG;
-		pent->m_oValue.m_pData = (void*)new std::string();
-
-		m_oaEntries.push_back( pent );
-
-	} else {
-
-		if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_FLAG) {
-			pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_Flag(): Error: Expected entry \"%s\" of section \"%s\" to be a Flag, but found %s.\n\n",
-				key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
-			return NULL;
-		}
-	}
-
-	pent->m_iSource = source;
-	pent->m_iLine = -1;
-	*((std::string*)pent->m_oValue.m_pData) = value;
-
-	return pent;
-}
-
-
-
-
 CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_IntList( const char *key, const std::vector<int> & value, int source ) {
 
 	CPKDatabaseEntry *pent;
@@ -2738,58 +2696,6 @@ CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_RealList( const char 
 		tmparray.push_back( new CPKDatabaseValue() );
 		tmparray.back()->m_iType = PK_DATABASE_TYPE_REAL;
 		tmparray.back()->m_fReal = value[ z ];
-	}
-
-	return pent;
-}
-
-
-
-
-CPKDatabaseEntry* CPKDatabaseSection::CreateOrReplaceEntry_RealMatrix( const char *key, const std::vector<std::vector<double>> & value, int source ) {
-
-	CPKDatabaseEntry *pent;
-
-	pent = GetNextEntryByKey( key );
-
-	if (pent == NULL) {
-
-		pent = new CPKDatabaseEntry( this );
-		pent->m_sKey = key;
-		pent->m_bDuplicateAllowed = false;
-		pent->m_bTouched = false;
-		pent->m_oValue.m_iType = PK_DATABASE_TYPE_LIST;
-		pent->m_oValue.m_pData = (void*)new std::vector<CPKDatabaseValue*>();
-
-		m_oaEntries.push_back( pent );
-
-	} else if (pent->m_oValue.m_iType != PK_DATABASE_TYPE_LIST) {
-		pkprintf_err( "\nCPKDatabaseSection::CreateOrReplaceEntry_RealMatrix(): Error: Expected entry \"%s\" of section \"%s\" to be a list, but found %s.\n\n",
-			key, m_sName.c_str(), PKDatabaseTypeString( pent->m_oValue.m_iType ) );
-		return NULL;
-	}
-
-	pent->m_iSource = source;
-	pent->m_iLine = -1;
-
-	std::vector<CPKDatabaseValue*> & rows = * (std::vector<CPKDatabaseValue*>*)pent->m_oValue.m_pData;
-
-	for (int z=0;z<(int)rows.size();z++)
-		delete rows[ z ];
-
-	rows.clear();
-
-	for (int zr=0;zr<(int)value.size();zr++) {
-		CPKDatabaseValue *row = new CPKDatabaseValue();
-		std::vector<CPKDatabaseValue*> *cols = new std::vector<CPKDatabaseValue*>();
-		row->m_iType = PK_DATABASE_TYPE_LIST;
-		row->m_pData = (void*)cols;
-		for (int zc=0;zc<(int)value[ zr ].size();zc++) {
-			cols->push_back( new CPKDatabaseValue() );
-			cols->back()->m_iType = PK_DATABASE_TYPE_REAL;
-			cols->back()->m_fReal = value[ zr ][ zc ];
-		}
-		rows.push_back( row );
 	}
 
 	return pent;

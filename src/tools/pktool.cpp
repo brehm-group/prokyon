@@ -58,6 +58,11 @@ const char *GetSourceVersion_pktool() {
 #include "../core/pk_database.h"
 #include "../xflare/radial.h"
 
+#ifdef PK_FASTPRED_STANDALONE
+	#include "../xflare/fastpred_standalone.h"
+	#include "../xflare/sparse_gp.h"
+#endif
+
 #include <vector>
 #include <algorithm>
 #include <numeric>
@@ -1280,6 +1285,124 @@ _nopredict:
 		fclose( percentile );
 
 		fclose( stats );
+
+
+
+		#ifdef PK_FASTPRED_STANDALONE
+
+			// After the main loop is finished, build a fast model from the trained SGP model
+			// and re-predict the first 10 frames again...
+
+			CXF_SparseGP & sparsegp = *(CXF_SparseGP*)model->GetInternalPointer_SparseGP();
+
+			m_IN.pkiprintf( "Re-predicting 10 frames with exact model...\n" );
+
+			for (z=0;z<10;z++) {
+				CPKSnapshot_XFlare & snap = *model->GetTrainingStructure( z );
+				CXF_Structure & str = *(CXF_Structure*)snap.m_pStructure;
+				sparsegp.predict_mean( str, false );
+				snap.m_vaPredictedForces.resize( model->AtomCount() );
+				for (z2=0;z2<model->AtomCount();z2++) {
+					snap.m_vaPredictedForces[ z2 ][ 0 ] = str.m_mean_efs( z2*3+1 ) /* / model->m_fUnitFactor */;
+					snap.m_vaPredictedForces[ z2 ][ 1 ] = str.m_mean_efs( z2*3+2 ) /* / model->m_fUnitFactor */;
+					snap.m_vaPredictedForces[ z2 ][ 2 ] = str.m_mean_efs( z2*3+3 ) /* / model->m_fUnitFactor */;
+				}
+				m_IN.pkiprintf( "." );
+			}
+
+			m_IN.pkiprintf( "Done.\n" );
+
+
+			CXF_FastPotential fastpot( m_IN );
+
+			for (int z0=0;z0<4;z0++) {
+
+				m_IN.pkiprintf( "\n\n############ Run %d/4 ##########\n\n", z0+1 );
+
+				FastPotBuildOptions opts;
+
+				switch( z0 ) {
+					case 0:
+						opts.force_tol = 0.0;   // 0.0 = high-accuracy (<1e-3); e.g. 0.5 or 2.0 = rough mode
+						break;
+					case 1:
+						opts.force_tol = 0.5;   // 0.0 = high-accuracy (<1e-3); e.g. 0.5 or 2.0 = rough mode
+						break;
+					case 2:
+						opts.force_tol = 2.0;   // 0.0 = high-accuracy (<1e-3); e.g. 0.5 or 2.0 = rough mode
+						break;
+					case 3:
+						opts.force_tol = 5.0;   // 0.0 = high-accuracy (<1e-3); e.g. 0.5 or 2.0 = rough mode
+						break;
+				}
+
+				m_IN.pkiprintf( "Using force_tol = %.3f\n", opts.force_tol );
+
+				m_IN.pkiprintf( "Constructing model...\n" );
+
+				opts.verbose   = true;
+
+				FastPotBuildReport report = fastpot.build_from_sparse_gp(
+					sparsegp,
+					opts,
+					(CXF_Structure*)model->GetTrainingStructure( 0 )->m_pStructure
+				);
+
+				m_IN.pkiprintf( "Done.\n" );
+
+				m_IN.pkiprintf( "Predicting 10 frames with fast model and comparing...\n" );
+
+				for (z=0;z<10;z++) {
+
+					m_IN.pkiprintf( "\n*** Step %d:\n", z+1 );
+
+					CPKSnapshot_XFlare & snap = *model->GetTrainingStructure( z );
+					CXF_Structure & str = *(CXF_Structure*)snap.m_pStructure;
+
+					fastpot.predict( str, /*compute_stress=*/false );
+
+					double frc_rmsd = 0.0;
+					double frc_max = 0.0;
+
+					for (z2=0;z2<model->GetAtomCount();z2++) {
+						const double tdevisq =
+							pow( snap.m_vaPredictedForces[ z2 ][ 0 ] - str.m_mean_efs( z2*3+1 ), 2 ) +
+							pow( snap.m_vaPredictedForces[ z2 ][ 1 ] - str.m_mean_efs( z2*3+2 ), 2 ) +
+							pow( snap.m_vaPredictedForces[ z2 ][ 2 ] - str.m_mean_efs( z2*3+3 ), 2 );
+						frc_rmsd += tdevisq;
+						if (sqrt( tdevisq ) > frc_max)
+							frc_max = sqrt( tdevisq );
+					}
+
+					frc_rmsd = sqrt( frc_rmsd / (3.0 * model->GetAtomCount()) );
+
+					m_IN.pkiprintf( "--> Force Difference between exact and fast model: RMSD %10.6f, Max %10.6f\n",
+						frc_rmsd, frc_max );
+				}
+			}
+
+			// 2. Per-step MD evaluation (only neighbor list needed — skip compute_descriptors()!)
+
+			//std::vector<CXF_Descriptor*> no_descs;
+			//
+			//CXF_Structure md_struc(
+			//	m_IN,
+			//	pfs->m_mCell,
+			//	GetSystem()->m_iaType,
+			//	pfs->m_vaPositions,
+			//	fast_pot.max_cutoff(),
+			//	no_descs,
+			//	false
+			//);
+
+			//fast_pot.predict( md_struc, /*compute_stress=*/false );
+
+			// Output is written into md_struc.m_mean_efs (same layout as predict_mean):
+			//   m_mean_efs(0)                     = total energy
+			//   m_mean_efs(1 .. 3*noa)            = atomic forces
+			//   m_mean_efs(1+3*noa .. 6+3*noa)    = stress (xx, xy, xz, yy, yz, zz) if requested
+
+		#endif
 
 
 	/**************************************************************************************************************************/
