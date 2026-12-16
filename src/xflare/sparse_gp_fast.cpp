@@ -173,17 +173,6 @@ constexpr double kEmptyThresh = 1.0e-8;
 
 
 
-static inline size_t get_effective_l2_bytes() {
-
-	static const int raw_l2 = GetL2CacheSize();
-	return (size_t)((raw_l2 > 0)
-		? std::max( 256 * 1024, std::min( 2 * 1024 * 1024, raw_l2 ) )
-		: (1024 * 1024));
-}
-
-
-
-
 // -----------------------------------------------------------------------------
 // 2b. Integer kernel-power helpers (NormalizedDotProduct::m_power >= 1),
 // using if constexpr for P = 1..4 and exponentiation-by-squaring for P >= 5 so std::pow is never called in hot loops
@@ -2020,7 +2009,7 @@ static void compute_b2_dot_vals(
 	for (const auto & db : dot_blocks)
 		total_dot_work += db.weight;
 
-	const size_t l2_bytes     = get_effective_l2_bytes();
+	const size_t l2_bytes     = GetEffectiveL2CacheSize();
 	//const int s_tile_max_dbl  = (int)(l2_bytes / (2 * sizeof(double))); // L2 / 2
 	//const int tmp_dot_max_dbl = (int)(l2_bytes / (2 * sizeof(double))); // L2 / 2
 	const int s_tile_max_dbl   = (int)((l2_bytes * 5) / (8 * sizeof(double))); // 5/8 L2
@@ -2265,7 +2254,7 @@ static void compute_b2_dot_vals(
 			double *dot_s_base = dot_ptr + slot.cached_dot_off[ s ];
 			const bool dense_r = (mb == n_sp);
 
-			// Keep tmp_dot <= ~512 KB (L2-resident) with balanced panels (1-2 DGEMMs/task)
+			// Keep tmp_dot <= ~2 * L2 with balanced panels (1-2 DGEMMs/task)
 			//const int mr_cap  = std::max( 256, (64 * 1024) / std::max( 1, dt.nc ) );
 			const int mr_cap  = std::max( 256, tmp_dot_max_dbl / std::max( 1, dt.nc ) );
 			const int n_rsub  = std::max( 1, (dt.mr + mr_cap - 1) / mr_cap );
@@ -5440,7 +5429,7 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 		total_q_work += sr.weight;
 
 	const int64_t max_q_w = std::max<int64_t>( 1, (total_q_work * 3) / (5 * max_threads_u) );
-	const int jb_l2_cap   = (get_effective_l2_bytes() < 1024 * 1024) ? 64 : 96;
+	const int jb_l2_cap   = (GetEffectiveL2CacheSize() < 1024 * 1024) ? 64 : 96;
 
 	auto n_jb_for_strip = [&]( const StripRef & sr, int jb_t ) -> int {
 		const int n_st   = struc.m_n_clusters_by_type[ sr.s ];
@@ -5498,9 +5487,11 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 	PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 	{
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
-			const int tid = omp_get_thread_num();
+			const int tid       = omp_get_thread_num();
+			const int n_threads = omp_get_num_threads();
 		#else
-			constexpr int tid = 0;
+			constexpr int tid       = 0;
+			constexpr int n_threads = 1;
 		#endif
 
 		thread_local std::vector<double> q_strip_buf;
@@ -5586,7 +5577,8 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 					continue; // rho stays 0.0
 				const int idx = base + j;
 				double q_sum = 0.0;
-				for (int t = 0; t < use_threads; t++)
+				// OpenMP can start fewer threads than use_threads
+				for (int t = 0; t < n_threads; t++)
 					q_sum += thr_q_all[ (size_t)t * total_clusters + idx ];
 				rho_ptr[ idx ] = (sig_sq - q_sum) * inv_sig_sq;
 			}
@@ -5957,9 +5949,11 @@ static void accumulate_ndp_predict_mean(
 	PK_PRAGMA_OMP( "omp parallel num_threads(acc_threads)" )
 	{
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
-			const int tid = omp_get_thread_num();
+			const int tid       = omp_get_thread_num();
+			const int n_threads = omp_get_num_threads();
 		#else
-			constexpr int tid = 0;
+			constexpr int tid       = 0;
+			constexpr int n_threads = 1;
 		#endif
 
 		double *my_pred = thr_pred_all + (size_t)tid * pred_size;
@@ -6027,10 +6021,11 @@ static void accumulate_ndp_predict_mean(
 		} // implicit barrier: all thread-local predictions ready
 
 		// Lock-free parallel reduction, accumulating (+=) into pred_acc
+		// (OpenMP can start fewer threads than acc_threads)
 		PK_PRAGMA_OMP( "omp for schedule(static)" )
 		for (int p = 1; p < stress_base; p++) {
 			double sum = 0.0;
-			for (int t = 0; t < acc_threads; t++)
+			for (int t = 0; t < n_threads; t++)
 				sum += thr_pred_all[ (size_t)t * pred_size + p ];
 			pred_acc[ p ] += sum;
 		}
@@ -6041,7 +6036,7 @@ static void accumulate_ndp_predict_mean(
 				for (int c = 0; c < 6; c++) {
 					const int p = stress_base + c;
 					double sum = 0.0;
-					for (int t = 0; t < acc_threads; t++)
+					for (int t = 0; t < n_threads; t++)
 						sum += thr_pred_all[ (size_t)t * pred_size + p ];
 					pred_acc[ p ] -= sum * vol_inv;
 				}

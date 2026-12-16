@@ -5222,6 +5222,16 @@ int GetL2CacheSize() {
 
 
 
+size_t GetEffectiveL2CacheSize() {
+
+	static const int raw_l2 = GetL2CacheSize();
+	return (size_t)((raw_l2 > 0)
+		? std::max( 256 * 1024, std::min( 2 * 1024 * 1024, raw_l2 ) )
+		: (1024 * 1024));
+}
+
+
+
 void DumpOSInfo( char *buf ) {
 
 	buf[0] = 0;

@@ -1094,10 +1094,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 				pairs23.push_back( { n2, n3 } );
 
 		// Keep per-thread G_re + G_im <= L2 / 2 (clamped to [256 KB, 2 MB] L2)
-		static const int raw_l2 = GetL2CacheSize();
-		const size_t g_budget = (size_t)(
-			(raw_l2 > 0) ? std::max( 256 * 1024, std::min( 2 * 1024 * 1024, raw_l2 ) ) : (1024 * 1024)
-		) / 2;
+		const size_t g_budget = GetEffectiveL2CacheSize() / 2;
 		int AB_block = 32;
 		if ((size_t)n_bond * 32 * 2 * sizeof(double) > g_budget)
 			AB_block = 16;

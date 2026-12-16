@@ -697,6 +697,8 @@ void DumpCPUInfo( std::vector<std::string> &sa, bool verbose );
 
 int GetL2CacheSize();  // Size of one L2 cache in bytes, 0 if unknown
 
+size_t GetEffectiveL2CacheSize();  // GetL2CacheSize() clamped to [256 KB, 2 MB], 1 MB if unknown
+
 void DumpOSInfo( char *buf );
 
 void DumpMemoryInfo( char *buf );

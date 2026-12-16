@@ -4,4 +4,6 @@ Makefile
 /docs/build/
 /build/
 /bin/
+/lib/
+/lib64/
 .vscode

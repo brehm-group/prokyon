@@ -570,9 +570,11 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 		PK_PRAGMA_OMP( "omp parallel num_threads(use_threads)" )
 		{
 			#if defined(PK_USE_OMP) && defined(_OPENMP)
-				const int tid = omp_get_thread_num();
+				const int tid       = omp_get_thread_num();
+				const int n_threads = omp_get_num_threads();
 			#else
-				constexpr int tid = 0;
+				constexpr int tid       = 0;
+				constexpr int n_threads = 1;
 			#endif
 			double *my_normsq = norm_thr.get() + (size_t)tid * (size_t)max_stride_r;
 			std::vector<double> gt_gen;
@@ -791,11 +793,11 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 					}
 				}
 
-				// Reduce per-thread norm_sq for this group
+				// Reduce per-thread norm_sq for this group (OpenMP can start fewer threads than use_threads)
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
 				for (int r = 0; r < n_rows; r++) {
 					double nsq = 0.0;
-					for (int th = 0; th < use_threads; th++)
+					for (int th = 0; th < n_threads; th++)
 						nsq += norm_thr[ (size_t)th * (size_t)max_stride_r + r ];
 					norms_vec( r ) = std::sqrt( nsq );
 				}

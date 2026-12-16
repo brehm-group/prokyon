@@ -1,5 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <memory>
+
+#ifdef _OPENMP
+	#include <omp.h>
+#endif
+
 #include "test_sparse_gp.h"
 
 
@@ -2397,5 +2403,100 @@ TEST_F(SparseGPTest, KeptKernelMatStale) {
 		#else
 			EXPECT_EQ(struc_2->m_mean_efs(i), mean_stale(i)) << "Mean differs at " << i;
 		#endif
+}
+
+
+// ------------------------------------------------------------
+// Fewer Threads Than Requested
+// ------------------------------------------------------------
+// OpenMP can start fewer threads than a parallel region asks for (nested regions, OMP_THREAD_LIMIT, OMP_DYNAMIC).
+// Descriptors, mean and local uncertainties must then match a run with all threads, to round-off.
+TEST_F(SparseGPTest, FewerThreadsThanRequested) {
+
+#ifdef _OPENMP
+
+	if (omp_get_max_threads() < 2)
+		GTEST_SKIP() << "Needs at least 2 OpenMP threads";
+
+	// The summation order differs with the number of threads
+	constexpr double tolerance = 1.0e-12;
+
+	sparse_gp->add_training_structure(*struc_1);
+	sparse_gp->add_all_environments(*struc_1, false); // No CUR
+	sparse_gp->update_matrices_QR();
+
+	// Inside an active outer region with nesting off, every inner region gets one thread,
+	// while omp_get_max_threads() still asks for more
+	const int saved_levels = omp_get_max_active_levels();
+	omp_set_max_active_levels(1);
+	int outer_threads = 0;
+
+	// B2 descriptor with all threads, then right away with one thread per region, so that freed
+	// per-thread buffers likely come back filled. compute_struc() directly, because the structure
+	// recomputes the norms from the stored values below 64 bits.
+	const CXF_DescriptorValues desc_all = descriptor->compute_struc(*struc_2);
+	std::unique_ptr<CXF_DescriptorValues> desc_one;
+	#pragma omp parallel num_threads(2)
+	{
+		if (omp_get_thread_num() == 0) {
+			outer_threads = omp_get_num_threads();
+			desc_one = std::make_unique<CXF_DescriptorValues>(descriptor->compute_struc(*struc_2));
+		}
+	}
+
+	// Mean and local uncertainties with all threads, which leaves values in the buffers of every thread,
+	// then with one thread per region
+	sparse_gp->predict_local_uncertainties(*struc_2);
+	sparse_gp->predict_mean(*struc_2);
+	const CPKLAVectorD mean = struc_2->m_mean_efs;
+	const std::vector<CPKLAVectorD> unc = struc_2->m_local_uncertainties;
+	#pragma omp parallel num_threads(2)
+	{
+		if (omp_get_thread_num() == 0) {
+			sparse_gp->predict_local_uncertainties(*struc_2);
+			sparse_gp->predict_mean(*struc_2);
+		}
+	}
+	omp_set_max_active_levels(saved_levels);
+
+	if (outer_threads < 2)
+		GTEST_SKIP() << "The outer region got only one thread";
+
+	// B2 norms
+	ASSERT_EQ(desc_one->m_descriptor_norms.size(), desc_all.m_descriptor_norms.size());
+	for (size_t s = 0; s < desc_all.m_descriptor_norms.size(); s++) {
+		const CPKLAVectorD& norms_all = desc_all.m_descriptor_norms[s];
+		const CPKLAVectorD& norms_one = desc_one->m_descriptor_norms[s];
+		ASSERT_EQ(norms_one.GetDim(), norms_all.GetDim());
+		for (int i = 0; i < norms_all.GetDim(); i++)
+			EXPECT_NEAR(norms_one(i), norms_all(i), tolerance * std::abs(norms_all(i)))
+				<< "B2 norm of species " << s << " differs at " << i;
+	}
+
+	// Mean
+	ASSERT_EQ(struc_2->m_mean_efs.GetDim(), mean.GetDim());
+	double scale = 0.0;
+	for (int i = 0; i < mean.GetDim(); i++)
+		scale = std::max(scale, std::abs(mean(i)));
+	for (int i = 0; i < mean.GetDim(); i++)
+		EXPECT_NEAR(struc_2->m_mean_efs(i), mean(i), tolerance * scale) << "Mean differs at " << i;
+
+	// Local uncertainties
+	ASSERT_EQ(struc_2->m_local_uncertainties.size(), unc.size());
+	for (size_t k = 0; k < unc.size(); k++) {
+		const CPKLAVectorD& unc_one = struc_2->m_local_uncertainties[k];
+		ASSERT_EQ(unc_one.GetDim(), unc[k].GetDim());
+		double scale_unc = 0.0;
+		for (int i = 0; i < unc[k].GetDim(); i++)
+			scale_unc = std::max(scale_unc, std::abs(unc[k](i)));
+		for (int i = 0; i < unc[k].GetDim(); i++)
+			EXPECT_NEAR(unc_one(i), unc[k](i), tolerance * scale_unc) << "Local uncertainty of kernel " << k << " differs at " << i;
+	}
+
+#else
+
+	GTEST_SKIP() << "OpenMP builds only";
+
+#endif
 }
 
