@@ -63,6 +63,7 @@ const char *GetSourceVersion_pktool() {
 #include <numeric>
 #include <filesystem>
 #include <system_error>
+#include <cmath>
 
 
 
@@ -113,6 +114,8 @@ public:
 	double m_fReferenceEnergy;                    // In KJ mol^-1
 	double m_fPredictedEnergy;                    // In KJ mol^-1
 	bool m_bHaveEnergy;
+	CPKMatrix3 m_mReferenceStress;                // In kJ mol^-1 Angstrom^-3, row-major as in the file
+	bool m_bHaveStress;
 };
 
 
@@ -263,6 +266,9 @@ bool ReadTrajectory(
 			psnap->m_fReferenceEnergy = 0.0;
 		}
 
+		// Set by ReadStressFile() if there is a stress file
+		psnap->m_bHaveStress = false;
+
 		ret = inst.ReadXYZ( ffrc, coord, &labels2, NULL, &additional_columns );
 
 		if (ret != PK_SUCCESS) {
@@ -354,6 +360,86 @@ _end:
 
 	fclose( ffrc );
 	fclose (fpos );
+
+	return true;
+}
+
+
+
+
+// One stress tensor per line, 9 values xx xy xz yx yy yz zx zy zz in bar, for the frames ReadTrajectory() read
+bool ReadStressFile(
+		CPKInstance & inst,
+		const char *strtrj,
+		int nstart,
+		int nstride
+	) {
+
+	FILE *fstr;
+	char buf[ 4096 ], *p, *q;
+	int z, k, line;
+	double tf[ 9 ];
+
+	// 1 bar = 1e5 J m^-3 = 1e-25 J Angstrom^-3, times N_A / 1000
+	const double bar2kjmola3 = CONST_AVOGADRO * 1.0e-28;
+
+
+	inst.pkiprintf( "Reading stress tensors (bar) from \"%s\"...\n", strtrj );
+
+	fstr = fopen( strtrj, "rb" );
+
+	if (fstr == NULL) {
+		inst.pkiprintf_err( "\nReadStressFile(): Error: Could not open stress file \"%s\" for reading.\n\n",
+			strtrj );
+		return false;
+	}
+
+	line = 0;
+
+	for (k=0;k<(int)g_oaSnapshots.size();k++) {
+
+		// Frame k of the run is line nstart + k * nstride, counted from 0
+		while (line <= nstart + k * nstride) {
+			if (fgets( buf, sizeof( buf ), fstr ) == NULL) {
+				inst.pkiprintf_err( "\nReadStressFile(): Error: The stress file \"%s\" ended after %d lines, before frame %d of the position trajectory.\n\n",
+					strtrj, line, nstart + k * nstride + 1 );
+				fclose( fstr );
+				return false;
+			}
+			line++;
+			if ((strchr( buf, '\n' ) == NULL) && !feof( fstr )) {
+				inst.pkiprintf_err( "\nReadStressFile(): Error: Line %d of stress file \"%s\" is too long.\n\n",
+					line, strtrj );
+				fclose( fstr );
+				return false;
+			}
+		}
+
+		p = buf;
+		for (z=0;z<9;z++) {
+			tf[ z ] = strtod( p, &q );
+			if ((q == p) || !std::isfinite( tf[ z ] ))
+				break;
+			p = q;
+		}
+		while ((*p == ' ') || (*p == '\t') || (*p == '\r') || (*p == '\n'))
+			p++;
+
+		if ((z != 9) || (*p != 0)) {
+			inst.pkiprintf_err( "\nReadStressFile(): Error: Line %d of stress file \"%s\" needs exactly 9 numbers (xx xy xz yx yy yz zx zy zz in bar).\n\n",
+				line, strtrj );
+			fclose( fstr );
+			return false;
+		}
+
+		for (z=0;z<9;z++)
+			g_oaSnapshots[ k ]->m_mReferenceStress( z/3, z%3 ) = tf[ z ] * bar2kjmola3;
+		g_oaSnapshots[ k ]->m_bHaveStress = true;
+	}
+
+	fclose( fstr );
+
+	inst.pkiprintf( "Done. Read " PK_PF_ST " stress tensors.\n\n", g_oaSnapshots.size() );
 
 	return true;
 }
@@ -511,7 +597,7 @@ int main( int argc, char *argv[] ) {
 
 	// Parse the PKTool settings
 
-	std::string mode, postrj, frctrj;
+	std::string mode, postrj, frctrj, strtrj;
 	bool periodic;
 	CPKVector3 cell_a, cell_b, cell_c;
 	int nstart, nsteps, nstride;
@@ -540,6 +626,11 @@ int main( int argc, char *argv[] ) {
 	}
 
 	// The optional entries are only checked when present (a present entry of wrong type is an error)
+
+	if (pdb_pktool->KeyExists( "traj_str" )) {
+		if (!pdb_pktool->GetString( strtrj, "traj_str", "PKTool", &li ))
+			PKABORT;
+	}
 
 	if (pdb_pktool->KeyExists( "nstart" )) {
 		if (!pdb_pktool->GetInteger( nstart, "nstart", "PKTool", &li ))
@@ -657,6 +748,13 @@ int main( int argc, char *argv[] ) {
 	if (g_oaSnapshots.size() == 0) {
 		m_IN.pkiprintf_err( "\nError: No snapshots read.\n\n" );
 		PKABORT;
+	}
+
+	if (!strtrj.empty()) {
+		if (!ReadStressFile( m_IN, strtrj.c_str(), nstart, nstride )) {
+			m_IN.pkiprintf_err( "\nError: Could not read stress file.\n\n" );
+			PKABORT;
+		}
 	}
 
 	// Trajectory reading completed
@@ -1100,6 +1198,14 @@ _nopredict:
 				if (predict_energy) {
 					if ((ret = m_IN.SetReferenceEnergy( psnap->m_fReferenceEnergy )) != PK_SUCCESS) {
 						m_IN.pkiprintf_err( "\nError in SetReferenceEnergy().\n\n" );
+						PKABORT;
+					}
+				}
+
+				// Stored with the reference frame (archive, restart file); not trained on yet
+				if (psnap->m_bHaveStress) {
+					if ((ret = m_IN.SetReferenceStressTensor( psnap->m_mReferenceStress )) != PK_SUCCESS) {
+						m_IN.pkiprintf_err( "\nError in SetReferenceStressTensor().\n\n" );
 						PKABORT;
 					}
 				}
