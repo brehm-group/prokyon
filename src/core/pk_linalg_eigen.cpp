@@ -3838,24 +3838,200 @@ CPKLAVectorD_Eigen CPKLinAlg_Eigen::VecKeepVals( const CPKLAVectorD_Eigen & v, s
 
 
 
+//CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixD_Eigen & m, std::vector<int> & i ) {
+//	PK_TIMER_START_4( LINALG_Mat_KeepRows );
+//	CPKLAMatrixD_Eigen tmp( m_IN );
+//	(*(Eigen::MatrixXd*)tmp.m_pMatrix).noalias() = (*(Eigen::MatrixXd*)m.m_pMatrix)( i, Eigen::placeholders::all );
+//	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+//	PK_TIMER_STOP_4( LINALG_Mat_KeepRows );
+//	return tmp;
+//}
+
+
+
+
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixD_Eigen & m, std::vector<int> & i ) {
+
 	PK_TIMER_START_4( LINALG_Mat_KeepRows );
+
 	CPKLAMatrixD_Eigen tmp( m_IN );
-	(*(Eigen::MatrixXd*)tmp.m_pMatrix).noalias() = (*(Eigen::MatrixXd*)m.m_pMatrix)( i, Eigen::placeholders::all );
-	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	const Eigen::MatrixXd & src = *(const Eigen::MatrixXd *)m.m_pMatrix;
+	Eigen::MatrixXd & dst       = *(Eigen::MatrixXd *)tmp.m_pMatrix;
+
+	const Eigen::Index src_rows = src.rows();
+	const Eigen::Index cols     = src.cols();
+	const Eigen::Index dst_rows = (Eigen::Index)i.size();
+
+	dst.resize( dst_rows, cols ); // uninitialized allocation; parallel loop performs first-touch
+
+	if ((dst_rows > 0) && (cols > 0)) {
+
+		const double * __restrict src_ptr = src.data();
+		double * __restrict dst_ptr       = dst.data();
+		const int * __restrict idx        = i.data();
+
+		// Coalesce contiguous runs in `i` (handles sorted, unsorted, and duplicate indices)
+		struct RowRun { Eigen::Index dst_r; Eigen::Index src_r; Eigen::Index len; };
+		std::vector<RowRun> runs;
+		runs.reserve( (size_t)dst_rows );
+		{
+			Eigen::Index r_start = 0;
+			Eigen::Index s_start = idx[ 0 ];
+			Eigen::Index len     = 1;
+			for (Eigen::Index r = 1; r < dst_rows; r++) {
+				if (idx[ r ] == s_start + len) {
+					len++;
+				} else {
+					runs.push_back( { r_start, s_start, len } );
+					r_start = r;
+					s_start = idx[ r ];
+					len     = 1;
+				}
+			}
+			runs.push_back( { r_start, s_start, len } );
+		}
+
+		const bool use_runs = (runs.size() * 4 <= (size_t)dst_rows);
+
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const bool use_omp = (!omp_in_parallel()) && ((size_t)dst_rows * (size_t)cols >= 32768);
+		#endif
+
+		if (use_runs) {
+			const size_t n_runs = runs.size();
+			const RowRun * __restrict run_ptr = runs.data();
+
+			PK_PRAGMA_OMP( "omp parallel for schedule(static) if(use_omp)" )
+			for (Eigen::Index c = 0; c < cols; c++) {
+				const double * __restrict sc = src_ptr + (size_t)c * (size_t)src_rows;
+				double * __restrict dc       = dst_ptr + (size_t)c * (size_t)dst_rows;
+				for (size_t u = 0; u < n_runs; u++) {
+					std::memcpy(
+						dc + run_ptr[ u ].dst_r,
+						sc + run_ptr[ u ].src_r,
+						(size_t)run_ptr[ u ].len * sizeof(double)
+					);
+				}
+			}
+		} else {
+			PK_PRAGMA_OMP( "omp parallel for schedule(static) if(use_omp)" )
+			for (Eigen::Index c = 0; c < cols; c++) {
+				const double * __restrict sc = src_ptr + (size_t)c * (size_t)src_rows;
+				double * __restrict dc       = dst_ptr + (size_t)c * (size_t)dst_rows;
+				for (Eigen::Index r = 0; r < dst_rows; r++)
+					dc[ r ] = sc[ idx[ r ] ];
+			}
+		}
+	}
+
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, (size_t)dst.rows() * (size_t)dst.cols() * sizeof(double) );
 	PK_TIMER_STOP_4( LINALG_Mat_KeepRows );
 	return tmp;
 }
+
+
+
+
+//template <typename basetype>
+//CPKLAMatrixCustom_Eigen<basetype> CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixCustom_Eigen<basetype> & m, std::vector<int> & i ) {
+//	PK_TIMER_START_4( LINALG_Mat_KeepRows );
+//	CPKLAMatrixCustom_Eigen<basetype> tmp( m_IN );
+//	(*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix).noalias() = (*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m.m_pMatrix)( i, Eigen::placeholders::all );
+//	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_LPMAT_OTHER, ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix)->rows() * ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix)->cols()*sizeof(basetype) );
+//	PK_TIMER_STOP_4( LINALG_Mat_KeepRows );
+//	return tmp;
+//}
 
 
 
 
 template <typename basetype>
 CPKLAMatrixCustom_Eigen<basetype> CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatrixCustom_Eigen<basetype> & m, std::vector<int> & i ) {
+
 	PK_TIMER_START_4( LINALG_Mat_KeepRows );
+
+	using EigenMat = Eigen::Matrix<basetype, Eigen::Dynamic, Eigen::Dynamic>;
+
 	CPKLAMatrixCustom_Eigen<basetype> tmp( m_IN );
-	(*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix).noalias() = (*(Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)m.m_pMatrix)( i, Eigen::placeholders::all );
-	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_LPMAT_OTHER, ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix)->rows() * ((Eigen::Matrix<basetype,Eigen::Dynamic,Eigen::Dynamic>*)tmp.m_pMatrix)->cols()*sizeof(basetype) );
+	const EigenMat & src = *(const EigenMat *)m.m_pMatrix;
+	EigenMat & dst       = *(EigenMat *)tmp.m_pMatrix;
+
+	const Eigen::Index src_rows = src.rows();
+	const Eigen::Index cols     = src.cols();
+	const Eigen::Index dst_rows = (Eigen::Index)i.size();
+
+	dst.resize( dst_rows, cols );
+
+	if ((dst_rows > 0) && (cols > 0)) {
+
+		const basetype * __restrict src_ptr = src.data();
+		basetype * __restrict dst_ptr       = dst.data();
+		const int * __restrict idx          = i.data();
+
+		// Coalesce contiguous runs in `i` (handles sorted, unsorted, and duplicate indices)
+		struct RowRun { Eigen::Index dst_r; Eigen::Index src_r; Eigen::Index len; };
+		std::vector<RowRun> runs;
+		runs.reserve( (size_t)dst_rows );
+		{
+			Eigen::Index r_start = 0;
+			Eigen::Index s_start = idx[ 0 ];
+			Eigen::Index len     = 1;
+			for (Eigen::Index r = 1; r < dst_rows; r++) {
+				if (idx[ r ] == s_start + len) {
+					len++;
+				} else {
+					runs.push_back( { r_start, s_start, len } );
+					r_start = r;
+					s_start = idx[ r ];
+					len     = 1;
+				}
+			}
+			runs.push_back( { r_start, s_start, len } );
+		}
+
+		const bool use_runs = (runs.size() * 4 <= (size_t)dst_rows);
+
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const bool use_omp = (!omp_in_parallel())
+				&& ((size_t)dst_rows * (size_t)cols * sizeof(basetype) >= 262144);
+		#endif
+
+		if (use_runs) {
+			const size_t n_runs = runs.size();
+			const RowRun * __restrict run_ptr = runs.data();
+
+			PK_PRAGMA_OMP( "omp parallel for schedule(static) if(use_omp)" )
+			for (Eigen::Index c = 0; c < cols; c++) {
+				const basetype * __restrict sc = src_ptr + (size_t)c * (size_t)src_rows;
+				basetype * __restrict dc       = dst_ptr + (size_t)c * (size_t)dst_rows;
+				for (size_t u = 0; u < n_runs; u++) {
+					if constexpr (std::is_trivially_copyable_v<basetype>) {
+						std::memcpy(
+							(void *)(dc + run_ptr[ u ].dst_r),
+							(const void *)(sc + run_ptr[ u ].src_r),
+							(size_t)run_ptr[ u ].len * sizeof(basetype)
+						);
+					} else {
+						const Eigen::Index len = run_ptr[ u ].len;
+						const basetype * __restrict s = sc + run_ptr[ u ].src_r;
+						basetype * __restrict d       = dc + run_ptr[ u ].dst_r;
+						for (Eigen::Index k = 0; k < len; k++)
+							d[ k ] = s[ k ];
+					}
+				}
+			}
+		} else {
+			PK_PRAGMA_OMP( "omp parallel for schedule(static) if(use_omp)" )
+			for (Eigen::Index c = 0; c < cols; c++) {
+				const basetype * __restrict sc = src_ptr + (size_t)c * (size_t)src_rows;
+				basetype * __restrict dc       = dst_ptr + (size_t)c * (size_t)dst_rows;
+				for (Eigen::Index r = 0; r < dst_rows; r++)
+					dc[ r ] = sc[ idx[ r ] ];
+			}
+		}
+	}
+
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_LPMAT_OTHER, (size_t)dst.rows() * (size_t)dst.cols() * sizeof(basetype) );
 	PK_TIMER_STOP_4( LINALG_Mat_KeepRows );
 	return tmp;
 }
@@ -3863,11 +4039,53 @@ CPKLAMatrixCustom_Eigen<basetype> CPKLinAlg_Eigen::MatKeepRows( const CPKLAMatri
 
 
 
+//CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepCols( const CPKLAMatrixD_Eigen & m, std::vector<int> & j ) {
+//	PK_TIMER_START_4( LINALG_Mat_KeepCols );
+//	CPKLAMatrixD_Eigen tmp( m_IN );
+//	(*(Eigen::MatrixXd*)tmp.m_pMatrix).noalias() = (*(Eigen::MatrixXd*)m.m_pMatrix)( Eigen::placeholders::all, j );
+//	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+//	PK_TIMER_STOP_4( LINALG_Mat_KeepCols );
+//	return tmp;
+//}
+
+
+
+
 CPKLAMatrixD_Eigen CPKLinAlg_Eigen::MatKeepCols( const CPKLAMatrixD_Eigen & m, std::vector<int> & j ) {
+
 	PK_TIMER_START_4( LINALG_Mat_KeepCols );
+
 	CPKLAMatrixD_Eigen tmp( m_IN );
-	(*(Eigen::MatrixXd*)tmp.m_pMatrix).noalias() = (*(Eigen::MatrixXd*)m.m_pMatrix)( Eigen::placeholders::all, j );
-	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, ((Eigen::MatrixXd*)tmp.m_pMatrix)->rows() * ((Eigen::MatrixXd*)tmp.m_pMatrix)->cols()*sizeof(double) );
+	const Eigen::MatrixXd & src = *(const Eigen::MatrixXd *)m.m_pMatrix;
+	Eigen::MatrixXd & dst       = *(Eigen::MatrixXd *)tmp.m_pMatrix;
+
+	const Eigen::Index rows     = src.rows();
+	const Eigen::Index dst_cols = (Eigen::Index)j.size();
+
+	dst.resize( rows, dst_cols );
+
+	if ((rows > 0) && (dst_cols > 0)) {
+
+		const double * __restrict src_ptr = src.data();
+		double * __restrict dst_ptr       = dst.data();
+		const int * __restrict idx        = j.data();
+		const size_t col_bytes            = (size_t)rows * sizeof(double);
+
+		#if defined(PK_USE_OMP) && defined(_OPENMP)
+			const bool use_omp = (!omp_in_parallel()) && ((size_t)rows * (size_t)dst_cols >= 32768);
+		#endif
+
+		PK_PRAGMA_OMP( "omp parallel for schedule(static) if(use_omp)" )
+		for (Eigen::Index c = 0; c < dst_cols; c++) {
+			std::memcpy(
+				dst_ptr + (size_t)c * (size_t)rows,
+				src_ptr + (size_t)idx[ c ] * (size_t)rows,
+				col_bytes
+			);
+		}
+	}
+
+	PK_MEMLOG_ALLOCATE_VAR( PK_MEMLOG_MAT_OTHER, (size_t)dst.rows() * (size_t)dst.cols() * sizeof(double) );
 	PK_TIMER_STOP_4( LINALG_Mat_KeepCols );
 	return tmp;
 }

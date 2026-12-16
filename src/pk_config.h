@@ -102,9 +102,9 @@
 // 1 - only measure high-level calls in Prokyon core, not in xFlare
 // 2 - measure also calls inside xFlare, but not the basic math operations
 // 3 - measure also basic math operations (matrix multiplication, etc.), but no block shuffling
-// 4 - measure everything (performace hit expected)
-// Level 3 should be the default value for release
-#define PK_TIMING_LEVEL 3
+// 4 - measure everything
+// Level 4 should be the default value for release
+#define PK_TIMING_LEVEL 4
 
 // Measure also the self time (i.e. time in a function not spent in subroutines)?
 #define PK_TIMING_SELF_TIME
