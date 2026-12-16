@@ -133,7 +133,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 		m_pDBModelSection->CreateMissingEntry_Flag(    "branch",         "orig",        PK_DATABASE_SOURCE_DEFAULT );
 	#endif
 
-	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_repulsion",        false,         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_repulsion",        true,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real(    "zbl_alpha",            0.95,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Boolean( "zbl_export_pot",       false,         PK_DATABASE_SOURCE_DEFAULT );
 
@@ -3096,7 +3096,7 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
-	} else if (strcmp_nocase( "zbl_bond_length_pair_", m_pTempParameter->m_sParameterName.c_str(), strlen( "zbl_bond_length_pair_" ) ) == 0) {
+	} else if (strcmp_nocase( "zbl_bond_length_pair_", m_pTempParameter->m_sParameterName.c_str(), (int)strlen( "zbl_bond_length_pair_" ) ) == 0) {
 	/*******************************************************************************************************/
 
 		// The species pair is part of the name, e.g. zbl_bond_length_pair_O_H; Parse_Input() checks it

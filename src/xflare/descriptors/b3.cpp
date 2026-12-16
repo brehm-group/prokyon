@@ -779,6 +779,7 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			}
 			l_ch_off[l_idx + 1] = (int)ch_h1.size();
 		}
+
 		const int total_ch = (int)ch_h1.size();
 
 		// 2. Column offset table for (n1 <= n2 <= n3) and LPT-sorted (n2 <= n3) pair tasks
@@ -793,10 +794,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			}
 		}
 
+
 		struct Pair23 {
 			int n2;
 			int n3;
 		};
+
 
 		const int n_pairs23 = n_radial * (n_radial + 1) / 2;
 		std::vector<Pair23> pairs23;
@@ -1076,10 +1079,12 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			}
 		}
 
+
 		struct Pair23 {
 			int n2;
 			int n3;
 		};
+
 
 		const int n_pairs23 = n_radial * (n_radial + 1) / 2;
 		std::vector<Pair23> pairs23;
@@ -1088,11 +1093,15 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			for (int n3 = n2; n3 < n_radial; n3++)
 				pairs23.push_back( { n2, n3 } );
 
-		// Keep per-thread G_re + G_im <= 512 KB (L2-resident)
+		// Keep per-thread G_re + G_im <= L2 / 2 (clamped to [256 KB, 2 MB] L2)
+		static const int raw_l2 = GetL2CacheSize();
+		const size_t g_budget = (size_t)(
+			(raw_l2 > 0) ? std::max( 256 * 1024, std::min( 2 * 1024 * 1024, raw_l2 ) ) : (1024 * 1024)
+		) / 2;
 		int AB_block = 32;
-		if ((size_t)n_bond * 32 * 2 * sizeof(double) > 512ULL * 1024ULL)
+		if ((size_t)n_bond * 32 * 2 * sizeof(double) > g_budget)
 			AB_block = 16;
-		if ((size_t)n_bond * 16 * 2 * sizeof(double) > 512ULL * 1024ULL)
+		if ((size_t)n_bond * 16 * 2 * sizeof(double) > g_budget)
 			AB_block = 8;
 
 		#if defined(PK_USE_OMP) && defined(_OPENMP)
@@ -1107,8 +1116,8 @@ PK_PRAGMA_OMP( "omp parallel for" )
 		std::vector<double> V_im( g_stride );
 		std::vector<double> G_tot_re( g_stride );
 		std::vector<double> G_tot_im( g_stride );
-		std::vector<double> G_thr_re( (size_t)use_threads * g_stride );
-		std::vector<double> G_thr_im( (size_t)use_threads * g_stride );
+		std::vector<double *> G_thr_re_ptrs( use_threads, nullptr );
+		std::vector<double *> G_thr_im_ptrs( use_threads, nullptr );
 		std::vector<double> norm_thr( (size_t)use_threads * (size_t)AB_block );
 		std::vector<uint32_t> active_mask( n_radial, 0 );
 
@@ -1126,9 +1135,17 @@ PK_PRAGMA_OMP( "omp parallel for" )
 			std::vector<double> C_im( ch_ab_max );
 			std::vector<double> fdot_local;
 
-			double *my_G_re   = G_thr_re.data() + (size_t)tid * g_stride;
-			double *my_G_im   = G_thr_im.data() + (size_t)tid * g_stride;
+			//double *my_G_re   = G_thr_re.data() + (size_t)tid * g_stride;
+			//double *my_G_im   = G_thr_im.data() + (size_t)tid * g_stride;
+
 			double *my_normsq = norm_thr.data() + (size_t)tid * AB_block;
+
+			std::vector<double> my_G_re_buf( g_stride );
+			std::vector<double> my_G_im_buf( g_stride );
+			double *my_G_re      = my_G_re_buf.data();
+			double *my_G_im      = my_G_im_buf.data();
+			G_thr_re_ptrs[ tid ] = my_G_re;
+			G_thr_im_ptrs[ tid ] = my_G_im;
 
 			for (int s = 0; s < nos; s++) {
 
@@ -1228,9 +1245,19 @@ PK_PRAGMA_OMP( "omp parallel for" )
 						double * __restrict di = G_tot_im.data() + off;
 						std::memset( dr, 0, (size_t)ab * sizeof(double) );
 						std::memset( di, 0, (size_t)ab * sizeof(double) );
+						//for (int th = 0; th < use_threads; th++) {
+						//	const double * __restrict sr = G_thr_re.data() + (size_t)th * g_stride + off;
+						//	const double * __restrict si = G_thr_im.data() + (size_t)th * g_stride + off;
+						//	for (int u = 0; u < ab; u++) {
+						//		dr[ u ] += sr[ u ];
+						//		di[ u ] += si[ u ];
+						//	}
+						//}
 						for (int th = 0; th < use_threads; th++) {
-							const double * __restrict sr = G_thr_re.data() + (size_t)th * g_stride + off;
-							const double * __restrict si = G_thr_im.data() + (size_t)th * g_stride + off;
+							if (!G_thr_re_ptrs[ th ])
+								continue;
+							const double * __restrict sr = G_thr_re_ptrs[ th ] + off;
+							const double * __restrict si = G_thr_im_ptrs[ th ] + off;
 							for (int u = 0; u < ab; u++) {
 								dr[ u ] += sr[ u ];
 								di[ u ] += si[ u ];
@@ -1591,145 +1618,170 @@ PK_PRAGMA_OMP( "omp parallel for" )
 
 	single_bond_vals = CPKLAMatrixC::Zero( inst, single_bond_size, n_atoms );
 
+	//#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+	//	force_dervs = CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
+	//#else
+	//	force_dervs = CPKLAMatrixC::Zero( inst, bond_neighbors * 3, single_bond_size );
+	//#endif
+
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		force_dervs = CPKLAMatrixComplexCustom<CPKCustomFloat_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
+		if (bond_neighbors > 0) {
+			CPKCustomComplex<CPKCustomFloat_ForceDervs> *fd_ptr = force_dervs.GetRawPointer_CM_RW();
+			const size_t col_rows = (size_t)bond_neighbors * 3;
+			PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+			for (int k = 0; k < single_bond_size; k++)
+				std::memset( (void*)(fd_ptr + (size_t)k * col_rows), 0, col_rows * sizeof(CPKCustomComplex<CPKCustomFloat_ForceDervs>) );
+		}
 	#else
-		force_dervs = CPKLAMatrixC::Zero( inst, bond_neighbors * 3, single_bond_size );
+		force_dervs = CPKLAMatrixC::Unset( inst, bond_neighbors * 3, single_bond_size );
+		if (bond_neighbors > 0) {
+			std::complex<double> *fd_ptr = force_dervs.GetRawPointer_CM_RW();
+			const size_t col_rows = (size_t)bond_neighbors * 3;
+			PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+			for (int k = 0; k < single_bond_size; k++)
+				std::memset( (void*)(fd_ptr + (size_t)k * col_rows), 0, col_rows * sizeof(std::complex<double>) );
+		}
 	#endif
 
 	neighbor_coordinates = CPKLAMatrixD::Zero( inst, bond_neighbors, 3 );
 
-PK_PRAGMA_OMP( "omp parallel for" )
-	for (int i = 0; i < n_atoms; i++) {
-
-		const int i_neighbors = structure.m_neighbor_count[ i ];
-		const int rel_index = structure.m_cumulative_neighbor_count[ i ];
-		int neighbor_index = cumulative_neighbor_count[ i ];
-		const int central_species = structure.m_species[ i ];
-
-		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-			// Full-precision rows of the current neighbor, one per thread
-			CPKLAMatrixC force_dervs_rows = CPKLAMatrixC::Unset( inst, 3, single_bond_size );
-		#endif
-
-		// Initialize radial hyperparameters.
+	PK_PRAGMA_OMP( "omp parallel" )
+	{
+		// Initialize per-thread scratch vectors once (reused across all atoms on this thread)
 		std::vector<double> new_radial_hyps =
-				agnesi.enabled ? std::vector<double>(6) : radial_hyps;
+				agnesi.enabled ? std::vector<double>( 6 ) : radial_hyps;
 
-		// Initialize radial and spherical harmonic vectors.
-		std::vector<double> g  = std::vector<double>( nbas_rad_max, 0 );
-		std::vector<double> gx = std::vector<double>( nbas_rad_max, 0 );
-		std::vector<double> gy = std::vector<double>( nbas_rad_max, 0 );
-		std::vector<double> gz = std::vector<double>( nbas_rad_max, 0 );
+		std::vector<double> g ( nbas_rad_max, 0 );
+		std::vector<double> gx( nbas_rad_max, 0 );
+		std::vector<double> gy( nbas_rad_max, 0 );
+		std::vector<double> gz( nbas_rad_max, 0 );
 
 		CPKLAVectorC h( inst ), hx( inst ), hy( inst ), hz( inst );
 
-		//double x, y, z, r, g_val, gx_val, gy_val, gz_val;
-		//std::complex<double> bond, bond_x, bond_y, bond_z, h_val;
-		//int /*s, neigh_index,*/ descriptor_counter /*, unique_ind*/;
-		int descriptor_counter;
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
+		for (int i = 0; i < n_atoms; i++) {
 
-		for (int j = 0; j < i_neighbors; j++) {
+			const int i_neighbors = structure.m_neighbor_count[ i ];
+			const int rel_index = structure.m_cumulative_neighbor_count[ i ];
+			int neighbor_index = cumulative_neighbor_count[ i ];
+			const int central_species = structure.m_species[ i ];
+			int descriptor_counter;
 
-			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-				force_dervs_rows.ZeroFill();
-			#endif
+			for (int j = 0; j < i_neighbors; j++) {
 
-			const int neigh_index = rel_index + j;
-			const int neighbor_species = structure.m_neighbor_species[ neigh_index ];
-			const double rcut = cutoffs( central_species, neighbor_species );
-			const double r = structure.m_relative_positions( neigh_index, 0 );
+				//#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				//	force_dervs_rows.ZeroFill();
+				//#endif
 
-			if (r > rcut)
-				continue; // Skip if outside cutoff.
+				const int neigh_index = rel_index + j;
+				const int neighbor_species = structure.m_neighbor_species[ neigh_index ];
+				const double rcut = cutoffs( central_species, neighbor_species );
+				const double r = structure.m_relative_positions( neigh_index, 0 );
 
-			const double x = structure.m_relative_positions( neigh_index, 1 );
-			const double y = structure.m_relative_positions( neigh_index, 2 );
-			const double z = structure.m_relative_positions( neigh_index, 3 );
-			const int s = structure.m_neighbor_species[ neigh_index ];
+				if (r > rcut)
+					continue; // Skip if outside cutoff.
 
-
-			// Reset the endpoint of the radial basis set.
-			if (agnesi.enabled) {
-				new_radial_hyps[ 0 ] = agnesi.r0( central_species, neighbor_species );
-				new_radial_hyps[ 1 ] = agnesi.y_rc( central_species, neighbor_species );
-				new_radial_hyps[ 2 ] = agnesi.inv_span( central_species, neighbor_species );
-				new_radial_hyps[ 3 ] = agnesi.p;
-				new_radial_hyps[ 4 ] = agnesi.q;
-				new_radial_hyps[ 5 ] = agnesi.a;
-			} else
-				new_radial_hyps[ 1 ] = rcut;
+				const double x = structure.m_relative_positions( neigh_index, 1 );
+				const double y = structure.m_relative_positions( neigh_index, 2 );
+				const double z = structure.m_relative_positions( neigh_index, 3 );
+				const int s = structure.m_neighbor_species[ neigh_index ];
 
 
-			// Store neighbor coordinates.
-			neighbor_coordinates( neighbor_index, 0 ) = x;
-			neighbor_coordinates( neighbor_index, 1 ) = y;
-			neighbor_coordinates( neighbor_index, 2 ) = z;
+				// Reset the endpoint of the radial basis set.
+				if (agnesi.enabled) {
+					new_radial_hyps[ 0 ] = agnesi.r0( central_species, neighbor_species );
+					new_radial_hyps[ 1 ] = agnesi.y_rc( central_species, neighbor_species );
+					new_radial_hyps[ 2 ] = agnesi.inv_span( central_species, neighbor_species );
+					new_radial_hyps[ 3 ] = agnesi.p;
+					new_radial_hyps[ 4 ] = agnesi.q;
+					new_radial_hyps[ 5 ] = agnesi.a;
+				} else
+					new_radial_hyps[ 1 ] = rcut;
 
-			// Compute radial basis values and spherical harmonics.
-			calculate_radial( inst, g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r,
-				rcut, nbas_rad[ s ], new_radial_hyps, cutoff_hyps );
 
-			get_complex_Y( inst, h, hx, hy, hz, x, y, z, lmax );
+				// Store neighbor coordinates.
+				neighbor_coordinates( neighbor_index, 0 ) = x;
+				neighbor_coordinates( neighbor_index, 1 ) = y;
+				neighbor_coordinates( neighbor_index, 2 ) = z;
 
-			// Store the products and their derivatives.
-			descriptor_counter = radial_offset[ s ] * number_of_harmonics;
+				// Compute radial basis values and spherical harmonics.
+				calculate_radial( inst, g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r,
+					rcut, nbas_rad[ s ], new_radial_hyps, cutoff_hyps );
 
-			for (int radial_counter = 0; radial_counter < nbas_rad[ s ]; radial_counter++) {
+				get_complex_Y( inst, h, hx, hy, hz, x, y, z, lmax );
 
-				// Retrieve radial values.
-				const double g_val  = g [ radial_counter ];
-				const double gx_val = gx[ radial_counter ];
-				const double gy_val = gy[ radial_counter ];
-				const double gz_val = gz[ radial_counter ];
+				// Store the products and their derivatives.
+				descriptor_counter = radial_offset[ s ] * number_of_harmonics;
 
-				for (int angular_counter = 0; angular_counter < number_of_harmonics; angular_counter++) {
+				for (int radial_counter = 0; radial_counter < nbas_rad[ s ]; radial_counter++) {
 
-					// Compute single bond value.
-					const std::complex<double> h_val = h( angular_counter );
-					const std::complex<double> bond = g_val * h_val;
+					// Retrieve radial values.
+					const double g_val  = g [ radial_counter ];
+					const double gx_val = gx[ radial_counter ];
+					const double gy_val = gy[ radial_counter ];
+					const double gz_val = gz[ radial_counter ];
 
-					// Calculate derivatives with the product rule.
-					const std::complex<double> bond_x = gx_val * h_val + g_val * hx( angular_counter );
-					const std::complex<double> bond_y = gy_val * h_val + g_val * hy( angular_counter );
-					const std::complex<double> bond_z = gz_val * h_val + g_val * hz( angular_counter );
+					for (int angular_counter = 0; angular_counter < number_of_harmonics; angular_counter++) {
 
-					// Update single bond arrays.
-					single_bond_vals( descriptor_counter, i ) += bond;
+						// Compute single bond value.
+						const std::complex<double> h_val = h( angular_counter );
+						const std::complex<double> bond = g_val * h_val;
 
-					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-						// First, accumulate three rows in full precision
-						force_dervs_rows( 0, descriptor_counter ) += bond_x;
-						force_dervs_rows( 1, descriptor_counter ) += bond_y;
-						force_dervs_rows( 2, descriptor_counter ) += bond_z;
-					#else
-						force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
-						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
-						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
-					#endif
+						// Calculate derivatives with the product rule.
+						const std::complex<double> bond_x = gx_val * h_val + g_val * hx( angular_counter );
+						const std::complex<double> bond_y = gy_val * h_val + g_val * hy( angular_counter );
+						const std::complex<double> bond_z = gz_val * h_val + g_val * hz( angular_counter );
 
-					descriptor_counter++;
+						// Update single bond arrays.
+						single_bond_vals( descriptor_counter, i ) += bond;
+
+						//#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+						//	// First, accumulate three rows in full precision
+						//	force_dervs_rows( 0, descriptor_counter ) += bond_x;
+						//	force_dervs_rows( 1, descriptor_counter ) += bond_y;
+						//	force_dervs_rows( 2, descriptor_counter ) += bond_z;
+						//#else
+						//	force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
+						//	force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
+						//	force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
+						//#endif
+
+						// We did not actually add here, every matrix element was accessed only once...
+						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+							force_dervs( neighbor_index * 3,     descriptor_counter ).store( bond_x );
+							force_dervs( neighbor_index * 3 + 1, descriptor_counter ).store( bond_y );
+							force_dervs( neighbor_index * 3 + 2, descriptor_counter ).store( bond_z );
+						#else
+							force_dervs( neighbor_index * 3,     descriptor_counter ) = bond_x;
+							force_dervs( neighbor_index * 3 + 1, descriptor_counter ) = bond_y;
+							force_dervs( neighbor_index * 3 + 2, descriptor_counter ) = bond_z;
+						#endif
+
+						descriptor_counter++;
+					}
 				}
-			}
 
 
-			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				//#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				//
+				//	// Transfer the three full-precision rows to the lower-precision output matrix
+				//	for (int k=0;k<single_bond_size;k++) {
+				//		force_dervs( neighbor_index * 3,     k ).store( force_dervs_rows( 0, k ) );
+				//		force_dervs( neighbor_index * 3 + 1, k ).store( force_dervs_rows( 1, k ) );
+				//		force_dervs( neighbor_index * 3 + 2, k ).store( force_dervs_rows( 2, k ) );
+				//	}
+				//
+				//#endif
 
-				// Transfer the three full-precision rows to the lower-precision output matrix
-				for (int k=0;k<single_bond_size;k++) {
-					force_dervs( neighbor_index * 3,     k ).store( force_dervs_rows( 0, k ) );
-					force_dervs( neighbor_index * 3 + 1, k ).store( force_dervs_rows( 1, k ) );
-					force_dervs( neighbor_index * 3 + 2, k ).store( force_dervs_rows( 2, k ) );
-				}
 
-			#endif
+				neighbor_index++;
 
+			} // END for j < i_neighbors
 
-			neighbor_index++;
+		} // END for i < n_atoms
 
-		} // END for j < i_neighbors
-
-	} // END for i < n_atoms
+	}
 
 	PK_TIMER_STOP_2B( inst, XFLARE_B3_single_bond_mul_cut );
 }

@@ -55,6 +55,7 @@
 #include <fstream> // File operations
 #include <iomanip> // setprecision
 #include <iostream>
+#include <memory> // for std::unique_ptr
 #include <numeric>
 #include <vector>
 
@@ -547,10 +548,14 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			constexpr int use_threads = 1;
 		#endif
 
-		std::vector<double> V_blk( (size_t)n_bond * (size_t)max_stride_r );
-		std::vector<int>    rad_active( n_radial, 0 );
-		std::vector<double> norm_thr( (size_t)use_threads * (size_t)max_stride_r, 0.0 );
-		std::vector<double> G_all( with_force_dervs ? (size_t)n_bond * n_atoms_sz : 0 );
+		//std::vector<double> V_blk( (size_t)n_bond * (size_t)max_stride_r );
+		//std::vector<int>    rad_active( n_radial, 0 );
+		//std::vector<double> norm_thr( (size_t)use_threads * (size_t)max_stride_r, 0.0 );
+		//std::vector<double> G_all( with_force_dervs ? (size_t)n_bond * n_atoms_sz : 0 );
+		std::unique_ptr<double[]> V_blk( new double[ (size_t)n_bond * (size_t)max_stride_r ] );
+		std::vector<int>          rad_active( n_radial, 0 );
+		std::unique_ptr<double[]> norm_thr( new double[ (size_t)use_threads * (size_t)max_stride_r ] );
+		std::unique_ptr<double[]> G_all( with_force_dervs ? new double[ (size_t)n_bond * n_atoms_sz ] : nullptr );
 
 		constexpr int RB      = 128; // L1 tile over atoms in Pass 2
 		constexpr int CHUNK_A = 4;   // Contiguous global atoms per task in Pass 3
@@ -569,7 +574,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			#else
 				constexpr int tid = 0;
 			#endif
-			double *my_normsq = norm_thr.data() + (size_t)tid * (size_t)max_stride_r;
+			double *my_normsq = norm_thr.get() + (size_t)tid * (size_t)max_stride_r;
 			std::vector<double> gt_gen;
 			std::vector<double> fdot_buf;
 			#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
@@ -579,7 +584,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 			if (with_force_dervs) {
 				PK_PRAGMA_OMP( "omp for schedule(static)" )
 				for (int p = 0; p < n_bond; p++)
-					std::memset( G_all.data() + (size_t)p * n_atoms_sz, 0, n_atoms_sz * sizeof(double) );
+					std::memset( G_all.get() + (size_t)p * n_atoms_sz, 0, n_atoms_sz * sizeof(double) );
 			}
 
 			for (size_t g = 0; g < groups.size(); g++) {
@@ -663,8 +668,8 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 						continue;
 					}
 
-					const double *v1_base = V_blk.data() + (size_t)(n1 * n_harmonics) * (size_t)stride_r;
-					const double *v2_base = V_blk.data() + (size_t)(n2 * n_harmonics) * (size_t)stride_r;
+					const double *v1_base = V_blk.get() + (size_t)(n1 * n_harmonics) * (size_t)stride_r;
+					const double *v2_base = V_blk.get() + (size_t)(n2 * n_harmonics) * (size_t)stride_r;
 
 					for (int l = 0; l < n_l; l++) {
 						#ifdef PK_XFLARE_LOWPREC_DESC_VALS // Store descriptor values in lower precision?
@@ -841,7 +846,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 								#else
 									const double * __restrict a_ptr  = b2_ptr + col * n_rows_sz + r0;
 								#endif
-								const double *v2_base = V_blk.data()
+								const double *v2_base = V_blk.get()
 									+ (size_t)(n2 * n_harmonics + h0) * (size_t)stride_r + r0;
 								const double scale = (n2 == n) ? 2.0 : 1.0;
 
@@ -927,7 +932,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 							}
 
 							for (int m = 0; m < nm; m++) {
-								double * __restrict g_row = G_all.data() + (size_t)(n * n_harmonics + h0 + m) * n_atoms_sz;
+								double * __restrict g_row = G_all.get() + (size_t)(n * n_harmonics + h0 + m) * n_atoms_sz;
 								if (!atom_idx)
 									std::memcpy( g_row + r0, gt[ m ], (size_t)rb * sizeof(double) );
 								else for (int u = 0; u < rb; u++)
@@ -952,7 +957,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 								#else
 									const double * __restrict a_ptr = b2_ptr + col * n_rows_sz + r0;
 								#endif
-								const double *v2_base = V_blk.data() + (size_t)(n2 * n_harmonics + h0) * (size_t)stride_r + r0;
+								const double *v2_base = V_blk.get() + (size_t)(n2 * n_harmonics + h0) * (size_t)stride_r + r0;
 								const double scale = (n2 == n) ? 2.0 : 1.0;
 
 								for (int m = 0; m < nm; m++) {
@@ -968,7 +973,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 							}
 
 							for (int m = 0; m < nm; m++) {
-								double * __restrict g_row = G_all.data() + (size_t)(n * n_harmonics + h0 + m) * n_atoms_sz;
+								double * __restrict g_row = G_all.get() + (size_t)(n * n_harmonics + h0 + m) * n_atoms_sz;
 								const double * __restrict gm = gt_gen.data() + (size_t)m * RB;
 								if (!atom_idx)
 									std::memcpy( g_row + r0, gm, (size_t)rb * sizeof(double) );
@@ -1018,7 +1023,7 @@ CXF_DescriptorValues CXF_B2::compute_struc( CXF_Structure & structure ) {
 					std::memset( fdot_buf.data(), 0, (size_t)n_f_tot * sizeof(double) );
 
 					for (int p = 0; p < n_bond; p++) {
-						const double *g_row = G_all.data() + (size_t)p * n_atoms_sz + a0;
+						const double *g_row = G_all.get() + (size_t)p * n_atoms_sz + a0;
 						bool any_nz = false;
 						for (int u = 0; u < cb; u++) {
 							if (g_row[ u ] != 0.0) {
@@ -1494,146 +1499,173 @@ void single_bond_multiple_cutoffs(
 
 	single_bond_vals = CPKLAMatrixD::Zero( inst, single_bond_size, n_atoms );
 
+	//#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+	//	force_dervs = CPKLAMatrixCustom<CPKCustomFloat_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
+	//#else
+	//	force_dervs = CPKLAMatrixD::Zero( inst, bond_neighbors * 3, single_bond_size );
+	//#endif
+
 	#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
 		force_dervs = CPKLAMatrixCustom<CPKCustomFloat_ForceDervs>::Unset( inst, bond_neighbors * 3, single_bond_size );
+		if (bond_neighbors > 0) {
+			CPKCustomFloat_ForceDervs *fd_ptr = force_dervs.GetRawPointer_CM_RW();
+			const size_t col_rows = (size_t)bond_neighbors * 3;
+			PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+			for (int k = 0; k < single_bond_size; k++)
+				std::memset( (void*)(fd_ptr + (size_t)k * col_rows), 0, col_rows * sizeof(CPKCustomFloat_ForceDervs) );
+		}
 	#else
-		force_dervs = CPKLAMatrixD::Zero( inst, bond_neighbors * 3, single_bond_size );
+		force_dervs = CPKLAMatrixD::Unset( inst, bond_neighbors * 3, single_bond_size );
+		if (bond_neighbors > 0) {
+			double *fd_ptr = force_dervs.GetRawPointer_CM_RW();
+			const size_t col_rows = (size_t)bond_neighbors * 3;
+			PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
+			for (int k = 0; k < single_bond_size; k++)
+				std::memset( fd_ptr + (size_t)k * col_rows, 0, col_rows * sizeof(double) );
+		}
 	#endif
 
 	neighbor_coordinates = CPKLAMatrixD::Zero( inst, bond_neighbors, 3 );
 
-	PK_PRAGMA_OMP( "omp parallel for" )
-	for (int i = 0; i < n_atoms; i++) {
-
-		const int i_neighbors = structure.m_neighbor_count[ i ];
-		const int rel_index = structure.m_cumulative_neighbor_count[ i ];
-		const int central_species = structure.m_species[ i ];
-		int neighbor_index = cumulative_neighbor_count[ i ];
-
-		#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-			// Full-precision rows of the current neighbor, one per thread
-			CPKLAMatrixD force_dervs_rows = CPKLAMatrixD::Unset( inst, 3, single_bond_size );
-		#endif
-
-		// Initialize radial hyperparameters.
+	PK_PRAGMA_OMP( "omp parallel" )
+	{
+		// Initialize per-thread scratch vectors once (reused across all atoms on this thread).
 		std::vector<double> new_radial_hyps =
-				agnesi.enabled ? std::vector<double>(6) : radial_hyps;
+				agnesi.enabled ? std::vector<double>( 6 ) : radial_hyps;
 
-		// Initialize radial and spherical harmonic vectors.
-		std::vector<double> g  = std::vector<double>( nbas_rad_max, 0 );
-		std::vector<double> gx = std::vector<double>( nbas_rad_max, 0 );
-		std::vector<double> gy = std::vector<double>( nbas_rad_max, 0 );
-		std::vector<double> gz = std::vector<double>( nbas_rad_max, 0 );
+		std::vector<double> g ( nbas_rad_max, 0 );
+		std::vector<double> gx( nbas_rad_max, 0 );
+		std::vector<double> gy( nbas_rad_max, 0 );
+		std::vector<double> gz( nbas_rad_max, 0 );
 
-		std::vector<double> h  = std::vector<double>( number_of_harmonics, 0 );
-		std::vector<double> hx = std::vector<double>( number_of_harmonics, 0 );
-		std::vector<double> hy = std::vector<double>( number_of_harmonics, 0 );
-		std::vector<double> hz = std::vector<double>( number_of_harmonics, 0 );
+		std::vector<double> h ( number_of_harmonics, 0 );
+		std::vector<double> hx( number_of_harmonics, 0 );
+		std::vector<double> hy( number_of_harmonics, 0 );
+		std::vector<double> hz( number_of_harmonics, 0 );
 
-		int descriptor_counter;
+		PK_PRAGMA_OMP( "omp for schedule(static)" )
+		for (int i = 0; i < n_atoms; i++) {
 
+			const int i_neighbors = structure.m_neighbor_count[ i ];
+			const int rel_index = structure.m_cumulative_neighbor_count[ i ];
+			const int central_species = structure.m_species[ i ];
+			int neighbor_index = cumulative_neighbor_count[ i ];
+			int descriptor_counter;
 
-		for (int j = 0; j < i_neighbors; j++) {
+			for (int j = 0; j < i_neighbors; j++) {
 
-			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-				force_dervs_rows.ZeroFill();
-			#endif
+				//#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				//	force_dervs_rows.ZeroFill();
+				//#endif
 
-			const int neigh_index = rel_index + j;
-			const int neighbor_species = structure.m_neighbor_species[ neigh_index ];
-			const double rcut = cutoffs( central_species, neighbor_species );
-			const double r = structure.m_relative_positions( neigh_index, 0 );
+				const int neigh_index = rel_index + j;
+				const int neighbor_species = structure.m_neighbor_species[ neigh_index ];
+				const double rcut = cutoffs( central_species, neighbor_species );
+				const double r = structure.m_relative_positions( neigh_index, 0 );
 
-			if (r > rcut)
-				continue; // Skip if outside cutoff.
+				if (r > rcut)
+					continue; // Skip if outside cutoff.
 
-			const double x = structure.m_relative_positions( neigh_index, 1 );
-			const double y = structure.m_relative_positions( neigh_index, 2 );
-			const double z = structure.m_relative_positions( neigh_index, 3 );
-			const int s = structure.m_neighbor_species[ neigh_index ];
-
-
-			// Reset the endpoint of the radial basis set.
-			if (agnesi.enabled) {
-				new_radial_hyps[ 0 ] = agnesi.r0( central_species, neighbor_species );
-				new_radial_hyps[ 1 ] = agnesi.y_rc( central_species, neighbor_species );
-				new_radial_hyps[ 2 ] = agnesi.inv_span( central_species, neighbor_species );
-				new_radial_hyps[ 3 ] = agnesi.p;
-				new_radial_hyps[ 4 ] = agnesi.q;
-				new_radial_hyps[ 5 ] = agnesi.a;
-			} else
-				new_radial_hyps[ 1 ] = rcut;
+				const double x = structure.m_relative_positions( neigh_index, 1 );
+				const double y = structure.m_relative_positions( neigh_index, 2 );
+				const double z = structure.m_relative_positions( neigh_index, 3 );
+				const int s = structure.m_neighbor_species[ neigh_index ];
 
 
-			// Store neighbor coordinates.
-			neighbor_coordinates( neighbor_index, 0 ) = x;
-			neighbor_coordinates( neighbor_index, 1 ) = y;
-			neighbor_coordinates( neighbor_index, 2 ) = z;
+				// Reset the endpoint of the radial basis set.
+				if (agnesi.enabled) {
+					new_radial_hyps[ 0 ] = agnesi.r0( central_species, neighbor_species );
+					new_radial_hyps[ 1 ] = agnesi.y_rc( central_species, neighbor_species );
+					new_radial_hyps[ 2 ] = agnesi.inv_span( central_species, neighbor_species );
+					new_radial_hyps[ 3 ] = agnesi.p;
+					new_radial_hyps[ 4 ] = agnesi.q;
+					new_radial_hyps[ 5 ] = agnesi.a;
+				} else
+					new_radial_hyps[ 1 ] = rcut;
 
-			// Compute radial basis values and spherical harmonics.
-			calculate_radial( inst, g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r,
-				rcut, nbas_rad[ s ], new_radial_hyps, cutoff_hyps );
 
-			get_Y( inst, h, hx, hy, hz, x, y, z, lmax );
+				// Store neighbor coordinates.
+				neighbor_coordinates( neighbor_index, 0 ) = x;
+				neighbor_coordinates( neighbor_index, 1 ) = y;
+				neighbor_coordinates( neighbor_index, 2 ) = z;
 
-			// Store the products and their derivatives.
-			descriptor_counter = radial_offset[ s ] * number_of_harmonics;
+				// Compute radial basis values and spherical harmonics.
+				calculate_radial( inst, g, gx, gy, gz, radial_function, cutoff_function, x, y, z, r,
+					rcut, nbas_rad[ s ], new_radial_hyps, cutoff_hyps );
 
-			for (int radial_counter = 0; radial_counter < nbas_rad[ s ]; radial_counter++) {
+				get_Y( inst, h, hx, hy, hz, x, y, z, lmax );
 
-				// Retrieve radial values.
-				const double g_val  = g [ radial_counter ];
-				const double gx_val = gx[ radial_counter ];
-				const double gy_val = gy[ radial_counter ];
-				const double gz_val = gz[ radial_counter ];
+				// Store the products and their derivatives.
+				descriptor_counter = radial_offset[ s ] * number_of_harmonics;
 
-				for (int angular_counter = 0; angular_counter < number_of_harmonics; angular_counter++) {
+				for (int radial_counter = 0; radial_counter < nbas_rad[ s ]; radial_counter++) {
 
-					// Compute single bond value.
-					const double h_val = h[ angular_counter ];
-					const double bond = g_val * h_val;
+					// Retrieve radial values.
+					const double g_val  = g [ radial_counter ];
+					const double gx_val = gx[ radial_counter ];
+					const double gy_val = gy[ radial_counter ];
+					const double gz_val = gz[ radial_counter ];
 
-					// Calculate derivatives with the product rule.
-					const double bond_x = gx_val * h_val + g_val * hx[ angular_counter ];
-					const double bond_y = gy_val * h_val + g_val * hy[ angular_counter ];
-					const double bond_z = gz_val * h_val + g_val * hz[ angular_counter ];
+					for (int angular_counter = 0; angular_counter < number_of_harmonics; angular_counter++) {
 
-					// Update single bond arrays.
-					single_bond_vals( descriptor_counter, i ) += bond;
+						// Compute single bond value.
+						const double h_val = h[ angular_counter ];
+						const double bond = g_val * h_val;
 
-					#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
-						// First, accumulate three rows in full precision
-						force_dervs_rows( 0, descriptor_counter ) += bond_x;
-						force_dervs_rows( 1, descriptor_counter ) += bond_y;
-						force_dervs_rows( 2, descriptor_counter ) += bond_z;
-					#else
-						force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
-						force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
-						force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
-					#endif
+						// Calculate derivatives with the product rule.
+						const double bond_x = gx_val * h_val + g_val * hx[ angular_counter ];
+						const double bond_y = gy_val * h_val + g_val * hy[ angular_counter ];
+						const double bond_z = gz_val * h_val + g_val * hz[ angular_counter ];
 
-					descriptor_counter++;
+						// Update single bond arrays.
+						single_bond_vals( descriptor_counter, i ) += bond;
+
+						//#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+						//	// First, accumulate three rows in full precision
+						//	force_dervs_rows( 0, descriptor_counter ) += bond_x;
+						//	force_dervs_rows( 1, descriptor_counter ) += bond_y;
+						//	force_dervs_rows( 2, descriptor_counter ) += bond_z;
+						//#else
+						//	force_dervs( neighbor_index * 3,     descriptor_counter ) += bond_x;
+						//	force_dervs( neighbor_index * 3 + 1, descriptor_counter ) += bond_y;
+						//	force_dervs( neighbor_index * 3 + 2, descriptor_counter ) += bond_z;
+						//#endif
+
+						// We did not actually add here, every matrix element was accessed only once...
+						#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+							force_dervs( neighbor_index * 3,     descriptor_counter ).store( bond_x );
+							force_dervs( neighbor_index * 3 + 1, descriptor_counter ).store( bond_y );
+							force_dervs( neighbor_index * 3 + 2, descriptor_counter ).store( bond_z );
+						#else
+							force_dervs( neighbor_index * 3,     descriptor_counter ) = bond_x;
+							force_dervs( neighbor_index * 3 + 1, descriptor_counter ) = bond_y;
+							force_dervs( neighbor_index * 3 + 2, descriptor_counter ) = bond_z;
+						#endif
+
+						descriptor_counter++;
+					}
 				}
-			}
 
 
-			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				//#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS // Store force_dervs in lower precision?
+				//
+				//	// Transfer the three full-precision rows to the lower-precision output matrix
+				//	for (int k=0;k<single_bond_size;k++) {
+				//		force_dervs( neighbor_index * 3,     k ).store( force_dervs_rows( 0, k ) );
+				//		force_dervs( neighbor_index * 3 + 1, k ).store( force_dervs_rows( 1, k ) );
+				//		force_dervs( neighbor_index * 3 + 2, k ).store( force_dervs_rows( 2, k ) );
+				//	}
+				//
+				//#endif
 
-				// Transfer the three full-precision rows to the lower-precision output matrix
-				for (int k=0;k<single_bond_size;k++) {
-					force_dervs( neighbor_index * 3,     k ).store( force_dervs_rows( 0, k ) );
-					force_dervs( neighbor_index * 3 + 1, k ).store( force_dervs_rows( 1, k ) );
-					force_dervs( neighbor_index * 3 + 2, k ).store( force_dervs_rows( 2, k ) );
-				}
 
-			#endif
+				neighbor_index++;
 
+			} // END for j < i_neighbors
 
-			neighbor_index++;
+		} // END for i < n_atoms
 
-		} // END for j < i_neighbors
-
-	} // END for i < n_atoms
+	}
 
 
 	if (structure.m_bStoreClusters) {

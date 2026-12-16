@@ -103,9 +103,12 @@ void get_Y(
 	// Constants only up to L_max = 3
 	const double r2 = x * x + y * y + z * z;
 	const double r2s = sqrt( r2 );
-	const double r3 = pow( r2, 1.5 );
+	//const double r3 = pow( r2, 1.5 );
+	//const double r4 = r2 * r2;
+	//const double r5 = pow( r2, 2.5 );
+	const double r3 = r2 * r2s;
 	const double r4 = r2 * r2;
-	const double r5 = pow( r2, 2.5 );
+	const double r5 = r4 * r2s;
 	const double x2 = x * x;
 	const double y2 = y * y;
 	const double z2 = z * z;
@@ -235,7 +238,8 @@ void get_Y(
 
 	// Remaining constants for L_max > 3
 	const double r6 = r3 * r3;
-	const double r7 = pow( r2, 3.5 );
+	//const double r7 = pow( r2, 3.5 );
+	const double r7 = r6 * r2s;
 	const double r8 = r4 * r4;
 	const double r9 = r4 * r5;
 	const double r10 = r5 * r5;
@@ -954,30 +958,54 @@ void get_complex_Y(
 
 	unsigned int counter = 0;
 
-	const double r2 = x * x + y * y + z * z;
-	const double r2s = sqrt(r2);
-	const double r3 = pow(r2, 1.5);
-	const double r4 = r2 * r2;
-	const double r5 = pow(r2, 2.5);
-	const double r6 = r3 * r3;
-	const double r7 = pow(r2, 3.5);
-	const double r8 = r4 * r4;
-	const double x2 = x * x;
-	const double y2 = y * y;
-	const double z2 = z * z;
+	//const double r2 = x * x + y * y + z * z;
+	//const double r2s = sqrt(r2);
+	//const double r3 = pow(r2, 1.5);
+	//const double r4 = r2 * r2;
+	//const double r5 = pow(r2, 2.5);
+	//const double r6 = r3 * r3;
+	//const double r7 = pow(r2, 3.5);
+	//const double r8 = r4 * r4;
+	//const double x2 = x * x;
+	//const double y2 = y * y;
+	//const double z2 = z * z;
+	//const double x2py21 = x2 + y2;
+	//
+	//const std::complex<double> xmiy = x - cc1 * y;
+	//const std::complex<double> xpiy = x + cc1 * y;
+	//const std::complex<double> xmiy2 = xmiy * xmiy;
+	//const std::complex<double> xpiy2 = xpiy * xpiy;
+	//const std::complex<double> xmiy3 = xmiy2 * xmiy;
+	//const std::complex<double> xpiy3 = xpiy2 * xpiy;
+	//
+	//Y  = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
+	//Yx = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
+	//Yy = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
+	//Yz = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
+
+	const double r2  = x * x + y * y + z * z;
+	const double r2s = sqrt( r2 );
+	const double r3  = r2 * r2s;
+	const double r4  = r2 * r2;
+	const double r5  = r4 * r2s;
+	const double x2  = x * x;
+	const double y2  = y * y;
+	const double z2  = z * z;
+	const double z4  = z2 * z2;
 	const double x2py21 = x2 + y2;
 
-	const std::complex<double> xmiy = x - cc1 * y;
-	const std::complex<double> xpiy = x + cc1 * y;
+	const std::complex<double> xmiy  = x - cc1 * y;
+	const std::complex<double> xpiy  = x + cc1 * y;
 	const std::complex<double> xmiy2 = xmiy * xmiy;
 	const std::complex<double> xpiy2 = xpiy * xpiy;
 	const std::complex<double> xmiy3 = xmiy2 * xmiy;
 	const std::complex<double> xpiy3 = xpiy2 * xpiy;
 
-	Y  = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
-	Yx = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
-	Yy = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
-	Yz = CPKLAVectorC::Zero( inst, (l + 1) * (l + 1) );
+	const int n_harm = (l + 1) * (l + 1);
+	if (Y.GetDim()  != n_harm) Y  = CPKLAVectorC::Zero( inst, n_harm );
+	if (Yx.GetDim() != n_harm) Yx = CPKLAVectorC::Zero( inst, n_harm );
+	if (Yy.GetDim() != n_harm) Yy = CPKLAVectorC::Zero( inst, n_harm );
+	if (Yz.GetDim() != n_harm) Yz = CPKLAVectorC::Zero( inst, n_harm );
 
 	Y(  counter ) = 1.0 / (2.0 * sqrt(Pi));
 	Yx( counter ) = 0;
@@ -1083,6 +1111,10 @@ void get_complex_Y(
 		return;
 	}
 
+	const double r6 = r3 * r3;
+	const double r7 = r6 * r2s;
+	const double r8 = r4 * r4;
+
 	Y(  counter ) = (3.0 * sqrt(35 / two_pi) * pow(x - cc1 * y, 4)) / (16.0 * r4);
 	Yx( counter ) = (3.0 * sqrt(35 / two_pi) * xmiy3 * (cc1 * x * y + y2 + z2)) / (4.0 * r6);
 	Yy( counter ) = (std::complex<double>(0, -0.75) * sqrt(35 / two_pi) * xmiy3 * (x2 - cc1 * x * y + z2)) / r6;
@@ -1101,17 +1133,17 @@ void get_complex_Y(
 	Y(  counter ) = (-3.0 * sqrt(5 / Pi) * xmiy * z * (3.0 * x2py21 - 4.0 * z2)) / (8.0 * r4);
 	Yx( counter ) = (3.0 * sqrt(5 / Pi) * z * (3.0 * xmiy3 * xpiy + (-21 * x2 + std::complex<double>(0, 22) * x * y + y2) * z2 + 4.0 * pow(z, 4))) / (8.0 * r6);
 	Yy( counter ) = (3.0 * sqrt(5 / Pi) * z * (-3.0 * xpiy * pow(cc1 * x + y, 3) - cc1 * xmiy * (x - std::complex<double>(0, 21) * y) * z2 - std::complex<double>(0, 4) * pow(z, 4))) / (8.0 * r6);
-	Yz( counter ) = (-3.0 * sqrt(5 / Pi) * xmiy * (3.0 * pow(x2 + y2, 2) - 21 * x2py21 * z2 + 4.0 * pow(z, 4))) / (8.0 * r6);
+	Yz( counter ) = (-3.0 * sqrt(5 / Pi) * xmiy * (3.0 * pow(x2 + y2, 2) - 21 * x2py21 * z2 + 4.0 * z4)) / (8.0 * r6);
 	counter++;
-	Y(  counter ) = (9 * pow(x2 + y2, 2) - 72.0 * x2py21 * z2 + 24.0 * pow(z, 4)) / (16.0 * sqrt(Pi) * r4);
+	Y(  counter ) = (9 * pow(x2 + y2, 2) - 72.0 * x2py21 * z2 + 24.0 * z4) / (16.0 * sqrt(Pi) * r4);
 	Yx( counter ) = (15.0 * x * z2 * (3.0 * x2py21 - 4.0 * z2)) / (4.0 * sqrt(Pi) * r6);
 	Yy( counter ) = (15.0 * y * z2 * (3.0 * x2py21 - 4.0 * z2)) / (4.0 * sqrt(Pi) * r6);
 	Yz( counter ) = (15.0 * x2py21 * z * (-3.0 * x2py21 + 4.0 * z2)) / (4.0 * sqrt(Pi) * r6);
 	counter++;
 	Y(  counter ) = (3.0 * sqrt(5 / Pi) * xpiy * z * (3.0 * x2py21 - 4.0 * z2)) / (8.0 * r4);
-	Yx( counter ) = (-3.0 * sqrt(5 / Pi) * z * (3.0 * xmiy * xpiy3 - xpiy * (21 * x + cc1 * y) * z2 + 4.0 * pow(z, 4))) / (8.0 * r6);
+	Yx( counter ) = (-3.0 * sqrt(5 / Pi) * z * (3.0 * xmiy * xpiy3 - xpiy * (21 * x + cc1 * y) * z2 + 4.0 * z4)) / (8.0 * r6);
 	Yy( counter ) = (std::complex<double>(0, 0.375) * sqrt(5 / Pi) * z * (3.0 * xmiy * xpiy3 - xpiy * (x + std::complex<double>(0, 21) * y) * z2 - 4.0 * pow(z, 4))) / r6;
-	Yz( counter ) = (3.0 * sqrt(5 / Pi) * xpiy * (3.0 * pow(x2 + y2, 2) - 21 * x2py21 * z2 + 4.0 * pow(z, 4))) / (8.0 * r6);
+	Yz( counter ) = (3.0 * sqrt(5 / Pi) * xpiy * (3.0 * pow(x2 + y2, 2) - 21 * x2py21 * z2 + 4.0 * z4)) / (8.0 * r6);
 	counter++;
 	Y(  counter ) = (-3.0 * sqrt(5 / two_pi) * xpiy2 * (x2 + y2 - 6 * z2)) / (8.0 * r4);
 	Yx( counter ) = (3.0 * sqrt(5 / two_pi) * xpiy * (xpiy2 * y * (cc1 * x + y) - xpiy * (8 * x + std::complex<double>(0, 5) * y) * z2 + 6 * pow(z, 4))) / (4.0 * r6);

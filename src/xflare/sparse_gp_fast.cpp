@@ -173,6 +173,17 @@ constexpr double kEmptyThresh = 1.0e-8;
 
 
 
+static inline size_t get_effective_l2_bytes() {
+
+	static const int raw_l2 = GetL2CacheSize();
+	return (size_t)((raw_l2 > 0)
+		? std::max( 256 * 1024, std::min( 2 * 1024 * 1024, raw_l2 ) )
+		: (1024 * 1024));
+}
+
+
+
+
 // -----------------------------------------------------------------------------
 // 2b. Integer kernel-power helpers (NormalizedDotProduct::m_power >= 1),
 // using if constexpr for P = 1..4 and exponentiation-by-squaring for P >= 5 so std::pow is never called in hot loops
@@ -1654,10 +1665,12 @@ struct B2PredCache : DescCacheBase {
 
 		if ((total_sparse > 0) && (total_sparse <= 1024) && (n_radial > 0)) {
 
+
 			struct PreTask {
 				int s;
 				int sp;
 			};
+
 
 			std::vector<PreTask> pre_tasks;
 
@@ -2003,31 +2016,45 @@ static void compute_b2_dot_vals(
 		return;
 	}
 
-	// Heaviest (s, b) blocks first; sibling c0 strips consecutive for L3 reuse of E_sub_T
-	// and disjoint atom sets across concurrently executing sibling threads.
-	std::sort( dot_blocks.begin(), dot_blocks.end(), []( const DotBlockRef & x, const DotBlockRef & y ) {
-			return x.weight > y.weight;
-		} );
+	int64_t total_dot_work = 0;
+	for (const auto & db : dot_blocks)
+		total_dot_work += db.weight;
 
+	const size_t l2_bytes     = get_effective_l2_bytes();
+	//const int s_tile_max_dbl  = (int)(l2_bytes / (2 * sizeof(double))); // L2 / 2
+	//const int tmp_dot_max_dbl = (int)(l2_bytes / (2 * sizeof(double))); // L2 / 2
+	const int s_tile_max_dbl   = (int)((l2_bytes * 5) / (8 * sizeof(double))); // 5/8 L2
+	const int tmp_dot_max_dbl  = (int)((2 * l2_bytes) / sizeof(double));       // 2 * L2 (1-2 DGEMMs/task)
+	const int64_t max_task_w  = std::max<int64_t>( 1, (total_dot_work * 3) / (4 * max_threads) );
 
-auto count_j_tasks = [&]( int jb_t ) {
+	auto n_j_strips_for_block = [&]( int s, int b, int jb_t ) -> int {
+		const B2PredCache::PairBlock & pb = pred_cache.by_species[ s ].blocks[ b ];
+		const int mb     = (int)pb.e_rows.size();
+		const int ns     = (int)s_atoms[ s ][ b ].size();
+		const int ld_p   = padded_ld( pb.n_cols );
+		const int jb_lim = std::max( 16, std::min( jb_t, s_tile_max_dbl / std::max( 1, ld_p ) ) );
+		const int n_buf  = std::max( 1, (ns + jb_lim - 1) / jb_lim );
+		const int64_t bw = (int64_t)pb.n_cols * (int64_t)mb * (int64_t)ns;
+		const int n_w    = (int)std::max<int64_t>( 1, (bw + max_task_w - 1) / max_task_w );
+		return std::min( ns, std::max( n_buf, n_w ) );
+	};
+
+	auto count_j_tasks = [&]( int jb_t ) {
 		int cnt = 0;
-		for (const auto & db : dot_blocks) {
-			const int ns = (int)s_atoms[ db.s ][ db.b ].size();
-			cnt += std::max( 1, (ns + jb_t - 1) / jb_t );
-		}
+		for (const auto & db : dot_blocks)
+			cnt += n_j_strips_for_block( db.s, db.b, jb_t );
 		return cnt;
 	};
 
-	int jb_target = 48;
-	int est_tasks = count_j_tasks( jb_target );
-	if (est_tasks < 2 * max_threads) {
-		jb_target = 24;
+	//constexpr int kJbChoices[] = { 96, 64, 48, 24, 16 };
+	constexpr int kJbChoices[] = { 128, 96, 64, 48, 24, 16 };
+	int jb_target = 16;
+	int est_tasks = 0;
+	for (int cand : kJbChoices) {
+		jb_target = cand;
 		est_tasks = count_j_tasks( jb_target );
-	}
-	if (est_tasks < 2 * max_threads) {
-		jb_target = 16;
-		est_tasks = count_j_tasks( jb_target );
+		if (est_tasks >= 3 * max_threads)
+			break;
 	}
 
 	// Only split along mb into separate tasks when few blocks/atoms would under-saturate cores
@@ -2035,16 +2062,32 @@ auto count_j_tasks = [&]( int jb_t ) {
 		? std::max( 1, (2 * max_threads + est_tasks - 1) / std::max( 1, est_tasks ) )
 		: 1;
 
+	// LPT sort by heaviest single-strip weight; sibling c0 strips stay consecutive for L3 reuse
+	for (auto & db : dot_blocks) {
+		const B2PredCache::PairBlock & pb = pred_cache.by_species[ db.s ].blocks[ db.b ];
+		const int mb         = (int)pb.e_rows.size();
+		const int ns         = (int)s_atoms[ db.s ][ db.b ].size();
+		const int n_j_strips = n_j_strips_for_block( db.s, db.b, jb_target );
+		const int n_r_strips = (r_split_factor > 1)
+			? std::max( 1, std::min( r_split_factor, mb / 256 ) )
+			: 1;
+		const int max_nc     = (ns + n_j_strips - 1) / n_j_strips;
+		const int max_mr     = (mb + n_r_strips - 1) / n_r_strips;
+		db.weight            = (int64_t)pb.n_cols * (int64_t)max_mr * (int64_t)max_nc;
+	}
+
+	std::sort( dot_blocks.begin(), dot_blocks.end(), []( const DotBlockRef & x, const DotBlockRef & y ) {
+			return x.weight > y.weight;
+		} );
+
 	dot_tasks.reserve( (size_t)est_tasks * (size_t)r_split_factor );
 
 	for (const auto & db : dot_blocks) {
 
 		const B2PredCache::PairBlock & pb = pred_cache.by_species[ db.s ].blocks[ db.b ];
-		const int mb = (int)pb.e_rows.size();
-		const int ns = (int)s_atoms[ db.s ][ db.b ].size();
-		const int ld_p = padded_ld( pb.n_cols );
-		const int jb_lim = std::max( 16, std::min( jb_target, (48 * 1024) / std::max( 1, ld_p ) ) );
-		const int n_j_strips = std::max( 1, (ns + jb_lim - 1) / jb_lim );
+		const int mb         = (int)pb.e_rows.size();
+		const int ns         = (int)s_atoms[ db.s ][ db.b ].size();
+		const int n_j_strips = n_j_strips_for_block( db.s, db.b, jb_target );
 		const int n_r_strips = (r_split_factor > 1)
 			? std::max( 1, std::min( r_split_factor, mb / 256 ) )
 			: 1;
@@ -2223,7 +2266,8 @@ auto count_j_tasks = [&]( int jb_t ) {
 			const bool dense_r = (mb == n_sp);
 
 			// Keep tmp_dot <= ~512 KB (L2-resident) with balanced panels (1-2 DGEMMs/task)
-			const int mr_cap  = std::max( 256, (64 * 1024) / std::max( 1, dt.nc ) );
+			//const int mr_cap  = std::max( 256, (64 * 1024) / std::max( 1, dt.nc ) );
+			const int mr_cap  = std::max( 256, tmp_dot_max_dbl / std::max( 1, dt.nc ) );
 			const int n_rsub  = std::max( 1, (dt.mr + mr_cap - 1) / mr_cap );
 			const int mr_step = (n_rsub == 1)
 				? dt.mr
@@ -2392,7 +2436,9 @@ static void compute_b2_force_dot_adjoint(
 	const uint64_t full_mask = (nos >= 64) ? ~uint64_t{0} : ((uint64_t{1} << nos) - 1);
 
 	#if defined(PK_USE_OMP) && defined(_OPENMP)
-		const int max_threads    = omp_get_max_threads();
+		const int max_threads = omp_get_max_threads();
+	#else
+		constexpr int max_threads = 1;
 	#endif
 
 
@@ -2542,18 +2588,53 @@ static void compute_b2_force_dot_adjoint(
 	if (all_atoms.empty())
 		return;
 
-	// Heaviest blocks first; sibling j-strips consecutive for L3 reuse of E_sub_T
+	int64_t total_v_work = 0;
+	for (const auto & vb : v_blocks)
+		total_v_work += vb.weight;
+
+	const int64_t max_task_w = std::max<int64_t>( 1, (total_v_work * 3) / (4 * max_threads) );
+
+	auto n_strips_for_block = [&]( int s, int b, int jb_t ) -> int {
+		const B2PredCache::PairBlock & pb = pred_cache.by_species[ s ].blocks[ b ];
+		const int nv     = (int)sw[ s ].v_atoms[ b ].size();
+		const int mb     = (int)pb.e_rows.size();
+		const int n_buf  = std::max( 1, (nv + jb_t - 1) / jb_t );
+		const int64_t bw = (int64_t)pb.n_cols * (int64_t)mb * (int64_t)nv;
+		const int n_w    = (int)std::max<int64_t>( 1, (bw + max_task_w - 1) / max_task_w );
+		return std::min( nv, std::max( n_buf, n_w ) );
+	};
+
+	//constexpr int kJbChoices[] = { 96, 64, 48, 24, 16 };
+	constexpr int kJbChoices[] = { 128, 96, 64, 48, 24, 16 };
+	int jb_target = 16;
+	for (int cand : kJbChoices) {
+		jb_target = cand;
+		int cnt = 0;
+		for (const auto & vb : v_blocks)
+			cnt += n_strips_for_block( vb.s, vb.b, jb_target );
+		if (cnt >= 3 * max_threads)
+			break;
+	}
+
+	// LPT sort by heaviest single-strip weight; sibling j-strips stay consecutive for L3 reuse
+	for (auto & vb : v_blocks) {
+		const B2PredCache::PairBlock & pb = pred_cache.by_species[ vb.s ].blocks[ vb.b ];
+		const int nv       = (int)sw[ vb.s ].v_atoms[ vb.b ].size();
+		const int mb       = (int)pb.e_rows.size();
+		const int n_strips = n_strips_for_block( vb.s, vb.b, jb_target );
+		const int max_jb   = (nv + n_strips - 1) / n_strips;
+		vb.weight          = (int64_t)pb.n_cols * (int64_t)mb * (int64_t)max_jb;
+	}
+
 	std::sort( v_blocks.begin(), v_blocks.end(), []( const VBlockRef & x, const VBlockRef & y ) {
 			return x.weight > y.weight;
 		} );
-
-	constexpr int jb_target = 48;
 
 	v_tasks.reserve( v_blocks.size() * 4 );
 
 	for (const auto & vb : v_blocks) {
 		const int nv       = (int)sw[ vb.s ].v_atoms[ vb.b ].size();
-		const int n_strips = std::max( 1, (nv + jb_target - 1) / jb_target );
+		const int n_strips = n_strips_for_block( vb.s, vb.b, jb_target );
 		int j0 = 0;
 		for (int st = 0; st < n_strips; st++) {
 			const int rem    = nv - j0;
@@ -5327,13 +5408,66 @@ static CPKLAVectorD compute_uncertainties_from_dots(
 			return a.weight > b.weight;
 		} );
 
-	constexpr int JB = 48; // keeps K_sub inside Zen 4 1 MB private L2
+	//constexpr int JB = 48; // keeps K_sub inside Zen 4 1 MB private L2
+	//std::vector<QTask> q_tasks;
+	//q_tasks.reserve( strip_refs.size() * 4 );
+	//
+	//for (const auto & sr : strip_refs) {
+	//	const int n_st = struc.m_n_clusters_by_type[ sr.s ];
+	//	const int n_jb = std::max( 1, (n_st + JB - 1) / JB );
+	//	int j0 = 0;
+	//	for (int b = 0; b < n_jb; b++) {
+	//		const int rem   = n_st - j0;
+	//		const int rem_b = n_jb - b;
+	//		const int jb = (rem_b == 1)
+	//			? rem
+	//			: std::min( rem, (((rem + rem_b - 1) / rem_b + 7) / 8) * 8 );
+	//		if (jb <= 0)
+	//			break;
+	//		q_tasks.push_back( { sr.s, sr.st, j0, jb } );
+	//		j0 += jb;
+	//	}
+	//}
+		
+	#if defined(PK_USE_OMP) && defined(_OPENMP)
+		const int max_threads_u = omp_get_max_threads();
+	#else
+		constexpr int max_threads_u = 1;
+	#endif
+
+	int64_t total_q_work = 0;
+	for (const auto & sr : strip_refs)
+		total_q_work += sr.weight;
+
+	const int64_t max_q_w = std::max<int64_t>( 1, (total_q_work * 3) / (5 * max_threads_u) );
+	const int jb_l2_cap   = (get_effective_l2_bytes() < 1024 * 1024) ? 64 : 96;
+
+	auto n_jb_for_strip = [&]( const StripRef & sr, int jb_t ) -> int {
+		const int n_st   = struc.m_n_clusters_by_type[ sr.s ];
+		const int n_buf  = std::max( 1, (n_st + jb_t - 1) / jb_t );
+		const int n_w    = (int)std::max<int64_t>( 1, (sr.weight + max_q_w - 1) / max_q_w );
+		return std::min( n_st, std::max( n_buf, n_w ) );
+	};
+
+	constexpr int kQJbChoices[] = { 96, 64, 48 };
+	int JB = 48;
+	for (int cand : kQJbChoices) {
+		if (cand > jb_l2_cap)
+			continue;
+		JB = cand;
+		int cnt = 0;
+		for (const auto & sr : strip_refs)
+			cnt += n_jb_for_strip( sr, JB );
+		if (cnt >= 3 * max_threads_u)
+			break;
+	}
+
 	std::vector<QTask> q_tasks;
 	q_tasks.reserve( strip_refs.size() * 4 );
 
 	for (const auto & sr : strip_refs) {
 		const int n_st = struc.m_n_clusters_by_type[ sr.s ];
-		const int n_jb = std::max( 1, (n_st + JB - 1) / JB );
+		const int n_jb = n_jb_for_strip( sr, JB );
 		int j0 = 0;
 		for (int b = 0; b < n_jb; b++) {
 			const int rem   = n_st - j0;
