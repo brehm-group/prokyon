@@ -457,7 +457,7 @@ int main( int argc, char *argv[] ) {
 	pkprintf( PK_COL_WHITE, "  ##                                                                           ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##    xFlare Testing Program                                                 ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                                           ##\n" );
-	pkprintf( PK_COL_WHITE, "  ##    (c) Hossam Elgabarty, Omid Shayestehpour,                              ##\n" );
+	pkprintf( PK_COL_WHITE, "  ##    (c) Omid Shayestehpour, Hossam Elgabarty,                              ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##        Robert Schade, Martin Brehm  2024 - 2026                           ##\n" );
 	pkprintf( PK_COL_WHITE, "  ##                                                                           ##\n" );
 	pkprintf( PK_COL_WHITE, "  ###############################################################################\n" );
