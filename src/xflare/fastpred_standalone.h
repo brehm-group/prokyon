@@ -66,10 +66,12 @@
 #include <string>
 #include <vector>
 
+
 #ifdef CXF_FASTPOT_WITH_FLARE
-class CPKInstance;
-class CXF_SparseGP;
-class CXF_Structure;
+	#include "../core/pk_linalg.h"
+	class CPKInstance;
+	class CXF_SparseGP;
+	class CXF_Structure;
 #endif
 
 
@@ -182,6 +184,16 @@ struct FastPotNeighborView {
 
 
 /**
+ * Lightweight global diagnostics from the most recent ZBL evaluation.
+ */
+struct FastPotZBLStats {
+	double total_energy     = 0.0; // Total ZBL repulsion energy [kJ mol^-1]
+	double max_pair_energy  = 0.0; // Highest single-pair ZBL energy [kJ mol^-1]
+	int    num_capped_pairs = 0;   // Pairs below r_min safeguard (linear continuation)
+};
+
+
+/**
  * Standalone fast potential class (Option 3).
  *
  * Threading model: internally OpenMP-parallel per call and reuses internal scratch
@@ -222,6 +234,38 @@ public:
 	// Optional element metadata (e.g., atomic numbers Z for LAMMPS species mapping)
 	void set_species_atomic_numbers( const std::vector<int> & atomic_numbers );
 	const std::vector<int> & species_atomic_numbers() const;
+
+	// -------------------------------------------------------------------------
+	// Optional short-range ZBL repulsion (distance-cutoff matrix mode)
+	// Any species with Z <= 0 or cutoff_matrix(a, b) <= 0 disables that pair.
+	// -------------------------------------------------------------------------
+	void set_zbl(
+			const std::vector<int> & species_Z,
+			const double *           cutoff_matrix,
+			int                      n_species,
+			double                   max_pair_energy = 1.0e6,
+			int                      poly_order      = 5
+		);
+	void   clear_zbl();
+	bool   has_zbl() const;
+	double zbl_max_cutoff() const;
+	const FastPotZBLStats & last_zbl_stats() const;
+
+	// -------------------------------------------------------------------------
+	// Neighbor-list mode for predict_from_positions():
+	//   - Snapshot mode (default, skin <= 0.0): stateless; rebuilds the fast
+	//     cell-packed neighbor list on every call. Safe for random snapshots
+	//     and arbitrary changes in atom count or ordering.
+	//   - MD mode (skin > 0.0): enables exact displacement-tracked Verlet skin
+	//     caching (expects constant atom ordering across steps; auto-rebuilds
+	//     on n_atoms/species/periodicity/cutoff change or when
+	//     d_(1) + d_(2) + cell_strain >= skin).
+	// -------------------------------------------------------------------------
+	void   set_verlet_skin( double skin );
+	double verlet_skin() const;
+	void   reset_verlet_cache();
+	size_t verlet_rebuild_count() const;
+	size_t verlet_reuse_count() const;
 
 	// Human-readable summary of kernels, regimes, ranks, and memory footprint
 	std::string summary_string() const;
@@ -281,6 +325,13 @@ public:
 			const CXF_Structure *       calib_struc = nullptr
 		);
 
+	void set_zbl(
+			const std::vector<int> & species_Z,
+			const CPKLAMatrixD &     bondlenmatrix,
+			double                   max_pair_energy = 1.0e6,
+			int                      poly_order      = 5
+		);
+
 	/**
 	 * Predict energy, forces (and optional stress) directly into structure.m_mean_efs
 	 * (length 1 + 3 * structure.m_noa + 6). Requires only structure.compute_neighbors()
@@ -298,6 +349,31 @@ private:
 	std::unique_ptr<Impl> m_impl;
 };
 
+
+
+
+
+
+
+// Standalone ZBL verification (central FD on forces & stress, path parity) and timing test
+#ifdef CXF_FASTPOT_WITH_FLARE
+bool RunFastPotZBLTest(
+		CPKInstance & inst,
+		int           n_atoms        = 1000,
+		int           n_species      = 7,
+		int           n_fd_atoms     = 8,
+		int           n_timing_iters = 10,
+		unsigned int  seed           = 42
+	);
+#else
+bool RunFastPotZBLTest(
+		int           n_atoms        = 1000,
+		int           n_species      = 7,
+		int           n_fd_atoms     = 8,
+		int           n_timing_iters = 10,
+		unsigned int  seed           = 42
+	);
+#endif
 
 
 

@@ -1293,6 +1293,8 @@ _nopredict:
 			// After the main loop is finished, build a fast model from the trained SGP model
 			// and re-predict the first 10 frames again...
 
+			const int n_atoms = model->GetAtomCount();
+
 			CXF_SparseGP & sparsegp = *(CXF_SparseGP*)model->GetInternalPointer_SparseGP();
 
 			m_IN.pkiprintf( "Re-predicting 10 frames with exact model...\n" );
@@ -1313,11 +1315,75 @@ _nopredict:
 			m_IN.pkiprintf( "Done.\n" );
 
 
+			const int replicate_x = 1;
+			const int replicate_y = 1;
+			const int replicate_z = 1;
+			const int replicate_factor = replicate_x * replicate_y * replicate_z;
+			const int n_atoms_eff = n_atoms * replicate_factor;
+
+
+			double cell[ 9 ];
+
+			cell[ 0 ] = cell_a[ 0 ] * replicate_x;
+			cell[ 1 ] = cell_a[ 1 ] * replicate_x;
+			cell[ 2 ] = cell_a[ 2 ] * replicate_x;
+			cell[ 3 ] = cell_b[ 0 ] * replicate_y;
+			cell[ 4 ] = cell_b[ 1 ] * replicate_y;
+			cell[ 5 ] = cell_b[ 2 ] * replicate_y;
+			cell[ 6 ] = cell_c[ 0 ] * replicate_z;
+			cell[ 7 ] = cell_c[ 1 ] * replicate_z;
+			cell[ 8 ] = cell_c[ 2 ] * replicate_z;
+
+
+			int *pspecies = new int[ n_atoms_eff ];
+
+			if (replicate_factor != 1) {
+				m_IN.pkiprintf( "Replicating periodic cell by %d x %d x %d ...\n", replicate_x, replicate_y, replicate_z );
+				for (z=0;z<10;z++) {
+					CPKSnapshot_XFlare & snap = *model->GetTrainingStructure( z );
+					snap.m_vaPositions.resize( n_atoms_eff );
+					snap.m_vaPredictedForces.resize( n_atoms_eff );
+					snap.m_vaReferenceForces.resize( n_atoms_eff );
+					for (int zx=0;zx<replicate_x;zx++) {
+						for (int zy=0;zy<replicate_y;zy++) {
+							for (int zz=0;zz<replicate_z;zz++) {
+								const int zi = zx*replicate_y*replicate_z + zy*replicate_z + zz;
+								if (zi == 0)
+									continue;
+								for (z2=0;z2<n_atoms;z2++) {
+									snap.m_vaPositions[ zi*n_atoms+z2 ] = snap.m_vaPositions[ z2 ] + cell_a * zx + cell_b * zy + cell_c * zz;
+									snap.m_vaReferenceForces[ zi*n_atoms+z2 ] = snap.m_vaReferenceForces[ z2 ];
+									snap.m_vaPredictedForces[ zi*n_atoms+z2 ] = snap.m_vaPredictedForces[ z2 ];
+								}
+							}
+						}
+					}
+				}
+				m_IN.pkiprintf( "Done.\n\n" );
+			}
+
+
+			for (int zx=0;zx<replicate_x;zx++) {
+				for (int zy=0;zy<replicate_y;zy++) {
+					for (int zz=0;zz<replicate_z;zz++) {
+						const int zi = zx*replicate_y*replicate_z + zy*replicate_z + zz;
+						for (z2=0;z2<n_atoms;z2++)
+							pspecies[ zi*n_atoms+z2 ] = model->GetSystem()->m_iaType[ z2 ];
+					}
+				}
+			}
+
+
+			double *ppositions = new double[ n_atoms_eff*3 ];
+			double *out_forces = new double[ n_atoms_eff*3 ];
+			double out_ener;
+
+
 			CXF_FastPotential fastpot( m_IN );
 
-			for (int z0=0;z0<4;z0++) {
+			for (int z0=0;z0<5;z0++) {
 
-				m_IN.pkiprintf( "\n\n############ Run %d/4 ##########\n\n", z0+1 );
+				m_IN.pkiprintf( "\n\n############ Run %d/5 ##########\n\n", z0+1 );
 
 				FastPotBuildOptions opts;
 
@@ -1326,13 +1392,16 @@ _nopredict:
 						opts.force_tol = 0.0;   // 0.0 = high-accuracy (<1e-3); e.g. 0.5 or 2.0 = rough mode
 						break;
 					case 1:
-						opts.force_tol = 0.5;   // 0.0 = high-accuracy (<1e-3); e.g. 0.5 or 2.0 = rough mode
+						opts.force_tol = 0.25;
 						break;
 					case 2:
-						opts.force_tol = 2.0;   // 0.0 = high-accuracy (<1e-3); e.g. 0.5 or 2.0 = rough mode
+						opts.force_tol = 0.5;
 						break;
 					case 3:
-						opts.force_tol = 5.0;   // 0.0 = high-accuracy (<1e-3); e.g. 0.5 or 2.0 = rough mode
+						opts.force_tol = 2.0;
+						break;
+					case 4:
+						opts.force_tol = 5.0;
 						break;
 				}
 
@@ -1352,55 +1421,74 @@ _nopredict:
 
 				m_IN.pkiprintf( "Predicting 10 frames with fast model and comparing...\n" );
 
+
 				for (z=0;z<10;z++) {
 
 					m_IN.pkiprintf( "\n*** Step %d:\n", z+1 );
 
 					CPKSnapshot_XFlare & snap = *model->GetTrainingStructure( z );
-					CXF_Structure & str = *(CXF_Structure*)snap.m_pStructure;
 
-					fastpot.predict( str, /*compute_stress=*/false );
-
-					double frc_rmsd = 0.0;
-					double frc_max = 0.0;
-
-					for (z2=0;z2<model->GetAtomCount();z2++) {
-						const double tdevisq =
-							pow( snap.m_vaPredictedForces[ z2 ][ 0 ] - str.m_mean_efs( z2*3+1 ), 2 ) +
-							pow( snap.m_vaPredictedForces[ z2 ][ 1 ] - str.m_mean_efs( z2*3+2 ), 2 ) +
-							pow( snap.m_vaPredictedForces[ z2 ][ 2 ] - str.m_mean_efs( z2*3+3 ), 2 );
-						frc_rmsd += tdevisq;
-						if (sqrt( tdevisq ) > frc_max)
-							frc_max = sqrt( tdevisq );
+					for (z2=0;z2<n_atoms_eff;z2++) {
+						ppositions[ z2*3   ] = snap.m_vaPositions[ z2 ][ 0 ];
+						ppositions[ z2*3+1 ] = snap.m_vaPositions[ z2 ][ 1 ];
+						ppositions[ z2*3+2 ] = snap.m_vaPositions[ z2 ][ 2 ];
 					}
 
-					frc_rmsd = sqrt( frc_rmsd / (3.0 * model->GetAtomCount()) );
+					fastpot.predict_from_positions(
+						cell,
+						periodic,
+						n_atoms_eff,
+						pspecies,
+						ppositions,
+						out_ener,
+						out_forces,
+						NULL /* out_stress */
+					);
 
-					m_IN.pkiprintf( "--> Force Difference between exact and fast model: RMSD %10.6f, Max %10.6f\n",
-						frc_rmsd, frc_max );
+					// E - exact, F - fast, R - reference
+					double frc_rmsd_EF = 0.0;
+					double frc_max_EF = 0.0;
+					double frc_rmsd_ER = 0.0;
+					double frc_max_ER = 0.0;
+					double frc_rmsd_FR = 0.0;
+					double frc_max_FR = 0.0;
+
+					for (z2=0;z2<n_atoms_eff;z2++) {
+						const double tdevisq_EF =
+							pow( snap.m_vaPredictedForces[ z2 ][ 0 ] - out_forces[ z2*3   ], 2 ) +
+							pow( snap.m_vaPredictedForces[ z2 ][ 1 ] - out_forces[ z2*3+1 ], 2 ) +
+							pow( snap.m_vaPredictedForces[ z2 ][ 2 ] - out_forces[ z2*3+2 ], 2 );
+						const double tdevisq_ER =
+							pow( snap.m_vaPredictedForces[ z2 ][ 0 ] - snap.m_vaReferenceForces[ z2 ][ 0 ], 2 ) +
+							pow( snap.m_vaPredictedForces[ z2 ][ 1 ] - snap.m_vaReferenceForces[ z2 ][ 1 ], 2 ) +
+							pow( snap.m_vaPredictedForces[ z2 ][ 2 ] - snap.m_vaReferenceForces[ z2 ][ 2 ], 2 );
+						const double tdevisq_FR =
+							pow( out_forces[ z2*3   ] - snap.m_vaReferenceForces[ z2 ][ 0 ], 2 ) +
+							pow( out_forces[ z2*3+1 ] - snap.m_vaReferenceForces[ z2 ][ 1 ], 2 ) +
+							pow( out_forces[ z2*3+2 ] - snap.m_vaReferenceForces[ z2 ][ 2 ], 2 );
+						frc_rmsd_EF += tdevisq_EF;
+						if (sqrt( tdevisq_EF ) > frc_max_EF)
+							frc_max_EF = sqrt( tdevisq_EF );
+						frc_rmsd_ER += tdevisq_ER;
+						if (sqrt( tdevisq_ER ) > frc_max_ER)
+							frc_max_ER = sqrt( tdevisq_ER );
+						frc_rmsd_FR += tdevisq_FR;
+						if (sqrt( tdevisq_FR ) > frc_max_FR)
+							frc_max_FR = sqrt( tdevisq_FR );
+					}
+
+					frc_rmsd_EF = sqrt( frc_rmsd_EF / (3.0 * n_atoms_eff) );
+					frc_rmsd_ER = sqrt( frc_rmsd_ER / (3.0 * n_atoms_eff) );
+					frc_rmsd_FR = sqrt( frc_rmsd_FR / (3.0 * n_atoms_eff) );
+
+					m_IN.pkiprintf( "Force Difference Exact <--> Fast: RMSD %10.6f, Max %10.6f\n", frc_rmsd_EF, frc_max_EF );
+					m_IN.pkiprintf( "Force Difference Exact <--> Ref:  RMSD %10.6f, Max %10.6f\n", frc_rmsd_ER, frc_max_ER );
+					m_IN.pkiprintf( "Force Difference Fast  <--> Ref:  RMSD %10.6f, Max %10.6f\n", frc_rmsd_FR, frc_max_FR );
 				}
 			}
 
-			// 2. Per-step MD evaluation (only neighbor list needed — skip compute_descriptors()!)
 
-			//std::vector<CXF_Descriptor*> no_descs;
-			//
-			//CXF_Structure md_struc(
-			//	m_IN,
-			//	pfs->m_mCell,
-			//	GetSystem()->m_iaType,
-			//	pfs->m_vaPositions,
-			//	fast_pot.max_cutoff(),
-			//	no_descs,
-			//	false
-			//);
-
-			//fast_pot.predict( md_struc, /*compute_stress=*/false );
-
-			// Output is written into md_struc.m_mean_efs (same layout as predict_mean):
-			//   m_mean_efs(0)                     = total energy
-			//   m_mean_efs(1 .. 3*noa)            = atomic forces
-			//   m_mean_efs(1+3*noa .. 6+3*noa)    = stress (xx, xy, xz, yy, yz, zz) if requested
+			//RunFastPotZBLTest( m_IN );
 
 		#endif
 
