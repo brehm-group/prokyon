@@ -152,8 +152,9 @@ public:
 	bool m_bSnapshotPredicted;
 	bool m_bSnapshotKeptForTraining;
 
-	double m_fZBLEnergy; // Total ZBL energy in kJ mol^-1
-	double m_fHighestZBLEnergy;
+	double m_fZBLEnergy;         // Total ZBL energy in kJ mol^-1
+	double m_fHighestZBLEnergy;  // Max ZBL energy in kJ mol^-1
+	CPKMatrix3 m_mZBLVirial;     // W = sum r_ij F_ij = -dE/d(strain) of the ZBL pairs, in kJ mol^-1
 
 	std::vector<std::vector<double>> m_faaClosestSpeciesDistance;
 

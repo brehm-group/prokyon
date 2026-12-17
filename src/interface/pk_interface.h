@@ -126,8 +126,9 @@ prokyon_model_setparameter_block_end( const int instance );
 prokyon_model_setparameter_inline( const int instance, const char *str );
 
 // Optional, also only between model selection and initialization: energy prediction (default on),
-// stress prediction (needs PK_XFLARE_STRESS, not implemented yet), and the reference energy offset
-// (without one, the first trained frame sets it)
+// stress training and prediction (default off; needs a PK_XFLARE_STRESS build and a system periodic
+// in all three directions, set before), and the reference energy offset (without one, the first
+// trained frame sets it)
 prokyon_set_predict_energy( const int instance, const int i );
 prokyon_set_predict_stress_tensor( const int instance, const int i );
 prokyon_set_energy_offset( const int instance, const double e0 );
@@ -167,7 +168,9 @@ prokyon_receive_can_predict( const int instance, int *nres );
 prokyon_send_ref_forces( const int instance, int nfrc, const double *pfrc );
 prokyon_send_ref_energy( const int instance, const double ener );
 
-// Optional: Reference stress tensor, 9 values row-major (written to the archive and restart files, not trained on yet)
+// Optional: Reference stress tensor, 9 values row-major in kJ mol^-1 Angstrom^-3, positive under
+// compression (trace / 3 = pressure), without the kinetic part. Stored in the restart and archive files,
+// trained on with stress prediction turned on
 prokyon_send_ref_stress_tensor( const int instance, const int nstress, const double *pstress );
 
 // Then train the model on this snapshot
@@ -180,7 +183,7 @@ prokyon_predict( const int instance );
 prokyon_receive_predicted_forces( const int instance, int nfrc, double *pfrc );
 prokyon_receive_predicted_energy( const int instance, double *penergy );
 
-// Needs stress prediction turned on (see model setup)
+// Needs stress prediction turned on (see model setup); in the units and sign of prokyon_send_ref_stress_tensor()
 prokyon_receive_predicted_stress_tensor( const int instance, const int nstress, double *pstress );
 
 // Optional: Query some model stats (e.g. for display in CP2K)

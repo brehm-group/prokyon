@@ -63,6 +63,7 @@ const char *GetSourceVersion_pktool() {
 #include <numeric>
 #include <filesystem>
 #include <system_error>
+#include <cmath>
 
 
 
@@ -101,6 +102,29 @@ public:
 	}
 
 
+	// RMSE over the 9 components, and the pressure error (trace / 3), both in kJ mol^-1 Angstrom^-3
+	void CalcStressDeviation( double & rmse, double & delta_p ) {
+
+		int z;
+		double tf;
+
+		rmse = 0.0;
+		delta_p = 0.0;
+
+		for (z=0;z<9;z++) {
+			tf = m_mPredictedStress[ z ] - m_mReferenceStress[ z ];
+			rmse += tf * tf;
+		}
+
+		rmse = sqrt( rmse / 9.0 );
+
+		for (z=0;z<3;z++)
+			delta_p += m_mPredictedStress( z, z ) - m_mReferenceStress( z, z );
+
+		delta_p /= 3.0;
+	}
+
+
 	/******************************************************************************************************/
 
 
@@ -113,6 +137,9 @@ public:
 	double m_fReferenceEnergy;                    // In KJ mol^-1
 	double m_fPredictedEnergy;                    // In KJ mol^-1
 	bool m_bHaveEnergy;
+	CPKMatrix3 m_mReferenceStress;                // In kJ mol^-1 Angstrom^-3, row-major as in the file
+	CPKMatrix3 m_mPredictedStress;                // In kJ mol^-1 Angstrom^-3
+	bool m_bHaveStress;
 };
 
 
@@ -263,6 +290,9 @@ bool ReadTrajectory(
 			psnap->m_fReferenceEnergy = 0.0;
 		}
 
+		// Set by ReadStressFile() if there is a stress file
+		psnap->m_bHaveStress = false;
+
 		ret = inst.ReadXYZ( ffrc, coord, &labels2, NULL, &additional_columns );
 
 		if (ret != PK_SUCCESS) {
@@ -361,6 +391,86 @@ _end:
 
 
 
+// One stress tensor per line, 9 values xx xy xz yx yy yz zx zy zz in bar, for the frames ReadTrajectory() read
+bool ReadStressFile(
+		CPKInstance & inst,
+		const char *strtrj,
+		int nstart,
+		int nstride
+	) {
+
+	FILE *fstr;
+	char buf[ 4096 ], *p, *q;
+	int z, k, line;
+	double tf[ 9 ];
+
+	// 1 bar = 1e5 J m^-3 = 1e-25 J Angstrom^-3, times N_A / 1000
+	const double bar2kjmola3 = CONST_AVOGADRO * 1.0e-28;
+
+
+	inst.pkiprintf( "Reading stress tensors (bar) from \"%s\"...\n", strtrj );
+
+	fstr = fopen( strtrj, "rb" );
+
+	if (fstr == NULL) {
+		inst.pkiprintf_err( "\nReadStressFile(): Error: Could not open stress file \"%s\" for reading.\n\n",
+			strtrj );
+		return false;
+	}
+
+	line = 0;
+
+	for (k=0;k<(int)g_oaSnapshots.size();k++) {
+
+		// Frame k of the run is line nstart + k * nstride, counted from 0
+		while (line <= nstart + k * nstride) {
+			if (fgets( buf, sizeof( buf ), fstr ) == NULL) {
+				inst.pkiprintf_err( "\nReadStressFile(): Error: The stress file \"%s\" ended after %d lines, before frame %d of the position trajectory.\n\n",
+					strtrj, line, nstart + k * nstride + 1 );
+				fclose( fstr );
+				return false;
+			}
+			line++;
+			if ((strchr( buf, '\n' ) == NULL) && !feof( fstr )) {
+				inst.pkiprintf_err( "\nReadStressFile(): Error: Line %d of stress file \"%s\" is too long.\n\n",
+					line, strtrj );
+				fclose( fstr );
+				return false;
+			}
+		}
+
+		p = buf;
+		for (z=0;z<9;z++) {
+			tf[ z ] = strtod( p, &q );
+			if ((q == p) || !std::isfinite( tf[ z ] ))
+				break;
+			p = q;
+		}
+		while ((*p == ' ') || (*p == '\t') || (*p == '\r') || (*p == '\n'))
+			p++;
+
+		if ((z != 9) || (*p != 0)) {
+			inst.pkiprintf_err( "\nReadStressFile(): Error: Line %d of stress file \"%s\" needs exactly 9 numbers (xx xy xz yx yy yz zx zy zz in bar).\n\n",
+				line, strtrj );
+			fclose( fstr );
+			return false;
+		}
+
+		for (z=0;z<9;z++)
+			g_oaSnapshots[ k ]->m_mReferenceStress( z/3, z%3 ) = tf[ z ] * bar2kjmola3;
+		g_oaSnapshots[ k ]->m_bHaveStress = true;
+	}
+
+	fclose( fstr );
+
+	inst.pkiprintf( "Done. Read " PK_PF_ST " stress tensors.\n\n", g_oaSnapshots.size() );
+
+	return true;
+}
+
+
+
+
 void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 
 	int z;
@@ -373,6 +483,9 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 		inst.pkiprintf( "   Local" );
 
 	inst.pkiprintf( "        MAE       RMSE        MAX    Delta_E" );
+
+	if (model->IsStressActive())
+		inst.pkiprintf( "     RMSE_S    Delta_P" );
 
 	if (model->IsZBLActive())
 		inst.pkiprintf( "   Max. ZBL" );
@@ -404,6 +517,9 @@ void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
 	int z;
 
 	inst.pkiprintf( " ------------------------------------------------------------------------------------------------------------------------------" );
+
+	if (model->IsStressActive())
+		inst.pkiprintf( "----------------------" ); // Stress columns
 
 	if (model->IsZBLActive())
 		inst.pkiprintf( "--------------" );
@@ -511,7 +627,7 @@ int main( int argc, char *argv[] ) {
 
 	// Parse the PKTool settings
 
-	std::string mode, postrj, frctrj;
+	std::string mode, postrj, frctrj, strtrj;
 	bool periodic;
 	CPKVector3 cell_a, cell_b, cell_c;
 	int nstart, nsteps, nstride;
@@ -540,6 +656,11 @@ int main( int argc, char *argv[] ) {
 	}
 
 	// The optional entries are only checked when present (a present entry of wrong type is an error)
+
+	if (pdb_pktool->KeyExists( "traj_str" )) {
+		if (!pdb_pktool->GetString( strtrj, "traj_str", "PKTool", &li ))
+			PKABORT;
+	}
 
 	if (pdb_pktool->KeyExists( "nstart" )) {
 		if (!pdb_pktool->GetInteger( nstart, "nstart", "PKTool", &li ))
@@ -618,6 +739,11 @@ int main( int argc, char *argv[] ) {
 	} else
 		periodic = false; // Non-periodic
 
+	if (!strtrj.empty() && !periodic) {
+		m_IN.pkiprintf_err( "\nError: \"traj_str\" needs a periodic system (\"cell\").\n\n" );
+		PKABORT;
+	}
+
 
 
 
@@ -657,6 +783,13 @@ int main( int argc, char *argv[] ) {
 	if (g_oaSnapshots.size() == 0) {
 		m_IN.pkiprintf_err( "\nError: No snapshots read.\n\n" );
 		PKABORT;
+	}
+
+	if (!strtrj.empty()) {
+		if (!ReadStressFile( m_IN, strtrj.c_str(), nstart, nstride )) {
+			m_IN.pkiprintf_err( "\nError: Could not read stress file.\n\n" );
+			PKABORT;
+		}
 	}
 
 	// Trajectory reading completed
@@ -710,6 +843,14 @@ int main( int argc, char *argv[] ) {
 		m_IN.SetPredictEnergy( predict_energy );
 
 		// Without energy_offset in the input, the model takes it from the first trained frame
+	}
+
+	// Reference stresses turn on stress training and prediction
+	if (!strtrj.empty()) {
+		if ((ret = m_IN.SetPredictStressTensor( true )) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nError in SetPredictStressTensor().\n\n" );
+			PKABORT;
+		}
 	}
 
 
@@ -780,6 +921,8 @@ int main( int argc, char *argv[] ) {
 
 		FILE *stats = OpenFileWrite( "pktool-statistics.csv" );
 		fprintf( stats, "# Step;  Type;  t_load;  t_pred;  t_train;  MAE;  RMSE;  Max;  Delta_E" );
+		if (model->IsStressActive())
+			fprintf( stats, ";  RMSE_S;  Delta_P" );
 		#ifdef PK_XFLARE_COMPUTE_SOR
 			fprintf( stats, ";  RMS(SOR);  MAX(SOR)" );
 		#endif
@@ -903,6 +1046,7 @@ int main( int argc, char *argv[] ) {
 
 			std::vector<double> amaxloc;
 			double mae = 0.0, rmse = 0.0, maxe = 0.0, delta_e = 0.0;
+			double rmse_s = 0.0, delta_p = 0.0;
 			int ipredict = 0;
 			const bool nopredict = (stepidx == 0) && (m_IN.GetRestart() == 0);
 
@@ -944,6 +1088,13 @@ int main( int argc, char *argv[] ) {
 				PKABORT;
 			}
 
+			if (model->IsStressActive()) {
+				if ((ret = m_IN.ReceivePredictedStressTensor( psnap->m_mPredictedStress )) != PK_SUCCESS) {
+					m_IN.pkiprintf_err( "\nError in ReceivePredictedStressTensor().\n\n" );
+					PKABORT;
+				}
+			}
+
 
 			if (!model->IsForcedML()) {
 
@@ -960,6 +1111,9 @@ int main( int argc, char *argv[] ) {
 			psnap->CalcForceDeviation( mae, rmse, maxe );
 
 			delta_e = (psnap->m_fPredictedEnergy - psnap->m_fReferenceEnergy) / m_IN.GetSystem()->GetAtomCount();
+
+			if (model->IsStressActive())
+				psnap->CalcStressDeviation( rmse_s, delta_p );
 
 			// With forced_ml, no uncertainties are computed, so SOR and DTC are empty as well
 
@@ -1028,6 +1182,9 @@ _nopredict:
 
 				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 
+				if (model->IsStressActive())
+					m_IN.pkiprintf( "  %9.5f  %9.5f", rmse_s, delta_p );
+
 				if (model->IsZBLActive())
 					m_IN.pkiprintf( "  %9.3f", psnap_xf->m_fHighestZBLEnergy );
 
@@ -1056,6 +1213,8 @@ _nopredict:
 
 				fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f",
 					stepidx+1, "ML", t_load, t_pred, 0.0, mae, rmse, maxe, delta_e );
+				if (model->IsStressActive())
+					fprintf( stats, ";  %12.8f;  %12.8f", rmse_s, delta_p );
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					if (model->IsForcedML())
 						fprintf( stats, ";  %12s;  %12s", "", "" );
@@ -1104,6 +1263,14 @@ _nopredict:
 					}
 				}
 
+				// Trained on, and stored with the reference frame (archive, restart file)
+				if (psnap->m_bHaveStress) {
+					if ((ret = m_IN.SetReferenceStressTensor( psnap->m_mReferenceStress )) != PK_SUCCESS) {
+						m_IN.pkiprintf_err( "\nError in SetReferenceStressTensor().\n\n" );
+						PKABORT;
+					}
+				}
+
 				int nopt_before = 0, nopt_after = 0;
 
 				if (model->QueryModelStatus_Int( "HypOptCount", 0, nopt_before ) != PK_SUCCESS)
@@ -1147,6 +1314,13 @@ _nopredict:
 					m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 				else
 					m_IN.pkiprintf( "  %9s  %9s  %9s  %9s", "", "", "", "" );
+
+				if (model->IsStressActive()) {
+					if (!nopredict)
+						m_IN.pkiprintf( "  %9.5f  %9.5f", rmse_s, delta_p );
+					else
+						m_IN.pkiprintf( "  %9s  %9s", "", "" );
+				}
 
 				if (model->IsZBLActive())
 					m_IN.pkiprintf( "  %9.3f", psnap_xf->m_fHighestZBLEnergy );
@@ -1200,6 +1374,12 @@ _nopredict:
 				else
 					fprintf( stats, "%6d;  %6s;  %12.6f;  %12s;  %12.6f;  %12s;  %12s;  %12s;  %12s",
 						stepidx+1, "REF", t_load, "", t_train, "", "", "", "" );
+				if (model->IsStressActive()) {
+					if (!nopredict)
+						fprintf( stats, ";  %12.8f;  %12.8f", rmse_s, delta_p );
+					else
+						fprintf( stats, ";  %12s;  %12s", "", "" );
+				}
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					if (!nopredict && !model->IsForcedML())
 						fprintf( stats, ";  %12.6f;  %12.6f", sor_rms, sor_max );

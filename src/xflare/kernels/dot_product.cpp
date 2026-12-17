@@ -246,7 +246,7 @@ CPKLAMatrixD CXF_DotProduct::envs_struc( const CXF_ClusterDescriptor & envs, con
 	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 	#endif
 
 	for (int s = 0; s < n_types; s++) {
@@ -385,8 +385,8 @@ CPKLAMatrixD CXF_DotProduct::struc_struc( const CXF_DescriptorValues & struc1, c
 	}
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv_1 = 1.0 / struc1.m_volume;
-		const double vol_inv_2 = 1.0 / struc2.m_volume;
+		const double vol_inv_1 = (struc1.m_volume > 0.0) ? 1.0 / struc1.m_volume : 0.0;
+		const double vol_inv_2 = (struc2.m_volume > 0.0) ? 1.0 / struc2.m_volume : 0.0;
 		const std::vector<int> stress_inds{0, 3, 5};
 	#endif
 
@@ -676,7 +676,7 @@ CPKLAVectorD CXF_DotProduct::self_kernel_struc( const CXF_DescriptorValues & str
 	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 		const double vol_inv_sq = vol_inv * vol_inv;
 	#endif
 

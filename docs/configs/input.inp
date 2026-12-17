@@ -21,6 +21,10 @@ restart = false
 	traj_pos = "pos.xyz"
 	# Force trajectory (XYZ, Hartree/Bohr, CP2K format), same atom order as traj_pos
 	traj_frc = "frc.xyz"
+	# Optional: stress tensors (bar), one frame per line, the same frames as traj_pos:
+	# 9 values xx xy xz yx yy yz zx zy zz, positive under compression, without the kinetic part
+	# Turns on stress training and prediction; needs "cell" and a build with PK_XFLARE_STRESS
+	#traj_str = "stress.data"
 	# Optional: number of frames to skip at the start of the trajectory (default: 0)
 	nstart = 0
 	# Optional: number of frames to read from the trajectory (default: all)
@@ -43,7 +47,7 @@ restart = false
 	# A value set by the host takes precedence
 	#energy_offset = 0.0
 
-	# Ziegler-Biersack-Littmark nuclear repulsion at short distances (default: true)
+	# Ziegler-Biersack-Littmark (ZBL) nuclear repulsion at short distances (default: true)
 	# Subtracted from the reference forces and energies before training, added back to the predictions
 	zbl_repulsion = true
 	# Scales the ZBL cutoffs, the covalent-radius sums of the species pairs (default: 0.95)

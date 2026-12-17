@@ -190,6 +190,41 @@ static bool PairMatch( int za1, int zb1, int za2, int zb2 ) {
 
 
 
+// Stress labels -(1/V) dE/d(strain) in the kernels' order xx, xy, xz, yy, yz, zz: positive under compression
+static void StressTensorToLabels( const CPKMatrix3 & st, double f, CPKLAVectorD & labels ) {
+
+	labels.Resize( 6 );
+
+	// The model's tensor is symmetric
+	labels( 0 ) = f * st( 0, 0 );
+	labels( 1 ) = f * 0.5 * (st( 0, 1 ) + st( 1, 0 ));
+	labels( 2 ) = f * 0.5 * (st( 0, 2 ) + st( 2, 0 ));
+	labels( 3 ) = f * st( 1, 1 );
+	labels( 4 ) = f * 0.5 * (st( 1, 2 ) + st( 2, 1 ));
+	labels( 5 ) = f * st( 2, 2 );
+}
+
+
+
+
+// The symmetric tensor of the 6 values starting at v( i0 ), see StressTensorToLabels()
+static CPKMatrix3 StressLabelsToTensor( const CPKLAVectorD & v, int i0, double f ) {
+
+	CPKMatrix3 st;
+
+	st( 0, 0 ) = f * v( i0 );
+	st( 0, 1 ) = st( 1, 0 ) = f * v( i0 + 1 );
+	st( 0, 2 ) = st( 2, 0 ) = f * v( i0 + 2 );
+	st( 1, 1 ) = f * v( i0 + 3 );
+	st( 1, 2 ) = st( 2, 1 ) = f * v( i0 + 4 );
+	st( 2, 2 ) = f * v( i0 + 5 );
+
+	return st;
+}
+
+
+
+
 int CPKModel_XFlare::InitializeModel() {
 
 	int ret;
@@ -1117,9 +1152,8 @@ int CPKModel_XFlare::Predict() {
 			pfs->m_fPredictedEnergy = str->m_mean_efs( 0 ) / m_fUnitFactor;
 	}
 
-	if (m_bPredictStress) {
-		// ...
-	}
+	if (m_bPredictStress)
+		pfs->m_mPredictedStressTensor = StressLabelsToTensor( str->m_mean_efs, 1 + 3 * AtomCount(), 1.0 / m_fUnitFactor );
 
 	pfs->m_vaPredictedForces.resize( AtomCount() );
 
@@ -1135,6 +1169,8 @@ int CPKModel_XFlare::Predict() {
 			pfs->m_vaPredictedForces[ z ] += pfs->m_vaZBLForces[ z ];
 		if (m_bPredictEnergy)
 			pfs->m_fPredictedEnergy += pfs->m_fZBLEnergy;
+		if (m_bPredictStress)
+			pfs->m_mPredictedStressTensor += pfs->m_mZBLVirial / str->m_volume;
 	}
 
 
@@ -1483,9 +1519,14 @@ int CPKModel_XFlare::AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::v
 	} else
 		str->m_energy.Clear();
 
+	// The ZBL stress is W / V
 	if (m_bPredictStress && pfs->m_bRefStressTensorSet) {
-		// ...
-	}
+		if (m_bZBLRepulsion)
+			StressTensorToLabels( pfs->m_mReferenceStressTensor - pfs->m_mZBLVirial / str->m_volume, m_fUnitFactor, str->m_stresses );
+		else
+			StressTensorToLabels( pfs->m_mReferenceStressTensor, m_fUnitFactor, str->m_stresses );
+	} else
+		str->m_stresses.Clear();
 
 	m_oaTrainingStructures.push_back( pfs );
 	pfs->m_bSnapshotKeptForTraining = true;
@@ -1938,7 +1979,7 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 	}
 
 	fprintf( a, "%d\n", GetSystem()->GetAtomCount() );
-	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
+	fprintf( a, "Lattice=\"%.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f\"",
 			 snap->m_mCell[ 0 ], snap->m_mCell[ 1 ], snap->m_mCell[ 2 ],
 			 snap->m_mCell[ 3 ], snap->m_mCell[ 4 ], snap->m_mCell[ 5 ],
 			 snap->m_mCell[ 6 ], snap->m_mCell[ 7 ], snap->m_mCell[ 8 ]
@@ -1952,13 +1993,14 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 		fprintf( a, " frame_index=%d", snap->m_iID+1 );
 	if (snap->m_bRefEnergySet)
 		fprintf( a, " energy=%.12f", snap->m_fReferenceEnergy * m_fArchiveEnergyFactor );
-	// Row-major, with the sign the host sent
+	// Row-major, in the ASE sign (positive under tension): the negative of the host's tensor
 	if (snap->m_bRefStressTensorSet) {
 		const CPKMatrix3 & st = snap->m_mReferenceStressTensor;
+		const double f = -m_fArchiveEnergyFactor;
 		fprintf( a, " stress=\"%.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f\"",
-				 st( 0, 0 ) * m_fArchiveEnergyFactor, st( 0, 1 ) * m_fArchiveEnergyFactor, st( 0, 2 ) * m_fArchiveEnergyFactor,
-				 st( 1, 0 ) * m_fArchiveEnergyFactor, st( 1, 1 ) * m_fArchiveEnergyFactor, st( 1, 2 ) * m_fArchiveEnergyFactor,
-				 st( 2, 0 ) * m_fArchiveEnergyFactor, st( 2, 1 ) * m_fArchiveEnergyFactor, st( 2, 2 ) * m_fArchiveEnergyFactor
+				 st( 0, 0 ) * f, st( 0, 1 ) * f, st( 0, 2 ) * f,
+				 st( 1, 0 ) * f, st( 1, 1 ) * f, st( 1, 2 ) * f,
+				 st( 2, 0 ) * f, st( 2, 1 ) * f, st( 2, 2 ) * f
 		);
 	}
 	fprintf( a, "\n" );
@@ -2017,7 +2059,7 @@ int CPKModel_XFlare::WriteStructureToRestart( const CPKSnapshot_XFlare *snap, in
 
 
 	fprintf( a, "%d\n", GetSystem()->GetAtomCount() );
-	fprintf( a, "Lattice=\"%f %f %f %f %f %f %f %f %f\"",
+	fprintf( a, "Lattice=\"%.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f %.12f\"",
 			 snap->m_mCell[ 0 ], snap->m_mCell[ 1 ], snap->m_mCell[ 2 ],
 			 snap->m_mCell[ 3 ], snap->m_mCell[ 4 ], snap->m_mCell[ 5 ],
 			 snap->m_mCell[ 6 ], snap->m_mCell[ 7 ], snap->m_mCell[ 8 ]
@@ -3177,8 +3219,12 @@ int CPKModel_XFlare::ReadRestartFile() {
 			str->m_energy.Clear();
 
 		if (m_bPredictStress && snap->m_bRefStressTensorSet) {
-			// ...
-		}
+			if (m_bZBLRepulsion)
+				StressTensorToLabels( snap->m_mReferenceStressTensor - snap->m_mZBLVirial / str->m_volume, m_fUnitFactor, str->m_stresses );
+			else
+				StressTensorToLabels( snap->m_mReferenceStressTensor, m_fUnitFactor, str->m_stresses );
+		} else
+			str->m_stresses.Clear();
 
 		m_oaTrainingStructures.push_back( snap );
 		snap->m_bSnapshotKeptForTraining = true;

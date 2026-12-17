@@ -723,6 +723,12 @@ int CPKInstance::SetPredictStressTensor( bool b ) {
 		return PK_ERR_INVALID_CALL;
 	}
 
+	// The stress divides by the cell volume
+	if (b && ((m_pSystem->m_iPeriodic[ 0 ] == 0) || (m_pSystem->m_iPeriodic[ 1 ] == 0) || (m_pSystem->m_iPeriodic[ 2 ] == 0))) {
+		pkiprintf_err( "\nCPKInstance::SetPredictStressTensor(): Error: Stress needs a system that is periodic in all three directions (set the periodicity first).\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
 	if ((ret = Model()->SetPredictStressTensor( b )) != PK_SUCCESS) {
 		pkiprintf_err( "\nCPKInstance::SetPredictStressTensor(): Error: Could not set stress tensor prediction in model (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
@@ -1046,6 +1052,13 @@ int CPKInstance::SetReferenceStressTensor( const CPKMatrix3 & stress ) {
 	if (m_pCurrentSnapshot->m_bRefStressTensorSet) {
 		pkiprintf_err( "\nCPKInstance::SetReferenceStressTensor(): Error: Reference stress tensor already set for this snapshot.\n\n" );
 		return PK_ERR_INVALID_CALL;
+	}
+
+	for (int z=0;z<9;z++) {
+		if (!CheckFinite( stress[ z ] )) {
+			pkiprintf_err( "\nCPKInstance::SetReferenceStressTensor(): Error: Some reference stress tensor components are non-numeric.\n\n" );
+			return PK_ERR_INVALID_PARAMETER;
+		}
 	}
 
 	m_pCurrentSnapshot->m_mReferenceStressTensor = stress;

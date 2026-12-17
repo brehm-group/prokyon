@@ -1413,7 +1413,7 @@ extern "C" int prokyon_receive_predicted_forces( const int instance, const int n
 	PK_INTERFACE_GET_INSTANCE( "prokyon_receive_predicted_forces()", instance, pi );
 
 	if (nfrc != pi->GetSystem()->GetAtomCount()*3) {
-		pkprintf_err( "\nprokyon_receive_predicted_forces(): Error: Force buffer size mismatch: %d != %d.\n\n",
+		pi->pkiprintf_err( "\nprokyon_receive_predicted_forces(): Error: Force buffer size mismatch: %d != %d.\n\n",
 			nfrc, pi->GetSystem()->GetAtomCount()*3 );
 		return PK_ERR_INVALID_PARAMETER;
 	}
@@ -1466,7 +1466,7 @@ extern "C" int prokyon_receive_predicted_stress_tensor( const int instance, cons
 	PK_INTERFACE_GET_INSTANCE( "prokyon_receive_predicted_stress_tensor()", instance, pi );
 
 	if (nstress != 9) {
-		pkprintf_err( "\nprokyon_receive_predicted_stress_tensor(): Error: Stress tensor buffer size mismatch: %d != 9.\n\n",
+		pi->pkiprintf_err( "\nprokyon_receive_predicted_stress_tensor(): Error: Stress tensor buffer size mismatch: %d != 9.\n\n",
 			nstress  );
 		return PK_ERR_INVALID_PARAMETER;
 	}

@@ -342,6 +342,11 @@ public:
 	}
 
 
+	bool IsStressActive() const {
+		return m_bPredictStress;
+	}
+
+
 	void PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap );
 
 

@@ -75,12 +75,6 @@
 
 
 
-
-// Predict stress? Should at some point be merged with PK_XFLARE_STRESS
-//#define PREDICT_STRESS
-
-
-
 // Output detailed timing profiles - only works with enabled OpenMP for now
 //#define CXF_PROFILE_UNCERT
 //#define CXF_PROFILE_PRED
@@ -5140,7 +5134,7 @@ static void compute_b3_force_dot_adjoint(
 
 // =============================================================================
 // cxf_fast_pred.cpp — Part 4 of 4:
-//   Dispatch Helpers, Shared Uncertainty & NDP Mean Prediction (+ PREDICT_STRESS),
+//   Dispatch Helpers, Shared Uncertainty & NDP Mean Prediction (+ PK_XFLARE_STRESS),
 //   and CXF_FastPredContext::Impl / Public API
 //   (Appends directly inside the anonymous namespace from Part 3)
 // =============================================================================
@@ -5942,8 +5936,8 @@ static void accumulate_ndp_predict_mean(
 
 	const int stress_base = 1 + 3 * n_atoms;
 
-	#ifdef PREDICT_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+	#ifdef PK_XFLARE_STRESS
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 	#endif
 
 	PK_PRAGMA_OMP( "omp parallel num_threads(acc_threads)" )
@@ -5981,7 +5975,7 @@ static void accumulate_ndp_predict_mean(
 			const double *f1_s  = f1_ptr + f1_off[ s ];
 			const std::vector<int> & neigh_id = struc.m_neighbor_indices[ s ];
 
-			#ifdef PREDICT_STRESS
+			#ifdef PK_XFLARE_STRESS
 				const double *ncoords = struc.m_neighbor_coordinates[ s ].GetRawPointer_CM_Const();
 				const size_t ld_nc     = (size_t)struc.m_neighbor_coordinates[ s ].GetRows();
 			#endif
@@ -6003,7 +5997,7 @@ static void accumulate_ndp_predict_mean(
 				my_pred[ neigh_idx3 + 1 ] -= fv1;
 				my_pred[ neigh_idx3 + 2 ] -= fv2;
 
-				#ifdef PREDICT_STRESS
+				#ifdef PK_XFLARE_STRESS
 					// Matches original_envs_struc_with_stress.cpp upper-triangular order:
 					// (xx, xy, xz, yy, yz, zz) with unsymmetrized fv[ comp ] * r[ comp2 ]
 					const double rx = ncoords[ ind ];
@@ -6030,7 +6024,7 @@ static void accumulate_ndp_predict_mean(
 			pred_acc[ p ] += sum;
 		}
 
-		#ifdef PREDICT_STRESS
+		#ifdef PK_XFLARE_STRESS
 			PK_PRAGMA_OMP( "omp single" )
 			{
 				for (int c = 0; c < 6; c++) {
@@ -6614,7 +6608,7 @@ static inline void scatter_atom_fd_strip(
 	const double *sfd   = struc.m_descriptor_force_dots[ s ].GetRawPointer_Const();
 	const std::vector<int> & neigh_id = struc.m_neighbor_indices[ s ];
 
-	#ifdef PREDICT_STRESS
+	#ifdef PK_XFLARE_STRESS
 		const double *ncoords  = struc.m_neighbor_coordinates[ s ].GetRawPointer_CM_Const();
 		const size_t ld_nc     = (size_t)struc.m_neighbor_coordinates[ s ].GetRows();
 		double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
@@ -6650,7 +6644,7 @@ static inline void scatter_atom_fd_strip(
 		double * __restrict col1 = fd_atom + (size_t)(3 * k + 1) * ib;
 		double * __restrict col2 = fd_atom + (size_t)(3 * k + 2) * ib;
 
-		#ifdef PREDICT_STRESS
+		#ifdef PK_XFLARE_STRESS
 			const double rx = ncoords[ ind ];
 			const double ry = ncoords[ ld_nc + ind ];
 			const double rz = ncoords[ 2 * ld_nc + ind ];
@@ -6671,7 +6665,7 @@ static inline void scatter_atom_fd_strip(
 			a_acc1[ r ] += fv1;
 			a_acc2[ r ] += fv2;
 
-			#ifdef PREDICT_STRESS
+			#ifdef PK_XFLARE_STRESS
 				s0[ r ] += fv0 * rx;
 				s1[ r ] += fv0 * ry;
 				s2[ r ] += fv0 * rz;
@@ -6740,7 +6734,7 @@ static inline void commit_energy_and_stress_strip(
 	for (int r = 0; r < ib; r++)
 		dst_e[ r ] += e_acc[ r ];
 
-	#ifdef PREDICT_STRESS
+	#ifdef PK_XFLARE_STRESS
 		for (int c = 0; c < 6; c++) {
 			const double * __restrict sc = s_acc + (size_t)c * kEnvsStrucMaxIB;
 			double * __restrict dst_s    = kern_ptr + (size_t)(stress_base + c) * ld_K + g_i0;
@@ -6788,7 +6782,7 @@ static inline void scatter_b1_sp_fd_strip(
 	const double *sfd = struc.m_descriptor_force_dots[ s ].GetRawPointer_Const();
 	const std::vector<int> & neigh_id = struc.m_neighbor_indices[ s ];
 
-	#ifdef PREDICT_STRESS
+	#ifdef PK_XFLARE_STRESS
 		const double *ncoords  = struc.m_neighbor_coordinates[ s ].GetRawPointer_CM_Const();
 		const size_t ld_nc     = (size_t)struc.m_neighbor_coordinates[ s ].GetRows();
 		double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
@@ -6818,7 +6812,7 @@ static inline void scatter_b1_sp_fd_strip(
 		double * __restrict dst_n1 = kern_ptr + (size_t)(neigh_idx3 + 1) * ld_K + g_i0;
 		double * __restrict dst_n2 = kern_ptr + (size_t)(neigh_idx3 + 2) * ld_K + g_i0;
 
-		#ifdef PREDICT_STRESS
+		#ifdef PK_XFLARE_STRESS
 			const double rx = ncoords[ ind ];
 			const double ry = ncoords[ ld_nc + ind ];
 			const double rz = ncoords[ 2 * ld_nc + ind ];
@@ -6839,7 +6833,7 @@ static inline void scatter_b1_sp_fd_strip(
 			dst_n1[ r ] -= fv1;
 			dst_n2[ r ] -= fv2;
 
-			#ifdef PREDICT_STRESS
+			#ifdef PK_XFLARE_STRESS
 				s0[ r ] += fv0 * rx;
 				s1[ r ] += fv0 * ry;
 				s2[ r ] += fv0 * rz;
@@ -7008,8 +7002,8 @@ static void envs_struc_b1(
 
 	const int stress_base = 1 + 3 * struc.m_n_atoms;
 
-	#ifdef PREDICT_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+	#ifdef PK_XFLARE_STRESS
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 	#else
 		const double vol_inv = 0.0;
 	#endif
@@ -7151,7 +7145,7 @@ static void envs_struc_b1(
 			alignas(64) double s_acc[ 6 * kEnvsStrucMaxIB ];
 			std::memset( e_acc, 0, (size_t)ib * sizeof(double) );
 
-			#ifdef PREDICT_STRESS
+			#ifdef PK_XFLARE_STRESS
 				std::memset( s_acc, 0, sizeof(s_acc) );
 			#endif
 
@@ -7503,7 +7497,7 @@ static inline void scatter_atom_sp_fd_strip(
 	const double *sfd = struc.m_descriptor_force_dots[ s ].GetRawPointer_Const();
 	const std::vector<int> & neigh_id = struc.m_neighbor_indices[ s ];
 
-	#ifdef PREDICT_STRESS
+	#ifdef PK_XFLARE_STRESS
 		const double *ncoords  = struc.m_neighbor_coordinates[ s ].GetRawPointer_CM_Const();
 		const size_t ld_nc     = (size_t)struc.m_neighbor_coordinates[ s ].GetRows();
 		double * __restrict s0 = s_acc + 0 * kEnvsStrucMaxIB;
@@ -7531,7 +7525,7 @@ static inline void scatter_atom_sp_fd_strip(
 		double * __restrict col1 = fd_sp + (size_t)(3 * kk + 1) * ib;
 		double * __restrict col2 = fd_sp + (size_t)(3 * kk + 2) * ib;
 
-		#ifdef PREDICT_STRESS
+		#ifdef PK_XFLARE_STRESS
 			const double rx = ncoords[ ind ];
 			const double ry = ncoords[ ld_nc + ind ];
 			const double rz = ncoords[ 2 * ld_nc + ind ];
@@ -7554,7 +7548,7 @@ static inline void scatter_atom_sp_fd_strip(
 				a_acc1[ r ] += fv1;
 				a_acc2[ r ] += fv2;
 
-				#ifdef PREDICT_STRESS
+				#ifdef PK_XFLARE_STRESS
 					s0[ r ] += fv0 * rx;
 					s1[ r ] += fv0 * ry;
 					s2[ r ] += fv0 * rz;
@@ -7580,7 +7574,7 @@ static inline void scatter_atom_sp_fd_strip(
 				a_acc1[ r ] += fv1;
 				a_acc2[ r ] += fv2;
 
-				#ifdef PREDICT_STRESS
+				#ifdef PK_XFLARE_STRESS
 					s0[ r ] += fv0 * rx;
 					s1[ r ] += fv0 * ry;
 					s2[ r ] += fv0 * rz;
@@ -7887,8 +7881,8 @@ static void envs_struc_b2(
 
 	const int stress_base = 1 + 3 * struc.m_n_atoms;
 
-	#ifdef PREDICT_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+	#ifdef PK_XFLARE_STRESS
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 	#else
 		const double vol_inv = 0.0;
 	#endif
@@ -8025,7 +8019,7 @@ static void envs_struc_b2(
 			alignas(64) double s_acc[ 6 * kEnvsStrucMaxIB ];
 			std::memset( e_acc, 0, (size_t)ib * sizeof(double) );
 
-			#ifdef PREDICT_STRESS
+			#ifdef PK_XFLARE_STRESS
 				std::memset( s_acc, 0, sizeof(s_acc) );
 			#endif
 
@@ -9091,8 +9085,8 @@ static void envs_struc_b3(
 
 	const int stress_base = 1 + 3 * struc.m_n_atoms;
 
-	#ifdef PREDICT_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+	#ifdef PK_XFLARE_STRESS
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 	#else
 		const double vol_inv = 0.0;
 	#endif
@@ -10009,7 +10003,7 @@ static void envs_struc_b3(
 
 				alignas(64) double s_acc[ 6 * kEnvsStrucMaxIB ];
 
-				#ifdef PREDICT_STRESS
+				#ifdef PK_XFLARE_STRESS
 					std::memset( s_acc, 0, sizeof(s_acc) );
 				#endif
 
@@ -10119,7 +10113,7 @@ static void envs_struc_b3(
 					kern_ptr, ld_K, nullptr
 				);
 
-				#ifdef PREDICT_STRESS
+				#ifdef PK_XFLARE_STRESS
 					for (int c = 0; c < 6; c++) {
 						const double * __restrict sc_p = s_acc + (size_t)c * kEnvsStrucMaxIB;
 						double * __restrict dst_s = kern_ptr + (size_t)(stress_base + c) * ld_K + g_i0;
