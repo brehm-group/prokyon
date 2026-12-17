@@ -102,6 +102,29 @@ public:
 	}
 
 
+	// RMSE over the 9 components, and the pressure error (trace / 3), both in kJ mol^-1 Angstrom^-3
+	void CalcStressDeviation( double & rmse, double & delta_p ) {
+
+		int z;
+		double tf;
+
+		rmse = 0.0;
+		delta_p = 0.0;
+
+		for (z=0;z<9;z++) {
+			tf = m_mPredictedStress[ z ] - m_mReferenceStress[ z ];
+			rmse += tf * tf;
+		}
+
+		rmse = sqrt( rmse / 9.0 );
+
+		for (z=0;z<3;z++)
+			delta_p += m_mPredictedStress( z, z ) - m_mReferenceStress( z, z );
+
+		delta_p /= 3.0;
+	}
+
+
 	/******************************************************************************************************/
 
 
@@ -115,6 +138,7 @@ public:
 	double m_fPredictedEnergy;                    // In KJ mol^-1
 	bool m_bHaveEnergy;
 	CPKMatrix3 m_mReferenceStress;                // In kJ mol^-1 Angstrom^-3, row-major as in the file
+	CPKMatrix3 m_mPredictedStress;                // In kJ mol^-1 Angstrom^-3
 	bool m_bHaveStress;
 };
 
@@ -460,6 +484,9 @@ void PrintStepTableHeader( CPKInstance & inst, CPKModel_XFlare *model ) {
 
 	inst.pkiprintf( "        MAE       RMSE        MAX    Delta_E" );
 
+	if (model->IsStressActive())
+		inst.pkiprintf( "     RMSE_S    Delta_P" );
+
 	if (model->IsZBLActive())
 		inst.pkiprintf( "   Max. ZBL" );
 
@@ -490,6 +517,9 @@ void PrintStepTableLine( CPKInstance & inst, CPKModel_XFlare *model ) {
 	int z;
 
 	inst.pkiprintf( " ------------------------------------------------------------------------------------------------------------------------------" );
+
+	if (model->IsStressActive())
+		inst.pkiprintf( "----------------------" ); // Stress columns
 
 	if (model->IsZBLActive())
 		inst.pkiprintf( "--------------" );
@@ -709,6 +739,11 @@ int main( int argc, char *argv[] ) {
 	} else
 		periodic = false; // Non-periodic
 
+	if (!strtrj.empty() && !periodic) {
+		m_IN.pkiprintf_err( "\nError: \"traj_str\" needs a periodic system (\"cell\").\n\n" );
+		PKABORT;
+	}
+
 
 
 
@@ -810,6 +845,14 @@ int main( int argc, char *argv[] ) {
 		// Without energy_offset in the input, the model takes it from the first trained frame
 	}
 
+	// Reference stresses turn on stress training and prediction
+	if (!strtrj.empty()) {
+		if ((ret = m_IN.SetPredictStressTensor( true )) != PK_SUCCESS) {
+			m_IN.pkiprintf_err( "\nError in SetPredictStressTensor().\n\n" );
+			PKABORT;
+		}
+	}
+
 
 	// Already supply the model with one example snapshot before initializing it
 
@@ -878,6 +921,8 @@ int main( int argc, char *argv[] ) {
 
 		FILE *stats = OpenFileWrite( "pktool-statistics.csv" );
 		fprintf( stats, "# Step;  Type;  t_load;  t_pred;  t_train;  MAE;  RMSE;  Max;  Delta_E" );
+		if (model->IsStressActive())
+			fprintf( stats, ";  RMSE_S;  Delta_P" );
 		#ifdef PK_XFLARE_COMPUTE_SOR
 			fprintf( stats, ";  RMS(SOR);  MAX(SOR)" );
 		#endif
@@ -1001,6 +1046,7 @@ int main( int argc, char *argv[] ) {
 
 			std::vector<double> amaxloc;
 			double mae = 0.0, rmse = 0.0, maxe = 0.0, delta_e = 0.0;
+			double rmse_s = 0.0, delta_p = 0.0;
 			int ipredict = 0;
 			const bool nopredict = (stepidx == 0) && (m_IN.GetRestart() == 0);
 
@@ -1042,6 +1088,13 @@ int main( int argc, char *argv[] ) {
 				PKABORT;
 			}
 
+			if (model->IsStressActive()) {
+				if ((ret = m_IN.ReceivePredictedStressTensor( psnap->m_mPredictedStress )) != PK_SUCCESS) {
+					m_IN.pkiprintf_err( "\nError in ReceivePredictedStressTensor().\n\n" );
+					PKABORT;
+				}
+			}
+
 
 			if (!model->IsForcedML()) {
 
@@ -1058,6 +1111,9 @@ int main( int argc, char *argv[] ) {
 			psnap->CalcForceDeviation( mae, rmse, maxe );
 
 			delta_e = (psnap->m_fPredictedEnergy - psnap->m_fReferenceEnergy) / m_IN.GetSystem()->GetAtomCount();
+
+			if (model->IsStressActive())
+				psnap->CalcStressDeviation( rmse_s, delta_p );
 
 			// With forced_ml, no uncertainties are computed, so SOR and DTC are empty as well
 
@@ -1126,6 +1182,9 @@ _nopredict:
 
 				m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 
+				if (model->IsStressActive())
+					m_IN.pkiprintf( "  %9.5f  %9.5f", rmse_s, delta_p );
+
 				if (model->IsZBLActive())
 					m_IN.pkiprintf( "  %9.3f", psnap_xf->m_fHighestZBLEnergy );
 
@@ -1154,6 +1213,8 @@ _nopredict:
 
 				fprintf( stats, "%6d;  %6s;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f;  %12.6f",
 					stepidx+1, "ML", t_load, t_pred, 0.0, mae, rmse, maxe, delta_e );
+				if (model->IsStressActive())
+					fprintf( stats, ";  %12.8f;  %12.8f", rmse_s, delta_p );
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					if (model->IsForcedML())
 						fprintf( stats, ";  %12s;  %12s", "", "" );
@@ -1202,7 +1263,7 @@ _nopredict:
 					}
 				}
 
-				// Stored with the reference frame (archive, restart file); not trained on yet
+				// Trained on, and stored with the reference frame (archive, restart file)
 				if (psnap->m_bHaveStress) {
 					if ((ret = m_IN.SetReferenceStressTensor( psnap->m_mReferenceStress )) != PK_SUCCESS) {
 						m_IN.pkiprintf_err( "\nError in SetReferenceStressTensor().\n\n" );
@@ -1253,6 +1314,13 @@ _nopredict:
 					m_IN.pkiprintf( "  %9.3f  %9.3f  %9.3f  %9.3f", mae, rmse, maxe, delta_e );
 				else
 					m_IN.pkiprintf( "  %9s  %9s  %9s  %9s", "", "", "", "" );
+
+				if (model->IsStressActive()) {
+					if (!nopredict)
+						m_IN.pkiprintf( "  %9.5f  %9.5f", rmse_s, delta_p );
+					else
+						m_IN.pkiprintf( "  %9s  %9s", "", "" );
+				}
 
 				if (model->IsZBLActive())
 					m_IN.pkiprintf( "  %9.3f", psnap_xf->m_fHighestZBLEnergy );
@@ -1306,6 +1374,12 @@ _nopredict:
 				else
 					fprintf( stats, "%6d;  %6s;  %12.6f;  %12s;  %12.6f;  %12s;  %12s;  %12s;  %12s",
 						stepidx+1, "REF", t_load, "", t_train, "", "", "", "" );
+				if (model->IsStressActive()) {
+					if (!nopredict)
+						fprintf( stats, ";  %12.8f;  %12.8f", rmse_s, delta_p );
+					else
+						fprintf( stats, ";  %12s;  %12s", "", "" );
+				}
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					if (!nopredict && !model->IsForcedML())
 						fprintf( stats, ";  %12.6f;  %12.6f", sor_rms, sor_max );

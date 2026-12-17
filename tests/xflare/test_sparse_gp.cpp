@@ -2500,3 +2500,256 @@ TEST_F(SparseGPTest, FewerThreadsThanRequested) {
 #endif
 }
 
+
+
+#ifdef PK_XFLARE_STRESS
+
+// ------------------------------------------------------------
+// Stress
+// ------------------------------------------------------------
+// The kernels' stress rows are -(1/V) dE/d(strain) in the order xx, xy, xz, yy, yz, zz.
+// The fast branch computes them with its own code.
+class SparseGPStressTest : public SparseGPTest {
+protected:
+
+	// The strain (m, n) applied to the cell and the positions of base, without labels
+	CXF_Structure strained(const CXF_Structure& base, const std::vector<CXF_Descriptor*>& calcs, int m, int n, double delta) {
+		std::vector<CPKVector3> positions = base.m_positions;
+		CPKMatrix3 new_cell = base.m_cell;
+		// Cell vectors are the columns, so the strain acts on component m of each one
+		for (int k = 0; k < 3; k++)
+			new_cell(m, k) += base.m_cell(n, k) * delta;
+		for (int k = 0; k < base.m_noa; k++)
+			positions[k][m] += base.m_positions[k][n] * delta;
+		return CXF_Structure(m_IN, new_cell, base.m_species, positions, base.m_cutoff, calcs);
+	}
+
+	// The frame of src described by calcs, with its labels
+	CXF_Structure copy_frame(const CXF_Structure& src, const std::vector<CXF_Descriptor*>& calcs) {
+		CXF_Structure s(m_IN, src.m_cell, src.m_species, src.m_positions, src.m_cutoff, calcs);
+		copy_labels(s, src);
+		return s;
+	}
+
+	void copy_labels(CXF_Structure& dst, const CXF_Structure& src) {
+		dst.m_energy   = src.m_energy;
+		dst.m_forces   = src.m_forces;
+		dst.m_stresses = src.m_stresses;
+	}
+
+	// struc_2 shifted once more, a frame that is not trained on
+	CXF_Structure test_frame(const std::vector<CXF_Descriptor*>& calcs) {
+		std::vector<CPKVector3> positions = struc_2->m_positions;
+		for (int k = 0; k < (int)positions.size(); k++)
+			positions[k][k % 3] += 0.11 * ((k % 2) ? 1.0 : -1.0);
+		return CXF_Structure(m_IN, cell, species, positions, cutoff, calcs);
+	}
+
+	void train(CXF_SparseGP& gp, CXF_Structure& s1, CXF_Structure& s2) {
+		gp.add_training_structure(s1);
+		gp.add_all_environments(s1, false); // No CUR
+		gp.add_training_structure(s2);
+		gp.add_all_environments(s2, false); // update_Kuf() fills the new rows of the first frame
+		gp.update_matrices_QR();
+	}
+
+	// The predicted stress is the strain derivative of the predicted energy
+	void check_stress_fd(CXF_SparseGP& gp, const std::vector<CXF_Descriptor*>& calcs, CXF_Structure& s3) {
+		const int sb = 1 + 3 * s3.m_noa; // First stress row
+		const double delta = 1e-5;
+
+		gp.predict_mean(s3);
+		const CPKLAVectorD mean = s3.m_mean_efs;
+
+		int idx = 0;
+		for (int i = 0; i < 3; i++) {
+			for (int j = i; j < 3; j++) {
+				CXF_Structure frwd = strained(s3, calcs, i, j,  delta);
+				CXF_Structure bkwd = strained(s3, calcs, i, j, -delta);
+				gp.predict_mean(frwd);
+				gp.predict_mean(bkwd);
+				const double num_val = -(frwd.m_mean_efs(0) - bkwd.m_mean_efs(0)) / (2.0 * delta) / s3.m_volume;
+				EXPECT_NEAR(mean(sb + idx), num_val, 1e-7 + 1e-6 * std::abs(num_val)) << "Strain component " << idx;
+				idx++;
+			}
+		}
+	}
+
+#ifdef PK_NDP_FAST_BRANCH
+
+	// a and b agree to round-off in the given columns, relative to the largest entry of b there
+	void expect_same_cols(const CPKLAMatrixD& a, const CPKLAMatrixD& b, const std::vector<int>& cols, const std::string& what) {
+		ASSERT_EQ(a.GetRows(), b.GetRows()) << what;
+		double scale = 0.0;
+		for (int i = 0; i < b.GetRows(); i++)
+			for (int c : cols)
+				scale = std::max(scale, std::abs(b(i, c)));
+		EXPECT_GT(scale, 0.0) << what << ": the stress columns are zero";
+		for (int i = 0; i < b.GetRows(); i++)
+			for (int c : cols)
+				EXPECT_NEAR(a(i, c), b(i, c), fast_branch_tolerance * scale) << what << " differs at (" << i << "," << c << ")";
+	}
+
+	// Stress rows of the kernel, stress columns of Kuf and the predicted stress: fast branch vs original code
+	void check_fast_stress(const std::vector<CXF_Descriptor*>& calcs, CXF_Structure& s1, CXF_Structure& s2, CXF_Structure& s3) {
+
+		CXF_SparseGP gp_fast(m_IN, kernels, calcs, sigma_e, sigma_f, sigma_s);
+		CXF_SparseGP gp_orig(m_IN, kernels, calcs, sigma_e, sigma_f, sigma_s);
+		gp_orig.m_bBranchTrainFast    = false;
+		gp_orig.m_bBranchPredMeanFast = false;
+
+		train(gp_fast, s1, s2);
+		train(gp_orig, s1, s2);
+
+		ASSERT_TRUE(CXF_FastPredContext::is_supported(gp_fast));
+
+		const int sb = 1 + 3 * s3.m_noa; // First stress row
+		std::vector<int> stress_rows;
+		for (int c = 0; c < 6; c++)
+			stress_rows.push_back(sb + c);
+
+		// Kernel of a frame not trained on (columns of envs_struc are the rows of the frame)
+		for (int k = 0; k < gp_fast.m_n_kernels; k++) {
+			const CPKLAMatrixD K_orig = gp_fast.m_kernels[k]->envs_struc(gp_fast.m_sparse_descriptors[k], s3.m_descriptors[k],
+				gp_fast.m_kernels[k]->m_kernel_hyperparameters);
+			const CPKLAMatrixD K_fast = gp_fast.m_fast_pred.envs_struc_cached(gp_fast, k, s3.m_descriptors[k], false);
+			expect_same_cols(K_fast, K_orig, stress_rows, "envs_struc of kernel " + std::to_string(k));
+		}
+
+		// The stress labels are the last 6 columns of each frame
+		std::vector<int> stress_cols;
+		for (int j = 0; j < 2; j++)
+			for (int c = 0; c < 6; c++)
+				stress_cols.push_back(gp_fast.m_label_count[j + 1] - 6 + c);
+		ASSERT_EQ(gp_fast.m_n_stress_labels, 12);
+		expect_same_cols(stacked_Kuf(gp_fast), stacked_Kuf(gp_orig), stress_cols, "Kuf");
+
+		gp_fast.predict_mean(s3);
+		const CPKLAVectorD mean_fast = s3.m_mean_efs;
+		gp_fast.m_bBranchPredMeanFast = false;
+		gp_fast.predict_mean(s3);
+		double scale = 0.0;
+		for (int c = 0; c < 6; c++)
+			scale = std::max(scale, std::abs(s3.m_mean_efs(sb + c)));
+		EXPECT_GT(scale, 0.0);
+		for (int c = 0; c < 6; c++)
+			EXPECT_NEAR(mean_fast(sb + c), s3.m_mean_efs(sb + c), fast_branch_tolerance * scale) << "Predicted stress differs at " << c;
+	}
+
+#endif
+};
+
+
+TEST_F(SparseGPStressTest, FastMatchesOriginalB2B1) {
+#ifdef PK_NDP_FAST_BRANCH
+	std::vector<CXF_Descriptor*> calcs = {descriptor, descriptor_2};
+	CXF_Structure s3 = test_frame(calcs);
+	check_fast_stress(calcs, *struc_1, *struc_2, s3);
+#else
+	GTEST_SKIP() << "Fast branch builds only";
+#endif
+}
+
+
+TEST_F(SparseGPStressTest, FastMatchesOriginalB2B3) {
+#ifdef PK_NDP_FAST_BRANCH
+	CXF_B3 descriptor_3(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, {nos, 4, 2});
+	std::vector<CXF_Descriptor*> calcs = {descriptor, &descriptor_3};
+	CXF_Structure s1 = copy_frame(*struc_1, calcs);
+	CXF_Structure s2 = copy_frame(*struc_2, calcs);
+	CXF_Structure s3 = test_frame(calcs);
+	check_fast_stress(calcs, s1, s2, s3);
+#else
+	GTEST_SKIP() << "Fast branch builds only";
+#endif
+}
+
+
+// Hosts can send a different cell in each step
+TEST_F(SparseGPStressTest, FastMatchesOriginalDifferentCells) {
+#ifdef PK_NDP_FAST_BRANCH
+	std::vector<CXF_Descriptor*> calcs = {descriptor, descriptor_2};
+	CXF_Structure s2 = strained(strained(*struc_2, calcs, 0, 0, 0.04), calcs, 0, 1, 0.03);
+	copy_labels(s2, *struc_2);
+	CXF_Structure s3 = strained(test_frame(calcs), calcs, 1, 1, -0.02);
+	check_fast_stress(calcs, *struc_1, s2, s3);
+#else
+	GTEST_SKIP() << "Fast branch builds only";
+#endif
+}
+
+
+TEST_F(SparseGPStressTest, StrainFiniteDifferenceB2B1) {
+#ifdef SKIP_FD_TESTS
+	GTEST_SKIP() << "Finite differences need full-precision storage";
+#endif
+	std::vector<CXF_Descriptor*> calcs = {descriptor, descriptor_2};
+	// Trained on two different cells
+	CXF_Structure s2 = strained(*struc_2, calcs, 0, 1, 0.03);
+	copy_labels(s2, *struc_2);
+	train(*sparse_gp, *struc_1, s2);
+	CXF_Structure s3 = test_frame(calcs);
+#ifdef PK_NDP_FAST_BRANCH
+	for (bool fast : {false, true}) {
+		sparse_gp->m_bBranchPredMeanFast = fast;
+		check_stress_fd(*sparse_gp, calcs, s3);
+	}
+#else
+	check_stress_fd(*sparse_gp, calcs, s3);
+#endif
+}
+
+
+TEST_F(SparseGPStressTest, StrainFiniteDifferenceB2B3) {
+#ifdef SKIP_FD_TESTS
+	GTEST_SKIP() << "Finite differences need full-precision storage";
+#endif
+	CXF_B3 descriptor_3(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, {nos, 4, 2});
+	std::vector<CXF_Descriptor*> calcs = {descriptor, &descriptor_3};
+	CXF_Structure s1 = copy_frame(*struc_1, calcs);
+	CXF_Structure s2 = copy_frame(*struc_2, calcs);
+	CXF_Structure s3 = test_frame(calcs);
+	CXF_SparseGP gp(m_IN, kernels, calcs, sigma_e, sigma_f, sigma_s);
+	train(gp, s1, s2);
+#ifdef PK_NDP_FAST_BRANCH
+	for (bool fast : {false, true}) {
+		gp.m_bBranchPredMeanFast = fast;
+		check_stress_fd(gp, calcs, s3);
+	}
+#else
+	check_stress_fd(gp, calcs, s3);
+#endif
+}
+
+
+// Non-periodic frames (volume 0) get zero stress rows, not NaN
+TEST_F(SparseGPStressTest, NonPeriodicZeroStress) {
+	std::vector<CXF_Descriptor*> calcs = {descriptor, descriptor_2};
+	CXF_Structure s1(m_IN, species, struc_1->m_positions, cutoff, calcs);
+	CXF_Structure s2(m_IN, species, struc_2->m_positions, cutoff, calcs);
+	s1.m_energy = struc_1->m_energy;
+	s1.m_forces = struc_1->m_forces;
+	s2.m_energy = struc_2->m_energy;
+	s2.m_forces = struc_2->m_forces;
+	CXF_SparseGP gp(m_IN, kernels, calcs, sigma_e, sigma_f, sigma_s);
+	train(gp, s1, s2);
+
+	auto expect_zero_stress = [&]() {
+		gp.predict_mean(s2);
+		const int sb = 1 + 3 * s2.m_noa; // First stress row
+		for (int c = 0; c < 6; c++)
+			EXPECT_EQ(s2.m_mean_efs(sb + c), 0.0) << "Stress component " << c;
+	};
+
+#ifdef PK_NDP_FAST_BRANCH
+	for (bool fast : {false, true}) {
+		gp.m_bBranchPredMeanFast = fast;
+		expect_zero_stress();
+	}
+#else
+	expect_zero_stress();
+#endif
+}
+
+#endif // PK_XFLARE_STRESS
+

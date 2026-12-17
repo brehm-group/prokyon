@@ -392,7 +392,7 @@ std::vector<CPKLAMatrixD> CXF_NormalizedDotProduct_ICM::envs_struc_grad( const C
 	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 	#endif
 
 	// s2 outermost: the force derivatives of a structure species depend on s2 alone, so this
@@ -574,7 +574,7 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::envs_struc( const CXF_ClusterDescript
 	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 	#endif
 
 	// s2 outermost: the force derivatives of a structure species depend on s2 alone, so this
@@ -742,8 +742,8 @@ CPKLAMatrixD CXF_NormalizedDotProduct_ICM::struc_struc( const CXF_DescriptorValu
 	}
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv_1 = 1.0 / struc1.m_volume;
-		const double vol_inv_2 = 1.0 / struc2.m_volume;
+		const double vol_inv_1 = (struc1.m_volume > 0.0) ? 1.0 / struc1.m_volume : 0.0;
+		const double vol_inv_2 = (struc2.m_volume > 0.0) ? 1.0 / struc2.m_volume : 0.0;
 		const std::vector<int> stress_inds { 0, 3, 5 };
 	#endif
 
@@ -1068,7 +1068,7 @@ CPKLAVectorD CXF_NormalizedDotProduct_ICM::self_kernel_struc( const CXF_Descript
 	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 		const std::vector<int> stress_inds{0, 3, 5};
 	#endif
 

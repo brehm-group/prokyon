@@ -119,7 +119,7 @@ public:
 		);
 
 
-	// Fast multi-kernel mean energy, force (and optional #ifdef PREDICT_STRESS)
+	// Fast multi-kernel mean energy, force (and optional #ifdef PK_XFLARE_STRESS)
 	// prediction. Writes result into test_structure.m_mean_efs.
 	void predict_mean(
 			const CXF_SparseGP & gp,

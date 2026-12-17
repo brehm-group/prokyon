@@ -32,7 +32,7 @@
 
 
 
-#define PK_SOURCE_VERSION "Dec 16 2026"
+#define PK_SOURCE_VERSION "Dec 17 2026"
 
 
 
@@ -64,7 +64,7 @@
 
 
 // Support for stress tensor prediction
-//#define PK_XFLARE_STRESS
+#define PK_XFLARE_STRESS
 
 // Compute SOR uncertainty along with prediction?
 //#define PK_XFLARE_COMPUTE_SOR

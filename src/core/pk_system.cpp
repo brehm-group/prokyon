@@ -505,7 +505,6 @@ bool CPKSnapshot::ComputeZBLForces( bool warn_close_pairs ) {
 	PK_TIMER_START_2( XFLARE_ML_ComputeZBL );
 
 	CPKZBLResult result;
-	CPKMatrix3 dummy_virial; // Not used currently
 
 	if (m_SYS.IsPeriodic())
 		result = m_SYS.m_pZBLEngine->EvaluatePeriodic(
@@ -513,13 +512,13 @@ bool CPKSnapshot::ComputeZBLForces( bool warn_close_pairs ) {
 			m_mCell,
 			m_mCellInverse,
 			m_vaZBLForces,
-			dummy_virial
+			m_mZBLVirial
 		);
 	else
 		result = m_SYS.m_pZBLEngine->EvaluateNonPeriodic(
 			m_vaPositions,
 			m_vaZBLForces,
-			dummy_virial
+			m_mZBLVirial
 		);
 
 /*	std::cout << "totalE=" << result.totalEnergy

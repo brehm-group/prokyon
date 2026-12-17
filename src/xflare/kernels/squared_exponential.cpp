@@ -296,7 +296,7 @@ CPKLAMatrixD CXF_SquaredExponential::envs_struc( const CXF_ClusterDescriptor & e
 	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 	#endif
 
 	for (int s = 0; s < n_types; s++) {
@@ -443,7 +443,7 @@ std::vector<CPKLAMatrixD> CXF_SquaredExponential::envs_struc_grad( const CXF_Clu
 	const double empty_thresh = 1.0e-8;
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 	#endif
 
 	for (int s = 0; s < n_types; s++) {
@@ -599,8 +599,8 @@ CPKLAMatrixD CXF_SquaredExponential::struc_struc( const CXF_DescriptorValues & s
 	}
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv_1 = 1.0 / struc1.m_volume;
-		const double vol_inv_2 = 1.0 / struc2.m_volume;
+		const double vol_inv_1 = (struc1.m_volume > 0.0) ? 1.0 / struc1.m_volume : 0.0;
+		const double vol_inv_2 = (struc2.m_volume > 0.0) ? 1.0 / struc2.m_volume : 0.0;
 		const std::vector<int> stress_inds{0, 3, 5};
 	#endif
 
@@ -905,7 +905,7 @@ CPKLAVectorD CXF_SquaredExponential::self_kernel_struc( const CXF_DescriptorValu
 	CPKLAVectorD kernel_vector = CPKLAVectorD::Zero( m_IN, n_elements );
 
 	#ifdef PK_XFLARE_STRESS
-		const double vol_inv = 1.0 / struc.m_volume;
+		const double vol_inv = (struc.m_volume > 0.0) ? 1.0 / struc.m_volume : 0.0;
 		const std::vector<int> stress_inds{0, 3, 5};
 	#endif
 
