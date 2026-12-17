@@ -1294,12 +1294,28 @@ _nopredict:
 			// and re-predict the first 10 frames again...
 
 			const int n_atoms = model->GetAtomCount();
+			const int n_steps = std::min( 10, model->GetTrainingStructureCount() );
+
+			// Replicate the periodic cell for large system scaling tests
+			const int replicate_x = 1;
+			const int replicate_y = 1;
+			const int replicate_z = 1;
+			const int replicate_factor = replicate_x * replicate_y * replicate_z;
+			const int n_atoms_eff = n_atoms * replicate_factor;
+
+			if ((replicate_factor != 1) && !periodic) {
+				m_IN.pkiprintf_err( "\nError: Replicating the cell requires periodic system.\n\n" );
+				PKABORT;
+			}
 
 			CXF_SparseGP & sparsegp = *(CXF_SparseGP*)model->GetInternalPointer_SparseGP();
 
-			m_IN.pkiprintf( "Re-predicting 10 frames with exact model...\n" );
 
-			for (z=0;z<10;z++) {
+			// Have to re-predict all frames with the final state of the SparseGP model
+
+			m_IN.pkiprintf( "Re-predicting %d frames with exact model...\n", n_steps );
+
+			for (z=0;z<n_steps;z++) {
 				CPKSnapshot_XFlare & snap = *model->GetTrainingStructure( z );
 				CXF_Structure & str = *(CXF_Structure*)snap.m_pStructure;
 				sparsegp.predict_mean( str, false );
@@ -1308,18 +1324,13 @@ _nopredict:
 					snap.m_vaPredictedForces[ z2 ][ 0 ] = str.m_mean_efs( z2*3+1 ) /* / model->m_fUnitFactor */;
 					snap.m_vaPredictedForces[ z2 ][ 1 ] = str.m_mean_efs( z2*3+2 ) /* / model->m_fUnitFactor */;
 					snap.m_vaPredictedForces[ z2 ][ 2 ] = str.m_mean_efs( z2*3+3 ) /* / model->m_fUnitFactor */;
+					if (model->IsZBLActive())
+						snap.m_vaPredictedForces[ z2 ] += snap.m_vaZBLForces[ z2 ];
 				}
 				m_IN.pkiprintf( "." );
 			}
 
 			m_IN.pkiprintf( "Done.\n" );
-
-
-			const int replicate_x = 1;
-			const int replicate_y = 1;
-			const int replicate_z = 1;
-			const int replicate_factor = replicate_x * replicate_y * replicate_z;
-			const int n_atoms_eff = n_atoms * replicate_factor;
 
 
 			double cell[ 9 ];
@@ -1339,7 +1350,7 @@ _nopredict:
 
 			if (replicate_factor != 1) {
 				m_IN.pkiprintf( "Replicating periodic cell by %d x %d x %d ...\n", replicate_x, replicate_y, replicate_z );
-				for (z=0;z<10;z++) {
+				for (z=0;z<n_steps;z++) {
 					CPKSnapshot_XFlare & snap = *model->GetTrainingStructure( z );
 					snap.m_vaPositions.resize( n_atoms_eff );
 					snap.m_vaPredictedForces.resize( n_atoms_eff );
@@ -1381,9 +1392,15 @@ _nopredict:
 
 			CXF_FastPotential fastpot( m_IN );
 
-			for (int z0=0;z0<5;z0++) {
+			const int n_tols = 4;
 
-				m_IN.pkiprintf( "\n\n############ Run %d/5 ##########\n\n", z0+1 );
+			for (int z0=0;z0<n_tols;z0++) {
+
+				// Only do the force_tol == 0 run?
+				//if (z0 == 1)
+				//	break;
+
+				m_IN.pkiprintf( "\n\n############ Run %d/%d ##########\n\n", z0+1, n_tols );
 
 				FastPotBuildOptions opts;
 
@@ -1392,24 +1409,24 @@ _nopredict:
 						opts.force_tol = 0.0;   // 0.0 = high-accuracy (<1e-3); e.g. 0.5 or 2.0 = rough mode
 						break;
 					case 1:
-						opts.force_tol = 0.25;
+						opts.force_tol = 0.05;
 						break;
 					case 2:
 						opts.force_tol = 0.5;
 						break;
 					case 3:
-						opts.force_tol = 2.0;
-						break;
-					case 4:
 						opts.force_tol = 5.0;
 						break;
+					default:
+						m_IN.pkiprintf_err( "\nError: Invalid tolerance loop value.\n\n" );
+						PKABORT;
 				}
 
 				m_IN.pkiprintf( "Using force_tol = %.3f\n", opts.force_tol );
 
 				m_IN.pkiprintf( "Constructing model...\n" );
 
-				opts.verbose   = true;
+				opts.verbose = true;
 
 				FastPotBuildReport report = fastpot.build_from_sparse_gp(
 					sparsegp,
@@ -1417,14 +1434,27 @@ _nopredict:
 					(CXF_Structure*)model->GetTrainingStructure( 0 )->m_pStructure
 				);
 
+				if (model->IsZBLActive())
+					fastpot.set_zbl(
+						model->GetSystem()->m_iaTypeOrd,
+						model->GetZBLBondLenMatrix()
+					);
+
 				m_IN.pkiprintf( "Done.\n" );
 
-				m_IN.pkiprintf( "Predicting 10 frames with fast model and comparing...\n" );
+				//DiagnoseFastPotPowerSpectrum(
+				//	m_IN,
+				//	sparsegp,
+				//	(CXF_Structure*)model->GetTrainingStructure( 0 )->m_pStructure
+				//);
+				//break;
+
+				m_IN.pkiprintf( "Predicting %d frames with fast model and comparing...\n", n_steps );
 
 
-				for (z=0;z<10;z++) {
+				for (z=0;z<n_steps;z++) {
 
-					m_IN.pkiprintf( "\n*** Step %d:\n", z+1 );
+					m_IN.pkiprintf( "\n*** Step %3d / %d:\n", z+1, n_steps );
 
 					CPKSnapshot_XFlare & snap = *model->GetTrainingStructure( z );
 
@@ -1445,13 +1475,15 @@ _nopredict:
 						NULL /* out_stress */
 					);
 
+
+					// Compute all three force error kinds E-F, E-R, F-R
 					// E - exact, F - fast, R - reference
 					double frc_rmsd_EF = 0.0;
-					double frc_max_EF = 0.0;
+					double frc_max_EF  = 0.0;
 					double frc_rmsd_ER = 0.0;
-					double frc_max_ER = 0.0;
+					double frc_max_ER  = 0.0;
 					double frc_rmsd_FR = 0.0;
-					double frc_max_FR = 0.0;
+					double frc_max_FR  = 0.0;
 
 					for (z2=0;z2<n_atoms_eff;z2++) {
 						const double tdevisq_EF =

@@ -114,10 +114,18 @@
 #endif
 
 #ifdef CXF_FASTPOT_USE_CBLAS
+	#ifdef __GNUC__
+		// Silence a -Wundef warning in cblas.h on __STDC_VERSION__
+		#pragma GCC diagnostic push
+		#pragma GCC diagnostic ignored "-Wundef"
+	#endif
 	#ifdef CXF_FASTPOT_CBLAS_HEADER
 		#include CXF_FASTPOT_CBLAS_HEADER
 	#else
 		#include <cblas.h>
+	#endif
+	#ifdef __GNUC__
+		#pragma GCC diagnostic pop
 	#endif
 #endif
 
@@ -1622,6 +1630,40 @@ static inline int fp_padded_ld( const int n_cols ) noexcept {
 }
 
 
+static inline double fp_ipow( const double u, const int p ) noexcept {
+	if (p == 0) return 1.0;
+	if (p == 1) return u;
+	if (p == 2) return u * u;
+	if (p == 3) return (u * u) * u;
+	if (p == 4) {
+		const double u2 = u * u;
+		return u2 * u2;
+	}
+	double res  = 1.0;
+	double base = u;
+	int e       = p;
+	while (e > 0) {
+		if ((e & 1) != 0)
+			res *= base;
+		base *= base;
+		e >>= 1;
+	}
+	return res;
+}
+
+
+static inline const char * fp_regime_name( const FastPotKernelRegime r ) noexcept {
+	switch (r) {
+		case FastPotKernelRegime::BlockBeta:    return "BlockBeta";
+		case FastPotKernelRegime::SpectralQ:    return "SpectralQ";
+		case FastPotKernelRegime::BlockSparseE: return "BlockSparseE";
+		case FastPotKernelRegime::LinearW:      return "LinearW";
+		case FastPotKernelRegime::SubspaceDual: return "SubspaceDual";
+		default:                                return "Auto";
+	}
+}
+
+
 struct B2BlockMeta {
 	int s1     = 0;
 	int s2     = 0;
@@ -1636,8 +1678,8 @@ struct B2SpeciesModel {
 
 	int orig_rank       = 0;
 	int kept_rank       = 0;
-	int r64             = 0; // FP64 head modes (SpectralQ)
-	int r32             = 0; // FP32/BF16 tail modes (SpectralQ)
+	int r64             = 0; // FP64 head modes (SpectralQ / SubspaceDual)
+	int r32             = 0; // FP32/BF16 tail modes (SpectralQ / SubspaceDual)
 	int n_total_blocks  = 0;
 	int n_active_blocks = 0;
 
@@ -1649,49 +1691,56 @@ struct B2SpeciesModel {
 	std::vector<int> active_blocks;
 	std::vector<int> blk_to_act; // [n_blocks]
 
-	// --- Regime I: Exact two-sided block-sparse beta_s ---
+	// --- Regime I: Exact two-sided block-sparse beta_s (power == 2) ---
 	// Upper-triangular block pairs (bi <= bj) indexed by fp_pair_block_id(bi, bj, n_active_blocks).
 	// Block (bi, bj) is column-major (n_cols(bi) x n_cols(bj)).
 	bool beta_is_fp32 = false;
 	std::vector<std::vector<double>> beta_d;
 	std::vector<std::vector<float>>  beta_f;
 
-	// --- Regime II: Orthonormal spectral factorization beta_s = Q64 L64 Q64^T + Q32 L32 Q32^T ---
-	std::vector<double> lam64; // [r64]
-	std::vector<double> lam32; // [r32]
-	// Indexed by active block bi in [0, n_active_blocks):
+	// --- Regime II (SpectralQ, power == 2) & Regime V (SubspaceDual, power >= 3) ---
+	// Q64/Q32/Q16 hold the orthonormal spatial basis (eigenvectors Q_s for SpectralQ;
+	// Active-Subspace basis U_s for SubspaceDual), indexed by active block bi.
+	std::vector<double> lam64; // [r64] (SpectralQ only)
+	std::vector<double> lam32; // [r32] (SpectralQ only)
 	std::vector<std::vector<double>>   Q64; // (n_cols x r64), col-major FP64
 	std::vector<std::vector<float>>    Q32; // (n_cols x r32), col-major FP32
 	std::vector<std::vector<uint16_t>> Q16; // (n_cols x r32), col-major BF16 (when use_bf16_compute)
 
-	// --- Regime III: Block-sparse dual E_sub_T (extensible to power >= 3 / ultra-sparse) ---
-	int n_sparse = 0;
-	std::vector<double> inv_ni;
-	std::vector<double> sa;
-	std::vector<std::vector<int>>    e_rows;  // [n_active_blocks]
-	std::vector<std::vector<double>> E_sub_T; // [n_active_blocks], (n_cols x mb), col-major FP64
+	// --- Regime III (BlockSparseE) & Regime V (SubspaceDual) dual weights ---
+	int n_sparse = 0;                  // Number of valid sparse environments M
+	std::vector<double> sa;            // [n_sparse], sig_sq * alpha_i
+	std::vector<double> C_T;           // SubspaceDual: col-major (n_sparse x kept_rank), [head64 | tail32]
+	std::vector<std::vector<int>>    e_rows;  // BlockSparseE: [n_active_blocks], indices in [0, n_sparse)
+	std::vector<std::vector<double>> E_sub_T; // BlockSparseE: [n_active_blocks], pre-normalized (n_cols x mb)
+
+	// --- Regime IV: Exact single-vector collapse (LinearW, power == 1) ---
+	std::vector<std::vector<double>> W_lin;   // [n_active_blocks], length n_cols
 
 	size_t ram_bytes() const {
 		size_t b = 0;
 		for (size_t i = 0; i < beta_d.size(); i++) b += beta_d[ i ].size() * sizeof(double);
 		for (size_t i = 0; i < beta_f.size(); i++) b += beta_f[ i ].size() * sizeof(float);
-		b += lam64.size() * sizeof(double) + lam32.size() * sizeof(double);
+		b += (lam64.size() + lam32.size() + sa.size() + C_T.size()) * sizeof(double);
 		for (size_t i = 0; i < Q64.size(); i++) b += Q64[ i ].size() * sizeof(double);
 		for (size_t i = 0; i < Q32.size(); i++) b += Q32[ i ].size() * sizeof(float);
 		for (size_t i = 0; i < Q16.size(); i++) b += Q16[ i ].size() * sizeof(uint16_t);
+		for (size_t i = 0; i < e_rows.size(); i++) b += e_rows[ i ].size() * sizeof(int);
 		for (size_t i = 0; i < E_sub_T.size(); i++) b += E_sub_T[ i ].size() * sizeof(double);
+		for (size_t i = 0; i < W_lin.size(); i++) b += W_lin[ i ].size() * sizeof(double);
 		return b;
 	}
 
 	size_t est_file_bytes() const {
-		size_t b = 128; // metadata overhead
+		size_t b = 128;
 		if (regime == FastPotKernelRegime::BlockBeta) {
 			for (size_t i = 0; i < beta_d.size(); i++)
 				b += beta_d[ i ].size() * (use_fp16_disk ? sizeof(uint16_t) : sizeof(double));
 			for (size_t i = 0; i < beta_f.size(); i++)
 				b += beta_f[ i ].size() * (use_fp16_disk ? sizeof(uint16_t) : sizeof(float));
-		} else if (regime == FastPotKernelRegime::SpectralQ) {
-			b += (lam64.size() + lam32.size()) * sizeof(double);
+		} else if ((regime == FastPotKernelRegime::SpectralQ) ||
+				   (regime == FastPotKernelRegime::SubspaceDual)) {
+			b += (lam64.size() + lam32.size() + sa.size() + C_T.size()) * sizeof(double);
 			for (size_t i = 0; i < Q64.size(); i++)
 				b += Q64[ i ].size() * sizeof(double);
 			const size_t tail_elem_sz = (use_fp16_disk || use_bf16_compute) ? sizeof(uint16_t) : sizeof(float);
@@ -1702,9 +1751,12 @@ struct B2SpeciesModel {
 					b += Q16[ i ].size() * sizeof(uint16_t);
 			}
 		} else if (regime == FastPotKernelRegime::BlockSparseE) {
-			b += (inv_ni.size() + sa.size()) * sizeof(double);
+			b += sa.size() * sizeof(double);
 			for (size_t i = 0; i < E_sub_T.size(); i++)
 				b += e_rows[ i ].size() * sizeof(int) + E_sub_T[ i ].size() * sizeof(double);
+		} else if (regime == FastPotKernelRegime::LinearW) {
+			for (size_t i = 0; i < W_lin.size(); i++)
+				b += W_lin[ i ].size() * sizeof(double);
 		}
 		return b;
 	}
@@ -2088,10 +2140,14 @@ static void evaluate_zbl_from_neighbors(
 	double v0 = 0.0, v1 = 0.0, v2 = 0.0, v3 = 0.0, v4 = 0.0, v5 = 0.0;
 
 	if (!has_ghosts) {
+
 		// Direct per-atom accumulation: zero locks, zero thread-local force buffer, zero reduction.
 		// Run serially for small systems (< 2048 atoms) to avoid OpenMP barrier overhead (~15-25 us).
-		//const int max_thr = (n_atoms >= 2048) ? fp_max_threads() : 1;
-		const int max_thr = (n_atoms >= 512) ? fp_max_threads() : 1; // (and use_thr for has_ghosts)
+
+		#if defined(_OPENMP) && !defined(CXF_FASTPOT_NO_OMP)
+			//const int max_thr = (n_atoms >= 2048) ? fp_max_threads() : 1;
+			const int max_thr = (n_atoms >= 512) ? fp_max_threads() : 1; // (and use_thr for has_ghosts)
+		#endif
 
 		FP_OMP( parallel num_threads(max_thr) if(max_thr > 1) reduction(+:z_energy,z_cap_x2,v0,v1,v2,v3,v4,v5) )
 		{
@@ -2655,6 +2711,7 @@ static void evaluate_zbl_from_positions(
 
 
 struct FastPotWorkspace {
+
 	// Persistent reusable buffers across MD steps (zero per-step heap allocs)
 	AlignedBuffer<double>   sbv_buf;        // [n_atoms * n_bond], col-major per atom
 	AlignedBuffer<double>   w_bond_buf;     // [n_atoms * n_bond], col-major per atom
@@ -2670,6 +2727,7 @@ struct FastPotWorkspace {
 	AlignedBuffer<double>   beta_v_buf;     // packed block V (Regime I)
 	AlignedBuffer<float>    beta_sf_buf;    // packed block S FP32 (Regime I rough)
 	AlignedBuffer<float>    beta_vf_buf;    // packed block V FP32 (Regime I rough)
+	AlignedBuffer<double>   bse_dot_buf;    // BlockSparseE dot/W scratch (overwritten in-place in P2b)
 
 	// Reusable internal neighbor list for predict_from_positions()
 	std::vector<int>    nl_offsets;
@@ -2701,6 +2759,8 @@ struct FastPotWorkspace {
 	std::vector<size_t>                        b2_z64_sp_off;
 	std::vector<size_t>                        b2_z32_sp_off;
 	std::vector<int>                           b2_atom_pos_in_sp;
+	std::vector<std::vector<std::vector<int>>> b2_bse_blk_atoms;
+	std::vector<size_t>                        b2_bse_dot_sp_off;
 
 	PaddedSpinLock * ensure_atom_locks( const size_t needed ) {
 		if (needed > atom_locks_cap) {
@@ -2861,8 +2921,38 @@ struct CXF_FastPotential::Impl {
 namespace {
 
 
+static void fp_sym_eig_d(
+		const Eigen::MatrixXd & M_in,
+		Eigen::MatrixXd & vecs,
+		std::vector<double> & evals
+	) {
+
+	const int n = (int)M_in.rows();
+	evals.assign( (size_t)n, 0.0 );
+	vecs = M_in;
+	if (n <= 0)
+		return;
+
+	#ifdef CXF_FASTPOT_USE_LAPACKE
+		const lapack_int info = LAPACKE_dsyevd(
+			LAPACK_COL_MAJOR, 'V', 'U',
+			(lapack_int)n, vecs.data(), (lapack_int)n, evals.data()
+		);
+		if (info == 0)
+			return;
+	#endif
+
+	Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es( M_in );
+	vecs = es.eigenvectors();
+	const Eigen::VectorXd & ev = es.eigenvalues();
+	for (int i = 0; i < n; i++)
+		evals[ i ] = ev( i );
+}
+
+
 struct B2SpeciesSpectrum {
 	int s         = 0;
+	int power     = 2;
 	int n_sparse  = 0;
 	int n_valid   = 0;
 	int d_act     = 0;
@@ -2871,18 +2961,29 @@ struct B2SpeciesSpectrum {
 	std::vector<int> active_blocks; // original block IDs present in sparse set
 	std::vector<int> blk_row_off;   // [active_blocks.size() + 1] inside d_act
 
-	// If has_direct_beta is true (d_act <= n_valid, exact BlockBeta fast path),
-	// beta_direct holds the exact (d_act x d_act) matrix directly without eigensolve.
+	// power == 1: exact single-vector collapse
+	bool            has_linear_w = false;
+	Eigen::VectorXd w_linear;
+
+	// power >= 1: direct FP64 block-sparse E_sub_T (zero QR/eig)
+	bool                             has_block_sparse_e = false;
+	std::vector<double>              sa;          // [n_valid]
+	std::vector<std::vector<int>>    blk_e_rows;  // [active_blocks.size()]
+	std::vector<std::vector<double>> blk_E_sub_T; // [active_blocks.size()]
+
+	// power == 2: exact direct BlockBeta (d_act <= n_valid, force_tol <= 0)
 	bool            has_direct_beta = false;
 	Eigen::MatrixXd beta_direct;
 
-	// Spectral representation: beta_act = (Q_basis * V_eig) * diag(lam) * (Q_basis * V_eig)^T
-	// If has_v is false (d_act <= n_valid with eigensolve), Q_basis already holds Q_eig.
-	bool                has_v = false;
-	Eigen::MatrixXd     Q_basis; // (d_act x basis_cols)
-	Eigen::MatrixXd     V_eig;   // (basis_cols x basis_cols) if has_v
-	std::vector<double> lam;     // [orig_rank]
-	std::vector<double> amp_sq;  // [orig_rank] mean_i (q_m^T d_hat_i)^2 over valid sparse envs
+	// power == 2 (SpectralQ) or power >= 3 (SubspaceDual Active Subspace)
+	bool                has_subspace_dual = false;
+	bool                has_v             = false;
+	Eigen::MatrixXd     Q_basis;  // (d_act x basis_cols)
+	Eigen::MatrixXd     V_eig;    // (basis_cols x basis_cols) if has_v
+	Eigen::MatrixXd     CT_full;  // (n_valid x orig_rank), SubspaceDual only
+	std::vector<double> lam;      // [orig_rank], power == 2 only
+	std::vector<double> amp_sq;   // [orig_rank], power == 2 only
+	std::vector<double> as_score; // [orig_rank], descending s_m, SubspaceDual only
 };
 
 
@@ -3028,8 +3129,9 @@ static void compute_b2_species_spectrum(
 		const double t0 = fp_wtime();
 	#endif
 
-	spec = B2SpeciesSpectrum();
-	spec.s = s;
+	spec       = B2SpeciesSpectrum();
+	spec.s     = s;
+	spec.power = kern.power;
 
 	#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 		const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & E = envs.m_descriptors[ s ];
@@ -3076,14 +3178,22 @@ static void compute_b2_species_spectrum(
 	if (n_valid == 0)
 		return;
 
-	// Precompute original column indices for every species-pair block & detect active blocks
 	const int nos      = kern.nos;
 	const int n_blocks = kern.n_blocks;
 	const int n_radial = kern.n_radial;
 	const int n_l      = kern.n_l;
+	const int power    = kern.power;
 	const size_t ld_E  = (size_t)n_sp;
 
+	const bool want_block_sparse_e =
+		(opts.force_regime == FastPotKernelRegime::BlockSparseE) ||
+		((power >= 3) && (opts.force_tol <= 0.0) && (opts.force_regime != FastPotKernelRegime::SubspaceDual));
+	const bool want_linear_w =
+		(power == 1) && !want_block_sparse_e;
+
+	// Precompute original column indices & detect active blocks (+ nonzero row lists when needed)
 	std::vector<std::vector<int>> blk_orig_cols( (size_t)n_blocks );
+	std::vector<std::vector<int>> blk_rows_all( (size_t)n_blocks );
 	std::vector<uint8_t> blk_active( (size_t)n_blocks, 0 );
 
 	FP_OMP( parallel for schedule(dynamic, 1) )
@@ -3098,47 +3208,54 @@ static void compute_b2_species_spectrum(
 		const int r2_off = kern.rad_off[ bm.s2 ];
 
 		if (bm.s1 == bm.s2) {
-			for (int n1_loc = 0; n1_loc < bm.N1; n1_loc++) {
-				const int n1 = r1_off + n1_loc;
-				for (int n2_loc = n1_loc; n2_loc < bm.N1; n2_loc++) {
-					const int n2 = r2_off + n2_loc;
+			for (int n1 = 0; n1 < bm.N1; n1++)
+				for (int n2 = n1; n2 < bm.N1; n2++)
 					for (int l = 0; l < n_l; l++)
-						cols.push_back( (int)fp_b2_orig_col( n1, n2, l, n_radial, n_l ) );
-				}
-			}
+						cols.push_back( (int)fp_b2_orig_col( r1_off + n1, r2_off + n2, l, n_radial, n_l ) );
 		} else {
-			for (int n1_loc = 0; n1_loc < bm.N1; n1_loc++) {
-				const int n1 = r1_off + n1_loc;
-				for (int n2_loc = 0; n2_loc < bm.N2; n2_loc++) {
-					const int n2 = r2_off + n2_loc;
+			for (int n1 = 0; n1 < bm.N1; n1++)
+				for (int n2 = 0; n2 < bm.N2; n2++)
 					for (int l = 0; l < n_l; l++)
-						cols.push_back( (int)fp_b2_orig_col( n1, n2, l, n_radial, n_l ) );
-				}
-			}
+						cols.push_back( (int)fp_b2_orig_col( r1_off + n1, r2_off + n2, l, n_radial, n_l ) );
 		}
 
-		bool any_nz = false;
-		for (int c = 0; (c < bm.n_cols) && !any_nz; c++) {
-			#ifdef PK_XFLARE_LOWPREC_DESC_VALS
-				const CPKCustomFloat_DescVals * src = E_ptr + (size_t)cols[ c ] * ld_E;
-				for (int v = 0; v < n_valid; v++) {
-					if ((double)src[ valid_rows[ v ] ] != 0.0) {
-						any_nz = true;
-						break;
+		if (want_block_sparse_e) {
+			std::vector<uint8_t> rnz( (size_t)n_valid, 0 );
+			for (int c = 0; c < bm.n_cols; c++) {
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					const CPKCustomFloat_DescVals * src = E_ptr + (size_t)cols[ c ] * ld_E;
+					for (int v = 0; v < n_valid; v++)
+						if ((double)src[ valid_rows[ v ] ] != 0.0) rnz[ v ] = 1;
+				#else
+					const double * src = E_ptr + (size_t)cols[ c ] * ld_E;
+					for (int v = 0; v < n_valid; v++)
+						if (src[ valid_rows[ v ] ] != 0.0) rnz[ v ] = 1;
+				#endif
+			}
+			std::vector<int> & er = blk_rows_all[ b ];
+			er.reserve( (size_t)n_valid );
+			for (int v = 0; v < n_valid; v++)
+				if (rnz[ v ]) er.push_back( v );
+			if (!er.empty())
+				blk_active[ b ] = 1;
+		} else {
+			bool any_nz = false;
+			for (int c = 0; (c < bm.n_cols) && !any_nz; c++) {
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					const CPKCustomFloat_DescVals * src = E_ptr + (size_t)cols[ c ] * ld_E;
+					for (int v = 0; v < n_valid; v++) {
+						if ((double)src[ valid_rows[ v ] ] != 0.0) { any_nz = true; break; }
 					}
-				}
-			#else
-				const double * src = E_ptr + (size_t)cols[ c ] * ld_E;
-				for (int v = 0; v < n_valid; v++) {
-					if (src[ valid_rows[ v ] ] != 0.0) {
-						any_nz = true;
-						break;
+				#else
+					const double * src = E_ptr + (size_t)cols[ c ] * ld_E;
+					for (int v = 0; v < n_valid; v++) {
+						if (src[ valid_rows[ v ] ] != 0.0) { any_nz = true; break; }
 					}
-				}
-			#endif
+				#endif
+			}
+			if (any_nz)
+				blk_active[ b ] = 1;
 		}
-		if (any_nz)
-			blk_active[ b ] = 1;
 	}
 
 	spec.blk_row_off.push_back( 0 );
@@ -3149,15 +3266,103 @@ static void compute_b2_species_spectrum(
 		}
 	}
 
-	const int d_act = spec.blk_row_off.back();
-	spec.d_act      = d_act;
+	const int d_act     = spec.blk_row_off.back();
+	const int n_act_blk = (int)spec.active_blocks.size();
+	spec.d_act          = d_act;
 	if (d_act == 0)
 		return;
 
+	// --- Fast path A: power == 1 (LinearW exact single-vector collapse) ---
+	if (want_linear_w) {
+		spec.has_linear_w = true;
+		spec.orig_rank    = 1;
+		spec.w_linear.setZero( d_act );
+
+		std::vector<double> w_scale( (size_t)n_valid );
+		for (int v = 0; v < n_valid; v++)
+			w_scale[ v ] = inv_ni[ v ] * a_vec[ v ];
+
+		FP_OMP( parallel for schedule(dynamic, 1) )
+		for (int bi = 0; bi < n_act_blk; bi++) {
+			const int b      = spec.active_blocks[ bi ];
+			const int row0   = spec.blk_row_off[ bi ];
+			const int n_cols = kern.b2_blocks[ b ].n_cols;
+			const std::vector<int> & cols = blk_orig_cols[ b ];
+
+			for (int c = 0; c < n_cols; c++) {
+				double acc = 0.0;
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					const CPKCustomFloat_DescVals * src = E_ptr + (size_t)cols[ c ] * ld_E;
+					for (int v = 0; v < n_valid; v++)
+						acc += (double)src[ valid_rows[ v ] ] * w_scale[ v ];
+				#else
+					const double * src = E_ptr + (size_t)cols[ c ] * ld_E;
+					for (int v = 0; v < n_valid; v++)
+						acc += src[ valid_rows[ v ] ] * w_scale[ v ];
+				#endif
+				spec.w_linear( row0 + c ) = acc;
+			}
+		}
+
+		#ifdef CXF_FASTPOT_PROFILE
+			FP_PRINTF( inst, "  [FastPot Build sp=%d] LinearW (p=1): d_act=%d M=%d | %.1f ms\n",
+				s, d_act, n_valid, (fp_wtime() - t0) * 1e3 );
+		#endif
+		return;
+	}
+
+	// --- Fast path B: Direct FP64 BlockSparseE (zero QR/eig) ---
+	if (want_block_sparse_e) {
+		spec.has_block_sparse_e = true;
+		spec.orig_rank          = n_valid;
+		spec.sa                 = std::move( a_vec );
+		spec.blk_e_rows.resize( (size_t)n_act_blk );
+		spec.blk_E_sub_T.resize( (size_t)n_act_blk );
+
+		FP_OMP( parallel for schedule(dynamic, 1) )
+		for (int bi = 0; bi < n_act_blk; bi++) {
+			const int b      = spec.active_blocks[ bi ];
+			const int n_cols = kern.b2_blocks[ b ].n_cols;
+			const std::vector<int> & cols = blk_orig_cols[ b ];
+			spec.blk_e_rows[ bi ]         = std::move( blk_rows_all[ b ] );
+			const std::vector<int> & er   = spec.blk_e_rows[ bi ];
+			const int mb                  = (int)er.size();
+
+			std::vector<double> & dst = spec.blk_E_sub_T[ bi ];
+			dst.resize( (size_t)n_cols * (size_t)mb );
+			double * dst_base = dst.data();
+
+			for (int r0 = 0; r0 < mb; r0 += 64) {
+				const int rb = std::min( 64, mb - r0 );
+				for (int c = 0; c < n_cols; c++) {
+					#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+						const CPKCustomFloat_DescVals * src = E_ptr + (size_t)cols[ c ] * ld_E;
+						for (int r = 0; r < rb; r++) {
+							const int v = er[ r0 + r ];
+							dst_base[ (size_t)(r0 + r) * (size_t)n_cols + (size_t)c ] =
+								(double)src[ valid_rows[ v ] ] * inv_ni[ v ];
+						}
+					#else
+						const double * src = E_ptr + (size_t)cols[ c ] * ld_E;
+						for (int r = 0; r < rb; r++) {
+							const int v = er[ r0 + r ];
+							dst_base[ (size_t)(r0 + r) * (size_t)n_cols + (size_t)c ] =
+								src[ valid_rows[ v ] ] * inv_ni[ v ];
+						}
+					#endif
+				}
+			}
+		}
+
+		#ifdef CXF_FASTPOT_PROFILE
+			FP_PRINTF( inst, "  [FastPot Build sp=%d] BlockSparseE (p=%d): d_act=%d M=%d | %.1f ms\n",
+				s, power, d_act, n_valid, (fp_wtime() - t0) * 1e3 );
+		#endif
+		return;
+	}
+
 	// Assemble normalized compact sparse descriptor matrix E_hat (d_act x n_valid), col-major
 	Eigen::MatrixXd E_hat( d_act, n_valid );
-	const int n_act_blk = (int)spec.active_blocks.size();
-
 	FP_OMP( parallel for schedule(dynamic, 1) )
 	for (int bi = 0; bi < n_act_blk; bi++) {
 		const int b      = spec.active_blocks[ bi ];
@@ -3182,7 +3387,133 @@ static void compute_b2_species_spectrum(
 		const double t1 = fp_wtime();
 	#endif
 
-	// Direct beta_s fast path when d_act <= n_valid and no spectral pruning is requested
+	// --- Path C: power >= 3 Active-Subspace factorization (SubspaceDual) ---
+	if (power >= 3) {
+		const bool use_qr = (d_act > n_valid);
+		const int r       = use_qr ? n_valid : d_act;
+		Eigen::MatrixXd R;
+
+		if (!use_qr) {
+			R = std::move( E_hat );
+		} else {
+			R = Eigen::MatrixXd::Zero( n_valid, n_valid );
+			#ifdef CXF_FASTPOT_USE_LAPACKE
+				spec.Q_basis = std::move( E_hat );
+				std::vector<double> tau( (size_t)n_valid, 0.0 );
+				const lapack_int info_qr = LAPACKE_dgeqrf(
+					LAPACK_COL_MAJOR, (lapack_int)d_act, (lapack_int)n_valid,
+					spec.Q_basis.data(), (lapack_int)d_act, tau.data()
+				);
+				if (info_qr != 0) {
+					FP_ERR( inst, "\nCXF_FastPotential: Error: LAPACKE_dgeqrf failed (info=%d).\n\n", (int)info_qr );
+					FP_ABORT();
+				}
+				for (int c = 0; c < n_valid; c++)
+					std::memcpy( R.col( c ).data(), spec.Q_basis.col( c ).data(), (size_t)(c + 1) * sizeof(double) );
+				const lapack_int info_q = LAPACKE_dorgqr(
+					LAPACK_COL_MAJOR, (lapack_int)d_act, (lapack_int)n_valid, (lapack_int)n_valid,
+					spec.Q_basis.data(), (lapack_int)d_act, tau.data()
+				);
+				if (info_q != 0) {
+					FP_ERR( inst, "\nCXF_FastPotential: Error: LAPACKE_dorgqr failed (info=%d).\n\n", (int)info_q );
+					FP_ABORT();
+				}
+			#else
+				Eigen::HouseholderQR<Eigen::MatrixXd> qr( E_hat );
+				R.triangularView<Eigen::Upper>() = qr.matrixQR().topRows( n_valid ).triangularView<Eigen::Upper>();
+				spec.Q_basis = qr.householderQ() * Eigen::MatrixXd::Identity( d_act, n_valid );
+			#endif
+		}
+
+		#ifdef CXF_FASTPOT_PROFILE
+			const double t2 = fp_wtime();
+		#endif
+
+		// G = R^T * R, K = G^{o(power-1)} (PSD by Schur product theorem)
+		Eigen::MatrixXd G( n_valid, n_valid );
+		fp_gemm_d( true, false, n_valid, n_valid, r, 1.0, R.data(), r, R.data(), r, 0.0, G.data(), n_valid );
+		G = 0.5 * (G + G.transpose());
+
+		Eigen::MatrixXd K( n_valid, n_valid );
+		for (int j = 0; j < n_valid; j++) {
+			const double * gc = G.col( j ).data();
+			double * kc       = K.col( j ).data();
+			for (int i = 0; i < n_valid; i++)
+				kc[ i ] = fp_ipow( gc[ i ], power - 1 );
+		}
+
+		Eigen::MatrixXd W_k;
+		std::vector<double> mu_k;
+		fp_sym_eig_d( K, W_k, mu_k );
+		for (int j = 0; j < n_valid; j++) {
+			const double sc = (mu_k[ j ] > 0.0) ? std::sqrt( mu_k[ j ] ) : 0.0;
+			W_k.col( j ) *= sc;
+		}
+
+		// Linear-cancellation OOD factor A = (R * diag(a)) * F
+		Eigen::MatrixXd Ra = R;
+		FP_OMP( parallel for schedule(static) )
+		for (int i = 0; i < n_valid; i++)
+			Ra.col( i ) *= a_vec[ i ];
+
+		Eigen::MatrixXd A( r, n_valid );
+		fp_gemm_d( false, false, r, n_valid, n_valid, 1.0, Ra.data(), r, W_k.data(), n_valid, 0.0, A.data(), r );
+
+		// Active-Subspace gradients H = R * W_grad, W_grad(i,j) = power * a_i * G(i,j)^(power-1)
+		const double dp = (double)power;
+		for (int j = 0; j < n_valid; j++) {
+			const double * gc = G.col( j ).data();
+			double * kc       = K.col( j ).data();
+			for (int i = 0; i < n_valid; i++)
+				kc[ i ] = (dp * a_vec[ i ]) * fp_ipow( gc[ i ], power - 1 );
+		}
+
+		Eigen::MatrixXd H( r, n_valid );
+		fp_gemm_d( false, false, r, n_valid, n_valid, 1.0, R.data(), r, K.data(), n_valid, 0.0, H.data(), r );
+
+		constexpr double eps_ood = 1.0e-3;
+		const double ood_w       = (eps_ood * dp) * (eps_ood * dp);
+		Eigen::MatrixXd S_as( r, r );
+		fp_gemm_d( false, true, r, r, n_valid, 1.0 / (double)n_valid, H.data(), r, H.data(), r, 0.0, S_as.data(), r );
+		fp_gemm_d( false, true, r, r, n_valid, ood_w, A.data(), r, A.data(), r, 1.0, S_as.data(), r );
+		S_as = 0.5 * (S_as + S_as.transpose());
+
+		Eigen::MatrixXd Vas_raw;
+		std::vector<double> evas_raw;
+		fp_sym_eig_d( S_as, Vas_raw, evas_raw );
+
+		Eigen::MatrixXd V_desc( r, r );
+		spec.as_score.resize( (size_t)r );
+		for (int m = 0; m < r; m++) {
+			const int src      = r - 1 - m;
+			spec.as_score[ m ] = (evas_raw[ src ] > 0.0) ? std::sqrt( evas_raw[ src ] ) : 0.0;
+			V_desc.col( m )    = Vas_raw.col( src );
+		}
+
+		// Precompute full compressed coordinate matrix CT_full = R^T * V_desc (n_valid x r)
+		spec.CT_full.resize( n_valid, r );
+		fp_gemm_d( true, false, n_valid, r, r, 1.0, R.data(), r, V_desc.data(), r, 0.0, spec.CT_full.data(), n_valid );
+
+		spec.has_subspace_dual = true;
+		spec.orig_rank         = r;
+		spec.sa                = std::move( a_vec );
+		if (use_qr) {
+			spec.has_v = true;
+			spec.V_eig = std::move( V_desc );
+		} else {
+			spec.has_v   = false;
+			spec.Q_basis = std::move( V_desc );
+		}
+
+		#ifdef CXF_FASTPOT_PROFILE
+			const double t3 = fp_wtime();
+			FP_PRINTF( inst, "  [FastPot Build sp=%d] SubspaceDual (p=%d): d_act=%d M=%d | assemble=%.1f  QR=%.1f  ActSub=%.1f ms\n",
+				s, power, d_act, n_valid, (t1 - t0) * 1e3, (t2 - t1) * 1e3, (t3 - t2) * 1e3 );
+		#endif
+		return;
+	}
+
+	// --- Path D: power == 2 (Direct BlockBeta or SpectralQ) ---
 	const double active_frac  = (nos <= 2) ? 1.0 : 0.55;
 	const size_t beta_bytes   = ((size_t)d_act * (size_t)(d_act + 1) / 2) * sizeof(double);
 	const bool want_direct_beta =
@@ -3216,7 +3547,6 @@ static void compute_b2_species_spectrum(
 		return;
 	}
 
-	// Spectral factorization path
 	if (d_act <= n_valid) {
 		Eigen::MatrixXd Ea( d_act, n_valid );
 		FP_OMP( parallel for schedule(static) )
@@ -3237,30 +3567,8 @@ static void compute_b2_species_spectrum(
 
 		spec.has_v     = false;
 		spec.orig_rank = d_act;
-		spec.lam.resize( (size_t)d_act );
 		spec.amp_sq.assign( (size_t)d_act, 0.0 );
-
-		#ifdef CXF_FASTPOT_USE_LAPACKE
-			spec.Q_basis = B;
-			const lapack_int info_ev = LAPACKE_dsyevd(
-				LAPACK_COL_MAJOR, 'V', 'U',
-				(lapack_int)d_act, spec.Q_basis.data(), (lapack_int)d_act,
-				spec.lam.data()
-			);
-			if (info_ev != 0) {
-				Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es( B );
-				spec.Q_basis = es.eigenvectors();
-				const Eigen::VectorXd & ev = es.eigenvalues();
-				for (int m = 0; m < d_act; m++)
-					spec.lam[ m ] = ev( m );
-			}
-		#else
-			Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es( B );
-			spec.Q_basis = es.eigenvectors();
-			const Eigen::VectorXd & ev = es.eigenvalues();
-			for (int m = 0; m < d_act; m++)
-				spec.lam[ m ] = ev( m );
-		#endif
+		fp_sym_eig_d( B, spec.Q_basis, spec.lam );
 
 		Eigen::MatrixXd Z_sp( d_act, n_valid );
 		fp_gemm_d(
@@ -3287,34 +3595,24 @@ static void compute_b2_species_spectrum(
 		#endif
 
 	} else {
-		// Standard large-D path: thin Householder QR (d_act x n_valid) -> M x M symmetric eig
 		Eigen::MatrixXd R = Eigen::MatrixXd::Zero( n_valid, n_valid );
 
 		#ifdef CXF_FASTPOT_USE_LAPACKE
 			spec.Q_basis = std::move( E_hat );
 			std::vector<double> tau( (size_t)n_valid, 0.0 );
 			const lapack_int info_qr = LAPACKE_dgeqrf(
-				LAPACK_COL_MAJOR,
-				(lapack_int)d_act, (lapack_int)n_valid,
-				spec.Q_basis.data(), (lapack_int)d_act,
-				tau.data()
+				LAPACK_COL_MAJOR, (lapack_int)d_act, (lapack_int)n_valid,
+				spec.Q_basis.data(), (lapack_int)d_act, tau.data()
 			);
 			if (info_qr != 0) {
 				FP_ERR( inst, "\nCXF_FastPotential: Error: LAPACKE_dgeqrf failed (info=%d).\n\n", (int)info_qr );
 				FP_ABORT();
 			}
-			for (int c = 0; c < n_valid; c++) {
-				std::memcpy(
-					R.col( c ).data(),
-					spec.Q_basis.col( c ).data(),
-					(size_t)(c + 1) * sizeof(double)
-				);
-			}
+			for (int c = 0; c < n_valid; c++)
+				std::memcpy( R.col( c ).data(), spec.Q_basis.col( c ).data(), (size_t)(c + 1) * sizeof(double) );
 			const lapack_int info_q = LAPACKE_dorgqr(
-				LAPACK_COL_MAJOR,
-				(lapack_int)d_act, (lapack_int)n_valid, (lapack_int)n_valid,
-				spec.Q_basis.data(), (lapack_int)d_act,
-				tau.data()
+				LAPACK_COL_MAJOR, (lapack_int)d_act, (lapack_int)n_valid, (lapack_int)n_valid,
+				spec.Q_basis.data(), (lapack_int)d_act, tau.data()
 			);
 			if (info_q != 0) {
 				FP_ERR( inst, "\nCXF_FastPotential: Error: LAPACKE_dorgqr failed (info=%d).\n\n", (int)info_q );
@@ -3345,30 +3643,8 @@ static void compute_b2_species_spectrum(
 
 		spec.has_v     = true;
 		spec.orig_rank = n_valid;
-		spec.lam.resize( (size_t)n_valid );
 		spec.amp_sq.assign( (size_t)n_valid, 0.0 );
-
-		#ifdef CXF_FASTPOT_USE_LAPACKE
-			spec.V_eig = B;
-			const lapack_int info_ev = LAPACKE_dsyevd(
-				LAPACK_COL_MAJOR, 'V', 'U',
-				(lapack_int)n_valid, spec.V_eig.data(), (lapack_int)n_valid,
-				spec.lam.data()
-			);
-			if (info_ev != 0) {
-				Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es( B );
-				spec.V_eig = es.eigenvectors();
-				const Eigen::VectorXd & ev = es.eigenvalues();
-				for (int m = 0; m < n_valid; m++)
-					spec.lam[ m ] = ev( m );
-			}
-		#else
-			Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es( B );
-			spec.V_eig = es.eigenvectors();
-			const Eigen::VectorXd & ev = es.eigenvalues();
-			for (int m = 0; m < n_valid; m++)
-				spec.lam[ m ] = ev( m );
-		#endif
+		fp_sym_eig_d( B, spec.V_eig, spec.lam );
 
 		Eigen::MatrixXd Z_sp( n_valid, n_valid );
 		fp_gemm_d(
@@ -3416,7 +3692,47 @@ static void pack_b2_species_model(
 
 	const int n_orig_blk = (int)spec.active_blocks.size();
 
-	// Fast path: direct exact BlockBeta (already assembled in spec.beta_direct)
+	// Fast path A: LinearW (power == 1)
+	if (spec.has_linear_w) {
+		out.regime          = FastPotKernelRegime::LinearW;
+		out.kept_rank       = 1;
+		out.n_active_blocks = n_orig_blk;
+		out.active_blocks   = spec.active_blocks;
+		out.W_lin.resize( (size_t)n_orig_blk );
+		for (int bi = 0; bi < n_orig_blk; bi++) {
+			out.blk_to_act[ out.active_blocks[ bi ] ] = bi;
+			const int row0 = spec.blk_row_off[ bi ];
+			const int nr   = spec.blk_row_off[ bi + 1 ] - row0;
+			out.W_lin[ bi ].assign( spec.w_linear.data() + row0, spec.w_linear.data() + row0 + nr );
+		}
+		if (opts.verbose) {
+			FP_PRINTF( inst, "  [FastPot B2 sp=%d] regime=LinearW | blks=%d/%d | FP64 | RAM=%.2f KB\n",
+				spec.s, out.n_active_blocks, out.n_total_blocks, (double)out.ram_bytes() / 1024.0 );
+		}
+		return;
+	}
+
+	// Fast path B: Direct FP64 BlockSparseE
+	if (spec.has_block_sparse_e) {
+		out.regime          = FastPotKernelRegime::BlockSparseE;
+		out.kept_rank       = spec.n_valid;
+		out.n_sparse        = spec.n_valid;
+		out.n_active_blocks = n_orig_blk;
+		out.active_blocks   = spec.active_blocks;
+		out.sa              = spec.sa;
+		out.e_rows          = spec.blk_e_rows;
+		out.E_sub_T         = spec.blk_E_sub_T;
+		for (int bi = 0; bi < n_orig_blk; bi++)
+			out.blk_to_act[ out.active_blocks[ bi ] ] = bi;
+		if (opts.verbose) {
+			FP_PRINTF( inst, "  [FastPot B2 sp=%d] regime=BlockSparseE | M=%d | blks=%d/%d | FP64 | RAM=%.2f MB\n",
+				spec.s, out.n_sparse, out.n_active_blocks, out.n_total_blocks,
+				(double)out.ram_bytes() / (1024.0 * 1024.0) );
+		}
+		return;
+	}
+
+	// Fast path C: Direct exact BlockBeta (power == 2)
 	if (spec.has_direct_beta) {
 		out.regime          = FastPotKernelRegime::BlockBeta;
 		out.kept_rank       = spec.orig_rank;
@@ -3450,8 +3766,9 @@ static void pack_b2_species_model(
 		return;
 	}
 
-	// 1. Score & select eigenmodes
+	// 1. Score & select modes (shared between SpectralQ [p=2] and SubspaceDual [p>=3])
 	const int orig_rank    = spec.orig_rank;
+	const bool is_subdual  = spec.has_subspace_dual;
 	const bool rough_mode  = (opts.force_tol > 0.0);
 	constexpr double eps_ood = 1.0e-3;
 
@@ -3459,34 +3776,43 @@ static void pack_b2_species_model(
 		int    idx;
 		double lam;
 		double abs_lam;
-		double score; // data-weighted RMS adjoint impact s_m
+		double score;
 	};
 
 	std::vector<ModeEntry> modes( (size_t)orig_rank );
-	for (int m = 0; m < orig_rank; m++) {
-		const double lm  = spec.lam[ m ];
-		const double alm = std::fabs( lm );
-		const double sm  = 2.0 * alm * std::sqrt( spec.amp_sq[ m ] + eps_ood * eps_ood );
-		modes[ m ] = { m, lm, alm, sm };
+	if (is_subdual) {
+		for (int m = 0; m < orig_rank; m++) {
+			const double sm = spec.as_score[ m ];
+			modes[ m ] = { m, 0.0, sm, sm };
+		}
+	} else {
+		for (int m = 0; m < orig_rank; m++) {
+			const double lm  = spec.lam[ m ];
+			const double alm = std::fabs( lm );
+			const double sm  = 2.0 * alm * std::sqrt( spec.amp_sq[ m ] + eps_ood * eps_ood );
+			modes[ m ] = { m, lm, alm, sm };
+		}
 	}
 
 	std::vector<ModeEntry> kept_modes;
 	kept_modes.reserve( (size_t)orig_rank );
 
 	if (!rough_mode) {
-		// High-accuracy mode: sort by descending |lambda|, keep |lambda| >= eig_abs_tol
-		std::sort( modes.begin(), modes.end(), []( const ModeEntry & a, const ModeEntry & b ) {
-			return a.abs_lam > b.abs_lam;
-		} );
+		if (!is_subdual) {
+			std::sort( modes.begin(), modes.end(), []( const ModeEntry & a, const ModeEntry & b ) {
+				return a.abs_lam > b.abs_lam;
+			} );
+		}
 		for (int m = 0; m < orig_rank; m++) {
-			if (modes[ m ].abs_lam >= opts.eig_abs_tol)
+			if ((opts.eig_abs_tol <= 0.0) || (modes[ m ].abs_lam >= opts.eig_abs_tol))
 				kept_modes.push_back( modes[ m ] );
 		}
 	} else {
-		// Adaptive rough mode: sort by descending data-weighted impact s_m
-		std::sort( modes.begin(), modes.end(), []( const ModeEntry & a, const ModeEntry & b ) {
-			return a.score > b.score;
-		} );
+		if (!is_subdual) {
+			std::sort( modes.begin(), modes.end(), []( const ModeEntry & a, const ModeEntry & b ) {
+				return a.score > b.score;
+			} );
+		}
 		const double rank_budget = 0.85 * opts.force_tol;
 		const double budget_sq   = (rank_budget / std::max( kappa, 1.0e-6 ))
 								 * (rank_budget / std::max( kappa, 1.0e-6 ));
@@ -3510,7 +3836,7 @@ static void pack_b2_species_model(
 
 	const int r_kept = (int)kept_modes.size();
 
-	// 2. Form kept eigenvectors Q_kept (d_act x r_kept) in FP64
+	// 2. Form kept spatial basis Q_kept (d_act x r_kept) in FP64
 	Eigen::MatrixXd Q_kept( spec.d_act, r_kept );
 	if (spec.has_v) {
 		Eigen::MatrixXd V_kept( orig_rank, r_kept );
@@ -3527,7 +3853,7 @@ static void pack_b2_species_model(
 			Q_kept.col( k ) = spec.Q_basis.col( kept_modes[ k ].idx );
 	}
 
-	// 3. Optional weak species-pair block pruning (rough mode only; preserves symmetry)
+	// 3. Optional weak species-pair block pruning (rough mode only; strictly energy-conserving)
 	std::vector<int> kept_blk_pos;
 	kept_blk_pos.reserve( (size_t)n_orig_blk );
 
@@ -3537,6 +3863,7 @@ static void pack_b2_species_model(
 			double impact_sq;
 		};
 		std::vector<BlkImpact> bimp( (size_t)n_orig_blk );
+		const double blk_mult = is_subdual ? 1.0 : 4.0;
 
 		FP_OMP( parallel for schedule(dynamic, 1) )
 		for (int bi = 0; bi < n_orig_blk; bi++) {
@@ -3549,7 +3876,7 @@ static void pack_b2_species_model(
 				for (int r = 0; r < nr; r++)
 					nsq += qcol[ r ] * qcol[ r ];
 				const double sk = kept_modes[ k ].score;
-				imp += 4.0 * sk * sk * nsq;
+				imp += blk_mult * sk * sk * nsq;
 			}
 			bimp[ bi ] = { bi, imp };
 		}
@@ -3596,33 +3923,32 @@ static void pack_b2_species_model(
 	out.n_active_blocks = n_kept_blk;
 	out.kept_rank       = r_kept;
 
-	// 4. Automatic Regime I (BlockBeta) vs. Regime II (SpectralQ) selection
-	const double active_frac = (kern.nos <= 2) ? 1.0 : 0.55;
-	const size_t beta_elems  = (size_t)d_kept * (size_t)(d_kept + 1) / 2;
-	const size_t beta_bytes  = beta_elems * (rough_mode ? sizeof(float) : sizeof(double));
-	const bool beta_faster   = rough_mode
-		? ((double)d_kept * active_frac < 2.0 * (double)r_kept)
-		: ((double)d_kept * active_frac < (double)r_kept);
-
+	// 4. Automatic Regime I (BlockBeta) vs. Regime II (SpectralQ) selection (power == 2 only)
 	bool choose_beta = false;
-	if (opts.force_regime == FastPotKernelRegime::BlockBeta)
-		choose_beta = true;
-	else if (opts.force_regime == FastPotKernelRegime::SpectralQ)
-		choose_beta = false;
-	else
-		choose_beta = beta_faster && (beta_bytes <= (size_t)128 * 1024 * 1024);
+	if (!is_subdual) {
+		const double active_frac = (kern.nos <= 2) ? 1.0 : 0.55;
+		const size_t beta_elems  = (size_t)d_kept * (size_t)(d_kept + 1) / 2;
+		const size_t beta_bytes  = beta_elems * (rough_mode ? sizeof(float) : sizeof(double));
+		const bool beta_faster   = rough_mode
+			? ((double)d_kept * active_frac < 2.0 * (double)r_kept)
+			: ((double)d_kept * active_frac < (double)r_kept);
+
+		if (opts.force_regime == FastPotKernelRegime::BlockBeta)
+			choose_beta = true;
+		else if (opts.force_regime == FastPotKernelRegime::SpectralQ)
+			choose_beta = false;
+		else
+			choose_beta = beta_faster && (beta_bytes <= (size_t)128 * 1024 * 1024);
+	}
 
 	if (choose_beta) {
-		out.regime       = FastPotKernelRegime::BlockBeta;
-		out.beta_is_fp32 = rough_mode;
+		out.regime        = FastPotKernelRegime::BlockBeta;
+		out.beta_is_fp32  = rough_mode;
 		const int n_pairs = n_kept_blk * (n_kept_blk + 1) / 2;
 
-		if (!out.beta_is_fp32)
-			out.beta_d.resize( (size_t)n_pairs );
-		else
-			out.beta_f.resize( (size_t)n_pairs );
+		if (!out.beta_is_fp32) out.beta_d.resize( (size_t)n_pairs );
+		else                   out.beta_f.resize( (size_t)n_pairs );
 
-		// Pre-scale Q_lam = Q_kept * diag(lam)
 		Eigen::MatrixXd Q_lam( spec.d_act, r_kept );
 		FP_OMP( parallel for schedule(static) )
 		for (int k = 0; k < r_kept; k++)
@@ -3642,8 +3968,7 @@ static void pack_b2_species_model(
 
 				Eigen::MatrixXd blk_d( nri, nrj );
 				fp_gemm_d(
-					false, true, nri, nrj, r_kept,
-					1.0,
+					false, true, nri, nrj, r_kept, 1.0,
 					Q_lam.data() + r0i, spec.d_act,
 					Q_kept.data() + r0j, spec.d_act,
 					0.0, blk_d.data(), nri
@@ -3666,7 +3991,6 @@ static void pack_b2_species_model(
 			}
 		}
 
-		// Optional ScaledFloat16 quantization check for rough BlockBeta
 		if (out.beta_is_fp32 && opts.enable_scaled_fp16_disk) {
 			constexpr double eps_fp16 = 1.0e-3;
 			const double quant_err = 2.0 * kappa * eps_fp16 * std::sqrt( beta_frob_sq );
@@ -3692,8 +4016,8 @@ static void pack_b2_species_model(
 		return;
 	}
 
-	// 5. Pack Regime II: SpectralQ (FP64 head + FP32 / optional BF16 tail)
-	out.regime = FastPotKernelRegime::SpectralQ;
+	// 5. Pack Regime II (SpectralQ) or Regime V (SubspaceDual): FP64 head + FP32/BF16 tail
+	out.regime = is_subdual ? FastPotKernelRegime::SubspaceDual : FastPotKernelRegime::SpectralQ;
 
 	const bool allow_bf16 =
 		#if defined(CXF_FASTPOT_USE_CBLAS) && defined(CXF_FASTPOT_USE_BF16)
@@ -3702,7 +4026,6 @@ static void pack_b2_species_model(
 			false;
 		#endif
 
-	// Decide tail storage/compute precision and split modes into FP64 head vs tail
 	const double quant_budget = rough_mode ? (0.30 * opts.force_tol) : 0.0;
 	const double eps_fp16     = 1.0e-3;
 	const double eps_bf16     = 8.0e-3;
@@ -3710,7 +4033,6 @@ static void pack_b2_species_model(
 	bool use_bf16_tail = false;
 	bool use_fp16_tail = false;
 	if (rough_mode) {
-		// Check whether rough tolerance is large enough for BF16 or ScaledFloat16
 		if (allow_bf16 && (opts.force_tol >= 0.8))
 			use_bf16_tail = true;
 		else if (opts.enable_scaled_fp16_disk && (opts.force_tol >= 0.05))
@@ -3732,32 +4054,51 @@ static void pack_b2_species_model(
 		bool put_in_head = false;
 		if ((int)head_pos.size() < opts.max_fp64_head) {
 			if (!rough_mode) {
-				put_in_head = (kept_modes[ k ].abs_lam > opts.fp64_head_thresh);
-			} else if (use_bf16_tail || use_fp16_tail) {
-				// Protect the few huge modes whose 16-bit rounding would exceed budget
+				put_in_head = (opts.fp64_head_thresh <= 0.0) || (kept_modes[ k ].abs_lam > opts.fp64_head_thresh);
+			} else {
 				put_in_head = (kept_modes[ k ].score * eps_tail > 0.5 * per_mode_qthresh);
 			}
 		}
-		if (put_in_head)
-			head_pos.push_back( k );
-		else
-			tail_pos.push_back( k );
+		if (put_in_head) head_pos.push_back( k );
+		else             tail_pos.push_back( k );
 	}
 
-	const int r64 = (int)head_pos.size();
-	const int r32 = (int)tail_pos.size();
-	out.r64       = r64;
-	out.r32       = r32;
+	const int r64        = (int)head_pos.size();
+	const int r32        = (int)tail_pos.size();
+	out.r64              = r64;
+	out.r32              = r32;
 	out.use_bf16_compute = (use_bf16_tail && (r32 > 0));
 	out.use_fp16_disk    = (use_fp16_tail && !out.use_bf16_compute && (r32 > 0));
 
-	out.lam64.resize( (size_t)r64 );
-	for (int j = 0; j < r64; j++)
-		out.lam64[ j ] = kept_modes[ head_pos[ j ] ].lam;
-
-	out.lam32.resize( (size_t)r32 );
-	for (int j = 0; j < r32; j++)
-		out.lam32[ j ] = kept_modes[ tail_pos[ j ] ].lam;
+	if (!is_subdual) {
+		out.lam64.resize( (size_t)r64 );
+		for (int j = 0; j < r64; j++)
+			out.lam64[ j ] = kept_modes[ head_pos[ j ] ].lam;
+		out.lam32.resize( (size_t)r32 );
+		for (int j = 0; j < r32; j++)
+			out.lam32[ j ] = kept_modes[ tail_pos[ j ] ].lam;
+	} else {
+		// Pack C_T (n_valid x kept_rank) ordered [head64 | tail32] in FP64
+		out.n_sparse = spec.n_valid;
+		out.sa       = spec.sa;
+		out.C_T.resize( (size_t)spec.n_valid * (size_t)r_kept );
+		for (int j = 0; j < r64; j++) {
+			const int m_orig = kept_modes[ head_pos[ j ] ].idx;
+			std::memcpy(
+				out.C_T.data() + (size_t)j * (size_t)spec.n_valid,
+				spec.CT_full.col( m_orig ).data(),
+				(size_t)spec.n_valid * sizeof(double)
+			);
+		}
+		for (int j = 0; j < r32; j++) {
+			const int m_orig = kept_modes[ tail_pos[ j ] ].idx;
+			std::memcpy(
+				out.C_T.data() + (size_t)(r64 + j) * (size_t)spec.n_valid,
+				spec.CT_full.col( m_orig ).data(),
+				(size_t)spec.n_valid * sizeof(double)
+			);
+		}
+	}
 
 	if (r64 > 0) {
 		out.Q64.resize( (size_t)n_kept_blk );
@@ -3809,14 +4150,11 @@ static void pack_b2_species_model(
 						const float v = (float)src[ r ];
 						dst[ r ] = v;
 						const float av = std::fabs( v );
-						if (av > max_abs)
-							max_abs = av;
+						if (av > max_abs) max_abs = av;
 					}
 				}
 			}
 
-			// Round-trip through ScaledFloat16 when enabled so in-memory predictions
-			// and calibration RMSE match saved/reloaded binary files identically.
 			if (out.use_fp16_disk) {
 				const int shift = choose_fp16_scale_exp( &max_abs, 1 );
 				out.fp16_scale_exp = (int8_t)shift;
@@ -3831,8 +4169,7 @@ static void pack_b2_species_model(
 
 	if (opts.verbose) {
 		FP_PRINTF( inst, "  [FastPot B2 sp=%d] regime=%s | rank=%d/%d (r64=%d r32=%d) | blks=%d/%d | %s | RAM=%.2f MB\n",
-			spec.s,
-			(out.regime == FastPotKernelRegime::BlockBeta) ? "BlockBeta" : "SpectralQ",
+			spec.s, fp_regime_name( out.regime ),
 			out.kept_rank, out.orig_rank, out.r64, out.r32,
 			out.n_active_blocks, out.n_total_blocks,
 			out.use_bf16_compute ? "BF16" : (out.use_fp16_disk ? "FP16-disk/FP32-ram" : "FP32"),
@@ -4574,6 +4911,366 @@ static void validate_b2_kernel_tables(
 
 
 
+// Descriptor-agnostic in-place NDP dual weight evaluator (reused by SubspaceDual,
+// BlockSparseE, and upcoming B1/B3 kernels):
+//   input  u_to_w[i] = d_hat_i . d_hat_j
+//   output u_to_w[i] = (power * inv_norm) * sa[i] * u^(power - 1)
+static inline void eval_ndp_dual_weights_inplace(
+		const double * __restrict sa,
+		const int M,
+		const double inv_norm,
+		const int power,
+		double * __restrict u_to_w,
+		double & energy_out,
+		double & c2_out
+	) noexcept {
+
+	const double dp     = (double)power;
+	const double dp_inr = dp * inv_norm;
+	double es = 0.0;
+
+	if (power == 3) {
+		for (int i = 0; i < M; i++) {
+			const double u   = u_to_w[ i ];
+			const double au2 = sa[ i ] * (u * u);
+			es         += au2 * u;
+			u_to_w[ i ] = dp_inr * au2;
+		}
+	} else if (power == 4) {
+		for (int i = 0; i < M; i++) {
+			const double u   = u_to_w[ i ];
+			const double u2  = u * u;
+			const double au3 = sa[ i ] * (u2 * u);
+			es         += au3 * u;
+			u_to_w[ i ] = dp_inr * au3;
+		}
+	} else if (power == 2) {
+		for (int i = 0; i < M; i++) {
+			const double u  = u_to_w[ i ];
+			const double au = sa[ i ] * u;
+			es         += au * u;
+			u_to_w[ i ] = dp_inr * au;
+		}
+	} else if (power == 1) {
+		for (int i = 0; i < M; i++) {
+			const double a = sa[ i ];
+			es         += a * u_to_w[ i ];
+			u_to_w[ i ] = dp_inr * a;
+		}
+	} else {
+		for (int i = 0; i < M; i++) {
+			const double u    = u_to_w[ i ];
+			const double upm1 = fp_ipow( u, power - 1 );
+			const double au   = sa[ i ] * upm1;
+			es         += au * u;
+			u_to_w[ i ] = dp_inr * au;
+		}
+	}
+
+	energy_out = es;
+	c2_out     = (dp_inr * inv_norm) * es;
+}
+
+
+struct B2BseTask {
+	int s;
+	int kbi;
+	int c0;
+	int nc;
+};
+
+
+static void run_b2_pass2_linear_w(
+		const FastPotKernel & kern,
+		const int * species,
+		const int atom_beg,
+		const int b_len,
+		const int par_thr,
+		const double * sbv_all,
+		const size_t n_bond,
+		const double * inv_norm,
+		const uint64_t * sbv_mask,
+		double * energy_at,
+		double * c2_at,
+		double * wb_all
+	) {
+
+	UNUSED(par_thr);
+
+	FP_OMP( parallel num_threads(par_thr) if(par_thr > 1) )
+	{
+		PaddedSpinLock dummy_lock;
+		thread_local std::vector<double> s_loc;
+		double w1_loc[ kMaxRadN * (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+		double w2_loc[ kMaxRadN * (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+
+		FP_OMP( for schedule(static) )
+		for (int bi = 0; bi < b_len; bi++) {
+			const double inr = inv_norm[ bi ];
+			if (inr == 0.0)
+				continue;
+			const int s = species[ atom_beg + bi ];
+			const B2SpeciesModel & sm = kern.b2_species[ s ];
+			if (sm.regime != FastPotKernelRegime::LinearW)
+				continue;
+
+			const uint64_t bmask = sbv_mask[ bi ];
+			const double * sbv_i = sbv_all + (size_t)bi * n_bond;
+			double * wb_i        = wb_all  + (size_t)bi * n_bond;
+			double e_loc         = 0.0;
+
+			for (int kbi = 0; kbi < sm.n_active_blocks; kbi++) {
+				const int b            = sm.active_blocks[ kbi ];
+				const B2BlockMeta & bm = kern.b2_blocks[ b ];
+				const uint64_t bit1    = uint64_t{ 1 } << bm.s1;
+				const uint64_t bit2    = uint64_t{ 1 } << bm.s2;
+				if (!((bmask & bit1) && (bmask & bit2)))
+					continue;
+
+				const int nc = bm.n_cols;
+				if ((int)s_loc.size() < nc)
+					s_loc.resize( (size_t)nc );
+				build_b2_block_s_tile( kern, bm, sbv_all, n_bond, inv_norm, &bi, 1, s_loc.data(), (size_t)nc );
+
+				const double * wcol = sm.W_lin[ kbi ].data();
+				double dot = 0.0;
+				for (int p = 0; p < nc; p++)
+					dot += wcol[ p ] * s_loc[ p ];
+				e_loc += dot;
+
+				contract_b2_block_v_to_wbond( kern, bm, wcol, inr, sbv_i, w1_loc, w2_loc, wb_i, dummy_lock );
+			}
+
+			energy_at[ bi ] = e_loc;
+			c2_at[ bi ]     = (inr * inr) * e_loc;
+		}
+	}
+}
+
+
+static void run_b2_pass2_block_sparse_e(
+		const FastPotKernel & kern,
+		const int * species,
+		const int atom_beg,
+		const int b_len,
+		const int par_thr,
+		const double * sbv_all,
+		const size_t n_bond,
+		const double * inv_norm,
+		const std::vector<std::vector<std::vector<int>>> & bse_blk_atoms,
+		const std::vector<size_t> & bse_dot_sp_off,
+		const std::vector<int> & atom_pos_in_sp,
+		const std::vector<B2BseTask> & bse_tasks,
+		double * bse_dot_ptr,
+		const size_t total_bse_dot,
+		double * energy_at,
+		double * c2_at,
+		double * wb_all,
+		PaddedSpinLock * atom_locks
+		#ifdef CXF_FASTPOT_PROFILE
+			, double & tot_2a_wall, double & tot_2b_wall, double & tot_2c_wall,
+			double & tot_fl_2a, double & tot_fl_2c
+		#endif
+	) {
+
+	const int n_tasks = (int)bse_tasks.size();
+	if ((n_tasks <= 0) || (total_bse_dot == 0))
+		return;
+
+	#ifdef CXF_FASTPOT_PROFILE
+		const double t0 = fp_wtime();
+		double t_2a_end = t0, t_2b_end = t0;
+		std::vector<double> fl2a_thr( (size_t)par_thr, 0.0 );
+		std::vector<double> fl2c_thr( (size_t)par_thr, 0.0 );
+	#endif
+
+	FP_OMP( parallel num_threads(par_thr) if(par_thr > 1) )
+	{
+		#ifdef CXF_FASTPOT_PROFILE
+			const int tid = (par_thr > 1) ? fp_thread_id() : 0;
+			double my_fl2a = 0.0, my_fl2c = 0.0;
+		#endif
+
+		thread_local std::vector<double> s_tile_d;
+		thread_local std::vector<double> tmp_d;
+		thread_local std::vector<double> w_tile_d;
+		thread_local std::vector<double> v_tile_d;
+		double w1_loc[ kMaxRadN * (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+		double w2_loc[ kMaxRadN * (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+
+		FP_OMP( for schedule(static) )
+		for (size_t i = 0; i < total_bse_dot; i++)
+			bse_dot_ptr[ i ] = 0.0;
+
+		// Pass 2a: FP64 TN DGEMM (E_sub_T^T * S_hat_tile) + staggered scatter
+		FP_OMP( for schedule(dynamic, 1) )
+		for (int t = 0; t < n_tasks; t++) {
+			const B2BseTask & tk      = bse_tasks[ t ];
+			const B2SpeciesModel & sm = kern.b2_species[ tk.s ];
+			const int b               = sm.active_blocks[ tk.kbi ];
+			const B2BlockMeta & bm    = kern.b2_blocks[ b ];
+			const int n_cols          = bm.n_cols;
+			const int ld_p            = fp_padded_ld( n_cols );
+			const int * atoms         = bse_blk_atoms[ tk.s ][ tk.kbi ].data() + tk.c0;
+			const int mb              = (int)sm.e_rows[ tk.kbi ].size();
+			const int n_sp            = sm.n_sparse;
+			const bool dense_r        = (mb == n_sp);
+			const int * erows         = sm.e_rows[ tk.kbi ].data();
+			const size_t need_s       = (size_t)ld_p * (size_t)tk.nc;
+
+			if (s_tile_d.size() < need_s)
+				s_tile_d.resize( need_s );
+			build_b2_block_s_tile( kern, bm, sbv_all, n_bond, inv_norm, atoms, tk.nc, s_tile_d.data(), (size_t)ld_p );
+
+			double * dot_sp_base = bse_dot_ptr + bse_dot_sp_off[ tk.s ];
+			const int mr_cap  = std::max( 256, 65536 / std::max( 1, tk.nc ) );
+			const int n_rsub  = std::max( 1, (mb + mr_cap - 1) / mr_cap );
+			const int mr_step = (n_rsub == 1)
+				? mb
+				: ((((mb + n_rsub - 1) / n_rsub) + 7) / 8) * 8;
+
+			for (int r_cur = 0; r_cur < mb; r_cur += mr_step) {
+				const int mr        = std::min( mr_step, mb - r_cur );
+				const size_t need_t = (size_t)mr * (size_t)tk.nc;
+				if (tmp_d.size() < need_t)
+					tmp_d.resize( need_t );
+
+				fp_gemm_d(
+					true, false, mr, tk.nc, n_cols,
+					1.0, sm.E_sub_T[ tk.kbi ].data() + (size_t)r_cur * (size_t)n_cols, n_cols,
+					s_tile_d.data(), ld_p,
+					0.0, tmp_d.data(), mr
+				);
+
+				#ifdef CXF_FASTPOT_PROFILE
+					my_fl2a += 2.0 * (double)mr * (double)tk.nc * (double)n_cols;
+				#endif
+
+				const int cc_off = (tk.nc > 1) ? ((b * 7 + (r_cur >> 8) * 13) % tk.nc) : 0;
+				for (int ci = 0; ci < tk.nc; ci++) {
+					int cc = ci + cc_off;
+					if (cc >= tk.nc) cc -= tk.nc;
+					const int bi       = atoms[ cc ];
+					const int pos      = atom_pos_in_sp[ bi ];
+					double * dst       = dot_sp_base + (size_t)pos * (size_t)n_sp;
+					const double * src = tmp_d.data() + (size_t)cc * (size_t)mr;
+					atom_locks[ bi ].lock();
+					if (dense_r) {
+						double * dsub = dst + r_cur;
+						for (int rr = 0; rr < mr; rr++)
+							dsub[ rr ] += src[ rr ];
+					} else {
+						const int * er_sub = erows + r_cur;
+						for (int rr = 0; rr < mr; rr++)
+							dst[ er_sub[ rr ] ] += src[ rr ];
+					}
+					atom_locks[ bi ].unlock();
+				}
+			}
+		}
+
+		#ifdef CXF_FASTPOT_PROFILE
+			FP_OMP_PRIMARY { t_2a_end = fp_wtime(); }
+		#endif
+
+		// Pass 2b: In-place dot -> dual adjoint weights W, energy_at, c2_at
+		FP_OMP( for schedule(static) )
+		for (int bi = 0; bi < b_len; bi++) {
+			const double inr = inv_norm[ bi ];
+			if (inr == 0.0)
+				continue;
+			const int s = species[ atom_beg + bi ];
+			const B2SpeciesModel & sm = kern.b2_species[ s ];
+			if (sm.regime != FastPotKernelRegime::BlockSparseE)
+				continue;
+
+			const int pos = atom_pos_in_sp[ bi ];
+			double * col  = bse_dot_ptr + bse_dot_sp_off[ s ] + (size_t)pos * (size_t)sm.n_sparse;
+			eval_ndp_dual_weights_inplace(
+				sm.sa.data(), sm.n_sparse, inr, kern.power, col, energy_at[ bi ], c2_at[ bi ]
+			);
+		}
+
+		#ifdef CXF_FASTPOT_PROFILE
+			FP_OMP_PRIMARY { t_2b_end = fp_wtime(); }
+		#endif
+
+		// Pass 2c: FP64 NN DGEMM (E_sub_T * W_tile) + V_tile -> w_bond
+		FP_OMP( for schedule(dynamic, 1) )
+		for (int t = 0; t < n_tasks; t++) {
+			const B2BseTask & tk      = bse_tasks[ t ];
+			const B2SpeciesModel & sm = kern.b2_species[ tk.s ];
+			const int b               = sm.active_blocks[ tk.kbi ];
+			const B2BlockMeta & bm    = kern.b2_blocks[ b ];
+			const int n_cols          = bm.n_cols;
+			const int * atoms         = bse_blk_atoms[ tk.s ][ tk.kbi ].data() + tk.c0;
+			const int mb              = (int)sm.e_rows[ tk.kbi ].size();
+			const int n_sp            = sm.n_sparse;
+			const bool dense_r        = (mb == n_sp);
+			const int * erows         = sm.e_rows[ tk.kbi ].data();
+			const size_t need_w       = (size_t)mb * (size_t)tk.nc;
+			const size_t need_v       = (size_t)n_cols * (size_t)tk.nc;
+
+			if (w_tile_d.size() < need_w) w_tile_d.resize( need_w );
+			if (v_tile_d.size() < need_v) v_tile_d.resize( need_v );
+
+			const double * w_sp_base = bse_dot_ptr + bse_dot_sp_off[ tk.s ];
+			for (int cc = 0; cc < tk.nc; cc++) {
+				const int pos      = atom_pos_in_sp[ atoms[ cc ] ];
+				const double * src = w_sp_base + (size_t)pos * (size_t)n_sp;
+				double * dst       = w_tile_d.data() + (size_t)cc * (size_t)mb;
+				if (dense_r) {
+					std::memcpy( dst, src, (size_t)mb * sizeof(double) );
+				} else {
+					for (int rr = 0; rr < mb; rr++)
+						dst[ rr ] = src[ erows[ rr ] ];
+				}
+			}
+
+			fp_gemm_d(
+				false, false, n_cols, tk.nc, mb,
+				1.0, sm.E_sub_T[ tk.kbi ].data(), n_cols,
+				w_tile_d.data(), mb,
+				0.0, v_tile_d.data(), n_cols
+			);
+
+			#ifdef CXF_FASTPOT_PROFILE
+				my_fl2c += 2.0 * (double)n_cols * (double)tk.nc * (double)mb;
+			#endif
+
+			const int cc_off = (tk.nc > 1) ? ((b * 11 + 5) % tk.nc) : 0;
+			for (int ci = 0; ci < tk.nc; ci++) {
+				int cc = ci + cc_off;
+				if (cc >= tk.nc) cc -= tk.nc;
+				const int bi = atoms[ cc ];
+				contract_b2_block_v_to_wbond(
+					kern, bm, v_tile_d.data() + (size_t)cc * (size_t)n_cols, 1.0,
+					sbv_all + (size_t)bi * n_bond, w1_loc, w2_loc,
+					wb_all + (size_t)bi * n_bond, atom_locks[ bi ]
+				);
+			}
+		}
+
+		#ifdef CXF_FASTPOT_PROFILE
+			fl2a_thr[ tid ] = my_fl2a;
+			fl2c_thr[ tid ] = my_fl2c;
+		#endif
+	}
+
+	#ifdef CXF_FASTPOT_PROFILE
+		const double t_end = fp_wtime();
+		tot_2a_wall += (t_2a_end - t0);
+		tot_2b_wall += (t_2b_end - t_2a_end);
+		tot_2c_wall += (t_end - t_2b_end);
+		for (int t = 0; t < par_thr; t++) {
+			tot_fl_2a += fl2a_thr[ t ];
+			tot_fl_2c += fl2c_thr[ t ];
+		}
+	#endif
+}
+
+
+
 
 // -----------------------------------------------------------------------------
 // Fused 3-Pass B2 Mean Predictor (Energy, Forces & Optional Stress)
@@ -4658,6 +5355,9 @@ static void predict_b2_kernel(
 	ws.b2_z64_sp_off.resize( (size_t)n_types );
 	ws.b2_z32_sp_off.resize( (size_t)n_types );
 	ws.b2_atom_pos_in_sp.resize( (size_t)max_b_len );
+	if ((int)ws.b2_bse_blk_atoms.size() != n_types)
+		ws.b2_bse_blk_atoms.resize( (size_t)n_types );
+	ws.b2_bse_dot_sp_off.resize( (size_t)n_types );
 
 	// Zero thread-local force buffer ONCE before the macro-batch loop
 	const bool do_forces = (forces_acc != nullptr);
@@ -4676,6 +5376,12 @@ static void predict_b2_kernel(
 		double tot_red_wall      = 0.0;
 		int    tot_spec_tasks    = 0;
 		int    tot_beta_pairs    = 0;
+		double tot_lin_wall   = 0.0;
+		double tot_bse2a_wall = 0.0, tot_bse2b_wall = 0.0, tot_bse2c_wall = 0.0;
+		double tot_bse_fl2a   = 0.0, tot_bse_fl2c   = 0.0;
+		int    tot_bse_tasks  = 0;
+		int    tot_sd_tasks   = 0;
+		bool   ran_linear_w   = false;
 		std::vector<double> prof_p1( (size_t)par_thr, 0.0 );
 		std::vector<double> prof_p3( (size_t)par_thr, 0.0 );
 		std::vector<double> prof_2a_s( (size_t)par_thr, 0.0 ), prof_2a_g( (size_t)par_thr, 0.0 ), prof_2a_l( (size_t)par_thr, 0.0 );
@@ -4727,6 +5433,17 @@ static void predict_b2_kernel(
 	std::vector<SpecTask>     spec_tasks;
 	std::vector<BetaPairTask> beta_pair_tasks;
 	std::vector<BetaBlkSlot>  beta_blk_slots;
+
+	struct SubDualTask {
+		int     s;
+		int     j0;
+		int     jb;
+		int64_t weight;
+	};
+
+	std::vector<SubDualTask>  subdual_tasks;
+	std::vector<SpecBlockRef> bse_blocks;
+	std::vector<B2BseTask>    bse_tasks;
 
 	// =========================================================================
 	// OUTER ATOM MACRO-BATCH LOOP
@@ -4842,6 +5559,16 @@ static void predict_b2_kernel(
 		std::vector<size_t>              & z64_sp_off     = ws.b2_z64_sp_off;
 		std::vector<size_t>              & z32_sp_off     = ws.b2_z32_sp_off;
 		std::vector<int>                 & atom_pos_in_sp = ws.b2_atom_pos_in_sp;
+		std::vector<std::vector<std::vector<int>>> & bse_blk_atoms = ws.b2_bse_blk_atoms;
+		std::vector<size_t> & bse_dot_sp_off                       = ws.b2_bse_dot_sp_off;
+		std::fill( bse_dot_sp_off.begin(), bse_dot_sp_off.end(), (size_t)0 );
+		subdual_tasks.clear();
+		bse_blocks.clear();
+		bse_tasks.clear();
+		size_t total_bse_dot = 0;
+		bool has_linear_w    = false;
+		bool has_spectral_q  = false;
+		bool has_subdual     = false;
 
 		std::fill( z64_sp_off.begin(), z64_sp_off.end(), (size_t)0 );
 		std::fill( z32_sp_off.begin(), z32_sp_off.end(), (size_t)0 );
@@ -4866,11 +5593,17 @@ static void predict_b2_kernel(
 			for (int j = 0; j < n_st; j++)
 				atom_pos_in_sp[ sp_atoms[ s ][ j ] ] = j;
 
-			if (sm.regime == FastPotKernelRegime::SpectralQ) {
+			if ((sm.regime == FastPotKernelRegime::SpectralQ) ||
+				(sm.regime == FastPotKernelRegime::SubspaceDual)) {
+
+				if (sm.regime == FastPotKernelRegime::SpectralQ) has_spectral_q = true;
+				else                                             has_subdual    = true;
+
 				if (sm.r64 > 0) {
 					z64_sp_off[ s ] = total_z64;
 					total_z64 += (size_t)sm.r64 * (size_t)n_st;
 				}
+
 				if (sm.r32 > 0) {
 					z32_sp_off[ s ] = total_z32;
 					total_z32 += (size_t)sm.r32 * (size_t)n_st;
@@ -4947,6 +5680,40 @@ static void predict_b2_kernel(
 						beta_pair_tasks.push_back( { s, kbi, kbj, w } );
 					}
 				}
+			} else if (sm.regime == FastPotKernelRegime::LinearW) {
+				has_linear_w = true;
+			} else if (sm.regime == FastPotKernelRegime::BlockSparseE) {
+				if (sm.n_sparse <= 0)
+					continue;
+				bse_dot_sp_off[ s ] = total_bse_dot;
+				total_bse_dot += (size_t)sm.n_sparse * (size_t)n_st;
+
+				if ((int)bse_blk_atoms[ s ].size() != sm.n_active_blocks)
+					bse_blk_atoms[ s ].resize( (size_t)sm.n_active_blocks );
+
+				for (int kbi = 0; kbi < sm.n_active_blocks; kbi++) {
+					const int mb = (int)sm.e_rows[ kbi ].size();
+					if (mb == 0)
+						continue;
+					const int b = sm.active_blocks[ kbi ];
+					const B2BlockMeta & bm = kern.b2_blocks[ b ];
+					const uint64_t bit1 = uint64_t{ 1 } << bm.s1;
+					const uint64_t bit2 = uint64_t{ 1 } << bm.s2;
+					std::vector<int> & ba = bse_blk_atoms[ s ][ kbi ];
+					ba.clear();
+					if ((int)ba.capacity() < n_st)
+						ba.reserve( (size_t)n_st );
+					for (int j = 0; j < n_st; j++) {
+						const int bi = sp_atoms[ s ][ j ];
+						const uint64_t m = sbv_mask[ bi ];
+						if ((m & bit1) && (m & bit2))
+							ba.push_back( bi );
+					}
+					if (!ba.empty()) {
+						const int64_t w = (int64_t)bm.n_cols * (int64_t)mb * (int64_t)ba.size();
+						bse_blocks.push_back( { s, kbi, w } );
+					}
+				}
 			}
 		}
 
@@ -4993,6 +5760,85 @@ static void predict_b2_kernel(
 			}
 		}
 
+		if (has_subdual) {
+			double tot_w = 0.0;
+			for (int s = 0; s < n_types; s++) {
+				const B2SpeciesModel & sm = kern.b2_species[ s ];
+				if (sm.regime != FastPotKernelRegime::SubspaceDual) continue;
+				const int n_st = (int)sp_atoms[ s ].size();
+				if ((n_st <= 0) || (sm.kept_rank <= 0) || (sm.n_sparse <= 0)) continue;
+				tot_w += (double)sm.n_sparse * (double)sm.kept_rank * (double)n_st;
+			}
+			for (int s = 0; s < n_types; s++) {
+				const B2SpeciesModel & sm = kern.b2_species[ s ];
+				if (sm.regime != FastPotKernelRegime::SubspaceDual) continue;
+				const int n_st = (int)sp_atoms[ s ].size();
+				if ((n_st <= 0) || (sm.kept_rank <= 0) || (sm.n_sparse <= 0)) continue;
+				const int jb_max = std::max( 8, std::min( 48, 65536 / std::max( 1, sm.n_sparse ) ) );
+				const int min_t  = std::max( 1, (n_st + jb_max - 1) / jb_max );
+				const double ws_frac = ((double)sm.n_sparse * (double)sm.kept_rank * (double)n_st)
+					/ std::max( 1.0, tot_w );
+				//const int want_t = (int)std::llround( (double)par_thr * ws_frac );
+				//const int max_t  = std::max( 1, (n_st + 7) / 8 );
+				const int want_t = (int)std::llround( (double)(2 * par_thr) * ws_frac );
+				const int max_t  = std::max( 1, (n_st + 3) / 4 );
+				const int n_st_t = std::max( min_t, std::min( max_t, want_t ) );
+				int j0 = 0;
+				for (int js = 0; js < n_st_t; js++) {
+					const int rem    = n_st - j0;
+					const int rem_js = n_st_t - js;
+					const int jb     = (rem_js == 1) ? rem : std::min( rem, (rem + rem_js - 1) / rem_js );
+					if (jb <= 0) break;
+					subdual_tasks.push_back( {
+						s, j0, jb,
+						(int64_t)sm.n_sparse * (int64_t)sm.kept_rank * (int64_t)jb
+					} );
+					j0 += jb;
+				}
+			}
+			std::sort( subdual_tasks.begin(), subdual_tasks.end(),
+				[]( const SubDualTask & a, const SubDualTask & b ) { return a.weight > b.weight; } );
+		}
+
+		if (!bse_blocks.empty()) {
+			std::sort( bse_blocks.begin(), bse_blocks.end(), []( const SpecBlockRef & a, const SpecBlockRef & b ) {
+				return a.weight > b.weight;
+			} );
+			int bse_jb = 48;
+			const int bse_choices[ 3 ] = { 48, 24, 16 };
+			for (int c = 0; c < 3; c++) {
+				bse_jb = bse_choices[ c ];
+				int cnt = 0;
+				for (size_t i = 0; i < bse_blocks.size(); i++) {
+					const int ns = (int)bse_blk_atoms[ bse_blocks[ i ].s ][ bse_blocks[ i ].kbi ].size();
+					cnt += std::max( 1, (ns + bse_jb - 1) / bse_jb );
+				}
+				if (cnt >= 2 * par_thr)
+					break;
+			}
+			bse_tasks.reserve( bse_blocks.size() * 4 );
+			for (size_t i = 0; i < bse_blocks.size(); i++) {
+				const SpecBlockRef & sb = bse_blocks[ i ];
+				const int b      = kern.b2_species[ sb.s ].active_blocks[ sb.kbi ];
+				const int n_cols = kern.b2_blocks[ b ].n_cols;
+				const int ns     = (int)bse_blk_atoms[ sb.s ][ sb.kbi ].size();
+				const int ld_p   = fp_padded_ld( n_cols );
+				const int jb_lim = std::max( 16, std::min( bse_jb, (48 * 1024) / std::max( 1, ld_p ) ) );
+				const int n_st_t = std::max( 1, (ns + jb_lim - 1) / jb_lim );
+				int c0 = 0;
+				for (int js = 0; js < n_st_t; js++) {
+					const int rem    = ns - c0;
+					const int rem_js = n_st_t - js;
+					const int nc = (rem_js == 1)
+						? rem
+						: std::min( rem, (((rem + rem_js - 1) / rem_js + 7) / 8) * 8 );
+					if (nc <= 0) break;
+					bse_tasks.push_back( { sb.s, sb.kbi, c0, nc } );
+					c0 += nc;
+				}
+			}
+		}
+
 		#ifdef CXF_FASTPOT_PROFILE
 			const double t_p2_setup = fp_wtime();
 			tot_p2_setup_wall += (t_p2_setup - t_p1_1);
@@ -5006,6 +5852,10 @@ static void predict_b2_kernel(
 		// PASS 2 (Regime II: SpectralQ) — Forward Z = Q^T * S_hat, Energy, Adjoint V -> w_bond
 		// ---------------------------------------------------------------------
 		const int n_spec_tasks = (int)spec_tasks.size();
+		const int n_subdual_tasks = (int)subdual_tasks.size();
+		#ifdef CXF_FASTPOT_PROFILE
+			tot_sd_tasks += n_subdual_tasks;
+		#endif
 		if (n_spec_tasks > 0) {
 			#ifdef CXF_FASTPOT_PROFILE
 				tot_spec_tasks += n_spec_tasks;
@@ -5032,6 +5882,9 @@ static void predict_b2_kernel(
 				thread_local std::vector<uint16_t> z16_tile;
 				thread_local std::vector<double>   v_tile_d;
 				thread_local std::vector<float>    v_tile_f;
+				thread_local std::vector<double>   sd_z_tile;
+				thread_local std::vector<double>   sd_u_tile;
+				thread_local std::vector<double>   sd_z_adj;
 				double w1_loc[ kMaxRadN * (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
 				double w2_loc[ kMaxRadN * (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
 
@@ -5187,41 +6040,143 @@ static void predict_b2_kernel(
 				#endif
 
 				// Pass 2b: Energy, c2, and scaled adjoint mode coefficients
-				FP_OMP( for schedule(static) )
-				for (int bi = 0; bi < b_len; bi++) {
-					if (inv_norm[ bi ] == 0.0)
-						continue;
-					const int s = species[ atom_beg + bi ];
-					const B2SpeciesModel & sm = kern.b2_species[ s ];
-					if (sm.regime != FastPotKernelRegime::SpectralQ)
-						continue;
+				if (has_spectral_q) {
+					FP_OMP( for schedule(static) )
+					for (int bi = 0; bi < b_len; bi++) {
+						if (inv_norm[ bi ] == 0.0)
+							continue;
+						const int s = species[ atom_beg + bi ];
+						const B2SpeciesModel & sm = kern.b2_species[ s ];
+						if (sm.regime != FastPotKernelRegime::SpectralQ)
+							continue;
 
-					const int pos        = atom_pos_in_sp[ bi ];
-					const double inr     = inv_norm[ bi ];
-					const double two_inr = 2.0 * inr;
-					double e_loc         = 0.0;
+						const int pos        = atom_pos_in_sp[ bi ];
+						const double inr     = inv_norm[ bi ];
+						const double two_inr = 2.0 * inr;
+						double e_loc         = 0.0;
 
-					if (sm.r64 > 0) {
-						double * z64 = z64_ptr + z64_sp_off[ s ] + (size_t)pos * (size_t)sm.r64;
-						for (int r = 0; r < sm.r64; r++) {
-							const double zr = z64[ r ];
-							const double lz = sm.lam64[ r ] * zr;
-							e_loc   += lz * zr;
-							z64[ r ] = two_inr * lz;
+						if (sm.r64 > 0) {
+							double * z64 = z64_ptr + z64_sp_off[ s ] + (size_t)pos * (size_t)sm.r64;
+							for (int r = 0; r < sm.r64; r++) {
+								const double zr = z64[ r ];
+								const double lz = sm.lam64[ r ] * zr;
+								e_loc   += lz * zr;
+								z64[ r ] = two_inr * lz;
+							}
 						}
-					}
-					if (sm.r32 > 0) {
-						float * z32 = z32_ptr + z32_sp_off[ s ] + (size_t)pos * (size_t)sm.r32;
-						for (int r = 0; r < sm.r32; r++) {
-							const double zr = (double)z32[ r ];
-							const double lz = sm.lam32[ r ] * zr;
-							e_loc   += lz * zr;
-							z32[ r ] = (float)(two_inr * lz);
+						if (sm.r32 > 0) {
+							float * z32 = z32_ptr + z32_sp_off[ s ] + (size_t)pos * (size_t)sm.r32;
+							for (int r = 0; r < sm.r32; r++) {
+								const double zr = (double)z32[ r ];
+								const double lz = sm.lam32[ r ] * zr;
+								e_loc   += lz * zr;
+								z32[ r ] = (float)(two_inr * lz);
+							}
 						}
+						energy_at[ bi ] = e_loc;
+						c2_at[ bi ]     = (two_inr * inr) * e_loc;
 					}
-					energy_at[ bi ] = e_loc;
-					c2_at[ bi ]     = (two_inr * inr) * e_loc;
 				} // implicit barrier
+
+				if (n_subdual_tasks > 0) {
+					FP_OMP( for schedule(dynamic, 1) )
+					for (int t = 0; t < n_subdual_tasks; t++) {
+						const SubDualTask & st    = subdual_tasks[ t ];
+						const B2SpeciesModel & sm = kern.b2_species[ st.s ];
+						const int M   = sm.n_sparse;
+						const int r64 = sm.r64;
+						const int r32 = sm.r32;
+						const int k   = r64 + r32;
+						const int jb  = st.jb;
+						const int * atoms_s = sp_atoms[ st.s ].data() + st.j0;
+
+						// Keep m_step * k * jb <= 700k (below OpenBLAS USE_OPENMP dispatch
+						// threshold and L2-resident for C_T_sub reuse between the two DGEMMs)
+						//const int m_raw  = 700000 / std::max( 1, k * jb );
+						//const int m_step = std::max( 16, (m_raw / 8) * 8 );
+						//const int m_blk  = std::min( M, m_step );
+						const int k_blk  = std::min( k, 160 );
+						const int m_raw  = 700000 / std::max( 1, k_blk * jb );
+						const int m_step = std::max( 16, (m_raw / 8) * 8 );
+						const int m_blk  = std::min( M, m_step );
+
+						const size_t need_z = (size_t)k * (size_t)jb;
+						const size_t need_u = (size_t)m_blk * (size_t)jb;
+						if (sd_z_tile.size() < need_z) sd_z_tile.resize( need_z );
+						if (sd_z_adj.size()  < need_z) sd_z_adj.resize( need_z );
+						if (sd_u_tile.size() < need_u) sd_u_tile.resize( need_u );
+
+						double * z64_base = (r64 > 0) ? (z64_ptr + z64_sp_off[ st.s ] + (size_t)st.j0 * (size_t)r64) : nullptr;
+						float *  z32_base = (r32 > 0) ? (z32_ptr + z32_sp_off[ st.s ] + (size_t)st.j0 * (size_t)r32) : nullptr;
+
+						double e_loc[ 64 ];
+						for (int jj = 0; jj < jb; jj++) {
+							e_loc[ jj ] = 0.0;
+							double * zc = sd_z_tile.data() + (size_t)jj * (size_t)k;
+							if (r64 > 0)
+								std::memcpy( zc, z64_base + (size_t)jj * (size_t)r64, (size_t)r64 * sizeof(double) );
+							if (r32 > 0) {
+								const float * z32c = z32_base + (size_t)jj * (size_t)r32;
+								for (int m = 0; m < r32; m++)
+									zc[ r64 + m ] = (double)z32c[ m ];
+							}
+						}
+
+						for (int m0 = 0; m0 < M; m0 += m_blk) {
+							const int m_len = std::min( m_blk, M - m0 );
+
+							for (int k0 = 0; k0 < k; k0 += k_blk) {
+								const int k_len = std::min( k_blk, k - k0 );
+								const double * c_sub = sm.C_T.data() + (size_t)k0 * (size_t)M + m0;
+								const double * z_sub = sd_z_tile.data() + k0;
+								fp_gemm_d(
+									false, false, m_len, jb, k_len, 1.0,
+									c_sub, M, z_sub, k, (k0 == 0) ? 0.0 : 1.0,
+									sd_u_tile.data(), m_len
+								);
+							}
+
+							for (int jj = 0; jj < jb; jj++) {
+								const int bi = atoms_s[ jj ];
+								double e_part = 0.0, c2_dummy = 0.0;
+								eval_ndp_dual_weights_inplace(
+									sm.sa.data() + m0, m_len, inv_norm[ bi ], kern.power,
+									sd_u_tile.data() + (size_t)jj * (size_t)m_len,
+									e_part, c2_dummy
+								);
+								e_loc[ jj ] += e_part;
+							}
+
+							for (int k0 = 0; k0 < k; k0 += k_blk) {
+								const int k_len = std::min( k_blk, k - k0 );
+								const double * c_sub = sm.C_T.data() + (size_t)k0 * (size_t)M + m0;
+								double * zadj_sub    = sd_z_adj.data() + k0;
+								fp_gemm_d(
+									true, false, k_len, jb, m_len, 1.0,
+									c_sub, M, sd_u_tile.data(), m_len, (m0 == 0) ? 0.0 : 1.0,
+									zadj_sub, k
+								);
+							}
+						}
+
+						const double dp = (double)kern.power;
+						for (int jj = 0; jj < jb; jj++) {
+							const int bi     = atoms_s[ jj ];
+							const double inr = inv_norm[ bi ];
+							energy_at[ bi ]  = e_loc[ jj ];
+							c2_at[ bi ]      = (dp * inr * inr) * e_loc[ jj ];
+
+							const double * zc = sd_z_adj.data() + (size_t)jj * (size_t)k;
+							if (r64 > 0)
+								std::memcpy( z64_base + (size_t)jj * (size_t)r64, zc, (size_t)r64 * sizeof(double) );
+							if (r32 > 0) {
+								float * z32c = z32_base + (size_t)jj * (size_t)r32;
+								for (int m = 0; m < r32; m++)
+									z32c[ m ] = (float)zc[ r64 + m ];
+							}
+						}
+					}
+				}
 
 				#ifdef CXF_FASTPOT_PROFILE
 					FP_OMP_PRIMARY { t_p2b_end = fp_wtime(); }
@@ -5377,7 +6332,7 @@ static void predict_b2_kernel(
 			#endif
 		}
 
-// ---------------------------------------------------------------------
+		// ---------------------------------------------------------------------
 		// PASS 2 (Regime I: BlockBeta) — Exact Two-Sided Block-Sparse beta_s * S_hat
 		// ---------------------------------------------------------------------
 		if (!beta_pair_tasks.empty()) {
@@ -5656,6 +6611,40 @@ static void predict_b2_kernel(
 			#endif
 		}
 
+		// PASS 2 (Regime IV: LinearW, power == 1)
+		if (has_linear_w) {
+			#ifdef CXF_FASTPOT_PROFILE
+				const double t_lin0 = fp_wtime();
+				ran_linear_w = true;
+			#endif
+			run_b2_pass2_linear_w(
+				kern, species, atom_beg, b_len, par_thr,
+				sbv_all, n_bond, inv_norm, sbv_mask,
+				energy_at, c2_at, wb_all
+			);
+			#ifdef CXF_FASTPOT_PROFILE
+				tot_lin_wall += (fp_wtime() - t_lin0);
+			#endif
+		}
+
+		// PASS 2 (Regime III: BlockSparseE, exact FP64 dual)
+		if (!bse_tasks.empty()) {
+			#ifdef CXF_FASTPOT_PROFILE
+				tot_bse_tasks += (int)bse_tasks.size();
+			#endif
+			double * bse_dot_ptr = ws.bse_dot_buf.ensure( total_bse_dot );
+			run_b2_pass2_block_sparse_e(
+				kern, species, atom_beg, b_len, par_thr,
+				sbv_all, n_bond, inv_norm,
+				bse_blk_atoms, bse_dot_sp_off, atom_pos_in_sp, bse_tasks,
+				bse_dot_ptr, total_bse_dot,
+				energy_at, c2_at, wb_all, atom_locks
+				#ifdef CXF_FASTPOT_PROFILE
+					, tot_bse2a_wall, tot_bse2b_wall, tot_bse2c_wall, tot_bse_fl2a, tot_bse_fl2c
+				#endif
+			);
+		}
+
 		// ---------------------------------------------------------------------
 		// PASS 3: Fold -c2*d into w_bond + On-the-Fly Spline/Y_lm Derivatives ->
 		//         Thread-Local Forces & Optional Stress (schedule(static) matches P1)
@@ -5868,7 +6857,8 @@ static void predict_b2_kernel(
 			const double tf2a   = (avg2ag > 0.0) ? (fl2a / avg2ag * 1e-12) : 0.0;
 			const double tf2c   = (avg2cg > 0.0) ? (fl2c / avg2cg * 1e-12) : 0.0;
 			FP_PRINTF( inst,
-				"  SpectralQ(tasks=%d, thr=%d): 2a=%.2f [tile=%.2f gemm=%.2f(%.2f TF/s, %.1f GF) lock=%.2f | thr %.2f..%.2f]  2b=%.2f  2c=%.2f [gemm=%.2f(%.2f TF/s, %.1f GF) wb=%.2f | thr %.2f..%.2f] ms\n",
+				"  %s(tasks=%d, thr=%d): 2a=%.2f [tile=%.2f gemm=%.2f(%.2f TF/s, %.1f GF) lock=%.2f | thr %.2f..%.2f]  2b=%.2f  2c=%.2f [gemm=%.2f(%.2f TF/s, %.1f GF) wb=%.2f | thr %.2f..%.2f] ms\n",
+				(tot_sd_tasks > 0) ? "SubspaceDual" : "SpectralQ",
 				tot_spec_tasks, par_thr,
 				tot_p2a_wall * 1e3, (s2as / par_thr) * 1e3, avg2ag * 1e3, tf2a, fl2a * 1e-9, (s2al / par_thr) * 1e3, min2a * 1e3, max2a * 1e3,
 				tot_p2b_wall * 1e3,
@@ -5887,6 +6877,19 @@ static void predict_b2_kernel(
 				"  BlockBeta(pairs=%d, thr=%d): wall=%.2f ms | avg_gemm=%.2f ms (%.2f TF/s, %.1f GF) [thr %.2f..%.2f]\n",
 				tot_beta_pairs, par_thr,
 				tot_beta_wall * 1e3, avgbg * 1e3, tfb, flb * 1e-9, minb * 1e3, maxb * 1e3 );
+		}
+		if (ran_linear_w) {
+			FP_PRINTF( inst, "  LinearW(thr=%d): wall=%.2f ms\n", par_thr, tot_lin_wall * 1e3 );
+		}
+		if (tot_bse_tasks > 0) {
+			const double tf2a = (tot_bse2a_wall > 0.0) ? (tot_bse_fl2a / tot_bse2a_wall * 1e-12) : 0.0;
+			const double tf2c = (tot_bse2c_wall > 0.0) ? (tot_bse_fl2c / tot_bse2c_wall * 1e-12) : 0.0;
+			FP_PRINTF( inst,
+				"  BlockSparseE(tasks=%d, thr=%d): 2a=%.2f (%.2f TF/s, %.1f GF)  2b=%.2f  2c=%.2f (%.2f TF/s, %.1f GF) ms\n",
+				tot_bse_tasks, par_thr,
+				tot_bse2a_wall * 1e3, tf2a, tot_bse_fl2a * 1e-9,
+				tot_bse2b_wall * 1e3,
+				tot_bse2c_wall * 1e3, tf2c, tot_bse_fl2c * 1e-9 );
 		}
 	#else
 		(void)inst;
@@ -6022,42 +7025,63 @@ static double build_internal_neighbor_list(
 				double * hz        = ws.vl_hat_z.data();
 				const double * C0  = ws.vl_C0;
 
-				const int wrap_thr = (n_atoms >= 2048) ? fp_max_threads() : 1;
+				#ifdef CXF_FASTPOT_USE_OMP
+					const int wrap_thr = (n_atoms >= 2048) ? fp_max_threads() : 1;
+				#endif
 
- 				FP_OMP( parallel for num_threads(wrap_thr) if(wrap_thr > 1) schedule(static) )
- 				for (int i = 0; i < n_atoms; i++) {
+				FP_OMP( parallel num_threads(wrap_thr) if(wrap_thr > 1) )
+				{
+					double loc_max1_sq = 0.0;
+					double loc_max2_sq = 0.0;
 
-					const double px = pos_xyz[ 3 * i + 0 ];
-					const double py = pos_xyz[ 3 * i + 1 ];
-					const double pz = pos_xyz[ 3 * i + 2 ];
-					double fa = Cinv[ 0 ] * px + Cinv[ 1 ] * py + Cinv[ 2 ] * pz;
-					double fb = Cinv[ 3 ] * px + Cinv[ 4 ] * py + Cinv[ 5 ] * pz;
-					double fc = Cinv[ 6 ] * px + Cinv[ 7 ] * py + Cinv[ 8 ] * pz;
-					fa -= std::floor( fa ); if ((fa < 0.0) || (fa >= 1.0)) fa = 0.0;
-					fb -= std::floor( fb ); if ((fb < 0.0) || (fb >= 1.0)) fb = 0.0;
-					fc -= std::floor( fc ); if ((fc < 0.0) || (fc >= 1.0)) fc = 0.0;
+					FP_OMP( for schedule(static) )
+					for (int i = 0; i < n_atoms; i++) {
 
-					double dfa = fa - f0x[ i ];
-					double dfb = fb - f0y[ i ];
-					double dfc = fc - f0z[ i ];
-					const double ma = std::floor( dfa + 0.5 );
-					const double mb = std::floor( dfb + 0.5 );
-					const double mc = std::floor( dfc + 0.5 );
-					dfa -= ma; dfb -= mb; dfc -= mc;
+						const double px = pos_xyz[ 3 * i + 0 ];
+						const double py = pos_xyz[ 3 * i + 1 ];
+						const double pz = pos_xyz[ 3 * i + 2 ];
+						double fa = Cinv[ 0 ] * px + Cinv[ 1 ] * py + Cinv[ 2 ] * pz;
+						double fb = Cinv[ 3 ] * px + Cinv[ 4 ] * py + Cinv[ 5 ] * pz;
+						double fc = Cinv[ 6 ] * px + Cinv[ 7 ] * py + Cinv[ 8 ] * pz;
+						fa -= std::floor( fa ); if ((fa < 0.0) || (fa >= 1.0)) fa = 0.0;
+						fb -= std::floor( fb ); if ((fb < 0.0) || (fb >= 1.0)) fb = 0.0;
+						fc -= std::floor( fc ); if ((fc < 0.0) || (fc >= 1.0)) fc = 0.0;
 
-					const double dx0 = dfa * C0[ 0 ] + dfb * C0[ 3 ] + dfc * C0[ 6 ];
-					const double dy0 = dfa * C0[ 1 ] + dfb * C0[ 4 ] + dfc * C0[ 7 ];
-					const double dz0 = dfa * C0[ 2 ] + dfb * C0[ 5 ] + dfc * C0[ 8 ];
-					const double d2  = dx0 * dx0 + dy0 * dy0 + dz0 * dz0;
-					if (d2 > max1_sq) { max2_sq = max1_sq; max1_sq = d2; }
-					else if (d2 > max2_sq) { max2_sq = d2; }
+						double dfa = fa - f0x[ i ];
+						double dfb = fb - f0y[ i ];
+						double dfc = fc - f0z[ i ];
+						const double ma = std::floor( dfa + 0.5 );
+						const double mb = std::floor( dfb + 0.5 );
+						const double mc = std::floor( dfc + 0.5 );
+						dfa -= ma; dfb -= mb; dfc -= mc;
 
-					const double hfa = fa - ma;
-					const double hfb = fb - mb;
-					const double hfc = fc - mc;
-					hx[ i ] = hfa * C[ 0 ] + hfb * C[ 3 ] + hfc * C[ 6 ];
-					hy[ i ] = hfa * C[ 1 ] + hfb * C[ 4 ] + hfc * C[ 7 ];
-					hz[ i ] = hfa * C[ 2 ] + hfb * C[ 5 ] + hfc * C[ 8 ];
+						const double dx0 = dfa * C0[ 0 ] + dfb * C0[ 3 ] + dfc * C0[ 6 ];
+						const double dy0 = dfa * C0[ 1 ] + dfb * C0[ 4 ] + dfc * C0[ 7 ];
+						const double dz0 = dfa * C0[ 2 ] + dfb * C0[ 5 ] + dfc * C0[ 8 ];
+						const double d2  = dx0 * dx0 + dy0 * dy0 + dz0 * dz0;
+						if (d2 > loc_max1_sq) {
+							loc_max2_sq = loc_max1_sq;
+							loc_max1_sq = d2;
+						} else if (d2 > loc_max2_sq)
+							loc_max2_sq = d2;
+
+						const double hfa = fa - ma;
+						const double hfb = fb - mb;
+						const double hfc = fc - mc;
+						hx[ i ] = hfa * C[ 0 ] + hfb * C[ 3 ] + hfc * C[ 6 ];
+						hy[ i ] = hfa * C[ 1 ] + hfb * C[ 4 ] + hfc * C[ 7 ];
+						hz[ i ] = hfa * C[ 2 ] + hfb * C[ 5 ] + hfc * C[ 8 ];
+					}
+
+					FP_OMP( critical )
+					{
+						if (loc_max1_sq > max1_sq) {
+							max2_sq = (loc_max2_sq > max1_sq) ? loc_max2_sq : max1_sq;
+							max1_sq = loc_max1_sq;
+						} else if (loc_max1_sq > max2_sq) {
+							max2_sq = loc_max1_sq;
+						}
+					}
 				}
 
 				if ((std::sqrt( max1_sq ) + std::sqrt( max2_sq ) + strain_margin) < verlet_skin)
@@ -6380,7 +7404,9 @@ static double build_internal_neighbor_list(
 	const int * sid_p    = ws.nl_sort_id.data();
 	const int * ssp_p    = ws.nl_sort_sp.data();
 
-	const int nl_chunk = std::max( 4, n_atoms / (use_thr * 8) );
+	#if defined(_OPENMP) && !defined(CXF_FASTPOT_NO_OMP)
+		const int nl_chunk = std::max( 4, n_atoms / (use_thr * 8) );
+	#endif
 
 	FP_OMP( parallel num_threads(use_thr) if(use_thr > 1) )
 	{
@@ -6847,12 +7873,12 @@ std::string CXF_FastPotential::summary_string() const {
 			<< ", spline_uniq=" << kn.spline.unique_splines.size() << "):\n";
 		for (size_t s = 0; s < kn.b2_species.size(); s++) {
 			const B2SpeciesModel & sm = kn.b2_species[ s ];
-			const char * rname = (sm.regime == FastPotKernelRegime::BlockBeta) ? "BlockBeta"
-				: ((sm.regime == FastPotKernelRegime::SpectralQ) ? "SpectralQ" : "BlockSparseE");
-			oss << "    sp=" << s << ": " << rname
+			oss << "    sp=" << s << ": " << fp_regime_name( sm.regime )
 				<< " rank=" << sm.kept_rank << "/" << sm.orig_rank
-				<< " (r64=" << sm.r64 << ", r32=" << sm.r32 << ")"
-				<< " blks=" << sm.n_active_blocks << "/" << sm.n_total_blocks
+				<< " (r64=" << sm.r64 << ", r32=" << sm.r32 << ")";
+			if (sm.n_sparse > 0)
+				oss << " M=" << sm.n_sparse;
+			oss << " blks=" << sm.n_active_blocks << "/" << sm.n_total_blocks
 				<< " RAM=" << ((double)sm.ram_bytes() / (1024.0 * 1024.0)) << " MB\n";
 		}
 	}
@@ -7077,6 +8103,8 @@ FastPotBuildReport CXF_FastPotential::build_from_sparse_gp(
 
 	// Validate kernels first
 	int total_sparse = 0;
+	bool any_tunable = false;
+	bool any_p3plus  = false;
 	for (int k = 0; k < n_kernels; k++) {
 		if ((gp.m_kernels[ k ] == nullptr) ||
 			!fp_str_ieq( gp.m_kernels[ k ]->m_kernel_name.c_str(), "NormalizedDotProduct" )) {
@@ -7084,10 +8112,12 @@ FastPotBuildReport CXF_FastPotential::build_from_sparse_gp(
 			return report;
 		}
 		const CXF_NormalizedDotProduct * ndp = (const CXF_NormalizedDotProduct *)gp.m_kernels[ k ];
-		if (ndp->m_power != 2) {
-			report.message = "CXF_FastPotential currently requires NormalizedDotProduct power == 2.";
+		if (ndp->m_power < 1) {
+			report.message = "NormalizedDotProduct kernel requires power >= 1.";
 			return report;
 		}
+		if (ndp->m_power >= 2) any_tunable = true;
+		if (ndp->m_power >= 3) any_p3plus  = true;
 		if (ndp->m_kernel_hyperparameters.empty()) {
 			report.message = "NormalizedDotProduct kernel has empty hyperparameters.";
 			return report;
@@ -7109,17 +8139,18 @@ FastPotBuildReport CXF_FastPotential::build_from_sparse_gp(
 	report.kernels.resize( (size_t)n_kernels );
 
 	// Keep spectra temporarily if calibrating a rough model against calib_struc
-	const bool do_calib      = (calib_struc != nullptr) && (calib_struc->m_noa > 0);
-	const bool rough_calib   = do_calib && (opts.force_tol > 0.0);
+	const bool do_calib    = (calib_struc != nullptr) && (calib_struc->m_noa > 0);
+	const bool rough_calib = do_calib && (opts.force_tol > 0.0) && any_tunable &&
+		(opts.force_regime != FastPotKernelRegime::BlockSparseE);
 	std::vector<std::vector<B2SpeciesSpectrum>> saved_specs;
 	if (rough_calib)
 		saved_specs.resize( (size_t)n_kernels );
 
 	FastPotBuildOptions pack_opts = opts;
 	if (rough_calib)
-		pack_opts.verbose = false; // Suppress intermediate calibration prints; printed once at end
+		pack_opts.verbose = false;
 
-	double kappa = (opts.force_tol > 0.0) ? 0.8 : 2.5;
+	double kappa = (opts.force_tol > 0.0) ? (any_p3plus ? 0.35 : 0.8) : 2.5;
 	int alpha_offset = 0;
 
 	for (int k = 0; k < n_kernels; k++) {
@@ -7183,6 +8214,9 @@ FastPotBuildReport CXF_FastPotential::build_from_sparse_gp(
 
 			std::vector<FastPotKernel> ref_kernels = m_impl->kernels;
 			for (int k = 0; k < n_kernels; k++) {
+				ref_opts.force_regime = (ref_kernels[ k ].power >= 3)
+					? FastPotKernelRegime::SubspaceDual
+					: FastPotKernelRegime::Auto;
 				for (size_t s = 0; s < saved_specs[ k ].size(); s++) {
 					pack_b2_species_model(
 						m_IN, saved_specs[ k ][ s ], ref_kernels[ k ], ref_opts, 1.0,
@@ -7277,7 +8311,7 @@ FastPotBuildReport CXF_FastPotential::build_from_sparse_gp(
 							const B2SpeciesModel & sm = kn.b2_species[ s ];
 							FP_PRINTF( m_IN, "  [FastPot B2 sp=%d] regime=%s | rank=%d/%d (r64=%d r32=%d) | blks=%d/%d | %s | RAM=%.2f MB\n",
 								(int)s,
-								(sm.regime == FastPotKernelRegime::BlockBeta) ? "BlockBeta" : "SpectralQ",
+								fp_regime_name( sm.regime ),
 								sm.kept_rank, sm.orig_rank, sm.r64, sm.r32,
 								sm.n_active_blocks, sm.n_total_blocks,
 								sm.use_bf16_compute ? "BF16" : (sm.use_fp16_disk ? "FP16-disk/FP32-ram" : "FP32"),
@@ -7659,6 +8693,9 @@ static void zbl_test_build_ref_nlist(
 } // anonymous namespace
 
 
+
+
+
 #ifdef CXF_FASTPOT_WITH_FLARE
 bool RunFastPotZBLTest(
 		CPKInstance & inst,
@@ -7936,6 +8973,993 @@ bool RunFastPotZBLTest(
 
 
 
+
+
+
+#ifdef CXF_FASTPOT_WITH_FLARE
+
+namespace {
+
+
+static inline double fp_diag_ipow( const double u, const int p ) noexcept {
+	if (p == 0) return 1.0;
+	if (p == 1) return u;
+	if (p == 2) return u * u;
+	if (p == 3) return (u * u) * u;
+	double res = 1.0, base = u;
+	int e = p;
+	while (e > 0) {
+		if ((e & 1) != 0) res *= base;
+		base *= base;
+		e >>= 1;
+	}
+	return res;
+}
+
+
+static void fp_diag_sym_eig( const Eigen::MatrixXd & M_in, Eigen::MatrixXd & vecs, std::vector<double> & evals ) {
+	const int n = (int)M_in.rows();
+	evals.assign( (size_t)n, 0.0 );
+	vecs = M_in;
+	if (n <= 0)
+		return;
+
+	#ifdef CXF_FASTPOT_USE_LAPACKE
+		const lapack_int info = LAPACKE_dsyevd(
+			LAPACK_COL_MAJOR, 'V', 'U',
+			(lapack_int)n, vecs.data(), (lapack_int)n, evals.data()
+		);
+		if (info == 0)
+			return;
+	#endif
+
+	Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es( M_in );
+	vecs = es.eigenvectors();
+	const Eigen::VectorXd & ev = es.eigenvalues();
+	for (int i = 0; i < n; i++)
+		evals[ i ] = ev( i );
+}
+
+
+static void fp_diag_thin_svd_u( Eigen::MatrixXd & A_inout, Eigen::MatrixXd & U_out, std::vector<double> & s_out ) {
+	const int m = (int)A_inout.rows();
+	const int n = (int)A_inout.cols();
+	const int r = (m < n) ? m : n;
+	s_out.assign( (size_t)r, 0.0 );
+	U_out.resize( m, r );
+	if (r <= 0)
+		return;
+
+	#ifdef CXF_FASTPOT_USE_LAPACKE
+		Eigen::MatrixXd VT( r, n );
+		const lapack_int info = LAPACKE_dgesdd(
+			LAPACK_COL_MAJOR, 'S',
+			(lapack_int)m, (lapack_int)n,
+			A_inout.data(), (lapack_int)m,
+			s_out.data(), U_out.data(), (lapack_int)m,
+			VT.data(), (lapack_int)r
+		);
+		if (info == 0)
+			return;
+	#endif
+
+	#if EIGEN_VERSION_AT_LEAST( 3, 4, 90 )
+		Eigen::BDCSVD<Eigen::MatrixXd, Eigen::ComputeThinU> svd( A_inout );
+	#else
+		Eigen::BDCSVD<Eigen::MatrixXd> svd( A_inout, Eigen::ComputeThinU );
+	#endif
+		
+	U_out = svd.matrixU();
+	const Eigen::VectorXd & sv = svd.singularValues();
+	for (int i = 0; i < r; i++)
+		s_out[ i ] = sv( i );
+}
+
+
+static int fp_diag_rank_for_tail( const std::vector<double> & s_desc, const double tail_tol ) noexcept {
+	const int r = (int)s_desc.size();
+	if (r <= 1)
+		return r;
+	const double bud2 = tail_tol * tail_tol;
+	double drop2 = 0.0;
+	int keep = r;
+	for (int m = r - 1; m >= 1; m--) {
+		const double sm2 = s_desc[ m ] * s_desc[ m ];
+		if (drop2 + sm2 <= bud2) {
+			drop2 += sm2;
+			keep = m;
+		} else {
+			break;
+		}
+	}
+	return keep;
+}
+
+
+static int fp_diag_count_gt( const std::vector<double> & s_desc, const double thresh ) noexcept {
+	int cnt = 0;
+	for (size_t i = 0; i < s_desc.size(); i++) {
+		if (s_desc[ i ] > thresh) cnt++;
+		else break;
+	}
+	return cnt;
+}
+
+
+// Accumulate species s's Pass-3 force & energy contribution from V_adj (d_act x n_st)
+static void fp_diag_accum_species_ef(
+		const FastPotKernel &       kern,
+		const FastPotNeighborView & nlist,
+		const std::vector<int> &    active_blocks,
+		const std::vector<int> &    blk_row_off,
+		const std::vector<int> &    atoms_s,
+		const double *              sbv_all,
+		const uint64_t *            sbv_mask,
+		const double *              energy_s,
+		const double *              c2_s,
+		const Eigen::MatrixXd &     V_adj,
+		double &                    energy_acc,
+		std::vector<double> &       forces_acc
+	) {
+
+	const int n_st      = (int)atoms_s.size();
+	if (n_st <= 0)
+		return;
+
+	const int nos       = kern.nos;
+	const int lmax      = kern.lmax;
+	const int n_harm    = kern.n_harmonics;
+	const size_t n_bond = (size_t)kern.n_radial * (size_t)n_harm;
+	const int n_act_blk = (int)active_blocks.size();
+	const int d_act     = (int)V_adj.rows();
+	const int n_atoms   = nlist.n_atoms;
+	const int max_thr   = fp_max_threads();
+	const int use_thr   = (n_st >= 32) ? max_thr : 1;
+	const size_t f_len  = (size_t)n_atoms * 3;
+
+	const int * species       = nlist.species;
+	const int * neigh_off     = nlist.neigh_offsets;
+	const int * neigh_idx     = nlist.neigh_indices;
+	const int * neigh_sp_arr  = nlist.neigh_species;
+	const double * rel_r      = nlist.rel_r;
+	const double * rel_x      = nlist.rel_x;
+	const double * rel_y      = nlist.rel_y;
+	const double * rel_z      = nlist.rel_z;
+	const std::ptrdiff_t rstr = nlist.rel_stride;
+
+	std::vector<double> thr_f( (size_t)use_thr * f_len, 0.0 );
+	double e_sum = 0.0;
+
+	FP_OMP( parallel num_threads(use_thr) if(use_thr > 1) reduction(+:e_sum) )
+	{
+		const int tid = (use_thr > 1) ? fp_thread_id() : 0;
+		double * my_f = thr_f.data() + (size_t)tid * f_len;
+		PaddedSpinLock dummy_lock;
+		std::vector<double> wb_i( n_bond, 0.0 );
+		double w1_loc[ kMaxRadN * (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+		double w2_loc[ kMaxRadN * (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+		double R_loc[ kMaxRadN ], dR_loc[ kMaxRadN ];
+		double Y_loc[ (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+		double Yx_loc[ (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+		double Yy_loc[ (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+		double Yz_loc[ (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+		double rw_loc[ (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+
+		FP_OMP( for schedule(static) )
+		for (int j = 0; j < n_st; j++) {
+			const int g_i        = atoms_s[ j ];
+			const double * sbv_i = sbv_all + (size_t)g_i * n_bond;
+			const uint64_t bmask = sbv_mask[ g_i ];
+			e_sum += energy_s[ j ];
+
+			std::fill( wb_i.begin(), wb_i.end(), 0.0 );
+			const double * vcol_all = V_adj.data() + (size_t)j * (size_t)d_act;
+
+			for (int bi = 0; bi < n_act_blk; bi++) {
+				const B2BlockMeta & bm = kern.b2_blocks[ active_blocks[ bi ] ];
+				const uint64_t b1 = uint64_t{ 1 } << bm.s1;
+				const uint64_t b2 = uint64_t{ 1 } << bm.s2;
+				if (!((bmask & b1) && (bmask & b2)))
+					continue;
+				contract_b2_block_v_to_wbond(
+					kern, bm, vcol_all + blk_row_off[ bi ], 1.0,
+					sbv_i, w1_loc, w2_loc, wb_i.data(), dummy_lock
+				);
+			}
+
+			if (c2_s[ j ] != 0.0)
+				fold_atom_b2_norm_deriv( kern, sbv_i, bmask, -c2_s[ j ], wb_i.data() );
+
+			const int s_i   = species[ g_i ];
+			const int beg   = neigh_off[ g_i ];
+			const int end   = neigh_off[ g_i + 1 ];
+			const size_t i3 = (size_t)g_i * 3;
+			double fi0 = 0.0, fi1 = 0.0, fi2 = 0.0;
+
+			for (int k = beg; k < end; k++) {
+				const int j_atom  = neigh_idx[ k ];
+				const int s_n     = (neigh_sp_arr != nullptr) ? neigh_sp_arr[ k ] : species[ j_atom ];
+				const double rcut = kern.cutoffs[ (size_t)s_i * (size_t)nos + (size_t)s_n ];
+				const double r    = rel_r[ (std::ptrdiff_t)k * rstr ];
+				if (r > rcut)
+					continue;
+				const int N_sn = kern.nbas_rad[ s_n ];
+				if (N_sn == 0)
+					continue;
+
+				const double x     = rel_x[ (std::ptrdiff_t)k * rstr ];
+				const double y     = rel_y[ (std::ptrdiff_t)k * rstr ];
+				const double z     = rel_z[ (std::ptrdiff_t)k * rstr ];
+				const double inv_r = (r > 0.0) ? (1.0 / r) : 0.0;
+
+				kern.spline.eval_vals_derivs( s_i, s_n, r, R_loc, dR_loc );
+				eval_real_Y_vals_derivs( x, y, z, inv_r, lmax, Y_loc, Yx_loc, Yy_loc, Yz_loc );
+
+				const double * wb_sp = wb_i.data() + (size_t)kern.bond_off[ s_n ];
+				for (int h = 0; h < n_harm; h++)
+					rw_loc[ h ] = 0.0;
+
+				double fv_rad = 0.0;
+				for (int n = 0; n < N_sn; n++) {
+					const double rv  = R_loc[ n ];
+					const double drv = dR_loc[ n ];
+					const double * wn = wb_sp + (size_t)n * (size_t)n_harm;
+					double dot_y = 0.0;
+					for (int h = 0; h < n_harm; h++) {
+						const double w = wn[ h ];
+						dot_y       += w * Y_loc[ h ];
+						rw_loc[ h ] += rv * w;
+					}
+					fv_rad += drv * dot_y;
+				}
+
+				double gx = 0.0, gy = 0.0, gz = 0.0;
+				for (int h = 0; h < n_harm; h++) {
+					const double rw = rw_loc[ h ];
+					gx += rw * Yx_loc[ h ];
+					gy += rw * Yy_loc[ h ];
+					gz += rw * Yz_loc[ h ];
+				}
+
+				const double fv0 = fv_rad * (x * inv_r) + gx;
+				const double fv1 = fv_rad * (y * inv_r) + gy;
+				const double fv2 = fv_rad * (z * inv_r) + gz;
+				fi0 += fv0; fi1 += fv1; fi2 += fv2;
+				const size_t j3 = (size_t)j_atom * 3;
+				my_f[ j3 + 0 ] -= fv0;
+				my_f[ j3 + 1 ] -= fv1;
+				my_f[ j3 + 2 ] -= fv2;
+			}
+			my_f[ i3 + 0 ] += fi0;
+			my_f[ i3 + 1 ] += fi1;
+			my_f[ i3 + 2 ] += fi2;
+		}
+	}
+
+	energy_acc += e_sum;
+	for (int t = 0; t < use_thr; t++) {
+		const double * src = thr_f.data() + (size_t)t * f_len;
+		for (size_t p = 0; p < f_len; p++)
+			forces_acc[ p ] += src[ p ];
+	}
+}
+
+
+} // anonymous namespace
+
+
+void DiagnoseFastPotPowerSpectrum(
+		CPKInstance &         inst,
+		const CXF_SparseGP &  gp,
+		const CXF_Structure * calib_struc,
+		const int             kernel_idx
+	) {
+
+	const double t_all0 = fp_wtime();
+
+	if ((kernel_idx < 0) || (kernel_idx >= gp.m_n_kernels) ||
+		((int)gp.m_kernels.size() <= kernel_idx) ||
+		((int)gp.m_oaDescriptors.size() <= kernel_idx) ||
+		((int)gp.m_sparse_descriptors.size() <= kernel_idx)) {
+		FP_ERR( inst, "\nDiagnoseFastPotPowerSpectrum(): Error: Invalid kernel_idx=%d.\n\n", kernel_idx );
+		return;
+	}
+	if ((gp.m_kernels[ kernel_idx ] == nullptr) ||
+		!fp_str_ieq( gp.m_kernels[ kernel_idx ]->m_kernel_name.c_str(), "NormalizedDotProduct" ) ||
+		(gp.m_oaDescriptors[ kernel_idx ] == nullptr) ||
+		!fp_str_ieq( gp.m_oaDescriptors[ kernel_idx ]->m_descriptor_name.c_str(), "B2" )) {
+		FP_ERR( inst, "\nDiagnoseFastPotPowerSpectrum(): Error: Requires NormalizedDotProduct + B2 kernel.\n\n" );
+		return;
+	}
+
+	const CXF_NormalizedDotProduct * ndp = (const CXF_NormalizedDotProduct *)gp.m_kernels[ kernel_idx ];
+	const CXF_B2 * b2                    = (const CXF_B2 *)gp.m_oaDescriptors[ kernel_idx ];
+	const CXF_ClusterDescriptor & envs   = gp.m_sparse_descriptors[ kernel_idx ];
+	const int power                      = ndp->m_power;
+	const double sigma                   = ndp->m_kernel_hyperparameters.empty() ? 0.0 : ndp->m_kernel_hyperparameters[ 0 ];
+	const double sig_sq                  = sigma * sigma;
+
+	if (power < 1) {
+		FP_ERR( inst, "\nDiagnoseFastPotPowerSpectrum(): Error: Invalid kernel power=%d.\n\n", power );
+		return;
+	}
+
+	int alpha_offset = 0;
+	for (int k = 0; k < kernel_idx; k++)
+		alpha_offset += gp.m_sparse_descriptors[ k ].m_n_clusters;
+	const double * alpha_k = gp.m_alpha.GetRawPointer_Const() + alpha_offset;
+
+	FastPotKernel kern;
+	extract_b2_metadata_and_splines( inst, b2, sigma, power, 256, kern );
+
+	const int nos      = kern.nos;
+	const int n_types  = envs.m_n_types;
+	const int n_blocks = kern.n_blocks;
+	const int n_radial = kern.n_radial;
+	const int n_l      = kern.n_l;
+	const int n_harm   = kern.n_harmonics;
+	const size_t n_bond = (size_t)n_radial * (size_t)n_harm;
+
+	FP_PRINTF( inst, "\n================================================================================\n" );
+	FP_PRINTF( inst, "=== FastPot B2 Power=%d Spectrum & Compression Diagnostic (k=%d) ===\n", power, kernel_idx );
+	FP_PRINTF( inst, "  sigma=%.6g | nos=%d | D=%d | total_M=%d | threads=%d\n",
+		sigma, nos, kern.n_desc, envs.m_n_clusters, fp_max_threads() );
+
+	// Precompute Pass 1 on calib_struc if provided
+	const bool has_calib = (calib_struc != nullptr) && (calib_struc->m_noa > 0);
+	FastPotNeighborView cview;
+	std::vector<double>   sbv_all;
+	std::vector<double>   inv_norm_all;
+	std::vector<uint64_t> sbv_mask_all;
+	std::vector<std::vector<int>> calib_sp_atoms( (size_t)n_types );
+	const int na = has_calib ? calib_struc->m_noa : 0;
+
+	if (has_calib) {
+		cview = make_flare_neighbor_view( *calib_struc );
+		sbv_all.assign( (size_t)na * n_bond, 0.0 );
+		inv_norm_all.assign( (size_t)na, 0.0 );
+		sbv_mask_all.assign( (size_t)na, 0 );
+		const double empty_sq = kEmptyNorm * kEmptyNorm;
+
+		FP_OMP( parallel )
+		{
+			double R_loc[ kMaxRadN ];
+			double Y_loc[ (kMaxRealYL + 1) * (kMaxRealYL + 1) ];
+			FP_OMP( for schedule(static) )
+			for (int i = 0; i < na; i++) {
+				double * sbv_i = sbv_all.data() + (size_t)i * n_bond;
+				const int s_i  = cview.species[ i ];
+				const int beg  = cview.neigh_offsets[ i ];
+				const int end  = cview.neigh_offsets[ i + 1 ];
+				uint64_t bmask = 0;
+				for (int k = beg; k < end; k++) {
+					const int s_n = (cview.neigh_species != nullptr) ? cview.neigh_species[ k ] : cview.species[ cview.neigh_indices[ k ] ];
+					const double r = cview.rel_r[ (std::ptrdiff_t)k * cview.rel_stride ];
+					if (r > kern.cutoffs[ (size_t)s_i * (size_t)nos + (size_t)s_n ]) continue;
+					const int N_sn = kern.nbas_rad[ s_n ];
+					if (N_sn == 0) continue;
+					const double x = cview.rel_x[ (std::ptrdiff_t)k * cview.rel_stride ];
+					const double y = cview.rel_y[ (std::ptrdiff_t)k * cview.rel_stride ];
+					const double z = cview.rel_z[ (std::ptrdiff_t)k * cview.rel_stride ];
+					const double inv_r = (r > 0.0) ? (1.0 / r) : 0.0;
+					kern.spline.eval_vals( s_i, s_n, r, R_loc );
+					eval_real_Y_vals( x, y, z, inv_r, kern.lmax, Y_loc );
+					double * dst_sp = sbv_i + (size_t)kern.bond_off[ s_n ];
+					for (int n = 0; n < N_sn; n++) {
+						const double rv = R_loc[ n ];
+						double * dst_n  = dst_sp + (size_t)n * (size_t)n_harm;
+						for (int h = 0; h < n_harm; h++)
+							dst_n[ h ] += rv * Y_loc[ h ];
+					}
+					bmask |= (uint64_t{ 1 } << s_n);
+				}
+				sbv_mask_all[ i ] = bmask;
+				if (bmask != 0) {
+					const double nsq = compute_atom_b2_norm_sq( kern, sbv_i, bmask );
+					inv_norm_all[ i ] = (nsq >= empty_sq) ? (1.0 / std::sqrt( nsq )) : 0.0;
+				}
+			}
+		}
+
+		for (int i = 0; i < na; i++) {
+			if (inv_norm_all[ i ] == 0.0) continue;
+			const int s = cview.species[ i ];
+			if ((s >= 0) && (s < n_types))
+				calib_sp_atoms[ s ].push_back( i );
+		}
+	}
+
+	// Precompute original block column indices once
+	std::vector<std::vector<int>> blk_orig_cols( (size_t)n_blocks );
+	for (int b = 0; b < n_blocks; b++) {
+		const B2BlockMeta & bm = kern.b2_blocks[ b ];
+		if (bm.n_cols == 0) continue;
+		blk_orig_cols[ b ].reserve( (size_t)bm.n_cols );
+		const int r1_off = kern.rad_off[ bm.s1 ];
+		const int r2_off = kern.rad_off[ bm.s2 ];
+		if (bm.s1 == bm.s2) {
+			for (int n1 = 0; n1 < bm.N1; n1++)
+				for (int n2 = n1; n2 < bm.N1; n2++)
+					for (int l = 0; l < n_l; l++)
+						blk_orig_cols[ b ].push_back( (int)fp_b2_orig_col( r1_off + n1, r2_off + n2, l, n_radial, n_l ) );
+		} else {
+			for (int n1 = 0; n1 < bm.N1; n1++)
+				for (int n2 = 0; n2 < bm.N2; n2++)
+					for (int l = 0; l < n_l; l++)
+						blk_orig_cols[ b ].push_back( (int)fp_b2_orig_col( r1_off + n1, r2_off + n2, l, n_radial, n_l ) );
+		}
+	}
+
+	// Sweep configuration definitions for power >= 2
+	struct SweepCfg {
+		const char * name;
+		int          mode;   // 0=HOSVD full FP32, 1=HOSVD full mix, 2=HOSVD abs_tol, 3=HOSVD tail, 4=ActSub tail
+		double       param;
+		int          tot_k;
+		int          tot_r64;
+		int          core3_fp64_sp;
+		int          core3_fp32_sp;
+		size_t       dual_ram_bytes;
+		size_t       core3_ram_bytes;
+		double       energy;
+		std::vector<double> forces;
+	};
+
+	std::vector<SweepCfg> cfgs;
+	if (power >= 2) {
+		const double tails[ 7 ] = { 0.01, 0.05, 0.20, 0.50, 1.00, 2.00, 5.00 };
+		const char * h_names[ 7 ] = {
+			"HOSVD  tail<=0.01", "HOSVD  tail<=0.05", "HOSVD  tail<=0.20",
+			"HOSVD  tail<=0.50", "HOSVD  tail<=1.00", "HOSVD  tail<=2.00", "HOSVD  tail<=5.00"
+		};
+		const char * a_names[ 7 ] = {
+			"ActSub tail<=0.01", "ActSub tail<=0.05", "ActSub tail<=0.20",
+			"ActSub tail<=0.50", "ActSub tail<=1.00", "ActSub tail<=2.00", "ActSub tail<=5.00"
+		};
+		cfgs.push_back( { "HOSVD  full (FP32 only)",  0, 0.0,   0, 0, 0, 0, 0, 0, 0.0, {} } );
+		cfgs.push_back( { "HOSVD  full (FP64h+32t)",  1, 0.0,   0, 0, 0, 0, 0, 0, 0.0, {} } );
+		cfgs.push_back( { "HOSVD  sig>1e-4 (mix)",    2, 1e-4,  0, 0, 0, 0, 0, 0, 0.0, {} } );
+		cfgs.push_back( { "HOSVD  sig>1e-3 (mix)",    2, 1e-3,  0, 0, 0, 0, 0, 0, 0.0, {} } );
+		for (int i = 0; i < 7; i++)
+			cfgs.push_back( { h_names[ i ], 3, tails[ i ], 0, 0, 0, 0, 0, 0, 0.0, {} } );
+		for (int i = 0; i < 7; i++)
+			cfgs.push_back( { a_names[ i ], 4, tails[ i ], 0, 0, 0, 0, 0, 0, 0.0, {} } );
+		if (has_calib) {
+			for (size_t c = 0; c < cfgs.size(); c++)
+				cfgs[ c ].forces.assign( (size_t)na * 3, 0.0 );
+		}
+	}
+
+	double ref_energy = 0.0;
+	std::vector<double> ref_forces( has_calib ? ((size_t)na * 3) : 0, 0.0 );
+	double lin_energy = 0.0;
+	std::vector<double> lin_forces( (has_calib && (power == 1)) ? ((size_t)na * 3) : 0, 0.0 );
+
+	size_t tot_blk_sparse_bytes = 0;
+	size_t tot_dense_act_bytes  = 0;
+	int    tot_valid_M          = 0;
+
+	// Per-species analysis loop
+	for (int s = 0; s < n_types; s++) {
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			const CPKLAMatrixCustom<CPKCustomFloat_DescVals> & E = envs.m_descriptors[ s ];
+			const CPKCustomFloat_DescVals * E_ptr = E.GetRawPointer_CM_Const();
+		#else
+			const CPKLAMatrixD & E = envs.m_descriptors[ s ];
+			const double * E_ptr = E.GetRawPointer_CM_Const();
+		#endif
+
+		const int n_sp = E.GetRows();
+		const int n_c  = E.GetCols();
+		if ((n_sp == 0) || (n_c != kern.n_desc))
+			continue;
+
+		const int c_sparse = envs.m_cumulative_type_count[ s ];
+		const double * en  = envs.m_descriptor_norms[ s ].GetRawPointer_Const();
+		std::vector<int>    valid_rows;
+		std::vector<double> inv_ni, a_vec;
+		double max_abs_a = 0.0;
+		for (int i = 0; i < n_sp; i++) {
+			if (en[ i ] >= kEmptyNorm) {
+				valid_rows.push_back( i );
+				inv_ni.push_back( 1.0 / en[ i ] );
+				const double ai = sig_sq * alpha_k[ c_sparse + i ];
+				a_vec.push_back( ai );
+				if (std::fabs( ai ) > max_abs_a) max_abs_a = std::fabs( ai );
+			}
+		}
+
+		const int M = (int)valid_rows.size();
+		if (M == 0)
+			continue;
+		tot_valid_M += M;
+
+		// Detect active blocks & exact block-row fill factor
+		const size_t ld_E = (size_t)n_sp;
+		std::vector<int> blk_mb( (size_t)n_blocks, 0 );
+		FP_OMP( parallel for schedule(dynamic, 1) )
+		for (int b = 0; b < n_blocks; b++) {
+			const int nc = kern.b2_blocks[ b ].n_cols;
+			if (nc == 0) continue;
+			std::vector<uint8_t> rnz( (size_t)M, 0 );
+			for (int c = 0; c < nc; c++) {
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					const CPKCustomFloat_DescVals * src = E_ptr + (size_t)blk_orig_cols[ b ][ c ] * ld_E;
+					for (int v = 0; v < M; v++)
+						if ((double)src[ valid_rows[ v ] ] != 0.0) rnz[ v ] = 1;
+				#else
+					const double * src = E_ptr + (size_t)blk_orig_cols[ b ][ c ] * ld_E;
+					for (int v = 0; v < M; v++)
+						if (src[ valid_rows[ v ] ] != 0.0) rnz[ v ] = 1;
+				#endif
+			}
+			int mb = 0;
+			for (int v = 0; v < M; v++) mb += (int)rnz[ v ];
+			blk_mb[ b ] = mb;
+		}
+
+		std::vector<int> active_blocks, blk_row_off;
+		blk_row_off.push_back( 0 );
+		size_t sp_blk_elems = 0;
+		for (int b = 0; b < n_blocks; b++) {
+			if (blk_mb[ b ] > 0) {
+				active_blocks.push_back( b );
+				blk_row_off.push_back( blk_row_off.back() + kern.b2_blocks[ b ].n_cols );
+				sp_blk_elems += (size_t)blk_mb[ b ] * (size_t)kern.b2_blocks[ b ].n_cols;
+			}
+		}
+
+		const int d_act     = blk_row_off.back();
+		const int n_act_blk = (int)active_blocks.size();
+		if (d_act == 0)
+			continue;
+
+		const size_t sp_dense_elems = (size_t)d_act * (size_t)M;
+		const double fill_frac      = (double)sp_blk_elems / (double)sp_dense_elems;
+		tot_blk_sparse_bytes       += sp_blk_elems * sizeof(double);
+		tot_dense_act_bytes        += sp_dense_elems * sizeof(double);
+
+		// Assemble E_hat (d_act x M)
+		Eigen::MatrixXd E_hat( d_act, M );
+		FP_OMP( parallel for schedule(dynamic, 1) )
+		for (int bi = 0; bi < n_act_blk; bi++) {
+			const int b    = active_blocks[ bi ];
+			const int row0 = blk_row_off[ bi ];
+			const int nc   = kern.b2_blocks[ b ].n_cols;
+			for (int c = 0; c < nc; c++) {
+				#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+					const CPKCustomFloat_DescVals * src = E_ptr + (size_t)blk_orig_cols[ b ][ c ] * ld_E;
+					for (int v = 0; v < M; v++)
+						E_hat( row0 + c, v ) = (double)src[ valid_rows[ v ] ] * inv_ni[ v ];
+				#else
+					const double * src = E_ptr + (size_t)blk_orig_cols[ b ][ c ] * ld_E;
+					for (int v = 0; v < M; v++)
+						E_hat( row0 + c, v ) = src[ valid_rows[ v ] ] * inv_ni[ v ];
+				#endif
+			}
+		}
+
+		// Assemble compact normalized test descriptors S_hat (d_act x n_st) on calib_struc
+		const std::vector<int> & atoms_s = calib_sp_atoms[ s ];
+		const int n_st = has_calib ? (int)atoms_s.size() : 0;
+		Eigen::MatrixXd S_hat;
+		Eigen::MatrixXf S_hat_f;
+		if (n_st > 0) {
+			S_hat.setZero( d_act, n_st );
+			for (int bi = 0; bi < n_act_blk; bi++) {
+				const B2BlockMeta & bm = kern.b2_blocks[ active_blocks[ bi ] ];
+				const int row0 = blk_row_off[ bi ];
+				std::vector<int> blk_atoms;
+				std::vector<int> blk_pos;
+				const uint64_t bit1 = uint64_t{ 1 } << bm.s1;
+				const uint64_t bit2 = uint64_t{ 1 } << bm.s2;
+				for (int j = 0; j < n_st; j++) {
+					const uint64_t m = sbv_mask_all[ atoms_s[ j ] ];
+					if ((m & bit1) && (m & bit2)) {
+						blk_atoms.push_back( atoms_s[ j ] );
+						blk_pos.push_back( j );
+					}
+				}
+				if (blk_atoms.empty()) continue;
+				std::vector<double> tile( (size_t)bm.n_cols * blk_atoms.size(), 0.0 );
+				build_b2_block_s_tile( kern, bm, sbv_all.data(), n_bond, inv_norm_all.data(),
+					blk_atoms.data(), (int)blk_atoms.size(), tile.data(), (size_t)bm.n_cols );
+				for (size_t jj = 0; jj < blk_atoms.size(); jj++) {
+					std::memcpy( S_hat.col( blk_pos[ jj ] ).data() + row0,
+						tile.data() + jj * (size_t)bm.n_cols, (size_t)bm.n_cols * sizeof(double) );
+				}
+			}
+			S_hat_f = S_hat.cast<float>();
+
+			// Exact FP64 dual reference for species s
+			Eigen::MatrixXd U_ref( M, n_st );
+			fp_gemm_d( true, false, M, n_st, d_act, 1.0, E_hat.data(), d_act, S_hat.data(), d_act, 0.0, U_ref.data(), M );
+			Eigen::MatrixXd W_ref( M, n_st );
+			std::vector<double> e_ref_s( (size_t)n_st, 0.0 ), c2_ref_s( (size_t)n_st, 0.0 );
+			const double dp = (double)power;
+			for (int j = 0; j < n_st; j++) {
+				const double inr = inv_norm_all[ atoms_s[ j ] ];
+				double es = 0.0;
+				const double * uc = U_ref.col( j ).data();
+				double * wc       = W_ref.col( j ).data();
+				for (int i = 0; i < M; i++) {
+					const double u    = uc[ i ];
+					const double upm1 = fp_diag_ipow( u, power - 1 );
+					const double au   = a_vec[ i ] * upm1;
+					es      += au * u;
+					wc[ i ]  = (dp * inr) * au;
+				}
+				e_ref_s[ j ]  = es;
+				c2_ref_s[ j ] = (dp * inr * inr) * es;
+			}
+			Eigen::MatrixXd V_ref( d_act, n_st );
+			fp_gemm_d( false, false, d_act, n_st, M, 1.0, E_hat.data(), d_act, W_ref.data(), M, 0.0, V_ref.data(), d_act );
+			fp_diag_accum_species_ef( kern, cview, active_blocks, blk_row_off, atoms_s,
+				sbv_all.data(), sbv_mask_all.data(), e_ref_s.data(), c2_ref_s.data(), V_ref,
+				ref_energy, ref_forces );
+		}
+
+		// Special case: power == 1 (LinearW exact single-vector collapse)
+		if (power == 1) {
+			Eigen::VectorXd a_eig = Eigen::Map<const Eigen::VectorXd>( a_vec.data(), M );
+			Eigen::VectorXd w_vec = E_hat * a_eig;
+			FP_PRINTF( inst, "  sp=%d (M=%4d, D_act=%5d, blks=%2d, fill=%.1f%%, |a|_max=%.2e): LinearW ||w||=%.3e (RAM=%.2f KB)\n",
+				s, M, d_act, n_act_blk, 100.0 * fill_frac, max_abs_a, w_vec.norm(),
+				(double)d_act * sizeof(double) / 1024.0 );
+			if (n_st > 0) {
+				std::vector<double> e_l( (size_t)n_st, 0.0 ), c2_l( (size_t)n_st, 0.0 );
+				Eigen::MatrixXd V_l( d_act, n_st );
+				for (int j = 0; j < n_st; j++) {
+					const double inr = inv_norm_all[ atoms_s[ j ] ];
+					const double ej  = w_vec.dot( S_hat.col( j ) );
+					e_l[ j ]  = ej;
+					c2_l[ j ] = (inr * inr) * ej;
+					V_l.col( j ) = inr * w_vec;
+				}
+				fp_diag_accum_species_ef( kern, cview, active_blocks, blk_row_off, atoms_s,
+					sbv_all.data(), sbv_mask_all.data(), e_l.data(), c2_l.data(), V_l,
+					lin_energy, lin_forces );
+			}
+			continue;
+		}
+
+		// Thin QR reduction: E_hat = Q_qr * R (or Q_qr = I, R = E_hat when d_act <= M)
+		const bool use_qr = (d_act > M);
+		const int r       = use_qr ? M : d_act;
+		Eigen::MatrixXd Q_qr;
+		Eigen::MatrixXd R;
+
+		if (!use_qr) {
+			R = std::move( E_hat );
+		} else {
+			R = Eigen::MatrixXd::Zero( M, M );
+			#ifdef CXF_FASTPOT_USE_LAPACKE
+				Q_qr = std::move( E_hat );
+				std::vector<double> tau( (size_t)M, 0.0 );
+				LAPACKE_dgeqrf( LAPACK_COL_MAJOR, (lapack_int)d_act, (lapack_int)M, Q_qr.data(), (lapack_int)d_act, tau.data() );
+				for (int c = 0; c < M; c++)
+					std::memcpy( R.col( c ).data(), Q_qr.col( c ).data(), (size_t)(c + 1) * sizeof(double) );
+				LAPACKE_dorgqr( LAPACK_COL_MAJOR, (lapack_int)d_act, (lapack_int)M, (lapack_int)M, Q_qr.data(), (lapack_int)d_act, tau.data() );
+			#else
+				Eigen::HouseholderQR<Eigen::MatrixXd> qr( E_hat );
+				R.triangularView<Eigen::Upper>() = qr.matrixQR().topRows( M ).triangularView<Eigen::Upper>();
+				Q_qr = qr.householderQ() * Eigen::MatrixXd::Identity( d_act, M );
+			#endif
+		}
+
+		// Compute exact Mode-1 HOSVD (V_hosvd, sig_hosvd) and Active Subspace (V_as, s_as)
+		Eigen::MatrixXd V_hosvd( r, r ), V_as( r, r );
+		std::vector<double> sig_hosvd( (size_t)r, 0.0 ), s_as( (size_t)r, 0.0 );
+		constexpr double eps_ood = 1.0e-3;
+
+		if (power == 2) {
+			Eigen::MatrixXd Ra = R;
+			for (int i = 0; i < M; i++) Ra.col( i ) *= a_vec[ i ];
+			Eigen::MatrixXd B( r, r );
+			fp_gemm_d( false, true, r, r, M, 1.0, Ra.data(), r, R.data(), r, 0.0, B.data(), r );
+			B = 0.5 * (B + B.transpose());
+
+			Eigen::MatrixXd V_raw;
+			std::vector<double> ev_raw;
+			fp_diag_sym_eig( B, V_raw, ev_raw );
+			std::vector<int> ord( (size_t)r );
+			std::iota( ord.begin(), ord.end(), 0 );
+			std::sort( ord.begin(), ord.end(), [&]( const int i, const int j ) {
+				return std::fabs( ev_raw[ i ] ) > std::fabs( ev_raw[ j ] );
+			} );
+			for (int m = 0; m < r; m++) {
+				sig_hosvd[ m ]   = std::fabs( ev_raw[ ord[ m ] ] );
+				V_hosvd.col( m ) = V_raw.col( ord[ m ] );
+			}
+
+			Eigen::MatrixXd H( r, M );
+			fp_gemm_d( false, false, r, M, r, 2.0, B.data(), r, R.data(), r, 0.0, H.data(), r );
+			Eigen::MatrixXd S_as( r, r );
+			fp_gemm_d( false, true, r, r, M, 1.0 / (double)M, H.data(), r, H.data(), r, 0.0, S_as.data(), r );
+			fp_gemm_d( false, true, r, r, r, 4.0 * eps_ood * eps_ood, B.data(), r, B.data(), r, 1.0, S_as.data(), r );
+			S_as = 0.5 * (S_as + S_as.transpose());
+
+			Eigen::MatrixXd Vas_raw;
+			std::vector<double> evas_raw;
+			fp_diag_sym_eig( S_as, Vas_raw, evas_raw );
+			for (int m = 0; m < r; m++) {
+				const int src = r - 1 - m;
+				s_as[ m ]     = (evas_raw[ src ] > 0.0) ? std::sqrt( evas_raw[ src ] ) : 0.0;
+				V_as.col( m ) = Vas_raw.col( src );
+			}
+		} else {
+			// G = R^T * R (M x M), K = G^{o(power-1)} (PSD by Schur product theorem)
+			Eigen::MatrixXd G( M, M );
+			fp_gemm_d( true, false, M, M, r, 1.0, R.data(), r, R.data(), r, 0.0, G.data(), M );
+			G = 0.5 * (G + G.transpose());
+
+			Eigen::MatrixXd K( M, M );
+			for (int j = 0; j < M; j++) {
+				const double * gc = G.col( j ).data();
+				double * kc       = K.col( j ).data();
+				for (int i = 0; i < M; i++)
+					kc[ i ] = fp_diag_ipow( gc[ i ], power - 1 );
+			}
+
+			Eigen::MatrixXd W_k;
+			std::vector<double> mu_k;
+			fp_diag_sym_eig( K, W_k, mu_k );
+			for (int j = 0; j < M; j++) {
+				const double sc = (mu_k[ j ] > 0.0) ? std::sqrt( mu_k[ j ] ) : 0.0;
+				W_k.col( j ) *= sc;
+			}
+
+			// Linear-cancellation factor A = (R * diag(a)) * F
+			Eigen::MatrixXd Ra = R;
+			for (int i = 0; i < M; i++) Ra.col( i ) *= a_vec[ i ];
+			Eigen::MatrixXd A( r, M );
+			fp_gemm_d( false, false, r, M, M, 1.0, Ra.data(), r, W_k.data(), M, 0.0, A.data(), r );
+
+			Eigen::MatrixXd AAt( r, r );
+			fp_gemm_d( false, true, r, r, M, 1.0, A.data(), r, A.data(), r, 0.0, AAt.data(), r );
+
+			fp_diag_thin_svd_u( A, V_hosvd, sig_hosvd );
+
+			// Active-Subspace gradients H = R * W_grad with W_grad(i,j) = power * a_i * G(i,j)^(power-1)
+			const double dp = (double)power;
+			for (int j = 0; j < M; j++) {
+				const double * gc = G.col( j ).data();
+				double * kc       = K.col( j ).data();
+				for (int i = 0; i < M; i++)
+					kc[ i ] = (dp * a_vec[ i ]) * fp_diag_ipow( gc[ i ], power - 1 );
+			}
+			Eigen::MatrixXd H( r, M );
+			fp_gemm_d( false, false, r, M, M, 1.0, R.data(), r, K.data(), M, 0.0, H.data(), r );
+
+			Eigen::MatrixXd S_as( r, r );
+			fp_gemm_d( false, true, r, r, M, 1.0 / (double)M, H.data(), r, H.data(), r, 0.0, S_as.data(), r );
+			const double ood_w = (eps_ood * dp) * (eps_ood * dp);
+			S_as.noalias() += ood_w * AAt;
+			S_as = 0.5 * (S_as + S_as.transpose());
+
+			Eigen::MatrixXd Vas_raw;
+			std::vector<double> evas_raw;
+			fp_diag_sym_eig( S_as, Vas_raw, evas_raw );
+			for (int m = 0; m < r; m++) {
+				const int src = r - 1 - m;
+				s_as[ m ]     = (evas_raw[ src ] > 0.0) ? std::sqrt( evas_raw[ src ] ) : 0.0;
+				V_as.col( m ) = Vas_raw.col( src );
+			}
+		}
+
+		const double hess_mult = (double)(power * (power - 1));
+		const int n_h64 = std::min( 64, fp_diag_count_gt( sig_hosvd, 100.0 / hess_mult ) );
+		auto at_val = []( const std::vector<double> & v, const int idx ) -> double {
+			return (idx < (int)v.size()) ? v[ idx ] : 0.0;
+		};
+
+		FP_PRINTF( inst, "  sp=%d (M=%4d, D_act=%5d, blks=%2d, fill=%.1f%%, BlkE=%.1f MB, |a|_max=%.2e, r64=%2d):\n",
+			s, M, d_act, n_act_blk, 100.0 * fill_frac,
+			(double)(sp_blk_elems * sizeof(double)) / (1024.0 * 1024.0), max_abs_a, n_h64 );
+		FP_PRINTF( inst, "    HOSVD  rank(sig>tau): 1e-1:%4d  1e-2:%4d  1e-3:%4d  1e-4:%4d  1e-5:%4d | sig[0,25,50,100,200]=%.2e,%.2e,%.2e,%.2e,%.2e\n",
+			fp_diag_count_gt( sig_hosvd, 1e-1 ), fp_diag_count_gt( sig_hosvd, 1e-2 ),
+			fp_diag_count_gt( sig_hosvd, 1e-3 ), fp_diag_count_gt( sig_hosvd, 1e-4 ),
+			fp_diag_count_gt( sig_hosvd, 1e-5 ),
+			at_val( sig_hosvd, 0 ), at_val( sig_hosvd, 25 ), at_val( sig_hosvd, 50 ),
+			at_val( sig_hosvd, 100 ), at_val( sig_hosvd, 200 ) );
+		FP_PRINTF( inst, "    ActSub rank(s_m>tau): 1e-1:%4d  1e-2:%4d  1e-3:%4d  1e-4:%4d  (core3 lim: k<%d/%d) | s[0,25,50,100,200]=%.2e,%.2e,%.2e,%.2e,%.2e\n",
+			fp_diag_count_gt( s_as, 1e-1 ), fp_diag_count_gt( s_as, 1e-2 ),
+			fp_diag_count_gt( s_as, 1e-3 ), fp_diag_count_gt( s_as, 1e-4 ),
+			(int)std::sqrt( 4.0 * (double)M ), (int)std::sqrt( 8.0 * (double)M ),
+			at_val( s_as, 0 ), at_val( s_as, 25 ), at_val( s_as, 50 ),
+			at_val( s_as, 100 ), at_val( s_as, 200 ) );
+
+		// Precompute full spatial bases U (d_act x r) & C^T (M x r) for calib_struc sweep
+		Eigen::MatrixXd U_h, U_a, CT_h, CT_a;
+		Eigen::MatrixXf U_hf, U_af;
+		if (n_st > 0) {
+			if (use_qr) {
+				U_h.resize( d_act, r );
+				U_a.resize( d_act, r );
+				fp_gemm_d( false, false, d_act, r, r, 1.0, Q_qr.data(), d_act, V_hosvd.data(), r, 0.0, U_h.data(), d_act );
+				fp_gemm_d( false, false, d_act, r, r, 1.0, Q_qr.data(), d_act, V_as.data(),    r, 0.0, U_a.data(), d_act );
+			} else {
+				U_h = V_hosvd;
+				U_a = V_as;
+			}
+			U_hf = U_h.cast<float>();
+			U_af = U_a.cast<float>();
+			CT_h.resize( M, r );
+			CT_a.resize( M, r );
+			fp_gemm_d( true, false, M, r, r, 1.0, R.data(), r, V_hosvd.data(), r, 0.0, CT_h.data(), M );
+			fp_gemm_d( true, false, M, r, r, 1.0, R.data(), r, V_as.data(),    r, 0.0, CT_a.data(), M );
+		}
+
+		// Evaluate all sweep configurations for species s
+		for (size_t ci = 0; ci < cfgs.size(); ci++) {
+			SweepCfg & cfg = cfgs[ ci ];
+			const bool is_as = (cfg.mode == 4);
+			int k = r;
+			int r64 = 0;
+
+			if (cfg.mode == 0) {
+				k = r; r64 = 0;
+			} else if (cfg.mode == 1) {
+				k = r; r64 = n_h64;
+			} else if (cfg.mode == 2) {
+				k   = std::max( 1, fp_diag_count_gt( sig_hosvd, cfg.param ) );
+				r64 = std::min( k, n_h64 );
+			} else if (cfg.mode == 3) {
+				k   = fp_diag_rank_for_tail( sig_hosvd, cfg.param );
+				r64 = std::min( k, n_h64 );
+			} else {
+				k   = fp_diag_rank_for_tail( s_as, cfg.param );
+				r64 = std::min( k, std::min( 64, fp_diag_count_gt( s_as, 100.0 ) ) );
+			}
+
+			const int r32 = k - r64;
+			cfg.tot_k   += k;
+			cfg.tot_r64 += r64;
+			const size_t u_bytes = (size_t)d_act * ((size_t)r64 * sizeof(double) + (size_t)r32 * sizeof(float));
+			const size_t c_bytes = (size_t)k * (size_t)M * sizeof(double);
+			cfg.dual_ram_bytes += u_bytes + c_bytes;
+
+			if (power == 3) {
+				const bool ok64 = ((int64_t)k * (int64_t)k < 4LL * (int64_t)M);
+				const bool ok32 = ((int64_t)k * (int64_t)k < 8LL * (int64_t)M);
+				if (ok64) cfg.core3_fp64_sp++;
+				if (ok32) cfg.core3_fp32_sp++;
+				const size_t g_bytes = ok32
+					? ((size_t)k * ((size_t)k * (size_t)(k + 1) / 2) * (ok64 ? sizeof(double) : sizeof(float)))
+					: c_bytes;
+				cfg.core3_ram_bytes += u_bytes + g_bytes;
+			}
+
+			if (n_st <= 0)
+				continue;
+
+			const Eigen::MatrixXd & U_use  = is_as ? U_a  : U_h;
+			const Eigen::MatrixXf & Uf_use = is_as ? U_af : U_hf;
+			const Eigen::MatrixXd & CT_use = is_as ? CT_a : CT_h;
+
+			// Pass 2a: Z_k = U64^T * S64 + U32^T * S32
+			Eigen::MatrixXd Z_k( k, n_st );
+			if (r64 > 0) {
+				fp_gemm_d( true, false, r64, n_st, d_act, 1.0, U_use.data(), d_act, S_hat.data(), d_act, 0.0, Z_k.data(), k );
+			}
+			if (r32 > 0) {
+				Eigen::MatrixXf Z32( r32, n_st );
+				fp_gemm_s( true, false, r32, n_st, d_act, 1.0f, Uf_use.data() + (size_t)r64 * (size_t)d_act, d_act,
+					S_hat_f.data(), d_act, 0.0f, Z32.data(), r32 );
+				for (int j = 0; j < n_st; j++)
+					for (int m = 0; m < r32; m++)
+						Z_k( r64 + m, j ) = (double)Z32( m, j );
+			}
+
+			// Pass 2b: Exact FP64 dual in k-space
+			Eigen::MatrixXd U_dot( M, n_st );
+			fp_gemm_d( false, false, M, n_st, k, 1.0, CT_use.data(), M, Z_k.data(), k, 0.0, U_dot.data(), M );
+			Eigen::MatrixXd W_k_mat( M, n_st );
+			std::vector<double> e_s( (size_t)n_st, 0.0 ), c2_s( (size_t)n_st, 0.0 );
+			const double dp = (double)power;
+			for (int j = 0; j < n_st; j++) {
+				const double inr = inv_norm_all[ atoms_s[ j ] ];
+				double es = 0.0;
+				const double * uc = U_dot.col( j ).data();
+				double * wc       = W_k_mat.col( j ).data();
+				for (int i = 0; i < M; i++) {
+					const double u    = uc[ i ];
+					const double upm1 = fp_diag_ipow( u, power - 1 );
+					const double au   = a_vec[ i ] * upm1;
+					es      += au * u;
+					wc[ i ]  = (dp * inr) * au;
+				}
+				e_s[ j ]  = es;
+				c2_s[ j ] = (dp * inr * inr) * es;
+			}
+			Eigen::MatrixXd Z_adj( k, n_st );
+			fp_gemm_d( true, false, k, n_st, M, 1.0, CT_use.data(), M, W_k_mat.data(), M, 0.0, Z_adj.data(), k );
+
+			// Pass 2c: V_adj = U64 * Z_adj64 + U32 * Z_adj32
+			Eigen::MatrixXd V_adj = Eigen::MatrixXd::Zero( d_act, n_st );
+			if (r64 > 0) {
+				fp_gemm_d( false, false, d_act, n_st, r64, 1.0, U_use.data(), d_act, Z_adj.data(), k, 0.0, V_adj.data(), d_act );
+			}
+			if (r32 > 0) {
+				Eigen::MatrixXf Z32_adj( r32, n_st );
+				for (int j = 0; j < n_st; j++)
+					for (int m = 0; m < r32; m++)
+						Z32_adj( m, j ) = (float)Z_adj( r64 + m, j );
+				Eigen::MatrixXf V32( d_act, n_st );
+				fp_gemm_s( false, false, d_act, n_st, r32, 1.0f, Uf_use.data() + (size_t)r64 * (size_t)d_act, d_act,
+					Z32_adj.data(), r32, 0.0f, V32.data(), d_act );
+				V_adj.noalias() += V32.cast<double>();
+			}
+
+			fp_diag_accum_species_ef( kern, cview, active_blocks, blk_row_off, atoms_s,
+				sbv_all.data(), sbv_mask_all.data(), e_s.data(), c2_s.data(), V_adj,
+				cfg.energy, cfg.forces );
+		}
+	}
+
+	FP_PRINTF( inst, "  Summary: valid_M=%d | BlockSparseE=%.1f MB vs DenseAct=%.1f MB (avg fill=%.1f%%)\n",
+		tot_valid_M,
+		(double)tot_blk_sparse_bytes / (1024.0 * 1024.0),
+		(double)tot_dense_act_bytes / (1024.0 * 1024.0),
+		(tot_dense_act_bytes > 0) ? (100.0 * (double)tot_blk_sparse_bytes / (double)tot_dense_act_bytes) : 0.0 );
+
+	if (has_calib) {
+		auto report_diff = [&]( const char * label, const double e_a, const std::vector<double> & f_a,
+				const double e_b, const double * f_b ) {
+			const double de_pa = std::fabs( e_a - e_b ) / (double)na;
+			double ssq = 0.0, fmax = 0.0;
+			for (int p = 0; p < 3 * na; p++) {
+				const double d = std::fabs( f_a[ p ] - f_b[ p ] );
+				ssq += d * d;
+				if (d > fmax) fmax = d;
+			}
+			const double frmse = std::sqrt( ssq / (double)(3 * na) );
+			FP_PRINTF( inst, "  %-28s | |dE|/at=%.3e | F_RMSE=%.4e | F_max=%.4e\n", label, de_pa, frmse, fmax );
+		};
+
+		if (calib_struc->m_mean_efs.GetDim() >= 1 + 3 * na) {
+			const double * mefs = calib_struc->m_mean_efs.GetRawPointer_Const();
+			double f2 = 0.0;
+			for (int p = 0; p < 3 * na; p++) f2 += mefs[ 1 + p ] * mefs[ 1 + p ];
+			if ((mefs[ 0 ] != 0.0) || (f2 > 0.0))
+				report_diff( "RefDual vs calib.m_mean_efs", ref_energy, ref_forces, mefs[ 0 ], mefs + 1 );
+		}
+
+		if (power == 1) {
+			report_diff( "LinearW vs RefDual", lin_energy, lin_forces, ref_energy, ref_forces.data() );
+		} else {
+			FP_PRINTF( inst, "\n  --- Empirical Compression Sweep on calib_struc (N=%d) ---\n", na );
+			FP_PRINTF( inst, "  %-24s | %9s | %4s | %8s | %11s | %10s | %10s | %10s\n",
+				"Config", "Kept k", "r64", "Dual MB", "Core3(64/32)", "|dE|/at", "F_RMSE", "F_max" );
+			for (size_t ci = 0; ci < cfgs.size(); ci++) {
+				const SweepCfg & cfg = cfgs[ ci ];
+				const double de_pa = std::fabs( cfg.energy - ref_energy ) / (double)na;
+				double ssq = 0.0, fmax = 0.0;
+				for (int p = 0; p < 3 * na; p++) {
+					const double d = std::fabs( cfg.forces[ p ] - ref_forces[ p ] );
+					ssq += d * d;
+					if (d > fmax) fmax = d;
+				}
+				const double frmse = std::sqrt( ssq / (double)(3 * na) );
+				char c3_str[ 32 ];
+				if (power == 3)
+					std::snprintf( c3_str, sizeof(c3_str), "%d/%d (%.1fMB)", cfg.core3_fp64_sp, cfg.core3_fp32_sp,
+						(double)cfg.core3_ram_bytes / (1024.0 * 1024.0) );
+				else
+					std::snprintf( c3_str, sizeof(c3_str), "n/a" );
+				FP_PRINTF( inst, "  %-24s | %4d (%2.0f%%) | %4d | %8.1f | %11s | %10.3e | %10.4e | %10.4e\n",
+					cfg.name, cfg.tot_k, 100.0 * (double)cfg.tot_k / (double)std::max( 1, tot_valid_M ),
+					cfg.tot_r64, (double)cfg.dual_ram_bytes / (1024.0 * 1024.0), c3_str, de_pa, frmse, fmax );
+			}
+		}
+	}
+
+	FP_PRINTF( inst, "  Diagnostic completed in %.1f ms.\n", (fp_wtime() - t_all0) * 1e3 );
+	FP_PRINTF( inst, "================================================================================\n\n" );
+}
+
+
+#endif // CXF_FASTPOT_WITH_FLARE
 
 
 

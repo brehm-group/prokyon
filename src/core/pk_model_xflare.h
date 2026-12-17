@@ -342,6 +342,13 @@ public:
 	}
 
 
+	CPKLAMatrixD GetZBLBondLenMatrix() const {
+		if (m_SYS.m_pZBLEngine == NULL)
+			return CPKLAMatrixD( m_IN );
+		return m_SYS.m_pZBLEngine->GetBondLenMatrix();
+	}
+
+
 	void PrintDescriptorStatistics( const CPKSnapshot_XFlare *psnap );
 
 
@@ -353,6 +360,11 @@ public:
 
 		CPKSnapshot_XFlare* GetTrainingStructure( int idx ) const {
 			return m_oaTrainingStructures[ idx ];
+		}
+
+
+		int GetTrainingStructureCount() const {
+			return (int)m_oaTrainingStructures.size();
 		}
 
 	#endif

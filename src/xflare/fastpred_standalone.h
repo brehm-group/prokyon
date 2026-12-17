@@ -79,7 +79,9 @@ enum class FastPotKernelRegime : uint8_t {
 	Auto         = 0, // Automatic selection per kernel/species based on FLOPs & memory
 	BlockBeta    = 1, // Regime I:   exact two-sided block-sparse beta_s (B1, compact B2)
 	SpectralQ    = 2, // Regime II:  orthonormal Q_s * Lambda_s * Q_s^T (large B2, rough mode)
-	BlockSparseE = 3  // Regime III: block-sparse dual E_sub_T (high-D B3, power >= 3)
+	BlockSparseE = 3, // Regime III: block-sparse dual E_sub_T (exact power >= 3, high-D B3)
+	LinearW      = 4, // Regime IV:  exact single-vector collapse w_s (power == 1)
+	SubspaceDual = 5  // Regime V:   Active-Subspace U_s + compact FP64 dual C_s (compressed power >= 3)
 };
 
 
@@ -377,6 +379,19 @@ bool RunFastPotZBLTest(
 
 
 
+
+#ifdef CXF_FASTPOT_WITH_FLARE
+// Diagnostic for arbitrary NormalizedDotProduct power (>= 1) on a B2 kernel:
+// reports block sparsity, mode-1 HOSVD & Active-Subspace spectra, FP32 vs.
+// FP64-head precision, SubspaceCore3 crossover counts, and actual E/F errors
+// on calib_struc (optional).
+void DiagnoseFastPotPowerSpectrum(
+		CPKInstance &         inst,
+		const CXF_SparseGP &  gp,
+		const CXF_Structure * calib_struc = nullptr,
+		int                   kernel_idx  = 0
+	);
+#endif
 
 
 

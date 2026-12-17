@@ -457,6 +457,11 @@ public:
 	}
 
 
+	CPKLAMatrixD GetBondLenMatrix() const {
+		return m_mBondLenMatrix;
+	}
+
+
 	// Returns cached rCut or rMin for a pair of atomic numbers present in the system (0.0 if absent/Z=0).
 	double GetPairCutoff( int zA, int zB ) const;
 
