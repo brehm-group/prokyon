@@ -259,6 +259,12 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 	//	gp->precompute_KnK();
 
 
+	// max C_kk at the start point. The model has factorized that C already, so the guard below lets trial points reach it
+	double c_max_start = 0.0;
+	if ((m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_C) && gp->C_mat_cache_usable())
+		c_max_start = gp->C_mat_max_diagonal( local_hyps );
+
+
 	tf = (double)(sizeof(double) * (4*n + (2*m + 5)*n + 12*m*m + 12*m) + sizeof(long int) * (4*n));
 
 	m_IN.pkiprintf( "\nAllocating %s of memory for L-BFGS working space...\n", FormatBytes( tf ).c_str() );
@@ -281,6 +287,10 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 	double last_f = 0.0;
 	std::vector<double> last_g( n );
 	bool edge;
+
+	// f at the current L-BFGS-B iterate, where its line search starts. The C guard below reports points above that
+	double f_iter = 0.0;
+	bool f_iter_set = false;
 
 
 	// We suppress the default output
@@ -348,6 +358,7 @@ _retry:
 	task = START;
 	fin = false;
 	aborted = false;
+	f_iter_set = false;
 
 	// ------- The beginning of the loop ----------
 _next:
@@ -383,18 +394,33 @@ _next:
 			f = last_f;
 			for (z=0;z<n;z++)
 				g[ z ] = last_g[ z ];
+			if (!f_iter_set) {
+				f_iter = f;
+				f_iter_set = true;
+			}
 			goto _next;
 		}
 
 		// C >= I gives each pivot of its Cholesky a margin of 1, against a rounding error of about n eps C_kk.
-		// The cache gives max C_kk at the trial point before it is set, so a C too large to factorize safely is never formed
+		// The cache gives max C_kk at the trial point before it is set, so a C too large to factorize safely is never formed.
+		// The labels make C grow at fixed noises, so a C no larger than at the start point, which the model factorized, still passes.
+		// A barrier: such a point goes back to L-BFGS-B unevaluated, with f just above the start of the line search and the slope reversed.
+		// Its cubic and quadratic fits then both put the next trial halfway, so each rejection halves the step
 		if ((m_iSolverMethod == XFLARE_SOLVER_CHOLESKY_C) && gp->C_mat_cache_usable()) {
 			const double c_max = gp->C_mat_max_diagonal( trial_hyps );
-			if (gp->m_n_sparse * std::numeric_limits<double>::epsilon() * c_max > 1.0e-3) {
-				m_IN.pkiprintf_warn( "\n\nWarning: L-BFGS requested hyperparameters at which C = I + B^T B would be too large to factorize safely (max C_kk %.1e), a noise far below sigma.\n",
-					c_max );
-				aborted = true;
-				goto _done;
+			// The tolerance absorbs the rounding of exp( log( h ) ) at the start point
+			if ((gp->m_n_sparse * std::numeric_limits<double>::epsilon() * c_max > 1.0e-2) && (c_max > c_max_start * (1.0 + 1.0e-12))) {
+				//m_IN.pkiprintf_warn( "\n\nWarning: L-BFGS requested hyperparameters at which C = I + B^T B would be too large to factorize safely (max C_kk %.1e, %.1e at the start), a noise far below sigma.\n",
+				//	c_max, c_max_start );
+				//aborted = true;
+				//goto _done;
+				const double c_limit = std::max( 1.0e-2 / (gp->m_n_sparse * std::numeric_limits<double>::epsilon()), c_max_start );
+				m_IN.pkiprintf( "     - | C = I + B^T B too large to factorize safely (max C_kk %.3e, limit %.3e), shorter step\n", c_max, c_limit );
+				const double f_ref = std::max( f_iter, last_f );
+				f = f_ref + 1.0e-12 * (1.0 + fabs( f_ref ));
+				for (z=0;z<n;z++)
+					g[ z ] = -last_g[ z ];
+				goto _next;
 			}
 		}
 
@@ -433,6 +459,11 @@ _next:
 		last_f = f;
 		for (z=0;z<n;z++)
 			last_g[ z ] = g[ z ];
+
+		if (!f_iter_set) {
+			f_iter = f;
+			f_iter_set = true;
+		}
 
 		if (best_hyps.empty() || (gp->m_log_marginal_likelihood > best_lml)) {
 			best_hyps = local_hyps;
@@ -475,6 +506,26 @@ _next:
 	if (task == NEW_X) {
 
 		// The minimization routine has returned with a new iterate.
+
+		// A line search that ends in a dcsrch warning (step at STEPMIN, XTOL) accepts its last trial as it is, which may
+		// be a barrier point that was never evaluated. Then restart from the best point, as after a failed line search
+		std::vector<double> iter_hyps = local_hyps;
+		Opt_To_LocalHyps( iter_hyps, x.data(), hypidx );
+
+		if (iter_hyps != last_hyps) {
+			m_IN.pkiprintf_warn( "\n\nWarning: The line search ended on a point beyond the C limit, which was not evaluated.\n" );
+			if ((ntry < 5) && !best_hyps.empty()) {
+				ntry++;
+				m_IN.pkiprintf( "\nRestarting the optimization from the best point (try %d/5)...\n\n", ntry );
+				local_hyps = best_hyps;
+				goto _retry;
+			}
+			m_IN.pkiprintf_warn( "The minimization did not converge.\n\n" );
+			goto _done;
+		}
+
+		// An evaluated point, f is its value
+		f_iter = f;
 
 		iter_total++;
 
@@ -528,6 +579,9 @@ _next:
 		if (ntry < 5) {
 			ntry++;
 			m_IN.pkiprintf( "\nRestarting the optimization (try %d/5)...\n\n", ntry );
+			// local_hyps holds the last trial of the failed line search, usually worse than the iterate
+			if (!best_hyps.empty())
+				local_hyps = best_hyps;
 			goto _retry;
 		}
 		m_IN.pkiprintf_warn( "The minimization did not converge.\n\n" );
