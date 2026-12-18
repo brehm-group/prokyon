@@ -352,10 +352,25 @@ protected:
 		return (dmin > 0) ? (dmax/dmin)*(dmax/dmin) : -1.0;
 	}
 
+	// cond2 of a symmetric matrix from its eigenvalues, -1 unless it is positive definite.
+	// The estimate above can be orders of magnitude lower on larger structures.
+	static double condition_number(const CPKLAMatrixD& M) {
+
+		const int n = M.GetRows();
+		Eigen::MatrixXd M_eig(n, n);
+		for (int i = 0; i < n; i++)
+			for (int j = 0; j < n; j++)
+				M_eig(i, j) = M(i, j);
+
+		const Eigen::VectorXd ev = Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd>(M_eig, Eigen::EigenvaluesOnly).eigenvalues();
+
+		return (ev(0) > 0) ? ev(n - 1) / ev(0) : -1.0;
+	}
+
 	// Tolerance for the checks that treat Sigma, or R_inv, as an inverse of Sigma^-1.
 	double inverse_tolerance() const {
 
-		const double cond = condition_estimate();
+		const double cond = condition_number( reference_M() );
 
 		/*
 		const ::testing::TestInfo * const test_info = ::testing::UnitTest::GetInstance()->current_test_info();
@@ -372,8 +387,7 @@ protected:
 		if (cond < 0)
 			return 1.0e-12;
 
-		// The bound above is a lower bound and the residual constant grows with the dimension,
-		// so leave two orders of magnitude margin.
+		// The residual constant grows with the dimension, so leave two orders of magnitude margin.
 		return std::max( 1.0e-12, 100.0 * DBL_EPSILON * cond );
 	}
 
@@ -654,8 +668,16 @@ protected:
 			A(i, i) += 1.0L / sparse_gp->m_noise_vector(i);
 		const MatL A_inv = Eigen::LLT<MatL>(A).solve(MatL::Identity(n, n));
 
-		// The data-fit part from the GP's own residual, so only the complexity part is compared
-		const CPKLAVectorD res = LA_VecDiff(sparse_gp->m_y, LA_MatVecMul_T(Kuf, sparse_gp->m_alpha));
+		// The data-fit part from the GP's own residual, so only the complexity part is compared.
+		// Summed per kernel as compute_likelihood_gradient_stable() does: in another order, its round-off
+		// times the energy precision exceeds the tolerance on larger structures.
+		CPKLAVectorD K_alpha = CPKLAVectorD::Zero(m_IN, n);
+		int row = 0;
+		for (const CPKLAMatrixD& K : sparse_gp->m_Kuf_kernels) {
+			K_alpha = LA_VecAdd(K_alpha, LA_MatVecMul_T(K, sparse_gp->m_alpha.GetSegment(row, K.GetRows())));
+			row += K.GetRows();
+		}
+		const CPKLAVectorD res = LA_VecDiff(sparse_gp->m_y, K_alpha);
 
 		double datafit = 0.0;
 		long double complexity = 0.0L;
@@ -1007,13 +1029,11 @@ protected:
 		method.update(gp);
 		const CPKLAVectorD alpha = gp.m_alpha;
 
-		// solution_tolerance() for gp instead of sparse_gp
-		double dmin = 1.0e300, dmax = 0.0;
-		for (int i = 0; i < gp.m_R_inv_diag.GetDim(); i++) {
-			dmin = std::min(dmin, std::abs(gp.m_R_inv_diag(i)));
-			dmax = std::max(dmax, std::abs(gp.m_R_inv_diag(i)));
-		}
-		const double tolerance = std::max(1.0e-12, 100.0 * method.solution_error((dmax/dmin) * (dmax/dmin)));
+		// solution_tolerance() for gp instead of sparse_gp, from the cond2 of its Sigma^-1
+		const CPKLAMatrixD Kuf = stacked_Kuf(gp);
+		const CPKLAMatrixD M   = LA_MatAdd(gp.Kuu_jittered(),
+			LA_MatMatMatMul(Kuf, gp.m_noise_vector.ToDiagonalMatrix(), Kuf.Transpose()));
+		const double tolerance = std::max(1.0e-12, 100.0 * method.solution_error(condition_number(M)));
 
 		gp.update_matrices_QR();
 		ASSERT_EQ(alpha.GetDim(), gp.m_alpha.GetDim());
