@@ -4759,7 +4759,7 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 
 	m_IN.pkiprintf( "\nLog likelihood: %f\n", m_pImpl->m_pSGPModel->m_log_marginal_likelihood );
 
-	m_pImpl->m_pSGPModel->compute_likelihood_gradient_stable( false );
+	m_pImpl->m_pSGPModel->compute_likelihood_gradient_stable();
 
 	m_IN.pkiprintf( "Log likelihood: %f\n", m_pImpl->m_pSGPModel->m_log_marginal_likelihood );
 
@@ -4823,7 +4823,7 @@ int CPKModel_XFlare::Scan_Hyperparameters( CPKSnapshot_XFlare *snap ) {
 		//m_IN.pkiprintf( "C\n" );
 
 		//m_pSGPModel->compute_likelihood_stable();
-		m_pImpl->m_pSGPModel->compute_likelihood_gradient_stable( true );
+		m_pImpl->m_pSGPModel->compute_likelihood_gradient_stable();
 
 	/*	m_IN.pkiprintf( "\nLog likelihood: %f\n", m_pSGPModel->log_marginal_likelihood );
 

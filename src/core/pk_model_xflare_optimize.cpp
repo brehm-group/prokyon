@@ -254,8 +254,9 @@ int CPKModel_XFlare::Optimize_Hyperparameters_LBFGS( int nsteps, double thresh, 
 
 
 	// The Cholesky_M solver keeps the cache up to date between the optimizations
-	if (!gp->KnK_cache_usable())
-		gp->precompute_KnK();
+	// The gradient no longer reads the KnK cache
+	//if (!gp->KnK_cache_usable())
+	//	gp->precompute_KnK();
 
 
 	tf = (double)(sizeof(double) * (4*n + (2*m + 5)*n + 12*m*m + 12*m) + sizeof(long int) * (4*n));
@@ -408,7 +409,7 @@ _next:
 
 		last_hyps = local_hyps;
 
-		gp->compute_likelihood_gradient_stable( true );
+		gp->compute_likelihood_gradient_stable();
 
 		// Per label: the first bounded L-BFGS-B step and the threshold do not depend on the number of labels
 		const double n_labels = (double)gp->m_n_labels;
@@ -571,8 +572,9 @@ _done:
 
 	// Free the KnK cache, the add/remove functions would keep updating it for nothing
 	// The Cholesky_M solver keeps it up to date and uses it
-	if (m_iSolverMethod != XFLARE_SOLVER_CHOLESKY_M)
-		gp->KnK_cache_clear();
+	// Not built above anymore
+	//if (m_iSolverMethod != XFLARE_SOLVER_CHOLESKY_M)
+	//	gp->KnK_cache_clear();
 
 	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<<<< Hyperparameter Optimization <<<<<<\n\n" );
 

@@ -170,7 +170,7 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_stack_Kuf                    );
 	ADD_TIMER( XFLARE_update_matrices_QR           );
 	ADD_TIMER( XFLARE_update_matrices_Cholesky_M   );
-	ADD_TIMER( XFLARE_update_matrices_Cholesky_C   );
+	ADD_TIMER( XFLARE_update_matrices_Cholesky     );
 	ADD_TIMER( XFLARE_precompute_KnK               );
 	ADD_TIMER( XFLARE_update_KnK                   );
 	ADD_TIMER( XFLARE_precompute_C_mat             );
@@ -232,7 +232,7 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( LINALG_QR_Stuff                     );
 	ADD_TIMER( LINALG_QR_Actual                    );
 	ADD_TIMER( LINALG_Cholesky_M_Stuff             );
-	ADD_TIMER( LINALG_Cholesky_C_Stuff             );
+	ADD_TIMER( LINALG_Cholesky_Stuff               );
 	ADD_TIMER( LINALG_Cholesky_Actual              );
 	ADD_TIMER( LINALG_Cholesky_Solve               );
 	ADD_TIMER( LINALG_SolveLowerTriangular         );

@@ -4776,7 +4776,7 @@ PK_PRAGMA_OMP( "omp parallel for schedule(static)" )
 void CPKLinAlg_Eigen::Cholesky_C_Stuff( const CPKLAMatrixD_Eigen & C, const CPKLAVectorD_Eigen & c, CPKLAVectorD_Eigen & Q_b,
 		const CPKLAMatrixD_Eigen & L_inv, CPKLAMatrixD_Eigen & R_inv, bool silent ) {
 
-	PK_TIMER_START_3( LINALG_Cholesky_C_Stuff );
+	PK_TIMER_START_3( LINALG_Cholesky_Stuff );
 
 	PK_TIMER_START_3( LINALG_Cholesky_Actual );
 	const Eigen::LLT<Eigen::MatrixXd, Eigen::Lower> llt( *(Eigen::MatrixXd*)C.m_pMatrix );
@@ -4815,7 +4815,7 @@ void CPKLinAlg_Eigen::Cholesky_C_Stuff( const CPKLAMatrixD_Eigen & C, const CPKL
 	(*(Eigen::MatrixXd*)R_inv.m_pMatrix).noalias() = R_invT.transpose();
 	PK_MEMLOG_ALLOCATE_VAR( R_inv.m_iMemLogID, ((Eigen::MatrixXd*)R_inv.m_pMatrix)->rows() * ((Eigen::MatrixXd*)R_inv.m_pMatrix)->cols()*sizeof(double) );
 
-	PK_TIMER_STOP_3( LINALG_Cholesky_C_Stuff );
+	PK_TIMER_STOP_3( LINALG_Cholesky_Stuff );
 }
 
 
