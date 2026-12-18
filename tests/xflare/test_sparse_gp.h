@@ -354,15 +354,12 @@ protected:
 
 	// cond2 of a symmetric matrix from its eigenvalues, -1 unless it is positive definite.
 	// The estimate above can be orders of magnitude lower on larger structures.
-	static double condition_number(const CPKLAMatrixD& M) {
+	double condition_number(const CPKLAMatrixD& M) const {
 
 		const int n = M.GetRows();
-		Eigen::MatrixXd M_eig(n, n);
-		for (int i = 0; i < n; i++)
-			for (int j = 0; j < n; j++)
-				M_eig(i, j) = M(i, j);
-
-		const Eigen::VectorXd ev = Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd>(M_eig, Eigen::EigenvaluesOnly).eigenvalues();
+		CPKLAMatrixD eigvecs(m_IN);
+		CPKLAVectorD ev(m_IN);
+		LA_SelfAdjointEigenSolver(M, eigvecs, ev); // Ascending eigenvalues
 
 		return (ev(0) > 0) ? ev(n - 1) / ev(0) : -1.0;
 	}
