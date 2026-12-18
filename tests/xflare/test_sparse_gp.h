@@ -16,6 +16,7 @@
 #include "../../src/xflare/kernels/normalized_dot_product.h"
 #include "../../src/xflare/kernels/norm_dot_icm.h"
 #include "../../src/xflare/sparse_gp.h"
+#include "../../contrib/Eigen/Dense"
 
 
 
@@ -142,7 +143,7 @@ protected:
 		kernel_1 = new CXF_NormalizedDotProduct(m_IN, sigma, power);
 		kernel_2 = new CXF_NormalizedDotProduct(m_IN, sigma, power);
 
-		// For using kernels other than (Normalized)DotProduct, comment-out the `PrecomputedKnK` test!
+		// For using kernels other than (Normalized)DotProduct, comment-out the KnK and C_mat cache tests!
 		// kernel_1 = new CXF_NormalizedDotProduct_ICM(m_IN, sigma, power, icm_coeffs);
 		// kernel_2 = new CXF_NormalizedDotProduct_ICM(m_IN, sigma, power, icm_coeffs);
 
@@ -351,10 +352,22 @@ protected:
 		return (dmin > 0) ? (dmax/dmin)*(dmax/dmin) : -1.0;
 	}
 
+	// cond2 of a symmetric matrix from its eigenvalues, -1 unless it is positive definite.
+	// The estimate above can be orders of magnitude lower on larger structures.
+	double condition_number(const CPKLAMatrixD& M) const {
+
+		const int n = M.GetRows();
+		CPKLAMatrixD eigvecs(m_IN);
+		CPKLAVectorD ev(m_IN);
+		LA_SelfAdjointEigenSolver(M, eigvecs, ev); // Ascending eigenvalues
+
+		return (ev(0) > 0) ? ev(n - 1) / ev(0) : -1.0;
+	}
+
 	// Tolerance for the checks that treat Sigma, or R_inv, as an inverse of Sigma^-1.
 	double inverse_tolerance() const {
 
-		const double cond = condition_estimate();
+		const double cond = condition_number( reference_M() );
 
 		/*
 		const ::testing::TestInfo * const test_info = ::testing::UnitTest::GetInstance()->current_test_info();
@@ -371,8 +384,7 @@ protected:
 		if (cond < 0)
 			return 1.0e-12;
 
-		// The bound above is a lower bound and the residual constant grows with the dimension,
-		// so leave two orders of magnitude margin.
+		// The residual constant grows with the dimension, so leave two orders of magnitude margin.
 		return std::max( 1.0e-12, 100.0 * DBL_EPSILON * cond );
 	}
 
@@ -537,8 +549,12 @@ protected:
 	// Likelihood Gradient Stable
 	// ------------------------------------------------------------
 	// Central Finite Difference check on the log-marginal-likelihood gradient.
+	// jitter > 0 replaces the Kuu jitter: at the default 2.5e-9 its sigma derivative is below the tolerance.
 	template <typename UpdateMethod>
-	void check_likelihood_gradient_stable(UpdateMethod& method) {
+	void check_likelihood_gradient_stable(UpdateMethod& method, double jitter = -1.0) {
+
+		if (jitter > 0.0)
+			sparse_gp->m_Kuu_jitter = jitter;
 
 		sparse_gp->add_training_structure(*struc_1);
 		sparse_gp->add_all_environments(*struc_1, false); // No CUR
@@ -550,7 +566,7 @@ protected:
 		method.update(*sparse_gp);
 
 		// Compute analytical gradient
-		sparse_gp->compute_likelihood_gradient_stable(false); // No precomputed KnK
+		sparse_gp->compute_likelihood_gradient_stable();
 		CPKLAVectorD anal_grad = sparse_gp->m_likelihood_gradient;
 
 		// Setup Finite Difference
@@ -604,6 +620,82 @@ protected:
 
 
 	// ------------------------------------------------------------
+	// Likelihood Gradient, Stiff Energy Direction
+	// ------------------------------------------------------------
+	// A tiny energy noise all but interpolates the energy labels. The complexity part of noise_e dL/dnoise_e,
+	// -tr( A^-1 N_e ) with A = Kfu Kuu^-1 Kuf + N, is compared with a dense long-double reference in label space.
+	// The trace form tr( Kuf D_e Kfu Sigma ) / noise_e^2 - n_e was off by ~1e-3 here.
+	template <typename UpdateMethod>
+	void check_likelihood_gradient_stiff_energy(UpdateMethod& method) {
+
+		typedef Eigen::Matrix<long double, Eigen::Dynamic, Eigen::Dynamic> MatL;
+
+		sparse_gp->add_training_structure(*struc_1);
+		sparse_gp->add_all_environments(*struc_1, false); // No CUR
+
+		std::vector<int> atoms = {0, 3, 4};
+		sparse_gp->add_training_structure(*struc_2);
+		sparse_gp->add_specific_environments(*struc_2, per_kernel(atoms), false); // No CUR
+
+		// The energy noise is the third hyperparameter from the end
+		std::vector<double> hyps = sparse_gp->m_hyperparameters;
+		const int i_e = (int)hyps.size() - 3;
+		hyps[i_e] *= 1.0e-6;
+		sparse_gp->set_hyperparameters(hyps);
+		method.update(*sparse_gp);
+
+		sparse_gp->compute_likelihood_gradient_stable();
+
+		const int m = sparse_gp->m_n_sparse;
+		const int n = sparse_gp->m_n_labels;
+		const CPKLAMatrixD Kuf = stacked_Kuf(*sparse_gp);
+		const CPKLAMatrixD Kuu = sparse_gp->Kuu_jittered();
+
+		MatL Kuf_L(m, n), Kuu_L(m, m);
+		for (int i = 0; i < m; i++) {
+			for (int j = 0; j < n; j++)
+				Kuf_L(i, j) = Kuf(i, j);
+			for (int j = 0; j < m; j++)
+				Kuu_L(i, j) = Kuu(i, j);
+		}
+
+		// A = Kfu Kuu^-1 Kuf + N, with N = 1 / noise_vector
+		MatL A = Kuf_L.transpose() * Eigen::LLT<MatL>(Kuu_L).solve(Kuf_L);
+		for (int i = 0; i < n; i++)
+			A(i, i) += 1.0L / sparse_gp->m_noise_vector(i);
+		const MatL A_inv = Eigen::LLT<MatL>(A).solve(MatL::Identity(n, n));
+
+		// The data-fit part from the GP's own residual, so only the complexity part is compared.
+		// Summed per kernel as compute_likelihood_gradient_stable() does: in another order, its round-off
+		// times the energy precision exceeds the tolerance on larger structures.
+		CPKLAVectorD K_alpha = CPKLAVectorD::Zero(m_IN, n);
+		int row = 0;
+		for (const CPKLAMatrixD& K : sparse_gp->m_Kuf_kernels) {
+			K_alpha = LA_VecAdd(K_alpha, LA_MatVecMul_T(K, sparse_gp->m_alpha.GetSegment(row, K.GetRows())));
+			row += K.GetRows();
+		}
+		const CPKLAVectorD res = LA_VecDiff(sparse_gp->m_y, K_alpha);
+
+		double datafit = 0.0;
+		long double complexity = 0.0L;
+		for (int i = 0; i < n; i++) {
+			if (sparse_gp->m_e_noise_one(i) == 0.0)
+				continue;
+			datafit += sparse_gp->m_noise_vector(i) * res(i) * res(i);
+			complexity -= A_inv(i, i) / sparse_gp->m_noise_vector(i);
+		}
+
+		const double grad_e = hyps[i_e] * sparse_gp->m_likelihood_gradient(i_e);
+
+		EXPECT_NEAR(grad_e - datafit, (double)complexity, 1.0e-9)
+			<< "Complexity part of the log-space energy noise gradient";
+	}
+
+
+#ifdef UNUSED_CODE
+	// The gradient no longer reads the KnK cache
+
+	// ------------------------------------------------------------
 	// Precomputed KnK
 	// ------------------------------------------------------------
 	// Verifies that the `precomputed_KnK` optimization yields the exact same
@@ -648,6 +740,7 @@ protected:
 			EXPECT_NEAR(grad_standard(i), grad_precomputed(i), tolerance)
 				<< "Gradient mismatch at index " << i;
 	}
+#endif // UNUSED_CODE
 
 
 	// ------------------------------------------------------------
@@ -933,13 +1026,11 @@ protected:
 		method.update(gp);
 		const CPKLAVectorD alpha = gp.m_alpha;
 
-		// solution_tolerance() for gp instead of sparse_gp
-		double dmin = 1.0e300, dmax = 0.0;
-		for (int i = 0; i < gp.m_R_inv_diag.GetDim(); i++) {
-			dmin = std::min(dmin, std::abs(gp.m_R_inv_diag(i)));
-			dmax = std::max(dmax, std::abs(gp.m_R_inv_diag(i)));
-		}
-		const double tolerance = std::max(1.0e-12, 100.0 * method.solution_error((dmax/dmin) * (dmax/dmin)));
+		// solution_tolerance() for gp instead of sparse_gp, from the cond2 of its Sigma^-1
+		const CPKLAMatrixD Kuf = stacked_Kuf(gp);
+		const CPKLAMatrixD M   = LA_MatAdd(gp.Kuu_jittered(),
+			LA_MatMatMatMul(Kuf, gp.m_noise_vector.ToDiagonalMatrix(), Kuf.Transpose()));
+		const double tolerance = std::max(1.0e-12, 100.0 * method.solution_error(condition_number(M)));
 
 		gp.update_matrices_QR();
 		ASSERT_EQ(alpha.GetDim(), gp.m_alpha.GetDim());

@@ -86,8 +86,10 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	std::string ts;
 
 
+	m_pDBModelSection->CreateMissingEntry_Boolean( "train_stress",   true,          PK_DATABASE_SOURCE_DEFAULT );
+
 	//m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "QR",          PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "Cholesky_C",  PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "Cholesky",    PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Flag(    "sparse_method",  "CUR",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_matrix", "Kuu",         PK_DATABASE_SOURCE_DEFAULT );
@@ -301,7 +303,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 		m_iSolverMethod = XFLARE_SOLVER_CHOLESKY_M;
 
-	} else if (Match( ts, "Cholesky_C" )) {
+	} else if (Match( ts, "Cholesky" )) {
 
 		m_iSolverMethod = XFLARE_SOLVER_CHOLESKY_C;
 
@@ -650,6 +652,19 @@ int CPKModel_XFlare::Parse_Input() {
 			m_fReferenceEnergyOffset = e0;
 			m_bReferenceEnergyOffsetSet = true;
 		}
+	}
+
+
+	// Switches off what the host or pktool's traj_str turned on
+	bool train_stress;
+
+	if (!m_pDBModelSection->GetBoolean( train_stress, "train_stress", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (!train_stress && m_bPredictStress) {
+		m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: train_stress = false in %s: stress training and prediction are off, the request of the host is ignored. Reference stresses are only stored.\n\n",
+			PKDatabaseLineString( li ).c_str() );
+		m_bPredictStress = false;
 	}
 
 
@@ -2612,6 +2627,27 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 		}
 
 		if (!m_pDBModelSection->CreateOrReplaceEntry_Real( "noise_s", pval->ConstReal(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "train_stress" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_BOOLEAN) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Boolean after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Boolean( "train_stress", pval->ConstBoolean(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/

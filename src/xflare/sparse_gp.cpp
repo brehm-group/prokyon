@@ -62,9 +62,9 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 		double force_noise, double stress_noise ) : m_IN( inst ), m_LA( inst.m_LA ),
 		m_Kuu(                 inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu ),
 		//m_Kuf(                 inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuf ),
-		m_KnK_e(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
-		m_KnK_f(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
-		m_KnK_s(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
+		//m_KnK_e(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
+		//m_KnK_f(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
+		//m_KnK_s(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Other ),
 		//m_Sigma(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Sigma ),
 		//m_Kuu_inverse(         inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_Kuu_inverse ),
 		m_R_inv(               inst, (CPKMemLogID)PK_MEMLOG_MAT_SGP_R_inv ),
@@ -2003,9 +2003,9 @@ void CXF_SparseGP::update_matrices_Cholesky_M( bool silent, bool use_cache ) {
 	CPKLAVectorD Q_b( m_IN );
 
 	if (!LA_Cholesky_M_Stuff( M, b, Q_b, Kuu_eye, m_R_inv, silent )) {
-		m_IN.pkiprintf_warn( "CXF_SparseGP::update_matrices_Cholesky_M(): Warning: Cholesky of Sigma^-1 failed, falling back to the Cholesky_C path.\n" );
+		m_IN.pkiprintf_warn( "CXF_SparseGP::update_matrices_Cholesky_M(): Warning: Cholesky of Sigma^-1 failed, falling back to the Cholesky path.\n" );
 		PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky_M );
-		// Without the C_mat cache, which is maintained only when the Cholesky_C solver is configured
+		// Without the C_mat cache, which is maintained only when the Cholesky solver is configured
 		update_matrices_Cholesky_C( silent, false );
 		return;
 	}
@@ -2112,7 +2112,7 @@ void CXF_SparseGP::update_matrices_Cholesky_M( bool silent, bool use_cache ) {
  */
 void CXF_SparseGP::update_matrices_Cholesky_C( bool silent, bool use_cache ) {
 
-	PK_TIMER_START_2( XFLARE_update_matrices_Cholesky_C );
+	PK_TIMER_START_2( XFLARE_update_matrices_Cholesky );
 
 	if (use_cache && !C_mat_cache_usable())
 		precompute_C_mat();
@@ -2199,7 +2199,7 @@ void CXF_SparseGP::update_matrices_Cholesky_C( bool silent, bool use_cache ) {
 
 	InvalidateEnvCaches();
 
-	PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky_C );
+	PK_TIMER_STOP_2( XFLARE_update_matrices_Cholesky );
 }
 
 
@@ -2457,7 +2457,7 @@ void CXF_SparseGP::compute_likelihood_stable() {
 
 	PK_TIMER_START_2( XFLARE_compute_lkh_stable );
 
-	m_IN.pkiprintf( "function called\n" );
+	//m_IN.pkiprintf( "function called\n" );
 	// Compute inverse of Qff from Sigma.
 	//const CPKLAMatrixD noise_diag = noise_vector.ToDiagonalMatrix();
 
@@ -2496,7 +2496,7 @@ void CXF_SparseGP::compute_likelihood_stable() {
 
 	// We optimized out the m_Kuf matrix and work directly with m_Kuf_kernels instead...
 
-	// Never called by the modern Prokyon, only by the LikelihoodGradientStable unit tests.
+	// Only called by the LikelihoodGradientStable unit tests now.
 
 	CPKLAVectorD v_kuf_alpha = CPKLAVectorD::Zero( m_IN, m_n_labels ); // = columns of every m_Kuf_kernels block
 
@@ -2507,7 +2507,21 @@ void CXF_SparseGP::compute_likelihood_stable() {
 		count += m_Kuf_kernels[ z ].GetRows();
 	}
 
-	m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, v_kuf_alpha ) ) );
+	//m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, LA_VecDiff( m_y, v_kuf_alpha ) ) );
+
+	// -1/2 y^T A^-1 y as -1/2 ( r^T D r + alpha^T ( Kuu + jitter ) alpha ), r = y - Kfu alpha: second order in the error of alpha,
+	// while y^T D r (above) cancels large terms and is first order in it
+	const CPKLAVectorD res = LA_VecDiff( m_y, v_kuf_alpha );
+	double alpha_Kuu_alpha = 0.0;
+	count = 0;
+	for (int i = 0; i < m_n_kernels; i++) {
+		const int size = m_Kuu_kernels[ i ].GetRows();
+		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+		const CPKLAVectorD alpha_i = m_alpha.GetSegment( count, size );
+		alpha_Kuu_alpha += LA_DotP( alpha_i, LA_MatVecMul( m_Kuu_kernels[ i ], alpha_i ) ) + m_Kuu_jitter * sig * sig * LA_DotP( alpha_i, alpha_i );
+		count += size;
+	}
+	m_data_fit = -(1.0 / 2.0) * (LA_DotP( res, LA_VecVecCWMul( m_noise_vector, res ) ) + alpha_Kuu_alpha);
 
 	m_constant_term = -(1.0 / 2.0) * m_n_labels * log( 2.0 * Pi );
 
@@ -2515,6 +2529,12 @@ void CXF_SparseGP::compute_likelihood_stable() {
 	double noise_det = 0.0;
 	for (int i = 0; i < m_noise_vector.GetDim(); i++)
 		noise_det += log( m_noise_vector( i ) );
+
+	if (m_L_diag.GetDim() != m_R_inv_diag.GetDim()) {
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::compute_likelihood_stable(): Error: m_L_diag.GetDim() != m_R_inv_diag.GetDim() (%d vs %d).\n\n",
+			m_L_diag.GetDim(), m_R_inv_diag.GetDim() );
+		PKABORT;
+	}
 
 	double Kuu_inv_det = 0.0;
 	for (int i = 0; i < m_L_diag.GetDim(); i++)
@@ -2540,12 +2560,12 @@ void CXF_SparseGP::compute_likelihood_stable() {
 
 
 
-double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) {
+double CXF_SparseGP::compute_likelihood_gradient_stable() {
 
 	PK_TIMER_START_2( XFLARE_compute_lkh_grad_stable );
 
 	// Only when precompute_KnK() actually filled the cache
-	precomputed_KnK = precomputed_KnK && KnK_cache_usable();
+	//precomputed_KnK = precomputed_KnK && KnK_cache_usable();
 
 	// Compute training data fitting loss
 
@@ -2562,7 +2582,20 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 
 	const CPKLAVectorD y_K_alpha = LA_VecDiff( m_y, K_alpha );
 
-	m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, y_K_alpha ) );
+	//m_data_fit = -(1.0 / 2.0) * LA_DotP( m_y, LA_VecVecCWMul( m_noise_vector, y_K_alpha ) );
+
+	// -1/2 y^T A^-1 y as -1/2 ( r^T D r + alpha^T ( Kuu + jitter ) alpha ), r = y - Kfu alpha: second order in the error of alpha,
+	// while y^T D r (above) cancels large terms and is first order in it. The data-fit derivatives below differentiate this form.
+	double alpha_Kuu_alpha = 0.0;
+	int count4 = 0;
+	for (int i = 0; i < m_n_kernels; i++) {
+		const int size = m_Kuu_kernels[ i ].GetRows();
+		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+		const CPKLAVectorD alpha_i = m_alpha.GetSegment( count4, size );
+		alpha_Kuu_alpha += LA_DotP( alpha_i, LA_MatVecMul( m_Kuu_kernels[ i ], alpha_i ) ) + m_Kuu_jitter * sig * sig * LA_DotP( alpha_i, alpha_i );
+		count4 += size;
+	}
+	m_data_fit = -(1.0 / 2.0) * (LA_DotP( y_K_alpha, LA_VecVecCWMul( m_noise_vector, y_K_alpha ) ) + alpha_Kuu_alpha);
 
 	m_constant_term = -(1.0 / 2.0) * m_n_labels * log( 2.0 * Pi );
 
@@ -2596,7 +2629,7 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 	// Compute Kuu and Kuf matrices and gradients.
 	const int n_hyps_total = (int)m_hyperparameters.size();
 
-	std::vector<CPKLAMatrixD> Kuu_grad, Kuf_grad, Kuu_grads /*, Kuf_grads*/;
+	std::vector<CPKLAMatrixD> Kuu_grad, Kuf_grad /*, Kuf_grads*/;
 
 	int n_hyps, hyp_index = 0;
 	std::vector<double> hyps_curr;
@@ -2605,6 +2638,8 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 	CPKLAVectorD complexity_grad = CPKLAVectorD::Zero( m_IN, n_hyps_total );
 	CPKLAVectorD datafit_grad = CPKLAVectorD::Zero( m_IN, n_hyps_total );
 	m_likelihood_gradient = CPKLAVectorD::Zero( m_IN, n_hyps_total );
+
+	double trace_Kuu_Sigma = 0.0; // tr( ( Kuu + jitter ) Sigma ), summed over the kernels
 
 	for (int i = 0; i < m_n_kernels; i++) {
 
@@ -2616,53 +2651,56 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 
 		const int size = m_Kuu_kernels[ i ].GetRows();
 
-		Kuu_grad = m_kernels[ i ]->Kuu_grad( m_sparse_descriptors[ i ], m_Kuu_kernels[ i ], hyps_curr );
+		// The likelihood factorizes Kuu + jitter * sig^2 * I, i.e. Kuu_jittered(), so the gradient differentiates that matrix
+		const double sig = m_kernels[ i ]->m_kernel_hyperparameters[ 0 ];
+		const CPKLAMatrixD Kuu_i = LA_MatAddDiagonalMat( m_Kuu_kernels[ i ], CPKLAVectorD::Constant( m_IN, size, m_Kuu_jitter * sig * sig ) );
 
-		if (!precomputed_KnK)
+		// Kuu, Kuf and the jitter all scale with sig^2, which reduces the sigma derivative to
+		// sig dL/dsig = alpha_i^T Kuu_i alpha_i + tr( Kuu_i Sigma_ii ) - n_i, free of the cancellations in tr( Pi_mat Sigma )
+		const CPKLAVectorD alpha_i = m_alpha.GetSegment( count, size );
+		const double trace_i = LA_MatMatMul( Kuu_i, Sigma.GetBlock( count, count, size, size ) ).Trace();
+		trace_Kuu_Sigma += trace_i;
+		complexity_grad( hyp_index ) = (trace_i - size) / sig;
+		datafit_grad( hyp_index ) = LA_DotP( alpha_i, LA_MatVecMul( Kuu_i, alpha_i ) ) / sig;
+		m_likelihood_gradient( hyp_index ) = complexity_grad( hyp_index ) + datafit_grad( hyp_index );
+
+		// The other hyperparameters (SE length scale, ICM coefficients) do not enter the jitter
+		if (n_hyps > 1) {
+			Kuu_grad = m_kernels[ i ]->Kuu_grad( m_sparse_descriptors[ i ], m_Kuu_kernels[ i ], hyps_curr );
 			Kuf_grad = m_kernels[ i ]->Kuf_grad( m_sparse_descriptors[ i ], m_training_structures, i, m_Kuf_kernels[ i ], hyps_curr );
+		}
 
-		CPKLAMatrixD Kuu_i = Kuu_grad[ 0 ];
+		for (int j = 1; j < n_hyps; j++) {
 
-		for (int j = 0; j < n_hyps; j++) {
+			CPKLAMatrixD Kuu_grad_j = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_sparse );
 
-			Kuu_grads.push_back( CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_sparse ) );
-
-			Kuu_grads[ hyp_index + j ].AssignBlock( Kuu_grad[ j + 1 ], size, size, 0, 0, count, count );
+			Kuu_grad_j.AssignBlock( Kuu_grad[ j + 1 ], size, size, 0, 0, count, count );
 
 			// Compute Pi matrix and save as an intermediate variable for derivative of complexity
-			CPKLAMatrixD dK_noise_K( m_IN );
-			if (precomputed_KnK) {
-				dK_noise_K = compute_dKnK( i );
-			} else {
-				//const CPKLAMatrixD noise_diag = noise_vector.ToDiagonalMatrix();
-				//dK_noise_K = LA_MatMatMatMul_NNT( Kuf_grads[ hyp_index + j ], noise_diag, Kuf );
-				// Only kernel i's rows are nonzero: its dKuf block times D times each Kuf block
-				dK_noise_K = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_sparse ); // = sum of the m_Kuf_kernels rows
-				int count3 = 0;
-				for (int z=0;z<(int)m_Kuf_kernels.size();z++) {
-					dK_noise_K.AssignBlock( LA_MatDiagMatMul_NNT( Kuf_grad[ j + 1 ], m_noise_vector, m_Kuf_kernels[ z ] ),
-						size, m_Kuf_kernels[ z ].GetRows(), 0, 0, count, count3 );
-					count3 += m_Kuf_kernels[ z ].GetRows();
-				}
+			//const CPKLAMatrixD noise_diag = noise_vector.ToDiagonalMatrix();
+			//dK_noise_K = LA_MatMatMatMul_NNT( Kuf_grads[ hyp_index + j ], noise_diag, Kuf );
+			// Only kernel i's rows are nonzero: its dKuf block times D times each Kuf block
+			CPKLAMatrixD dK_noise_K = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_sparse ); // = sum of the m_Kuf_kernels rows
+			int count3 = 0;
+			for (int z=0;z<(int)m_Kuf_kernels.size();z++) {
+				dK_noise_K.AssignBlock( LA_MatDiagMatMul_NNT( Kuf_grad[ j + 1 ], m_noise_vector, m_Kuf_kernels[ z ] ),
+					size, m_Kuf_kernels[ z ].GetRows(), 0, 0, count, count3 );
+				count3 += m_Kuf_kernels[ z ].GetRows();
 			}
 
-			const CPKLAMatrixD Pi_mat = LA_MatAdd( dK_noise_K, LA_MatAdd( dK_noise_K.Transpose(), Kuu_grads[ hyp_index + j ] ) );
+			const CPKLAMatrixD Pi_mat = LA_MatAdd( dK_noise_K, LA_MatAdd( dK_noise_K.Transpose(), Kuu_grad_j ) );
 
 			// Derivative of complexity over sigma
-			// TODO: The 2nd term is not very stable numerically, because dK_noise_K is very large, and Kuu_grads is small.
+			// TODO: The 2nd term is not very stable numerically, because dK_noise_K is very large, and Kuu_grad_j is small.
 			complexity_grad( hyp_index + j ) += 1.0/2.0 * LA_MatMatMul( Kuu_i.Inverse(), Kuu_grad[ j + 1 ] ).Trace() -
 				1.0/2.0 * LA_MatMatMul( Pi_mat, Sigma ).Trace();
 
 			// Derivative of data_fit over sigma
-			CPKLAVectorD dK_alpha( m_IN );
 			// Only kernel i's rows of dKuf are nonzero: its block times its part of alpha
-			if (precomputed_KnK)
-				dK_alpha = LA_VecScale( (2.0 / hyps_curr[ j ]), LA_MatVecMul_T( m_Kuf_kernels[ i ], m_alpha.GetSegment( count, size ) ) );
-			else
-				dK_alpha = LA_MatVecMul_T( Kuf_grad[ j + 1 ], m_alpha.GetSegment( count, size ) );
+			const CPKLAVectorD dK_alpha = LA_MatVecMul_T( Kuf_grad[ j + 1 ], alpha_i );
 
 			datafit_grad( hyp_index + j ) += LA_DotP( dK_alpha, LA_VecVecCWMul( m_noise_vector, y_K_alpha) );
-			datafit_grad( hyp_index + j ) += -1.0/2.0 * LA_DotP( m_alpha, LA_MatVecMul( Kuu_grads[ hyp_index + j ] , m_alpha ) );
+			datafit_grad( hyp_index + j ) += -1.0/2.0 * LA_DotP( m_alpha, LA_MatVecMul( Kuu_grad_j , m_alpha ) );
 
 			//m_IN.pkiprintf( "@ %d %f %f\n", hyp_index + j, complexity_grad( hyp_index + j ), datafit_grad( hyp_index + j ) );
 			m_likelihood_gradient( hyp_index + j ) += complexity_grad( hyp_index + j ) + datafit_grad( hyp_index + j );
@@ -2679,11 +2717,23 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 	const double fn3 = m_force_noise  * m_force_noise  * m_force_noise;
 	const double sn3 = m_stress_noise * m_stress_noise * m_stress_noise;
 
-	compute_KnK( precomputed_KnK );
+	//compute_KnK( precomputed_KnK );
 
-	complexity_grad( hyp_index     ) = - m_n_energy_labels / m_energy_noise + LA_MatMatMul( m_KnK_e, Sigma ).Trace() / en3;
-	complexity_grad( hyp_index + 1 ) = - m_n_force_labels  / m_force_noise  + LA_MatMatMul( m_KnK_f, Sigma ).Trace() / fn3;
-	complexity_grad( hyp_index + 2 ) = - m_n_stress_labels / m_stress_noise + LA_MatMatMul( m_KnK_s, Sigma ).Trace() / sn3;
+	//complexity_grad( hyp_index     ) = - m_n_energy_labels / m_energy_noise + LA_MatMatMul( m_KnK_e, Sigma ).Trace() / en3;
+	//complexity_grad( hyp_index + 1 ) = - m_n_force_labels  / m_force_noise  + LA_MatMatMul( m_KnK_f, Sigma ).Trace() / fn3;
+	//complexity_grad( hyp_index + 2 ) = - m_n_stress_labels / m_stress_noise + LA_MatMatMul( m_KnK_s, Sigma ).Trace() / sn3;
+
+	// noise_e dL/dnoise_e = tr( Sigma Kuf D_e Kfu ) - n_e, the same for f and s.
+	// The trace is the sum of the leverages of the energy rows in the A = [ D^1/2 Kfu ; L^T ] of update_matrices_QR();
+	// taken as tr( KnK_e Sigma ), it lost up to ~1 where the energy labels are fitted almost exactly (leverage ~ 1).
+	// The leverages of all rows sum to n_sparse, those of L^T to tr( ( Kuu + jitter ) Sigma ): the force labels take the rest
+	const double lev_e = label_leverage_sum( m_e_noise_one );
+	const double lev_s = label_leverage_sum( m_s_noise_one );
+	const double lev_f = (m_n_force_labels > 0) ? (m_n_sparse - trace_Kuu_Sigma - lev_e - lev_s) : 0.0;
+
+	complexity_grad( hyp_index     ) = (lev_e - m_n_energy_labels) / m_energy_noise;
+	complexity_grad( hyp_index + 1 ) = (lev_f - m_n_force_labels ) / m_force_noise;
+	complexity_grad( hyp_index + 2 ) = (lev_s - m_n_stress_labels) / m_stress_noise;
 
 	// Derivative of data_fit over noise
 	datafit_grad( hyp_index     ) = LA_DotP( y_K_alpha, LA_VecVecCWMul( m_e_noise_one, y_K_alpha ) );
@@ -2705,9 +2755,45 @@ double CXF_SparseGP::compute_likelihood_gradient_stable( bool precomputed_KnK ) 
 
 
 
+// Sum of the leverages of the labels with noise_one != 0: tr( Sigma Kuf D_sel Kfu ) = || D_sel^1/2 Kfu_sel R_inv ||_F^2.
+// Kfu_sel R_inv has entries of order 1, while Kuf D_sel Kfu and Sigma have huge entries whose product cancels.
+double CXF_SparseGP::label_leverage_sum( const CPKLAVectorD & noise_one ) const {
+
+	std::vector<int> cols;
+	for (int k = 0; k < m_n_labels; k++)
+		if (noise_one( k ) != 0.0)
+			cols.push_back( k );
+
+	if (cols.empty())
+		return 0.0;
+
+	const int n_cols = (int)cols.size();
+
+	// Kuf_sel, the columns of these labels, stacked over the kernels
+	CPKLAMatrixD Kuf_sel = CPKLAMatrixD::Unset( m_IN, m_n_sparse, n_cols );
+	int count = 0;
+	for (int z=0;z<(int)m_Kuf_kernels.size();z++) {
+		Kuf_sel.AssignBlock( LA_MatKeepCols( m_Kuf_kernels[ z ], cols ), m_Kuf_kernels[ z ].GetRows(), n_cols, 0, 0, count, 0 );
+		count += m_Kuf_kernels[ z ].GetRows();
+	}
+
+	// Column j of R_inv^T Kuf_sel, squared, times the precision of label j
+	const CPKLAMatrixD RK = LA_MatMatMul_TN( m_R_inv, Kuf_sel );
+	const CPKLAVectorD col_norms = LA_MatMatMul_TN_Diag( RK, RK );
+
+	double sum = 0.0;
+	for (int j = 0; j < n_cols; j++)
+		sum += m_noise_vector( cols[ j ] ) * col_norms( j );
+
+	return sum;
+}
+
+
+
+
 bool CXF_SparseGP::KnK_cache_usable() const {
 
-	// precompute_KnK() divides Kuf * N * Kfu by sig^4 and compute_KnK() multiplies it back at
+	// precompute_KnK() divides Kuf * N * Kfu by sig^4 and KnK_block() multiplies it back at
 	// the current signal variance. That reconstructs the right matrix only when sigma is the
 	// kernel's sole hyperparameter.
 	for (int i = 0; i < m_n_kernels; i++)
@@ -2801,6 +2887,10 @@ void CXF_SparseGP::precompute_KnK() {
 
 
 
+#ifdef UNUSED_CODE
+
+
+// compute_likelihood_gradient_stable() takes the noise traces from label_leverage_sum() instead
 void CXF_SparseGP::compute_KnK( bool precomputed ) {
 
 	// Only if the cache is valid
@@ -2877,6 +2967,7 @@ void CXF_SparseGP::compute_KnK( bool precomputed ) {
 
 
 
+// compute_likelihood_gradient_stable() takes the sigma derivative from alpha and Sigma instead
 CPKLAMatrixD CXF_SparseGP::compute_dKnK( int i ) {
 
 	CPKLAMatrixD dKnK = CPKLAMatrixD::Zero( m_IN, m_n_sparse, m_n_sparse );
@@ -2920,6 +3011,9 @@ CPKLAMatrixD CXF_SparseGP::compute_dKnK( int i ) {
 
 	return dKnK;
 }
+
+
+#endif // UNUSED_CODE
 
 
 

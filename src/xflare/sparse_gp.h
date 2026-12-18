@@ -171,7 +171,9 @@ public:
 
 	void compute_likelihood_stable();
 
-	double compute_likelihood_gradient_stable( bool precomputed_KnK = false );
+	double compute_likelihood_gradient_stable();
+
+	double label_leverage_sum( const CPKLAVectorD & noise_one ) const;
 
 	bool KnK_cache_usable() const;
 
@@ -181,9 +183,11 @@ public:
 
 	void KnK_cache_clear();
 
+	#ifdef UNUSED_CODE
 	void compute_KnK( bool precomputed = false );
 
 	CPKLAMatrixD compute_dKnK( int i );
+	#endif
 
 	CPKLAMatrixD KnK_noise_product( const CPKLAMatrixD & A, const CPKLAMatrixD & B, const CPKLAVectorD & noise_one );
 
@@ -249,7 +253,7 @@ public:
 
 	//CPKLAMatrixD m_Kuf; // Never built: the solvers work on m_Kuf_kernels
 
-	CPKLAMatrixD m_KnK_e, m_KnK_f, m_KnK_s;
+	//CPKLAMatrixD m_KnK_e, m_KnK_f, m_KnK_s; // Only compute_KnK() filled them
 
 	// Solution attributes.
 	CPKLAMatrixD m_R_inv, m_L_inv;

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <random>
 
 #include "test_structure.h"
 #include "../../src/xflare/structure.h"
@@ -345,17 +346,21 @@ protected:
 		// out_file << "Analytical, Numerical, Difference\n";
 		// out_file << std::fixed << std::setprecision(15);
 
+#ifdef PK_XFLARE_LOWMEM
+		// Analytical derivatives of every species, transposed to (n_d) x (n_neighbors * 3) for contiguous reads
+		// over the features. check_force_dervs() ties them to compute_force_dot().
+		std::vector<CPKLAMatrixD> force_dervs;
+#endif
+		// The unique neighbors of every cluster, by species
+		std::vector<std::vector<std::vector<int>>> unique_by_cluster(desc_original.m_n_types);
+
 		for (int s = 0; s < desc_original.m_n_types; s++) {
 
-			if (desc_original.m_n_clusters_by_type[s] == 0)
-				continue;
-
 #ifdef PK_XFLARE_LOWMEM
-			// Use an Identity matrix to extract the analytical derivatives
-			// Use size (n_descriptors x n_descriptors) to get all features
-			CPKLAMatrixD identity_env = CPKLAMatrixD::Identity(m_IN, n_d, n_d);
-			// The output will be a transposed matrix: (n_d) x (n_neighbors * 3)
-			CPKLAMatrixD lowmem_force_dot = desc.compute_force_dot(desc_from_d(identity_env), desc_original, s);
+			if (desc_original.m_n_clusters_by_type[s] == 0)
+				force_dervs.push_back(CPKLAMatrixD(m_IN));
+			else
+				force_dervs.push_back(desc.compute_force_dervs(desc_original, s).Transpose());
 #endif
 
 			for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
@@ -387,21 +392,39 @@ protected:
 						unique_neighbors.push_back(real_global_idx);
 				} // neighbor
 
-				for (int real_global_idx : unique_neighbors) {
+				unique_by_cluster[s].push_back(unique_neighbors);
+			} // cluster
+		} // species
 
-					for (int comp = 0; comp < 3; comp++) {
+		// One displacement per atom and component serves every cluster that sees the atom
+		for (int real_global_idx = 0; real_global_idx < (int)positions.size(); real_global_idx++) {
 
-						// Shift neighbor forward
-						std::vector<CPKVector3> pos_frwd = positions;
-						pos_frwd[real_global_idx][comp] += delta;
-						CXF_Structure struc_frwd(m_IN, cell, species, pos_frwd, cutoff, calcs);
-						CXF_DescriptorValues desc_frwd = desc.compute_struc(struc_frwd);
+			for (int comp = 0; comp < 3; comp++) {
 
-						// Shift neighbor backward
-						std::vector<CPKVector3> pos_bkwd = positions;
-						pos_bkwd[real_global_idx][comp] -= delta;
-						CXF_Structure struc_bkwd(m_IN, cell, species, pos_bkwd, cutoff, calcs);
-						CXF_DescriptorValues desc_bkwd = desc.compute_struc(struc_bkwd);
+				// Shift neighbor forward; the Structure computes its descriptors
+				std::vector<CPKVector3> pos_frwd = positions;
+				pos_frwd[real_global_idx][comp] += delta;
+				CXF_Structure struc_frwd(m_IN, cell, species, pos_frwd, cutoff, calcs);
+				const CXF_DescriptorValues & desc_frwd = struc_frwd.m_descriptors[0];
+
+				// Shift neighbor backward
+				std::vector<CPKVector3> pos_bkwd = positions;
+				pos_bkwd[real_global_idx][comp] -= delta;
+				CXF_Structure struc_bkwd(m_IN, cell, species, pos_bkwd, cutoff, calcs);
+				const CXF_DescriptorValues & desc_bkwd = struc_bkwd.m_descriptors[0];
+
+				for (int s = 0; s < desc_original.m_n_types; s++) {
+
+					for (int a = 0; a < desc_original.m_n_clusters_by_type[s]; a++) {
+
+						const std::vector<int> & unique_neighbors = unique_by_cluster[s][a];
+
+						if (std::find(unique_neighbors.begin(), unique_neighbors.end(), real_global_idx) == unique_neighbors.end())
+							continue;
+
+						int n_neighbors = desc_original.m_neighbor_counts[s][a];
+						int cum_neighbors = desc_original.m_cumulative_neighbor_counts[s][a];
+						int central_atom_idx = desc_original.m_atom_indices[s][a];
 
 						for (int n = 0; n < n_d; n++) {
 
@@ -420,7 +443,7 @@ protected:
 
 								double G_j = 0.0;
 #ifdef PK_XFLARE_LOWMEM
-								G_j = lowmem_force_dot(n, force_idx * 3 + comp);
+								G_j = force_dervs[s](n, force_idx * 3 + comp);
 #else
 								G_j = desc_original.m_descriptor_force_dervs[s](force_idx * 3 + comp, n);
 #endif
@@ -440,10 +463,10 @@ protected:
 
 							// out_file << anal_derv << ", " << num_derv <<  ", " << std::abs(anal_derv - num_derv) << "\n";
 						} // n
-					} // comp
-				} // unique neighbor
-			} // cluster
-		} // species
+					} // cluster
+				} // species
+			} // comp
+		} // shifted atom
 
 		// out_file.close();
 	}
@@ -453,8 +476,9 @@ protected:
 	// ------------------------------------------------------------
 	// Force Derivatives
 	// ------------------------------------------------------------
-	// compute_force_dervs() must equal the transpose of compute_force_dot() with an identity env,
-	// which check_gradient() compares to finite differences.
+	// compute_force_dot() of any env must equal env * compute_force_dervs()^T, and check_gradient() compares
+	// compute_force_dervs() to finite differences. Random integer envs are exact at any precision; more of them
+	// than one force_dot chunk, and not a multiple of 8, so that the chunk loop and its remainder run.
 	template <typename DescriptorType>
 	void check_force_dervs(DescriptorType& desc) {
 		std::vector<CXF_Descriptor*> calcs = {&desc};
@@ -463,7 +487,20 @@ protected:
 		CXF_DescriptorValues desc_vals = desc.compute_struc(struc);
 
 		int n_d = desc_vals.m_n_descriptors;
-		CPKLAMatrixD identity_env = CPKLAMatrixD::Identity(m_IN, n_d, n_d);
+
+		const int n_envs = 203;
+		std::mt19937 rng(42);
+		std::uniform_int_distribution<int> dist(-4, 4);
+
+		CPKLAMatrixD envs = CPKLAMatrixD::Zero(m_IN, n_envs, n_d);
+		std::vector<double> envs_norm(n_envs, 0.0);
+		for (int r = 0; r < n_envs; r++) {
+			for (int n = 0; n < n_d; n++) {
+				envs(r, n) = dist(rng);
+				envs_norm[r] += envs(r, n) * envs(r, n);
+			}
+			envs_norm[r] = std::sqrt(envs_norm[r]);
+		}
 
 		for (int s = 0; s < desc_vals.m_n_types; s++) {
 
@@ -471,22 +508,25 @@ protected:
 				continue;
 
 			CPKLAMatrixD force_dervs = desc.compute_force_dervs(desc_vals, s);
-			CPKLAMatrixD force_dot = desc.compute_force_dot(desc_from_d(identity_env), desc_vals, s);
+			CPKLAMatrixD force_dot = desc.compute_force_dot(desc_from_d(envs), desc_vals, s);
+			CPKLAMatrixD reference = LA_MatMatMul_NT(envs, force_dervs);
 
-			ASSERT_EQ(force_dervs.GetRows(), force_dot.GetCols());
-			ASSERT_EQ(force_dervs.GetCols(), force_dot.GetRows());
+			ASSERT_EQ(force_dervs.GetCols(), n_d);
+			ASSERT_EQ(force_dot.GetRows(), n_envs);
+			ASSERT_EQ(force_dot.GetCols(), force_dervs.GetRows());
 
-			double max_abs = 0.0;
-			for (int i = 0; i < force_dervs.GetRows(); i++)
+			for (int i = 0; i < force_dervs.GetRows(); i++) {
+
+				double dervs_norm = 0.0;
 				for (int n = 0; n < n_d; n++)
-					max_abs = std::max(max_abs, std::abs(force_dot(n, i)));
+					dervs_norm += force_dervs(i, n) * force_dervs(i, n);
+				dervs_norm = std::sqrt(dervs_norm);
 
-			const double tolerance = 1e-12 * max_abs;
-
-			for (int i = 0; i < force_dervs.GetRows(); i++)
-				for (int n = 0; n < n_d; n++)
-					EXPECT_NEAR(force_dervs(i, n), force_dot(n, i), tolerance)
-						<< "Force derivative mismatch for species " << s << ", row " << i << ", feature " << n;
+				// The round-off of a dot product is bounded by the norms of its two vectors
+				for (int r = 0; r < n_envs; r++)
+					EXPECT_NEAR(force_dot(r, i), reference(r, i), 1e-12 * envs_norm[r] * dervs_norm)
+						<< "Force derivative mismatch for species " << s << ", row " << i << ", env " << r;
+			}
 		} // species
 	}
 #endif
@@ -592,9 +632,8 @@ protected:
 			// That is an exact identity, so it pins the quotient rule and it is what lets the force dot products
 			// below be left at zero.
 #ifdef PK_XFLARE_LOWMEM
-			CPKLAMatrixD identity_env = CPKLAMatrixD::Identity(m_IN, n_d, n_d);
-			// Transposed layout: (n_d) x (n_neighbors * 3)
-			CPKLAMatrixD grad = norm_desc.compute_force_dot(desc_from_d(identity_env), desc_norm, s);
+			// Layout: (n_neighbors * 3) x (n_d)
+			CPKLAMatrixD grad = norm_desc.compute_force_dervs(desc_norm, s);
 #endif
 			for (int a = 0; a < desc_norm.m_n_clusters_by_type[s]; a++) {
 
@@ -612,7 +651,7 @@ protected:
 						double dot = 0.0, grad_norm_sq = 0.0;
 						for (int n = 0; n < n_d; n++) {
 #ifdef PK_XFLARE_LOWMEM
-							const double g = grad(n, force_row);
+							const double g = grad(force_row, n);
 #else
 							const double g = desc_norm.m_descriptor_force_dervs[s](force_row, n);
 #endif

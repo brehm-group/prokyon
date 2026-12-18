@@ -82,21 +82,22 @@ TEST_F(DotProductTest, StressStressGrad) {
 }
 #endif
 
+// The hyperparameter checks allow 4 ulps of the DP kernel values, which get large on dense structures
 TEST_F(DotProductTest, EnvsEnvsGrad) {
-	check_envs_envs_grad_fd(*kernel);
+	check_envs_envs_grad_fd(*kernel, 4.0);
 }
 
 
 TEST_F(DotProductTest, EnvsStrucGrad) {
-	check_envs_struc_grad_fd(*kernel);
+	check_envs_struc_grad_fd(*kernel, 4.0);
 }
 
 
 TEST_F(DotProductTest, KuuGrad) {
-	check_kuu_grad_fd(*kernel);
+	check_kuu_grad_fd(*kernel, 4.0);
 }
 
 
 TEST_F(DotProductTest, KufGrad) {
-	check_kuf_grad_fd(*kernel);
+	check_kuf_grad_fd(*kernel, 4.0);
 }

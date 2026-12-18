@@ -54,9 +54,21 @@ TEST_F(SparseGPCholeskyMTest, LikelihoodGradientStable) {
 }
 
 
+TEST_F(SparseGPCholeskyMTest, LikelihoodGradientLargeJitter) {
+	check_likelihood_gradient_stable(method, 1.0e-2);
+}
+
+
+TEST_F(SparseGPCholeskyMTest, LikelihoodGradientStiffEnergy) {
+	check_likelihood_gradient_stiff_energy(method);
+}
+
+
+#ifdef UNUSED_CODE
 TEST_F(SparseGPCholeskyMTest, PrecomputedKnK) {
 	check_precomputed_KnK(method);
 }
+#endif
 
 
 // KnK cache checks -------------------------------------------

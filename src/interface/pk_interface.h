@@ -127,8 +127,8 @@ prokyon_model_setparameter_inline( const int instance, const char *str );
 
 // Optional, also only between model selection and initialization: energy prediction (default on),
 // stress training and prediction (default off; needs a PK_XFLARE_STRESS build and a system periodic
-// in all three directions, set before), and the reference energy offset (without one, the first
-// trained frame sets it)
+// in all three directions, set before; the model key train_stress = false turns it off again), and
+// the reference energy offset (without one, the first trained frame sets it)
 prokyon_set_predict_energy( const int instance, const int i );
 prokyon_set_predict_stress_tensor( const int instance, const int i );
 prokyon_set_energy_offset( const int instance, const double e0 );
@@ -183,7 +183,8 @@ prokyon_predict( const int instance );
 prokyon_receive_predicted_forces( const int instance, int nfrc, double *pfrc );
 prokyon_receive_predicted_energy( const int instance, double *penergy );
 
-// Needs stress prediction turned on (see model setup); in the units and sign of prokyon_send_ref_stress_tensor()
+// Needs stress prediction turned on (see model setup); in the units and sign of prokyon_send_ref_stress_tensor().
+// Warns once if the model has no stress labels yet: the stress is then not trained
 prokyon_receive_predicted_stress_tensor( const int instance, const int nstress, double *pstress );
 
 // Optional: Query some model stats (e.g. for display in CP2K)

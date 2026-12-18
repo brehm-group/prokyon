@@ -54,6 +54,18 @@ TEST_F(SparseGPHouseholderTest, LikelihoodGradientStable) {
 }
 
 
+TEST_F(SparseGPHouseholderTest, LikelihoodGradientLargeJitter) {
+	check_likelihood_gradient_stable(method, 1.0e-2);
+}
+
+
+TEST_F(SparseGPHouseholderTest, LikelihoodGradientStiffEnergy) {
+	check_likelihood_gradient_stiff_energy(method);
+}
+
+
+#ifdef UNUSED_CODE
 TEST_F(SparseGPHouseholderTest, PrecomputedKnK) {
 	check_precomputed_KnK(method);
 }
+#endif

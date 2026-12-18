@@ -3,6 +3,7 @@
 
 
 #include <gtest/gtest.h>
+#include <cfloat>
 #include <random>
 #include <fstream>
 #include <iomanip>
@@ -110,6 +111,21 @@ protected:
 
 		std::vector<CXF_Descriptor*> calcs = {descriptor};
 		return CXF_Structure(m_IN, new_cell, base.m_species, new_positions, base.m_cutoff, calcs);
+	}
+
+	// Helper function for row 0 of struc_struc(struc1, struc2): the energy of struc1 is the sum over its
+	// environments, so envs_struc gives it without the force and stress rows that make struc_struc slow
+	template <typename KernelType>
+	CPKLAVectorD energy_row(KernelType& kernel, const CXF_DescriptorValues& struc1, const CXF_DescriptorValues& struc2) {
+		CXF_ClusterDescriptor envs_1{m_IN};
+		envs_1.add_all_clusters(struc1);
+		CPKLAMatrixD K = kernel.envs_struc(envs_1, struc2, kernel.m_kernel_hyperparameters);
+
+		CPKLAVectorD row = CPKLAVectorD::Zero(m_IN, K.GetCols());
+		for (int i = 0; i < K.GetRows(); i++)
+			for (int j = 0; j < K.GetCols(); j++)
+				row(j) += K(i, j);
+		return row;
 	}
 
 
@@ -309,12 +325,12 @@ protected:
 				CXF_DescriptorValues desc_frwd = descriptor->compute_struc(struc_frwd);
 				CXF_DescriptorValues desc_bkwd = descriptor->compute_struc(struc_bkwd);
 
-				// Compute the covariance matrix of the perturbed structures
-				CPKLAMatrixD K_frwd = kernel.struc_struc(*desc_1, desc_frwd, kernel.m_kernel_hyperparameters);
-				CPKLAMatrixD K_bkwd = kernel.struc_struc(*desc_1, desc_bkwd, kernel.m_kernel_hyperparameters);
+				// Compute the energy row of the covariance matrix of the perturbed structures
+				CPKLAVectorD K_frwd = energy_row(kernel, *desc_1, desc_frwd);
+				CPKLAVectorD K_bkwd = energy_row(kernel, *desc_1, desc_bkwd);
 
 				// Calculate the numerical derivative of Energy kernel (Central Finite Difference)
-				double num_val = -(K_frwd(0, 0) - K_bkwd(0, 0)) / (2.0 * delta);
+				double num_val = -(K_frwd(0) - K_bkwd(0)) / (2.0 * delta);
 
 				// Get the analytical values from the K_ff matrix
 				// Note: Index: 0 is Energy, Forces start at index 1 and each atom has 3 coords
@@ -358,11 +374,11 @@ protected:
 				CXF_DescriptorValues desc_bkwd = descriptor->compute_struc(struc_bkwd);
 
 				// Compute kernels
-				CPKLAMatrixD K_frwd = kernel.struc_struc(*desc_1, desc_frwd, kernel.m_kernel_hyperparameters);
-				CPKLAMatrixD K_bkwd = kernel.struc_struc(*desc_1, desc_bkwd, kernel.m_kernel_hyperparameters);
+				CPKLAVectorD K_frwd = energy_row(kernel, *desc_1, desc_frwd);
+				CPKLAVectorD K_bkwd = energy_row(kernel, *desc_1, desc_bkwd);
 
 				// Calculate the numerical derivative of Energy kernel
-				double num_val = -(K_frwd(0, 0) - K_bkwd(0, 0)) / (2.0 * delta);
+				double num_val = -(K_frwd(0) - K_bkwd(0)) / (2.0 * delta);
 
 				// Stress components are located after the Forces (1 + 3*noa)
 				// Note: Analytical stresses must be multiplied by the cell Volume to match FD values!
@@ -408,9 +424,9 @@ protected:
 				CXF_DescriptorValues desc_frwd = descriptor->compute_struc(struc_frwd);
 				CXF_DescriptorValues desc_bkwd = descriptor->compute_struc(struc_bkwd);
 
-				// Full kernel matrices between perturbed Structure 1 and Structure 2
-				CPKLAMatrixD K_frwd = kernel.struc_struc(desc_frwd, *desc_2, kernel.m_kernel_hyperparameters);
-				CPKLAMatrixD K_bkwd = kernel.struc_struc(desc_bkwd, *desc_2, kernel.m_kernel_hyperparameters);
+				// Energy rows of the kernel matrices between perturbed Structure 1 and Structure 2
+				CPKLAVectorD K_frwd = energy_row(kernel, desc_frwd, *desc_2);
+				CPKLAVectorD K_bkwd = energy_row(kernel, desc_bkwd, *desc_2);
 
 				int i = 3 * a + m;
 
@@ -422,12 +438,14 @@ protected:
 
 						// Differentiate the analytical Structure 2 force w.r.t. the
 						// Structure 1 perturbation (central finite difference)
-						double num_val = -(K_frwd(0, col) - K_bkwd(0, col)) / (2.0 * delta);
+						double num_val = -(K_frwd(col) - K_bkwd(col)) / (2.0 * delta);
 
 						// Analytical value from the K_ff matrix
 						double anal_val = K_ff(1 + i, col);
 
-						double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val);
+						// A few ulps of the kernel values, amplified by 1/delta (large for DP kernels on dense structures)
+						double fd_noise  = 4.0 * DBL_EPSILON * std::max(std::abs(K_frwd(col)), std::abs(K_bkwd(col))) / delta;
+						double tolerance = abs_tolerance + rel_tolerance * std::abs(anal_val) + fd_noise;
 
 						EXPECT_NEAR(num_val, anal_val, tolerance)
 							<< "Force-Force FD mismatch at Struc 1 Atom " << a << " (coord " << m
@@ -542,9 +560,9 @@ protected:
 				CXF_DescriptorValues desc_frwd = descriptor->compute_struc(struc_frwd);
 				CXF_DescriptorValues desc_bkwd = descriptor->compute_struc(struc_bkwd);
 
-				// Full kernel matrices between perturbed Structure 1 and Structure 2
-				CPKLAMatrixD K_frwd = kernel.struc_struc(desc_frwd, *desc_2, kernel.m_kernel_hyperparameters);
-				CPKLAMatrixD K_bkwd = kernel.struc_struc(desc_bkwd, *desc_2, kernel.m_kernel_hyperparameters);
+				// Energy rows of the kernel matrices between perturbed Structure 1 and Structure 2
+				CPKLAVectorD K_frwd = energy_row(kernel, desc_frwd, *desc_2);
+				CPKLAVectorD K_bkwd = energy_row(kernel, desc_bkwd, *desc_2);
 
 				int idx = 3 * a + m;
 
@@ -558,7 +576,7 @@ protected:
 						// Structure 1 perturbation (central finite difference).
 						// Note: the stress entries carry a 1/volume factor, so both the
 						// numerical and analytical values are scaled by struc_2->m_volume
-						double num_val  = -(K_frwd(0, col) - K_bkwd(0, col)) / (2.0 * delta) * struc_2->m_volume;
+						double num_val  = -(K_frwd(col) - K_bkwd(col)) / (2.0 * delta) * struc_2->m_volume;
 
 						// Analytical value from the K_ff matrix
 						double anal_val = K_ff(1 + idx, col) * struc_2->m_volume;
@@ -694,14 +712,14 @@ protected:
 				for (int k = 0; k < 3; k++) {
 					for (int l = k; l < 3; l++) {
 						// Compute kernels
-						CPKLAMatrixD K_frwd_frwd = kernel.struc_struc(desc_frwd_1[strain_idx_1], desc_frwd_2[strain_idx_2], kernel.m_kernel_hyperparameters);
-						CPKLAMatrixD K_bkwd_bkwd = kernel.struc_struc(desc_bkwd_1[strain_idx_1], desc_bkwd_2[strain_idx_2], kernel.m_kernel_hyperparameters);
+						CPKLAVectorD K_frwd_frwd = energy_row(kernel, desc_frwd_1[strain_idx_1], desc_frwd_2[strain_idx_2]);
+						CPKLAVectorD K_bkwd_bkwd = energy_row(kernel, desc_bkwd_1[strain_idx_1], desc_bkwd_2[strain_idx_2]);
 
-						CPKLAMatrixD K_frwd_bkwd = kernel.struc_struc(desc_frwd_1[strain_idx_1], desc_bkwd_2[strain_idx_2], kernel.m_kernel_hyperparameters);
-						CPKLAMatrixD K_bkwd_frwd = kernel.struc_struc(desc_bkwd_1[strain_idx_1], desc_frwd_2[strain_idx_2], kernel.m_kernel_hyperparameters);
+						CPKLAVectorD K_frwd_bkwd = energy_row(kernel, desc_frwd_1[strain_idx_1], desc_bkwd_2[strain_idx_2]);
+						CPKLAVectorD K_bkwd_frwd = energy_row(kernel, desc_bkwd_1[strain_idx_1], desc_frwd_2[strain_idx_2]);
 
 						// Central finite difference for a second derivative
-						double num_val = (K_frwd_frwd(0, 0) + K_bkwd_bkwd(0, 0) - K_frwd_bkwd(0, 0) - K_bkwd_frwd(0, 0)) / (4.0 * delta * delta);
+						double num_val = (K_frwd_frwd(0) + K_bkwd_bkwd(0) - K_frwd_bkwd(0) - K_bkwd_frwd(0)) / (4.0 * delta * delta);
 
 						// Analytical value from the K_ff matrix
 						// Note: Must be scaled by the cell volumes of both structures!
@@ -723,8 +741,9 @@ protected:
 	// ------------------------------------------------------------
 	// Envs-Envs Hyperparameter Gradient Finite Difference
 	// ------------------------------------------------------------
+	// fd_noise_ulps > 0 adds that many ulps of the kernel values, amplified by 1/delta, to the tolerance.
 	template <typename KernelType>
-	void check_envs_envs_grad_fd(KernelType& kernel) {
+	void check_envs_envs_grad_fd(KernelType& kernel, double fd_noise_ulps = 0.0) {
 		std::vector<double> base_hyps = kernel.m_kernel_hyperparameters;
 
 		// Get the analytical gradient vector
@@ -762,7 +781,9 @@ protected:
 					// The exact gradient for hyperparameter 0 is stored at vector index 1
 					double anal_val = exact_grads[h + 1](i, j);
 
-					EXPECT_NEAR(num_val, anal_val, tolerance)
+					double fd_noise = fd_noise_ulps * DBL_EPSILON * std::max(std::abs(K_frwd(i, j)), std::abs(K_bkwd(i, j))) / delta;
+
+					EXPECT_NEAR(num_val, anal_val, tolerance + fd_noise)
 						<< "envs_envs_grad mismatch at hyperparameter " << h
 						<< ", matrix element (" << i << ", " << j << ")";
 					// out_file << anal_val << ", " << num_val <<  ", " << std::abs(anal_val - num_val) << "\n";
@@ -777,8 +798,9 @@ protected:
 	// ------------------------------------------------------------
 	// Envs-Struc Hyperparameter Gradient Finite Difference
 	// ------------------------------------------------------------
+	// fd_noise_ulps > 0 adds that many ulps of the kernel values, amplified by 1/delta, to the tolerance.
 	template <typename KernelType>
-	void check_envs_struc_grad_fd(KernelType& kernel) {
+	void check_envs_struc_grad_fd(KernelType& kernel, double fd_noise_ulps = 0.0) {
 		std::vector<double> base_hyps = kernel.m_kernel_hyperparameters;
 
 		// Get the analytical gradient vector
@@ -816,7 +838,9 @@ protected:
 
 					double anal_val = exact_grads[h + 1](i, j);
 
-					EXPECT_NEAR(num_val, anal_val, tolerance)
+					double fd_noise = fd_noise_ulps * DBL_EPSILON * std::max(std::abs(K_frwd(i, j)), std::abs(K_bkwd(i, j))) / delta;
+
+					EXPECT_NEAR(num_val, anal_val, tolerance + fd_noise)
 						<< "envs_struc_grad mismatch at hyperparameter " << h
 						<< ", matrix element (" << i << ", " << j << ")";
 					// out_file << anal_val << ", " << num_val <<  ", " << std::abs(anal_val - num_val) << "\n";
@@ -831,8 +855,9 @@ protected:
 	// ------------------------------------------------------------
 	// Kuu Hyperparameter Gradient Finite Difference
 	// ------------------------------------------------------------
+	// fd_noise_ulps > 0 adds that many ulps of the kernel values, amplified by 1/delta, to the tolerance.
 	template <typename KernelType>
-	void check_kuu_grad_fd(KernelType& kernel) {
+	void check_kuu_grad_fd(KernelType& kernel, double fd_noise_ulps = 0.0) {
 		std::vector<double> base_hyps = kernel.m_kernel_hyperparameters;
 
 		// Compute the base Kuu matrix
@@ -868,7 +893,9 @@ protected:
 					// The gradient for hyperparameter 0 is stored at vector index 1!
 					double anal_val = exact_grads[h + 1](i, j);
 
-					EXPECT_NEAR(num_val, anal_val, tolerance)
+					double fd_noise = fd_noise_ulps * DBL_EPSILON * std::max(std::abs(Kuu_frwd(i, j)), std::abs(Kuu_bkwd(i, j))) / delta;
+
+					EXPECT_NEAR(num_val, anal_val, tolerance + fd_noise)
 						<< "Kuu_grad mismatch at hyperparameter " << h
 						<< ", matrix element (" << i << ", " << j << ")";
 				} // j
@@ -881,8 +908,9 @@ protected:
 	// ------------------------------------------------------------
 	// Kuf Hyperparameter Gradient Finite Difference
 	// ------------------------------------------------------------
+	// fd_noise_ulps > 0 adds that many ulps of the kernel values, amplified by 1/delta, to the tolerance.
 	template <typename KernelType>
-	void check_kuf_grad_fd(KernelType& kernel) {
+	void check_kuf_grad_fd(KernelType& kernel, double fd_noise_ulps = 0.0) {
 		std::vector<double> base_hyps = kernel.m_kernel_hyperparameters;
 
 		// Compute the base Kuf matrix
@@ -923,7 +951,9 @@ protected:
 					// The gradient for hyperparameter 0 is stored at vector index 1!
 					double anal_val = exact_grads[h + 1](i, j);
 
-					EXPECT_NEAR(num_val, anal_val, tolerance)
+					double fd_noise = fd_noise_ulps * DBL_EPSILON * std::max(std::abs(Kuf_frwd(i, j)), std::abs(Kuf_bkwd(i, j))) / delta;
+
+					EXPECT_NEAR(num_val, anal_val, tolerance + fd_noise)
 						<< "Kuf_grad mismatch at hyperparameter " << h
 						<< ", matrix element (" << i << ", " << j << ")";
 				} // j

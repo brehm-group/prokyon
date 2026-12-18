@@ -299,6 +299,9 @@ TEST_F(MultiCutoffTest, GradientWithAsymmetricCutoffsB2) {
 	CXF_B2 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, descriptor_settings, asymmetric_cutoffs());
 
 	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
 }
 
 
@@ -312,6 +315,9 @@ TEST_F(MultiCutoffTest, GradientWithAsymmetricCutoffsB3) {
 	CXF_B3 desc(m_IN, radial_basis, cutoff_function, radial_hyps, cutoff_hyps, b3_settings, asymmetric_cutoffs());
 
 	check_gradient(desc);
+	#ifdef PK_XFLARE_LOWMEM
+		check_force_dervs(desc);
+	#endif
 }
 
 

@@ -124,7 +124,7 @@ class CPKInstance;
 #define PK_TIMER_XFLARE_stack_Kuf                      75
 #define PK_TIMER_XFLARE_update_matrices_QR             76
 #define PK_TIMER_XFLARE_update_matrices_Cholesky_M     77
-#define PK_TIMER_XFLARE_update_matrices_Cholesky_C     78
+#define PK_TIMER_XFLARE_update_matrices_Cholesky       78
 #define PK_TIMER_XFLARE_precompute_KnK                 79
 #define PK_TIMER_XFLARE_update_KnK                     80
 #define PK_TIMER_XFLARE_precompute_C_mat               81
@@ -190,7 +190,7 @@ class CPKInstance;
 #define PK_TIMER_LINALG_QR_Stuff                      156
 #define PK_TIMER_LINALG_QR_Actual                     157
 #define PK_TIMER_LINALG_Cholesky_M_Stuff              158
-#define PK_TIMER_LINALG_Cholesky_C_Stuff              159
+#define PK_TIMER_LINALG_Cholesky_Stuff                159
 #define PK_TIMER_LINALG_Cholesky_Actual               160
 #define PK_TIMER_LINALG_Cholesky_Solve                161
 #define PK_TIMER_LINALG_SolveLowerTriangular          162
