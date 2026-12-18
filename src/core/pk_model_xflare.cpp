@@ -721,6 +721,11 @@ int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int & result 
 
 		result = SpeciesCount();
 
+	} else if (strcmp_nocase( s, "Stress_Label_Count" ) == 0) {
+
+		// 6 per trained frame with a stress tensor
+		result = (m_pImpl->m_pSGPModel != NULL) ? m_pImpl->m_pSGPModel->m_n_stress_labels : 0;
+
 	} else {
 
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::QueryModelStatus_Int(): Error: Status integer \"%s\" is unknown.\n\n", s );
@@ -2992,8 +2997,10 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 			snap->m_bRefEnergySet = true;
 		} else
 			m_IN.pkiprintf_warn( "\nWarning: Energy \"%s\" is not a valid float.\n\n", value.c_str() );
-	} else if (m_bPredictEnergy)
-		m_IN.pkiprintf_warn( "\nWarning: Energy not found in comment line.\n\n" );
+	// ReadRestartFile() counts the frames without energy in one warning
+	//} else if (m_bPredictEnergy)
+	//	m_IN.pkiprintf_warn( "\nWarning: Energy not found in comment line.\n\n" );
+	}
 
 	if (GetCommentValue( comment, "stress", value )) {
 		if (sscanf( value.c_str(), "%lf %lf %lf %lf %lf %lf %lf %lf %lf",
@@ -3003,8 +3010,10 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 			snap->m_bRefStressTensorSet = true;
 		} else
 			m_IN.pkiprintf_warn( "\nWarning: Stress tensor \"%s\" does not have 9 valid floats.\n\n", value.c_str() );
-	} else if (m_bPredictStress)
-		m_IN.pkiprintf_warn( "\nWarning: Stress tensor not found in comment line.\n\n" );
+	// ReadRestartFile() counts the frames without stress tensor in one warning
+	//} else if (m_bPredictStress)
+	//	m_IN.pkiprintf_warn( "\nWarning: Stress tensor not found in comment line.\n\n" );
+	}
 
 	if (GetCommentValue( comment, "frame_index", value )) {
 		if (IsValidInteger( value.c_str() ))
@@ -3100,6 +3109,24 @@ int CPKModel_XFlare::ReadRestartFile() {
 	}
 
 	m_IN.pkiprintf( "    Read " PK_PF_ST " frames in %.3f seconds.\n\n", snaparr.size(), PKGetTime()-t1 );
+
+	// One warning for all frames without a label this run trains on
+	int n_no_energy = 0, n_no_stress = 0;
+
+	for (z=0;z<(int)snaparr.size();z++) {
+		if (!snaparr[ z ]->m_bRefEnergySet)
+			n_no_energy++;
+		if (!snaparr[ z ]->m_bRefStressTensorSet)
+			n_no_stress++;
+	}
+
+	if (m_bPredictEnergy && (n_no_energy > 0))
+		m_IN.pkiprintf_warn( "\nWarning: %d of " PK_PF_ST " restored frames have no energy, they are trained without energy labels.\n\n",
+			n_no_energy, snaparr.size() );
+
+	if (m_bPredictStress && (n_no_stress > 0))
+		m_IN.pkiprintf_warn( "\nWarning: %d of " PK_PF_ST " restored frames have no stress tensor, they are trained without stress labels.\n\n",
+			n_no_stress, snaparr.size() );
 
 	// No frames parsed: sparse_descriptors was never initialized, so the Kuu/Kuf
 	// rebuild below would index empty vectors.

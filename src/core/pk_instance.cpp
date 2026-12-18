@@ -1376,6 +1376,15 @@ int CPKInstance::ReceivePredictedStressTensor( CPKMatrix3 & stress ) {
 		return PK_ERR_INVALID_CALL;
 	}
 
+	// Without stress labels only forces and energies constrain the predicted stress, which at fixed volume is unreliable
+	if (m_bPredStressLimited) {
+		int n_stress_labels;
+		if ((Model()->QueryModelStatus_Int( "Stress_Label_Count", 0, n_stress_labels ) == PK_SUCCESS) && (n_stress_labels == 0)) {
+			pkiprintf_warn( "\nCPKInstance::ReceivePredictedStressTensor(): Warning: The model has no stress labels yet, the predicted stress is not trained.\n\n" );
+			m_bPredStressLimited = false; // Show this warning only once
+		}
+	}
+
 	stress = m_pCurrentSnapshot->m_mPredictedStressTensor;
 
 	return PK_SUCCESS;
