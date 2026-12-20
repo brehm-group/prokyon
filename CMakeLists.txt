@@ -241,6 +241,12 @@ if(prokyon_install_targets)
 		ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 endif()
 
+# The interface header, for host programs that link a library
+if((BUILD_OMP OR BUILD_SERIAL) AND (BUILD_SHARED_LIB OR BUILD_STATIC_LIB))
+	install(FILES ${CMAKE_SOURCE_DIR}/src/interface/pk_interface.h
+		DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+endif()
+
 # ---------------------------------------------------------------------------
 if(BUILD_TESTS)
 	enable_testing()
