@@ -1,9 +1,189 @@
 Installation
 ============
 
-Step-by-step instructions for installing the library, including prerequisites, 
-supported platforms, and recommended environments.
+Prokyon is built from source with CMake. The build produces the Prokyon libraries, which a
+host code links, and optionally the stand-alone executable ``prokyon.omp``.
+
+
+Prerequisites
+-------------
+
+* A C++17 compiler: GCC or Clang.
+* CMake 3.18 or newer.
+* OpenMP (required for the default OpenMP variant).
+* Optional: OpenBLAS, or another BLAS together with LAPACK and LAPACKE. CMake looks for
+  OpenBLAS first, then for BLAS and LAPACK. Without them, Eigen uses its own code, which
+  works but is slower for the large matrix operations.
+
+Eigen and an L-BFGS-B implementation are bundled in ``contrib/``; no further libraries are
+needed.
+
+
+Building with CMake
+-------------------
+
+Configure a Release build of the libraries ``libprokyon_omp.so`` and ``libprokyon_omp.a``:
 
 .. code-block:: bash
 
-   make release
+   cmake -S . -B build
+
+Add the stand-alone executable ``prokyon.omp``:
+
+.. code-block:: bash
+
+   cmake -S . -B build -DBUILD_EXECUTABLES=ON
+
+Build:
+
+.. code-block:: bash
+
+   cmake --build build -j 4
+
+Install. Without ``--prefix``, the files go to ``lib/`` and ``bin/`` in the source tree:
+
+.. code-block:: bash
+
+   cmake --install build --prefix /your/install/path
+
+
+Build options
+~~~~~~~~~~~~~
+
+Set an option with ``-D<option>=ON`` or ``OFF``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 12 63
+
+   * - Option
+     - Default
+     - Builds
+   * - ``BUILD_OMP``
+     - ON
+     - The OpenMP variant: ``prokyon.omp``, ``libprokyon_omp``.
+   * - ``BUILD_SERIAL``
+     - OFF
+     - The serial variant, without OpenMP and BLAS: ``prokyon``, ``libprokyon``.
+   * - ``BUILD_EXECUTABLES``
+     - OFF
+     - The executables of the chosen variants.
+   * - ``BUILD_SHARED_LIB``
+     - ON
+     - The shared libraries (``.so``) of the chosen variants.
+   * - ``BUILD_STATIC_LIB``
+     - ON
+     - The static libraries (``.a``) of the chosen variants.
+   * - ``BUILD_TESTS``
+     - OFF
+     - The unit tests.
+   * - ``USE_MARCH_NATIVE``
+     - ON
+     - The OpenMP variant and the tests with ``-march=native``.
+
+``-DCMAKE_BUILD_TYPE=Debug`` gives a debug build. It is still optimized, but has ``-g`` and
+assertions.
+
+.. note::
+
+   With ``USE_MARCH_NATIVE=ON``, the binaries use the instruction set of the build machine.
+   Switch it off when the build machine and the compute nodes have different CPUs.
+
+
+Installed files
+~~~~~~~~~~~~~~~
+
+``cmake --install`` copies the libraries to ``<prefix>/lib``, the executables to
+``<prefix>/bin``, and, with a library build, the interface header ``pk_interface.h`` to
+``<prefix>/include``. The installed libraries and executables keep the run path to a BLAS
+library outside the system paths.
+
+The header is C++ only: it declares the functions with ``extern "C"`` without a
+``__cplusplus`` guard. C hosts declare the prototypes themselves; Fortran hosts use an
+``INTERFACE`` block (see :doc:`interface/examples`).
+
+
+Linking Prokyon into a host program
+-----------------------------------
+
+A C++ host compiles with ``-I<prefix>/include`` to find ``pk_interface.h``.
+
+With the shared library, link ``-lprokyon_omp``.
+
+A program that links the static ``libprokyon_omp.a`` also needs:
+
+* ``-fopenmp``,
+* the BLAS/LAPACK libraries CMake found (printed as ``Prokyon BLAS backend`` when configuring),
+* ``-ldl``.
+
+The serial ``libprokyon.a`` needs only ``-ldl``.
+
+If the program is linked with a C or Fortran compiler, it also needs ``-lstdc++``.
+
+Example for a Fortran host linked with gfortran:
+
+.. code-block:: bash
+
+   gfortran -o host host.f90 -L/your/install/path/lib -lprokyon_omp -fopenmp -lstdc++ -ldl
+
+
+Running the tests
+-----------------
+
+.. code-block:: bash
+
+   cmake -S . -B build -DBUILD_TESTS=ON
+   cmake --build build -j 4
+   ctest --test-dir build [--output-on-failure]
+
+
+Compile-time switches
+---------------------
+
+Some features are set when compiling, in ``src/pk_config.h``. The main ones:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 15 50
+
+   * - Switch
+     - Default
+     - Effect
+   * - ``PK_USE_OMP``
+     - on
+     - OpenMP parallelization (OpenMP variant only).
+   * - ``PK_XFLARE_STRESS``
+     - on
+     - Stress training and prediction.
+   * - ``PK_XFLARE_LOWMEM``
+     - on
+     - The low-memory implementation of xFLARE.
+   * - ``PK_XFLARE_LOWPREC_FORCE_DERVS``
+     - 32
+     - Precision of the stored descriptor derivatives: 64, 32 or 16 bit. Lower saves memory.
+   * - ``PK_XFLARE_LOWPREC_DESC_VALS``
+     - 32
+     - Precision of the stored descriptor values: 64, 32 or 16 bit.
+   * - ``PK_NDP_FAST_BRANCH``
+     - on
+     - Faster code path for NDP kernels with B1/B2/B3 descriptors; needs ``PK_XFLARE_LOWMEM``.
+   * - ``PK_MEMLOG``
+     - on
+     - Tracks the memory use of the large arrays (shown in the log).
+   * - ``PK_XFLARE_COMPUTE_SOR``, ``PK_XFLARE_COMPUTE_DTC``
+     - off
+     - Additional GP uncertainty measures.
+
+
+Building this documentation
+---------------------------
+
+The documentation is built with Sphinx. The packages are listed in
+``docs/requirements.txt``:
+
+.. code-block:: bash
+
+   pip install -r docs/requirements.txt
+   make -C docs html
+
+The HTML pages are written to ``docs/build/html``.

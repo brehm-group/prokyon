@@ -1,5 +1,6 @@
+
 h1 {
-    font-size: 2.4em;
+    font-size: 2.2em;
     text-align: left;
     padding-top: 0.5em;
     padding-bottom: 0;
@@ -8,6 +9,14 @@ h1 {
 
 h2 {
     font-size: 1.6em;
+}
+
+p {
+    font-size: 0.98em;
+}
+
+table p {
+    font-size: 0.95em;
 }
 
 .code-block-caption,
@@ -25,7 +34,7 @@ img {
 }
 
 .sidebar-logo {
-    max-width: 100%;
+    max-width: 90%;
 }
 
 /* anything that lives in a span wrapped by a .sphinx-codeautolink-a */

@@ -1,0 +1,18 @@
+Output files
+============
+
+This page will describe the files Prokyon writes. With a base name set by the host, every
+name gets the prefix ``<base name>-``.
+
+* ``prokyon.log``: the run's log file.
+* ``prokyon.restart``: the reference frames of the current model.
+* ``prokyon.state``: counters and model state for exact restarts.
+* ``structures.xyz``: every reference frame as extended XYZ in ASE format (``write_archive = true``).
+* ``clusters.xyz``: the sparse atomic environments (``write_clusters = true``).
+* ``radial-basis-kernel*.csv``: the radial basis functions (``export_radial_basis = true``).
+* ``zbl-potential.csv``: the ZBL potential pair energies (``zbl_export_pot = true``).
+* ``pktool-statistics.csv``, ``pktool-error-percentile.csv``: statistics of the stand-alone tool.
+
+.. note::
+
+   This page is still being written.
