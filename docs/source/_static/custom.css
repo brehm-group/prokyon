@@ -12,11 +12,11 @@ h2 {
 }
 
 p {
-    font-size: 0.98em;
+    font-size: 0.96em;
 }
 
 table p {
-    font-size: 0.95em;
+    font-size: 0.94em;
 }
 
 .code-block-caption,
@@ -50,4 +50,14 @@ img {
 .function > dd {
     font-size: 90%;
     color: var(--color-api-overall);
+}
+
+/* Table shadow in white for dark mode: chosen with the toggle, or automatic from the system */
+body[data-theme="dark"] table.docutils {
+    box-shadow: 0 .2rem .5rem rgba(255,255,255,.05), 0 0 .0625rem rgba(255,255,255,.15);
+}
+@media (prefers-color-scheme: dark) {
+    body:not([data-theme="light"]) table.docutils {
+        box-shadow: 0 .2rem .5rem rgba(255,255,255,.05), 0 0 .0625rem rgba(255,255,255,.15);
+    }
 }

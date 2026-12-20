@@ -64,7 +64,7 @@ html_theme = 'furo'
 html_title = 'Prokyon'
 # html_logo = "_static/logo.png"
 html_static_path = ['_static']
-html_css_files = ['custom.css']
+html_css_files = ['fonts.css', 'custom.css']
 
 autodoc_member_order = "bysource"
 autodoc_typehints = "description"
@@ -80,17 +80,20 @@ copybutton_prompt_is_regexp = True
 
 highlight_colour = "#6C4798"
 code_color = "#43A199"
-
 highlight_colour_dark = "#A278D5"
 
 html_theme_options = {
     "sidebar_hide_name": True,
     "light_logo": "logo-light.png",
     "dark_logo": "logo-dark.png",
+    # Also used in dark mode, which only overrides the colors
     "light_css_variables": {
         "color-problematic": code_color,
         "color-brand-primary": highlight_colour,
         "color-brand-content": highlight_colour,
+        # Fonts from _static/fonts.css, with furo's own stacks as fallback
+        "font-stack": "'Inter Variable', -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif",
+        "font-stack--monospace": "'JetBrains Mono Variable', SFMono-Regular, Menlo, Consolas, Monaco, Liberation Mono, monospace",
     },
     "dark_css_variables": {
         "color-problematic": code_color,

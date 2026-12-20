@@ -59,21 +59,6 @@ calls in an ``INTERFACE`` block, with ``BIND(C)`` and the kinds from ``ISO_C_BIN
 module ``prokyon_c`` below holds these declarations for the functions the example uses; the
 other functions follow the same pattern.
 
-The points that matter when declaring the functions:
-
-* A ``const int`` argument is ``INTEGER(C_INT), VALUE``. A pointer argument (``int *``,
-  ``double *``) is passed by reference: no ``VALUE``.
-* A ``const char *`` argument is ``CHARACTER(KIND=C_CHAR), DIMENSION(*)``. Fortran strings
-  have no terminator, so every string passed to Prokyon must end with ``C_NULL_CHAR``.
-* The label array (``const char **``) is an array of ``TYPE(C_PTR)``, one pointer per atom,
-  each to a null-terminated character array.
-* The result of :c:func:`prokyon_receive_can_predict` is an ``int``; read it into an
-  ``INTEGER(C_INT)``.
-* Pass ``INTEGER(C_INT)`` variables and literals such as ``9_C_INT``, not default
-  integers. They are the same on most compilers, but not with a larger default integer kind
-  (for example ``-fdefault-integer-8``), where the explicit interfaces reject them.
-* A Fortran array ``pos(3, natoms)`` already has the memory layout ``x1, y1, z1, x2, …``.
-
 .. literalinclude:: examples/host_driver.f90
    :language: fortran
 
