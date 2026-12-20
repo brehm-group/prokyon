@@ -1,0 +1,3380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radial Basis Spatial Resolution — Standard vs. Agnesi Chebyshev</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #dce3ec;
+      --text: #0f172a;
+      --muted: #526071;
+      --std: #2563eb;
+      --agn: #ea580c;
+      --ref: #7c3aed;
+      --r0: #0d9488;
+      --rmin: #dc2626;
+      --model: #059669;
+      --rdelta: #334155;
+      --radius: 9px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    body {
+      overflow: hidden;
+    }
+
+    .app-shell {
+      height: 100vh;
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 8px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    header {
+      flex: 0 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px 16px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.06rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    header .subtitle {
+      font-size: 0.77rem;
+      color: var(--muted);
+    }
+
+    .layout {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 346px;
+      gap: 12px;
+    }
+
+    .plots-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    /* Compact Metric Strip */
+    .metrics-grid {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      padding: 7px 10px;
+    }
+
+    .metric-box {
+      background: var(--surface-alt);
+      border: 1px solid #e5ebf3;
+      border-radius: 7px;
+      padding: 5px 8px;
+      min-width: 0;
+    }
+
+    .metric-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.76rem;
+      gap: 4px;
+    }
+
+    .metric-row + .metric-row {
+      margin-top: 1px;
+    }
+
+    .metric-val {
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 0.76rem;
+      white-space: nowrap;
+    }
+
+    .metric-sub {
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .tag-std { color: var(--std); font-weight: 600; }
+    .tag-agn { color: var(--agn); font-weight: 600; }
+
+    .ratio-big {
+      font-family: var(--mono);
+      font-size: 1.04rem;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    /* Flexible Plot Cards */
+    .plot-card {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 6px 11px 6px;
+    }
+
+    .plot-card.basis-card { flex: 0.96 1 0; }
+    .plot-card.delta-card { flex: 1.02 1 0; }
+    .plot-card.res-card   { flex: 1.02 1 0; }
+
+    .plot-header {
+      flex: 0 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px 10px;
+      margin-bottom: 4px;
+    }
+
+    .plot-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .plot-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .plot-note {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .plot-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      align-items: center;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 0;
+      border-top: 2.3px solid currentColor;
+      display: inline-block;
+    }
+
+    .swatch.dashed {
+      border-top-style: dashed;
+      border-top-width: 1.8px;
+    }
+
+    .swatch.dotted {
+      border-top-style: dotted;
+      border-top-width: 2.2px;
+    }
+
+    .swatch.dashdot {
+      border-top-style: dashed;
+      border-top-width: 2.0px;
+    }
+
+    .swatch-grad-agn {
+      width: 22px;
+      height: 5px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, hsl(36, 92%, 68%), hsl(16, 86%, 36%));
+      display: inline-block;
+    }
+
+    .swatch-grad-std {
+      width: 22px;
+      height: 5px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, hsl(206, 85%, 68%), hsl(224, 78%, 34%));
+      display: inline-block;
+    }
+
+    .mini-seg {
+      display: inline-flex;
+      background: var(--surface-alt);
+      padding: 2px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .mini-seg button {
+      border: none;
+      background: transparent;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      line-height: 1.25;
+      transition: background 0.1s, color 0.1s;
+    }
+
+    .mini-seg button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+    }
+
+    .mini-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+    }
+
+    .mini-check input {
+      margin: 0;
+      accent-color: var(--std);
+      cursor: pointer;
+    }
+
+    .ref-pill {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+      font-family: var(--mono);
+      color: var(--ref);
+      background: rgba(124, 58, 237, 0.08);
+      border: 1px solid rgba(124, 58, 237, 0.25);
+      border-radius: 6px;
+      padding: 1px 6px;
+      max-width: 260px;
+    }
+
+    .ref-pill.visible {
+      display: inline-flex;
+    }
+
+    .ref-pill span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ref-clear {
+      border: none;
+      background: transparent;
+      color: var(--ref);
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 0.8rem;
+      line-height: 1;
+    }
+
+    .ref-clear:hover {
+      color: #4c1d95;
+    }
+
+    .canvas-wrap {
+      flex: 1 1 0;
+      min-height: 0;
+      position: relative;
+      width: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 0.71rem;
+      font-family: var(--mono);
+      line-height: 1.4;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22);
+      display: none;
+      z-index: 10;
+      white-space: nowrap;
+    }
+
+    /* Compact Controls Sidebar */
+    .controls-panel {
+      height: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 13px 11px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .controls-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin: 0 0 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .control-section + .control-section {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid #edf2f7;
+    }
+
+    .section-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.67rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .badge-mono {
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--agn);
+      background: rgba(234, 88, 12, 0.09);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .badge-auto {
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--rmin);
+      background: rgba(220, 38, 38, 0.09);
+      border: 1px solid rgba(220, 38, 38, 0.22);
+      padding: 0px 4px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
+
+    .slider-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px 10px;
+    }
+
+    .slider-group {
+      margin-bottom: 7px;
+      min-width: 0;
+    }
+
+    .slider-grid-2 .slider-group {
+      margin-bottom: 0;
+    }
+
+    .slider-grid-2 + .slider-grid-2,
+    .slider-grid-2 + .slider-group,
+    .slider-group + .slider-grid-2 {
+      margin-top: 7px;
+    }
+
+    .slider-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.76rem;
+      margin-bottom: 2px;
+      gap: 4px;
+    }
+
+    .slider-header label {
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .slider-val {
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface-alt);
+      padding: 0px 5px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .slider-val.auto-locked {
+      color: var(--rmin);
+      background: rgba(220, 38, 38, 0.07);
+      border-color: rgba(220, 38, 38, 0.28);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      margin: 0;
+      height: 16px;
+      accent-color: var(--std);
+      cursor: pointer;
+    }
+
+    input[type="range"].accent-agn {
+      accent-color: var(--agn);
+    }
+
+    input[type="range"].accent-rmin {
+      accent-color: var(--rmin);
+    }
+
+    input[type="range"]:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-alt);
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .segmented.cols-4 {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      padding: 4px 5px;
+      border-radius: 5px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, box-shadow 0.12s;
+      white-space: nowrap;
+    }
+
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+    }
+
+    .cutoff-subpanel {
+      margin-top: 7px;
+      padding: 6px 8px;
+      background: var(--surface-alt);
+      border: 1px solid #e5ebf3;
+      border-radius: 7px;
+    }
+
+    .cutoff-desc {
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .cutoff-desc.solo {
+      margin-top: 0;
+    }
+
+    /* Auto r0 Preset Chips & Diagnostics */
+    .preset-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 5px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .preset-chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.67rem;
+      font-family: var(--mono);
+      font-weight: 600;
+      cursor: pointer;
+      line-height: 1.35;
+      transition: border-color 0.1s, color 0.1s, background 0.1s;
+    }
+
+    .preset-chip:hover {
+      border-color: var(--rmin);
+      color: var(--rmin);
+      background: rgba(220, 38, 38, 0.05);
+    }
+
+    .preset-chip.probe-chip {
+      margin-left: auto;
+      color: var(--rdelta);
+      border-color: #cbd5e1;
+      background: #e2e8f0;
+    }
+
+    .preset-chip.probe-chip:hover {
+      background: #cbd5e1;
+      color: var(--text);
+    }
+
+    .auto-diag {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid #e2e8f0;
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .auto-diag strong {
+      color: var(--text);
+    }
+
+    .auto-diag .diag-hi {
+      color: var(--rmin);
+      font-weight: 700;
+    }
+
+    .auto-diag .diag-ok {
+      color: var(--model);
+      font-weight: 700;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      font-size: 0.76rem;
+      margin-bottom: 5px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .checkbox-row input {
+      margin-top: 2px;
+      accent-color: var(--std);
+      cursor: pointer;
+    }
+
+    .checkbox-desc {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .action-btn {
+      padding: 6px 7px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+      white-space: nowrap;
+    }
+
+    .action-btn:hover {
+      background: #e6edf5;
+      border-color: #cbd5e1;
+    }
+
+    .action-btn.pin-btn {
+      color: var(--ref);
+      border-color: rgba(124, 58, 237, 0.3);
+      background: rgba(124, 58, 237, 0.06);
+    }
+
+    .action-btn.pin-btn:hover {
+      background: rgba(124, 58, 237, 0.13);
+      border-color: rgba(124, 58, 237, 0.5);
+    }
+
+    details.formula-box {
+      margin-top: 9px;
+      padding: 6px 8px;
+      background: var(--surface-alt);
+      border-radius: 7px;
+      border: 1px solid #e5ebf3;
+      font-size: 0.68rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    details.formula-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+      font-size: 0.72rem;
+      user-select: none;
+    }
+
+    details.formula-box .formula-body {
+      margin-top: 5px;
+    }
+
+    details.formula-box code {
+      font-family: var(--mono);
+      color: var(--text);
+      font-size: 0.67rem;
+    }
+
+    /* Fallback to normal scrolling on narrow or very short viewports */
+    @media (max-width: 980px), (max-height: 670px) {
+      body {
+        overflow: auto;
+      }
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+      }
+      /* Content height, not stretched to a taller window (gap above the controls) */
+      .layout {
+        flex: none;
+        grid-template-columns: 1fr;
+      }
+      .plots-col {
+        height: auto;
+      }
+      /* Also the per-card rules: two classes outrank .plot-card alone, whose flex basis 0 collapsed the plots */
+      .plot-card,
+      .plot-card.basis-card,
+      .plot-card.delta-card,
+      .plot-card.res-card {
+        flex: none;
+        height: 250px;
+      }
+      .controls-panel {
+        height: auto;
+        overflow-y: visible;
+      }
+    }
+
+    @media (max-width: 1180px) {
+      .metrics-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div>
+        <h1>Radial Basis Spatial Resolution Explorer</h1>
+      </div>
+      <div class="subtitle">
+        Standard vs. Generalized Agnesi Chebyshev &middot; Click or drag on any plot to move r<sub>&delta;</sub>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- LEFT COLUMN: Metrics + Three Stacked Plots -->
+      <div class="plots-col">
+        <!-- Live Numeric Readouts -->
+        <div class="card metrics-grid" id="metricsGrid">
+          <div class="metric-box">
+            <div class="metric-label">FWHM at r<sub>&delta;</sub></div>
+            <div class="metric-row"><span class="tag-std">Std</span><span class="metric-val" id="mFwhmStd">&mdash;</span></div>
+            <div class="metric-row"><span class="tag-agn">Agn</span><span class="metric-val" id="mFwhmAgn">&mdash;</span></div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Half-Widths (L / R)</div>
+            <div class="metric-row"><span class="tag-std">Std</span><span class="metric-sub" id="mLrStd">&mdash;</span></div>
+            <div class="metric-row"><span class="tag-agn">Agn</span><span class="metric-sub" id="mLrAgn">&mdash;</span></div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Curvature 2.355&middot;&ell;</div>
+            <div class="metric-row"><span class="tag-std">Std</span><span class="metric-val" id="mCurvStd">&mdash;</span></div>
+            <div class="metric-row"><span class="tag-agn">Agn</span><span class="metric-val" id="mCurvAgn">&mdash;</span></div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Sidelobe | Raw Shift</div>
+            <div class="metric-row"><span class="tag-std">Std</span><span class="metric-sub" id="mSideStd">&mdash;</span></div>
+            <div class="metric-row"><span class="tag-agn">Agn</span><span class="metric-sub" id="mSideAgn">&mdash;</span></div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Resolution Gain</div>
+            <div class="ratio-big" id="mRatio">&mdash;</div>
+            <div class="metric-sub" id="mRatioNote">FWHM<sub>std</sub> / FWHM<sub>agn</sub></div>
+          </div>
+        </div>
+
+        <!-- PLOT 1 (TOP): Basis Functions -->
+        <div class="card plot-card basis-card">
+          <div class="plot-header">
+            <div class="plot-title-group">
+              <h2 class="plot-title" id="basisPlotTitle">Radial Basis Functions (Agnesi, Force R'<sub>n</sub>)</h2>
+              <span class="plot-note" id="basisPlotNote">Normalized [-1, 1]</span>
+            </div>
+            <div class="plot-tools">
+              <div class="legend">
+                <span class="legend-item">
+                  <span class="swatch-grad-agn" id="basisGradSwatch"></span>
+                  <span id="basisGradLabel">n=0&rarr;9</span>
+                </span>
+                <span class="legend-item" id="envLegendItem">
+                  <span class="swatch dashed" style="color: #334155;"></span>f<sub>cut</sub>(r)
+                </span>
+              </div>
+              <div class="mini-seg" role="group" aria-label="Basis plot family">
+                <button type="button" id="btnTopAgn" class="active">Agnesi</button>
+                <button type="button" id="btnTopStd">Standard</button>
+              </div>
+              <div class="mini-seg" role="group" aria-label="Basis plot normalization" title="Global preserves relative amplitudes; Per-n scales each curve individually to [-1, 1]">
+                <button type="button" id="btnNormGlobal" class="active">Global</button>
+                <button type="button" id="btnNormPerN">Per-n</button>
+              </div>
+              <label class="mini-check" title="Apply active cutoff function visually to the basis curves in this top plot only">
+                <input type="checkbox" id="chkTopCutoff" checked />
+                <span>Cutoff</span>
+              </label>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="basisCanvas"></canvas>
+            <div class="tooltip" id="basisTooltip"></div>
+          </div>
+        </div>
+
+        <!-- PLOT 2 (MIDDLE): Delta Peak Approximation -->
+        <div class="card plot-card delta-card">
+          <div class="plot-header">
+            <div class="plot-title-group">
+              <h2 class="plot-title" id="topPlotTitle">Delta Peak Approximation &mdash; Normalized &rho;(r, r<sub>&delta;</sub>)</h2>
+              <span class="plot-note" id="topPlotNote">Fixed [-1, 1] &middot; half-max at 0.5</span>
+            </div>
+            <div class="legend">
+              <span class="legend-item"><span class="swatch" style="color: var(--std);"></span>Standard</span>
+              <span class="legend-item"><span class="swatch" style="color: var(--agn);"></span>Agnesi</span>
+              <span class="legend-item"><span class="swatch dashed" style="color: var(--rdelta);"></span>r<sub>&delta;</sub></span>
+              <span class="legend-item"><span class="swatch dashed" style="color: var(--r0);"></span>r<sub>0</sub></span>
+              <span class="legend-item" id="rminLegendItem" style="display: none;"><span class="swatch dashed" style="color: var(--rmin);"></span>r<sub>min</sub></span>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="deltaCanvas"></canvas>
+            <div class="tooltip" id="deltaTooltip"></div>
+          </div>
+        </div>
+
+        <!-- PLOT 3 (BOTTOM): Spatial Resolution vs Distance -->
+        <div class="card plot-card res-card">
+          <div class="plot-header">
+            <div class="plot-title-group">
+              <h2 class="plot-title">Spatial Resolution vs. Distance</h2>
+              <span class="plot-note">FWHM of &rho; (solid) &amp; 2.355&middot;&ell; (dashed)</span>
+            </div>
+            <div class="plot-tools">
+              <div class="legend">
+                <span class="legend-item"><span class="swatch" style="color: var(--std);"></span>Std</span>
+                <span class="legend-item"><span class="swatch" style="color: var(--agn);"></span>Agn</span>
+                <span class="legend-item" id="curvLegendItem"><span class="swatch dashed" style="color: var(--muted);"></span>Curv</span>
+                <span class="legend-item" id="modelLegendItem" style="display: none;"><span class="swatch dashdot" style="color: var(--model);"></span>w<sub>QR</sub></span>
+              </div>
+              <div class="ref-pill" id="refPill" title="Pinned Agnesi FWHM reference">
+                <span class="swatch dotted" style="color: var(--ref); width: 12px;"></span>
+                <span id="refPillText"></span>
+                <button type="button" class="ref-clear" id="btnClearRef" title="Clear pinned reference">&times;</button>
+              </div>
+              <div class="mini-seg" role="group" aria-label="Resolution Y-axis max" title="Lock vertical axis max for easy comparison">
+                <button type="button" data-ymax="1.0">1.0</button>
+                <button type="button" data-ymax="1.5">1.5</button>
+                <button type="button" data-ymax="2.0" class="active">2.0&Aring;</button>
+                <button type="button" data-ymax="3.0">3.0</button>
+                <button type="button" data-ymax="auto">Auto</button>
+              </div>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="resCanvas"></canvas>
+            <div class="tooltip" id="resTooltip"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Controls Sidebar -->
+      <aside class="card controls-panel">
+        <div class="controls-title">
+          <span>Parameters &amp; Modes</span>
+        </div>
+
+        <!-- Geometry & Basis -->
+        <div class="control-section">
+          <div class="section-heading">
+            <span>Basis &amp; Geometry</span>
+            <span class="badge-mono" id="valAgnesiA">a = 0.7692</span>
+          </div>
+
+          <div class="slider-grid-2">
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sliderN">Chebyshev <strong>N</strong></label>
+                <span class="slider-val" id="valN">10</span>
+              </div>
+              <input type="range" id="sliderN" min="4" max="24" step="1" value="10" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sliderRcut"><strong>r<sub>cut</sub></strong></label>
+                <span class="slider-val" id="valRcut">5.00 &Aring;</span>
+              </div>
+              <input type="range" id="sliderRcut" min="2.0" max="10.0" step="0.1" value="5.0" />
+            </div>
+          </div>
+
+          <div class="slider-grid-2">
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sliderR0">Agnesi <strong>r<sub>0</sub></strong><span class="badge-auto" id="badgeR0Auto" style="display: none;">auto</span></label>
+                <span class="slider-val" id="valR0">1.50 &Aring;</span>
+              </div>
+              <input type="range" id="sliderR0" class="accent-agn" min="0.25" max="4.9" step="0.01" value="1.50" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sliderRdelta">Delta <strong>r<sub>&delta;</sub></strong></label>
+                <span class="slider-val" id="valRdelta">2.50 &Aring;</span>
+              </div>
+              <input type="range" id="sliderRdelta" min="0.05" max="4.95" step="0.01" value="2.50" />
+            </div>
+          </div>
+
+          <div class="slider-grid-2">
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sliderAgnesiP">Agnesi <strong>p</strong></label>
+                <span class="slider-val" id="valAgnesiP">2.0</span>
+              </div>
+              <input type="range" id="sliderAgnesiP" class="accent-agn" min="1.0" max="4.0" step="0.1" value="2.0" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sliderAgnesiQ">Agnesi <strong>q</strong> (&ge;p)</label>
+                <span class="slider-val" id="valAgnesiQ">4.0</span>
+              </div>
+              <input type="range" id="sliderAgnesiQ" class="accent-agn" min="1.1" max="8.0" step="0.1" value="4.0" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Automatic r0 Solver -->
+        <div class="control-section">
+          <div class="section-heading">
+            <span>Auto r<sub>0</sub> Solver (&lambda;-Free QR)</span>
+            <span class="badge-mono" id="badgeAutoStatus" style="color: var(--muted); background: var(--surface-alt);">Manual</span>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Auto r0 Mode">
+            <button type="button" id="btnAutoManual" class="active">Manual</button>
+            <button type="button" id="btnAuto" title="Max r0 obeying exact QR bowl-ratio, boundary detachment, and cutoff cap limits">Auto</button>
+          </div>
+
+          <div class="cutoff-subpanel" id="autoSubpanel" style="display: none;">
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sliderRmin">Closest pair <strong>r<sub>min</sub></strong></label>
+                <span class="slider-val" id="valRmin">0.90 &Aring;</span>
+              </div>
+              <input type="range" id="sliderRmin" class="accent-rmin" min="0.30" max="4.70" step="0.05" value="0.90" />
+            </div>
+
+            <div class="preset-row" title="Quick organic-liquid r_min presets (Angstrom)">
+              <button type="button" class="preset-chip" data-rmin="0.90">C-H 0.9</button>
+              <button type="button" class="preset-chip" data-rmin="1.30">C-C 1.3</button>
+              <button type="button" class="preset-chip" data-rmin="1.60">H-H 1.6</button>
+              <button type="button" class="preset-chip" data-rmin="2.50">vdW 2.5</button>
+              <button type="button" class="preset-chip probe-chip" id="btnProbeRmin" title="Move delta probe r_delta directly to r_min">r<sub>&delta;</sub>&rarr;r<sub>min</sub></button>
+            </div>
+
+            <div class="slider-grid-2">
+              <div class="slider-group" title="Max allowed ratio w_QR(r_min) / min w_QR on interior [r_min, r_upper]">
+                <div class="slider-header">
+                  <label for="sliderAutoBeta">Bowl <strong>&beta;</strong></label>
+                  <span class="slider-val" id="valAutoBeta">1.50&times;</span>
+                </div>
+                <input type="range" id="sliderAutoBeta" min="1.05" max="2.00" step="0.05" value="1.50" />
+              </div>
+              <div class="slider-group" title="Boundary detachment: min correlation rho_QR(r, r_min) on (0, r_min] <= rho_max">
+                <div class="slider-header">
+                  <label for="sliderAutoDetach">Detach <strong>&rho;<sub>max</sub></strong></label>
+                  <span class="slider-val" id="valAutoDetach">0.15</span>
+                </div>
+                <input type="range" id="sliderAutoDetach" min="-0.10" max="0.45" step="0.05" value="0.15" />
+              </div>
+            </div>
+
+            <div class="slider-group" style="margin-top: 6px;" title="Relative cutoff ceiling: f_cut(r0) >= f_min * f_cut(r_min)">
+              <div class="slider-header">
+                <label for="sliderAutoCap">Cutoff cap <strong>f<sub>min</sub></strong></label>
+                <span class="slider-val" id="valAutoCap">0.30</span>
+              </div>
+              <input type="range" id="sliderAutoCap" min="0.10" max="0.60" step="0.02" value="0.30" />
+            </div>
+
+            <!-- Live Solver Diagnostics -->
+            <div class="auto-diag" id="autoDiag"></div>
+          </div>
+        </div>
+
+        <!-- Cutoff Function -->
+        <div class="control-section">
+          <div class="section-heading"><span>Cutoff Function</span></div>
+          <div class="segmented cols-4" role="group" aria-label="Cutoff Type">
+            <button type="button" id="btnCutNone">None</button>
+            <button type="button" id="btnCutQuad">Quad</button>
+            <button type="button" id="btnCutPoly" class="active">Poly</button>
+            <button type="button" id="btnCutRH">R-H</button>
+          </div>
+
+          <div class="cutoff-subpanel" id="cutoffSubpanel">
+            <!-- Polynomial exponent p_cut -->
+            <div id="cutPanelPoly">
+              <div class="slider-group">
+                <div class="slider-header">
+                  <label for="sliderCutP">Polynomial exponent <strong>p<sub>cut</sub></strong></label>
+                  <span class="slider-val" id="valCutP">6</span>
+                </div>
+                <input type="range" id="sliderCutP" min="2" max="10" step="1" value="6" />
+              </div>
+              <div class="cutoff-desc" id="cutPolyFormula">f(u) = 1 &minus; 28u<sup>6</sup> + 48u<sup>7</sup> &minus; 21u<sup>8</sup></div>
+            </div>
+
+            <!-- Rational-Hermite alpha & k -->
+            <div id="cutPanelRH" style="display: none;">
+              <div class="slider-grid-2">
+                <div class="slider-group">
+                  <div class="slider-header">
+                    <label for="sliderRhAlpha">Blend <strong>&alpha;</strong></label>
+                    <span class="slider-val" id="valRhAlpha">0.50</span>
+                  </div>
+                  <input type="range" id="sliderRhAlpha" min="0.0" max="1.0" step="0.02" value="0.50" />
+                </div>
+                <div class="slider-group">
+                  <div class="slider-header">
+                    <label for="sliderRhK">Warp <strong>k</strong></label>
+                    <span class="slider-val" id="valRhK">0.60</span>
+                  </div>
+                  <input type="range" id="sliderRhK" min="0.15" max="2.50" step="0.05" value="0.60" />
+                </div>
+              </div>
+              <div class="cutoff-desc">u = kx/(1+(k&minus;1)x), f = (1&minus;u)<sup>3</sup>[1+&alpha;u(3+6u)]</div>
+            </div>
+
+            <!-- Quadratic / None formula note -->
+            <div id="cutPanelSimple" class="cutoff-desc solo" style="display: none;"></div>
+          </div>
+        </div>
+
+        <!-- Basis Channel & Delta Profile -->
+        <div class="control-section">
+          <div class="section-heading"><span>Basis Channel</span></div>
+          <div class="segmented" role="group" aria-label="Basis Mode">
+            <button type="button" id="btnBasisDeriv" class="active">Force R'<sub>n</sub>(r)</button>
+            <button type="button" id="btnBasisVal">Energy R<sub>n</sub>(r)</button>
+          </div>
+
+          <div class="section-heading" style="margin-top: 8px;"><span>Delta Plot Profile</span></div>
+          <div class="segmented" role="group" aria-label="Display Mode">
+            <button type="button" id="btnDispNorm" class="active">Normalized &rho;</button>
+            <button type="button" id="btnDispRaw">Raw K(r, r<sub>&delta;</sub>)</button>
+          </div>
+        </div>
+
+        <!-- Regularization & Overlays -->
+        <div class="control-section">
+          <div class="section-heading"><span>Regularization &amp; Overlays</span></div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkReg" checked />
+            <span>
+              <strong>Ridge regularization &lambda;</strong>
+              <span class="checkbox-desc">G<sub>&lambda;</sub> = G + &lambda;&middot;(tr(G)/N<sub>act</sub>)&middot;I</span>
+            </span>
+          </label>
+
+          <div class="slider-group" style="margin-top: 5px; padding-left: 20px;">
+            <div class="slider-header">
+              <label for="sliderLambda">log<sub>10</sub>(&lambda;)</label>
+              <span class="slider-val" id="valLambda">-4.00</span>
+            </div>
+            <input type="range" id="sliderLambda" min="-8.0" max="-1.0" step="0.25" value="-4.0" />
+          </div>
+
+          <label class="checkbox-row" style="margin-top: 7px;">
+            <input type="checkbox" id="chkCurvature" checked />
+            <span>
+              <strong>Overlay curvature width</strong>
+              <span class="checkbox-desc">2.355 / &Vert;d&thinsp;v&#770;(r)/dr&Vert; (dashed, bottom plot)</span>
+            </span>
+          </label>
+
+          <label class="checkbox-row" style="margin-top: 5px;">
+            <input type="checkbox" id="chkModelWidth" />
+            <span>
+              <strong>Overlay &lambda;-free QR width w<sub>QR</sub></strong>
+              <span class="checkbox-desc">Exact &lambda;=0 rank-revealing QR width (emerald)</span>
+            </span>
+          </label>
+        </div>
+
+        <!-- Actions -->
+        <div class="btn-row">
+          <button type="button" class="action-btn pin-btn" id="btnPinRef" title="Pin current Agnesi FWHM curve as a ghost reference on the bottom plot">Pin Ref</button>
+          <button type="button" class="action-btn" id="btnReset">Reset</button>
+          <button type="button" class="action-btn" id="btnExport">Export CSV</button>
+        </div>
+
+        <!-- Collapsible Formula Reference -->
+        <details class="formula-box">
+          <summary>Transform, Cutoff &amp; &lambda;-Free QR Auto-r<sub>0</sub></summary>
+          <div class="formula-body">
+            <code>y(r) = [1 + a&middot;s<sup>q</sup>/(1 + s<sup>q-p</sup>)]<sup>-1</sup></code>, <code>s = r/r<sub>0</sub></code><br />
+            <code>a(p,q) = 2(2pq &minus; p &minus; q)/(p<sup>2</sup> + q<sup>2</sup> + p + q)</code><br />
+            <strong>&lambda;-Free QR:</strong> Column-equilibrated <code>A<sub>ij</sub> = &radic;w<sub>i</sub> b<sub>j</sub>(r<sub>i</sub>)</code> via pivoted Householder QR (tol <code>10<sup>-12</sup></code>), giving exact <code>v&#770;<sub>QR</sub>(r)</code> and <code>w<sub>QR</sub>(r) = 2.355/&Vert;d&thinsp;v&#770;<sub>QR</sub>/dr&Vert;</code>.<br />
+            <strong>Auto r<sub>0</sub>:</strong> <code>r<sub>0</sub> = min(r<sub>bowl</sub>(&beta;), r<sub>detach</sub>(&rho;<sub>max</sub>), r<sub>cap</sub>(f<sub>min</sub>))</code>.
+          </div>
+        </details>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =========================================================================
+      // State & Defaults
+      // =========================================================================
+      const DEFAULTS = {
+        N: 10,
+        rCut: 5.0,
+        r0: 1.50,
+        rDelta: 2.50,
+        agnesiP: 2.0,
+        agnesiQ: 4.0,
+
+        // Auto-r0 solver parameters (exact lambda-free QR)
+        autoR0Mode: "manual",        // "manual" | "auto"
+        rMin: 0.90,
+        autoBeta: 1.50,              // Max bowl ratio w_QR(r_min) / min w_QR
+        autoRhoMax: 0.15,            // Max allowed min_{r <= r_min} rho_QR(r, r_min)
+        autoCapFmin: 0.30,           // Relative cutoff attenuation ceiling
+
+        // Cutoff & basis parameters
+        cutoffType: "poly",          // "none" | "quad" | "poly" | "rh"
+        cutPolyP: 6,                 // integer 2..10
+        rhAlpha: 0.5,                // 0..1
+        rhK: 0.6,                    // 0.15..2.5
+        basisMode: "derivative",     // "derivative" | "value"
+        displayMode: "normalized",   // "normalized" | "raw"
+        useReg: true,
+        log10Lambda: -4.0,
+        showCurvature: true,
+        showModelWidth: false,
+
+        // Top basis-plot visual controls
+        basisPlotFamily: "agnesi",   // "agnesi" | "standard"
+        basisPlotNorm: "global",     // "global" | "per_n"
+        basisPlotCutoff: true,       // visual-only toggle for top plot
+
+        // Bottom plot fixed y-axis ceiling
+        resYMaxMode: "2.0"           // "1.0" | "1.5" | "2.0" | "3.0" | "auto"
+      };
+
+      const state = { ...DEFAULTS };
+      const GRID_POINTS = 301; // Odd number for Simpson's rule integration
+      const FWHM_GAUSS_FACTOR = 2 * Math.sqrt(2 * Math.LN2); // ~2.354820045
+      const R0_MIN_BOUND = 0.25;
+      const QR_RANK_TOL = 1e-12;
+
+      let computed = null;
+      let autoResult = null;
+      let pinnedRef = null; // { rs: Float64Array, fwhmCurve: Array, label: string }
+      let hoverR = null;
+      let draggingCanvas = null;
+      let userTouchedModelWidth = false;
+
+      // =========================================================================
+      // DOM Elements
+      // =========================================================================
+      const el = {
+        sliderN: document.getElementById("sliderN"),
+        sliderRcut: document.getElementById("sliderRcut"),
+        sliderR0: document.getElementById("sliderR0"),
+        sliderRdelta: document.getElementById("sliderRdelta"),
+        sliderAgnesiP: document.getElementById("sliderAgnesiP"),
+        sliderAgnesiQ: document.getElementById("sliderAgnesiQ"),
+        sliderRmin: document.getElementById("sliderRmin"),
+        sliderAutoBeta: document.getElementById("sliderAutoBeta"),
+        sliderAutoDetach: document.getElementById("sliderAutoDetach"),
+        sliderAutoCap: document.getElementById("sliderAutoCap"),
+        sliderCutP: document.getElementById("sliderCutP"),
+        sliderRhAlpha: document.getElementById("sliderRhAlpha"),
+        sliderRhK: document.getElementById("sliderRhK"),
+        sliderLambda: document.getElementById("sliderLambda"),
+
+        valN: document.getElementById("valN"),
+        valRcut: document.getElementById("valRcut"),
+        valR0: document.getElementById("valR0"),
+        valRdelta: document.getElementById("valRdelta"),
+        valAgnesiP: document.getElementById("valAgnesiP"),
+        valAgnesiQ: document.getElementById("valAgnesiQ"),
+        valAgnesiA: document.getElementById("valAgnesiA"),
+        valRmin: document.getElementById("valRmin"),
+        valAutoBeta: document.getElementById("valAutoBeta"),
+        valAutoDetach: document.getElementById("valAutoDetach"),
+        valAutoCap: document.getElementById("valAutoCap"),
+        valCutP: document.getElementById("valCutP"),
+        valRhAlpha: document.getElementById("valRhAlpha"),
+        valRhK: document.getElementById("valRhK"),
+        valLambda: document.getElementById("valLambda"),
+
+        badgeR0Auto: document.getElementById("badgeR0Auto"),
+        badgeAutoStatus: document.getElementById("badgeAutoStatus"),
+        btnAutoManual: document.getElementById("btnAutoManual"),
+        btnAuto: document.getElementById("btnAuto"),
+        autoSubpanel: document.getElementById("autoSubpanel"),
+        autoDiag: document.getElementById("autoDiag"),
+        btnProbeRmin: document.getElementById("btnProbeRmin"),
+        rminPresetButtons: Array.from(document.querySelectorAll("[data-rmin]")),
+
+        btnCutNone: document.getElementById("btnCutNone"),
+        btnCutQuad: document.getElementById("btnCutQuad"),
+        btnCutPoly: document.getElementById("btnCutPoly"),
+        btnCutRH: document.getElementById("btnCutRH"),
+        cutPanelPoly: document.getElementById("cutPanelPoly"),
+        cutPanelRH: document.getElementById("cutPanelRH"),
+        cutPanelSimple: document.getElementById("cutPanelSimple"),
+        cutPolyFormula: document.getElementById("cutPolyFormula"),
+
+        btnBasisDeriv: document.getElementById("btnBasisDeriv"),
+        btnBasisVal: document.getElementById("btnBasisVal"),
+        btnDispNorm: document.getElementById("btnDispNorm"),
+        btnDispRaw: document.getElementById("btnDispRaw"),
+        chkReg: document.getElementById("chkReg"),
+        chkCurvature: document.getElementById("chkCurvature"),
+        chkModelWidth: document.getElementById("chkModelWidth"),
+
+        btnTopAgn: document.getElementById("btnTopAgn"),
+        btnTopStd: document.getElementById("btnTopStd"),
+        btnNormGlobal: document.getElementById("btnNormGlobal"),
+        btnNormPerN: document.getElementById("btnNormPerN"),
+        chkTopCutoff: document.getElementById("chkTopCutoff"),
+
+        btnPinRef: document.getElementById("btnPinRef"),
+        btnClearRef: document.getElementById("btnClearRef"),
+        refPill: document.getElementById("refPill"),
+        refPillText: document.getElementById("refPillText"),
+        btnReset: document.getElementById("btnReset"),
+        btnExport: document.getElementById("btnExport"),
+
+        basisCanvas: document.getElementById("basisCanvas"),
+        deltaCanvas: document.getElementById("deltaCanvas"),
+        resCanvas: document.getElementById("resCanvas"),
+        basisTooltip: document.getElementById("basisTooltip"),
+        deltaTooltip: document.getElementById("deltaTooltip"),
+        resTooltip: document.getElementById("resTooltip"),
+
+        basisPlotTitle: document.getElementById("basisPlotTitle"),
+        basisPlotNote: document.getElementById("basisPlotNote"),
+        basisGradSwatch: document.getElementById("basisGradSwatch"),
+        basisGradLabel: document.getElementById("basisGradLabel"),
+        envLegendItem: document.getElementById("envLegendItem"),
+        topPlotTitle: document.getElementById("topPlotTitle"),
+        topPlotNote: document.getElementById("topPlotNote"),
+        curvLegendItem: document.getElementById("curvLegendItem"),
+        modelLegendItem: document.getElementById("modelLegendItem"),
+        rminLegendItem: document.getElementById("rminLegendItem"),
+
+        mFwhmStd: document.getElementById("mFwhmStd"),
+        mFwhmAgn: document.getElementById("mFwhmAgn"),
+        mLrStd: document.getElementById("mLrStd"),
+        mLrAgn: document.getElementById("mLrAgn"),
+        mCurvStd: document.getElementById("mCurvStd"),
+        mCurvAgn: document.getElementById("mCurvAgn"),
+        mSideStd: document.getElementById("mSideStd"),
+        mSideAgn: document.getElementById("mSideAgn"),
+        mRatio: document.getElementById("mRatio"),
+        mRatioNote: document.getElementById("mRatioNote"),
+
+        ymaxButtons: Array.from(document.querySelectorAll("[data-ymax]"))
+      };
+
+      // =========================================================================
+      // Mathematical Core — Transforms, Cutoffs & Basis Evaluation
+      // =========================================================================
+      function agnesiA(p, q) {
+        return (2.0 * (2.0 * p * q - p - q)) / (p * p + q * q + p + q);
+      }
+
+      // Cutoff evaluator supporting: none | quad | poly(p_cut) | rh(alpha, k)
+      function cutoffEval(r, cfg, overrideType = null) {
+        const type = overrideType !== null ? overrideType : cfg.cutoffType;
+        if (type === "none") return { f: 1.0, df: 0.0 };
+
+        const rCut = cfg.rCut;
+        if (r >= rCut) return { f: 0.0, df: 0.0 };
+        const invRc = 1.0 / rCut;
+        const x = Math.max(r * invRc, 0.0);
+
+        if (type === "quad") {
+          const omx = 1.0 - x;
+          return {
+            f: omx * omx,
+            df: -2.0 * omx * invRc
+          };
+        }
+
+        if (type === "poly") {
+          const p = cfg.cutPolyP;
+          const xp = Math.pow(x, p);
+          const xpm1 = p === 1 ? 1.0 : Math.pow(x, p - 1);
+          const c0 = 0.5 * (p + 1) * (p + 2);
+          const c1 = p * (p + 2);
+          const c2 = 0.5 * p * (p + 1);
+          const f = 1.0 - c0 * xp + c1 * xp * x - c2 * xp * x * x;
+          const omx = 1.0 - x;
+          const df = -0.5 * p * (p + 1) * (p + 2) * xpm1 * omx * omx * invRc;
+          return { f, df };
+        }
+
+        // Rational-Hermite warped through smooth Möbius map
+        const alpha = cfg.rhAlpha;
+        const k = cfg.rhK;
+        const d = 1.0 + (k - 1.0) * x;
+        const invD = 1.0 / d;
+        const u = k * x * invD;
+        const v = (1.0 - x) * invD; // Exact (1 - u), cancellation-free near rCut
+        const v2 = v * v;
+        const u2 = u * u;
+        const poly = 1.0 + alpha * u * (3.0 + 6.0 * u);
+        const f = v2 * v * poly;
+        const dgDu = -3.0 * v2 * ((1.0 - alpha) + 10.0 * alpha * u2);
+        const duDx = k * invD * invD;
+        return {
+          f,
+          df: dgDu * duDx * invRc
+        };
+      }
+
+      // Linear coordinate transform x in [-1, 1]
+      function linearCoord(r, rCut) {
+        return {
+          x: (2.0 * r) / rCut - 1.0,
+          dx: 2.0 / rCut
+        };
+      }
+
+      // Generalized MACE/ACE Agnesi transform for arbitrary (p, q) with p <= q, q >= 2
+      function makeAgnesiCoord(rCut, r0, p, q) {
+        const a = agnesiA(p, q);
+        const d = q - p;
+        const sCut = rCut / r0;
+        const sCutQ = Math.pow(sCut, q);
+        const sCutD = d === 0 ? 1.0 : Math.pow(sCut, d);
+        const gCut = sCutQ / (1.0 + sCutD);
+        const yCut = 1.0 / (1.0 + a * gCut);
+        const span = 1.0 - yCut;
+        const invSpan = span > 1e-14 ? 2.0 / span : 0.0;
+
+        return function agnesiCoord(r) {
+          if (r <= 0.0) {
+            return {
+              x: (1.0 - yCut) * invSpan - 1.0,
+              dx: 0.0
+            };
+          }
+          const s = r / r0;
+          const sQ = Math.pow(s, q);
+          const sD = d === 0 ? 1.0 : Math.pow(s, d);
+          const denom = 1.0 + sD;
+          const y = 1.0 / (1.0 + a * (sQ / denom));
+          const sQm1 = sQ / s;
+          const gPrime = (sQm1 * (q + p * sD)) / (denom * denom);
+          const dyDr = -(a / r0) * y * y * gPrime;
+          return {
+            x: (y - yCut) * invSpan - 1.0,
+            dx: dyDr * invSpan
+          };
+        };
+      }
+
+      // Evaluate active radial basis vector b(r) at a single radius r
+      function evalBasisVector(r, coordFn, cfg, overrideCutoffType = null) {
+        const { N, rCut, basisMode } = cfg;
+        const effCutoff = overrideCutoffType !== null ? overrideCutoffType : cfg.cutoffType;
+        const hasCutoff = effCutoff !== "none";
+        const { x, dx } = coordFn(r, rCut);
+        const { f, df } = cutoffEval(r, cfg, effCutoff);
+
+        const T = new Float64Array(N);
+        const dT = new Float64Array(N);
+
+        T[0] = 1.0;
+        dT[0] = 0.0;
+        if (N > 1) {
+          T[1] = x;
+          dT[1] = 1.0;
+        }
+        let uPrev2 = 1.0;
+        let uPrev1 = 2.0 * x;
+        for (let n = 2; n < N; n++) {
+          T[n] = 2.0 * x * T[n - 1] - T[n - 2];
+          dT[n] = n * uPrev1;
+          const uNext = 2.0 * x * uPrev1 - uPrev2;
+          uPrev2 = uPrev1;
+          uPrev1 = uNext;
+        }
+
+        if (basisMode === "value") {
+          const out = new Float64Array(N);
+          for (let n = 0; n < N; n++) out[n] = f * T[n];
+          return out;
+        }
+
+        // Force-derivative basis: drop n = 0 only when cutoff is off (since d/dr(1) === 0)
+        const startIdx = hasCutoff ? 0 : 1;
+        const m = N - startIdx;
+        const out = new Float64Array(m);
+        for (let n = startIdx; n < N; n++) {
+          out[n - startIdx] = df * T[n] + f * dT[n] * dx;
+        }
+        return out;
+      }
+
+      function dot(a, b, dim) {
+        let s = 0.0;
+        for (let k = 0; k < dim; k++) s += a[k] * b[k];
+        return s;
+      }
+
+      // =========================================================================
+      // Exact Lambda-Free Column-Pivoted Householder QR Engine
+      // Mirrors Eigen::ColPivHouseholderQR directly on the actual radial basis
+      // =========================================================================
+      function buildQrBasis(r0, cfg, numQuad = 104) {
+        const rCut = cfg.rCut;
+        const coordFn = makeAgnesiCoord(rCut, r0, cfg.agnesiP, cfg.agnesiQ);
+
+        // Smooth Möbius-stretched quadrature grid concentrating half its nodes in [0, rMid]
+        // so oscillations near small r0 are always resolved even at high N and large rCut.
+        const rMid = Math.min(Math.max(1.3 * r0, 0.03 * rCut), 0.5 * rCut);
+        const cMap = rMid / Math.max(rCut - rMid, 1e-12);
+        const dt = 1.0 / numQuad;
+        const qRs = new Float64Array(numQuad);
+        const qSqrtW = new Float64Array(numQuad);
+
+        for (let i = 0; i < numQuad; i++) {
+          const t = (i + 0.5) * dt;
+          const denom = 1.0 + (cMap - 1.0) * t;
+          qRs[i] = (rCut * cMap * t) / denom;
+          const drDt = (rCut * cMap) / (denom * denom);
+          qSqrtW[i] = Math.sqrt(drDt * dt);
+        }
+
+        const sample0 = evalBasisVector(qRs[0], coordFn, cfg);
+        const dim = sample0.length;
+
+        // Build column-major weighted basis matrix A_{i,j} = sqrt(w_i) * b_j(r_i)
+        const cols = Array.from({ length: dim }, () => new Float64Array(numQuad));
+        for (let j = 0; j < dim; j++) cols[j][0] = qSqrtW[0] * sample0[j];
+        for (let i = 1; i < numQuad; i++) {
+          const bv = evalBasisVector(qRs[i], coordFn, cfg);
+          const sw = qSqrtW[i];
+          for (let j = 0; j < dim; j++) cols[j][i] = sw * bv[j];
+        }
+
+        // Column equilibration: A_tilde = A * diag(colScale)
+        const colScale = new Float64Array(dim);
+        for (let j = 0; j < dim; j++) {
+          let sq = 0.0;
+          const cj = cols[j];
+          for (let i = 0; i < numQuad; i++) sq += cj[i] * cj[i];
+          const nrm = Math.sqrt(sq);
+          if (nrm > 1e-15) {
+            const inv = 1.0 / nrm;
+            colScale[j] = inv;
+            for (let i = 0; i < numQuad; i++) cj[i] *= inv;
+          } else {
+            colScale[j] = 0.0;
+          }
+        }
+
+        // Column-pivoted Householder QR: A_tilde * P = Q * R
+        const piv = new Int32Array(dim);
+        for (let j = 0; j < dim; j++) piv[j] = j;
+        const R = new Float64Array(dim * dim);
+        const vHouse = new Float64Array(numQuad);
+
+        let rank = 0;
+        let maxDiag = 0.0;
+
+        for (let k = 0; k < dim; k++) {
+          let bestCol = k;
+          let bestSq = -1.0;
+          for (let j = k; j < dim; j++) {
+            const cj = cols[j];
+            let sq = 0.0;
+            for (let i = k; i < numQuad; i++) sq += cj[i] * cj[i];
+            if (sq > bestSq) {
+              bestSq = sq;
+              bestCol = j;
+            }
+          }
+
+          if (bestCol !== k) {
+            const tmpCol = cols[k];
+            cols[k] = cols[bestCol];
+            cols[bestCol] = tmpCol;
+            const tmpPiv = piv[k];
+            piv[k] = piv[bestCol];
+            piv[bestCol] = tmpPiv;
+            for (let r = 0; r < k; r++) {
+              const t = R[r * dim + k];
+              R[r * dim + k] = R[r * dim + bestCol];
+              R[r * dim + bestCol] = t;
+            }
+          }
+
+          const normX = Math.sqrt(Math.max(bestSq, 0.0));
+          if (k === 0) maxDiag = normX;
+          if (normX <= 1e-15 || normX <= QR_RANK_TOL * maxDiag) {
+            break;
+          }
+
+          const ck = cols[k];
+          const x0 = ck[k];
+          const alpha = x0 >= 0.0 ? -normX : normX;
+          R[k * dim + k] = alpha;
+
+          let vSq = 0.0;
+          vHouse[k] = x0 - alpha;
+          vSq += vHouse[k] * vHouse[k];
+          for (let i = k + 1; i < numQuad; i++) {
+            vHouse[i] = ck[i];
+            vSq += ck[i] * ck[i];
+          }
+
+          const beta = vSq > 1e-30 ? 2.0 / vSq : 0.0;
+          for (let j = k + 1; j < dim; j++) {
+            const cj = cols[j];
+            let proj = 0.0;
+            for (let i = k; i < numQuad; i++) proj += vHouse[i] * cj[i];
+            const gamma = beta * proj;
+            for (let i = k; i < numQuad; i++) cj[i] -= gamma * vHouse[i];
+            R[k * dim + j] = cj[k];
+          }
+
+          rank = k + 1;
+        }
+
+        // Solve R_1^T * v(r) = (P^T D b(r))_{0..rank-1} via forward substitution
+        function evalV(r) {
+          if (rank === 0) return null;
+          const b = evalBasisVector(r, coordFn, cfg);
+          const v = new Float64Array(rank);
+          for (let k = 0; k < rank; k++) {
+            const origIdx = piv[k];
+            let sum = colScale[origIdx] * b[origIdx];
+            for (let m = 0; m < k; m++) {
+              sum -= R[m * dim + k] * v[m];
+            }
+            v[k] = sum / R[k * dim + k];
+          }
+          return v;
+        }
+
+        // Estimate max ||v(r)|| on quadrature nodes to establish clean zero-mask threshold
+        let maxVNorm = 0.0;
+        for (let i = 0; i < numQuad; i += 2) {
+          const vi = evalV(qRs[i]);
+          if (!vi) continue;
+          const nrm = Math.sqrt(dot(vi, vi, rank));
+          if (nrm > maxVNorm) maxVNorm = nrm;
+        }
+        const normThresh = Math.max(maxVNorm * 1e-10, 1e-30);
+
+        function evalVHat(r) {
+          const v = evalV(r);
+          if (!v) return null;
+          const nrm = Math.sqrt(dot(v, v, rank));
+          if (nrm <= normThresh || !Number.isFinite(nrm)) return null;
+          const inv = 1.0 / nrm;
+          for (let k = 0; k < rank; k++) v[k] *= inv;
+          return v;
+        }
+
+        // Exact lambda=0 local curvature width w_QR(r) = 2.35482 / ||d vHat / dr||
+        function evalWidth(r) {
+          if (rank < 2 || r <= 0.0 || r >= rCut) return null;
+          const h = Math.min(2e-5 * rCut, 0.25 * r, 0.25 * (rCut - r));
+          if (h <= 1e-12) return null;
+          const vm = evalVHat(r - h);
+          const vp = evalVHat(r + h);
+          if (!vm || !vp) return null;
+          const inv2h = 0.5 / h;
+          let sumSq = 0.0;
+          for (let k = 0; k < rank; k++) {
+            const d = (vp[k] - vm[k]) * inv2h;
+            sumSq += d * d;
+          }
+          const derivNorm = Math.sqrt(sumSq);
+          if (derivNorm <= 1e-8 || !Number.isFinite(derivNorm)) return null;
+          return FWHM_GAUSS_FACTOR / derivNorm;
+        }
+
+        return { rank, dim, evalVHat, evalWidth };
+      }
+
+      // Upper limit of active physical basin (excludes dead outer cutoff tail / right edge)
+      function getBasinUpperBound(cfg) {
+        const rMin = cfg.rMin;
+        const rCut = cfg.rCut;
+        if (cfg.cutoffType === "none") {
+          return Math.max(rMin, 0.90 * rCut);
+        }
+        const fMinRef = cutoffEval(rMin, cfg).f;
+        if (fMinRef <= 1e-12) return Math.min(rMin + 0.05 * rCut, 0.94 * rCut);
+        const target = 0.15 * fMinRef;
+        let a = rMin;
+        let b = rCut;
+        for (let iter = 0; iter < 24; iter++) {
+          const mid = 0.5 * (a + b);
+          if (cutoffEval(mid, cfg).f >= target) a = mid;
+          else b = mid;
+        }
+        return Math.min(Math.max(a, rMin), 0.94 * rCut);
+      }
+
+      // Limit 1 metric: bowl ratio w_QR(rMin) / min_{r in [rMin, rUpper]} w_QR(r)
+      function evalQrBowlStats(qr, cfg, rUpper) {
+        const wAtMin = qr.evalWidth(cfg.rMin);
+        if (wAtMin === null || !Number.isFinite(wAtMin)) {
+          return { bowl: Infinity, wAtMin: Infinity };
+        }
+        if (rUpper <= cfg.rMin + 1e-6) {
+          return { bowl: 1.0, wAtMin };
+        }
+
+        let minW = wAtMin;
+        const K = 48;
+        const span = rUpper - cfg.rMin;
+        for (let i = 1; i <= K; i++) {
+          const r = cfg.rMin + (i / K) * span;
+          const w = qr.evalWidth(r);
+          if (w !== null && Number.isFinite(w) && w < minW) minW = w;
+        }
+        return {
+          bowl: wAtMin / Math.max(minW, 1e-12),
+          wAtMin
+        };
+      }
+
+      // Limit 2 metric: boundary detachment min_{r in (0, rMin]} rho_QR(r, rMin)
+      function evalQrDetachRho(qr, rMin) {
+        const vhMin = qr.evalVHat(rMin);
+        if (!vhMin) return 1.0;
+        const rank = qr.rank;
+
+        let minRho = 1.0;
+        const M = 28;
+        const probes = [0.005 * rMin, 0.02 * rMin];
+        for (let i = 1; i < M; i++) probes.push((i / M) * rMin);
+
+        for (let i = 0; i < probes.length; i++) {
+          const vh = qr.evalVHat(probes[i]);
+          if (!vh) continue;
+          const rho = dot(vh, vhMin, rank);
+          if (rho < minRho) minRho = rho;
+        }
+        return minRho;
+      }
+
+      // Limit 3: Relative cutoff ceiling f_cut(r0_cap) = f_min * f_cut(rMin)
+      function solveCutoffCap(cfg, lo, hi) {
+        if (cfg.cutoffType === "none") return hi;
+        const fAtMin = cutoffEval(cfg.rMin, cfg).f;
+        if (fAtMin <= 1e-12) return Math.min(Math.max(cfg.rMin, lo), hi);
+        const fTarget = cfg.autoCapFmin * fAtMin;
+        let a = cfg.rMin;
+        let b = cfg.rCut;
+        for (let iter = 0; iter < 30; iter++) {
+          const mid = 0.5 * (a + b);
+          if (cutoffEval(mid, cfg).f >= fTarget) a = mid;
+          else b = mid;
+        }
+        return Math.min(Math.max(a, lo), hi);
+      }
+
+      function goldenSectionMinimize(evalFn, aInit, bInit, iters = 16) {
+        let a = aInit;
+        let b = bInit;
+        if (b - a <= 1e-6) return 0.5 * (a + b);
+        const phi = 0.5 * (Math.sqrt(5) - 1.0);
+        let c = b - phi * (b - a);
+        let d = a + phi * (b - a);
+        let fc = evalFn(c);
+        let fd = evalFn(d);
+        for (let iter = 0; iter < iters; iter++) {
+          if (fc < fd) {
+            b = d;
+            d = c;
+            fd = fc;
+            c = b - phi * (b - a);
+            fc = evalFn(c);
+          } else {
+            a = c;
+            c = d;
+            fc = fd;
+            d = a + phi * (b - a);
+            fd = evalFn(d);
+          }
+        }
+        return 0.5 * (a + b);
+      }
+
+      // Automatic r0 solver: r0 = min(rBowl(beta), rDetach(rho_max), rCap(f_min))
+      function solveAutoR0(cfg) {
+        const lo = R0_MIN_BOUND;
+        const hi = Math.max(0.55, cfg.rCut - 0.1);
+        const rUpper = getBasinUpperBound(cfg);
+        const rCap = solveCutoffCap(cfg, lo, hi);
+
+        const cache = new Map();
+        function evalCandidate(r0) {
+          const key = Math.round(r0 * 1e6);
+          if (cache.has(key)) return cache.get(key);
+          const qr = buildQrBasis(r0, cfg, 96);
+          const bowlStats = evalQrBowlStats(qr, cfg, rUpper);
+          const res = {
+            r0,
+            qr,
+            bowl: bowlStats.bowl,
+            wAtMin: bowlStats.wAtMin,
+            detach: evalQrDetachRho(qr, cfg.rMin)
+          };
+          cache.set(key, res);
+          return res;
+        }
+
+        // Log-spaced coarse grid on [lo, hi] + explicit rMin sample
+        // About 0.02 A apart near r0 = 1.8 A: resolves the stretches where the bowl ratio
+        // exceeds beta, and matches the length scale of the soft crossing below
+        const N_LOG = 28 * 8;
+        const rGrid = [];
+        const logRatio = Math.log(hi / lo);
+        for (let i = 0; i <= N_LOG; i++) {
+          rGrid.push(lo * Math.exp((i / N_LOG) * logRatio));
+        }
+        const rMinClamped = Math.min(Math.max(cfg.rMin, lo), hi);
+        if (rGrid.every((v) => Math.abs(v - rMinClamped) > 1e-4)) {
+          rGrid.push(rMinClamped);
+          rGrid.sort((a, b) => a - b);
+        }
+
+        const M = rGrid.length - 1;
+        const grid = rGrid.map((r) => evalCandidate(r));
+
+        // Anchor at the r0 giving tightest resolution at rMin (avoids small-r0 shoulder traps)
+        let anchorIdx = 0;
+        let bestWAtMin = Infinity;
+        for (let i = 0; i <= M; i++) {
+          if (grid[i].wAtMin < bestWAtMin) {
+            bestWAtMin = grid[i].wAtMin;
+            anchorIdx = i;
+          }
+        }
+
+        // Limit 1: Largest r0 >= anchor where bowl ratio <= beta (true left-wall exit)
+        let rBowl;
+        if (grid[anchorIdx].bowl <= cfg.autoBeta) {
+          // Soft first crossing: walk up from the anchor and stop with a chance that rises smoothly once the
+          // bowl ratio exceeds beta; rBowl is the expected stopping point, continuous in the bowl ratios
+          const softTau = 0.01; // Width of the transition above beta, in units of the bowl ratio
+          const softLen = 0.02; // Mean walking distance at bowl ratio = beta + ln(2)*softTau (Angstrom)
+          let survive = 1.0;
+          rBowl = grid[anchorIdx].r0;
+          for (let i = anchorIdx; i < M; i++) {
+            const h = grid[i + 1].r0 - grid[i].r0;
+            const bowlMid = 0.5 * (grid[i].bowl + grid[i + 1].bowl);
+            if (bowlMid <= cfg.autoBeta) {
+              rBowl += survive * h;
+              continue;
+            }
+            const excess = Math.min((bowlMid - cfg.autoBeta) / softTau, 50.0);
+            const hazard = Math.expm1(excess) / softLen;
+            const x = h * hazard;
+            rBowl += survive * (x > 1.0e-8 ? -Math.expm1(-x) / hazard : h * (1.0 - 0.5 * x));
+            survive *= Math.exp(-x);
+            if (survive < 1.0e-12) break;
+          }
+        } else {
+          let lastFeasIdx = -1;
+          const wCeiling = Number.isFinite(bestWAtMin) ? 1.5 * bestWAtMin : Infinity;
+          for (let i = M; i >= 0; i--) {
+            if (grid[i].bowl <= cfg.autoBeta && grid[i].wAtMin <= wCeiling) {
+              lastFeasIdx = i;
+              break;
+            }
+          }
+          if (lastFeasIdx === M) {
+            rBowl = hi;
+          } else if (lastFeasIdx >= 0) {
+            let a = grid[lastFeasIdx].r0;
+            let b = grid[lastFeasIdx + 1].r0;
+            for (let iter = 0; iter < 18; iter++) {
+              const mid = 0.5 * (a + b);
+              if (evalCandidate(mid).bowl <= cfg.autoBeta) a = mid;
+              else b = mid;
+            }
+            rBowl = a;
+          } else {
+            const bA = grid[Math.max(0, anchorIdx - 1)].r0;
+            const bB = grid[Math.min(M, anchorIdx + 1)].r0;
+            rBowl = goldenSectionMinimize((r) => evalCandidate(r).bowl, bA, bB, 16);
+          }
+        }
+
+        // Limit 2: Largest r0 where boundary detachment min rho <= autoRhoMax (right-to-left scan)
+        let rDetach;
+        let lastDetIdx = -1;
+        for (let i = M; i >= 0; i--) {
+          if (grid[i].detach <= cfg.autoRhoMax) {
+            lastDetIdx = i;
+            break;
+          }
+        }
+        if (lastDetIdx === M) {
+          rDetach = hi;
+        } else if (lastDetIdx >= 0) {
+          let a = grid[lastDetIdx].r0;
+          let b = grid[lastDetIdx + 1].r0;
+          for (let iter = 0; iter < 18; iter++) {
+            const mid = 0.5 * (a + b);
+            if (evalCandidate(mid).detach <= cfg.autoRhoMax) a = mid;
+            else b = mid;
+          }
+          rDetach = a;
+        } else {
+          rDetach = lo;
+        }
+
+        let rAuto = rBowl;
+        let bind = "bowl";
+        if (rDetach < rAuto) {
+          rAuto = rDetach;
+          bind = "detach";
+        }
+        if (rCap < rAuto) {
+          rAuto = rCap;
+          bind = "cap";
+        }
+
+        if (rAuto <= lo + 1e-4) {
+          rAuto = lo;
+          bind = "min-bound";
+        } else if (rAuto >= hi - 1e-4 && cfg.cutoffType === "none") {
+          rAuto = hi;
+          bind = "max-bound";
+        }
+
+        const activeEval = evalCandidate(rAuto);
+        const fRelActive = cfg.cutoffType === "none"
+          ? 1.0
+          : cutoffEval(rAuto, cfg).f / Math.max(cutoffEval(cfg.rMin, cfg).f, 1e-12);
+
+        return {
+          rAuto,
+          rBowl,
+          rDetach,
+          rCap,
+          bind,
+          detachActive: activeEval.detach,
+          bowlActive: activeEval.bowl,
+          fRelActive,
+          qrRank: activeEval.qr.rank,
+          qrDim: activeEval.qr.dim
+        };
+      }
+
+      // =========================================================================
+      // Regularized Gram Matrix, Cholesky & Delta Peak Analysis
+      // =========================================================================
+      function choleskyWithFallback(G, dim, baseLambda) {
+        let trace = 0.0;
+        for (let i = 0; i < dim; i++) trace += G[i * dim + i];
+        const avgDiag = trace > 0 ? trace / dim : 1.0;
+
+        let jitter = baseLambda;
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const L = new Float64Array(dim * dim);
+          let ok = true;
+          for (let i = 0; i < dim; i++) {
+            for (let j = 0; j <= i; j++) {
+              let sum = G[i * dim + j];
+              if (i === j) sum += jitter * avgDiag;
+              for (let k = 0; k < j; k++) {
+                sum -= L[i * dim + k] * L[j * dim + k];
+              }
+              if (i === j) {
+                if (sum <= 1e-18 || !Number.isFinite(sum)) {
+                  ok = false;
+                  break;
+                }
+                L[i * dim + j] = Math.sqrt(sum);
+              } else {
+                L[i * dim + j] = sum / L[j * dim + j];
+              }
+            }
+            if (!ok) break;
+          }
+          if (ok) return L;
+          jitter = Math.max(jitter * 10, 1e-10);
+        }
+        return null;
+      }
+
+      function forwardSolve(L, b, dim) {
+        const v = new Float64Array(dim);
+        for (let i = 0; i < dim; i++) {
+          let sum = b[i];
+          const row = i * dim;
+          for (let k = 0; k < i; k++) {
+            sum -= L[row + k] * v[k];
+          }
+          v[i] = sum / L[row + i];
+        }
+        return v;
+      }
+
+      // Measure FWHM, left/right half-widths, and sidelobe ratio on an ordered (rs, ys) curve
+      function measurePeakStats(rs, ys, centerIdx, peakVal) {
+        const M = rs.length;
+        if (!Number.isFinite(peakVal) || peakVal <= 1e-12) {
+          return { fwhm: null, wL: null, wR: null, sidelobePct: null, truncated: true };
+        }
+        const half = 0.5 * peakVal;
+        const rPeak = rs[centerIdx];
+
+        let rL = null;
+        for (let i = centerIdx; i > 0; i--) {
+          if (ys[i - 1] <= half && ys[i] >= half) {
+            const denom = ys[i] - ys[i - 1];
+            const t = denom > 1e-15 ? (half - ys[i - 1]) / denom : 0.5;
+            rL = rs[i - 1] + t * (rs[i] - rs[i - 1]);
+            break;
+          }
+        }
+
+        let rR = null;
+        for (let i = centerIdx; i < M - 1; i++) {
+          if (ys[i + 1] <= half && ys[i] >= half) {
+            const denom = ys[i] - ys[i + 1];
+            const t = denom > 1e-15 ? (half - ys[i + 1]) / denom : 0.5;
+            rR = rs[i + 1] - t * (rs[i + 1] - rs[i]);
+            break;
+          }
+        }
+
+        const wL = rL !== null ? rPeak - rL : null;
+        const wR = rR !== null ? rR - rPeak : null;
+        const fwhm = (wL !== null && wR !== null) ? (wL + wR) : null;
+
+        let maxSide = 0.0;
+        let lExit = -1;
+        for (let i = centerIdx - 1; i >= 0; i--) {
+          if (ys[i] <= 0.0 || (i > 0 && ys[i - 1] > ys[i] && ys[i] < 0.98 * peakVal)) {
+            lExit = i;
+            break;
+          }
+        }
+        if (lExit >= 0) {
+          for (let i = lExit; i >= 0; i--) {
+            const mag = Math.abs(ys[i]);
+            if (mag > maxSide) maxSide = mag;
+          }
+        }
+
+        let rExit = -1;
+        for (let i = centerIdx + 1; i < M; i++) {
+          if (ys[i] <= 0.0 || (i < M - 1 && ys[i + 1] > ys[i] && ys[i] < 0.98 * peakVal)) {
+            rExit = i;
+            break;
+          }
+        }
+        if (rExit >= 0) {
+          for (let i = rExit; i < M; i++) {
+            const mag = Math.abs(ys[i]);
+            if (mag > maxSide) maxSide = mag;
+          }
+        }
+
+        return {
+          fwhm,
+          wL,
+          wR,
+          sidelobePct: (maxSide / peakVal) * 100.0,
+          truncated: fwhm === null
+        };
+      }
+
+      // Analyze one basis family (Standard or Agnesi) across the grid and at exact rDelta
+      function analyzeBasis(rs, dr, coordFn, cfg) {
+        const M = rs.length;
+        const bGrid = new Array(M);
+        for (let i = 0; i < M; i++) {
+          bGrid[i] = evalBasisVector(rs[i], coordFn, cfg);
+        }
+        const dim = bGrid[0].length;
+
+        // Simpson's rule Gram matrix G_{nm} = \int_0^{rCut} b_n(r) b_m(r) dr
+        const G = new Float64Array(dim * dim);
+        for (let i = 0; i < M; i++) {
+          let w;
+          if (i === 0 || i === M - 1) w = dr / 3.0;
+          else if (i % 2 === 1) w = (4.0 * dr) / 3.0;
+          else w = (2.0 * dr) / 3.0;
+
+          const bi = bGrid[i];
+          for (let p = 0; p < dim; p++) {
+            const wp = w * bi[p];
+            const row = p * dim;
+            for (let q = p; q < dim; q++) {
+              G[row + q] += wp * bi[q];
+            }
+          }
+        }
+        for (let p = 0; p < dim; p++) {
+          for (let q = 0; q < p; q++) {
+            G[p * dim + q] = G[q * dim + p];
+          }
+        }
+
+        const baseLambda = cfg.useReg ? Math.pow(10, cfg.log10Lambda) : 1e-11;
+        const L = choleskyWithFallback(G, dim, baseLambda);
+        if (!L) return null;
+
+        const vGrid = new Array(M);
+        const normGrid = new Float64Array(M);
+        let maxNorm = 0.0;
+        for (let i = 0; i < M; i++) {
+          const vi = forwardSolve(L, bGrid[i], dim);
+          vGrid[i] = vi;
+          const nrm = Math.sqrt(dot(vi, vi, dim));
+          normGrid[i] = nrm;
+          if (nrm > maxNorm) maxNorm = nrm;
+        }
+
+        const normThresh = maxNorm * 1e-6;
+        const vHatGrid = new Array(M);
+        const validMask = new Uint8Array(M);
+        for (let i = 0; i < M; i++) {
+          if (normGrid[i] > normThresh) {
+            validMask[i] = 1;
+            const inv = 1.0 / normGrid[i];
+            const vh = new Float64Array(dim);
+            const vi = vGrid[i];
+            for (let k = 0; k < dim; k++) vh[k] = vi[k] * inv;
+            vHatGrid[i] = vh;
+          } else {
+            vHatGrid[i] = null;
+          }
+        }
+
+        // Exact evaluation at rDelta
+        const bDelta = evalBasisVector(cfg.rDelta, coordFn, cfg);
+        const vDelta = forwardSolve(L, bDelta, dim);
+        const normDelta = Math.sqrt(dot(vDelta, vDelta, dim));
+        const deltaValid = normDelta > normThresh;
+        const vHatDelta = deltaValid ? new Float64Array(dim) : null;
+        if (deltaValid) {
+          const inv = 1.0 / normDelta;
+          for (let k = 0; k < dim; k++) vHatDelta[k] = vDelta[k] * inv;
+        }
+
+        // Build sorted plot arrays including exact rDelta
+        const plotRs = [];
+        const plotRho = [];
+        const plotRaw = [];
+        let deltaInsertIdx = -1;
+        let inserted = false;
+
+        for (let i = 0; i < M; i++) {
+          if (!inserted && rs[i] >= cfg.rDelta) {
+            if (Math.abs(rs[i] - cfg.rDelta) < 1e-9) {
+              deltaInsertIdx = plotRs.length;
+              plotRs.push(rs[i]);
+              plotRho.push(deltaValid ? 1.0 : 0.0);
+              plotRaw.push(deltaValid ? normDelta * normDelta : 0.0);
+              inserted = true;
+              continue;
+            } else {
+              deltaInsertIdx = plotRs.length;
+              plotRs.push(cfg.rDelta);
+              plotRho.push(deltaValid ? 1.0 : 0.0);
+              plotRaw.push(deltaValid ? normDelta * normDelta : 0.0);
+              inserted = true;
+            }
+          }
+          plotRs.push(rs[i]);
+          if (deltaValid && validMask[i]) {
+            plotRho.push(Math.max(-1.0, Math.min(1.0, dot(vHatGrid[i], vHatDelta, dim))));
+            plotRaw.push(dot(vGrid[i], vDelta, dim));
+          } else {
+            plotRho.push(0.0);
+            plotRaw.push(0.0);
+          }
+        }
+        if (!inserted) {
+          deltaInsertIdx = plotRs.length;
+          plotRs.push(cfg.rDelta);
+          plotRho.push(deltaValid ? 1.0 : 0.0);
+          plotRaw.push(deltaValid ? normDelta * normDelta : 0.0);
+        }
+
+        let rawPeakIdx = deltaInsertIdx;
+        let rawPeakVal = -Infinity;
+        for (let i = 0; i < plotRaw.length; i++) {
+          if (plotRaw[i] > rawPeakVal) {
+            rawPeakVal = plotRaw[i];
+            rawPeakIdx = i;
+          }
+        }
+        const rawPeakShift = deltaValid ? (plotRs[rawPeakIdx] - cfg.rDelta) : null;
+
+        const activeCurve = cfg.displayMode === "normalized" ? plotRho : plotRaw;
+        const activeCenterIdx = cfg.displayMode === "normalized" ? deltaInsertIdx : rawPeakIdx;
+        const activePeakVal = cfg.displayMode === "normalized" ? (deltaValid ? 1.0 : 0.0) : rawPeakVal;
+        const deltaStats = deltaValid
+          ? measurePeakStats(plotRs, activeCurve, activeCenterIdx, activePeakVal)
+          : { fwhm: null, wL: null, wR: null, sidelobePct: null, truncated: true };
+
+        // Full-interval FWHM curve from normalized correlation rho(r, r_j)
+        const fwhmCurve = new Array(M).fill(null);
+        for (let j = 0; j < M; j++) {
+          if (!validMask[j]) continue;
+          const vhj = vHatGrid[j];
+
+          let rL = null;
+          let prevVal = 1.0;
+          for (let i = j - 1; i >= 0; i--) {
+            const val = validMask[i] ? dot(vHatGrid[i], vhj, dim) : 0.0;
+            if (val <= 0.5) {
+              const denom = prevVal - val;
+              const t = denom > 1e-15 ? (0.5 - val) / denom : 0.5;
+              rL = rs[i] + t * (rs[i + 1] - rs[i]);
+              break;
+            }
+            prevVal = val;
+          }
+
+          let rR = null;
+          prevVal = 1.0;
+          for (let i = j + 1; i < M; i++) {
+            const val = validMask[i] ? dot(vHatGrid[i], vhj, dim) : 0.0;
+            if (val <= 0.5) {
+              const denom = prevVal - val;
+              const t = denom > 1e-15 ? (0.5 - val) / denom : 0.5;
+              rR = rs[i] - t * (rs[i] - rs[i - 1]);
+              break;
+            }
+            prevVal = val;
+          }
+
+          if (rL !== null && rR !== null) {
+            fwhmCurve[j] = rR - rL;
+          }
+        }
+
+        // Full-interval curvature width 2.3548 * ell(r) = 2.3548 / ||d vHat / dr||
+        const curvCurve = new Array(M).fill(null);
+        for (let i = 0; i < M; i++) {
+          if (!validMask[i]) continue;
+          let sumSq = 0.0;
+          if (i > 0 && i < M - 1 && validMask[i - 1] && validMask[i + 1]) {
+            const vm = vHatGrid[i - 1];
+            const vp = vHatGrid[i + 1];
+            const inv2dr = 0.5 / dr;
+            for (let k = 0; k < dim; k++) {
+              const d = (vp[k] - vm[k]) * inv2dr;
+              sumSq += d * d;
+            }
+          } else if (i < M - 1 && validMask[i + 1]) {
+            const v0 = vHatGrid[i];
+            const vp = vHatGrid[i + 1];
+            const invDr = 1.0 / dr;
+            for (let k = 0; k < dim; k++) {
+              const d = (vp[k] - v0[k]) * invDr;
+              sumSq += d * d;
+            }
+          } else if (i > 0 && validMask[i - 1]) {
+            const v0 = vHatGrid[i];
+            const vm = vHatGrid[i - 1];
+            const invDr = 1.0 / dr;
+            for (let k = 0; k < dim; k++) {
+              const d = (v0[k] - vm[k]) * invDr;
+              sumSq += d * d;
+            }
+          }
+          const derivNorm = Math.sqrt(sumSq);
+          if (derivNorm > 1e-6) {
+            curvCurve[i] = FWHM_GAUSS_FACTOR / derivNorm;
+          }
+        }
+
+        const exactIdx = cfg.rDelta / dr;
+        const i0 = Math.min(Math.max(Math.floor(exactIdx), 0), M - 2);
+        const frac = exactIdx - i0;
+        let curvAtDelta = null;
+        if (curvCurve[i0] !== null && curvCurve[i0 + 1] !== null) {
+          curvAtDelta = curvCurve[i0] * (1 - frac) + curvCurve[i0 + 1] * frac;
+        } else if (curvCurve[i0] !== null) {
+          curvAtDelta = curvCurve[i0];
+        } else if (curvCurve[i0 + 1] !== null) {
+          curvAtDelta = curvCurve[i0 + 1];
+        }
+
+        return {
+          plotRs,
+          plotRho,
+          plotRaw,
+          deltaStats,
+          rawPeakShift,
+          fwhmCurve,
+          curvCurve,
+          curvAtDelta
+        };
+      }
+
+      // Compute normalized basis curves for the top plot
+      function computeBasisPlotCurves(rs, coordFn, cfg) {
+        const M = rs.length;
+        const effCutoff = cfg.basisPlotCutoff ? cfg.cutoffType : "none";
+        const startOrder = (cfg.basisMode === "derivative" && effCutoff === "none") ? 1 : 0;
+        const dim = cfg.N - startOrder;
+
+        const curves = Array.from({ length: dim }, () => new Float64Array(M));
+        const orders = new Int32Array(dim);
+        for (let k = 0; k < dim; k++) orders[k] = startOrder + k;
+
+        const maxPerCurve = new Float64Array(dim);
+        let globalMax = 0.0;
+
+        for (let i = 0; i < M; i++) {
+          const bv = evalBasisVector(rs[i], coordFn, cfg, effCutoff);
+          for (let k = 0; k < dim; k++) {
+            const val = bv[k];
+            curves[k][i] = val;
+            const aVal = Math.abs(val);
+            if (aVal > maxPerCurve[k]) maxPerCurve[k] = aVal;
+            if (aVal > globalMax) globalMax = aVal;
+          }
+        }
+
+        if (cfg.basisPlotNorm === "global") {
+          const inv = globalMax > 1e-15 ? 1.0 / globalMax : 0.0;
+          for (let k = 0; k < dim; k++) {
+            const arr = curves[k];
+            for (let i = 0; i < M; i++) arr[i] *= inv;
+          }
+        } else {
+          for (let k = 0; k < dim; k++) {
+            const inv = maxPerCurve[k] > 1e-15 ? 1.0 / maxPerCurve[k] : 0.0;
+            const arr = curves[k];
+            for (let i = 0; i < M; i++) arr[i] *= inv;
+          }
+        }
+
+        return { curves, orders, startOrder, effCutoff };
+      }
+
+      function recomputeAll() {
+        if (state.autoR0Mode === "auto") {
+          autoResult = solveAutoR0(state);
+          state.r0 = autoResult.rAuto;
+          syncControlsFromState();
+        } else {
+          autoResult = null;
+        }
+
+        const rs = new Float64Array(GRID_POINTS);
+        const dr = state.rCut / (GRID_POINTS - 1);
+        for (let i = 0; i < GRID_POINTS; i++) rs[i] = i * dr;
+
+        const agnesiFn = makeAgnesiCoord(state.rCut, state.r0, state.agnesiP, state.agnesiQ);
+        const std = analyzeBasis(rs, dr, linearCoord, state);
+        const agn = analyzeBasis(rs, dr, agnesiFn, state);
+
+        const topCoordFn = state.basisPlotFamily === "agnesi" ? agnesiFn : linearCoord;
+        const basisPlot = computeBasisPlotCurves(rs, topCoordFn, state);
+
+        const fCutCurve = new Float64Array(GRID_POINTS);
+        const qrActive = buildQrBasis(state.r0, state, 128);
+        const modelWidthCurve = new Array(GRID_POINTS).fill(null);
+
+        for (let i = 0; i < GRID_POINTS; i++) {
+          fCutCurve[i] = cutoffEval(rs[i], state).f;
+          modelWidthCurve[i] = qrActive.evalWidth(rs[i]);
+        }
+
+        computed = { rs, dr, std, agn, basisPlot, fCutCurve, modelWidthCurve };
+        updateReadouts();
+        renderAllPlots();
+      }
+
+      // =========================================================================
+      // Readouts & Header Labels
+      // =========================================================================
+      function fmtAng(v) {
+        return v !== null && Number.isFinite(v) ? `${v.toFixed(3)} \u00C5` : "edge / n/a";
+      }
+
+      function fmtHalf(w) {
+        return w !== null && Number.isFinite(w) ? w.toFixed(3) : "edge";
+      }
+
+      function fmtShift(s) {
+        if (s === null || !Number.isFinite(s)) return "n/a";
+        const sign = s >= 0 ? "+" : "";
+        return `${sign}${s.toFixed(3)}`;
+      }
+
+      function buildRefLabel(cfg) {
+        let cutTag = "None";
+        if (cfg.cutoffType === "quad") cutTag = "Quad";
+        else if (cfg.cutoffType === "poly") cutTag = `Poly(${cfg.cutPolyP})`;
+        else if (cfg.cutoffType === "rh") cutTag = `RH(${cfg.rhAlpha.toFixed(2)},${cfg.rhK.toFixed(2)})`;
+        const ch = cfg.basisMode === "derivative" ? "F" : "E";
+        return `${cutTag} N=${cfg.N} p=${cfg.agnesiP.toFixed(1)} q=${cfg.agnesiQ.toFixed(1)} r\u2080=${cfg.r0.toFixed(2)} (${ch})`;
+      }
+
+      function updateReadouts() {
+        if (!computed || !computed.std || !computed.agn) return;
+        const s = computed.std;
+        const a = computed.agn;
+
+        el.mFwhmStd.textContent = fmtAng(s.deltaStats.fwhm);
+        el.mFwhmAgn.textContent = fmtAng(a.deltaStats.fwhm);
+
+        el.mLrStd.textContent = `${fmtHalf(s.deltaStats.wL)} / ${fmtHalf(s.deltaStats.wR)}`;
+        el.mLrAgn.textContent = `${fmtHalf(a.deltaStats.wL)} / ${fmtHalf(a.deltaStats.wR)}`;
+
+        el.mCurvStd.textContent = fmtAng(s.curvAtDelta);
+        el.mCurvAgn.textContent = fmtAng(a.curvAtDelta);
+
+        const sideS = s.deltaStats.sidelobePct !== null ? `${s.deltaStats.sidelobePct.toFixed(1)}%` : "n/a";
+        const sideA = a.deltaStats.sidelobePct !== null ? `${a.deltaStats.sidelobePct.toFixed(1)}%` : "n/a";
+        el.mSideStd.textContent = `${sideS} | ${fmtShift(s.rawPeakShift)}`;
+        el.mSideAgn.textContent = `${sideA} | ${fmtShift(a.rawPeakShift)}`;
+
+        let ratio = null;
+        let usedCurv = false;
+        if (s.deltaStats.fwhm && a.deltaStats.fwhm) {
+          ratio = s.deltaStats.fwhm / a.deltaStats.fwhm;
+        } else if (s.curvAtDelta && a.curvAtDelta) {
+          ratio = s.curvAtDelta / a.curvAtDelta;
+          usedCurv = true;
+        }
+
+        if (ratio !== null && Number.isFinite(ratio)) {
+          el.mRatio.textContent = `${ratio.toFixed(2)}\u00D7`;
+          el.mRatio.style.color = ratio >= 1.0 ? "var(--agn)" : "var(--std)";
+          el.mRatioNote.innerHTML = usedCurv
+            ? "Curv<sub>std</sub> / Curv<sub>agn</sub> (edge)"
+            : ratio >= 1.0
+              ? "Agnesi narrower at r<sub>&delta;</sub>"
+              : "Standard narrower at r<sub>&delta;</sub>";
+        } else {
+          el.mRatio.textContent = "\u2014";
+          el.mRatio.style.color = "var(--muted)";
+          el.mRatioNote.innerHTML = "FWHM<sub>std</sub> / FWHM<sub>agn</sub>";
+        }
+
+        // Top basis plot header
+        const famLabel = state.basisPlotFamily === "agnesi" ? "Agnesi" : "Standard";
+        const chLabel = state.basisMode === "derivative" ? "Force R'<sub>n</sub>" : "Energy R<sub>n</sub>";
+        el.basisPlotTitle.innerHTML = `Radial Basis Functions (${famLabel}, ${chLabel})`;
+        const normLabel = state.basisPlotNorm === "global" ? "Global norm" : "Per-n norm";
+        const cutVisualNote = state.cutoffType === "none"
+          ? "no cutoff"
+          : (state.basisPlotCutoff ? "cutoff applied" : "raw basis (no cutoff)");
+        el.basisPlotNote.textContent = `${normLabel} [-1, 1] \u00B7 ${cutVisualNote}`;
+
+        el.basisGradSwatch.className = state.basisPlotFamily === "agnesi" ? "swatch-grad-agn" : "swatch-grad-std";
+        const startN = computed.basisPlot.startOrder;
+        el.basisGradLabel.textContent = `n=${startN}\u2192${state.N - 1}`;
+        el.envLegendItem.style.display = state.cutoffType === "none" ? "none" : "inline-flex";
+        el.envLegendItem.style.opacity = state.basisPlotCutoff ? "1" : "0.55";
+
+        // Middle delta plot header
+        if (state.displayMode === "normalized") {
+          el.topPlotTitle.innerHTML = "Delta Peak Approximation &mdash; Normalized &rho;(r, r<sub>&delta;</sub>)";
+          el.topPlotNote.innerHTML = "Fixed [-1, 1] &middot; half-max at 0.5";
+        } else {
+          el.topPlotTitle.innerHTML = "Delta Peak Approximation &mdash; Raw K(r, r<sub>&delta;</sub>)";
+          el.topPlotNote.innerHTML = "Auto-scaled &middot; shows damping &amp; peak shift";
+        }
+
+        el.rminLegendItem.style.display = state.autoR0Mode === "auto" ? "inline-flex" : "none";
+        el.curvLegendItem.style.opacity = state.showCurvature ? "1" : "0.35";
+        el.modelLegendItem.style.display = state.showModelWidth ? "inline-flex" : "none";
+
+        if (pinnedRef) {
+          el.refPill.classList.add("visible");
+          el.refPillText.textContent = pinnedRef.label;
+        } else {
+          el.refPill.classList.remove("visible");
+        }
+
+        // Auto-r0 live diagnostic readout
+        if (autoResult && state.autoR0Mode === "auto") {
+          const r = autoResult;
+          const capStr = state.cutoffType === "none" ? "off" : r.rCap.toFixed(2);
+          const limitsLine =
+            `Limits (&Aring;): bowl=${r.rBowl.toFixed(2)} &middot; detach=${r.rDetach.toFixed(2)} &middot; cap=${capStr} &rarr; <strong>${r.bind}</strong>`;
+          const detOk = r.detachActive <= state.autoRhoMax + 1e-3;
+          const bowlOk = Number.isFinite(r.bowlActive) && r.bowlActive <= state.autoBeta + 1e-3;
+          const bowlStr = Number.isFinite(r.bowlActive) ? `${r.bowlActive.toFixed(2)}&times;` : "&infin;";
+          const rankNote = r.qrRank < r.qrDim ? ` [rank ${r.qrRank}/${r.qrDim}]` : "";
+          const statusLine =
+            `At r<sub>min</sub>: &rho;<sub>det</sub>=<span class="${detOk ? "diag-ok" : "diag-hi"}">${r.detachActive.toFixed(2)}</span>, ` +
+            `bowl=<span class="${bowlOk ? "diag-ok" : "diag-hi"}">${bowlStr}</span>, ` +
+            `f<sub>rel</sub>=${r.fRelActive.toFixed(2)}${rankNote}`;
+
+          el.autoDiag.innerHTML =
+            `Selected <strong>r<sub>0</sub> = ${r.rAuto.toFixed(2)} &Aring;</strong><br>` +
+            `${limitsLine}<br>${statusLine}`;
+        } else {
+          el.autoDiag.innerHTML = "";
+        }
+      }
+
+      // =========================================================================
+      // High-DPI Canvas Plotting
+      // =========================================================================
+      const PAD = { left: 52, right: 16, top: 10, bottom: 30 };
+
+      function prepareCanvas(canvas) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const cssW = Math.max(220, Math.floor(rect.width));
+        const cssH = Math.max(110, Math.floor(rect.height));
+        const targetW = Math.round(cssW * dpr);
+        const targetH = Math.round(cssH * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cssW, cssH);
+        return { ctx, w: cssW, h: cssH };
+      }
+
+      function niceStep(range, targetTicks) {
+        if (range <= 0 || !Number.isFinite(range)) return 1;
+        const rough = range / targetTicks;
+        const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+        const norm = rough / mag;
+        if (norm < 1.5) return 1 * mag;
+        if (norm < 3.0) return 2 * mag;
+        if (norm < 7.0) return 5 * mag;
+        return 10 * mag;
+      }
+
+      function formatYTick(val, span) {
+        if (Math.abs(val) < 1e-9) return "0.0";
+        if (span >= 20) return val.toFixed(0);
+        const frac = Math.abs(val - Math.round(val * 10) / 10);
+        if (frac > 1e-4) return val.toFixed(2);
+        return val.toFixed(1);
+      }
+
+      function drawAxesAndGrid(ctx, w, h, xMax, yMin, yMax, yTicks, yLabel, xLabel) {
+        const plotW = w - PAD.left - PAD.right;
+        const plotH = h - PAD.top - PAD.bottom;
+
+        const xToPx = (x) => PAD.left + (x / xMax) * plotW;
+        const yToPx = (y) => PAD.top + ((yMax - y) / (yMax - yMin)) * plotH;
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(PAD.left, PAD.top, plotW, plotH);
+
+        const ySpan = Math.abs(yMax - yMin);
+        ctx.font = "10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+
+        for (const yt of yTicks) {
+          const py = yToPx(yt);
+          ctx.beginPath();
+          ctx.moveTo(PAD.left, py);
+          ctx.lineTo(w - PAD.right, py);
+          ctx.strokeStyle = Math.abs(yt) < 1e-9 ? "#94a3b8" : "#e8eef5";
+          ctx.lineWidth = Math.abs(yt) < 1e-9 ? 1.15 : 0.95;
+          ctx.stroke();
+
+          ctx.fillStyle = "#526071";
+          ctx.fillText(formatYTick(yt, ySpan), PAD.left - 6, py);
+        }
+
+        const xStep = niceStep(xMax, 8);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (let xv = 0; xv <= xMax + 1e-9; xv += xStep) {
+          const px = xToPx(xv);
+          ctx.beginPath();
+          ctx.moveTo(px, PAD.top);
+          ctx.lineTo(px, h - PAD.bottom);
+          ctx.strokeStyle = "#eef2f7";
+          ctx.lineWidth = 0.95;
+          ctx.stroke();
+
+          ctx.fillStyle = "#526071";
+          ctx.fillText(xv.toFixed(xStep < 1 ? 1 : 0), px, h - PAD.bottom + 4);
+        }
+
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.0;
+        ctx.strokeRect(PAD.left, PAD.top, plotW, plotH);
+
+        ctx.fillStyle = "#334155";
+        ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(xLabel, PAD.left + plotW / 2, h - 2);
+
+        ctx.save();
+        ctx.translate(12, PAD.top + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(yLabel, 0, 0);
+        ctx.restore();
+
+        return { xToPx, yToPx, plotW, plotH };
+      }
+
+      function drawVerticalMarker(ctx, xPx, h, color, label, dashed = true, labelRow = 0) {
+        ctx.save();
+        ctx.beginPath();
+        if (dashed) ctx.setLineDash([4, 3]);
+        ctx.moveTo(xPx, PAD.top);
+        ctx.lineTo(xPx, h - PAD.bottom);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (label) {
+          ctx.font = "600 10px system-ui, -apple-system, sans-serif";
+          const tw = ctx.measureText(label).width;
+          const bx = Math.min(Math.max(xPx - tw / 2 - 3, PAD.left + 2), ctx.canvas.clientWidth - PAD.right - tw - 8);
+          const by = PAD.top + 3 + labelRow * 16;
+          ctx.fillStyle = "rgba(255,255,255,0.88)";
+          ctx.fillRect(bx, by, tw + 6, 14);
+          ctx.fillStyle = color;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          ctx.fillText(label, bx + 3, by + 2);
+        }
+        ctx.restore();
+      }
+
+      // Draw r_min, r_0, r_delta markers with automatic label collision staggering
+      function drawStandardMarkers(ctx, xToPx, h) {
+        const items = [];
+        if (state.autoR0Mode === "auto") {
+          items.push({ x: xToPx(state.rMin), color: "#dc2626", label: `r_min=${state.rMin.toFixed(2)}` });
+        }
+        items.push({ x: xToPx(state.r0), color: "#0d9488", label: `r\u2080=${state.r0.toFixed(2)}` });
+        items.push({ x: xToPx(state.rDelta), color: "#334155", label: `r_\u03B4=${state.rDelta.toFixed(2)}` });
+
+        const placed = [];
+        for (const it of items) {
+          let row = 0;
+          let conflict = true;
+          while (conflict) {
+            conflict = false;
+            for (const prev of placed) {
+              if (Math.abs(it.x - prev.x) < 62 && prev.row === row) {
+                row++;
+                conflict = true;
+                break;
+              }
+            }
+          }
+          placed.push({ x: it.x, row });
+          drawVerticalMarker(ctx, it.x, h, it.color, it.label, true, row);
+        }
+
+        if (hoverR !== null) {
+          drawVerticalMarker(ctx, xToPx(hoverR), h, "rgba(15, 23, 42, 0.28)", null, false, 0);
+        }
+      }
+
+      function strokeSeries(ctx, rs, ys, xToPx, yToPx, color, width, dash = []) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash(dash);
+        let penDown = false;
+        for (let i = 0; i < rs.length; i++) {
+          const y = ys[i];
+          if (y === null || !Number.isFinite(y)) {
+            penDown = false;
+            continue;
+          }
+          const px = xToPx(rs[i]);
+          const py = yToPx(y);
+          if (!penDown) {
+            ctx.moveTo(px, py);
+            penDown = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function basisCurveColor(order, maxOrder, family) {
+        const t = maxOrder > 0 ? order / maxOrder : 1.0;
+        if (family === "agnesi") {
+          const h = 36 - 20 * t;
+          const s = 92 - 6 * t;
+          const l = 68 - 32 * t;
+          return `hsl(${h.toFixed(1)}, ${s.toFixed(0)}%, ${l.toFixed(1)}%)`;
+        }
+        const h = 204 + 20 * t;
+        const s = 84 - 6 * t;
+        const l = 68 - 34 * t;
+        return `hsl(${h.toFixed(1)}, ${s.toFixed(0)}%, ${l.toFixed(1)}%)`;
+      }
+
+      function renderBasisPlot() {
+        if (!computed || !computed.basisPlot) return;
+        const { ctx, w, h } = prepareCanvas(el.basisCanvas);
+        const { rs, basisPlot, fCutCurve } = computed;
+        const yTicks = [-1.0, -0.5, 0.0, 0.5, 1.0];
+
+        const { xToPx, yToPx, plotW, plotH } = drawAxesAndGrid(
+          ctx, w, h, state.rCut, -1.0, 1.0, yTicks, "Norm. b_n(r)", "Distance r (\u00C5)"
+        );
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(PAD.left, PAD.top - 2, plotW, plotH + 4);
+        ctx.clip();
+
+        const { curves, orders } = basisPlot;
+        const maxOrder = state.N - 1;
+        const lw = state.N > 14 ? 1.15 : 1.4;
+        for (let k = 0; k < curves.length; k++) {
+          const color = basisCurveColor(orders[k], maxOrder, state.basisPlotFamily);
+          strokeSeries(ctx, rs, curves[k], xToPx, yToPx, color, lw);
+        }
+
+        // Overlay cutoff envelope f_cut(r) in [0, 1]
+        if (state.cutoffType !== "none") {
+          const envColor = state.basisPlotCutoff ? "#334155" : "rgba(51, 65, 85, 0.42)";
+          strokeSeries(ctx, rs, fCutCurve, xToPx, yToPx, envColor, 1.85, [6, 4]);
+        }
+
+        ctx.restore();
+        drawStandardMarkers(ctx, xToPx, h);
+      }
+
+      function renderDeltaPlot() {
+        if (!computed || !computed.std || !computed.agn) return;
+        const { ctx, w, h } = prepareCanvas(el.deltaCanvas);
+        const isNorm = state.displayMode === "normalized";
+        const stdY = isNorm ? computed.std.plotRho : computed.std.plotRaw;
+        const agnY = isNorm ? computed.agn.plotRho : computed.agn.plotRaw;
+
+        let yMin, yMax, yTicks;
+        if (isNorm) {
+          yMin = -1.0;
+          yMax = 1.0;
+          yTicks = [-1.0, -0.5, 0.0, 0.5, 1.0];
+        } else {
+          let lo = 0.0, hi = 0.0;
+          for (let i = 0; i < stdY.length; i++) {
+            if (stdY[i] < lo) lo = stdY[i];
+            if (stdY[i] > hi) hi = stdY[i];
+          }
+          for (let i = 0; i < agnY.length; i++) {
+            if (agnY[i] < lo) lo = agnY[i];
+            if (agnY[i] > hi) hi = agnY[i];
+          }
+          const span = Math.max(hi - lo, 1e-6);
+          const step = niceStep(span * 1.15, 4);
+          yMin = Math.floor((lo - 0.06 * span) / step) * step;
+          yMax = Math.ceil((hi + 0.08 * span) / step) * step;
+          if (yMax <= yMin) { yMin = -1; yMax = 1; }
+          yTicks = [];
+          for (let v = yMin; v <= yMax + step * 0.01; v += step) yTicks.push(v);
+        }
+
+        const yLabel = isNorm ? "\u03C1(r, r_\u03B4)" : "K(r, r_\u03B4)";
+        const { xToPx, yToPx, plotW, plotH } = drawAxesAndGrid(
+          ctx, w, h, state.rCut, yMin, yMax, yTicks, yLabel, "Distance r (\u00C5)"
+        );
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(PAD.left, PAD.top - 2, plotW, plotH + 4);
+        ctx.clip();
+
+        if (isNorm) {
+          const pyHalf = yToPx(0.5);
+          ctx.beginPath();
+          ctx.setLineDash([3, 4]);
+          ctx.moveTo(PAD.left, pyHalf);
+          ctx.lineTo(w - PAD.right, pyHalf);
+          ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        strokeSeries(ctx, computed.std.plotRs, stdY, xToPx, yToPx, "#2563eb", 2.1);
+        strokeSeries(ctx, computed.agn.plotRs, agnY, xToPx, yToPx, "#ea580c", 2.1);
+        ctx.restore();
+
+        drawStandardMarkers(ctx, xToPx, h);
+      }
+
+      function renderResPlot() {
+        if (!computed || !computed.std || !computed.agn) return;
+        const { ctx, w, h } = prepareCanvas(el.resCanvas);
+        const { rs, std, agn, modelWidthCurve } = computed;
+
+        let yMax, yTicks;
+        if (state.resYMaxMode === "1.0") {
+          yMax = 1.0;
+          yTicks = [0.0, 0.25, 0.5, 0.75, 1.0];
+        } else if (state.resYMaxMode === "1.5") {
+          yMax = 1.5;
+          yTicks = [0.0, 0.3, 0.6, 0.9, 1.2, 1.5];
+        } else if (state.resYMaxMode === "2.0") {
+          yMax = 2.0;
+          yTicks = [0.0, 0.5, 1.0, 1.5, 2.0];
+        } else if (state.resYMaxMode === "3.0") {
+          yMax = 3.0;
+          yTicks = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0];
+        } else {
+          const capMax = state.rCut * 0.65;
+          let maxVal = 0.0;
+          const scan = (arr) => {
+            for (let i = 0; i < arr.length; i++) {
+              const v = arr[i];
+              if (v !== null && Number.isFinite(v) && v <= capMax && v > maxVal) maxVal = v;
+            }
+          };
+          scan(std.fwhmCurve);
+          scan(agn.fwhmCurve);
+          if (state.showCurvature) {
+            scan(std.curvCurve);
+            scan(agn.curvCurve);
+          }
+          if (state.showModelWidth) {
+            scan(modelWidthCurve);
+          }
+          if (pinnedRef) scan(pinnedRef.fwhmCurve);
+          if (maxVal < 0.05) maxVal = state.rCut * 0.25;
+
+          const step = niceStep(maxVal * 1.15, 4);
+          yMax = Math.ceil((maxVal * 1.12) / step) * step;
+          yTicks = [];
+          for (let v = 0; v <= yMax + step * 0.01; v += step) yTicks.push(v);
+        }
+
+        const { xToPx, yToPx, plotW, plotH } = drawAxesAndGrid(
+          ctx, w, h, state.rCut, 0.0, yMax, yTicks, "Width (\u00C5)", "Distance r (\u00C5)"
+        );
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(PAD.left, PAD.top, plotW, plotH);
+        ctx.clip();
+
+        // Shaded [0, r_min] exclusion zone when Auto-r0 is active
+        if (state.autoR0Mode === "auto") {
+          const xMinPx = xToPx(state.rMin);
+          ctx.fillStyle = "rgba(220, 38, 38, 0.065)";
+          ctx.fillRect(PAD.left, PAD.top, Math.max(0, xMinPx - PAD.left), plotH);
+        }
+
+        if (pinnedRef) {
+          strokeSeries(ctx, pinnedRef.rs, pinnedRef.fwhmCurve, xToPx, yToPx, "rgba(124, 58, 237, 0.82)", 2.0, [2, 3]);
+        }
+
+        if (state.showCurvature) {
+          strokeSeries(ctx, rs, std.curvCurve, xToPx, yToPx, "rgba(37, 99, 235, 0.55)", 1.55, [5, 4]);
+          strokeSeries(ctx, rs, agn.curvCurve, xToPx, yToPx, "rgba(234, 88, 12, 0.55)", 1.55, [5, 4]);
+        }
+
+        if (state.showModelWidth) {
+          strokeSeries(ctx, rs, modelWidthCurve, xToPx, yToPx, "rgba(5, 150, 105, 0.90)", 1.9, [7, 3, 2, 3]);
+        }
+
+        strokeSeries(ctx, rs, std.fwhmCurve, xToPx, yToPx, "#2563eb", 2.15);
+        strokeSeries(ctx, rs, agn.fwhmCurve, xToPx, yToPx, "#ea580c", 2.15);
+        ctx.restore();
+
+        drawStandardMarkers(ctx, xToPx, h);
+      }
+
+      function renderAllPlots() {
+        renderBasisPlot();
+        renderDeltaPlot();
+        renderResPlot();
+      }
+
+      // =========================================================================
+      // Canvas Pointer & Tooltip Interactivity
+      // =========================================================================
+      function pxToR(canvas, clientX) {
+        const rect = canvas.getBoundingClientRect();
+        const plotW = rect.width - PAD.left - PAD.right;
+        const frac = (clientX - rect.left - PAD.left) / plotW;
+        return Math.min(Math.max(frac * state.rCut, 0.0), state.rCut);
+      }
+
+      function interpOrdered(rs, ys, rTarget) {
+        if (!rs.length) return null;
+        if (rTarget < rs[0] || rTarget > rs[rs.length - 1]) return null;
+        if (rTarget === rs[0]) return ys[0];
+        if (rTarget === rs[rs.length - 1]) return ys[rs.length - 1];
+        let lo = 0, hi = rs.length - 1;
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1;
+          if (rs[mid] <= rTarget) lo = mid;
+          else hi = mid;
+        }
+        const y0 = ys[lo], y1 = ys[hi];
+        if (y0 === null || y1 === null) return y0 ?? y1;
+        const t = (rTarget - rs[lo]) / (rs[hi] - rs[lo]);
+        return y0 + t * (y1 - y0);
+      }
+
+      function hideAllTooltips() {
+        el.basisTooltip.style.display = "none";
+        el.deltaTooltip.style.display = "none";
+        el.resTooltip.style.display = "none";
+      }
+
+      function updateTooltips(sourceCanvas, clientX, clientY) {
+        if (!computed || !computed.std || !computed.agn) return;
+        const r = pxToR(sourceCanvas, clientX);
+        hoverR = r;
+        renderAllPlots();
+
+        const rect = sourceCanvas.getBoundingClientRect();
+        const relX = clientX - rect.left;
+        const relY = clientY - rect.top;
+
+        hideAllTooltips();
+        let tip = el.resTooltip;
+
+        if (sourceCanvas === el.basisCanvas) {
+          tip = el.basisTooltip;
+          const { curves, orders } = computed.basisPlot;
+          const fVal = cutoffEval(r, state).f;
+          let maxMag = 0.0;
+          let domOrder = orders[0];
+          let domVal = 0.0;
+          for (let k = 0; k < curves.length; k++) {
+            const v = interpOrdered(computed.rs, curves[k], r);
+            if (v !== null && Math.abs(v) >= maxMag) {
+              maxMag = Math.abs(v);
+              domOrder = orders[k];
+              domVal = v;
+            }
+          }
+          let html = `r = ${r.toFixed(3)} \u00C5`;
+          if (state.cutoffType !== "none") {
+            html += `<br><span style="color:#cbd5e1">f_cut(r):</span> ${fVal.toFixed(4)}`;
+          }
+          const col = state.basisPlotFamily === "agnesi" ? "#fdba74" : "#93c5fd";
+          html += `<br><span style="color:${col}">Peak |b\u0303|:</span> n=${domOrder} (${domVal.toFixed(3)})`;
+          tip.innerHTML = html;
+        } else if (sourceCanvas === el.deltaCanvas) {
+          tip = el.deltaTooltip;
+          const isNorm = state.displayMode === "normalized";
+          const yStd = interpOrdered(computed.std.plotRs, isNorm ? computed.std.plotRho : computed.std.plotRaw, r);
+          const yAgn = interpOrdered(computed.agn.plotRs, isNorm ? computed.agn.plotRho : computed.agn.plotRaw, r);
+          tip.innerHTML =
+            `r = ${r.toFixed(3)} \u00C5<br>` +
+            `<span style="color:#93c5fd">Std:</span> ${yStd !== null ? yStd.toFixed(4) : "n/a"}<br>` +
+            `<span style="color:#fdba74">Agn:</span> ${yAgn !== null ? yAgn.toFixed(4) : "n/a"}`;
+        } else {
+          tip = el.resTooltip;
+          const fStd = interpOrdered(computed.rs, computed.std.fwhmCurve, r);
+          const fAgn = interpOrdered(computed.rs, computed.agn.fwhmCurve, r);
+          let html =
+            `r = ${r.toFixed(3)} \u00C5<br>` +
+            `<span style="color:#93c5fd">Std FWHM:</span> ${fStd !== null ? fStd.toFixed(3) + " \u00C5" : "edge"}<br>` +
+            `<span style="color:#fdba74">Agn FWHM:</span> ${fAgn !== null ? fAgn.toFixed(3) + " \u00C5" : "edge"}`;
+          if (state.showModelWidth) {
+            const wMod = interpOrdered(computed.rs, computed.modelWidthCurve, r);
+            html += `<br><span style="color:#6ee7b7">QR w_QR:</span> ${wMod !== null ? wMod.toFixed(3) + " \u00C5" : "n/a"}`;
+          }
+          if (pinnedRef) {
+            const fRef = interpOrdered(pinnedRef.rs, pinnedRef.fwhmCurve, r);
+            html += `<br><span style="color:#c4b5fd">Ref FWHM:</span> ${fRef !== null ? fRef.toFixed(3) + " \u00C5" : "n/a"}`;
+          }
+          if (state.showCurvature) {
+            const cStd = interpOrdered(computed.rs, computed.std.curvCurve, r);
+            const cAgn = interpOrdered(computed.rs, computed.agn.curvCurve, r);
+            html +=
+              `<br><span style="color:#93c5fd">Std Curv:</span> ${cStd !== null ? cStd.toFixed(3) + " \u00C5" : "n/a"}` +
+              `<br><span style="color:#fdba74">Agn Curv:</span> ${cAgn !== null ? cAgn.toFixed(3) + " \u00C5" : "n/a"}`;
+          }
+          tip.innerHTML = html;
+        }
+
+        tip.style.display = "block";
+        const tipW = tip.offsetWidth;
+        const leftPos = relX + 14 + tipW > rect.width ? Math.max(4, relX - tipW - 14) : relX + 14;
+        const topPos = Math.max(4, Math.min(relY - 12, rect.height - tip.offsetHeight - 4));
+        tip.style.left = `${leftPos}px`;
+        tip.style.top = `${topPos}px`;
+      }
+
+      function setRDeltaFromPointer(canvas, clientX) {
+        const rRaw = pxToR(canvas, clientX);
+        const rClamped = Math.min(Math.max(rRaw, 0.05), state.rCut - 0.05);
+        state.rDelta = Math.round(rClamped * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      }
+
+      function attachCanvasEvents(canvas) {
+        canvas.addEventListener("pointerdown", (e) => {
+          draggingCanvas = canvas;
+          canvas.setPointerCapture(e.pointerId);
+          setRDeltaFromPointer(canvas, e.clientX);
+          updateTooltips(canvas, e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener("pointermove", (e) => {
+          if (draggingCanvas === canvas) {
+            setRDeltaFromPointer(canvas, e.clientX);
+          }
+          updateTooltips(canvas, e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener("pointerup", (e) => {
+          if (draggingCanvas === canvas) {
+            draggingCanvas = null;
+            canvas.releasePointerCapture(e.pointerId);
+          }
+        });
+
+        canvas.addEventListener("pointerleave", () => {
+          if (!draggingCanvas) {
+            hoverR = null;
+            hideAllTooltips();
+            renderAllPlots();
+          }
+        });
+      }
+
+      attachCanvasEvents(el.basisCanvas);
+      attachCanvasEvents(el.deltaCanvas);
+      attachCanvasEvents(el.resCanvas);
+
+      // =========================================================================
+      // Controls Synchronization
+      // =========================================================================
+      function syncControlsFromState() {
+        const maxR0 = Math.max(0.55, +(state.rCut - 0.1).toFixed(2));
+        if (state.r0 > maxR0) state.r0 = maxR0;
+        if (state.r0 < R0_MIN_BOUND) state.r0 = R0_MIN_BOUND;
+        el.sliderR0.max = maxR0.toFixed(2);
+
+        const maxRDelta = Math.max(0.1, +(state.rCut - 0.05).toFixed(2));
+        if (state.rDelta > maxRDelta) state.rDelta = maxRDelta;
+        if (state.rDelta < 0.05) state.rDelta = 0.05;
+        el.sliderRdelta.max = maxRDelta.toFixed(2);
+
+        const maxRmin = Math.max(0.4, +(state.rCut - 0.3).toFixed(2));
+        if (state.rMin > maxRmin) state.rMin = maxRmin;
+        if (state.rMin < 0.3) state.rMin = 0.3;
+        el.sliderRmin.max = maxRmin.toFixed(2);
+
+        // Enforce p <= q cleanly
+        if (state.agnesiP > state.agnesiQ) state.agnesiQ = state.agnesiP;
+
+        el.sliderN.value = String(state.N);
+        el.sliderRcut.value = state.rCut.toFixed(1);
+        el.sliderR0.value = state.r0.toFixed(2);
+        el.sliderRdelta.value = state.rDelta.toFixed(2);
+        el.sliderAgnesiP.value = state.agnesiP.toFixed(1);
+        el.sliderAgnesiQ.value = state.agnesiQ.toFixed(1);
+        el.sliderRmin.value = state.rMin.toFixed(2);
+        el.sliderAutoBeta.value = state.autoBeta.toFixed(2);
+        el.sliderAutoDetach.value = state.autoRhoMax.toFixed(2);
+        el.sliderAutoCap.value = state.autoCapFmin.toFixed(2);
+        el.sliderCutP.value = String(state.cutPolyP);
+        el.sliderRhAlpha.value = state.rhAlpha.toFixed(2);
+        el.sliderRhK.value = state.rhK.toFixed(2);
+        el.sliderLambda.value = state.log10Lambda.toFixed(2);
+
+        el.valN.textContent = String(state.N);
+        el.valRcut.textContent = `${state.rCut.toFixed(2)} \u00C5`;
+        el.valR0.textContent = `${state.r0.toFixed(2)} \u00C5`;
+        el.valRdelta.textContent = `${state.rDelta.toFixed(2)} \u00C5`;
+        el.valAgnesiP.textContent = state.agnesiP.toFixed(1);
+        el.valAgnesiQ.textContent = state.agnesiQ.toFixed(1);
+        el.valAgnesiA.textContent = `a = ${agnesiA(state.agnesiP, state.agnesiQ).toFixed(4)}`;
+        el.valRmin.textContent = `${state.rMin.toFixed(2)} \u00C5`;
+        el.valAutoBeta.textContent = `${state.autoBeta.toFixed(2)}\u00D7`;
+        el.valAutoDetach.textContent = state.autoRhoMax.toFixed(2);
+        el.valAutoCap.textContent = state.cutoffType === "none" ? "off" : state.autoCapFmin.toFixed(2);
+        el.valCutP.textContent = String(state.cutPolyP);
+        el.valRhAlpha.textContent = state.rhAlpha.toFixed(2);
+        el.valRhK.textContent = state.rhK.toFixed(2);
+        el.valLambda.textContent = state.useReg ? `${state.log10Lambda.toFixed(2)}` : "off";
+
+        // Auto-r0 UI state
+        const isAuto = state.autoR0Mode === "auto";
+        el.sliderR0.disabled = isAuto;
+        el.valR0.classList.toggle("auto-locked", isAuto);
+        el.badgeR0Auto.style.display = isAuto ? "inline" : "none";
+
+        el.badgeAutoStatus.textContent = isAuto ? "Auto" : "Manual";
+        el.badgeAutoStatus.style.color = isAuto ? "var(--rmin)" : "var(--muted)";
+        el.badgeAutoStatus.style.background = isAuto ? "rgba(220, 38, 38, 0.09)" : "var(--surface-alt)";
+
+        el.btnAutoManual.classList.toggle("active", !isAuto);
+        el.btnAuto.classList.toggle("active", isAuto);
+        el.autoSubpanel.style.display = isAuto ? "block" : "none";
+        el.sliderAutoCap.disabled = state.cutoffType === "none";
+
+        // Cutoff segmented buttons & conditional subpanel
+        el.btnCutNone.classList.toggle("active", state.cutoffType === "none");
+        el.btnCutQuad.classList.toggle("active", state.cutoffType === "quad");
+        el.btnCutPoly.classList.toggle("active", state.cutoffType === "poly");
+        el.btnCutRH.classList.toggle("active", state.cutoffType === "rh");
+
+        el.cutPanelPoly.style.display = state.cutoffType === "poly" ? "block" : "none";
+        el.cutPanelRH.style.display = state.cutoffType === "rh" ? "block" : "none";
+        el.cutPanelSimple.style.display = (state.cutoffType === "none" || state.cutoffType === "quad") ? "block" : "none";
+
+        if (state.cutoffType === "poly") {
+          const p = state.cutPolyP;
+          const c0 = (p + 1) * (p + 2) / 2;
+          const c1 = p * (p + 2);
+          const c2 = p * (p + 1) / 2;
+          el.cutPolyFormula.innerHTML = `f(u) = 1 &minus; ${c0}u<sup>${p}</sup> + ${c1}u<sup>${p + 1}</sup> &minus; ${c2}u<sup>${p + 2}</sup>`;
+        } else if (state.cutoffType === "quad") {
+          el.cutPanelSimple.innerHTML = "FLARE quadratic (C<sup>1</sup>): f(u) = (1 &minus; u)<sup>2</sup>";
+        } else if (state.cutoffType === "none") {
+          el.cutPanelSimple.textContent = "No cutoff envelope: f(u) = 1 across [0, r_cut]";
+        }
+
+        el.btnBasisDeriv.classList.toggle("active", state.basisMode === "derivative");
+        el.btnBasisVal.classList.toggle("active", state.basisMode === "value");
+        el.btnDispNorm.classList.toggle("active", state.displayMode === "normalized");
+        el.btnDispRaw.classList.toggle("active", state.displayMode === "raw");
+
+        el.btnTopAgn.classList.toggle("active", state.basisPlotFamily === "agnesi");
+        el.btnTopStd.classList.toggle("active", state.basisPlotFamily === "standard");
+        el.btnNormGlobal.classList.toggle("active", state.basisPlotNorm === "global");
+        el.btnNormPerN.classList.toggle("active", state.basisPlotNorm === "per_n");
+        el.chkTopCutoff.checked = state.basisPlotCutoff;
+
+        el.chkReg.checked = state.useReg;
+        el.sliderLambda.disabled = !state.useReg;
+        el.chkCurvature.checked = state.showCurvature;
+        el.chkModelWidth.checked = state.showModelWidth;
+
+        for (const btn of el.ymaxButtons) {
+          btn.classList.toggle("active", btn.dataset.ymax === state.resYMaxMode);
+        }
+      }
+
+      function setAutoMode(mode) {
+        const wasManual = state.autoR0Mode === "manual";
+        state.autoR0Mode = mode;
+        if (wasManual && mode === "auto" && !userTouchedModelWidth) {
+          state.showModelWidth = true;
+        }
+        syncControlsFromState();
+        recomputeAll();
+      }
+
+      // =========================================================================
+      // Event Listeners
+      // =========================================================================
+      el.sliderN.addEventListener("input", () => {
+        state.N = parseInt(el.sliderN.value, 10);
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderRcut.addEventListener("input", () => {
+        state.rCut = Math.round(parseFloat(el.sliderRcut.value) * 10) / 10;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderR0.addEventListener("input", () => {
+        if (state.autoR0Mode !== "manual") return;
+        state.r0 = Math.round(parseFloat(el.sliderR0.value) * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderRdelta.addEventListener("input", () => {
+        state.rDelta = Math.round(parseFloat(el.sliderRdelta.value) * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderAgnesiP.addEventListener("input", () => {
+        state.agnesiP = Math.round(parseFloat(el.sliderAgnesiP.value) * 10) / 10;
+        if (state.agnesiP > state.agnesiQ) state.agnesiQ = state.agnesiP;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderAgnesiQ.addEventListener("input", () => {
+        state.agnesiQ = Math.round(parseFloat(el.sliderAgnesiQ.value) * 10) / 10;
+        if (state.agnesiQ < state.agnesiP) state.agnesiP = state.agnesiQ;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      // Auto-r0 controls
+      el.btnAutoManual.addEventListener("click", () => setAutoMode("manual"));
+      el.btnAuto.addEventListener("click", () => setAutoMode("auto"));
+
+      el.sliderRmin.addEventListener("input", () => {
+        state.rMin = Math.round(parseFloat(el.sliderRmin.value) * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      for (const btn of el.rminPresetButtons) {
+        btn.addEventListener("click", () => {
+          const val = parseFloat(btn.dataset.rmin);
+          const maxRmin = Math.max(0.4, +(state.rCut - 0.3).toFixed(2));
+          state.rMin = Math.min(Math.max(val, 0.3), maxRmin);
+          syncControlsFromState();
+          recomputeAll();
+        });
+      }
+
+      el.btnProbeRmin.addEventListener("click", () => {
+        state.rDelta = Math.min(Math.max(state.rMin, 0.05), state.rCut - 0.05);
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderAutoBeta.addEventListener("input", () => {
+        state.autoBeta = Math.round(parseFloat(el.sliderAutoBeta.value) * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderAutoDetach.addEventListener("input", () => {
+        state.autoRhoMax = Math.round(parseFloat(el.sliderAutoDetach.value) * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderAutoCap.addEventListener("input", () => {
+        state.autoCapFmin = Math.round(parseFloat(el.sliderAutoCap.value) * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      // Cutoff controls
+      el.btnCutNone.addEventListener("click", () => { state.cutoffType = "none"; syncControlsFromState(); recomputeAll(); });
+      el.btnCutQuad.addEventListener("click", () => { state.cutoffType = "quad"; syncControlsFromState(); recomputeAll(); });
+      el.btnCutPoly.addEventListener("click", () => { state.cutoffType = "poly"; syncControlsFromState(); recomputeAll(); });
+      el.btnCutRH.addEventListener("click", () => { state.cutoffType = "rh"; syncControlsFromState(); recomputeAll(); });
+
+      el.sliderCutP.addEventListener("input", () => {
+        state.cutPolyP = parseInt(el.sliderCutP.value, 10);
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderRhAlpha.addEventListener("input", () => {
+        state.rhAlpha = Math.round(parseFloat(el.sliderRhAlpha.value) * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderRhK.addEventListener("input", () => {
+        state.rhK = Math.round(parseFloat(el.sliderRhK.value) * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.sliderLambda.addEventListener("input", () => {
+        state.log10Lambda = Math.round(parseFloat(el.sliderLambda.value) * 100) / 100;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.btnBasisDeriv.addEventListener("click", () => { state.basisMode = "derivative"; syncControlsFromState(); recomputeAll(); });
+      el.btnBasisVal.addEventListener("click", () => { state.basisMode = "value"; syncControlsFromState(); recomputeAll(); });
+      el.btnDispNorm.addEventListener("click", () => { state.displayMode = "normalized"; syncControlsFromState(); recomputeAll(); });
+      el.btnDispRaw.addEventListener("click", () => { state.displayMode = "raw"; syncControlsFromState(); recomputeAll(); });
+
+      el.btnTopAgn.addEventListener("click", () => { state.basisPlotFamily = "agnesi"; syncControlsFromState(); recomputeAll(); });
+      el.btnTopStd.addEventListener("click", () => { state.basisPlotFamily = "standard"; syncControlsFromState(); recomputeAll(); });
+      el.btnNormGlobal.addEventListener("click", () => { state.basisPlotNorm = "global"; syncControlsFromState(); recomputeAll(); });
+      el.btnNormPerN.addEventListener("click", () => { state.basisPlotNorm = "per_n"; syncControlsFromState(); recomputeAll(); });
+      el.chkTopCutoff.addEventListener("change", () => { state.basisPlotCutoff = el.chkTopCutoff.checked; syncControlsFromState(); recomputeAll(); });
+
+      el.chkReg.addEventListener("change", () => { state.useReg = el.chkReg.checked; syncControlsFromState(); recomputeAll(); });
+      el.chkCurvature.addEventListener("change", () => {
+        state.showCurvature = el.chkCurvature.checked;
+        syncControlsFromState();
+        updateReadouts();
+        renderResPlot();
+      });
+      el.chkModelWidth.addEventListener("change", () => {
+        userTouchedModelWidth = true;
+        state.showModelWidth = el.chkModelWidth.checked;
+        syncControlsFromState();
+        updateReadouts();
+        renderResPlot();
+      });
+
+      for (const btn of el.ymaxButtons) {
+        btn.addEventListener("click", () => {
+          state.resYMaxMode = btn.dataset.ymax;
+          syncControlsFromState();
+          renderResPlot();
+        });
+      }
+
+      el.btnPinRef.addEventListener("click", () => {
+        if (!computed || !computed.agn) return;
+        pinnedRef = {
+          rs: Float64Array.from(computed.rs),
+          fwhmCurve: computed.agn.fwhmCurve.slice(),
+          label: buildRefLabel(state)
+        };
+        updateReadouts();
+        renderResPlot();
+      });
+
+      el.btnClearRef.addEventListener("click", () => {
+        pinnedRef = null;
+        updateReadouts();
+        renderResPlot();
+      });
+
+      el.btnReset.addEventListener("click", () => {
+        Object.assign(state, DEFAULTS);
+        pinnedRef = null;
+        userTouchedModelWidth = false;
+        syncControlsFromState();
+        recomputeAll();
+      });
+
+      el.btnExport.addEventListener("click", () => {
+        if (!computed || !computed.std || !computed.agn) return;
+        const { rs, std, agn, fCutCurve, modelWidthCurve } = computed;
+        const aVal = agnesiA(state.agnesiP, state.agnesiQ).toFixed(6);
+        const cutMeta = state.cutoffType === "poly"
+          ? `cutoff=poly(p=${state.cutPolyP})`
+          : state.cutoffType === "rh"
+            ? `cutoff=rational_hermite(alpha=${state.rhAlpha},k=${state.rhK})`
+            : `cutoff=${state.cutoffType}`;
+        const autoMeta = state.autoR0Mode === "manual"
+          ? "auto_r0=manual"
+          : `auto_r0=auto(r_min=${state.rMin},beta=${state.autoBeta},rho_max=${state.autoRhoMax},f_min=${state.autoCapFmin})`;
+
+        const header = [
+          `# N=${state.N}, r_cut=${state.rCut}, r0=${state.r0.toFixed(6)}, r_delta=${state.rDelta}, agnesi_p=${state.agnesiP}, agnesi_q=${state.agnesiQ}, agnesi_a=${aVal}, mode=${state.basisMode}, ${cutMeta}, ${autoMeta}, reg=${state.useReg}, log10_lambda=${state.log10Lambda}`,
+          "r_angstrom,f_cut,std_rho_at_rdelta,agn_rho_at_rdelta,std_K_at_rdelta,agn_K_at_rdelta,std_fwhm_angstrom,agn_fwhm_angstrom,std_curv_width_angstrom,agn_curv_width_angstrom,agn_qr_width_angstrom"
+        ];
+        const rows = [];
+        for (let i = 0; i < rs.length; i++) {
+          const r = rs[i];
+          const sRho = interpOrdered(std.plotRs, std.plotRho, r);
+          const aRho = interpOrdered(agn.plotRs, agn.plotRho, r);
+          const sRaw = interpOrdered(std.plotRs, std.plotRaw, r);
+          const aRaw = interpOrdered(agn.plotRs, agn.plotRaw, r);
+          const fmt = (v) => (v !== null && Number.isFinite(v) ? v.toFixed(6) : "");
+          rows.push([
+            r.toFixed(6),
+            fCutCurve[i].toFixed(6),
+            fmt(sRho),
+            fmt(aRho),
+            fmt(sRaw),
+            fmt(aRaw),
+            fmt(std.fwhmCurve[i]),
+            fmt(agn.fwhmCurve[i]),
+            fmt(std.curvCurve[i]),
+            fmt(agn.curvCurve[i]),
+            fmt(modelWidthCurve[i])
+          ].join(","));
+        }
+        const blob = new Blob([header.concat(rows).join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `radial_resolution_N${state.N}_rcut${state.rCut}_r0${state.r0.toFixed(2)}_p${state.agnesiP}_q${state.agnesiQ}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      // Responsive canvas redraw on viewport/container resize
+      if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => renderAllPlots());
+        ro.observe(el.basisCanvas.parentElement);
+        ro.observe(el.deltaCanvas.parentElement);
+        ro.observe(el.resCanvas.parentElement);
+      } else {
+        window.addEventListener("resize", renderAllPlots);
+      }
+
+      // Initialize
+      syncControlsFromState();
+      recomputeAll();
+    })();
+  </script>
+</body>
+</html>

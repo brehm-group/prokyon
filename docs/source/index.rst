@@ -27,6 +27,13 @@
 
 .. toctree::
    :maxdepth: 2
+   :caption: Tools
+   :hidden:
+
+   tools/radial_basis
+
+.. toctree::
+   :maxdepth: 2
    :caption: Host-code interface
    :hidden:
 
@@ -69,7 +76,7 @@ The on-the-fly learning loop
 In every step of the simulation, the host sends the atom positions to Prokyon. Prokyon
 then decides whether the model can be trusted for this configuration:
 
-.. figure:: _static/otf-workflow.svg
+.. figure:: _static/images/otf-workflow.svg
    :alt: On-the-fly learning loop. The host updates the atomic positions. Prokyon checks
          whether it is confident. If not, the host runs a reference force calculation and
          Prokyon updates its model; if so, Prokyon predicts the forces. Either way, the host
