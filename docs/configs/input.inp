@@ -4,6 +4,10 @@
 # Default: the global OpenMP setting. A value set by the host through prokyon_set_max_threads() takes precedence
 max_threads = 32
 
+# Memory in GiB that sizes xFlare's frame cap when frame_cap = -1 (default: 0 = not used)
+# A value set by the host through prokyon_set_max_memory() takes precedence
+#max_memory = 0
+
 # Restart from the restart file of an earlier run and append to it: {true, false} (default: false)
 # The restart file is "<base name>-prokyon.restart", or "prokyon.restart" without a base name
 # A value set by the host through prokyon_set_restart() takes precedence
@@ -104,6 +108,20 @@ restart = false
 	scoring_matrix = Kuu
 	# CUR: scoring method used to score the sparse atom environments: {sequential, onetime} (default: sequential)
 	scoring_method = sequential
+
+	# Maximum number of reference frames kept, together with their sparse atom environments (default: -1)
+	# -1 = automatic: about 200,000 atoms in all kept frames, or from max_memory; 0 = no cap; otherwise at least 2
+	frame_cap = -1
+	# Number of frames above frame_cap that triggers their removal down to frame_cap (default: 20, at least 1)
+	frame_buffer = 20
+	# Order in which reference frames are removed: {scaled_local, fewest_envs} (default: scaled_local)
+	# scaled_local : lowest sum over the frame's atom environments of (c * local)^(1/frame_cap_root), with the local uncertainty once the
+	#                frame is gone and c the scaling factor of the scaled_local env_selector (1 for raw_local); rescored after each removal
+	# fewest_envs  : fewest sparse atom environments over all kernels
+	# The newest frame, and a frame holding the last atom environment of a species in a kernel, are kept
+	frame_cap_method = scaled_local
+	# scaled_local: root of the frame score, an integer >= 1 (default: 4)
+	frame_cap_root = 4
 
 	# Decomposition method used to update the model: {QR, Cholesky} (default: Cholesky)
 	solver_method = Cholesky

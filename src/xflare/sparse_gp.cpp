@@ -110,6 +110,11 @@ CXF_SparseGP::CXF_SparseGP( CPKInstance & inst, std::vector<CXF_Kernel*> kernels
 	m_CUR_seq_scores = true; // default: sequential scoring
 	m_eps_floor = 1.0e-10; // regularizer for the CUR diag-inverse scores
 	m_tie_rel_tol = 1.0e-2; // CUR score tie tolerance (relative)
+	m_frame_cap = 0; // default: no frame cap
+	m_frame_buffer = 20;
+	m_frame_cap_method = XFLARE_FRAME_CAP_SCALED_LOCAL;
+	m_frame_cap_root = 4;
+	m_frame_tie_rel_tol = 1.0e-2; // frame score tie tolerance (relative), to be tested
 	m_alpha_refine_steps = 5; // default value
 	m_Kuu_jitter = 2.5e-9; // default value (1e-8 absolute at sigma = 2)
 	m_label_count = std::vector<int>( 1, 0 );
@@ -410,10 +415,14 @@ void CXF_SparseGP::add_specific_environments( const CXF_Structure & structure, c
 		cur = std::any_of( prune_kernel.begin(), prune_kernel.end(), []( bool full ) { return full; } );
 	}
 
-	// CUR sparsification
+	// CUR sparsification; both branches cap the reference frames before stack_Kuu(),
+	// except without a kernel update (Kuu lacks the new envs then)
 	if (cur) {
 		run_CUR( prune_kernel );
 	} else {
+		m_removed_frames.clear();
+		if (!no_kernel_update)
+			cap_reference_frames();
 		stack_Kuu();
 	}
 
@@ -1171,10 +1180,12 @@ void CXF_SparseGP::add_all_environments( const CXF_Structure & structure, bool c
 		cur = std::any_of( prune_kernel.begin(), prune_kernel.end(), []( bool full ) { return full; } );
 	}
 
-	// CUR sparsification
+	// CUR sparsification; both branches cap the reference frames before stack_Kuu()
 	if (cur) {
 		run_CUR( prune_kernel );
 	} else {
+		m_removed_frames.clear();
+		cap_reference_frames();
 		stack_Kuu();
 	}
 
@@ -4795,6 +4806,8 @@ void CXF_SparseGP::CUR_Kuu( const std::vector<bool> & prune_kernel ) {
 		remove_reference_strucs( empty_frames );
 	}
 
+	cap_reference_frames();
+
 	stack_Kuu();
 
 	PK_TIMER_STOP_2( XFLARE_CUR_K );
@@ -4921,6 +4934,8 @@ void CXF_SparseGP::CUR_KnK( const std::vector<bool> & prune_kernel ) {
 
 		remove_reference_strucs( empty_frames );
 	}
+
+	cap_reference_frames();
 
 	stack_Kuu();
 
@@ -5057,6 +5072,8 @@ void CXF_SparseGP::CUR_Kuu_KnK( const std::vector<bool> & prune_kernel ) {
 		remove_reference_strucs( empty_frames );
 	}
 
+	cap_reference_frames();
+
 	stack_Kuu();
 
 	PK_TIMER_STOP_2( XFLARE_CUR_K );
@@ -5138,6 +5155,209 @@ std::vector<bool> CXF_SparseGP::CUR_full_buffer() const {
 	//}
 
 	return full;
+}
+
+
+
+
+/**
+ * @brief Whether the reference frames are due for a pass of cap_reference_frames(): once frame_buffer
+ * frames are above frame_cap (the frame counterpart of CUR_full_buffer()).
+ */
+bool CXF_SparseGP::frame_buffer_full() const {
+
+	return (m_frame_cap > 0) && (m_n_strucs - m_frame_cap >= m_frame_buffer);
+}
+
+
+
+
+/**
+ * @brief Frame cap: removes reference frames, with their sparse envs in every kernel and their label
+ * columns, until frame_cap are left. Runs once frame_buffer_full().
+ *
+ * The newest frame stays, and so does a frame that holds the last sparse env of a type in a kernel.
+ * The others are removed in the order of frame_cap_method:
+ *   - scaled_local: greedy by the lowest sum over the frame's envs of ( c * rho )^(1/root), with rho the
+ *     env's normalized uncertainty once the whole frame is gone and c the per-atom scale factor of the
+ *     kernel's scaled_local selector (1 without one), rescored after every removal (LA_SeqDiscardGroups);
+ *   - fewest_envs: the fewest sparse envs over all kernels.
+ * Ties (with a tolerance) go to the oldest frame. The removed envs are subtracted from the CUR
+ * buffers (down to 0), so they keep the net growth of the sparse set since the last CUR prune.
+ */
+void CXF_SparseGP::cap_reference_frames() {
+
+	if (!frame_buffer_full())
+		return;
+
+	PK_TIMER_START_2( XFLARE_cap_frames );
+
+	const int n_remove = m_n_strucs - m_frame_cap;
+
+	// One block per kernel and type with sparse envs: the frame and the atom of each env, in the order of Kuu.
+	// Walking sparse_indices in frame order, and within a frame in insertion order, gives that order (see remove_sparse_envs())
+	std::vector<int> block_kernel, block_offset;
+	std::vector<std::vector<int> > group, block_atoms;
+
+	for (int ikernel = 0; ikernel < m_n_kernels; ikernel++) {
+
+		std::vector<std::vector<std::pair<int, int> > > type_map( m_sparse_descriptors[ ikernel ].m_n_types );
+
+		for (int istr = 0; istr < (int)m_sparse_indices[ ikernel ].size(); istr++)
+			for (int ienv = 0; ienv < (int)m_sparse_indices[ ikernel ][ istr ].size(); ienv++) {
+				const int atom = m_sparse_indices[ ikernel ][ istr ][ ienv ];
+				type_map[ m_training_structures[ istr ]->m_species[ atom ] ].push_back( std::make_pair( istr, atom ) );
+			}
+
+		for (int itp = 0; itp < m_sparse_descriptors[ ikernel ].m_n_types; itp++) {
+
+			const int type_size = m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ itp ];
+
+			if ((int)type_map[ itp ].size() != type_size) {
+				m_IN.pkiprintf_err( "\nCXF_SparseGP::cap_reference_frames(): Error: Kernel %d holds %d env(s) of type %d in sparse_indices, but %d in sparse_descriptors, they are out of sync!\n\n",
+					ikernel+1, (int)type_map[ itp ].size(), itp+1, type_size );
+				PKABORT;
+			}
+
+			if (type_size == 0)
+				continue;
+
+			std::vector<int> frames_t( type_size ), atoms_t( type_size );
+			for (int t = 0; t < type_size; t++) {
+				frames_t[ t ] = type_map[ itp ][ t ].first;
+				atoms_t[ t ]  = type_map[ itp ][ t ].second;
+			}
+
+			block_kernel.push_back( ikernel );
+			block_offset.push_back( m_sparse_descriptors[ ikernel ].m_cumulative_type_count[ itp ] );
+			group.push_back( frames_t );
+			block_atoms.push_back( atoms_t );
+		}
+	}
+
+	const int n_blocks = (int)group.size();
+
+	// Every frame but the newest is a candidate
+	std::vector<char> removable( m_n_strucs, 1 );
+	removable[ m_n_strucs - 1 ] = 0;
+
+	std::vector<int> frames;
+
+	if (m_frame_cap_method == XFLARE_FRAME_CAP_SCALED_LOCAL) {
+
+		// The type blocks are read in place from Kuu
+		std::vector<const CPKLAMatrixD*> mats;
+		std::vector<double> shifts;
+		std::vector<std::vector<double> > weight( n_blocks );
+
+		for (int b = 0; b < n_blocks; b++) {
+
+			const int ikernel = block_kernel[ b ];
+			const int size = (int)group[ b ].size();
+
+			mats.push_back( &m_Kuu_kernels[ ikernel ] );
+
+			// The CUR regularizer, as in CUR_Kuu()
+			const double scale = LA_MatMaxAbsRowSum( m_Kuu_kernels[ ikernel ], block_offset[ b ], size );
+			shifts.push_back( (scale > 0.0) ? m_eps_floor * scale : 1.0 );
+
+			// No scale factors (no scaled_local selector, or no past reference frame yet): c = 1
+			weight[ b ].assign( size, 1.0 );
+			if ((ikernel < (int)m_frame_cap_scale.size()) && !m_frame_cap_scale[ ikernel ].empty()) {
+				for (int t = 0; t < size; t++) {
+					const int atom = block_atoms[ b ][ t ];
+					if (atom >= (int)m_frame_cap_scale[ ikernel ].size()) {
+						m_IN.pkiprintf_err( "\nCXF_SparseGP::cap_reference_frames(): Error: Atom %d of kernel %d has no scale factor (" PK_PF_ST " given).\n\n",
+							atom, ikernel+1, m_frame_cap_scale[ ikernel ].size() );
+						PKABORT;
+					}
+					weight[ b ][ t ] = m_frame_cap_scale[ ikernel ][ atom ];
+				}
+			}
+		}
+
+		frames = LA_SeqDiscardGroups( mats, block_offset, shifts, group, weight, removable, n_remove, m_frame_cap_root, m_frame_tie_rel_tol );
+
+	} else if (m_frame_cap_method == XFLARE_FRAME_CAP_FEWEST_ENVS) {
+
+		// Envs per frame and block, envs left per block, envs per frame
+		std::vector<std::vector<int> > count( m_n_strucs, std::vector<int>( n_blocks, 0 ) );
+		std::vector<int> n_left( n_blocks, 0 );
+		std::vector<int> n_envs( m_n_strucs, 0 );
+
+		for (int b = 0; b < n_blocks; b++) {
+			for (int t = 0; t < (int)group[ b ].size(); t++) {
+				count[ group[ b ][ t ] ][ b ]++;
+				n_envs[ group[ b ][ t ] ]++;
+			}
+			n_left[ b ] = (int)group[ b ].size();
+		}
+
+		while ((int)frames.size() < n_remove) {
+
+			// The fewest envs among the frames that do not hold the last env of a block, the oldest on ties
+			int best = -1;
+			for (int istr = 0; istr < m_n_strucs; istr++) {
+				if (!removable[ istr ])
+					continue;
+				bool last = false;
+				for (int b = 0; b < n_blocks; b++)
+					if ((count[ istr ][ b ] > 0) && (count[ istr ][ b ] == n_left[ b ]))
+						last = true;
+				if (last)
+					continue;
+				if ((best < 0) || (n_envs[ istr ] < n_envs[ best ]))
+					best = istr;
+			}
+			if (best < 0)
+				break;
+
+			removable[ best ] = 0;
+			frames.push_back( best );
+			for (int b = 0; b < n_blocks; b++)
+				n_left[ b ] -= count[ best ][ b ];
+		}
+
+		std::sort( frames.begin(), frames.end() );
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCXF_SparseGP::cap_reference_frames(): Error: Unknown frame cap method %d.\n\n", m_frame_cap_method );
+		PKABORT;
+	}
+
+	if ((int)frames.size() < n_remove)
+		m_IN.pkiprintf( "Frame Cap: %d frame(s) over the cap are kept, each holds the last environment of a type\n",
+			n_remove - (int)frames.size() );
+
+	if (frames.empty()) {
+		PK_TIMER_STOP_2( XFLARE_cap_frames );
+		return;
+	}
+
+	// Print the original reference IDs before remove_reference_strucs shifts them
+	m_IN.pkiprintf( "Frame Cap: removed %d reference frame(s), at index:", (int)frames.size() );
+	for (int i = 0; i < (int)frames.size(); i++)
+		m_IN.pkiprintf( "  %d", m_ref_frame_ids[ frames[ i ] ] );
+	m_IN.pkiprintf( "\n" );
+
+	// First their envs, one slice per kernel (ascending, as the blocks are in the order of Kuu), then the frames, empty by then
+	std::vector<char> drop( m_n_strucs, 0 );
+	for (int i = 0; i < (int)frames.size(); i++)
+		drop[ frames[ i ] ] = 1;
+
+	std::vector<std::vector<int> > id_discard( m_n_kernels );
+	for (int b = 0; b < n_blocks; b++)
+		for (int t = 0; t < (int)group[ b ].size(); t++)
+			if (drop[ group[ b ][ t ] ])
+				id_discard[ block_kernel[ b ] ].push_back( block_offset[ b ] + t );
+
+	for (int ikernel = 0; ikernel < m_n_kernels; ikernel++)
+		remove_sparse_envs( id_discard[ ikernel ], ikernel, "Frame Cap", false );
+
+	remove_reference_strucs( frames );
+
+	PK_TIMER_STOP_2( XFLARE_cap_frames );
 }
 
 
@@ -5312,21 +5532,24 @@ void CXF_SparseGP::cap_sparse_envs( const int ikernel, const std::vector<double>
 
 /**
  * @brief Remove the given sparse envs from one kernel: slice them out of Kuu/Kuf, kick them
- * out of all relevant data structures in SparseGP, and reset the CUR buffer for this kernel.
+ * out of all relevant data structures in SparseGP, and reset (or reduce) the CUR buffer for this kernel.
  *
  * Given a sorted list of cumulative Kuu column IDs to discard, slices those rows/columns out
  * of Kuu_kernels/Kuf_kernels, then kicks the envs out of every per-kernel bookkeeping
  * structure.
  *
- * @param id_discard  Identity of to-be-discarded sparse envs (cumulative i.e., column ID of Kuu), ascending.
- * @param ikernel     Kernel ID.
+ * @param id_discard    Identity of to-be-discarded sparse envs (cumulative i.e., column ID of Kuu), ascending.
+ * @param ikernel       Kernel ID.
+ * @param label         Prefix of the log line, e.g. "CUR" or "Frame Cap".
+ * @param reset_buffer  Reset the CUR buffer of this kernel (a CUR prune); otherwise the removed envs are
+ *                      subtracted from it per type, down to 0 (the frame cap: the buffer keeps the net growth).
  *
  * @details The bookkeeping envs are to be removed in reverse order, to prevent the IDs
  * from shifting as we progressively remove them. (Since the envs are located and marked
  * through the per-type location map and dropped afterwards, nothing shifts anymore and
  * the reverse order is no longer required.)
  */
-void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel ) {
+void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel, const char *label, const bool reset_buffer ) {
 
 	if (id_discard.empty())
 		return;
@@ -5409,7 +5632,7 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 		m_sparse_descriptors[ ikernel ].m_n_clusters_by_type[ i ] -= n_removed_by_type[ i ];
 
 	//m_IN.pkiprintf( "CUR: new cluster counts for kernel %d: ", ikernel+1 );
-	m_IN.pkiprintf( "CUR: discarded atom environments for kernel %d: ", ikernel+1 );
+	m_IN.pkiprintf( "%s: discarded atom environments for kernel %d: ", label, ikernel+1 );
 
 	const bool named = ((int)m_type_names.size() == m_sparse_descriptors[ ikernel ].m_n_types);
 	bool tb = false;
@@ -5613,7 +5836,11 @@ void CXF_SparseGP::remove_sparse_envs( const std::vector<int> & id_discard, cons
 	m_n_sparse -= (int)id_discard.size();
 
 	// reset CUR_buffer for this kernel
-	std::fill( m_CUR_buffer[ ikernel ].begin(), m_CUR_buffer[ ikernel ].end(), 0 );
+	if (reset_buffer)
+		std::fill( m_CUR_buffer[ ikernel ].begin(), m_CUR_buffer[ ikernel ].end(), 0 );
+	else
+		for (int itp = 0; (itp < (int)m_CUR_buffer[ ikernel ].size()) && (itp < (int)n_removed_by_type.size()); itp++)
+			m_CUR_buffer[ ikernel ][ itp ] = std::max( 0, m_CUR_buffer[ ikernel ][ itp ] - n_removed_by_type[ itp ] );
 
 	// Slice the same environments out of the KnK and C_mat caches
 	KnK_remove_envs( ikernel, id_keep );
@@ -5762,8 +5989,21 @@ void CXF_SparseGP::remove_reference_strucs( const std::vector<int> & id_discard 
 	}
 	m_n_strucs -= (int)id_discard.size();
 
-	// Hand the removed IDs to the caller and request a restart rewrite
-	m_removed_frames = id_discard;
+	// Hand the removed IDs to the caller and request a restart rewrite. IDs removed earlier in the same pass
+	// (empty frames, then the frame cap) are numbered before both removals, so the new ones are mapped to that numbering.
+	std::vector<int> merged;
+	merged.reserve( m_removed_frames.size() + id_discard.size() );
+	int ip = 0;
+	for (z = 0; z < (int)id_discard.size(); z++) {
+		while ((ip < (int)m_removed_frames.size()) && (m_removed_frames[ ip ] <= id_discard[ z ] + ip)) {
+			merged.push_back( m_removed_frames[ ip ] );
+			ip++;
+		}
+		merged.push_back( id_discard[ z ] + ip );
+	}
+	for (; ip < (int)m_removed_frames.size(); ip++)
+		merged.push_back( m_removed_frames[ ip ] );
+	m_removed_frames = merged;
 	m_new_restart = true;
 }
 

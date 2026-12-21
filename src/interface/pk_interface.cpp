@@ -396,6 +396,34 @@ extern "C" int prokyon_set_max_threads( const int instance, const int i ) {
 
 
 
+extern "C" int prokyon_set_max_memory( const int instance, const double gib ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_max_memory( %d, %f ) <<<\n", instance, gib );
+	#endif
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE_NOINIT( "prokyon_set_max_memory()", instance, pi );
+
+	pi->HostToProkyon();
+
+	const int ret = pi->SetMaxMemory( gib );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_max_memory(): Error: Could not set max memory (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
 extern "C" int prokyon_set_printlevel( const int instance, const int i ) {
 
 	#ifdef PK_DEBUG_INTERFACE

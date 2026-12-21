@@ -280,6 +280,28 @@ _noinp:
 	if (m_iDoRestart != 0)
 		pkiprintf( "  Will restart from \"%s\".\n\n", GetRestartFileName().c_str() );
 
+	if (m_fMaxMemory < 0.0) { // If >= 0, it was already set from the host
+
+		m_fMaxMemory = 0.0;
+
+		if (m_pDatabase->IsFileLoaded() && m_pDatabase->GetRootSection()->KeyExists( "max_memory" )) {
+
+			double tf;
+
+			if (!m_pDatabase->GetRootSection()->GetReal( tf, "max_memory", "CPKInstance::InitializeInstance()" )) {
+				pkiprintf_err( "\nCPKInstance::InitializeInstance(): Error: Could not get max_memory from input file.\n\n" );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			if (tf < 0.0) {
+				pkiprintf_err( "\nCPKInstance::InitializeInstance(): Error: \"max_memory\" must not be negative, but %f GiB was given.\n\n", tf );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			m_fMaxMemory = tf;
+		}
+	}
+
 	m_pSystem = new CPKSystem( *this );
 
 	m_bInitialized = true;

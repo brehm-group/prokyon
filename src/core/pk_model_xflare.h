@@ -460,6 +460,10 @@ private:
 	void PrintCURTypeCaps() const;
 
 
+	// The frame cap for max_memory GiB; below 2 = no estimate
+	int FrameCapFromMemory( double max_memory ) const;
+
+
 	int ReadRestartFile();
 
 
@@ -569,6 +573,12 @@ private:
 	bool m_bCUR;
 	bool m_bCURSeqScores;
 	int m_iCURMethod;
+
+	// Frame cap
+	int m_iFrameCap;       // Maximum number of reference frames kept (0 = no cap)
+	int m_iFrameBuffer;    // Frames above m_iFrameCap that trigger a pass
+	int m_iFrameCapMethod; // XFLARE_FRAME_CAP_*
+	int m_iFrameCapRoot;   // Root n of the scaled_local frame score
 
 	// Hyperparameter optimization
 	std::vector<int> m_iaOptimizeHyps; // Reference step counts after which to optimize, ascending

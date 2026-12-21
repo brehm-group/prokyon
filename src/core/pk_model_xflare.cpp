@@ -96,7 +96,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_iInitialRef( 2 ),
 		m_fThresholdRef( 10.0 ), m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ),
 		m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ), m_bCURSeqScores( true ),
-		m_iCURMethod( XFLARE_CUR_KUU ),
+		m_iCURMethod( XFLARE_CUR_KUU ), m_iFrameCap( -1 ), m_iFrameBuffer( 20 ),
+		m_iFrameCapMethod( XFLARE_FRAME_CAP_SCALED_LOCAL ), m_iFrameCapRoot( 4 ),
 		m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ), m_sArchiveUnit( "eV" ),
 		m_bWriteArchive( false ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
 		m_bWriteClusters( false ), m_bClustersStarted( false ), m_bStateStarted( false ),
@@ -301,6 +302,10 @@ int CPKModel_XFlare::InitializeModel() {
 	m_pImpl->m_pSGPModel->m_CUR_buffer_threshold = m_iaCURBuffer;
 	m_pImpl->m_pSGPModel->m_avg_env_per_type = m_iaAvgEnvPerType;
 	m_pImpl->m_pSGPModel->m_min_env_per_type = m_iaMinEnvPerType;
+	m_pImpl->m_pSGPModel->m_frame_cap = m_iFrameCap;
+	m_pImpl->m_pSGPModel->m_frame_buffer = m_iFrameBuffer;
+	m_pImpl->m_pSGPModel->m_frame_cap_method = m_iFrameCapMethod;
+	m_pImpl->m_pSGPModel->m_frame_cap_root = m_iFrameCapRoot;
 	m_pImpl->m_pSGPModel->m_counts_per_type = GetSystem()->m_iaTypeCount;
 	m_pImpl->m_pSGPModel->m_type_names = GetSystem()->m_saTypes;
 
@@ -1407,6 +1412,13 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		for (z=0;z<KernelCount();z++)
 			m_oaSelectors[ z ]->SelectEnvironmentsToAdd( iaa_env_ids[ z ], &pfs->m_faRealForceError,
 				&pfs->m_faaLoc[ z ], psor, pdtc );
+
+		// The scaled_local frame cap uses the scale factors the selectors used for this frame (empty = 1)
+		if ((m_iFrameCap > 0) && (m_iFrameCapMethod == XFLARE_FRAME_CAP_SCALED_LOCAL)) {
+			m_pImpl->m_pSGPModel->m_frame_cap_scale.resize( KernelCount() );
+			for (z=0;z<KernelCount();z++)
+				m_oaSelectors[ z ]->ScaleFactorsPerAtom( m_pImpl->m_pSGPModel->m_frame_cap_scale[ z ] );
+		}
 
 		ret = AddTrainingStructure( pfs, &iaa_env_ids );
 
@@ -2883,6 +2895,18 @@ void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int k
 int CPKModel_XFlare::GetNumRefStructs() const {
 
 	return m_pImpl->m_pSGPModel->m_n_strucs;
+}
+
+
+
+
+// A stub until the memory estimator replaces it
+int CPKModel_XFlare::FrameCapFromMemory( double max_memory ) const {
+
+	m_IN.pkiprintf_err( "\nCPKModel_XFlare::FrameCapFromMemory(): Error: max_memory (%g GiB) is not supported yet, set frame_cap instead.\n\n",
+		max_memory );
+
+	return -1;
 }
 
 

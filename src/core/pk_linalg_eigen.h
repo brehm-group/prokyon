@@ -912,8 +912,14 @@ public:
 
 	double MatMaxAbsRowSum( const CPKLAMatrixD_Eigen & M );
 
+	double MatMaxAbsRowSum( const CPKLAMatrixD_Eigen & M, int offset, int size );
+
 	std::vector<int> DiagRegInvSeqDiscard( const CPKLAMatrixD_Eigen & M, double shift,
 			const std::vector<int> & env_type, const std::vector<int> & caps, double tie_rel_tol );
+
+	std::vector<int> SeqDiscardGroups( const std::vector<const CPKLAMatrixD_Eigen*> & mats, const std::vector<int> & offsets,
+			const std::vector<double> & shifts, const std::vector<std::vector<int> > & group, const std::vector<std::vector<double> > & weight,
+			const std::vector<char> & removable, int n_remove, int root, double tie_rel_tol );
 
 
 	// Six functions to multiply combinations of FP64 and reduced precision matrices.
@@ -1026,6 +1032,7 @@ private:
 #define LA_DiagRegInverse               m_LA.DiagRegInverse
 #define LA_MatMaxAbsRowSum              m_LA.MatMaxAbsRowSum
 #define LA_DiagRegInvSeqDiscard         m_LA.DiagRegInvSeqDiscard
+#define LA_SeqDiscardGroups             m_LA.SeqDiscardGroups
 #define LA_MatMaxAbsCWDiff              m_LA.MatMaxAbsCWDiff
 #define LA_MatMaxRelCWDiff              m_LA.MatMaxRelCWDiff
 #define LA_MatMatMul_Custom             m_LA.MatMatMul_Custom

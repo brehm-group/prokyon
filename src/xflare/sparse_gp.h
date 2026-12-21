@@ -61,6 +61,10 @@
 #define XFLARE_CUR_KNK           2  // KnK (noise-weighted Kuf-row Gram)
 #define XFLARE_CUR_KUU_KNK       3  // Kuu + KnK (normalized)
 
+// Frame cap method: score used to rank the reference frames for removal
+#define XFLARE_FRAME_CAP_SCALED_LOCAL  1  // sum over the frame's envs of ( c * rho )^(1/root), rho once the frame is gone
+#define XFLARE_FRAME_CAP_FEWEST_ENVS   2  // number of sparse envs of the frame
+
 // Solver method: matrix decomposition used to update the model
 #define XFLARE_SOLVER_QR          1  // Householder QR of A = [ D^1/2 Kfu ; L^T ], with L L^T = Kuu + jitter
 #define XFLARE_SOLVER_CHOLESKY_M  2  // Cholesky of M = A^T A = Kuu + jitter + Kuf D Kfu = Sigma^-1
@@ -135,12 +139,17 @@ public:
 
 	std::vector<bool> CUR_full_buffer() const;
 
+	bool frame_buffer_full() const;
+
+	void cap_reference_frames();
+
 	std::vector<int> CUR_type_caps( const int ikernel );
 
 	void cap_sparse_envs( const int ikernel, const std::vector<double> & scores,
 		const std::vector<int> & caps );
 
-	void remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel );
+	void remove_sparse_envs( const std::vector<int> & id_discard, const int ikernel, const char *label = "CUR",
+		const bool reset_buffer = true );
 
 	void remove_reference_strucs( const std::vector<int> & id_discard );
 
@@ -293,6 +302,12 @@ public:
 	std::vector<int> m_min_env_per_type; //[kernel] lower bound for the per-type cap
 	double m_eps_floor; // floor for the CUR score regularizer
 	double m_tie_rel_tol; // CUR scores within this relative tolerance are ties, resolved oldest-first
+	int m_frame_cap; // maximum number of reference frames kept (0 = no cap)
+	int m_frame_buffer; // frames above m_frame_cap that trigger a pass of cap_reference_frames()
+	int m_frame_cap_method; // frame cap method: 1 = scaled_local, 2 = fewest_envs
+	int m_frame_cap_root; // root n of the scaled_local frame score
+	double m_frame_tie_rel_tol; // frame scores within this relative tolerance are ties, resolved oldest-first
+	std::vector<std::vector<double> > m_frame_cap_scale; //[kernel][atom] selector scale factors c of the scaled_local frame score (empty = 1)
 	std::vector<int> m_counts_per_type; // number of atoms per type in the system, to weight the per-type cap
 	std::vector<std::string> m_type_names; // species names, to label the per-type CUR output
 	int m_alpha_refine_steps; // maximum refinement steps of alpha in update_matrices_Cholesky_M() (0 = off)
@@ -305,7 +320,7 @@ public:
 	std::vector<const CXF_Structure*> m_training_structures;
 	std::vector<std::vector<std::vector<int> > > m_sparse_indices; //[kernel][frame][atom id]
 	std::vector<std::vector<int> > m_training_atom_indices;
-	std::vector<int> m_removed_frames; // frame ids dropped by the last run_CUR (ascending)
+	std::vector<int> m_removed_frames; // frame ids dropped by the last run_CUR or frame cap (ascending, numbered before the drops)
 	std::vector<int> m_ref_frame_ids; // stable id per training frame (parallel to training_structures), assigned at add time
 	int m_frame_id_counter; // monotonic source of ref_frame_ids
 	//std::vector<std::vector<std::vector<int> > > m_cumulative_envs_count;  //[kernel][structure][count_per_type]

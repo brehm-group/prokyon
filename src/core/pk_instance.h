@@ -128,8 +128,8 @@ public:
 			m_pFuncOut( NULL ), m_bOutStreamIsTTY( true ), m_bNoConsoleColor( false ), m_fStreamError( stderr ),
 			m_pFuncError( NULL ), m_bErrorStreamIsTTY( true ), m_bNoConsoleErrorColor( false ), m_fStreamWarning( stderr ),
 			m_pFuncWarning( NULL ), m_bWarningStreamIsTTY( true ), m_bNoConsoleWarningColor( false ), m_iDoRestart( -1 ),
-			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_iHostOpenBLASThreadCount( 0 ), m_pModel( NULL ),
-			m_pSystem( NULL ), m_pCurrentSnapshot( NULL ), m_pPreviewSnapshot( NULL ), m_iSnapshotCounter( 0 ),
+			m_iMaxThreadCount( 0 ), m_iHostMaxThreadCount( 0 ), m_iHostOpenBLASThreadCount( 0 ), m_fMaxMemory( -1.0 ),
+			m_pModel( NULL ), m_pSystem( NULL ), m_pCurrentSnapshot( NULL ), m_pPreviewSnapshot( NULL ), m_iSnapshotCounter( 0 ),
 			m_pDatabase( NULL ), m_bInsideProkyon( false ), m_bGlobalLogInstance( false ), m_fStartTime( 0.0 ),
 			m_bPosLimited( true ), m_bRefFrcLimited( true ), m_bPredFrcLimited( true), m_bPredStressLimited( true ),
 			m_bUseOutLineBuf( false ) {
@@ -316,6 +316,27 @@ public:
 	// 1 = restart from the restart file, 0 = fresh run (-1 before initialization, if not set by the host)
 	int GetRestart() const {
 		return m_iDoRestart;
+	}
+
+
+	// Memory in GiB that sizes xFlare's frame cap; takes precedence over the input key max_memory
+	int SetMaxMemory( double gib ) {
+		if (m_bInitialized) {
+			pkiprintf_err( "\nCPKInstance::SetMaxMemory(): Error: Must be called before the instance is initialized.\n\n" );
+			return PK_ERR_INVALID_CALL;
+		}
+		if (gib < 0.0) {
+			pkiprintf_err( "\nCPKInstance::SetMaxMemory(): Error: The memory must not be negative, but %f GiB was given.\n\n", gib );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+		m_fMaxMemory = gib;
+		return PK_SUCCESS;
+	}
+
+
+	// In GiB, 0 = not set
+	double GetMaxMemory() const {
+		return (m_fMaxMemory > 0.0) ? m_fMaxMemory : 0.0;
 	}
 
 
@@ -548,6 +569,7 @@ private:
 	int m_iMaxThreadCount;
 	int m_iHostMaxThreadCount;
 	int m_iHostOpenBLASThreadCount;
+	double m_fMaxMemory; // GiB, -1 = not set by the host
 
 	std::string m_sPrintPrefix;
 
