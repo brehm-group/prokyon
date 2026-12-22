@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-6C4798)](LICENSE)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-6C4798)
 ![Interface: C, C++, Fortran](https://img.shields.io/badge/interface-C%20%7C%20C%2B%2B%20%7C%20Fortran-43A199)
-[![Docs build status](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml/badge.svg?branch=main)](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml)
+<!-- [![Docs build status](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml/badge.svg?branch=main)](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml) -->
 
 </div>
 
@@ -72,6 +72,23 @@ the current directory:
 
 The [documentation](https://brehm-group.github.io/prokyon/) covers installation, the input file, the host interface with a full API
 reference, and an interactive radial basis visualizer.
+
+## Citation
+
+If you use Prokyon in your research, please cite:
+
+```bibtex
+@software{prokyon2026,
+  author = {Shayestehpour, Omid
+    and Elgabarty, Hossam
+    and Schade, Robert
+    and Dressler, Christian
+    and Brehm, Martin},
+  title = {Prokyon: on-the-fly machine learning of interatomic potentials},
+  year = {2026},
+  url = {https://github.com/brehm-group/prokyon}
+}
+```
 
 ## License
 
