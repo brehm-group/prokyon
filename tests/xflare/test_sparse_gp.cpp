@@ -2460,9 +2460,11 @@ TEST_F(SparseGPTest, FrameCapRemovesEmptyFrameFirst) {
 
 TEST_F(SparseGPTest, FrameCapKeepsLastEnvOfType) {
 
-	ASSERT_GE(struc_1->m_noa, 6) << "Needs at least 6 atoms";
+	ASSERT_GE(struc_1->m_noa, 5) << "Needs at least 5 atoms";
 	ASSERT_EQ(first_atom_of_type(*struc_1, struc_1->m_species[4]), 4) << "Atom 4 must be the only one of its type in frames 0 and 2";
-	ASSERT_EQ(first_atom_of_type(*struc_1, struc_1->m_species[0]), 0) << "Atom 0 must be the only one of its type";
+	ASSERT_NE(struc_1->m_species[1], struc_1->m_species[0]) << "Atom 0 must be the only one of its type in frames 0 and 2";
+	ASSERT_EQ(struc_1->m_species[2], struc_1->m_species[1]) << "Atoms 1-3 must have the same type";
+	ASSERT_EQ(struc_1->m_species[3], struc_1->m_species[1]) << "Atoms 1-3 must have the same type";
 
 	for (int method : {XFLARE_FRAME_CAP_SCALED_LOCAL, XFLARE_FRAME_CAP_FEWEST_ENVS}) {
 		for (int frame_2_has_atom_0 = 0; frame_2_has_atom_0 <= 1; frame_2_has_atom_0++) {
@@ -2474,10 +2476,15 @@ TEST_F(SparseGPTest, FrameCapKeepsLastEnvOfType) {
 			gp.m_frame_buffer = 1;
 			gp.m_frame_cap_method = method;
 
+			// Atom 4 scores 0, so frame 1 would be the first to go with scaled_local too
+			std::vector<double> scale(struc_1->m_noa, 1.0);
+			scale[4] = 0.0;
+			gp.m_frame_cap_scale.assign(kernels.size(), scale);
+
 			// Frame 1 has the fewest envs, but the only ones of atom 4's type; frame 0 the only ones of atom 0's type,
 			// unless the newest frame 2 has atom 0 too
 			gp.add_training_structure(*struc_1);
-			gp.add_specific_environments(*struc_1, per_kernel({0, 1, 2, 3, 5}), false);
+			gp.add_specific_environments(*struc_1, per_kernel({0, 1, 2, 3}), false);
 			gp.add_training_structure(*struc_1);
 			gp.add_specific_environments(*struc_1, per_kernel({4}), false);
 			gp.add_training_structure(*struc_1);
