@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/images/logo-dark.png">
-  <img src="docs/source/_static/images/logo-light.png" alt="Prokyon" width="260">
-</picture>
+<img src="docs/source/_static/images/logo-readme.svg" alt="Prokyon" width="200">
 
 **On-the-fly machine learning of interatomic potentials**
 
