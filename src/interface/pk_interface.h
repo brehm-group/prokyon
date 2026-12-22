@@ -96,6 +96,10 @@ prokyon_set_periodicity( const int instance, const int px, const int py, const i
 // Optional: Sets the frozen atoms, 0-based indices, after the atom count (stored, but not used by the model yet)
 prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx );
 
+// Optional: Sets the isolated-atom energies in kJ mol^-1, one per atom in the order of the labels,
+// after the atom count (stored, but not used by the model yet)
+prokyon_set_isolated_atom_energies( const int instance, const int nval, const double *pval );
+
 
 Model setup:
 
@@ -238,6 +242,7 @@ extern "C" int prokyon_initialize_instance( const int instance );
 extern "C" int prokyon_set_atom_count( const int instance, const int count );
 extern "C" int prokyon_set_atom_labels( const int instance, const int nlabels, const char **pplabels );
 extern "C" int prokyon_set_periodicity( const int instance, const int px, const int py, const int pz );
+extern "C" int prokyon_set_isolated_atom_energies( const int instance, const int nval, const double *pval );
 
 extern "C" int prokyon_set_predict_energy( const int instance, const int i );
 extern "C" int prokyon_set_predict_stress_tensor( const int instance, const int i );

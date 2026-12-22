@@ -189,6 +189,7 @@ public:
 	void SetAtomCount( int i ) {
 		m_iAtomCount = i;
 		m_iaAtomState.assign( i, 0 );
+		m_faIsolatedAtomEnergy.clear();
 	}
 
 
@@ -238,6 +239,9 @@ public:
 	int SetFrozenAtomList( std::vector<int> idx_frozen );
 
 
+	int SetIsolatedAtomEnergies( const std::vector<double> & ener );
+
+
 	bool CheckLabelsMatch( const std::vector<std::string> & labels ) const;
 
 	int FindSpecies( std::string species ) const;
@@ -257,6 +261,7 @@ public:
 	std::vector<int> m_iaAtomOrd; // Ordinal number for each individual atom
 	std::vector<int> m_iaTypeCount; // Atom count per species
 	std::vector<unsigned int> m_iaAtomState; // Bit field per atom. 1 = Frozen, 2 = ...
+	std::vector<double> m_faIsolatedAtomEnergy; // In kJ mol^-1, for each individual atom. Empty if not set
 	int m_iNSpecies; // Number of species
 	bool m_bUnknownElements;
 

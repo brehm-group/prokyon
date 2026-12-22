@@ -1108,11 +1108,18 @@ extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, con
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( ">>> prokyon_set_frozen_atoms( %d, %d, %p ) >>>\n", instance, nidx, (void*)pidx );
-		for (int z=0;z<nidx;z++)
-			pkprintf( "   %6d.)  %6d\n", z+1, pidx[ z ] );
+		if (pidx != NULL)
+			for (int z=0;z<nidx;z++)
+				pkprintf( "   %6d.)  %6d\n", z+1, pidx[ z ] );
 	#endif
 
-	if (pidx == NULL) {
+	if (nidx < 0) {
+		pkprintf_err( "\nprokyon_set_frozen_atoms(): Error: Invalid index count %d.\n\n", nidx );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	// nidx = 0 means no frozen atoms, pidx is not read then
+	if ((pidx == NULL) && (nidx > 0)) {
 		pkprintf_err( "\nprokyon_set_frozen_atoms(): Error: pidx == NULL.\n\n" );
 		return PK_ERR_INVALID_PARAMETER;
 	}
@@ -1140,6 +1147,56 @@ extern "C" int prokyon_set_frozen_atoms( const int instance, const int nidx, con
 
 	#ifdef PK_DEBUG_INTERFACE
 		pkprintf( "<<< prokyon_set_frozen_atoms <<<\n" );
+	#endif
+
+	return PK_SUCCESS;
+}
+
+
+
+
+extern "C" int prokyon_set_isolated_atom_energies( const int instance, const int nval, const double *pval ) {
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( ">>> prokyon_set_isolated_atom_energies( %d, %d, %p ) >>>\n", instance, nval, (void*)pval );
+		if (pval != NULL)
+			for (int z=0;z<nval;z++)
+				pkprintf( "   %6d.)  %.6f\n", z+1, pval[ z ] );
+	#endif
+
+	if (pval == NULL) {
+		pkprintf_err( "\nprokyon_set_isolated_atom_energies(): Error: pval == NULL.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (nval < 1) {
+		pkprintf_err( "\nprokyon_set_isolated_atom_energies(): Error: Invalid value count %d.\n\n", nval );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	CPKInstance *pi;
+
+	PK_INTERFACE_GET_INSTANCE( "prokyon_set_isolated_atom_energies()", instance, pi );
+
+	std::vector<double> tfa( nval );
+
+	for (int z=0;z<nval;z++)
+		tfa[ z ] = pval[ z ];
+
+	pi->HostToProkyon();
+
+	const int ret = pi->SetIsolatedAtomEnergies( tfa );
+
+	pi->ProkyonToHost();
+
+	if (ret != PK_SUCCESS) {
+		pkprintf_err( "\nprokyon_set_isolated_atom_energies(): Error: Could not set isolated-atom energies (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	#ifdef PK_DEBUG_INTERFACE
+		pkprintf( "<<< prokyon_set_isolated_atom_energies <<<\n" );
 	#endif
 
 	return PK_SUCCESS;

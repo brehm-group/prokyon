@@ -390,6 +390,9 @@ public:
 	int SetFrozenAtoms( const std::vector<int> & idx_frozen );
 
 
+	int SetIsolatedAtomEnergies( const std::vector<double> & ener );
+
+
 	int SetHostStepNumber( int nstep );
 
 

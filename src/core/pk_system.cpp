@@ -268,17 +268,46 @@ int CPKSystem::SetFrozenAtomList( std::vector<int> idx_frozen ) {
 
 	int z;
 
-	for (z=0;z<m_iAtomCount;z++)
-		bit_clear_inplace( m_iaAtomState[ z ], 0 );
-
+	// Check all indices first, so that an invalid list leaves the old one unchanged
 	for (z=0;z<(int)idx_frozen.size();z++) {
 		if ((idx_frozen[ z ] < 0) || (idx_frozen[ z ] >= m_iAtomCount)) {
 			m_IN.pkiprintf_err( "\nCPKSystem::SetFrozenAtomList(): Error: Atom index %d out of range.\n\n",
 				idx_frozen[ z ] );
 			return PK_ERR_INVALID_PARAMETER;
 		}
-		bit_set_inplace( m_iaAtomState[ idx_frozen[ z ] ], 0 );
 	}
+
+	for (z=0;z<m_iAtomCount;z++)
+		bit_clear_inplace( m_iaAtomState[ z ], 0 );
+
+	for (z=0;z<(int)idx_frozen.size();z++)
+		bit_set_inplace( m_iaAtomState[ idx_frozen[ z ] ], 0 );
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKSystem::SetIsolatedAtomEnergies( const std::vector<double> & ener ) {
+
+	if (m_iAtomCount == 0) {
+		m_IN.pkiprintf_err( "\nCPKSystem::SetIsolatedAtomEnergies(): Error: Atom count needs to be set before.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if ((int)ener.size() != m_iAtomCount) {
+		m_IN.pkiprintf_err( "\nCPKSystem::SetIsolatedAtomEnergies(): Error: Vector dimension mismatch: %d != %d.\n\n",
+			(int)ener.size(), m_iAtomCount );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	if (!ArrayCheckFinite( ener )) {
+		m_IN.pkiprintf_err( "\nCPKSystem::SetIsolatedAtomEnergies(): Error: Some energies are non-numeric.\n\n" );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
+	m_faIsolatedAtomEnergy = ener;
 
 	return PK_SUCCESS;
 }

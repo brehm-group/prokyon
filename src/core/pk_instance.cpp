@@ -982,10 +982,43 @@ int CPKInstance::SetFrozenAtoms( const std::vector<int> & idx_frozen ) {
 		return PK_ERR_INVALID_CALL;
 	}
 
+	if ((m_pModel != NULL) && m_pModel->m_bModelInitialized) {
+		pkiprintf_err( "\nCPKInstance::SetFrozenAtoms(): Error: Model was already initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
 	ret = m_pSystem->SetFrozenAtomList( idx_frozen );
 
 	if (ret != PK_SUCCESS) {
 		pkiprintf_err( "\nCPKInstance::SetFrozenAtoms(): Error: Could not set frozen atom list (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
+
+	return PK_SUCCESS;
+}
+
+
+
+
+int CPKInstance::SetIsolatedAtomEnergies( const std::vector<double> & ener ) {
+
+	int ret;
+
+	if (m_pSystem == NULL) {
+		pkiprintf_err( "\nCPKInstance::SetIsolatedAtomEnergies(): Error: m_pSystem == NULL.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if ((m_pModel != NULL) && m_pModel->m_bModelInitialized) {
+		pkiprintf_err( "\nCPKInstance::SetIsolatedAtomEnergies(): Error: Model was already initialized.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	ret = m_pSystem->SetIsolatedAtomEnergies( ener );
+
+	if (ret != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::SetIsolatedAtomEnergies(): Error: Could not set isolated-atom energies (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
 		return ret;
 	}
