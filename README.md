@@ -1,20 +1,18 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/images/logo-dark.png">
-    <img src="docs/source/_static/images/logo-light.png" alt="Prokyon" width="260">
-  </picture>
-</p>
+<div align="center">
 
-<p align="center">
-  <b>On-the-fly machine learning of interatomic potentials</b>
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/images/logo-dark.png">
+  <img src="docs/source/_static/images/logo-light.png" alt="Prokyon" width="260">
+</picture>
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6C4798" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/C%2B%2B-17-6C4798" alt="C++17">
-  <img src="https://img.shields.io/badge/interface-C%20%7C%20C%2B%2B%20%7C%20Fortran-43A199" alt="Interface: C, C++, Fortran">
-  <a href="https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml"><img src="https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml/badge.svg?branch=main" alt="Docs build status"></a>
-</p>
+**On-the-fly machine learning of interatomic potentials**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-6C4798)](LICENSE)
+![C++17](https://img.shields.io/badge/C%2B%2B-17-6C4798)
+![Interface: C, C++, Fortran](https://img.shields.io/badge/interface-C%20%7C%20C%2B%2B%20%7C%20Fortran-43A199)
+[![Docs build status](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml/badge.svg?branch=main)](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml)
+
+</div>
 
 Prokyon is a free and open-source C++ library for on-the-fly machine learning of interatomic potentials. It runs
 inside an existing atomistic simulation program, the *host*, such as CP2K. While the host runs an *ab initio* molecular
