@@ -55,6 +55,9 @@ These calls go between :c:func:`prokyon_create_instance` and
   the host sets (see :doc:`parameters`).
 * :c:func:`prokyon_set_max_threads` and :c:func:`prokyon_set_restart` override the
   ``max_threads`` and ``restart`` keys of the input file.
+* :c:func:`prokyon_set_max_memory` is meant to limit the number of reference frames by
+  memory. This is not implemented yet, so leave it out and use the ``frame_cap`` parameter
+  (see :doc:`parameters`).
 
 :c:func:`prokyon_initialize_instance` opens the log file, prints the banner and reads the
 input file. After this call, the instance settings are fixed.

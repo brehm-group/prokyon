@@ -42,6 +42,7 @@ A C host declares the prototypes it needs without ``extern "C"``.
 
 .. literalinclude:: examples/host_driver.cpp
    :language: cpp
+   :tab-width: 4
 
 Compile and link:
 
@@ -61,6 +62,7 @@ other functions follow the same pattern.
 
 .. literalinclude:: examples/host_driver.f90
    :language: fortran
+   :tab-width: 4
 
 Compile and link with gfortran:
 

@@ -16,7 +16,7 @@ The format:
 
 The file has three levels:
 
-* top-level keys: ``max_threads`` and ``restart``;
+* top-level keys: ``max_threads``, ``max_memory`` and ``restart``;
 * ``<PKTool>``: settings of the stand-alone tool only (see :doc:`pktool`);
 * ``<xFlare>``: the model settings, with one ``<Kernel>`` section per kernel and one
   ``<Descriptor>`` section in each kernel.
@@ -26,3 +26,4 @@ meaning; it is the file ``docs/configs/input.inp`` in the source tree.
 
 .. literalinclude:: ../../configs/input.inp
    :language: prokyon
+   :tab-width: 4

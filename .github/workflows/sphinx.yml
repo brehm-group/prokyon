@@ -1,0 +1,75 @@
+name: "Sphinx: Render docs"
+
+on:
+  push:
+    paths: ['docs/**', 'LICENSE', '.github/workflows/sphinx.yml']
+  pull_request:
+    paths: ['docs/**', 'LICENSE', '.github/workflows/sphinx.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push cancels an older run, except on main, where a running deploy finishes
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    # Switched off together with "breathe" in docs/source/conf.py and docs/requirements.txt.
+    # The Doxyfile paths are relative to docs/, the XML goes to docs/build/xml.
+    # With Doxygen on, add 'src/**' to the paths above.
+    # - name: Doxygen
+    #   uses: mattnotmitt/doxygen-action@v1.12.0
+    #   with:
+    #     working-directory: 'docs'
+    #     doxyfile-path: 'Doxyfile'
+
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.13'
+        cache: pip
+        cache-dependency-path: docs/requirements.txt
+
+    - name: Install Sphinx
+      run: pip install -r docs/requirements.txt
+
+    - name: Build HTML
+      run: make -C docs html
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v7
+      with:
+        name: html-docs
+        path: docs/build/html/
+
+    # Switched off until the repository is public, together with the deploy job below
+    # - name: Upload Pages artifact
+    #   if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    #   uses: actions/upload-pages-artifact@v5
+    #   with:
+    #     path: docs/build/html/
+
+  # Needs Settings > Pages > Source = "GitHub Actions" in the repository
+  # deploy:
+  #   needs: build
+  #   if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+  #   runs-on: ubuntu-latest
+  #   permissions:
+  #     pages: write
+  #     id-token: write
+  #   environment:
+  #     name: github-pages
+  #     url: ${{ steps.deployment.outputs.page_url }}
+  #   steps:
+  #   - name: Deploy to GitHub Pages
+  #     id: deployment
+  #     uses: actions/deploy-pages@v5

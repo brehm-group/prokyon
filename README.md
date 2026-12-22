@@ -1,83 +1,84 @@
-Prokyon is a free and open-source library for on-the-fly machine learning of interatomic potentials from ab initio simulations.
-It currently includes our xFLARE model (a highly optimized and extended implementation of the [FLARE](https://github.com/mir-group/flare) model),
-based on atomic cluster expansion (ACE) descriptors and sparse Gaussian process regression.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/images/logo-dark.png">
+    <img src="docs/source/_static/images/logo-light.png" alt="Prokyon" width="260">
+  </picture>
+</p>
 
-## Installation
+<p align="center">
+  <b>On-the-fly machine learning of interatomic potentials</b>
+</p>
 
-### CMake
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6C4798" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/C%2B%2B-17-6C4798" alt="C++17">
+  <img src="https://img.shields.io/badge/interface-C%20%7C%20C%2B%2B%20%7C%20Fortran-43A199" alt="Interface: C, C++, Fortran">
+  <a href="https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml"><img src="https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml/badge.svg?branch=main" alt="Docs build status"></a>
+</p>
 
-Configure (Release build of the libraries `libprokyon_omp.so` and `libprokyon_omp.a`)
+Prokyon is a free and open-source C++ library for on-the-fly machine learning of interatomic potentials. It runs
+inside an existing atomistic simulation program, the *host*, such as CP2K. While the host runs an *ab initio* molecular
+dynamics simulation, Prokyon learns a potential from the reference forces and energies. Once the potential is reliable,
+it replaces most of the expensive reference calculations.
+
+## Features
+
+- **On-the-fly learning:** in each step, the model's own uncertainty decides whether to predict or to request a
+  reference calculation.
+- **xFLARE model:** a highly optimized and extended implementation of [FLARE](https://github.com/mir-group/flare),
+  with atomic cluster expansion (ACE) descriptors and sparse Gaussian process regression.
+- **Plain C interface** for host programs in C, C++ and Fortran.
+- **Stand-alone executable** that replays existing trajectories without a host program, useful for model parameter
+  tuning and diverse subset sampling.
+- **Few dependencies:** Eigen and L-BFGS-B are bundled; OpenBLAS (or another BLAS with LAPACK) speeds up the large
+  matrix operations.
+
+## Quick start
+
+You need a C++17 compiler (GCC or Clang) with OpenMP, and CMake 3.18 or newer.
+
 ```bash
 cmake -S . -B build
-```
-
-Configure with the stand-alone executable `prokyon.omp` (see below)
-```bash
-cmake -S . -B build -DBUILD_EXECUTABLES=ON
-```
-
-Configure with tests
-```bash
-cmake -S . -B build -DBUILD_TESTS=ON
-```
-
-Build
-```bash
 cmake --build build -j 4
+cmake --install build --prefix /your/install/path
 ```
 
-Install to a custom location (default = the source tree: the libraries to `lib/`, the executables to `bin/`,
-and with a library build the interface header `pk_interface.h` to `include/`)
-```bash
-cmake --install build --prefix /your-custom-path/
-```
+This builds and installs `libprokyon_omp` (shared and static) and the header `pk_interface.h`. The most common options:
 
-Options (`-D<option>=ON` or `OFF`)
-
-| Option | Default | Builds |
+| Option | Default | Effect |
 |---|---|---|
-| `BUILD_OMP` | ON | the OpenMP variant: `prokyon.omp`, `libprokyon_omp` |
-| `BUILD_SERIAL` | OFF | the serial variant, without OpenMP and BLAS: `prokyon`, `libprokyon` |
-| `BUILD_EXECUTABLES` | OFF | the executables of the chosen variants |
-| `BUILD_SHARED_LIB` | ON | the shared libraries (`.so`) of the chosen variants |
-| `BUILD_STATIC_LIB` | ON | the static libraries (`.a`) of the chosen variants |
-| `BUILD_TESTS` | OFF | the unit tests |
-| `USE_MARCH_NATIVE` | ON | the OpenMP variant and the tests with `-march=native` |
+| `-DBUILD_EXECUTABLES=ON` | OFF | Builds the stand-alone executable `prokyon.omp`. |
+| `-DBUILD_TESTS=ON` | OFF | Builds the unit tests; run them with `ctest --test-dir build`. |
+| `-DUSE_MARCH_NATIVE=OFF` | ON | Builds for generic CPUs, not only the build machine's type. |
 
-`-DCMAKE_BUILD_TYPE=Debug` gives a debug build (still optimized, with `-g` and assertions).
+The [installation guide](https://brehm-group.github.io/prokyon/installation.html) describes all options and how to link Prokyon into a host program.
 
-A host program includes `pk_interface.h` with `-I<prefix>/include`; the header is C++ only, so C and Fortran
-hosts declare the interface functions themselves.
+## Usage
 
-A program that links `libprokyon_omp.a` also needs `-fopenmp`, the BLAS/LAPACK libraries CMake found, and `-ldl`
-(`libprokyon.a` needs only `-ldl`). If it is linked with a C or Fortran compiler, it also needs `-lstdc++`.
+### Inside a host program
 
-Run the tests
-```bash
-ctest --test-dir build [--output-on-failure]
-```
+The host links the Prokyon library and calls its C interface in every simulation step. The
+[host interface guide](https://brehm-group.github.io/prokyon/interface/index.html) describes the call sequence, conventions, parameters and every
+interface function, and has complete example drivers in C++ and Fortran.
 
-### make
+### Stand-alone executable
 
-```bash
-make release
-```
-
-## Running the stand-alone executable
-
-Besides the library, Prokyon can build a stand-alone executable (CMake option `-DBUILD_EXECUTABLES=ON`) that replays
-existing trajectories through the on-the-fly learning loop. It can be used for:
-
-- testing Prokyon by building a model from existing position and force trajectories;
-- selecting a diverse subset of all the frames from the provided trajectories: the frames that become reference steps
-  are written to `structures.xyz` when `write_archive = true`.
-
-The executable takes no command line arguments. It reads its settings from `input.inp` in the current working directory,
-so run it from the directory that holds `input.inp`:
+`prokyon.omp` replays existing position and force trajectories through the same learning loop. Use it to test settings,
+or to select a diverse subset of frames from a trajectory. It takes no command-line arguments and reads `input.inp` from
+the current directory:
 
 ```bash
 /path/to/prokyon.omp
 ```
 
-An example input file, with each setting and its default value explained, is given in
-[`docs/configs/input.inp`](docs/configs/input.inp).
+[`docs/configs/input.inp`](docs/configs/input.inp) lists every setting with its default value and meaning.
+
+## Documentation
+
+The [documentation](https://brehm-group.github.io/prokyon/) covers installation, the input file, the host interface with a full API
+reference, and an interactive radial basis visualizer.
+
+## License
+
+It is released under the [MIT license](LICENSE). Bundled libraries keep their own licenses: Eigen (MPL 2.0) and
+L-BFGS-B-C (BSD 3-clause).

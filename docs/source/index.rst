@@ -12,7 +12,7 @@
    :hidden:
 
    guide/concepts
-   guide/input
+   Input file <guide/input>
    guide/output
    guide/restarts
    guide/performance
@@ -34,10 +34,16 @@
 
 .. toctree::
    :maxdepth: 2
-   :caption: Host-code interface
+   :caption: Host interface
    :hidden:
 
-   interface/index
+   Introduction <interface/index>
+   interface/workflow
+   interface/conventions
+   Parameters <interface/parameters>
+   interface/api
+   interface/examples
+   interface/cp2k
 
 .. toctree::
    :maxdepth: 2
@@ -112,6 +118,8 @@ implementation of the `FLARE <https://github.com/mir-group/flare>`_ model.
   descriptor, can be combined.
 * The sparse set of atomic environments grows from the uncertain atomic environments of each
   reference frame and is capped by **CUR** sparsification.
+* A **frame cap** limits the number of reference frames kept, and with it the memory and time
+  needed for training in long runs.
 * The model's **uncertainty** of each atom drives the decision between ML and reference steps.
 * A **ZBL** nuclear repulsion term is added to the model at very short atomic distances.
 * The kernel hyperparameters are optimized automatically after selected reference steps.

@@ -14,50 +14,51 @@ the number of buffered lines (see :ref:`output-buffers`).
 .. list-table::
    :header-rows: 1
    :widths: 10 35 55
+   :class: first-column-center
 
    * - Code
      - Name
      - Typical cause
-   * - 0
+   * - ``0``
      - ``PK_SUCCESS``
      -
-   * - −1
+   * - ``-1``
      - ``PK_ERR_UNKNOWN``
      -
-   * - −2
+   * - ``-2``
      - ``PK_ERR_GENERIC``
      -
-   * - −3
+   * - ``-3``
      - ``PK_ERR_INVALID_CALL``
      - Call in the wrong phase, a value set twice, a missing earlier call.
-   * - −4
+   * - ``-4``
      - ``PK_ERR_INVALID_PARAMETER``
      - ``NULL`` pointer, wrong array size, unknown name, invalid instance ID.
-   * - −5
+   * - ``-5``
      - ``PK_ERR_NOT_IMPLEMENTED``
      - :c:func:`prokyon_model_setparameter_inline`.
-   * - −6
+   * - ``-6``
      - ``PK_ERR_NOT_SUPPORTED``
      -
-   * - −7
+   * - ``-7``
      - ``PK_ERR_INTERNAL``
      - For example non-finite predicted forces.
-   * - −8
+   * - ``-8``
      - ``PK_ERR_OUT_OF_MEMORY``
      -
-   * - −9
+   * - ``-9``
      - ``PK_ERR_FILE_NOT_FOUND``
      -
-   * - −10
+   * - ``-10``
      - ``PK_ERR_ACCESS_DENIED``
      -
-   * - −11
+   * - ``-11``
      - ``PK_ERR_INVALID_FILE_FORMAT``
      - Input or restart file that cannot be read.
-   * - −12
+   * - ``-12``
      - ``PK_ERR_BUFFER_TOO_SMALL``
      - A string or array buffer is too short for the result.
-   * - −13
+   * - ``-13``
      - ``PK_ERR_END_OF_FILE``
      -
 

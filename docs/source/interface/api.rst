@@ -65,6 +65,19 @@ once; a second call, or a call after the initialization, returns ``PK_ERR_INVALI
    ``max_threads`` from the input file; a value below 1 leaves the choice to the input file.
    Has no effect, apart from a warning, in builds without OpenMP.
 
+.. c:function:: int prokyon_set_max_memory( const int instance, const double gib )
+
+   Sets the memory in GiB from which the xFLARE model derives the maximum number of reference
+   frames when ``frame_cap = -1``. It overrides ``max_memory`` from the input file; 0 means
+   not used. It can be called more than once before the initialization, and the last value
+   counts. A negative value returns ``PK_ERR_INVALID_PARAMETER``.
+
+   .. note::
+
+      The memory estimate is not implemented yet. With a value above 0 and
+      ``frame_cap = -1`` (the default), :c:func:`prokyon_model_initialize` fails with
+      ``PK_ERR_INVALID_FILE_FORMAT``. Set ``frame_cap`` instead (see :doc:`parameters`).
+
 .. c:function:: int prokyon_set_printlevel( const int instance, const int i )
 
    Sets the amount of screen output: 0 = silent, 1 = low, 2 = medium, 3 = high,

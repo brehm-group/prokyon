@@ -1,5 +1,5 @@
-Host-code interface
-===================
+Host interface
+==============
 
 This section guides developers who want to couple Prokyon to an electronic-structure or
 molecular dynamics program, called the *host* below. CP2K is the first such host, but the 
@@ -30,14 +30,3 @@ This section is organized as follows:
 * :doc:`api` documents every interface function.
 * :doc:`examples` has a complete C++ driver and the same driver in Fortran.
 * :doc:`cp2k` describes the CP2K side of the interface.
-
-.. toctree::
-   :maxdepth: 2
-   :hidden:
-
-   workflow
-   conventions
-   parameters
-   api
-   examples
-   cp2k

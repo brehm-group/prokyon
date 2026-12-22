@@ -79,8 +79,9 @@ copybutton_prompt_is_regexp = True
 # copybutton_selector = "div.copy-button pre"
 
 highlight_colour = "#6C4798"
+highlight_colour_dark = "#A58AC6"
 code_color = "#43A199"
-highlight_colour_dark = "#A278D5"
+foreground_color = "#333333"
 
 html_theme_options = {
     "sidebar_hide_name": True,
@@ -91,14 +92,17 @@ html_theme_options = {
         "color-problematic": code_color,
         "color-brand-primary": highlight_colour,
         "color-brand-content": highlight_colour,
+        "color-brand-visited": highlight_colour,
+        "color-foreground-primary": foreground_color,
         # Fonts from _static/css/fonts.css, with furo's own stacks as fallback
         "font-stack": "'Inter Variable', -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif",
-        "font-stack--monospace": "'JetBrains Mono Variable', SFMono-Regular, Menlo, Consolas, Monaco, Liberation Mono, monospace",
+        "font-stack--monospace": "'Source Code Pro Variable', SFMono-Regular, Menlo, Consolas, Monaco, Liberation Mono, monospace",
     },
     "dark_css_variables": {
         "color-problematic": code_color,
         "color-brand-primary": highlight_colour_dark,
         "color-brand-content": highlight_colour_dark,
+        "color-brand-visited": highlight_colour_dark,
     },
     "footer_icons": [
         {

@@ -241,6 +241,22 @@ parentheses.
      - flag
      - model
      -
+   * - ``frame_cap``
+     - int
+     - model
+     - Maximum number of reference frames: -1 = automatic, 0 = no cap, otherwise at least 2.
+   * - ``frame_buffer``
+     - int
+     - model
+     - Frames above ``frame_cap`` that trigger the removal.
+   * - ``frame_cap_method``
+     - flag
+     - model
+     - ``scaled_local`` or ``fewest_envs``.
+   * - ``frame_cap_root``
+     - int
+     - model
+     - Only for ``scaled_local``.
    * - ``solver_method``
      - flag
      - model
