@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <random>
@@ -290,6 +291,261 @@ TEST(LinalgSeqDiscard, RespectsCaps) {
 	// No group over its cap -> nothing to do
 	caps = {3, 2};
 	EXPECT_TRUE(LA_DiagRegInvSeqDiscard(m, shift, env_type, caps, 1.0e-2).empty());
+}
+
+
+
+// ------------------------------------------------------------
+// LA_SeqDiscardGroups (Sequential Greedy Removal of Groups)
+// ------------------------------------------------------------
+// Greedy removal of whole groups (the reference frames) by the lowest sum of ( weight * rho )^(1/root),
+// rho the normalized uncertainty of an index once its whole group is gone, rescored after every removal.
+
+namespace {
+
+// The score of group g from scratch: per block, rho_e = ( A_ee - A_eR A_RR^-1 A_Re ) / M_ee with
+// A = M + shift*I and R the alive indices outside g
+double group_score_brute(const std::vector<CPKLAMatrixD>& blocks, const std::vector<double>& shifts,
+		const std::vector<std::vector<int> >& group, const std::vector<std::vector<double> >& weight,
+		const std::vector<std::vector<char> >& alive, int g, int root) {
+
+	double s = 0.0;
+	for (int b = 0; b < (int)blocks.size(); b++) {
+		std::vector<int> S, R;
+		for (int i = 0; i < blocks[b].GetRows(); i++) {
+			if (!alive[b][i])
+				continue;
+			if (group[b][i] == g)
+				S.push_back(i);
+			else
+				R.push_back(i);
+		}
+		if (S.empty())
+			continue;
+
+		CPKLAMatrixD A = blocks[b];
+		for (int i = 0; i < A.GetRows(); i++)
+			A(i, i) += shifts[b];
+
+		CPKLAMatrixD A_RR_inv(m_IN);
+		if (!R.empty())
+			A_RR_inv = LA_MatKeepRowsCols(A, R, R).Inverse();
+
+		for (int e : S) {
+			double v = A(e, e);
+			for (int p = 0; p < (int)R.size(); p++)
+				for (int q = 0; q < (int)R.size(); q++)
+					v -= A(e, R[p]) * A_RR_inv(p, q) * A(R[q], e);
+			const double x = weight[b][e] * v / blocks[b](e, e);
+			if (x > 0.0)
+				s += std::pow(x, 1.0 / root);
+		}
+	}
+	return s;
+}
+
+
+// The greedy removal with every score from scratch, by the rules of LA_SeqDiscardGroups
+std::vector<int> seq_discard_groups_brute(const std::vector<CPKLAMatrixD>& blocks, const std::vector<double>& shifts,
+		const std::vector<std::vector<int> >& group, const std::vector<std::vector<double> >& weight,
+		const std::vector<char>& removable, int n_remove, int root, double tie_rel_tol) {
+
+	const int n_groups = (int)removable.size();
+	std::vector<std::vector<char> > alive(blocks.size());
+	for (int b = 0; b < (int)blocks.size(); b++)
+		alive[b].assign(blocks[b].GetRows(), 1);
+
+	std::vector<char> gone(n_groups, 0);
+	std::vector<int> removed;
+
+	while ((int)removed.size() < n_remove) {
+		std::vector<double> score(n_groups, -1.0);
+		double smin = -1.0;
+		for (int g = 0; g < n_groups; g++) {
+			if (!removable[g] || gone[g])
+				continue;
+			bool last = false;
+			for (int b = 0; b < (int)blocks.size(); b++) {
+				int n_g = 0, n_alive = 0;
+				for (int i = 0; i < blocks[b].GetRows(); i++) {
+					if (!alive[b][i])
+						continue;
+					n_alive++;
+					if (group[b][i] == g)
+						n_g++;
+				}
+				if ((n_g > 0) && (n_g == n_alive))
+					last = true;
+			}
+			if (last)
+				continue;
+			score[g] = group_score_brute(blocks, shifts, group, weight, alive, g, root);
+			if ((smin < 0.0) || (score[g] < smin))
+				smin = score[g];
+		}
+		if (smin < 0.0)
+			break;
+
+		int g_rm = -1;
+		for (int g = 0; g < n_groups; g++) {
+			if ((score[g] >= 0.0) && (score[g] <= smin * (1.0 + tie_rel_tol))) {
+				g_rm = g;
+				break;
+			}
+		}
+		for (int b = 0; b < (int)blocks.size(); b++)
+			for (int i = 0; i < blocks[b].GetRows(); i++)
+				if (group[b][i] == g_rm)
+					alive[b][i] = 0;
+		gone[g_rm] = 1;
+		removed.push_back(g_rm);
+	}
+
+	std::sort(removed.begin(), removed.end());
+	return removed;
+}
+
+
+std::vector<double> shifts_of(const std::vector<CPKLAMatrixD>& blocks) {
+	std::vector<double> shifts;
+	for (int b = 0; b < (int)blocks.size(); b++)
+		shifts.push_back(1.0e-6 * LA_MatMaxAbsRowSum(blocks[b]));
+	return shifts;
+}
+
+
+// LA_SeqDiscardGroups on separate blocks, each read at offset 0
+std::vector<int> seq_discard_groups(const std::vector<CPKLAMatrixD>& blocks, const std::vector<double>& shifts,
+		const std::vector<std::vector<int> >& group, const std::vector<std::vector<double> >& weight,
+		const std::vector<char>& removable, int n_remove, int root, double tie_rel_tol) {
+
+	std::vector<const CPKLAMatrixD*> mats;
+	for (const CPKLAMatrixD& m : blocks)
+		mats.push_back(&m);
+	return LA_SeqDiscardGroups(mats, std::vector<int>(blocks.size(), 0), shifts, group, weight, removable, n_remove, root, tie_rel_tol);
+}
+
+} // namespace
+
+
+TEST(LinalgSeqDiscardGroups, MatchesBruteForce) {
+	// Two blocks (types), groups 0..5 (frames) over both, group 5 is the newest; group 1 is only in block 0
+	const std::vector<CPKLAMatrixD> blocks = { random_psd(14, 20, 21), random_psd(9, 12, 22) };
+	const std::vector<double> shifts = shifts_of(blocks);
+
+	std::vector<std::vector<int> > group(2);
+	for (int i = 0; i < 14; i++)
+		group[0].push_back(i % 6);
+	for (int i = 0; i < 9; i++)
+		group[1].push_back(std::vector<int>{0, 2, 3, 4, 5}[i % 5]);
+
+	std::mt19937 rng(23);
+	std::uniform_real_distribution<double> dist(0.5, 2.0);
+	std::vector<std::vector<double> > weight(2);
+	for (int b = 0; b < 2; b++)
+		for (int i = 0; i < blocks[b].GetRows(); i++)
+			weight[b].push_back(dist(rng));
+	weight[0][3] = 0.0; // adds nothing
+
+	const std::vector<char> removable = {1, 1, 1, 1, 1, 0};
+
+	// Each n_remove is a prefix of the greedy sequence, so together they check its order
+	for (int root : {1, 2, 4}) {
+		for (int n_remove = 1; n_remove <= 4; n_remove++) {
+			const std::vector<int> removed = seq_discard_groups(blocks, shifts, group, weight, removable, n_remove, root, 1.0e-2);
+			const std::vector<int> expected = seq_discard_groups_brute(blocks, shifts, group, weight, removable, n_remove, root, 1.0e-2);
+			EXPECT_EQ(removed, expected) << "root " << root << ", n_remove " << n_remove;
+		}
+	}
+}
+
+
+TEST(LinalgSeqDiscardGroups, ReadsBlocksInPlace) {
+	// The blocks of MatchesBruteForce at offsets 3 and 19 of one 30 x 30 matrix, all of whose other entries are 7
+	const std::vector<CPKLAMatrixD> blocks = { random_psd(14, 20, 21), random_psd(9, 12, 22) };
+	const std::vector<int> offsets = {3, 19};
+	CPKLAMatrixD big = CPKLAMatrixD::Constant(m_IN, 30, 30, 7.0);
+	for (int b = 0; b < 2; b++)
+		for (int i = 0; i < blocks[b].GetRows(); i++)
+			for (int j = 0; j < blocks[b].GetCols(); j++)
+				big(offsets[b] + i, offsets[b] + j) = blocks[b](i, j);
+
+	// The in-place bound sees only the block, to the last bit
+	const std::vector<double> shifts = shifts_of(blocks);
+	for (int b = 0; b < 2; b++)
+		EXPECT_EQ(1.0e-6 * LA_MatMaxAbsRowSum(big, offsets[b], blocks[b].GetRows()), shifts[b]) << "block " << b;
+
+	std::vector<std::vector<int> > group(2);
+	for (int i = 0; i < 14; i++)
+		group[0].push_back(i % 6);
+	for (int i = 0; i < 9; i++)
+		group[1].push_back(std::vector<int>{0, 2, 3, 4, 5}[i % 5]);
+	std::vector<std::vector<double> > weight(2);
+	for (int b = 0; b < 2; b++)
+		for (int i = 0; i < blocks[b].GetRows(); i++)
+			weight[b].push_back(1.0 + 0.1 * i);
+	const std::vector<char> removable = {1, 1, 1, 1, 1, 0};
+
+	const std::vector<const CPKLAMatrixD*> mats = { &big, &big };
+	for (int root : {1, 2, 4}) {
+		for (int n_remove = 1; n_remove <= 4; n_remove++) {
+			const std::vector<int> in_place = LA_SeqDiscardGroups(mats, offsets, shifts, group, weight, removable, n_remove, root, 1.0e-2);
+			const std::vector<int> separate = seq_discard_groups(blocks, shifts, group, weight, removable, n_remove, root, 1.0e-2);
+			EXPECT_EQ(in_place, separate) << "root " << root << ", n_remove " << n_remove;
+		}
+	}
+}
+
+
+TEST(LinalgSeqDiscardGroups, KeepsLastIndexOfBlock) {
+	// Block 0 holds groups 0 and 1 only, block 1 the newest group 2
+	const std::vector<CPKLAMatrixD> blocks = { random_psd(4, 8, 31), random_psd(2, 4, 32) };
+	const std::vector<std::vector<int> > group = { {0, 0, 1, 1}, {2, 2} };
+	const std::vector<std::vector<double> > weight = { std::vector<double>(4, 1.0), std::vector<double>(2, 1.0) };
+	const std::vector<char> removable = {1, 1, 0};
+
+	// After the first removal the other group holds all of block 0, so it stays
+	const std::vector<int> removed = seq_discard_groups(blocks, shifts_of(blocks), group, weight, removable, 2, 4, 1.0e-2);
+	ASSERT_EQ((int)removed.size(), 1);
+	EXPECT_TRUE((removed[0] == 0) || (removed[0] == 1));
+}
+
+
+TEST(LinalgSeqDiscardGroups, EmptyGroupGoesFirst) {
+	// Group 1 has no index, so it costs nothing and goes before the older group 0
+	const std::vector<CPKLAMatrixD> blocks = { random_psd(4, 8, 41) };
+	const std::vector<std::vector<int> > group = { {0, 0, 2, 2} };
+	const std::vector<std::vector<double> > weight = { std::vector<double>(4, 1.0) };
+	const std::vector<char> removable = {1, 1, 0};
+
+	const std::vector<int> removed = seq_discard_groups(blocks, shifts_of(blocks), group, weight, removable, 1, 4, 1.0e-2);
+	ASSERT_EQ((int)removed.size(), 1);
+	EXPECT_EQ(removed[0], 1);
+}
+
+
+TEST(LinalgSeqDiscardGroups, DuplicateGroupsLoseOneCopy) {
+	// Groups 0 and 1 hold the same two envs; group 2 is close to the newest group 3
+	CPKLAMatrixD a = random_matrix(8, 16, 51);
+	const CPKLAMatrixD p = random_matrix(2, 16, 52);
+	for (int j = 0; j < a.GetCols(); j++) {
+		a(2, j) = a(0, j);
+		a(3, j) = a(1, j);
+		a(4, j) = a(6, j) + 3.0e-2 * p(0, j);
+		a(5, j) = a(7, j) + 3.0e-2 * p(1, j);
+	}
+	const std::vector<CPKLAMatrixD> blocks = { gram(a) };
+	const std::vector<std::vector<int> > group = { {0, 0, 1, 1, 2, 2, 3, 3} };
+	const std::vector<std::vector<double> > weight = { std::vector<double>(8, 1.0) };
+	const std::vector<char> removable = {1, 1, 1, 0};
+
+	// The copies tie and the older goes ...
+	std::vector<int> removed = seq_discard_groups(blocks, shifts_of(blocks), group, weight, removable, 1, 4, 1.0e-2);
+	EXPECT_EQ(removed, std::vector<int>({0}));
+
+	// ... then the other copy is unique, and group 2 goes instead
+	removed = seq_discard_groups(blocks, shifts_of(blocks), group, weight, removable, 2, 4, 1.0e-2);
+	EXPECT_EQ(removed, std::vector<int>({0, 2}));
 }
 
 

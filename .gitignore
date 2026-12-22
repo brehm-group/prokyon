@@ -2,8 +2,10 @@
 *.o
 Makefile
 /docs/build/
+/docs/source/__pycache__/
 /build/
 /bin/
 /lib/
 /lib64/
+/include/
 .vscode

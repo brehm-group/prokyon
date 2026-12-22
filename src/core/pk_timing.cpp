@@ -164,6 +164,7 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( XFLARE_add_mix_envs                 );
 	ADD_TIMER( XFLARE_add_random_envs              );
 	ADD_TIMER( XFLARE_CUR_K                        );
+	ADD_TIMER( XFLARE_cap_frames                   );
 	ADD_TIMER( XFLARE_update_Kuu                   );
 	ADD_TIMER( XFLARE_update_Kuf                   );
 	ADD_TIMER( XFLARE_stack_Kuu                    );
@@ -241,6 +242,7 @@ void CPKTimerEngine::Initialize( bool active ) {
 	ADD_TIMER( LINALG_SelfAdjointEigenSolver       );
 	ADD_TIMER( LINALG_DiagInverse                  );
 	ADD_TIMER( LINALG_SeqDiscard                   );
+	ADD_TIMER( LINALG_SeqDiscardGroups             );
 	ADD_TIMER( LINALG_ToDiagonalMatrix             );
 	ADD_TIMER( LINALG_AssignBlock                  );
 	ADD_TIMER( LINALG_AddBlock                     );

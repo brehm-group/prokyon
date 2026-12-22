@@ -324,6 +324,12 @@ public:
 	) = 0;
 
 
+	// The per-atom scale factors c_a of the scores, empty if the selector does not scale
+	virtual void ScaleFactorsPerAtom( std::vector<double> & c ) const {
+		c.clear();
+	}
+
+
 	// ComputeScores(), then SelectByScore() with this kernel's env_thresh and env_add_max
 	void SelectEnvironmentsToAdd(
 		std::vector<int> & iaenvs,
@@ -463,6 +469,13 @@ public:
 			const std::vector<double> *psor,
 			const std::vector<double> *pdtc
 		) override;
+
+
+	// The c_a of ComputeScores() over the past reference frames, empty before the first one
+	// (ComputeScores() then fits c per species on the current frame)
+	void ScaleFactorsPerAtom( std::vector<double> & c ) const override {
+		m_Calibration.ScaleFactorsPerAtom( c, 1 );
+	}
 
 
 private:

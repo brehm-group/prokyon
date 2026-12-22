@@ -26,7 +26,8 @@ Build
 cmake --build build -j 4
 ```
 
-Install to a custom location (default = `lib/`, and `bin/` for the executables, in the source tree)
+Install to a custom location (default = the source tree: the libraries to `lib/`, the executables to `bin/`,
+and with a library build the interface header `pk_interface.h` to `include/`)
 ```bash
 cmake --install build --prefix /your-custom-path/
 ```
@@ -44,6 +45,9 @@ Options (`-D<option>=ON` or `OFF`)
 | `USE_MARCH_NATIVE` | ON | the OpenMP variant and the tests with `-march=native` |
 
 `-DCMAKE_BUILD_TYPE=Debug` gives a debug build (still optimized, with `-g` and assertions).
+
+A host program includes `pk_interface.h` with `-I<prefix>/include`; the header is C++ only, so C and Fortran
+hosts declare the interface functions themselves.
 
 A program that links `libprokyon_omp.a` also needs `-fopenmp`, the BLAS/LAPACK libraries CMake found, and `-ldl`
 (`libprokyon.a` needs only `-ldl`). If it is linked with a C or Fortran compiler, it also needs `-lstdc++`.

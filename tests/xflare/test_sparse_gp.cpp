@@ -2220,6 +2220,369 @@ TEST_F(SparseGPTest, CURKuuKeepsPopulatedFrames) {
 
 
 // ------------------------------------------------------------
+// Frame Cap
+// ------------------------------------------------------------
+// cap_reference_frames() removes whole frames (their envs in every kernel and their labels) once
+// frame_buffer frames are above frame_cap, in a CUR pass or without one.
+
+namespace {
+
+// The per-frame bookkeeping, Kuu and Kuf must agree after frames are removed
+void expect_frames_consistent(const CXF_SparseGP& gp, const std::string& what) {
+	EXPECT_EQ((int)gp.m_training_structures.size(), gp.m_n_strucs) << what;
+	EXPECT_EQ((int)gp.m_ref_frame_ids.size(), gp.m_n_strucs) << what;
+	ASSERT_EQ((int)gp.m_label_count.size(), gp.m_n_strucs + 1) << what;
+	EXPECT_EQ(gp.m_label_count.back(), gp.m_n_labels) << what;
+	EXPECT_EQ(gp.m_y.GetDim(), gp.m_n_labels) << what;
+
+	int n_sparse = 0;
+	for (int k = 0; k < gp.m_n_kernels; k++) {
+		ASSERT_EQ((int)gp.m_sparse_indices[k].size(), gp.m_n_strucs) << what << ", kernel " << k;
+		int n_envs = 0;
+		for (const std::vector<int>& f : gp.m_sparse_indices[k])
+			n_envs += (int)f.size();
+		EXPECT_EQ(gp.m_sparse_descriptors[k].m_n_clusters, n_envs) << what << ", kernel " << k;
+		EXPECT_EQ(gp.m_Kuu_kernels[k].GetRows(), n_envs) << what << ", kernel " << k;
+		EXPECT_EQ(gp.m_Kuf_kernels[k].GetRows(), n_envs) << what << ", kernel " << k;
+		EXPECT_EQ(gp.m_Kuf_kernels[k].GetCols(), gp.m_n_labels) << what << ", kernel " << k;
+		n_sparse += n_envs;
+	}
+	EXPECT_EQ(gp.m_n_sparse, n_sparse) << what;
+	EXPECT_EQ(gp.m_Kuu.GetRows(), n_sparse) << what;
+}
+
+
+// Sparse envs of a frame over all kernels
+int frame_envs(const CXF_SparseGP& gp, int frame) {
+	int n = 0;
+	for (int k = 0; k < gp.m_n_kernels; k++)
+		n += (int)gp.m_sparse_indices[k][frame].size();
+	return n;
+}
+
+} // namespace
+
+
+TEST_F(SparseGPTest, FrameCapPrunesToCap) {
+
+	ASSERT_GE(struc_1->m_noa, 5) << "Needs at least 5 atoms";
+
+	// Frame 0 holds all envs, so it holds the only env of atom 4's type; frame 4 is the newest
+	const std::vector<std::vector<int> > frame_atoms = { {}, {0, 1, 2}, {3}, {1, 2, 3}, {0} };
+	ASSERT_EQ(first_atom_of_type(*struc_1, struc_1->m_species[4]), 4) << "Atom 4 must be the only one of its type in frames 1-4";
+
+	// cur_method 0: no CUR pass; otherwise a pass of that scoring matrix, so each CUR_* function's call is reached
+	for (int method : {XFLARE_FRAME_CAP_SCALED_LOCAL, XFLARE_FRAME_CAP_FEWEST_ENVS}) {
+		for (int cur_method : {0, XFLARE_CUR_KUU, XFLARE_CUR_KNK, XFLARE_CUR_KUU_KNK}) {
+
+			const bool with_cur = (cur_method != 0);
+			const std::string what = std::string((method == XFLARE_FRAME_CAP_SCALED_LOCAL) ? "scaled_local" : "fewest_envs") +
+				(with_cur ? ", in a CUR pass of method " + std::to_string(cur_method) : std::string(", without CUR"));
+
+			CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
+			gp.m_frame_cap = 3;
+			gp.m_frame_buffer = 2;
+			gp.m_frame_cap_method = method;
+			if (with_cur)
+				gp.m_CUR_method = cur_method;
+
+			// With CUR: a pass at every frame that prunes no env, the caps are far above the env counts
+			gp.m_CUR_buffer_threshold.assign(kernels.size(), 1);
+			gp.m_avg_env_per_type.assign(kernels.size(), 0);
+			gp.m_min_env_per_type.assign(kernels.size(), 1000);
+
+			// Scale factors for kernel 0 only, kernel 1 takes c = 1
+			if (method == XFLARE_FRAME_CAP_SCALED_LOCAL) {
+				gp.m_frame_cap_scale.assign(kernels.size(), std::vector<double>());
+				for (int a = 0; a < struc_1->m_noa; a++)
+					gp.m_frame_cap_scale[0].push_back(1.0 + a);
+			}
+
+			for (int f = 0; f < 5; f++) {
+				const CXF_Structure& s = ((f == 0) || (f == 4)) ? *struc_1 : *struc_2;
+				gp.add_training_structure(s);
+				if (f == 0)
+					gp.add_all_environments(s, with_cur != 0);
+				else
+					gp.add_specific_environments(s, per_kernel(frame_atoms[f]), with_cur != 0);
+
+				// One frame above the cap is below frame_buffer
+				if (f == 3) {
+					ASSERT_EQ(gp.m_n_strucs, 4) << what;
+					EXPECT_TRUE(gp.m_removed_frames.empty()) << what;
+					// The fewest_envs order below relies on these counts
+					ASSERT_LT(frame_envs(gp, 2), frame_envs(gp, 1)) << what;
+					ASSERT_EQ(frame_envs(gp, 1), frame_envs(gp, 3)) << what;
+				}
+			}
+
+			// frame_buffer frames above the cap: two frames go, frame 0 stays (the only env of a type)
+			EXPECT_EQ(gp.m_n_strucs, 3) << what;
+			EXPECT_EQ(gp.m_ref_frame_ids.front(), 0) << what;
+			EXPECT_EQ(gp.m_ref_frame_ids.back(), 4) << what << ": the newest frame was removed";
+			EXPECT_EQ((int)gp.m_removed_frames.size(), 2) << what;
+			EXPECT_TRUE(gp.m_new_restart) << what;
+			expect_frames_consistent(gp, what);
+
+			// Frame 2 has the fewest envs, then frames 1 and 3 tie and the older goes
+			if (method == XFLARE_FRAME_CAP_FEWEST_ENVS) {
+				EXPECT_EQ(gp.m_ref_frame_ids, std::vector<int>({0, 3, 4})) << what;
+				EXPECT_EQ(gp.m_removed_frames, std::vector<int>({1, 2})) << what;
+			}
+		}
+	}
+}
+
+
+TEST_F(SparseGPTest, FrameCapUsesScaleFactors) {
+
+	ASSERT_GE(struc_1->m_noa, 5) << "Needs at least 5 atoms";
+
+	// Frames 1-3 are from struc_2: atoms 1 and 2 of frames 1 and 3 are exact copies, and so is atom 3 of frames 2 and 3
+	const std::vector<std::vector<int> > frame_atoms = { {}, {0, 1, 2}, {3}, {1, 2, 3}, {0} };
+
+	// c = 0 on these atoms, 1 elsewhere
+	const std::vector<std::vector<int> > zero_c = { {0, 1, 2}, {3} };
+
+	// Zero on frame 1's atoms: frame 1 scores 0 and goes, then frames 2 and 3 tie on their copied atom 3 and the older goes.
+	// Zero on atom 3: frame 2 scores 0 and goes, then frame 3, whose other envs are copies, scores below frame 1
+	const std::vector<std::vector<int> > expected = { {0, 3, 4}, {0, 1, 4} };
+
+	for (int v = 0; v < 2; v++) {
+
+		CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
+		gp.m_frame_cap = 3;
+		gp.m_frame_buffer = 2;
+		gp.m_frame_cap_method = XFLARE_FRAME_CAP_SCALED_LOCAL;
+
+		gp.m_frame_cap_scale.assign(kernels.size(), std::vector<double>(struc_1->m_noa, 1.0));
+		for (size_t k = 0; k < kernels.size(); k++)
+			for (int a : zero_c[v])
+				gp.m_frame_cap_scale[k][a] = 0.0;
+
+		for (int f = 0; f < 5; f++) {
+			const CXF_Structure& s = ((f == 0) || (f == 4)) ? *struc_1 : *struc_2;
+			gp.add_training_structure(s);
+			if (f == 0)
+				gp.add_all_environments(s, false);
+			else
+				gp.add_specific_environments(s, per_kernel(frame_atoms[f]), false);
+		}
+
+		EXPECT_EQ(gp.m_ref_frame_ids, expected[v]) << "c = 0 on variant " << v;
+		expect_frames_consistent(gp, "variant " + std::to_string(v));
+	}
+}
+
+
+TEST_F(SparseGPTest, FrameCapAfterEnvCURPrune) {
+
+	ASSERT_GE(struc_1->m_noa, 5) << "Needs at least 5 atoms";
+
+	const std::vector<std::vector<int> > frame_atoms = { {}, {0, 1, 2}, {3}, {1, 2, 3}, {0} };
+
+	for (int method : {XFLARE_FRAME_CAP_SCALED_LOCAL, XFLARE_FRAME_CAP_FEWEST_ENVS}) {
+
+		const std::string what = (method == XFLARE_FRAME_CAP_SCALED_LOCAL) ? "scaled_local" : "fewest_envs";
+
+		// A pass as soon as there are 3 frames, so from frame 2 on every step has one
+		CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
+		gp.m_frame_cap = 2;
+		gp.m_frame_buffer = 1;
+		gp.m_frame_cap_method = method;
+
+		// A CUR pass at every frame, with a flat cap of 3 envs per type, so env CUR prunes before the frame cap
+		gp.m_CUR_buffer_threshold.assign(kernels.size(), 1);
+		gp.m_avg_env_per_type.assign(kernels.size(), 0);
+		gp.m_min_env_per_type.assign(kernels.size(), 3);
+
+		for (int f = 0; f < 5; f++) {
+			const CXF_Structure& s = ((f == 0) || (f == 4)) ? *struc_1 : *struc_2;
+			gp.add_training_structure(s);
+			if (f == 0)
+				gp.add_all_environments(s, true);
+			else
+				gp.add_specific_environments(s, per_kernel(frame_atoms[f]), true);
+
+			// Frame 0 has more than 3 atoms of a type, so env CUR prunes that type to 3 at once
+			if (f == 0)
+				for (size_t k = 0; k < kernels.size(); k++) {
+					const std::vector<int> & n = gp.m_sparse_descriptors[k].m_n_clusters_by_type;
+					ASSERT_EQ(n[argmax_type(n)], 3) << what << ", kernel " << k << ": env CUR did not prune";
+				}
+
+			EXPECT_LE(gp.m_n_strucs, 2) << what << ", after frame " << f;
+		}
+
+		// Frame 0 holds the only env of atom 4's type, the others go one per step
+		EXPECT_EQ(gp.m_ref_frame_ids, std::vector<int>({0, 4})) << what;
+		expect_frames_consistent(gp, what);
+
+		// Neither env CUR nor the frame cap empties a type
+		for (size_t k = 0; k < kernels.size(); k++) {
+			const std::vector<int> & n = gp.m_sparse_descriptors[k].m_n_clusters_by_type;
+			for (size_t t = 0; t < n.size(); t++) {
+				if (first_atom_of_type(*struc_1, (int)t) >= 0) {
+					EXPECT_GT(n[t], 0) << what << ", kernel " << k << ", type " << t;
+				}
+			}
+		}
+	}
+}
+
+
+TEST_F(SparseGPTest, FrameCapRemovesEmptyFrameFirst) {
+
+	for (int method : {XFLARE_FRAME_CAP_SCALED_LOCAL, XFLARE_FRAME_CAP_FEWEST_ENVS}) {
+
+		CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
+		gp.m_frame_cap = 3;
+		gp.m_frame_buffer = 1;
+		gp.m_frame_cap_method = method;
+
+		gp.add_training_structure(*struc_1);
+		gp.add_all_environments(*struc_1, false);
+		gp.add_training_structure(*struc_2);
+		gp.add_specific_environments(*struc_2, per_kernel({0, 1}), false);
+		gp.add_training_structure(*struc_2);
+		gp.add_specific_environments(*struc_2, per_kernel({}), false); // No envs
+		gp.add_training_structure(*struc_2);
+		gp.add_specific_environments(*struc_2, per_kernel({2}), false);
+
+		// Without a CUR pass the empty frame 2 stays until the cap. Frame 0 holds the only env of atom 4's type,
+		// and of frames 1 and 2 the empty one costs nothing, so it goes although frame 1 is older
+		EXPECT_EQ(gp.m_ref_frame_ids, std::vector<int>({0, 1, 3})) << "method " << method;
+		EXPECT_EQ(gp.m_removed_frames, std::vector<int>({2})) << "method " << method;
+		expect_frames_consistent(gp, "method " + std::to_string(method));
+	}
+}
+
+
+TEST_F(SparseGPTest, FrameCapKeepsLastEnvOfType) {
+
+	ASSERT_GE(struc_1->m_noa, 5) << "Needs at least 5 atoms";
+	ASSERT_EQ(first_atom_of_type(*struc_1, struc_1->m_species[4]), 4) << "Atom 4 must be the only one of its type in frames 0 and 2";
+	ASSERT_NE(struc_1->m_species[1], struc_1->m_species[0]) << "Atom 0 must be the only one of its type in frames 0 and 2";
+	ASSERT_EQ(struc_1->m_species[2], struc_1->m_species[1]) << "Atoms 1-3 must have the same type";
+	ASSERT_EQ(struc_1->m_species[3], struc_1->m_species[1]) << "Atoms 1-3 must have the same type";
+
+	for (int method : {XFLARE_FRAME_CAP_SCALED_LOCAL, XFLARE_FRAME_CAP_FEWEST_ENVS}) {
+		for (int frame_2_has_atom_0 = 0; frame_2_has_atom_0 <= 1; frame_2_has_atom_0++) {
+
+			const std::string what = "method " + std::to_string(method) + ", atom 0 in frame 2: " + std::to_string(frame_2_has_atom_0);
+
+			CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
+			gp.m_frame_cap = 2;
+			gp.m_frame_buffer = 1;
+			gp.m_frame_cap_method = method;
+
+			// Atom 4 scores 0, so frame 1 would be the first to go with scaled_local too
+			std::vector<double> scale(struc_1->m_noa, 1.0);
+			scale[4] = 0.0;
+			gp.m_frame_cap_scale.assign(kernels.size(), scale);
+
+			// Frame 1 has the fewest envs, but the only ones of atom 4's type; frame 0 the only ones of atom 0's type,
+			// unless the newest frame 2 has atom 0 too
+			gp.add_training_structure(*struc_1);
+			gp.add_specific_environments(*struc_1, per_kernel({0, 1, 2, 3}), false);
+			gp.add_training_structure(*struc_1);
+			gp.add_specific_environments(*struc_1, per_kernel({4}), false);
+			gp.add_training_structure(*struc_1);
+			gp.add_specific_environments(*struc_1, frame_2_has_atom_0 ? per_kernel({0, 1, 2}) : per_kernel({1, 2, 3}), false);
+
+			if (frame_2_has_atom_0) {
+				// Frame 0 goes instead of frame 1
+				EXPECT_EQ(gp.m_ref_frame_ids, std::vector<int>({1, 2})) << what;
+				EXPECT_EQ(gp.m_removed_frames, std::vector<int>({0})) << what;
+			} else {
+				// Both hold the last env of a type: the cap is missed and nothing goes
+				EXPECT_EQ(gp.m_n_strucs, 3) << what;
+				EXPECT_TRUE(gp.m_removed_frames.empty()) << what;
+			}
+			expect_frames_consistent(gp, what);
+		}
+	}
+}
+
+
+TEST_F(SparseGPTest, FrameCapSubtractsFromCURBuffer) {
+
+	ASSERT_GE((int)kernels.size(), 2) << "Needs at least two kernels";
+
+	CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
+	gp.m_frame_cap = 2;
+	gp.m_frame_buffer = 1;
+	gp.m_frame_cap_method = XFLARE_FRAME_CAP_FEWEST_ENVS;
+
+	gp.add_training_structure(*struc_1);
+	gp.add_all_environments(*struc_1, false);
+	gp.add_training_structure(*struc_2);
+	gp.add_specific_environments(*struc_2, per_kernel({0, 1, 2}), false);
+
+	// Kernel 0 subtracts from 5 per type, kernel 1 from 0, where the subtraction stops at 0
+	std::vector<std::vector<int> > before(kernels.size()), n_before(kernels.size());
+	for (size_t k = 0; k < kernels.size(); k++) {
+		gp.m_CUR_buffer[k].assign(gp.m_CUR_buffer[k].size(), (k == 0) ? 5 : 0);
+		before[k] = gp.m_CUR_buffer[k];
+		n_before[k] = gp.m_sparse_descriptors[k].m_n_clusters_by_type;
+	}
+
+	// The newest frame triggers a pass, which removes frame 1
+	gp.add_training_structure(*struc_2);
+	gp.add_specific_environments(*struc_2, per_kernel({3}), false);
+	ASSERT_EQ(gp.m_removed_frames, std::vector<int>({1}));
+
+	bool clamped = false;
+	for (size_t k = 0; k < kernels.size(); k++) {
+		const std::vector<int>& n_after = gp.m_sparse_descriptors[k].m_n_clusters_by_type;
+		std::vector<int> added(n_after.size(), 0);
+		for (int atom : gp.m_sparse_indices[k].back())
+			added[gp.m_training_structures.back()->m_species[atom]]++;
+		for (size_t t = 0; t < n_after.size(); t++) {
+			const int removed = n_before[k][t] + added[t] - n_after[t];
+			const int expected = std::max(0, before[k][t] + added[t] - removed);
+			if (before[k][t] + added[t] - removed < 0)
+				clamped = true;
+			EXPECT_EQ(gp.m_CUR_buffer[k][t], expected) << "kernel " << k << ", type " << t;
+		}
+	}
+	EXPECT_TRUE(clamped) << "No type exercised the stop at 0";
+}
+
+
+TEST_F(SparseGPTest, FrameCapMergesRemovedFramesWithEmptyFrameDrop) {
+
+	CXF_SparseGP gp(m_IN, kernels, descriptors, sigma_e, sigma_f, sigma_s);
+	gp.m_frame_cap_method = XFLARE_FRAME_CAP_FEWEST_ENVS;
+	gp.m_CUR_buffer_threshold.assign(kernels.size(), 1);
+	gp.m_avg_env_per_type.assign(kernels.size(), 0);
+	gp.m_min_env_per_type.assign(kernels.size(), 1000);
+
+	// No cap yet: frame 0 all envs, frame 1 none, frames 2 and 3 a few
+	gp.add_training_structure(*struc_1);
+	gp.add_all_environments(*struc_1, false);
+	gp.add_training_structure(*struc_2);
+	gp.add_specific_environments(*struc_2, per_kernel({}), false);
+	gp.add_training_structure(*struc_2);
+	gp.add_specific_environments(*struc_2, per_kernel({0, 1}), false);
+	gp.add_training_structure(*struc_2);
+	gp.add_specific_environments(*struc_2, per_kernel({0, 1, 2}), false);
+	ASSERT_EQ(gp.m_n_strucs, 4);
+
+	// A cap far below the frame count, as after a restart with a lower frame_cap
+	gp.m_frame_cap = 2;
+	gp.m_frame_buffer = 1;
+	gp.add_training_structure(*struc_1);
+	gp.add_specific_environments(*struc_1, per_kernel({2}), true);
+
+	// The CUR pass drops the empty frame 1, then the cap frames 2 and 3: all numbered before both removals
+	EXPECT_EQ(gp.m_removed_frames, std::vector<int>({1, 2, 3}));
+	EXPECT_EQ(gp.m_ref_frame_ids, std::vector<int>({0, 4}));
+	expect_frames_consistent(gp, "merged removal");
+}
+
+
+// ------------------------------------------------------------
 // Remove Reference Structures (After Frame Drop)
 // ------------------------------------------------------------
 // After dropping a frame the matrix sizes must stay mutually consistent, and the

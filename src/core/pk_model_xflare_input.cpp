@@ -95,6 +95,11 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_matrix", "Kuu",         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "scoring_method", "sequential",  PK_DATABASE_SOURCE_DEFAULT );
 
+	m_pDBModelSection->CreateMissingEntry_Integer( "frame_cap",        -1,             PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "frame_buffer",     20,             PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Flag(    "frame_cap_method", "scaled_local", PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Integer( "frame_cap_root",   4,              PK_DATABASE_SOURCE_DEFAULT );
+
 	m_pDBModelSection->CreateMissingEntry_Integer( "ref_initial",    2,             PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Flag(    "ref_trigger",    "rms_local",   PK_DATABASE_SOURCE_DEFAULT );
@@ -396,6 +401,96 @@ int CPKModel_XFlare::Parse_Input() {
 
 		if (cur_given)
 			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: CUR settings are ignored because sparse_method = None.\n\n" );
+	}
+
+
+	// The frame cap does not need CUR; -1 sets it automatically
+	if (!m_pDBModelSection->GetInteger( m_iFrameCap, "frame_cap", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if ((m_iFrameCap != -1) && (m_iFrameCap != 0) && (m_iFrameCap < 2)) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"frame_cap\" must be -1 (automatic), 0 (no cap) or at least 2, but %d was given in %s.\n\n",
+			m_iFrameCap, PKDatabaseLineString( li ).c_str() );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	const double max_memory = m_IN.GetMaxMemory();
+
+	if (m_iFrameCap == -1) {
+
+		if (max_memory > 0.0) {
+
+			m_iFrameCap = FrameCapFromMemory( max_memory );
+
+			if (m_iFrameCap < 2) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Could not set \"frame_cap\" automatically from max_memory = %g GiB.\n\n",
+					max_memory );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on max_memory = %g GiB).\n",
+				m_iFrameCap, max_memory );
+
+		} else {
+
+			if (GetAtomCount() <= 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"frame_cap\" = -1 needs the atom count, but the system has %d atoms.\n\n",
+					GetAtomCount() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			// About 200,000 atoms in all kept frames, e.g. 400 frames of 500 atoms
+			const int total_atom_count = 200000;
+			m_iFrameCap = std::max( 2, total_atom_count / GetAtomCount() );
+
+			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on %d atoms per frame).\n",
+				m_iFrameCap, GetAtomCount() );
+		}
+
+	} else {
+
+		if (max_memory > 0.0)
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: max_memory is ignored because frame_cap is set in %s.\n\n",
+				PKDatabaseLineString( li ).c_str() );
+
+		if (m_iFrameCap > 0)
+			m_IN.pkiprintf( "The frame count is capped at %d reference frames.\n", m_iFrameCap );
+	}
+
+	if (!m_pDBModelSection->GetInteger( m_iFrameBuffer, "frame_buffer", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (m_iFrameBuffer < 1) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"frame_buffer\" must be at least 1, but %d was given in %s.\n\n",
+			m_iFrameBuffer, PKDatabaseLineString( li ).c_str() );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	if (!m_pDBModelSection->GetFlag( ts, "frame_cap_method", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (Match( ts, "scaled_local" )) {
+
+		m_iFrameCapMethod = XFLARE_FRAME_CAP_SCALED_LOCAL;
+
+	} else if (Match( ts, "fewest_envs" )) {
+
+		m_iFrameCapMethod = XFLARE_FRAME_CAP_FEWEST_ENVS;
+
+	} else {
+
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Unknown frame cap method \"%s\" in %s.\n\n",
+			ts.c_str(), PKDatabaseLineString( li ).c_str() );
+		return PK_ERR_INVALID_FILE_FORMAT;
+	}
+
+	if (!m_pDBModelSection->GetInteger( m_iFrameCapRoot, "frame_cap_root", "CPKModel_XFlare::Parse_Input()", &li ))
+		return PK_ERR_INVALID_FILE_FORMAT;
+
+	if (m_iFrameCapRoot < 1) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"frame_cap_root\" must be at least 1, but %d was given in %s.\n\n",
+			m_iFrameCapRoot, PKDatabaseLineString( li ).c_str() );
+		return PK_ERR_INVALID_FILE_FORMAT;
 	}
 
 
@@ -3006,6 +3101,90 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 		}
 
 		if (!m_pDBModelSection->CreateOrReplaceEntry_Flag( "scoring_method", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "frame_cap" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "frame_cap", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "frame_buffer" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "frame_buffer", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "frame_cap_method" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_FLAG) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Flag after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Flag( "frame_cap_method", pval->ConstFlag().c_str(), PK_DATABASE_SOURCE_HOST ))
+			return PK_ERR_INVALID_PARAMETER;
+
+	/*******************************************************************************************************/
+	} else if (Match( m_pTempParameter->m_sParameterName, "frame_cap_root" )) {
+	/*******************************************************************************************************/
+
+		if (m_pTempParameter->m_oaValues.size() != 1) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		pval = m_pTempParameter->m_oaValues[ 0 ];
+
+		if (pval->m_iType != PK_PARAMETER_TYPE_INTEGER) {
+			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Integer after \"%s\", found %s.\n\n",
+				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
+			return PK_ERR_INVALID_PARAMETER;
+		}
+
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Integer( "frame_cap_root", pval->ConstInteger(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/

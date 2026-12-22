@@ -44,6 +44,9 @@ prokyon_set_host_is_cp2k( const int instance );
 // Set the maximum desired thread count
 prokyon_set_max_threads( const int instance, const int i );
 
+// Optional: Memory in GiB that sizes xFlare's frame cap (frame_cap = -1)
+prokyon_set_max_memory( const int instance, const double gib );
+
 // Send the CP2K print level to Prokyon
 prokyon_set_printlevel( const int instance, const int i );
 
@@ -221,6 +224,7 @@ extern "C" int prokyon_destroy_instance( const int instance );
 extern "C" int prokyon_set_host_is_cp2k( const int instance );
 
 extern "C" int prokyon_set_max_threads( const int instance, const int i );
+extern "C" int prokyon_set_max_memory( const int instance, const double gib );
 extern "C" int prokyon_set_printlevel( const int instance, const int i );
 extern "C" int prokyon_set_console_color( const int instance, const int i );
 extern "C" int prokyon_set_basename( const int instance, const char *s );

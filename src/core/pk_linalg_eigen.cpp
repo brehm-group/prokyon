@@ -5181,6 +5181,22 @@ double CPKLinAlg_Eigen::MatMaxAbsRowSum( const CPKLAMatrixD_Eigen & M ) {
 
 
 
+// The same bound for the square block of M at rows and columns offset .. offset + size - 1, read in place
+double CPKLinAlg_Eigen::MatMaxAbsRowSum( const CPKLAMatrixD_Eigen & M, int offset, int size ) {
+	const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)M.m_pMatrix;
+	if ((offset < 0) || (size < 0) || (offset + size > mat.rows()) || (offset + size > mat.cols())) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::MatMaxAbsRowSum(): Error: Block at offset %d with size %d exceeds the %ld x %ld matrix.\n\n",
+			offset, size, (long)mat.rows(), (long)mat.cols() );
+		PKABORT;
+	}
+	if (size == 0)
+		return 0.0;
+	return mat.block( offset, offset, size, size ).cwiseAbs().rowwise().sum().maxCoeff();
+}
+
+
+
+
 // Greedy sequential removal by largest diag((M + shift*I)^-1) - the exact
 // sequential counterpart of DiagRegInverse's one-shot scores.
 // After each removal the survivors' scores are re-computed via the Schur
@@ -5346,6 +5362,260 @@ std::vector<int> CPKLinAlg_Eigen::DiagRegInvSeqDiscard( const CPKLAMatrixD_Eigen
 
 	PK_TIMER_STOP_3( LINALG_SeqDiscard );
 	return id_discard;
+}
+
+
+
+
+// Greedy sequential removal of whole groups of indices (e.g. reference frames) by the lowest score
+//     score_g = sum_{e in g} ( weight_e * rho_e )^(1/root),   rho_e = [ (W_SS)^-1 ]_ee / M_ee,
+// summed over the blocks M (symmetric PSD, e.g. the type blocks of Kuu). W = (M + shift*I)^-1 over the
+// indices still alive, S the alive indices of group g in the block. By the Schur complement,
+// [ (W_SS)^-1 ]_ee is what remains of M_ee + shift once all indices outside S explain e, so rho_e is
+// the normalized uncertainty of e after all of group g is gone. Removing group g downdates the
+// blocks it touches,
+//     W_next = W - W_:S (W_SS)^-1 W_S:   (rows/cols S become 0),
+// and only the groups in these blocks are rescored.
+//
+// Block b is the square block of *mats[b] at rows and columns offsets[b] .. offsets[b] + group[b].size() - 1,
+// read in place. group[b][i] is the group of index i of block b, weight[b][i] its weight (a weight <= 0 adds 0).
+// A group with removable[g] = 0 stays, and so does a group that holds all alive indices of a block.
+// A group without indices scores 0. Among scores within tie_rel_tol of the lowest, the lowest group
+// (i.e., oldest) is removed first. Stops after n_remove groups, or earlier when no group is removable.
+//
+// A failed Cholesky of W_SS (roundoff after many downdates) refreshes the block, re-inverted over
+// its alive indices, as in DiagRegInvSeqDiscard.
+//
+// Returns the removed groups, ascending.
+std::vector<int> CPKLinAlg_Eigen::SeqDiscardGroups( const std::vector<const CPKLAMatrixD_Eigen*> & mats, const std::vector<int> & offsets,
+		const std::vector<double> & shifts, const std::vector<std::vector<int> > & group, const std::vector<std::vector<double> > & weight,
+		const std::vector<char> & removable, int n_remove, int root, double tie_rel_tol ) {
+
+	const int n_blocks = (int)mats.size();
+	const int n_groups = (int)removable.size();
+
+	if (((int)offsets.size() != n_blocks) || ((int)shifts.size() != n_blocks) || ((int)group.size() != n_blocks) ||
+			((int)weight.size() != n_blocks)) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiscardGroups(): Error: %d blocks, but %d offsets, %d shifts, %d group lists and %d weight lists.\n\n",
+			n_blocks, (int)offsets.size(), (int)shifts.size(), (int)group.size(), (int)weight.size() );
+		PKABORT;
+	}
+
+	if (root < 1) {
+		m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiscardGroups(): Error: root must be at least 1, but is %d.\n\n", root );
+		PKABORT;
+	}
+
+	std::vector<int> removed;
+
+	if (n_remove <= 0)
+		return removed;
+
+	PK_TIMER_START_3( LINALG_SeqDiscardGroups );
+
+	// members[ b ][ g ]: the alive indices of group g in block b, ascending
+	std::vector<std::vector<std::vector<int> > > members( n_blocks, std::vector<std::vector<int> >( n_groups ) );
+	std::vector<int> n_alive( n_blocks, 0 );
+
+	for (int b = 0; b < n_blocks; b++) {
+		const int n = (int)group[ b ].size();
+		if ((int)weight[ b ].size() != n) {
+			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiscardGroups(): Error: Block %d has %d groups, but %d weights.\n\n",
+				b, n, (int)weight[ b ].size() );
+			PKABORT;
+		}
+		if ((offsets[ b ] < 0) || (offsets[ b ] + n > mats[ b ]->GetRows()) || (offsets[ b ] + n > mats[ b ]->GetCols())) {
+			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiscardGroups(): Error: Block %d at offset %d with %d indices exceeds its %d x %d matrix.\n\n",
+				b, offsets[ b ], n, mats[ b ]->GetRows(), mats[ b ]->GetCols() );
+			PKABORT;
+		}
+		for (int i = 0; i < n; i++) {
+			if ((group[ b ][ i ] < 0) || (group[ b ][ i ] >= n_groups)) {
+				m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiscardGroups(): Error: group[%d][%d] = %d is out of range (%d groups).\n\n",
+					b, i, group[ b ][ i ], n_groups );
+				PKABORT;
+			}
+			members[ b ][ group[ b ][ i ] ].push_back( i );
+		}
+		n_alive[ b ] = n;
+	}
+
+	// (M + shift*I)^-1 over the alive indices of block b, 0 in the rows/cols of the others, with the same retry as DiagRegInverse
+	auto invert = [&]( int b ) -> Eigen::MatrixXd {
+		const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)mats[ b ]->m_pMatrix;
+		const int off = offsets[ b ];
+		const int n = (int)group[ b ].size();
+		std::vector<int> ids;
+		ids.reserve( n_alive[ b ] );
+		for (int g = 0; g < n_groups; g++)
+			ids.insert( ids.end(), members[ b ][ g ].begin(), members[ b ][ g ].end() );
+		std::sort( ids.begin(), ids.end() );
+		const int m = (int)ids.size();
+		Eigen::MatrixXd A( m, m );
+		for (int c = 0; c < m; c++)
+			for (int r = 0; r < m; r++)
+				A( r, c ) = mat( off + ids[ r ], off + ids[ c ] );
+		const int max_attempts = 5;
+		double shift = shifts[ b ];
+		Eigen::LLT<Eigen::MatrixXd> llt;
+		for (int attempt = 0; ; attempt++) {
+			Eigen::MatrixXd A_shifted = A;
+			A_shifted.diagonal().array() += shift;
+			PK_TIMER_START_3( LINALG_Cholesky_Actual );
+			llt.compute( A_shifted );
+			PK_TIMER_STOP_3( LINALG_Cholesky_Actual );
+			if (llt.info() == Eigen::Success)
+				break;
+			if (attempt == max_attempts) {
+				m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiscardGroups(): Error: Cholesky failed, block %d is not positive definite.\n\n", b );
+				PKABORT;
+			}
+			shift *= 100.0;
+			m_IN.pkiprintf( "CPKLinAlg_Eigen::SeqDiscardGroups(): Cholesky failed, retrying with shift %.4g\n", shift );
+		}
+		const Eigen::MatrixXd A_inv = llt.solve( Eigen::MatrixXd::Identity( m, m ) );
+		Eigen::MatrixXd W_b = Eigen::MatrixXd::Zero( n, n );
+		for (int c = 0; c < m; c++)
+			for (int r = 0; r < m; r++)
+				W_b( ids[ r ], ids[ c ] ) = A_inv( r, c );
+		return W_b;
+	};
+
+	std::vector<Eigen::MatrixXd> W( n_blocks );
+	for (int b = 0; b < n_blocks; b++)
+		W[ b ] = invert( b );
+
+	const int max_refreshes = 5; // max number of re-factorizations per block
+	std::vector<int> n_refreshes( n_blocks, 0 );
+
+	auto refresh = [&]( int b ) {
+		if (n_refreshes[ b ] == max_refreshes) {
+			m_IN.pkiprintf_err( "\nCPKLinAlg_Eigen::SeqDiscardGroups(): Error: block %d lost positive definiteness after %d refreshes.\n\n",
+				b, max_refreshes );
+			PKABORT;
+		}
+		n_refreshes[ b ]++;
+		m_IN.pkiprintf( "CPKLinAlg_Eigen::SeqDiscardGroups(): refreshing block %d (%d/%d)\n", b, n_refreshes[ b ], max_refreshes );
+		W[ b ] = invert( b );
+	};
+
+	// The Cholesky factor of W_SS of group g in block b, refreshing the block until it succeeds
+	auto factor_W_SS = [&]( int b, int g, Eigen::LLT<Eigen::MatrixXd> & llt ) {
+		const std::vector<int> & S = members[ b ][ g ];
+		const int m = (int)S.size();
+		Eigen::MatrixXd X( m, m );
+		for (;;) {
+			for (int c = 0; c < m; c++)
+				for (int r = 0; r < m; r++)
+					X( r, c ) = W[ b ]( S[ r ], S[ c ] );
+			llt.compute( X );
+			// Eigen's LLT can pass a non-finite matrix
+			if ((llt.info() == Eigen::Success) && llt.matrixLLT().diagonal().allFinite())
+				return;
+			refresh( b );
+		}
+	};
+
+	// Contribution of group g in block b to its score
+	auto score_part = [&]( int b, int g ) -> double {
+		const std::vector<int> & S = members[ b ][ g ];
+		const int m = (int)S.size();
+		if (m == 0)
+			return 0.0;
+		Eigen::LLT<Eigen::MatrixXd> llt;
+		factor_W_SS( b, g, llt );
+		// diag( (W_SS)^-1 )_i = || column i of L^-1 ||^2
+		const Eigen::MatrixXd L_inv = llt.matrixL().solve( Eigen::MatrixXd::Identity( m, m ) );
+		const Eigen::VectorXd d = L_inv.colwise().squaredNorm().transpose();
+		const Eigen::MatrixXd & mat = *(Eigen::MatrixXd*)mats[ b ]->m_pMatrix;
+		const int off = offsets[ b ];
+		double s = 0.0;
+		for (int i = 0; i < m; i++) {
+			const double m_ee = mat( off + S[ i ], off + S[ i ] );
+			const double v = (m_ee > 0.0) ? weight[ b ][ S[ i ] ] * d( i ) / m_ee : 0.0;
+			if (v > 0.0)
+				s += (root == 1) ? v : std::pow( v, 1.0 / root );
+		}
+		return s;
+	};
+
+	// part[ g ][ b ]: the score of group g in block b, for the removable groups
+	std::vector<std::vector<double> > part( n_groups, std::vector<double>( n_blocks, 0.0 ) );
+	for (int g = 0; g < n_groups; g++)
+		if (removable[ g ])
+			for (int b = 0; b < n_blocks; b++)
+				part[ g ][ b ] = score_part( b, g );
+
+	std::vector<char> gone( n_groups, 0 );
+	std::vector<double> score( n_groups, 0.0 );
+	std::vector<char> candidate( n_groups, 0 );
+
+	while ((int)removed.size() < n_remove) {
+
+		// The lowest score among the removable groups that do not hold the last alive indices of a block ...
+		bool found = false;
+		double smin = 0.0;
+		for (int g = 0; g < n_groups; g++) {
+			candidate[ g ] = 0;
+			if (!removable[ g ] || gone[ g ])
+				continue;
+			bool last = false;
+			for (int b = 0; b < n_blocks; b++)
+				if (!members[ b ][ g ].empty() && ((int)members[ b ][ g ].size() == n_alive[ b ]))
+					last = true;
+			if (last)
+				continue;
+			candidate[ g ] = 1;
+			score[ g ] = 0.0;
+			for (int b = 0; b < n_blocks; b++)
+				score[ g ] += part[ g ][ b ];
+			if (!found || (score[ g ] < smin))
+				smin = score[ g ];
+			found = true;
+		}
+		if (!found)
+			break;
+
+		// ... then the lowest (oldest) group among its near-ties
+		int g_rm = -1;
+		for (int g = 0; g < n_groups; g++) {
+			if (candidate[ g ] && (score[ g ] <= smin * (1.0 + tie_rel_tol))) {
+				g_rm = g;
+				break;
+			}
+		}
+
+		// Downdate every block the group touches, then rescore the groups left in it
+		for (int b = 0; b < n_blocks; b++) {
+			const std::vector<int> S = members[ b ][ g_rm ];
+			const int m = (int)S.size();
+			if (m == 0)
+				continue;
+			Eigen::LLT<Eigen::MatrixXd> llt;
+			factor_W_SS( b, g_rm, llt );
+			Eigen::MatrixXd W_S( W[ b ].rows(), m );
+			for (int c = 0; c < m; c++)
+				W_S.col( c ) = W[ b ].col( S[ c ] );
+			W[ b ].noalias() -= W_S * llt.solve( W_S.transpose() );
+			for (int c = 0; c < m; c++) {
+				W[ b ].row( S[ c ] ).setZero();
+				W[ b ].col( S[ c ] ).setZero();
+			}
+			members[ b ][ g_rm ].clear();
+			n_alive[ b ] -= m;
+			for (int g = 0; g < n_groups; g++)
+				if (removable[ g ] && !gone[ g ] && (g != g_rm) && !members[ b ][ g ].empty())
+					part[ g ][ b ] = score_part( b, g );
+		}
+
+		gone[ g_rm ] = 1;
+		removed.push_back( g_rm );
+	}
+
+	std::sort( removed.begin(), removed.end() );
+
+	PK_TIMER_STOP_3( LINALG_SeqDiscardGroups );
+	return removed;
 }
 
 
