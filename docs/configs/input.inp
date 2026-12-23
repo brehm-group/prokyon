@@ -4,7 +4,7 @@
 # Default: the global OpenMP setting. A value set by the host through prokyon_set_max_threads() takes precedence
 max_threads = 32
 
-# Memory in GiB that sizes xFlare's frame cap when frame_cap = -1 (default: 0 = not used)
+# Memory in GiB that sizes xFlare's frame cap when frame_cap = -1 (default: 0 = not used); not supported yet
 # A value set by the host through prokyon_set_max_memory() takes precedence
 #max_memory = 0
 
@@ -71,12 +71,12 @@ restart = false
 	zbl_export_pot = false
 
 	# Noise hyperparameters: assumed standard deviation of the reference labels around the model
-	# Energy noise per atom (kJ/mol) (default: 0.5)
-	noise_e = 0.5
-	# Force noise per Cartesian component (kJ/mol/Angstrom) (default: 10.0)
-	noise_f = 10.0
-	# Stress noise per tensor component (kJ/mol/Angstrom^3) (default: 0.06)
-	noise_s = 0.06
+	# Energy noise per atom (kJ/mol) (default: 0.05)
+	noise_e = 0.05
+	# Force noise per Cartesian component (kJ/mol/Angstrom) (default: 5.0)
+	noise_f = 5.0
+	# Stress noise per tensor component (kJ/mol/Angstrom^3) (default: 0.01)
+	noise_s = 0.01
 	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 10)
 	optimize_hyps = 10
 
@@ -93,8 +93,8 @@ restart = false
 	ref_thresh = 10.0
 	# rms_local: reference steps interval while RMSL stays at ref_thresh (default: 15)
 	ref_interval = 15
-	# rms_local: exponent of the sum; 0 gives equidistant reference steps at each ref_interval (default: 4.0)
-	ref_exponent = 4.0
+	# rms_local: exponent of the sum; 0 gives equidistant reference steps at each ref_interval (default: 6.0)
+	ref_exponent = 6.0
 	# Number of past reference steps used to fit scaling factors (default: 5)
 	ref_history = 5
 
@@ -129,8 +129,10 @@ restart = false
 	# Write the sparse atom clusters/environments to clusters.xyz (default: false)
 	# Positions relative to the central atom, reference forces in kJ/mol/Angstrom
 	write_clusters = false
-	# Write each reference frame to structures.xyz (extended XYZ), including frames CUR drops later (default: false)
-	write_archive = false
+	# Write each reference frame to structures.xyz (extended XYZ), including frames CUR drops later (default: true)
+	# If the host sends isolated-atom energies, the file starts with one single-atom frame per element (config_type=IsolatedAtom),
+	# which MACE reads as E0s with --energy_key=energy and ASE older than 3.23 (newer versions give E0s of zero)
+	write_archive = true
 	# Unit of energies, forces and stress in structures.xyz: {kJ, kcal, eV} (default: eV)
 	# kJ = kJ/mol, kcal = kcal/mol; a restart with another unit backs up the old archive
 	archive_unit = eV
@@ -139,22 +141,22 @@ restart = false
 	export_radial_basis = false
 
 	# One <Kernel> section per GP kernel; several kernels are allowed
-	# Without any <Kernel> section, the default option shown here is used
+	# Without any <Kernel> section, two kernels (B2 and B1) are used
 	<Kernel>
 
 		# Kernel type: {NDP} (default: NDP)
 		type = NDP
 		# Kernel exponent, an integer >= 1 (default: 2)
 		power = 2
-		# Kernel signal amplitude (kJ/mol) (default: 100.0)
+		# Kernel signal amplitude (kJ/mol) (default: B1: 200.0, B2: 100.0, B3: 100.0)
 		sigma = 100.0
 		# Score metric for adding atom environments to the sparse set: {raw_local, scaled_local} (default: scaled_local)
 		# raw_local    : local uncertainty of this kernel
 		# scaled_local : local uncertainty of this kernel, scaled per atom to a force error over the last ref_history reference steps
 		env_selector = scaled_local
-		# Score above which an environment is added (default: raw_local: 0.001, in [0, 1]; scaled_local: 15.0 kJ/mol/Angstrom, in the range of the expected force errors)
+		# Score above which an environment is added (default: raw_local: 0.001, in [0, 1]; scaled_local: B1: 20.0, B2: 10.0, B3: 15.0 kJ/mol/Angstrom, in the range of the expected force errors)
 		# 0 = no threshold: the env_add_max highest scores, or only the high_err_nenvs atom environments if env_add_max = 0
-		env_thresh = 15.0
+		env_thresh = 10.0
 		# Maximum number of uncertain atom environments per reference frame to add to the sparse set (default: 0 = all)
 		env_add_max = 0
 		# CUR: minimum number of newly collected sparse atom environments for this kernel to trigger its CUR sparsification (default: 400)
@@ -167,7 +169,7 @@ restart = false
 		# Exactly one <Descriptor> per kernel
 		<Descriptor>
 
-			# Descriptor type: {B1, B2, B2_Simple, B2_Norm, B3} (default: B2)
+			# Descriptor type: {B1, B2, B3} (B2_Simple and B2_Norm are also available, but not on the fast branch)
 			type = B2
 
 			# How the cutoff matrix is built from cutoff value(s) {uniform, central, neighbor, pairs}:
@@ -177,8 +179,8 @@ restart = false
 			# pairs    : requires n*(n+1)/2 values, the cutoff per pair of species, e.g. {c_11, c_12, c_13, c_22, c_23, c_33} for 3 species
 			# Species are ordered by first appearance in the trajectory
 			cutoff_mode = uniform
-			# Cutoff radius in Angstrom (default: B1: 7.0, B2: 3.7, B3: 2.8)
-			cutoff = 3.7
+			# Cutoff radius in Angstrom (default: B1: 7.0, B2: 3.8, B3: 2.8)
+			cutoff = 3.8
 			# Cutoff function: {quadratic, polynomial, rational_hermite} (default: rational_hermite)
 			# quadratic        : (cutoff - r)^2
 			# polynomial       : smooth polynomial of Klicpera et al. (arXiv:2003.03123) with exponent cutoff_polynomial_expo

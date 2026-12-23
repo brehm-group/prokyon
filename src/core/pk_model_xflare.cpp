@@ -94,12 +94,12 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fUnitFactor( 1.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_fMaxCutoff( 0.0 ),
 		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_iInitialRef( 2 ),
-		m_fThresholdRef( 10.0 ), m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 4.0 ),
+		m_fThresholdRef( 10.0 ), m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 6.0 ),
 		m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ), m_bCURSeqScores( true ),
 		m_iCURMethod( XFLARE_CUR_KUU ), m_iFrameCap( -1 ), m_iFrameBuffer( 20 ),
 		m_iFrameCapMethod( XFLARE_FRAME_CAP_SCALED_LOCAL ), m_iFrameCapRoot( 4 ),
 		m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ), m_sArchiveUnit( "eV" ),
-		m_bWriteArchive( false ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
+		m_bWriteArchive( true ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
 		m_bWriteClusters( false ), m_bClustersStarted( false ), m_bStateStarted( false ),
 		m_bStateOutdated( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ),
 		m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
@@ -1947,10 +1947,65 @@ int CPKModel_XFlare::StartArchive() {
 	if (!m_bArchiveStarted) {
 		a = OpenFileWrite( m_sArchiveFileName.c_str() );
 		m_bArchiveStarted = true;
+		WriteIsolatedAtomsToArchive( a );
 		fclose( a );
 	}
 
 	return PK_SUCCESS;
+}
+
+
+
+
+/**
+ * @brief Write the isolated-atom energies to the start of the `structures.xyz` archive.
+ *
+ * One frame per species with `config_type=IsolatedAtom`, from which MACE takes its E0s.
+ * Energies are written in `archive_unit`.
+ */
+void CPKModel_XFlare::WriteIsolatedAtomsToArchive( FILE *a ) const {
+
+	int z, z2;
+
+	if (m_SYS.m_faIsolatedAtomEnergy.empty())
+		return;
+
+	for (z=0;z<m_SYS.m_iNSpecies;z++) {
+
+		int n = 0;
+		double sum = 0.0, emin = 0.0, emax = 0.0;
+
+		for (z2=0;z2<m_SYS.GetAtomCount();z2++) {
+
+			if (m_SYS.m_iaType[ z2 ] != z)
+				continue;
+
+			const double e = m_SYS.m_faIsolatedAtomEnergy[ z2 ];
+
+			if ((n == 0) || (e < emin))
+				emin = e;
+			if ((n == 0) || (e > emax))
+				emax = e;
+
+			sum += e;
+			n++;
+		}
+
+		double ener = emin;
+
+		// One energy per species in the archive. The average keeps the sum over all atoms of a frame
+		if (emax - emin > 1.0e-6) {
+			ener = sum / n;
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::WriteIsolatedAtomsToArchive(): Warning: The isolated-atom energies of %s range from %f to %f kJ mol^-1, writing the average %f to \"%s\".\n\n",
+				m_SYS.m_saTypes[ z ].c_str(), emin, emax, ener, m_sArchiveFileName.c_str() );
+		}
+
+		fprintf( a, "1\n" );
+		fprintf( a, "pbc=\"F F F\" Properties=species:S:1:pos:R:3:forces:R:3 config_type=IsolatedAtom energy=%.12f\n",
+				 ener * m_fArchiveEnergyFactor );
+		fprintf( a, "%2s  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f  %18.12f\n",
+				 m_SYS.m_saTypes[ z ].c_str(), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 );
+	}
 }
 
 
@@ -1984,6 +2039,9 @@ int CPKModel_XFlare::WriteStructureToArchive( const CPKSnapshot_XFlare *snap ) {
 		a = fopen( m_sArchiveFileName.c_str(), "wb" );
 
 		m_bArchiveStarted = true;
+
+		if (a != NULL)
+			WriteIsolatedAtomsToArchive( a );
 
 	} else
 		a = fopen( m_sArchiveFileName.c_str(), "a+b" );

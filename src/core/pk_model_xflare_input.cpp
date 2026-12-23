@@ -105,11 +105,11 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Flag(    "ref_trigger",    "rms_local",   PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Integer( "ref_history",    5,             PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real(    "ref_interval",   15.0,          PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "ref_exponent",   4.0,           PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "ref_exponent",   6.0,           PK_DATABASE_SOURCE_DEFAULT );
 
-	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_e",   0.5,    "kJ mol^-1",        PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_f",   10.0,   "kJ mol^-1 A^-1",   PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_s",   0.06,   "kJ mol^-1 A^-3",   PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_e",   0.05,   "kJ mol^-1",        PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_f",   5.0,    "kJ mol^-1 A^-1",   PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_s",   0.01,   "kJ mol^-1 A^-3",   PK_DATABASE_SOURCE_DEFAULT );
 
 	// The default threshold depends on the trigger; an invalid trigger is reported in Parse_Input()
 	if (m_pDBModelSection->GetFlag_Silent( ts, "ref_trigger" )) {
@@ -129,7 +129,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Boolean( "forced_ml",      false,         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Boolean( "timing_no_restart",  false,     PK_DATABASE_SOURCE_DEFAULT );
 
-	m_pDBModelSection->CreateMissingEntry_Boolean( "write_archive",  false,         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "write_archive",  true,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Boolean( "write_clusters", false,         PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "archive_unit",   "eV",          PK_DATABASE_SOURCE_DEFAULT );
 
@@ -147,14 +147,19 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Boolean( "export_radial_basis",  false,         PK_DATABASE_SOURCE_DEFAULT );
 
 
-	// No kernels set yet --> Add default kernel
+	// No kernels set yet --> Add default kernels (B2 and B1)
 
 	if (!m_pDBModelSection->SubsectionExists( "Kernel" )) {
 
-		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_DEFAULT );
+		// All other kernel and descriptor entries are inserted below, in the same way as for kernels from the input
 
-		// All kernel and descriptor entries are inserted below, in the same way as for kernels from the input
-		sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
+		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Flag( "type", "B2", PK_DATABASE_SOURCE_DEFAULT );
+
+		sec_kernel = m_pDBModelSection->CreateSubsection( "Kernel", PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc = sec_kernel->CreateSubsection( "Descriptor", PK_DATABASE_SOURCE_DEFAULT );
+		sec_desc->CreateMissingEntry_Flag( "type", "B1", PK_DATABASE_SOURCE_DEFAULT );
 	}
 
 
@@ -166,16 +171,23 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		sec_kernel->CreateMissingEntry_Flag(       "type",               "NDP",               PK_DATABASE_SOURCE_DEFAULT );
 		sec_kernel->CreateMissingEntry_Integer(    "power",              2,                   PK_DATABASE_SOURCE_DEFAULT );
-		sec_kernel->CreateMissingEntry_Real_Unit(  "sigma",              100.0, "kJ mol^-1",  PK_DATABASE_SOURCE_DEFAULT );
+
+		// The defaults of sigma and env_thresh depend on the descriptor type
+		sec_desc = sec_kernel->GetNextSubsectionByName( "Descriptor" );
+		const bool has_type = (sec_desc != NULL) && sec_desc->GetFlag_Silent( ts, "type" );
+		const bool is_b1 = has_type && Match( ts, "B1" );
+		const bool is_b3 = has_type && Match( ts, "B3" );
+
+		sec_kernel->CreateMissingEntry_Real_Unit(  "sigma",  is_b1 ? 200.0 : 100.0, "kJ mol^-1",  PK_DATABASE_SOURCE_DEFAULT );
 
 		sec_kernel->CreateMissingEntry_Flag(       "env_selector",       "scaled_local",      PK_DATABASE_SOURCE_DEFAULT );
 
-		// The default threshold depends on the selector; an invalid selector is reported in Parse_Input()
+		// The default threshold also depends on the selector; an invalid selector is reported in Parse_Input()
 		if (sec_kernel->GetFlag_Silent( ts, "env_selector" )) {
 			if (Match( ts, "raw_local" ))
 				sec_kernel->CreateMissingEntry_Real(      "env_thresh",  0.001,                    PK_DATABASE_SOURCE_DEFAULT );
 			else
-				sec_kernel->CreateMissingEntry_Real_Unit( "env_thresh",  15.0,  "kJ mol^-1 A^-1",  PK_DATABASE_SOURCE_DEFAULT );
+				sec_kernel->CreateMissingEntry_Real_Unit( "env_thresh",  is_b1 ? 20.0 : (is_b3 ? 15.0 : 10.0),  "kJ mol^-1 A^-1",  PK_DATABASE_SOURCE_DEFAULT );
 		}
 
 		sec_kernel->CreateMissingEntry_Integer( "env_add_max",           0,       PK_DATABASE_SOURCE_DEFAULT );
@@ -220,7 +232,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 		} else { // B2 or other
 
-			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    3.7,  "A",  PK_DATABASE_SOURCE_DEFAULT );
+			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    3.8,  "A",  PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  8,          PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "lmax",      3,          PK_DATABASE_SOURCE_DEFAULT );
 			sec_kernel->CreateMissingEntry_Integer( "nenvs_avg", 2000,       PK_DATABASE_SOURCE_DEFAULT );

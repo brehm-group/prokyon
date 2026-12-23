@@ -97,7 +97,7 @@ prokyon_set_periodicity( const int instance, const int px, const int py, const i
 prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx );
 
 // Optional: Sets the isolated-atom energies in kJ mol^-1, one per atom in the order of the labels,
-// after the atom count (stored, but not used by the model yet)
+// after the atom count (written to the start of the archive file, but not used by the model)
 prokyon_set_isolated_atom_energies( const int instance, const int nval, const double *pval );
 
 

@@ -438,6 +438,10 @@ private:
 	int WriteStructureToArchive( const CPKSnapshot_XFlare *snap );
 
 
+	// One single-atom frame per species, only if the host has set the isolated-atom energies
+	void WriteIsolatedAtomsToArchive( FILE *a ) const;
+
+
 	// ref_id: stable training frame ID, written as "ref_index". new_file: start s without a backup
 	int WriteStructureToRestart( const CPKSnapshot_XFlare *snap, int ref_id, const char *s, const bool new_file = false );
 
