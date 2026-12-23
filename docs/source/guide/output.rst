@@ -7,7 +7,9 @@ name gets the prefix ``<base name>-``.
 * ``prokyon.log``: the run's log file.
 * ``prokyon.restart``: the reference frames of the current model.
 * ``prokyon.state``: counters and model state for exact restarts.
-* ``structures.xyz``: every reference frame as extended XYZ in ASE format (``write_archive = true``).
+* ``structures.xyz``: every reference frame as extended XYZ in ASE format (unless
+  ``write_archive = false``). If the host sends isolated-atom energies, a new file starts with
+  one single-atom frame per element (``config_type=IsolatedAtom``).
 * ``clusters.xyz``: the sparse atomic environments (``write_clusters = true``).
 * ``radial-basis-kernel*.csv``: the radial basis functions (``export_radial_basis = true``).
 * ``zbl-potential.csv``: the ZBL potential pair energies (``zbl_export_pot = true``).

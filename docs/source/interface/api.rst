@@ -161,8 +161,27 @@ Called after :c:func:`prokyon_initialize_instance`, before the model is selected
 
 .. c:function:: int prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx )
 
-   Optional. Sets the frozen atoms by their 0-based indices. The list is stored, but the
-   model does not use it yet.
+   Optional. Sets the frozen atoms by their 0-based indices, after the atom count. A second
+   call replaces the list; ``nidx = 0`` means no frozen atoms, and ``pidx`` may then be
+   ``NULL``. The list is stored, but the model does not use it yet.
+
+   :returns: ``PK_ERR_INVALID_PARAMETER`` if ``nidx`` is negative or an index is out of
+      range, in which case the old list is kept; ``PK_ERR_INVALID_CALL`` after
+      :c:func:`prokyon_model_initialize`.
+
+.. c:function:: int prokyon_set_isolated_atom_energies( const int instance, const int nval, const double *pval )
+
+   Optional. Sets the energies of the isolated atoms in :math:`\mathrm{kJ\,mol^{-1}}`, one
+   value per atom in the order of the labels, after the atom count. A second call replaces
+   the values.
+
+   The model does not use them. A new ``structures.xyz`` starts with one single-atom frame
+   per element that holds this energy, for training other potentials on the file. If the
+   atoms of an element have different energies, their average is written, with a warning.
+
+   :returns: ``PK_ERR_INVALID_PARAMETER`` if ``nval`` differs from the atom count or a value
+      is not finite; ``PK_ERR_INVALID_CALL`` if the atom count is not set, or after
+      :c:func:`prokyon_model_initialize`.
 
 
 Model setup

@@ -62,7 +62,7 @@ Example:
    prokyon_model_setparameter_flag( inst, "ref_trigger", "rms_local" );
    prokyon_model_setparameter_real( inst, "ref_thresh", 10.0 );
    prokyon_model_setparameter_int ( inst, "ref_initial", 2 );
-   prokyon_model_setparameter_bool( inst, "write_archive", 1 );
+   prokyon_model_setparameter_bool( inst, "write_archive", 0 );
 
    int opt[ 2 ] = { 5, 20 };
    prokyon_model_setparameter_intarray( inst, "optimize_hyps", 2, opt );
@@ -79,6 +79,11 @@ input file: ``<Kernel>`` sections, each with one ``<Descriptor>`` section).
   ``B2_Simple``, ``B2_Norm`` or ``B3``).
 * Per-kernel and per-descriptor parameters go to the **last** kernel and its descriptor.
   Without any kernel, the first such call creates one.
+
+If neither the host nor the input file defines a kernel, the model uses two: a B2 and a B1.
+A single per-kernel value from the host, such as ``cutoff``, already creates a kernel, so the
+model then has only this one (B2 by default). To change a value and keep both kernels, send
+both, as in the example below.
 
 The first ``Kernel`` or ``Descriptor`` call from the host replaces all kernels of the input
 file, with a warning. So send ``Kernel`` and ``Descriptor`` first: if the host has already

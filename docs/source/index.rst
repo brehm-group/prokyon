@@ -175,7 +175,7 @@ All file names get the prefix ``<base name>-`` when the host sets a base name.
    * - ``prokyon.state``
      - Model state needed for exact restarts.
    * - ``structures.xyz``
-     - Every reference frame as extended XYZ (with ``write_archive = true``).
+     - Every reference frame as extended XYZ (unless ``write_archive = false``).
    * - ``clusters.xyz``
      - The sparse atomic environments (with ``write_clusters = true``).
 

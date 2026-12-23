@@ -71,7 +71,8 @@ input file. After this call, the instance settings are fixed.
    prokyon_set_atom_count( inst, natoms );
    prokyon_set_atom_labels( inst, natoms, labels );
    prokyon_set_periodicity( inst, 1, 1, 1 );
-   prokyon_set_frozen_atoms( inst, nfrozen, frozen_idx );   /* optional */
+   prokyon_set_frozen_atoms( inst, nfrozen, frozen_idx );               /* optional */
+   prokyon_set_isolated_atom_energies( inst, natoms, atom_energies );   /* optional */
 
 * The atom count comes first. The label count must match it.
 * Labels are element symbols, one per atom, in the order the host uses for positions and
@@ -79,7 +80,9 @@ input file. After this call, the instance settings are fixed.
   numbered in the order they first appear.
 * :c:func:`prokyon_set_periodicity` takes 1 (periodic) or 0 for x, y and z. Call it once.
   With any periodic direction, the cell must be sent in every step.
-* Frozen atoms are stored but not used by the model yet.
+* Frozen atoms (0-based indices) and isolated-atom energies (one per atom, in the order of
+  the labels) can be set after the atom count and until the model is initialized. The model
+  uses neither; the energies are written to the start of a new ``structures.xyz``.
 
 The atom count, labels and periodicity cannot change during the run.
 
