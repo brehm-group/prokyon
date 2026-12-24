@@ -86,7 +86,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	std::string ts;
 
 
-	m_pDBModelSection->CreateMissingEntry_Boolean( "train_stress",   true,          PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "predict_stress", true,          PK_DATABASE_SOURCE_DEFAULT );
 
 	//m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "QR",          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Flag(    "solver_method",  "Cholesky",    PK_DATABASE_SOURCE_DEFAULT );
@@ -109,7 +109,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_e",   0.05,   "kJ mol^-1",        PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_f",   5.0,    "kJ mol^-1 A^-1",   PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_s",   0.01,   "kJ mol^-1 A^-3",   PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_s",   0.005,  "kJ mol^-1 A^-3",   PK_DATABASE_SOURCE_DEFAULT );
 
 	// The default threshold depends on the trigger; an invalid trigger is reported in Parse_Input()
 	if (m_pDBModelSection->GetFlag_Silent( ts, "ref_trigger" )) {
@@ -126,7 +126,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 
 	m_pDBModelSection->CreateMissingEntry_Integer( "optimize_hyps",  10,            PK_DATABASE_SOURCE_DEFAULT );
 
-	m_pDBModelSection->CreateMissingEntry_Boolean( "forced_ml",      false,         PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Boolean( "train",          true,          PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Boolean( "timing_no_restart",  false,     PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Boolean( "write_archive",  true,          PK_DATABASE_SOURCE_DEFAULT );
@@ -235,8 +235,8 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 			sec_desc->CreateMissingEntry_Real_Unit( "cutoff",    3.8,  "A",  PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "nbas_rad",  8,          PK_DATABASE_SOURCE_DEFAULT );
 			sec_desc->CreateMissingEntry_Integer(   "lmax",      3,          PK_DATABASE_SOURCE_DEFAULT );
-			sec_kernel->CreateMissingEntry_Integer( "nenvs_avg", 2000,       PK_DATABASE_SOURCE_DEFAULT );
-			sec_kernel->CreateMissingEntry_Integer( "nenvs_min", 600,        PK_DATABASE_SOURCE_DEFAULT );
+			sec_kernel->CreateMissingEntry_Integer( "nenvs_avg", 2400,       PK_DATABASE_SOURCE_DEFAULT );
+			sec_kernel->CreateMissingEntry_Integer( "nenvs_min", 800,        PK_DATABASE_SOURCE_DEFAULT );
 		}
 
 		sec_desc->CreateMissingEntry_Flag( "cutoff_mode", "uniform", PK_DATABASE_SOURCE_DEFAULT );
@@ -589,12 +589,12 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	if (!m_pDBModelSection->GetBoolean( m_bForcedML, "forced_ml", "CPKModel_XFlare::Parse_Input()", &li ))
+	if (!m_pDBModelSection->GetBoolean( m_bTrain, "train", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
-	// forced_ml never trains, so a fresh run has no model for its first step
-	if (m_bForcedML && (m_IN.GetRestart() == 0)) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: forced_ml = true in %s predicts with the model from a restart file and needs restart = true.\n\n",
+	// Without training, a fresh run has no model for its first step
+	if (!m_bTrain && (m_IN.GetRestart() == 0)) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: train = false in %s predicts with the model from a restart file and needs restart = true.\n\n",
 			PKDatabaseLineString( li ).c_str() );
 		return PK_ERR_INVALID_FILE_FORMAT;
 	}
@@ -762,16 +762,21 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	// Switches off what the host or pktool's traj_str turned on
-	bool train_stress;
+	// Switches off what pktool's traj_str turned on; the request of a host takes precedence
+	bool predict_stress;
 
-	if (!m_pDBModelSection->GetBoolean( train_stress, "train_stress", "CPKModel_XFlare::Parse_Input()", &li ))
+	if (!m_pDBModelSection->GetBoolean( predict_stress, "predict_stress", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
-	if (!train_stress && m_bPredictStress) {
-		m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: train_stress = false in %s: stress training and prediction are off, the request of the host is ignored. Reference stresses are only stored.\n\n",
-			PKDatabaseLineString( li ).c_str() );
-		m_bPredictStress = false;
+	if (!predict_stress && m_bPredictStress) {
+		if (m_IN.GetHostSoftware() != PK_HOST_STANDALONE)
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: predict_stress = false in %s is ignored, the host requests the stress tensor.\n\n",
+				PKDatabaseLineString( li ).c_str() );
+		else {
+			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: predict_stress = false in %s: stress training and prediction are off, reference stresses are only stored.\n\n",
+				PKDatabaseLineString( li ).c_str() );
+			m_bPredictStress = false;
+		}
 	}
 
 
@@ -2737,27 +2742,6 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "train_stress" )) {
-	/*******************************************************************************************************/
-
-		if (m_pTempParameter->m_oaValues.size() != 1) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected one value after \"%s\", found " PK_PF_ST ".\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), m_pTempParameter->m_oaValues.size() );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		pval = m_pTempParameter->m_oaValues[ 0 ];
-
-		if (pval->m_iType != PK_PARAMETER_TYPE_BOOLEAN) {
-			m_IN.pkiprintf_err( "\nCPKModel_XFlare::SetModelParameter_Process(): Error: Expected Boolean after \"%s\", found %s.\n\n",
-				m_pTempParameter->m_sParameterName.c_str(), PKModelParameterTypeString( pval->m_iType ) );
-			return PK_ERR_INVALID_PARAMETER;
-		}
-
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Boolean( "train_stress", pval->ConstBoolean(), PK_DATABASE_SOURCE_HOST ))
-			return PK_ERR_INVALID_PARAMETER;
-
-	/*******************************************************************************************************/
 	} else if (Match( m_pTempParameter->m_sParameterName, "nenvs_min" )) {
 	/*******************************************************************************************************/
 
@@ -2982,7 +2966,7 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/
-	} else if (Match( m_pTempParameter->m_sParameterName, "forced_ml" )) {
+	} else if (Match( m_pTempParameter->m_sParameterName, "train" )) {
 	/*******************************************************************************************************/
 
 		if (m_pTempParameter->m_oaValues.size() != 1) {
@@ -2999,7 +2983,7 @@ int CPKModel_XFlare::SetModelParameter_Process() {
 			return PK_ERR_INVALID_PARAMETER;
 		}
 
-		if (!m_pDBModelSection->CreateOrReplaceEntry_Boolean( "forced_ml", pval->ConstBoolean(), PK_DATABASE_SOURCE_HOST ))
+		if (!m_pDBModelSection->CreateOrReplaceEntry_Boolean( "train", pval->ConstBoolean(), PK_DATABASE_SOURCE_HOST ))
 			return PK_ERR_INVALID_PARAMETER;
 
 	/*******************************************************************************************************/

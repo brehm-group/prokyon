@@ -104,7 +104,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_bStateOutdated( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ),
 		m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
 		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ),
-		m_bForcedML( false ), m_bTimingNoRestart( false ), m_bBranchLoadFast( false ),
+		m_fLast_err_rmse_s( -1.0 ), m_fLast_err_delta_p( 0.0 ),
+		m_bTrain( true ), m_bTimingNoRestart( false ), m_bBranchLoadFast( false ),
 		m_bBranchPredMeanFast( false ), m_bBranchPredVarFast( false ), m_bBranchTrainFast( false ),
 		m_bZBLRepulsion( false ), m_fZBLAlpha( 0.95 ), m_bZBLExportPotential( false ),
 		m_bExportRadialBasis( false ), m_mZBLManualBondLengths( inst ), m_pImpl( NULL ) {
@@ -726,6 +727,11 @@ int CPKModel_XFlare::QueryModelStatus_Int( const char *s, int idx, int & result 
 
 		result = SpeciesCount();
 
+	} else if (strcmp_nocase( s, "Frame_Count" ) == 0) {
+
+		// Training structures including restored ones, 0 for a model without data
+		result = (m_pImpl->m_pSGPModel != NULL) ? GetNumRefStructs() : 0;
+
 	} else if (strcmp_nocase( s, "Stress_Label_Count" ) == 0) {
 
 		// 6 per trained frame with a stress tensor
@@ -783,6 +789,16 @@ int CPKModel_XFlare::QueryModelStatus_Real( const char *s, int idx, double & res
 	} else if (strcmp_nocase( s, "err_max" ) == 0) {
 
 		result = m_fLast_err_max;
+
+	} else if (strcmp_nocase( s, "err_rmse_s" ) == 0) {
+
+		// Stress errors in kJ mol^-1 Angstrom^-3; -1 if the last reference step had none
+		result = m_fLast_err_rmse_s;
+
+	} else if (strcmp_nocase( s, "err_delta_p" ) == 0) {
+
+		// Signed, so only valid if err_rmse_s is not -1
+		result = m_fLast_err_delta_p;
 
 	} else {
 
@@ -1014,7 +1030,7 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 		return PK_SUCCESS;
 	}
 
-	if (m_bForcedML) {
+	if (!m_bTrain) {
 
 		i = 1; // We enforce ML steps even if uncertain
 
@@ -1133,7 +1149,7 @@ int CPKModel_XFlare::Predict() {
 
 	bool loc_unc_already_computed;
 
-	if (!m_bForcedML) {
+	if (m_bTrain) {
 
 		ret = PredictUncertainties();
 
@@ -1323,8 +1339,8 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		return PK_ERR_INVALID_CALL;
 	}
 
-	if (m_bForcedML) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Cannot train with forced_ml = true.\n\n" );
+	if (!m_bTrain) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: Training is switched off (train = false).\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -1355,6 +1371,10 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 			m_fReferenceEnergyOffset );
 	}
 
+
+	// Stays like this in the first frame, and without a predicted or reference stress tensor
+	m_fLast_err_rmse_s  = -1.0;
+	m_fLast_err_delta_p = 0.0;
 
 	if (m_oaTrainingStructures.size() == 0) {
 
@@ -1387,6 +1407,9 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		}
 
 		pfs->CalcForceDeviation( m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
+
+		if (m_bPredictStress && pfs->m_bRefStressTensorSet)
+			pfs->CalcStressDeviation( m_fLast_err_rmse_s, m_fLast_err_delta_p );
 
 		// Compute real force error (per-component RMS, the unit of high_err_thresh and of the scaled local uncertainty)
 		pfs->CalcAtomForceDeviation( pfs->m_faRealForceError );
@@ -2935,6 +2958,10 @@ void CPKModel_XFlare::GetNumEnvironmentsBySpecies( std::vector<int> & res, int k
 	res.resize( GetSystem()->m_iNSpecies );
 	for (z=0;z<GetSystem()->m_iNSpecies;z++)
 		res[ z ] = 0;
+
+	// Created with the first training structure
+	if (m_pImpl->m_pSGPModel->m_sparse_descriptors.empty())
+		return;
 
 	for (z=0;z<GetSystem()->m_iNSpecies;z++) {
 		if (kernel == -1) {

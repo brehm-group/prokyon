@@ -103,6 +103,10 @@ public:
 	int CalcAtomForceDeviation( std::vector<double> & atomic ) const;
 
 
+	// RMSE over the 9 components and signed pressure error (trace / 3), predicted - reference
+	int CalcStressDeviation( double & rmse, double & delta_p ) const;
+
+
 	// warn_close_pairs: warn about a pair below 0.8 times its ZBL cutoff (false for the frames restored on a restart)
 	bool ComputeZBLForces( bool warn_close_pairs );
 

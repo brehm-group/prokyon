@@ -495,6 +495,30 @@ int CPKSnapshot::CalcForceDeviation( double & mae, double & rmse, double & max )
 
 
 
+int CPKSnapshot::CalcStressDeviation( double & rmse, double & delta_p ) const {
+
+	int z;
+	double tf;
+
+	rmse = 0;
+	delta_p = 0;
+
+	for (z=0;z<9;z++) {
+		tf = m_mPredictedStressTensor[ z ] - m_mReferenceStressTensor[ z ];
+		rmse += tf * tf;
+	}
+
+	rmse = sqrt( rmse / 9.0 );
+
+	for (z=0;z<3;z++)
+		delta_p += (m_mPredictedStressTensor( z, z ) - m_mReferenceStressTensor( z, z )) / 3.0;
+
+	return PK_SUCCESS;
+}
+
+
+
+
 int CPKSnapshot::CalcAtomForceDeviation( std::vector<double> & atomic ) const {
 
 	int i, k;
