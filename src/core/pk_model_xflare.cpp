@@ -584,11 +584,23 @@ int CPKModel_XFlare::InitializeModel() {
 
 	// This code can only run after the model is already flagged as "initialized"...
 
+	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> Memory and Training Frames >>>>\n\n" );
+
+	// Get installed physical system memory in bytes
+	const double temp_system_ram_installed = get_total_physical_memory_bytes();
+
+	m_IN.pkiprintf( "  The system has %s of installed memory.\n", FormatBytes( temp_system_ram_installed ).c_str() );
+
+	const double max_memory = m_IN.GetMaxMemory();
+
 	if (m_iFrameCap == -1) {
 
-		const double max_memory = m_IN.GetMaxMemory();
-
 		if (max_memory > 0.0) {
+
+			m_IN.pkiprintf( "  A memory limit of %s was set by the user.\n", FormatBytes( max_memory*1024.0*1024.0*1024.0 ).c_str() );
+
+			if (max_memory*1024.0*1024.0*1024.0 > 0.75*temp_system_ram_installed)
+				m_IN.pkiprintf_warn( "\n  Warning: This is more than 75%% of the machine's installed memory.\n\n" );
 
 			m_iFrameCap = FrameCapFromMemory( max_memory );
 
@@ -598,10 +610,11 @@ int CPKModel_XFlare::InitializeModel() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
-			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on max_memory = %g GiB).\n",
-				m_iFrameCap, max_memory );
+			m_IN.pkiprintf( "  --> Resulting training frame limit is %d.\n", m_iFrameCap );
 
 		} else {
+
+			m_IN.pkiprintf( "  Neither memory limit nor frame limit was set by the user.\n" );
 
 			if (GetAtomCount() <= 0) {
 				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"frame_cap\" = -1 needs the atom count, but the system has %d atoms.\n\n",
@@ -609,14 +622,38 @@ int CPKModel_XFlare::InitializeModel() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
+			m_iFrameCap = FrameCapFromMemory( 0.75*temp_system_ram_installed/1024.0/1024.0/1024.0 );
+
+			m_IN.pkiprintf( "  Using 75%% of the installed memory would allow for %d training frames.\n", m_iFrameCap );
+
 			// About 200,000 atoms in all kept frames, e.g. 400 frames of 500 atoms
 			const int total_atom_count = 200000;
-			m_iFrameCap = std::max( 2, total_atom_count / GetAtomCount() );
 
-			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on %d atoms per frame).\n",
-				m_iFrameCap, GetAtomCount() );
+			if (total_atom_count / GetAtomCount() < m_iFrameCap) {
+				m_iFrameCap = std::max( 2, total_atom_count / GetAtomCount() );
+				m_IN.pkiprintf( "  --> However, that looks to large. Using %d as a training frame limit instead.\n", m_iFrameCap );
+			} else
+				m_IN.pkiprintf( "  --> Taking this value as training frame limit.\n", m_iFrameCap );
+		}
+
+	} else { // Frame cap != -1
+
+		m_IN.pkiprintf( "  A training frame limit of %d was set by the user.\n", m_iFrameCap );
+
+		const double tmp_mem = EstimateMaxMemory( (CPKSnapshot_XFlare*)m_pPreviewSnapshot, m_iFrameCap );
+
+		m_IN.pkiprintf( "  That corresponds of a maximum memory consumption of %s.\n", FormatBytes( tmp_mem ).c_str() );
+
+		if (tmp_mem*1024.0*1024.0*1024.0 > 0.75*temp_system_ram_installed)
+			m_IN.pkiprintf_warn( "\n  Warning: This is more than 75%% of the machine's installed memory.\n\n" );
+
+		if (max_memory > 0.0) {
+			m_IN.pkiprintf_warn( "\n  Warning: A memory limit of %s was also set, but this is ignored (frame limit precedes).\n\n",
+				FormatBytes( max_memory*1024.0*1024.0*1024.0 ).c_str() );
 		}
 	}
+
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Memory and Training Frames <<<<\n\n" );
 
 
 	if (m_IN.HostIsCP2k())
