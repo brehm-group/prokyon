@@ -612,6 +612,9 @@ int CPKModel_XFlare::InitializeModel() {
 
 			m_IN.pkiprintf( "  --> Resulting training frame limit is %d.\n", m_iFrameCap );
 
+			if (m_iFrameCap < 50)
+				m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Allow more memory or reduce environment limit / descriptor count.\n\n" );
+
 		} else {
 
 			m_IN.pkiprintf( "  Neither memory limit nor frame limit was set by the user.\n" );
@@ -634,6 +637,9 @@ int CPKModel_XFlare::InitializeModel() {
 				m_IN.pkiprintf( "  --> However, that looks to large. Using %d as a training frame limit instead.\n", m_iFrameCap );
 			} else
 				m_IN.pkiprintf( "  --> Taking this value as training frame limit.\n", m_iFrameCap );
+
+			if (m_iFrameCap < 50)
+				m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Use a machine with more memory or reduce environment limit / descriptor count.\n\n" );
 		}
 
 	} else { // Frame cap != -1
