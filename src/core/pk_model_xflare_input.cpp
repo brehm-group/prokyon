@@ -9,7 +9,7 @@
 ######    On-the-fly Machine Learning   |___/                       ######
 ######        Force Field Library                                   ######
 ######                                                              ######
-######    https://prokyon-lib.org/                                  #####f#
+######    https://prokyon-lib.org/                                  ######
 ######                                                              ######
 ######    (c) Omid Shayestehpour, Hossam Elgabarty,                 ######
 ######        Robert Schade, Christian Dressler, Martin Brehm       ######

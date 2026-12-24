@@ -445,8 +445,6 @@ void CXF_ClusterDescriptor::add_clusters_by_type( const CXF_DescriptorValues & s
 			else
 				m_descriptors[ s ].ConservativeResize( old_n, m_n_descriptors );
 
-			m_IN.pkiprintf( "## CLDESC_descriptors s=%d now %d x %d\n", s+1, m_descriptors[ s ].GetRows(), m_descriptors[ s ].GetCols() );
-
 			m_descriptor_norms[ s ].ConservativeResize( old_n + add_n );
 			m_cutoff_values   [ s ].ConservativeResize( old_n + add_n );
 
