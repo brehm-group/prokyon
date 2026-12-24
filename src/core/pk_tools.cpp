@@ -62,6 +62,7 @@ const char *GetSourceVersion_pk_tools() {
 
 
 #ifdef _MSC_VER
+	#define NOMINMAX // The min() / max() macros shadow std::min / std::max ...
 	#include <windows.h>
 	#include <io.h>
 #else

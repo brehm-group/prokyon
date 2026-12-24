@@ -9,7 +9,7 @@
 ######    On-the-fly Machine Learning   |___/                       ######
 ######        Force Field Library                                   ######
 ######                                                              ######
-######    https://prokyon-lib.org/                                  ######
+######    https://prokyon-lib.org/                                  #####f#
 ######                                                              ######
 ######    (c) Omid Shayestehpour, Hossam Elgabarty,                 ######
 ######        Robert Schade, Christian Dressler, Martin Brehm       ######
@@ -428,38 +428,7 @@ int CPKModel_XFlare::Parse_Input() {
 
 	const double max_memory = m_IN.GetMaxMemory();
 
-	if (m_iFrameCap == -1) {
-
-		if (max_memory > 0.0) {
-
-			m_iFrameCap = FrameCapFromMemory( max_memory );
-
-			if (m_iFrameCap < 2) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Could not set \"frame_cap\" automatically from max_memory = %g GiB.\n\n",
-					max_memory );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on max_memory = %g GiB).\n",
-				m_iFrameCap, max_memory );
-
-		} else {
-
-			if (GetAtomCount() <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"frame_cap\" = -1 needs the atom count, but the system has %d atoms.\n\n",
-					GetAtomCount() );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			// About 200,000 atoms in all kept frames, e.g. 400 frames of 500 atoms
-			const int total_atom_count = 200000;
-			m_iFrameCap = std::max( 2, total_atom_count / GetAtomCount() );
-
-			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on %d atoms per frame).\n",
-				m_iFrameCap, GetAtomCount() );
-		}
-
-	} else {
+	if (m_iFrameCap >= 0) {
 
 		if (max_memory > 0.0)
 			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: max_memory is ignored because frame_cap is set in %s.\n\n",

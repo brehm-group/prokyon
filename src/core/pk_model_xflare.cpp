@@ -581,6 +581,44 @@ int CPKModel_XFlare::InitializeModel() {
 		return ret;
 	}
 
+
+	// This code can only run after the model is already flagged as "initialized"...
+
+	if (m_iFrameCap == -1) {
+
+		const double max_memory = m_IN.GetMaxMemory();
+
+		if (max_memory > 0.0) {
+
+			m_iFrameCap = FrameCapFromMemory( max_memory );
+
+			if (m_iFrameCap < 2) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not set \"frame_cap\" automatically from max_memory = %g GiB.\n\n",
+					max_memory );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on max_memory = %g GiB).\n",
+				m_iFrameCap, max_memory );
+
+		} else {
+
+			if (GetAtomCount() <= 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"frame_cap\" = -1 needs the atom count, but the system has %d atoms.\n\n",
+					GetAtomCount() );
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			// About 200,000 atoms in all kept frames, e.g. 400 frames of 500 atoms
+			const int total_atom_count = 200000;
+			m_iFrameCap = std::max( 2, total_atom_count / GetAtomCount() );
+
+			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on %d atoms per frame).\n",
+				m_iFrameCap, GetAtomCount() );
+		}
+	}
+
+
 	if (m_IN.HostIsCP2k())
 		m_IN.pkiprintf( "Model initialized successfully.\n\n" );
 
@@ -2958,13 +2996,159 @@ int CPKModel_XFlare::GetNumRefStructs() const {
 
 
 
-// A stub until the memory estimator replaces it
-int CPKModel_XFlare::FrameCapFromMemory( double max_memory ) const {
+double CPKModel_XFlare::EstimateMaxMemory( const CPKSnapshot_XFlare *psnap, int n_strucs ) const {
 
-	m_IN.pkiprintf_err( "\nCPKModel_XFlare::FrameCapFromMemory(): Error: max_memory (%g GiB) is not supported yet, set frame_cap instead.\n\n",
-		max_memory );
+	double mem = 0.0;
 
-	return -1;
+	const CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
+	const int n_atoms = m_SYS.GetAtomCount();
+	const int n_labels = (n_atoms*3 + 7) * n_strucs;
+	int envs_total = 0;
+
+
+	for (int z=0;z<KernelCount();z++) {
+
+		// Gather all relevant statistics
+
+		const CXF_DescriptorValues & pdv = pstr->m_descriptors[ z ];
+
+		const int n_descvals = pdv.m_n_descriptors; // Number of descriptor values per kernel
+
+		int nbtot = 0;
+		for (int z2=0;z2<(int)pdv.m_n_neighbors_by_type.size();z2++)
+			nbtot += pdv.m_n_neighbors_by_type[ z2 ];
+
+		int n_max_envs = 0;
+		std::vector<int> caps = m_pImpl->m_pSGPModel->CUR_type_caps( z );
+		for (int z2=0;z2<(int)m_SYS.m_iNSpecies;z2++)
+			n_max_envs += caps[ z2 ];
+		envs_total += n_max_envs;
+
+
+		// Cumulate memory per kernel
+
+		// Kuu block for this kernel
+		mem += (double)n_max_envs * n_max_envs * sizeof(double);
+		//m_IN.pkiprintf( "@ Kuu block k=%d, size=%s\n", z+1, FormatBytes( (double)n_max_envs * n_max_envs * sizeof(double) ).c_str() );
+
+		// Kuf block for this kernel
+		mem += (double)n_max_envs * n_labels * sizeof(double);
+		//m_IN.pkiprintf( "@ Kuf block k=%d, size=%s\n", z+1, FormatBytes( (double)n_max_envs * n_labels * sizeof(double) ).c_str() );
+
+		// DESCVALS_descriptors for this kernel (once per structure and species, same size for each structure)
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			mem += (double)n_strucs * n_descvals * n_atoms * PK_XFLARE_LOWPREC_DESC_VALS / 8;
+			//m_IN.pkiprintf( "@ DESCVALS_descriptors k=%d, size=%s\n", z+1, FormatBytes( (double)n_strucs * n_descvals * n_atoms * PK_XFLARE_LOWPREC_DESC_VALS / 8 ).c_str() );
+		#else
+			mem += (double)n_descvals * n_atoms * sizeof(double);
+		#endif
+
+		// CLDESC_descriptors for this kernel (once per species, scales with the number of total envs per species)
+		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
+			mem += (double)n_max_envs * n_descvals * PK_XFLARE_LOWPREC_DESC_VALS / 8;
+			//m_IN.pkiprintf( "@ CLDESC_descriptors k=%d, size=%s\n", z+1, FormatBytes( (double)n_max_envs * n_descvals * PK_XFLARE_LOWPREC_DESC_VALS / 8 ).c_str() );
+		#else
+			mem += (double)n_max_envs * n_descvals * sizeof(double);
+		#endif
+
+
+		// Descriptor specific structures
+
+		if (pdv.m_descriptor_force_dervs.size() != 0) { // B1
+
+			double tf = 0.0;
+			for (int z2=0;z2<(int)pdv.m_descriptor_force_dervs.size();z2++)
+				#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+					tf += (double)n_strucs * 3.0 * pdv.m_n_neighbors_by_type[ z2 ] * pdv.m_descriptor_force_dervs[ z2 ].GetCols() * PK_XFLARE_LOWPREC_FORCE_DERVS / 8;
+				#else
+					tf += (double)n_strucs * 3.0 * pdv.m_n_neighbors_by_type[ z2 ] * pdv.m_descriptor_force_dervs[ z2 ].GetCols() * sizeof(double);
+				#endif
+			mem += tf;
+			//m_IN.pkiprintf( "@ B1 sbfd k=%d, size=%s\n", z+1, FormatBytes( tf ).c_str() );
+
+		} else if (pdv.m_single_bond_force_dervs.GetCols() != 0) { // B2
+
+			const int n_sbfd_cols = pdv.m_single_bond_force_dervs.GetCols(); // Columns of single_bond_force_dervs per kernel
+
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+				mem += (double)n_strucs * 3 * nbtot * n_sbfd_cols * PK_XFLARE_LOWPREC_FORCE_DERVS / 8;
+				//m_IN.pkiprintf( "@ B2 sbfd k=%d, nbtot=%d, cols=%d, size=%s\n", z+1, nbtot, n_sbfd_cols, FormatBytes( (double)n_strucs * 3 * nbtot * n_sbfd_cols * PK_XFLARE_LOWPREC_FORCE_DERVS / 8 ).c_str() );
+			#else
+				mem += (double)n_strucs * 3 * nbtot * n_sbfd_cols * sizeof(double);
+			#endif
+
+			const int n_sbv_rows = pdv.m_single_bond_vals.GetRows();
+			mem += (double)n_strucs * n_sbv_rows * n_atoms * sizeof(double);
+			//m_IN.pkiprintf( "@ B2 sbv k=%d, size=%s\n", z+1, FormatBytes( (double)n_strucs * n_sbv_rows * n_atoms * sizeof(double) ).c_str() );
+
+		} else if (pdv.m_complex_single_bond_force_dervs.GetCols() != 0) { // B3
+
+			const int n_complex_sbfd_cols = pdv.m_complex_single_bond_force_dervs.GetCols(); // Columns of complex_single_bond_force_dervs per kernel
+
+			#ifdef PK_XFLARE_LOWPREC_FORCE_DERVS
+				mem += (double)n_strucs * 3 * nbtot * n_complex_sbfd_cols * 2 * PK_XFLARE_LOWPREC_FORCE_DERVS / 8;
+				//m_IN.pkiprintf( "@ B3 sbfd k=%d, nbtot=%d, cols=%d, size=%s\n", z+1, nbtot, n_complex_sbfd_cols, FormatBytes( (double)n_strucs * 3 * nbtot * n_complex_sbfd_cols * 2 * PK_XFLARE_LOWPREC_FORCE_DERVS / 8 ).c_str() );
+			#else
+				mem += n_strucs * 3 * nbtot * n_complex_sbfd_cols * 2 * sizeof(double);
+			#endif
+
+			const int n_complex_sbv_rows = pdv.m_complex_single_bond_vals.GetRows();
+			mem += (double)n_strucs * n_complex_sbv_rows * n_atoms * sizeof(double);
+			//m_IN.pkiprintf( "@ B3 sbv k=%d, size=%s\n", z+1, FormatBytes( (double)n_strucs * n_complex_sbv_rows * n_atoms * 2 * sizeof(double) ).c_str() );
+		}
+	}
+
+
+	// Sum of env.s over all kernels and species
+	const double kuu_size = (double)envs_total * envs_total * sizeof(double);
+
+
+	// Cumulate memory "not per kernel"
+
+	// Kuu matrix (stacked)
+	mem += kuu_size;
+	//m_IN.pkiprintf( "@ Kuu total, size=%s\n", FormatBytes( kuu_size ).c_str() );
+
+	// R_inv + L_inv
+	mem += 2.0 * kuu_size;
+
+	// CMat_e, CMat_f, CMat_s
+	mem += 3.0 * kuu_size;
+
+
+	return mem;
+}
+
+
+
+
+int CPKModel_XFlare::FrameCapFromMemory( double max_memory ) {
+
+	int n_strucs;
+
+	if (m_pPreviewSnapshot == NULL) {
+		m_IN.pkiprintf_warn( "\nCPKModel_XFlare::FrameCapFromMemory(): Warning: Cannot estimate memory before loading preview snapshot.\n\n" );
+		return -1;
+	}
+
+	CPKSnapshot_XFlare *psnap_xf = (CPKSnapshot_XFlare*)m_pPreviewSnapshot;
+
+	if (psnap_xf->m_pStructure == NULL)
+		LoadSnapshot( psnap_xf );
+
+	// Try how high we can go with nstrucs before hitting the limit.
+	// This is a stupid brute-force approach (as currently the memory consumption is linear in n_strucs,
+	// but it will still work if the memory will ever become non-linear in n_strucs).
+
+	for (n_strucs=1;n_strucs<10000;n_strucs++) {
+		const double mem = EstimateMaxMemory( (CPKSnapshot_XFlare*)m_pPreviewSnapshot, n_strucs );
+		//m_IN.pkiprintf( "@ %d %s\n", n_strucs, FormatBytes( mem ).c_str() );
+		if (mem > max_memory*1024.0*1024.0*1024.0)
+			return n_strucs-1;
+	}
+
+	// Only reached when n_strucs == 10000
+	return n_strucs;
 }
 
 
