@@ -3209,6 +3209,8 @@ int CPKModel_XFlare::FrameCapFromMemory( double max_memory ) {
 
 	for (n_strucs=1;n_strucs<10000;n_strucs++) {
 		const double mem = EstimateMaxMemory( (CPKSnapshot_XFlare*)m_pPreviewSnapshot, n_strucs );
+		if (mem <= 0.0) // Estimate failed somehow
+			return -1;
 		//m_IN.pkiprintf( "@ %d %s\n", n_strucs, FormatBytes( mem ).c_str() );
 		if (mem > max_memory*1024.0*1024.0*1024.0)
 			return n_strucs-1;
