@@ -464,7 +464,7 @@ private:
 	void PrintCURTypeCaps() const;
 
 
-	double EstimateMaxMemory( const CPKSnapshot_XFlare *psnap, int n_strucs ) const;
+	double EstimateMaxMemory( CPKSnapshot_XFlare *psnap, int n_strucs );
 
 
 	// The frame cap for max_memory GiB; below 2 = no estimate
