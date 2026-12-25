@@ -90,7 +90,8 @@ prokyon_set_atom_count( const int instance, const int count );
 // Sets the atom labels (once in the beginning)
 prokyon_set_atom_labels( const int instance, const int nlabels, const char **labels );
 
-// Sets the periodicity (once in the beginning, per Cartesian direction)
+// Sets the periodicity (once in the beginning, per Cartesian direction); all three or none,
+// one or two periodic directions return an error
 prokyon_set_periodicity( const int instance, const int px, const int py, const int pz );
 
 // Optional: Sets the frozen atoms, 0-based indices, after the atom count (stored, but not used by the model yet)
@@ -153,7 +154,8 @@ During the run:
 // Tell Prokyon that a new configuration will follow (once per step)
 prokyon_next_snapshot( const int instance );
 
-// Set the cell parameters for the current snapshot (in each step to allow NpT)
+// Set the cell parameters for the current snapshot (in each step to allow NpT);
+// ignored if the periodicity was set to 0, 0, 0
 prokyon_set_cell_vectors( const int instance, int nval, const double *pval );
 
 // Same as above, just simpler for orthorhombic cells

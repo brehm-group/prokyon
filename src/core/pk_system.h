@@ -67,7 +67,7 @@ public:
 	CPKSnapshot & operator = ( const CPKSnapshot & ) = delete;
 
 
-	void SetCellVectors( CPKVector3 a, CPKVector3 b, CPKVector3 c );
+	int SetCellVectors( CPKVector3 a, CPKVector3 b, CPKVector3 c );
 
 
 	void SetCellOrtho( double x, double y, double z );

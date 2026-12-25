@@ -3095,8 +3095,9 @@ int CPKModel_XFlare::ReadRestartFrame( FILE *a, CPKSnapshot_XFlare *snap, int & 
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReadRestartFrame(): Error: No valid \"Lattice\" in the comment line of a periodic system.\n\n" );
 			return PK_ERR_INVALID_FILE_FORMAT;
 		}
-		snap->SetCellVectors( CPKVector3( tf[ 0 ], tf[ 1 ], tf[ 2 ] ), CPKVector3( tf[ 3 ], tf[ 4 ], tf[ 5 ] ),
-			CPKVector3( tf[ 6 ], tf[ 7 ], tf[ 8 ] ) );
+		if (snap->SetCellVectors( CPKVector3( tf[ 0 ], tf[ 1 ], tf[ 2 ] ), CPKVector3( tf[ 3 ], tf[ 4 ], tf[ 5 ] ),
+				CPKVector3( tf[ 6 ], tf[ 7 ], tf[ 8 ] ) ) != PK_SUCCESS)
+			return PK_ERR_INVALID_FILE_FORMAT;
 		snap->m_bCellSet = true;
 	}
 

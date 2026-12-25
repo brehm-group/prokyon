@@ -357,11 +357,11 @@ CPKSnapshot::CPKSnapshot( CPKSystem & sys ) : m_IN( sys.m_IN ), m_SYS( sys ), m_
 
 
 
-void CPKSnapshot::SetCellVectors( CPKVector3 a, CPKVector3 b, CPKVector3 c ) {
+int CPKSnapshot::SetCellVectors( CPKVector3 a, CPKVector3 b, CPKVector3 c ) {
 
 	if ((m_SYS.m_iPeriodic[ 0 ] == 0) || (m_SYS.m_iPeriodic[ 1 ] == 0) || (m_SYS.m_iPeriodic[ 2 ] == 0)) {
 		m_IN.pkiprintf_err( "\nCPKSnapshot::SetCellVectors(): Error: System is not 3D periodic.\n\n" );
-		PKABORT;
+		return PK_ERR_NOT_SUPPORTED;
 	}
 
 	// The cell vectors form the *columns* of the cell matrix
@@ -378,8 +378,19 @@ void CPKSnapshot::SetCellVectors( CPKVector3 a, CPKVector3 b, CPKVector3 c ) {
 	m_mCell( 1, 2 ) = c[ 1 ];
 	m_mCell( 2, 2 ) = c[ 2 ];
 
+	// Same limit as in invert3x3(), which aborts
+	const double det = m_mCell.Det();
+
+	if (!CheckFinite( det ) || (fabs( det ) < 1.0e-12)) {
+		m_IN.pkiprintf_err( "\nCPKSnapshot::SetCellVectors(): Error: The cell is singular or non-numeric (volume %g Angstrom^3).\n\n",
+			fabs( det ) );
+		return PK_ERR_INVALID_PARAMETER;
+	}
+
 	m_mCellInverse = m_mCell;
 	m_mCellInverse.Invert();
+
+	return PK_SUCCESS;
 }
 
 
