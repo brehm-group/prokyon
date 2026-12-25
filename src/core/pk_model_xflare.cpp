@@ -934,9 +934,6 @@ int CPKModel_XFlare::SpeciesCount() const {
 
 int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
-	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "\nLoading snapshot...\n" );
-
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::LoadSnapshot(): Error: The model is not yet initialized.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -990,8 +987,9 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 	m_fLast_t_load = PKGetTime() - t0;
 
+	// Starts the output block of this step; the decision and the prediction add their lines without blank ones
 	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "Snapshot loaded successfully.\n\n" );
+		m_IN.pkiprintf( "\nStructure loaded\n" );
 
 	return PK_SUCCESS;
 }
@@ -1000,9 +998,6 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 
 int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
-
-	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "\nReceiving if the model can predict...\n" );
 
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReceiveCanPredict(): Error: The model is not yet initialized.\n\n" );
@@ -1027,6 +1022,8 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	if (m_oaTrainingStructures.size() == 0) {
 		i = 0;
 		pfs->m_iCanPredict = i;
+		if (m_IN.HostIsCP2k())
+			m_IN.pkiprintf( "Reference calculation needed\n" );
 		return PK_SUCCESS;
 	}
 
@@ -1077,7 +1074,7 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	m_fLast_t_predict += PKGetTime() - t0;
 
 	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "Done. The model says it %s predict.\n", (i!=0)?"CAN":"can NOT" );
+		m_IN.pkiprintf( "%s\n", (i!=0)?"No reference calculation needed":"Reference calculation needed" );
 
 	return PK_SUCCESS;
 }
@@ -1088,9 +1085,6 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 int CPKModel_XFlare::Predict() {
 
 	int z, ret;
-
-	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "\nDoing the prediction...\n" );
 
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Predict(): Error: The model is not yet initialized.\n\n" );
@@ -1123,7 +1117,7 @@ int CPKModel_XFlare::Predict() {
 
 	if (pfs->m_bSnapshotPredicted) {
 		if (m_IN.HostIsCP2k())
-			m_IN.pkiprintf( "Already predicted before. Leaving...\n\n" );
+			m_IN.pkiprintf( "Structure was already predicted\n" );
 		PK_TIMER_STOP_1( XFLARE_ML_Predict );
 		return PK_SUCCESS;
 	}
@@ -1211,7 +1205,7 @@ int CPKModel_XFlare::Predict() {
 	m_fLast_t_predict += PKGetTime() - t0;
 
 	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "Prediction finished.\n\n" );
+		m_IN.pkiprintf( "Prediction finished\n" );
 
 	PK_TIMER_STOP_1( XFLARE_ML_Predict );
 
@@ -1278,7 +1272,7 @@ int CPKModel_XFlare::PredictUncertainties() {
 		}
 
 		if (m_IN.HostIsCP2k())
-			m_IN.pkiprintf( "The largest local uncertainty was %f.\n", m_fLast_unc_maxloc );
+			m_IN.pkiprintf( "Largest local uncertainty %f\n", m_fLast_unc_maxloc );
 	}
 
 
@@ -1326,8 +1320,9 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 	int ret, z;
 
+	// Starts the training block of the output here, as Predict() and the CUR step may print lines before the summary
 	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "\nTraining on snapshot...\n" );
+		m_IN.pkiprintf( "\n" );
 
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: The model is not yet initialized.\n\n" );
@@ -1367,8 +1362,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		// Simple heuristic, guessing 70 KJ mol^-1 average attractive interaction energy per atom
 		SetEnergyOffset( pfs->m_fReferenceEnergy + 70.0*GetSystem()->GetAtomCount() );
 
-		m_IN.pkiprintf_warn( "\nCPKModel_XFlare::TrainOnSnapshot(): Warning: Energy offset not set, using a value of %f kJ mol^-1.\n\n",
-			m_fReferenceEnergyOffset );
+		m_IN.pkiprintf( "Energy offset not set, using a value of %f kJ/mol\n", m_fReferenceEnergyOffset );
 	}
 
 
@@ -1492,7 +1486,8 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 	if (m_IN.HostIsCP2k()) {
 
-		m_IN.pkiprintf( "After training, we now have the following environment count:\n" );
+		m_IN.pkiprintf( "Training finished\n" );
+		m_IN.pkiprintf( "Reference atom environments:\n" );
 
 		for (z=0;z<KernelCount();z++) {
 
@@ -1500,29 +1495,37 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 			GetNumEnvironmentsBySpecies( iaenvs, z );
 
-			if (z > 0)
-				m_IN.pkiprintf( "  /  " );
+			std::string line = pk_string_format( " kernel %d:", z+1 );
+
+			const size_t indent = line.length();
 
 			for (int z2=0;z2<m_IN.GetSystem()->m_iNSpecies;z2++) {
-				if (z2 != 0)
-					m_IN.pkiprintf( ", " );
-				m_IN.pkiprintf( "%s%5d", m_IN.GetSystem()->m_saTypes[ z2 ].c_str(), iaenvs[ z2 ] );
+
+				const std::string entry = pk_string_format( " %s %d%s", m_IN.GetSystem()->m_saTypes[ z2 ].c_str(),
+					iaenvs[ z2 ], (z2+1 < m_IN.GetSystem()->m_iNSpecies)?",":"" );
+
+				// At most 70 characters per line: many species continue on the next one
+				if (line.length() + entry.length() > 70) {
+					m_IN.pkiprintf( "%s\n", line.c_str() );
+					line.assign( indent, ' ' );
+				}
+
+				line += entry;
 			}
+
+			m_IN.pkiprintf( "%s\n", line.c_str() );
 		}
 
 		// -1 in the first frame, which has no prediction
 		if (m_fLast_err_mae == -1.0)
-			m_IN.pkiprintf( "\nNo real force error yet: this frame had no prediction.\n\n" );
+			m_IN.pkiprintf( "No force error yet: this structure had no prediction\n" );
 		else
-			m_IN.pkiprintf( "\nThe real force error was MAE %f, RMSE %f, MAX %f kJ mol^-1 Angstrom^-1.\n\n",
+			m_IN.pkiprintf( "Force error [kJ/mol/angstrom]: MAE %.2f, RMSE %.2f, MAX %.2f\n",
 				m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
 	}
 
 
 	m_fLast_t_train = PKGetTime() - t0;
-
-	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "Training on snapshot finished.\n\n" );
 
 	return PK_SUCCESS;
 }
