@@ -526,7 +526,7 @@ int CPKModel_XFlare::InitializeModel() {
 
 	// Before the restart, so that a memory limit that is too small stops at once
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> Memory and Training Frames >>>>\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> Memory and Reference Frames >>>>\n\n" );
 
 	// Get installed physical system memory in bytes (0 = unknown)
 	const double temp_system_ram_installed = get_total_physical_memory_bytes();
@@ -551,7 +551,7 @@ int CPKModel_XFlare::InitializeModel() {
 				m_IN.pkiprintf_warn( "\n  Warning: This is more than 75%% of the machine's installed memory.\n\n" );
 
 			if (ppreview == NULL) {
-				m_IN.pkiprintf_err( "\n  Error: Cannot derive training frame limit from memory limit - no preview frame loaded.\n\n" );
+				m_IN.pkiprintf_err( "\n  Error: Cannot derive reference frame limit from memory limit - no preview frame loaded.\n\n" );
 				FreeModelData();
 				return PK_ERR_INVALID_CALL;
 			}
@@ -566,10 +566,10 @@ int CPKModel_XFlare::InitializeModel() {
 				return PK_ERR_INVALID_FILE_FORMAT;
 			}
 
-			m_IN.pkiprintf( "  --> Resulting training frame limit is %d.\n", m_iFrameCap );
+			m_IN.pkiprintf( "  --> Resulting reference frame limit is %d.\n", m_iFrameCap );
 
 			if (m_iFrameCap < 50)
-				m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Allow more memory or reduce environment limit / descriptor count.\n\n" );
+				m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Allow more memory, or reduce nenvs_avg, nbas_rad or lmax.\n\n" );
 
 		} else { // No memory cap specified
 
@@ -584,7 +584,7 @@ int CPKModel_XFlare::InitializeModel() {
 			}
 
 			if (ppreview == NULL) {
-				m_IN.pkiprintf_err( "\n  Error: Cannot derive training frame limit - no preview frame loaded.\n\n" );
+				m_IN.pkiprintf_err( "\n  Error: Cannot derive reference frame limit - no preview frame loaded.\n\n" );
 				FreeModelData();
 				return PK_ERR_INVALID_CALL;
 			}
@@ -598,31 +598,31 @@ int CPKModel_XFlare::InitializeModel() {
 				// At least 2, as 0 means no cap
 				m_iFrameCap = std::max( 2, FrameCapFromMemory( ppreview, 0.75*temp_system_ram_installed/1024.0/1024.0/1024.0 ) );
 
-				m_IN.pkiprintf( "  Using 75%% of the installed memory would allow for %d training frames.\n", m_iFrameCap );
+				m_IN.pkiprintf( "  Using 75%% of the installed memory would allow for %d reference frames.\n", m_iFrameCap );
 
 				if (atom_frame_cap < m_iFrameCap) {
 					m_iFrameCap = atom_frame_cap;
-					m_IN.pkiprintf( "  --> However, that looks too large. Using %d as a training frame limit instead.\n", m_iFrameCap );
+					m_IN.pkiprintf( "  --> Using %d as reference frame limit instead (about 200,000 atoms in total).\n", m_iFrameCap );
 				} else {
-					m_IN.pkiprintf( "  --> Taking this value as training frame limit.\n" );
+					m_IN.pkiprintf( "  --> Taking this value as reference frame limit.\n" );
 
 					if (m_iFrameCap < 50)
-						m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Use a machine with more memory or reduce environment limit / descriptor count.\n\n" );
+						m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Allow more memory, or reduce nenvs_avg, nbas_rad or lmax.\n\n" );
 				}
 
 			} else {
 				m_iFrameCap = atom_frame_cap;
-				m_IN.pkiprintf( "  --> Using %d as a training frame limit, based on %d atoms per frame.\n", m_iFrameCap, GetAtomCount() );
+				m_IN.pkiprintf( "  --> Using %d as a reference frame limit, based on %d atoms per frame.\n", m_iFrameCap, GetAtomCount() );
 			}
 		}
 
 	} else { // Frame cap specified
 
 		if (m_iFrameCap == 0)
-			m_IN.pkiprintf( "  The training frame limit was switched off by the user.\n" );
+			m_IN.pkiprintf( "  The reference frame limit was switched off by the user.\n" );
 		else {
 
-			m_IN.pkiprintf( "  A training frame limit of %d was set by the user.\n", m_iFrameCap );
+			m_IN.pkiprintf( "  A reference frame limit of %d was set by the user.\n", m_iFrameCap );
 
 			if (ppreview != NULL) {
 
@@ -647,7 +647,7 @@ int CPKModel_XFlare::InitializeModel() {
 	// The sparse GP was set up before the automatic cap was known
 	m_pImpl->m_pSGPModel->m_frame_cap = m_iFrameCap;
 
-	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Memory and Training Frames <<<<\n\n" );
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Memory and Reference Frames <<<<\n\n" );
 
 
 	if (m_IN.GetRestart() != 0) {
