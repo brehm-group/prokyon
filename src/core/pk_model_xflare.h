@@ -332,8 +332,8 @@ public:
 	int SpeciesCount() const;
 
 
-	bool IsForcedML() const {
-		return m_bForcedML;
+	bool IsTrainActive() const {
+		return m_bTrain;
 	}
 
 
@@ -629,9 +629,11 @@ private:
 	double m_fLast_err_mae;
 	double m_fLast_err_rmse;
 	double m_fLast_err_max;
+	double m_fLast_err_rmse_s;  // -1 without a stress error, m_fLast_err_delta_p is then 0
+	double m_fLast_err_delta_p;
 
-	// Always do ML steps, even if uncertain
-	bool m_bForcedML;
+	// If false, always do ML steps, even if uncertain
+	bool m_bTrain;
 
 	// Exclude restart from timing measurement
 	bool m_bTimingNoRestart;

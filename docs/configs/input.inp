@@ -51,9 +51,10 @@ restart = false
 	# A value set by the host takes precedence
 	#energy_offset = 0.0
 
-	# Stress training and prediction, if the host requests it or pktool reads traj_str (default: true)
+	# Stress training and prediction when pktool reads traj_str (default: true)
 	# With false, stress is neither trained nor predicted; reference stresses are only written to the restart and archive files
-	train_stress = true
+	# A value set by the host takes precedence
+	predict_stress = true
 
 	# Ziegler-Biersack-Littmark (ZBL) nuclear repulsion at short distances (default: true)
 	# Subtracted from the reference forces and energies before training, added back to the predictions
@@ -75,13 +76,14 @@ restart = false
 	noise_e = 0.05
 	# Force noise per Cartesian component (kJ/mol/Angstrom) (default: 5.0)
 	noise_f = 5.0
-	# Stress noise per tensor component (kJ/mol/Angstrom^3) (default: 0.01)
-	noise_s = 0.01
+	# Stress noise per tensor component (kJ/mol/Angstrom^3) (default: 0.005)
+	noise_s = 0.005
 	# Reference steps after which the hyperparameters are optimized, e.g. {5, 20}; 0 = off (default: 10)
 	optimize_hyps = 10
 
-	# Predict every step with the model from the restart file, needs restart = true; no reference steps, ref_initial and the trigger are not used: {true, false} (default: false)
-	forced_ml = false
+	# Train the model on reference steps (default: true)
+	# With false, every step is predicted with the model from the restart file, needs restart = true; ref_initial and the trigger are not used
+	train = true
 	# Number of initial steps that are always reference steps (default: 2, at least 1; rms_local: at least 2)
 	ref_initial = 2
 	# Trigger metric for reference calculations: {max_local, rms_local} (default: rms_local)
@@ -161,10 +163,10 @@ restart = false
 		env_add_max = 0
 		# CUR: minimum number of newly collected sparse atom environments for this kernel to trigger its CUR sparsification (default: 400)
 		env_buffer = 400
-		# CUR: reference number of sparse atom environments of this kernel to set composition-weighted per-type caps (default: B1: 1200, B2: 2000, B3: 1500; 0 = flat cap at nenvs_min)
-		nenvs_avg = 2000
-		# CUR: lower bound for the per-type cap of this kernel (default: B1: 400, B2: 600, B3: 500)
-		nenvs_min = 600
+		# CUR: reference number of sparse atom environments of this kernel to set composition-weighted per-type caps (default: B1: 1200, B2: 2400, B3: 1500; 0 = flat cap at nenvs_min)
+		nenvs_avg = 2400
+		# CUR: lower bound for the per-type cap of this kernel (default: B1: 400, B2: 800, B3: 500)
+		nenvs_min = 800
 
 		# Exactly one <Descriptor> per kernel
 		<Descriptor>

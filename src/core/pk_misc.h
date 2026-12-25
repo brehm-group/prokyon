@@ -48,6 +48,13 @@ int CreateProkyonInstance( CPKInstance **ppinst );
 int DestroyProkyonInstance( int instance );
 
 
+int GetBannerLineCount();
+
+
+// Without indentation and line break, NULL if idx is out of range
+const char* GetBannerLine( int idx );
+
+
 void WriteHeader( CPKInstance & inst );
 
 
