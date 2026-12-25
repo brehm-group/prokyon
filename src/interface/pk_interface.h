@@ -32,6 +32,11 @@
 /* This is how a typical call sequence from CP2K would look:
 
 
+// Optional: the lines of the Prokyon banner, can be called at any time, also before prokyon_initialize().
+// The line count is the return value; idx starts at 0; *pnbuflen: buffer size in, line length out.
+prokyon_get_banner_linecount();
+prokyon_get_banner_line( const int idx, int *pnbuflen, char *pbuf );
+
 // Needs to be called first
 prokyon_initialize();
 
@@ -220,6 +225,9 @@ prokyon_finalize();
 
 
 
+
+extern "C" int prokyon_get_banner_linecount();
+extern "C" int prokyon_get_banner_line( const int idx, int *pnbuflen, char *pbuf );
 
 extern "C" int prokyon_initialize();
 extern "C" int prokyon_finalize();
