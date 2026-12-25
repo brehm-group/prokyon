@@ -705,6 +705,7 @@ void DumpMemoryInfo( char *buf );
 
 void DumpStackInfo( char *buf );
 
+double get_total_physical_memory_bytes();
 
 
 

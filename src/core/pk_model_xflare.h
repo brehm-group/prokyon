@@ -111,6 +111,7 @@ class CPKXFlareSelector;
 class CPKXFlareSelector_RawLocal;
 class CPKXFlareSelector_ScaledLocal;
 class CPKSnapshot_XFlare;
+class CXF_Structure;
 
 
 
@@ -464,8 +465,17 @@ private:
 	void PrintCURTypeCaps() const;
 
 
-	// The frame cap for max_memory GiB; below 2 = no estimate
-	int FrameCapFromMemory( double max_memory ) const;
+	// Structure of the preview snapshot for the memory estimate, to be deleted by the caller.
+	// NULL without a preview snapshot, or without its positions or cell vectors
+	CXF_Structure* BuildPreviewStructure() const;
+
+
+	// Peak memory in bytes with n_strucs reference frames like pstr (frame_cap + frame_buffer)
+	double EstimateMaxMemory( const CXF_Structure *pstr, int n_strucs ) const;
+
+
+	// The frame cap for max_memory GiB, with room for frame_buffer more frames; below 2 = not enough memory
+	int FrameCapFromMemory( const CXF_Structure *pstr, double max_memory ) const;
 
 
 	int ReadRestartFile();

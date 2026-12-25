@@ -105,7 +105,7 @@ int CPKModel_XFlare::SetDefaults_XFlare() {
 	m_pDBModelSection->CreateMissingEntry_Flag(    "ref_trigger",    "rms_local",   PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Integer( "ref_history",    5,             PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real(    "ref_interval",   15.0,          PK_DATABASE_SOURCE_DEFAULT );
-	m_pDBModelSection->CreateMissingEntry_Real(    "ref_exponent",   6.0,           PK_DATABASE_SOURCE_DEFAULT );
+	m_pDBModelSection->CreateMissingEntry_Real(    "ref_exponent",   8.0,           PK_DATABASE_SOURCE_DEFAULT );
 
 	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_e",   0.05,   "kJ mol^-1",        PK_DATABASE_SOURCE_DEFAULT );
 	m_pDBModelSection->CreateMissingEntry_Real_Unit(    "noise_f",   5.0,    "kJ mol^-1 A^-1",   PK_DATABASE_SOURCE_DEFAULT );
@@ -416,7 +416,7 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	// The frame cap does not need CUR; -1 sets it automatically
+	// The frame cap does not need CUR; -1 is set automatically in InitializeModel()
 	if (!m_pDBModelSection->GetInteger( m_iFrameCap, "frame_cap", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
@@ -424,49 +424,6 @@ int CPKModel_XFlare::Parse_Input() {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"frame_cap\" must be -1 (automatic), 0 (no cap) or at least 2, but %d was given in %s.\n\n",
 			m_iFrameCap, PKDatabaseLineString( li ).c_str() );
 		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-	const double max_memory = m_IN.GetMaxMemory();
-
-	if (m_iFrameCap == -1) {
-
-		if (max_memory > 0.0) {
-
-			m_iFrameCap = FrameCapFromMemory( max_memory );
-
-			if (m_iFrameCap < 2) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: Could not set \"frame_cap\" automatically from max_memory = %g GiB.\n\n",
-					max_memory );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on max_memory = %g GiB).\n",
-				m_iFrameCap, max_memory );
-
-		} else {
-
-			if (GetAtomCount() <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"frame_cap\" = -1 needs the atom count, but the system has %d atoms.\n\n",
-					GetAtomCount() );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			// About 200,000 atoms in all kept frames, e.g. 400 frames of 500 atoms
-			const int total_atom_count = 200000;
-			m_iFrameCap = std::max( 2, total_atom_count / GetAtomCount() );
-
-			m_IN.pkiprintf( "The frame count is capped at %d reference frames (set automatically, based on %d atoms per frame).\n",
-				m_iFrameCap, GetAtomCount() );
-		}
-
-	} else {
-
-		if (max_memory > 0.0)
-			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: max_memory is ignored because frame_cap is set in %s.\n\n",
-				PKDatabaseLineString( li ).c_str() );
-
-		if (m_iFrameCap > 0)
-			m_IN.pkiprintf( "The frame count is capped at %d reference frames.\n", m_iFrameCap );
 	}
 
 	if (!m_pDBModelSection->GetInteger( m_iFrameBuffer, "frame_buffer", "CPKModel_XFlare::Parse_Input()", &li ))

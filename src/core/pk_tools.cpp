@@ -62,6 +62,9 @@ const char *GetSourceVersion_pk_tools() {
 
 
 #ifdef _MSC_VER
+	#ifndef NOMINMAX
+		#define NOMINMAX // The min() / max() macros shadow std::min / std::max ...
+	#endif
 	#include <windows.h>
 	#include <io.h>
 #else
@@ -3474,7 +3477,6 @@ void ClearLibraryCredits() {
 
 
 #ifdef _MSC_VER
-	#include <windows.h>
 	#include <direct.h>
 #endif
 
@@ -3489,7 +3491,74 @@ void ClearLibraryCredits() {
 	#include <sys/resource.h>
 #endif
 
+
+
+#if defined(__APPLE__) && defined(__MACH__)
+    #include <cstdint>
+    #include <sys/sysctl.h>
+    #include <sys/types.h>
+#elif defined(__linux__)
+    #include <sys/sysinfo.h>
+    #include <unistd.h>
+#elif defined(__unix__) || defined(__unix) || defined(_POSIX_VERSION)
+    #include <unistd.h>
+#endif
+
+
 #include <limits.h>
+
+
+
+/**
+ * Returns the total physical memory (RAM) on the machine in bytes.
+ * Returns 0 if the query fails or the platform is unsupported.
+ */
+double get_total_physical_memory_bytes() {
+
+	#if defined(_MSC_VER) // windows.h is only included for MSVC
+		MEMORYSTATUSEX status;
+		status.dwLength = sizeof( status );
+		if (GlobalMemoryStatusEx( &status ) != 0)
+			return (double)status.ullTotalPhys;
+		return 0.0;
+
+	#elif defined(__APPLE__) && defined(__MACH__)
+		int mib[2] = { CTL_HW, HW_MEMSIZE };
+		std::uint64_t memsize = 0;
+		std::size_t length = sizeof(memsize);
+		if ((sysctl( mib, 2u, &memsize, &length, nullptr, 0u ) == 0) && (length == sizeof(memsize)))
+			return (double)memsize;
+		return 0.0;
+
+	#elif defined(__linux__)
+		// Primary: POSIX sysconf
+		#if defined(_SC_PHYS_PAGES) && defined(_SC_PAGESIZE)
+		{
+			const long pages = sysconf(_SC_PHYS_PAGES);
+			const long page_size = sysconf(_SC_PAGESIZE);
+			if ((pages > 0) && (page_size > 0))
+				return (double)pages * page_size;
+		}
+		#endif
+
+		// Fallback: Linux-specific sysinfo
+		struct sysinfo info;
+		if (sysinfo(&info) == 0)
+			return (double)info.totalram * info.mem_unit;
+		return 0.0;
+
+	#elif (defined(__unix__) || defined(__unix) || defined(_POSIX_VERSION)) &&  defined(_SC_PHYS_PAGES) && defined(_SC_PAGESIZE)
+		const long pages = sysconf(_SC_PHYS_PAGES);
+		const long page_size = sysconf(_SC_PAGESIZE);
+		if ((pages > 0) && (page_size > 0))
+			return (double)pages * page_size;
+		return 0.0;
+
+	#else
+		return 0.0;
+	#endif
+}
+
 
 
 
