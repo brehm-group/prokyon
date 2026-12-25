@@ -94,7 +94,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_fUnitFactor( 1.0 ), m_fNoiseEnergy( 0.0 ), m_fNoiseForce( 0.0 ), m_fNoiseStress( 0.0 ),
 		m_bReferenceEnergyOffsetSet( false ), m_fReferenceEnergyOffset( 0.0 ), m_fMaxCutoff( 0.0 ),
 		m_iHighErrorEnvs( 0 ), m_fThresholdError( 20.0 ), m_iHistoryRef( 5 ), m_iInitialRef( 2 ),
-		m_fThresholdRef( 10.0 ), m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 6.0 ),
+		m_fThresholdRef( 10.0 ), m_fIntervalRef( 15.0 ), m_fRMScaledLocalExponent( 8.0 ),
 		m_iSolverMethod( XFLARE_SOLVER_QR ), m_bCUR( true ), m_bCURSeqScores( true ),
 		m_iCURMethod( XFLARE_CUR_KUU ), m_iFrameCap( -1 ), m_iFrameBuffer( 20 ),
 		m_iFrameCapMethod( XFLARE_FRAME_CAP_SCALED_LOCAL ), m_iFrameCapRoot( 4 ),

@@ -96,8 +96,8 @@ restart = false
 	ref_thresh = 10.0
 	# rms_local: reference steps interval while RMSL stays at ref_thresh (default: 15)
 	ref_interval = 15
-	# rms_local: exponent of the sum; 0 gives equidistant reference steps at each ref_interval (default: 6.0)
-	ref_exponent = 6.0
+	# rms_local: exponent of the sum; 0 gives equidistant reference steps at each ref_interval (default: 8.0)
+	ref_exponent = 8.0
 	# Number of past reference steps used to fit scaling factors (default: 5)
 	ref_history = 5
 
