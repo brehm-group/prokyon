@@ -3494,6 +3494,7 @@ void ClearLibraryCredits() {
 
 
 #if defined(__APPLE__) && defined(__MACH__)
+    #include <cstdint>
     #include <sys/sysctl.h>
     #include <sys/types.h>
 #elif defined(__linux__)
@@ -3514,7 +3515,7 @@ void ClearLibraryCredits() {
  */
 double get_total_physical_memory_bytes() {
 
-	#if defined(_WIN32)
+	#if defined(_MSC_VER) // windows.h is only included for MSVC
 		MEMORYSTATUSEX status;
 		status.dwLength = sizeof( status );
 		if (GlobalMemoryStatusEx( &status ) != 0)

@@ -523,6 +523,132 @@ int CPKModel_XFlare::InitializeModel() {
 		PrintCURTypeCaps();
 
 
+	// Before the restart, so that a memory limit that is too small stops at once
+
+	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> Memory and Training Frames >>>>\n\n" );
+
+	// Get installed physical system memory in bytes (0 = unknown)
+	const double temp_system_ram_installed = get_total_physical_memory_bytes();
+
+	if (temp_system_ram_installed > 0.0)
+		m_IN.pkiprintf( "  The system has %s of installed memory.\n", FormatBytes( temp_system_ram_installed ).c_str() );
+	else
+		m_IN.pkiprintf( "  The installed memory of the system is unknown.\n" );
+
+	const double max_memory = m_IN.GetMaxMemory();
+
+	// Only needed for the memory estimate; NULL without a usable preview snapshot
+	CXF_Structure *ppreview = BuildPreviewStructure();
+
+	if (m_iFrameCap == -1) { // No frame cap specified
+
+		if (max_memory > 0.0) { // Memory cap specified
+
+			m_IN.pkiprintf( "  A memory limit of %s was set by the user.\n", FormatBytes( max_memory*1024.0*1024.0*1024.0 ).c_str() );
+
+			if ((temp_system_ram_installed > 0.0) && (max_memory*1024.0*1024.0*1024.0 > 0.75*temp_system_ram_installed))
+				m_IN.pkiprintf_warn( "\n  Warning: This is more than 75%% of the machine's installed memory.\n\n" );
+
+			if (ppreview == NULL) {
+				m_IN.pkiprintf_err( "\n  Error: Cannot derive training frame limit from memory limit - no preview frame loaded.\n\n" );
+				FreeModelData();
+				return PK_ERR_INVALID_CALL;
+			}
+
+			m_iFrameCap = FrameCapFromMemory( ppreview, max_memory );
+
+			if (m_iFrameCap < 2) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: max_memory = %g GiB is too small: %d reference frames (frame_cap = 2 + frame_buffer = %d) need about %.1f GiB.\n\n",
+					max_memory, 2 + m_iFrameBuffer, m_iFrameBuffer, EstimateMaxMemory( ppreview, 2 + m_iFrameBuffer )/1024.0/1024.0/1024.0 );
+				delete ppreview;
+				FreeModelData();
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			m_IN.pkiprintf( "  --> Resulting training frame limit is %d.\n", m_iFrameCap );
+
+			if (m_iFrameCap < 50)
+				m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Allow more memory or reduce environment limit / descriptor count.\n\n" );
+
+		} else { // No memory cap specified
+
+			m_IN.pkiprintf( "  Neither memory limit nor frame limit was set by the user.\n" );
+
+			if (GetAtomCount() <= 0) {
+				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"frame_cap\" = -1 needs the atom count, but the system has %d atoms.\n\n",
+					GetAtomCount() );
+				delete ppreview;
+				FreeModelData();
+				return PK_ERR_INVALID_FILE_FORMAT;
+			}
+
+			if (ppreview == NULL) {
+				m_IN.pkiprintf_err( "\n  Error: Cannot derive training frame limit - no preview frame loaded.\n\n" );
+				FreeModelData();
+				return PK_ERR_INVALID_CALL;
+			}
+
+			// About 200,000 atoms in all kept frames, e.g. 400 frames of 500 atoms
+			const int total_atom_count = 200000;
+			const int atom_frame_cap = std::max( 2, total_atom_count / GetAtomCount() );
+
+			if (temp_system_ram_installed > 0.0) {
+
+				// At least 2, as 0 means no cap
+				m_iFrameCap = std::max( 2, FrameCapFromMemory( ppreview, 0.75*temp_system_ram_installed/1024.0/1024.0/1024.0 ) );
+
+				m_IN.pkiprintf( "  Using 75%% of the installed memory would allow for %d training frames.\n", m_iFrameCap );
+
+				if (atom_frame_cap < m_iFrameCap) {
+					m_iFrameCap = atom_frame_cap;
+					m_IN.pkiprintf( "  --> However, that looks too large. Using %d as a training frame limit instead.\n", m_iFrameCap );
+				} else {
+					m_IN.pkiprintf( "  --> Taking this value as training frame limit.\n" );
+
+					if (m_iFrameCap < 50)
+						m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Use a machine with more memory or reduce environment limit / descriptor count.\n\n" );
+				}
+
+			} else {
+				m_iFrameCap = atom_frame_cap;
+				m_IN.pkiprintf( "  --> Using %d as a training frame limit, based on %d atoms per frame.\n", m_iFrameCap, GetAtomCount() );
+			}
+		}
+
+	} else { // Frame cap specified
+
+		if (m_iFrameCap == 0)
+			m_IN.pkiprintf( "  The training frame limit was switched off by the user.\n" );
+		else {
+
+			m_IN.pkiprintf( "  A training frame limit of %d was set by the user.\n", m_iFrameCap );
+
+			if (ppreview != NULL) {
+
+				const double tmp_mem = EstimateMaxMemory( ppreview, m_iFrameCap + m_iFrameBuffer );
+
+				m_IN.pkiprintf( "  That corresponds to a maximum memory consumption of %s.\n", FormatBytes( tmp_mem ).c_str() );
+
+				if ((temp_system_ram_installed > 0.0) && (tmp_mem > 0.75*temp_system_ram_installed))
+					m_IN.pkiprintf_warn( "\n  Warning: This is more than 75%% of the machine's installed memory.\n\n" );
+
+			} else
+				m_IN.pkiprintf_warn( "\n  Warning: Cannot estimate max memory consumption - no preview frame loaded.\n\n" );
+		}
+
+		if (max_memory > 0.0)
+			m_IN.pkiprintf_warn( "\n  Warning: A memory limit of %s was also set, but this is ignored (frame limit precedes).\n\n",
+				FormatBytes( max_memory*1024.0*1024.0*1024.0 ).c_str() );
+	}
+
+	delete ppreview;
+
+	// The sparse GP was set up before the automatic cap was known
+	m_pImpl->m_pSGPModel->m_frame_cap = m_iFrameCap;
+
+	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Memory and Training Frames <<<<\n\n" );
+
+
 	if (m_IN.GetRestart() != 0) {
 		if ((ret = ReadRestartFile()) != PK_SUCCESS) {
 			m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not read restart file (%s).\n\n",
@@ -580,100 +706,6 @@ int CPKModel_XFlare::InitializeModel() {
 		FreeModelData();
 		return ret;
 	}
-
-
-	// This code can only run after the model is already flagged as "initialized"...
-
-	m_IN.pkiprintf( PK_COL_WHITE, "\n>>>> Memory and Training Frames >>>>\n\n" );
-
-	// Get installed physical system memory in bytes
-	const double temp_system_ram_installed = get_total_physical_memory_bytes();
-
-	m_IN.pkiprintf( "  The system has %s of installed memory.\n", FormatBytes( temp_system_ram_installed ).c_str() );
-
-	const double max_memory = m_IN.GetMaxMemory();
-
-	if (m_iFrameCap == -1) { // No frame cap specified
-
-		if (max_memory > 0.0) { // Memory cap specified
-
-			m_IN.pkiprintf( "  A memory limit of %s was set by the user.\n", FormatBytes( max_memory*1024.0*1024.0*1024.0 ).c_str() );
-
-			if (max_memory*1024.0*1024.0*1024.0 > 0.75*temp_system_ram_installed)
-				m_IN.pkiprintf_warn( "\n  Warning: This is more than 75%% of the machine's installed memory.\n\n" );
-
-			if (m_pPreviewSnapshot == NULL) {
-				m_IN.pkiprintf_err( "\n  Error: Cannot derive training frame limit from memory limit - no preview frame loaded.\n\n" );
-				return PK_ERR_INVALID_CALL;
-			}
-
-			m_iFrameCap = FrameCapFromMemory( max_memory );
-
-			if (m_iFrameCap < 2) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: Could not set \"frame_cap\" automatically from max_memory = %g GiB.\n\n",
-					max_memory );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			m_IN.pkiprintf( "  --> Resulting training frame limit is %d.\n", m_iFrameCap );
-
-			if (m_iFrameCap < 50)
-				m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Allow more memory or reduce environment limit / descriptor count.\n\n" );
-
-		} else { // No memory cap specified
-
-			m_IN.pkiprintf( "  Neither memory limit nor frame limit was set by the user.\n" );
-
-			if (GetAtomCount() <= 0) {
-				m_IN.pkiprintf_err( "\nCPKModel_XFlare::InitializeModel(): Error: \"frame_cap\" = -1 needs the atom count, but the system has %d atoms.\n\n",
-					GetAtomCount() );
-				return PK_ERR_INVALID_FILE_FORMAT;
-			}
-
-			if (m_pPreviewSnapshot == NULL) {
-				m_IN.pkiprintf_err( "\n  Error: Cannot derive training frame limit - no preview frame loaded.\n\n" );
-				return PK_ERR_INVALID_CALL;
-			}
-
-			m_iFrameCap = FrameCapFromMemory( 0.75*temp_system_ram_installed/1024.0/1024.0/1024.0 );
-
-			m_IN.pkiprintf( "  Using 75%% of the installed memory would allow for %d training frames.\n", m_iFrameCap );
-
-			// About 200,000 atoms in all kept frames, e.g. 400 frames of 500 atoms
-			const int total_atom_count = 200000;
-
-			if (std::max( 2, total_atom_count / GetAtomCount() ) < m_iFrameCap) {
-				m_iFrameCap = std::max( 2, total_atom_count / GetAtomCount() );
-				m_IN.pkiprintf( "  --> However, that looks to large. Using %d as a training frame limit instead.\n", m_iFrameCap );
-			} else
-				m_IN.pkiprintf( "  --> Taking this value as training frame limit.\n", m_iFrameCap );
-
-			if (m_iFrameCap < 50)
-				m_IN.pkiprintf_warn( "\n  Warning: This is most likely too small. Use a machine with more memory or reduce environment limit / descriptor count.\n\n" );
-		}
-
-	} else { // Frame cap specified
-
-		m_IN.pkiprintf( "  A training frame limit of %d was set by the user.\n", m_iFrameCap );
-
-		if (m_pPreviewSnapshot != NULL) {
-
-			const double tmp_mem = EstimateMaxMemory( (CPKSnapshot_XFlare*)m_pPreviewSnapshot, m_iFrameCap );
-
-			m_IN.pkiprintf( "  That corresponds of a maximum memory consumption of %s.\n", FormatBytes( tmp_mem ).c_str() );
-
-			if (tmp_mem*1024.0*1024.0*1024.0 > 0.75*temp_system_ram_installed)
-				m_IN.pkiprintf_warn( "\n  Warning: This is more than 75%% of the machine's installed memory.\n\n" );
-
-		} else
-			m_IN.pkiprintf_warn( "\n  Warning: Cannot estimate max memory consumption - no preview frame loaded.\n\n" );
-
-		if (max_memory > 0.0)
-			m_IN.pkiprintf_warn( "\n  Warning: A memory limit of %s was also set, but this is ignored (frame limit precedes).\n\n",
-				FormatBytes( max_memory*1024.0*1024.0*1024.0 ).c_str() );
-	}
-
-	m_IN.pkiprintf( PK_COL_WHITE, "\n<<<< Memory and Training Frames <<<<\n\n" );
 
 
 	if (m_IN.HostIsCP2k())
@@ -3053,23 +3085,60 @@ int CPKModel_XFlare::GetNumRefStructs() const {
 
 
 
-double CPKModel_XFlare::EstimateMaxMemory( CPKSnapshot_XFlare *psnap, int n_strucs ) {
+CXF_Structure* CPKModel_XFlare::BuildPreviewStructure() const {
 
-	if (psnap == NULL) {
-		m_IN.pkiprintf_err( "\nCPKModel_XFlare::EstimateMaxMemory(): Error: psnap == NULL.\n\n" );
+	const CPKSnapshot_XFlare *psnap = (CPKSnapshot_XFlare*)m_pPreviewSnapshot;
+
+	if (psnap == NULL)
+		return NULL;
+
+	if (!psnap->m_bPositionsSet) {
+		m_IN.pkiprintf_warn( "\n  Warning: The preview frame has no atom positions.\n\n" );
+		return NULL;
+	}
+
+	if (m_SYS.IsPeriodic() && !psnap->m_bCellSet) {
+		m_IN.pkiprintf_warn( "\n  Warning: The system is periodic, but the preview frame has no cell vectors.\n\n" );
+		return NULL;
+	}
+
+	if (m_SYS.IsPeriodic())
+		return new CXF_Structure(
+			m_IN,
+			psnap->m_mCell,
+			m_SYS.m_iaType,
+			psnap->m_vaPositions,
+			m_fMaxCutoff,
+			m_pImpl->m_oaDescriptors,
+			false
+		);
+	else
+		return new CXF_Structure(
+			m_IN,
+			m_SYS.m_iaType,
+			psnap->m_vaPositions,
+			m_fMaxCutoff,
+			m_pImpl->m_oaDescriptors,
+			false
+		);
+}
+
+
+
+
+double CPKModel_XFlare::EstimateMaxMemory( const CXF_Structure *pstr, int n_strucs ) const {
+
+	if (pstr == NULL) {
+		m_IN.pkiprintf_err( "\nCPKModel_XFlare::EstimateMaxMemory(): Error: pstr == NULL.\n\n" );
 		return -1.0;
 	}
 
-	if (psnap->m_pStructure == NULL)
-		if (LoadSnapshot( psnap ) != PK_SUCCESS)
-			return -1.0;
-
 	double mem = 0.0;
 
-	const CXF_Structure *pstr = (CXF_Structure*)psnap->m_pStructure;
 	const int n_atoms = m_SYS.GetAtomCount();
-	const int n_labels = (n_atoms*3 + 7) * n_strucs;
-	int envs_total = 0;
+	const double n_labels = (n_atoms*3.0 + 7.0) * n_strucs;
+	double envs_total = 0.0;
+	double kuf_total = 0.0, kuf_max = 0.0;
 
 
 	for (int z=0;z<KernelCount();z++) {
@@ -3084,10 +3153,15 @@ double CPKModel_XFlare::EstimateMaxMemory( CPKSnapshot_XFlare *psnap, int n_stru
 		for (int z2=0;z2<(int)pdv.m_n_neighbors_by_type.size();z2++)
 			nbtot += pdv.m_n_neighbors_by_type[ z2 ];
 
-		int n_max_envs = 0;
-		std::vector<int> caps = m_pImpl->m_pSGPModel->CUR_type_caps( z );
-		for (int z2=0;z2<(int)m_SYS.m_iNSpecies;z2++)
-			n_max_envs += caps[ z2 ];
+		// At most all atoms of all frames. CUR only prunes to the caps once env_buffer new envs were added
+		double n_max_envs = (double)n_strucs * n_atoms;
+		if (m_bCUR) {
+			std::vector<int> caps = m_pImpl->m_pSGPModel->CUR_type_caps( z );
+			double n_cap_envs = m_iaCURBuffer[ z ];
+			for (int z2=0;z2<(int)m_SYS.m_iNSpecies;z2++)
+				n_cap_envs += caps[ z2 ];
+			n_max_envs = std::min( n_max_envs, n_cap_envs );
+		}
 		envs_total += n_max_envs;
 
 
@@ -3100,13 +3174,15 @@ double CPKModel_XFlare::EstimateMaxMemory( CPKSnapshot_XFlare *psnap, int n_stru
 		// Kuf block for this kernel
 		mem += (double)n_max_envs * n_labels * sizeof(double);
 		//m_IN.pkiprintf( "@ Kuf block k=%d, size=%s\n", z+1, FormatBytes( (double)n_max_envs * n_labels * sizeof(double) ).c_str() );
+		kuf_total += n_max_envs * n_labels * sizeof(double);
+		kuf_max = std::max( kuf_max, n_max_envs * n_labels * sizeof(double) );
 
 		// DESCVALS_descriptors for this kernel (once per structure and species, same size for each structure)
 		#ifdef PK_XFLARE_LOWPREC_DESC_VALS
 			mem += (double)n_strucs * n_descvals * n_atoms * PK_XFLARE_LOWPREC_DESC_VALS / 8;
 			//m_IN.pkiprintf( "@ DESCVALS_descriptors k=%d, size=%s\n", z+1, FormatBytes( (double)n_strucs * n_descvals * n_atoms * PK_XFLARE_LOWPREC_DESC_VALS / 8 ).c_str() );
 		#else
-			mem += (double)n_descvals * n_atoms * sizeof(double);
+			mem += (double)n_strucs * n_descvals * n_atoms * sizeof(double);
 		#endif
 
 		// CLDESC_descriptors for this kernel (once per species, scales with the number of total envs per species)
@@ -3116,6 +3192,9 @@ double CPKModel_XFlare::EstimateMaxMemory( CPKSnapshot_XFlare *psnap, int n_stru
 		#else
 			mem += (double)n_max_envs * n_descvals * sizeof(double);
 		#endif
+
+		// DESCVALS_neighbor_coordinates, descriptor_force_dots, cutoff_dervs: 3 values per neighbor each
+		mem += (double)n_strucs * 9 * nbtot * sizeof(double);
 
 
 		// Descriptor specific structures
@@ -3132,7 +3211,9 @@ double CPKModel_XFlare::EstimateMaxMemory( CPKSnapshot_XFlare *psnap, int n_stru
 			mem += tf;
 			//m_IN.pkiprintf( "@ B1 sbfd k=%d, size=%s\n", z+1, FormatBytes( tf ).c_str() );
 
-		} else if (pdv.m_single_bond_force_dervs.GetCols() != 0) { // B2
+		}
+		#ifdef PK_XFLARE_LOWMEM // Otherwise, B2 and B3 also store descriptor_force_dervs
+		else if (pdv.m_single_bond_force_dervs.GetCols() != 0) { // B2
 
 			const int n_sbfd_cols = pdv.m_single_bond_force_dervs.GetCols(); // Columns of single_bond_force_dervs per kernel
 
@@ -3155,14 +3236,18 @@ double CPKModel_XFlare::EstimateMaxMemory( CPKSnapshot_XFlare *psnap, int n_stru
 				mem += (double)n_strucs * 3 * nbtot * n_complex_sbfd_cols * 2 * PK_XFLARE_LOWPREC_FORCE_DERVS / 8;
 				//m_IN.pkiprintf( "@ B3 sbfd k=%d, nbtot=%d, cols=%d, size=%s\n", z+1, nbtot, n_complex_sbfd_cols, FormatBytes( (double)n_strucs * 3 * nbtot * n_complex_sbfd_cols * 2 * PK_XFLARE_LOWPREC_FORCE_DERVS / 8 ).c_str() );
 			#else
-				mem += n_strucs * 3 * nbtot * n_complex_sbfd_cols * 2 * sizeof(double);
+				mem += (double)n_strucs * 3 * nbtot * n_complex_sbfd_cols * 2 * sizeof(double);
 			#endif
 
 			const int n_complex_sbv_rows = pdv.m_complex_single_bond_vals.GetRows();
-			mem += (double)n_strucs * n_complex_sbv_rows * n_atoms * sizeof(double);
+			mem += (double)n_strucs * n_complex_sbv_rows * n_atoms * 2 * sizeof(double);
 			//m_IN.pkiprintf( "@ B3 sbv k=%d, size=%s\n", z+1, FormatBytes( (double)n_strucs * n_complex_sbv_rows * n_atoms * 2 * sizeof(double) ).c_str() );
 		}
+		#endif
 	}
+
+	// STRUCTURE_relative_positions
+	mem += (double)n_strucs * 4 * pstr->m_n_neighbors * sizeof(double);
 
 
 	// Sum of env.s over all kernels and species
@@ -3178,46 +3263,51 @@ double CPKModel_XFlare::EstimateMaxMemory( CPKSnapshot_XFlare *psnap, int n_stru
 	// R_inv + L_inv
 	mem += 2.0 * kuu_size;
 
-	// CMat_e, CMat_f, CMat_s
-	mem += 3.0 * kuu_size;
+	// CMat_e, CMat_f, CMat_s (Cholesky_M: the KnK cache of the same size)
+	if (m_iSolverMethod != XFLARE_SOLVER_QR)
+		mem += 3.0 * kuu_size;
 
 
-	return mem;
+	// Temporary matrices: the larger of the solver's and those for adding and removing envs
+
+	double mem_solver;
+	if (m_iSolverMethod == XFLARE_SOLVER_QR) // Two Kuu-sized matrices, A and its factorization
+		mem_solver = 2.0 * kuu_size + 2.0 * (n_labels + envs_total) * envs_total * sizeof(double);
+	else
+		mem_solver = 4.0 * kuu_size;
+
+	// Adding and removing envs was measured to take about all Kuf blocks plus the largest one
+	mem += std::max( mem_solver, kuf_total + kuf_max );
+
+
+	// Allocator overhead, thread buffers and fast branch caches; from the peak memory of H2O and ChCl runs
+	const double safety_factor = 1.25;
+
+	return safety_factor * mem;
 }
 
 
 
 
-int CPKModel_XFlare::FrameCapFromMemory( double max_memory ) {
+int CPKModel_XFlare::FrameCapFromMemory( const CXF_Structure *pstr, double max_memory ) const {
 
 	int n_strucs;
-
-	if (m_pPreviewSnapshot == NULL) {
-		m_IN.pkiprintf_warn( "\nCPKModel_XFlare::FrameCapFromMemory(): Warning: Cannot estimate memory before loading preview snapshot.\n\n" );
-		return -1;
-	}
-
-	CPKSnapshot_XFlare *psnap_xf = (CPKSnapshot_XFlare*)m_pPreviewSnapshot;
-
-	if (psnap_xf->m_pStructure == NULL)
-		if (LoadSnapshot( psnap_xf ) != PK_SUCCESS)
-			return -1;
 
 	// Try how high we can go with nstrucs before hitting the limit.
 	// This is a stupid brute-force approach (as currently the memory consumption is linear in n_strucs,
 	// but it will still work if the memory will ever become non-linear in n_strucs).
 
 	for (n_strucs=1;n_strucs<10000;n_strucs++) {
-		const double mem = EstimateMaxMemory( (CPKSnapshot_XFlare*)m_pPreviewSnapshot, n_strucs );
+		const double mem = EstimateMaxMemory( pstr, n_strucs );
 		if (mem <= 0.0) // Estimate failed somehow
 			return -1;
 		//m_IN.pkiprintf( "@ %d %s\n", n_strucs, FormatBytes( mem ).c_str() );
 		if (mem > max_memory*1024.0*1024.0*1024.0)
-			return n_strucs-1;
+			return n_strucs-1 - m_iFrameBuffer;
 	}
 
 	// Only reached when n_strucs == 10000
-	return n_strucs;
+	return n_strucs - m_iFrameBuffer;
 }
 
 

@@ -416,7 +416,7 @@ int CPKModel_XFlare::Parse_Input() {
 	}
 
 
-	// The frame cap does not need CUR; -1 sets it automatically
+	// The frame cap does not need CUR; -1 is set automatically in InitializeModel()
 	if (!m_pDBModelSection->GetInteger( m_iFrameCap, "frame_cap", "CPKModel_XFlare::Parse_Input()", &li ))
 		return PK_ERR_INVALID_FILE_FORMAT;
 
@@ -424,18 +424,6 @@ int CPKModel_XFlare::Parse_Input() {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::Parse_Input(): Error: \"frame_cap\" must be -1 (automatic), 0 (no cap) or at least 2, but %d was given in %s.\n\n",
 			m_iFrameCap, PKDatabaseLineString( li ).c_str() );
 		return PK_ERR_INVALID_FILE_FORMAT;
-	}
-
-	const double max_memory = m_IN.GetMaxMemory();
-
-	if (m_iFrameCap >= 0) {
-
-		if (max_memory > 0.0)
-			m_IN.pkiprintf_warn( "\nCPKModel_XFlare::Parse_Input(): Warning: max_memory is ignored because frame_cap is set in %s.\n\n",
-				PKDatabaseLineString( li ).c_str() );
-
-		if (m_iFrameCap > 0)
-			m_IN.pkiprintf( "The frame count is capped at %d reference frames.\n", m_iFrameCap );
 	}
 
 	if (!m_pDBModelSection->GetInteger( m_iFrameBuffer, "frame_buffer", "CPKModel_XFlare::Parse_Input()", &li ))
