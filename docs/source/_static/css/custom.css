@@ -1,0 +1,83 @@
+
+h1 {
+    font-size: 2.0em;
+    text-align: left;
+    padding-top: 0.5em;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+h2 {
+    font-size: 1.5em;
+}
+
+h3 {
+    font-size: 1.3em;
+    padding-top: 0.2em;
+}
+
+p {
+    font-size: 0.9em;
+}
+
+table p {
+    font-size: 0.88em;
+}
+
+.code-block-caption,
+.highlight {
+/*  margin-left: 7%;
+    margin-right: 7%;
+    width: 86%;
+*/
+    border-radius: 4px;
+}
+
+img {
+    margin-top: 30px;
+    margin-bottom: 20px;
+}
+
+.sidebar-logo {
+    max-width: 90%;
+}
+
+/* anything that lives in a span wrapped by a .sphinx-codeautolink-a */
+.sphinx-codeautolink-a span {
+    text-decoration: underline;
+    text-decoration-color: var(--color-api-name);
+}
+/* make it obviously clickable on hover by turning bold */
+.sphinx-codeautolink-a span:hover {
+    font-weight: bold;
+}
+
+.function > dd {
+    font-size: 90%;
+    color: var(--color-api-overall);
+}
+
+/* Center-aligns the first column of a table with this class, but not its header */
+table.first-column-center td:first-child {
+    text-align: center;
+}
+
+/* Table shadow in white for dark mode: chosen with the toggle, or automatic from the system */
+body[data-theme="dark"] table.docutils {
+    box-shadow: 0 .2rem .5rem rgba(255,255,255,.05), 0 0 .0625rem rgba(255,255,255,.15);
+}
+@media (prefers-color-scheme: dark) {
+    body:not([data-theme="light"]) table.docutils {
+        box-shadow: 0 .2rem .5rem rgba(255,255,255,.05), 0 0 .0625rem rgba(255,255,255,.15);
+    }
+}
+
+/* Interactive tools in an iframe (tools/*.rst). The height fits the radial basis visualizer's
+   stacked layout at content width; on a web server the page sets it from the content */
+.pk-tool-frame {
+    display: block;
+    width: 100%;
+    height: 1860px;
+    border: 0;
+    border-radius: 9px;
+}

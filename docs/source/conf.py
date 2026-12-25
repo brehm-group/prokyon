@@ -16,7 +16,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 project = 'prokyon'
 copyright = f"{datetime.now().date().year}, prokyon developers"
 author = 'Omid Shayestehpour, Hossam Elgabarty, Robert Schade, Martin Brehm'
-release = '0.0.1'
+release = '0.1.0'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -30,7 +30,7 @@ extensions = [
     "sphinx_copybutton",
     "sphinx.ext.viewcode",
     "sphinx_design",
-    "breathe"
+    # "breathe",
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -42,19 +42,20 @@ templates_path = ['_templates']
 exclude_patterns = []
 
 # Breathe provides a bridge between the Sphinx and Doxygen documentation systems.
-breathe_projects = {
-    "prokyon": os.path.join(ROOT, "docs", "build", "xml"),
-}
-breathe_default_project = "prokyon"
-breathe_domain_by_extension = {
-    "h" : "cpp",
-}
-breathe_default_members = ("members", "undoc-members")
-breathe_projects_source = {
-    "prokyon" : (
-        ROOT, ["src/core/pk_misc.cpp"]
-    )
-}
+# Switched off with the Doxygen step in .github/workflows/sphinx.yml
+# breathe_projects = {
+#     "prokyon": os.path.join(ROOT, "docs", "build", "xml"),
+# }
+# breathe_default_project = "prokyon"
+# breathe_domain_by_extension = {
+#     "h" : "cpp",
+# }
+# breathe_default_members = ("members", "undoc-members")
+# breathe_projects_source = {
+#     "prokyon" : (
+#         ROOT, ["src/core/pk_misc.cpp"]
+#     )
+# }
 
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
@@ -63,7 +64,7 @@ html_theme = 'furo'
 html_title = 'Prokyon'
 # html_logo = "_static/logo.png"
 html_static_path = ['_static']
-html_css_files = ['custom.css']
+html_css_files = ['css/fonts.css', 'css/custom.css']
 
 autodoc_member_order = "bysource"
 autodoc_typehints = "description"
@@ -77,22 +78,31 @@ copybutton_prompt_text = (
 copybutton_prompt_is_regexp = True
 # copybutton_selector = "div.copy-button pre"
 
-highlight_colour = "#DE0A75"
-code_color = "#DE0A75"
+highlight_colour = "#6C4798"
+highlight_colour_dark = "#A58AC6"
+code_color = "#43A199"
+foreground_color = "#333333"
 
 html_theme_options = {
     "sidebar_hide_name": True,
-    "light_logo": "logo-light.png",
-    "dark_logo": "logo-dark.png",
+    "light_logo": "images/logo-light.png",
+    "dark_logo": "images/logo-dark.png",
+    # Also used in dark mode, which only overrides the colors
     "light_css_variables": {
         "color-problematic": code_color,
         "color-brand-primary": highlight_colour,
         "color-brand-content": highlight_colour,
+        "color-brand-visited": highlight_colour,
+        "color-foreground-primary": foreground_color,
+        # Fonts from _static/css/fonts.css, with furo's own stacks as fallback
+        "font-stack": "'Inter Variable', -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif",
+        "font-stack--monospace": "'Source Code Pro Variable', SFMono-Regular, Menlo, Consolas, Monaco, Liberation Mono, monospace",
     },
     "dark_css_variables": {
         "color-problematic": code_color,
-        "color-brand-primary": highlight_colour,
-        "color-brand-content": highlight_colour,
+        "color-brand-primary": highlight_colour_dark,
+        "color-brand-content": highlight_colour_dark,
+        "color-brand-visited": highlight_colour_dark,
     },
     "footer_icons": [
         {
@@ -109,4 +119,40 @@ html_theme_options = {
 }
 
 pygments_style = "friendly"
-pygments_dark_style = "monokai"
+pygments_dark_style = "nord-darker"
+
+
+# -- Syntax highlighting of Prokyon input files ------------------------------
+
+from pygments.lexer import RegexLexer, bygroups
+from pygments.token import Comment, Keyword, Name, Number, Operator, Punctuation, String, Text, Whitespace
+
+
+class ProkyonLexer(RegexLexer):
+    """Prokyon input files: key = value lines, <Section> tags, # comments."""
+
+    name = "Prokyon input"
+    aliases = ["prokyon"]
+    filenames = ["*.inp"]
+
+    tokens = {
+        "root": [
+            (r"#.*?$", Comment.Single),
+            (r"</?[A-Za-z_]\w*>", Name.Tag),
+            # A key is the word before "=", wherever the indentation leaves it
+            (r"([A-Za-z_]\w*)(\s*)(=)", bygroups(Name.Attribute, Whitespace, Operator)),
+            (r'"[^"\n]*"', String.Double),
+            (r"(?i)\b(true|false)\b", Keyword.Constant),
+            # Flag values such as B2, CUR or rms_local
+            (r"[A-Za-z_]\w*", Name.Constant),
+            (r"[-+]?(\d+\.\d*|\.\d+)([eE][-+]?\d+)?|[-+]?\d+[eE][-+]?\d+", Number.Float),
+            (r"[-+]?\d+", Number.Integer),
+            (r"[{},]", Punctuation),
+            (r"\s+", Whitespace),
+            (r".", Text),
+        ],
+    }
+
+
+def setup(app):
+    app.add_lexer("prokyon", ProkyonLexer)

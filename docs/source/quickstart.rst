@@ -1,15 +1,11 @@
 Quickstart
 ==========
 
-A tutorial to get users running with minimal setup. This section will walk
-through preparing a simulation, enabling on-the-fly training of interatomic potentials, 
-and running a basic example with one of the supported simulation packages.
+This page will walk through a first run with the stand-alone tool ``prokyon.omp`` on a water
+example: preparing the input file and the trajectories, running the on-the-fly learning,
+and reading the log and the statistics files.
 
-.. important::
+.. note::
 
-    Information that is of paramount importance and which the reader must not ignore.
-
-
-Example of generated documentation from a function docstring using ``doxygen``:
-
-.. doxygenfunction:: InitProkyon
+   This page is still being written. Until then, see :doc:`guide/pktool` and the example
+   input file in :doc:`guide/input`.
