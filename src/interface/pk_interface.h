@@ -32,6 +32,11 @@
 /* This is how a typical call sequence from CP2K would look:
 
 
+// Optional: the lines of the Prokyon banner, can be called at any time, also before prokyon_initialize().
+// The line count is the return value; idx starts at 0; *pnbuflen: buffer size in, line length out.
+prokyon_get_banner_linecount();
+prokyon_get_banner_line( const int idx, int *pnbuflen, char *pbuf );
+
 // Needs to be called first
 prokyon_initialize();
 
@@ -90,7 +95,8 @@ prokyon_set_atom_count( const int instance, const int count );
 // Sets the atom labels (once in the beginning)
 prokyon_set_atom_labels( const int instance, const int nlabels, const char **labels );
 
-// Sets the periodicity (once in the beginning, per Cartesian direction)
+// Sets the periodicity (once in the beginning, per Cartesian direction); all three or none,
+// one or two periodic directions return an error
 prokyon_set_periodicity( const int instance, const int px, const int py, const int pz );
 
 // Optional: Sets the frozen atoms, 0-based indices, after the atom count (stored, but not used by the model yet)
@@ -134,8 +140,8 @@ prokyon_model_setparameter_inline( const int instance, const char *str );
 
 // Optional, also only between model selection and initialization: energy prediction (default on),
 // stress training and prediction (default off; needs a PK_XFLARE_STRESS build and a system periodic
-// in all three directions, set before; the model key train_stress = false turns it off again), and
-// the reference energy offset (without one, the first trained frame sets it)
+// in all three directions, set before), and the reference energy offset (without one, the first
+// trained frame sets it)
 prokyon_set_predict_energy( const int instance, const int i );
 prokyon_set_predict_stress_tensor( const int instance, const int i );
 prokyon_set_energy_offset( const int instance, const double e0 );
@@ -153,7 +159,8 @@ During the run:
 // Tell Prokyon that a new configuration will follow (once per step)
 prokyon_next_snapshot( const int instance );
 
-// Set the cell parameters for the current snapshot (in each step to allow NpT)
+// Set the cell parameters for the current snapshot (in each step to allow NpT);
+// ignored if the periodicity was set to 0, 0, 0
 prokyon_set_cell_vectors( const int instance, int nval, const double *pval );
 
 // Same as above, just simpler for orthorhombic cells
@@ -218,6 +225,9 @@ prokyon_finalize();
 
 
 
+
+extern "C" int prokyon_get_banner_linecount();
+extern "C" int prokyon_get_banner_line( const int idx, int *pnbuflen, char *pbuf );
 
 extern "C" int prokyon_initialize();
 extern "C" int prokyon_finalize();

@@ -824,6 +824,12 @@ int CPKInstance::SetPeriodicity( bool px, bool py, bool pz ) {
 		return PK_ERR_INVALID_CALL;
 	}
 
+	if ((px != py) || (py != pz)) {
+		pkiprintf_err( "\nCPKInstance::SetPeriodicity(): Error: The system is only periodic in some directions (X %d, Y %d, Z %d). Only systems periodic in all three directions or in none are supported.\n\n",
+			px ? 1 : 0, py ? 1 : 0, pz ? 1 : 0 );
+		return PK_ERR_NOT_SUPPORTED;
+	}
+
 	m_pSystem->SetPeriodicity( px, py, pz );
 
 	m_pSystem->m_bPeriodicitySet = true;
@@ -896,8 +902,20 @@ int CPKInstance::PreviewSnapshot() {
 
 int CPKInstance::SetCellVectors( const CPKVector3 & va, const CPKVector3 & vb, const CPKVector3 & vc ) {
 
+	int ret;
+
 	if (m_pCurrentSnapshot == NULL) {
 		pkiprintf_err( "\nCPKInstance::SetCellVectors(): Error: No snapshot was started yet.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (!m_pSystem->IsPeriodic()) {
+
+		// A host may also send a cell for non-periodic systems
+		if (m_pSystem->m_bPeriodicitySet)
+			return PK_SUCCESS;
+
+		pkiprintf_err( "\nCPKInstance::SetCellVectors(): Error: The periodicity was not set, call prokyon_set_periodicity() first.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -906,7 +924,11 @@ int CPKInstance::SetCellVectors( const CPKVector3 & va, const CPKVector3 & vb, c
 		return PK_ERR_INVALID_CALL;
 	}
 
-	m_pCurrentSnapshot->SetCellVectors( va, vb, vc );
+	if ((ret = m_pCurrentSnapshot->SetCellVectors( va, vb, vc )) != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::SetCellVectors(): Error: Could not set the cell vectors (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	m_pCurrentSnapshot->m_bCellSet = true;
 
@@ -918,8 +940,20 @@ int CPKInstance::SetCellVectors( const CPKVector3 & va, const CPKVector3 & vb, c
 
 int CPKInstance::SetCellOrtho( double x, double y, double z ) {
 
+	int ret;
+
 	if (m_pCurrentSnapshot == NULL) {
 		pkiprintf_err( "\nCPKInstance::SetCellOrtho(): Error: No snapshot was started yet.\n\n" );
+		return PK_ERR_INVALID_CALL;
+	}
+
+	if (!m_pSystem->IsPeriodic()) {
+
+		// As in SetCellVectors()
+		if (m_pSystem->m_bPeriodicitySet)
+			return PK_SUCCESS;
+
+		pkiprintf_err( "\nCPKInstance::SetCellOrtho(): Error: The periodicity was not set, call prokyon_set_periodicity() first.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
 
@@ -928,11 +962,17 @@ int CPKInstance::SetCellOrtho( double x, double y, double z ) {
 		return PK_ERR_INVALID_CALL;
 	}
 
-	m_pCurrentSnapshot->SetCellVectors(
+	ret = m_pCurrentSnapshot->SetCellVectors(
 		CPKVector3( x, 0, 0 ),
 		CPKVector3( 0, y, 0 ),
 		CPKVector3( 0, 0, z )
 	);
+
+	if (ret != PK_SUCCESS) {
+		pkiprintf_err( "\nCPKInstance::SetCellOrtho(): Error: Could not set the cell vectors (%s).\n\n",
+			PK_GetErrorIDString( ret ) );
+		return ret;
+	}
 
 	m_pCurrentSnapshot->m_bCellSet = true;
 

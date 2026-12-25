@@ -245,6 +245,53 @@ void PrintOwnModule( CPKInstance & inst ) {
 
 
 
+// Also handed to the host via prokyon_get_banner_line()
+static const char * const g_saBannerLines[] = {
+	"##################################################################",
+	"##       ______               _                                 ##",
+	"##       | ___ \\             | |                                ##",
+	"##       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ##",
+	"##       |  __/ | '__| / _ \\ | |/ /| | | | / _ \\ | '_ \\         ##",
+	"##       | |    | |   | (_) ||   < | |_| || (_) || | | |        ##",
+	"##       |_|    |_|    \\___/ |_|\\_\\ \\__, | \\___/ |_| |_|        ##",
+	"##                                   __/ |                      ##",
+	"##    On-the-fly Machine Learning   |___/                       ##",
+	"##        Force Field Library                                   ##",
+	"##                                                              ##",
+	"##    https://prokyon-lib.org/                                  ##",
+	"##                                                              ##",
+	"##    (c) Omid Shayestehpour, Hossam Elgabarty,                 ##",
+	"##        Robert Schade, Christian Dressler, Martin Brehm       ##",
+	"##        2024 - 2026                                           ##",
+	"##        Paderborn University, Germany                         ##",
+	"##                                                              ##",
+	"##    Free software under MIT license                           ##",
+	"##                                                              ##",
+	"##################################################################"
+};
+
+
+
+
+int GetBannerLineCount() {
+
+	return (int)(sizeof( g_saBannerLines ) / sizeof( g_saBannerLines[ 0 ] ));
+}
+
+
+
+
+const char* GetBannerLine( int idx ) {
+
+	if ((idx < 0) || (idx >= GetBannerLineCount()))
+		return NULL;
+
+	return g_saBannerLines[ idx ];
+}
+
+
+
+
 void WriteHeader( CPKInstance & inst ) {
 
 	bool b;
@@ -264,27 +311,8 @@ void WriteHeader( CPKInstance & inst ) {
 	inst.pkiprintf( "\n" );
 
 
-	inst.pkiprintf( PK_COL_WHITE, "  ##################################################################\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##       ______               _                                 ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##       | ___ \\             | |                                ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##       | |_/ / _ __   ___  | | __ _   _   ___   _ __          ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##       |  __/ | '__| / _ \\ | |/ /| | | | / _ \\ | '_ \\         ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##       | |    | |   | (_) ||   < | |_| || (_) || | | |        ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##       |_|    |_|    \\___/ |_|\\_\\ \\__, | \\___/ |_| |_|        ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##                                   __/ |                      ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##    On-the-fly Machine Learning   |___/                       ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##        Force Field Library                                   ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##    https://prokyon-lib.org/                                  ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##    (c) Omid Shayestehpour, Hossam Elgabarty,                 ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##        Robert Schade, Christian Dressler, Martin Brehm       ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##        2024 - 2026                                           ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##        Paderborn University, Germany                         ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##    Free software under MIT license                           ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##                                                              ##\n" );
-	inst.pkiprintf( PK_COL_WHITE, "  ##################################################################\n" );
+	for (z=0;z<GetBannerLineCount();z++)
+		inst.pkiprintf( PK_COL_WHITE, "  %s\n", GetBannerLine( z ) );
 
 
 	inst.pkiprintf( "\n" );

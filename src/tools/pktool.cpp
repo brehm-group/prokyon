@@ -1096,7 +1096,7 @@ int main( int argc, char *argv[] ) {
 			}
 
 
-			if (!model->IsForcedML()) {
+			if (model->IsTrainActive()) {
 
 				amaxloc.resize( model->KernelCount() );
 
@@ -1115,11 +1115,11 @@ int main( int argc, char *argv[] ) {
 			if (model->IsStressActive())
 				psnap->CalcStressDeviation( rmse_s, delta_p );
 
-			// With forced_ml, no uncertainties are computed, so SOR and DTC are empty as well
+			// With train = false, no uncertainties are computed, so SOR and DTC are empty as well
 
 			#ifdef PK_XFLARE_COMPUTE_SOR
 				// SOR is a per-component std, so its RMS over atoms predicts the force RMSE
-				if (!model->IsForcedML()) {
+				if (model->IsTrainActive()) {
 					for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
 						sor_rms += SQR( psnap_xf->m_faSOR[ z ] );
 						if (psnap_xf->m_faSOR[ z ] > sor_max)
@@ -1131,7 +1131,7 @@ int main( int argc, char *argv[] ) {
 
 			#ifdef PK_XFLARE_COMPUTE_DTC
 				// DTC is a per-component std as well
-				if (!model->IsForcedML()) {
+				if (model->IsTrainActive()) {
 					for (z=0;z<m_IN.GetSystem()->GetAtomCount();z++) {
 						dtc_rms += SQR( psnap_xf->m_faDTC[ z ] );
 						if (psnap_xf->m_faDTC[ z ] > dtc_max)
@@ -1175,7 +1175,7 @@ _nopredict:
 				m_IN.pkiprintf( "  %5d  %2s%4d  %7.4f %7.4f %8s", stepoffset+stepidx+1, "ML", ml_succ, t_load, t_pred, "" );
 
 				for (z2=0;z2<model->KernelCount();z2++)
-					if (model->IsForcedML())
+					if (!model->IsTrainActive())
 						m_IN.pkiprintf( "  %6s", "" );
 					else
 						m_IN.pkiprintf( "  %6.4f", amaxloc[ z2 ] );
@@ -1190,7 +1190,7 @@ _nopredict:
 
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					// SOR columns
-					if (model->IsForcedML())
+					if (!model->IsTrainActive())
 						m_IN.pkiprintf( "  %9s  %9s", "", "" );
 					else
 						m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max );
@@ -1198,7 +1198,7 @@ _nopredict:
 
 				#ifdef PK_XFLARE_COMPUTE_DTC
 					// DTC columns
-					if (model->IsForcedML())
+					if (!model->IsTrainActive())
 						m_IN.pkiprintf( "  %9s  %9s", "", "" );
 					else
 						m_IN.pkiprintf( "  %9.3f  %9.3f", dtc_rms, dtc_max );
@@ -1216,13 +1216,13 @@ _nopredict:
 				if (model->IsStressActive())
 					fprintf( stats, ";  %12.8f;  %12.8f", rmse_s, delta_p );
 				#ifdef PK_XFLARE_COMPUTE_SOR
-					if (model->IsForcedML())
+					if (!model->IsTrainActive())
 						fprintf( stats, ";  %12s;  %12s", "", "" );
 					else
 						fprintf( stats, ";  %12.6f;  %12.6f", sor_rms, sor_max );
 				#endif
 				#ifdef PK_XFLARE_COMPUTE_DTC
-					if (model->IsForcedML())
+					if (!model->IsTrainActive())
 						fprintf( stats, ";  %12s;  %12s", "", "" );
 					else
 						fprintf( stats, ";  %12.6f;  %12.6f", dtc_rms, dtc_max );
@@ -1304,7 +1304,7 @@ _nopredict:
 				m_IN.pkiprintf( " %8.3f", t_train );
 
 				for (z=0;z<model->KernelCount();z++) {
-					if (!nopredict && !model->IsForcedML())
+					if (!nopredict && model->IsTrainActive())
 						m_IN.pkiprintf( "  %6.4f", amaxloc[ z ] );
 					else
 						m_IN.pkiprintf( "  %6s", "" );
@@ -1327,7 +1327,7 @@ _nopredict:
 
 				#ifdef PK_XFLARE_COMPUTE_SOR
 					// SOR columns
-					if (!nopredict && !model->IsForcedML())
+					if (!nopredict && model->IsTrainActive())
 						m_IN.pkiprintf( "  %9.3f  %9.3f", sor_rms, sor_max );
 					else
 						m_IN.pkiprintf( "  %9s  %9s", "", "" );
@@ -1335,7 +1335,7 @@ _nopredict:
 
 				#ifdef PK_XFLARE_COMPUTE_DTC
 					// DTC columns
-					if (!nopredict && !model->IsForcedML())
+					if (!nopredict && model->IsTrainActive())
 						m_IN.pkiprintf( "  %9.3f  %9.3f", dtc_rms, dtc_max );
 					else
 						m_IN.pkiprintf( "  %9s  %9s", "", "" );
@@ -1381,13 +1381,13 @@ _nopredict:
 						fprintf( stats, ";  %12s;  %12s", "", "" );
 				}
 				#ifdef PK_XFLARE_COMPUTE_SOR
-					if (!nopredict && !model->IsForcedML())
+					if (!nopredict && model->IsTrainActive())
 						fprintf( stats, ";  %12.6f;  %12.6f", sor_rms, sor_max );
 					else
 						fprintf( stats, ";  %12s;  %12s", "", "" );
 				#endif
 				#ifdef PK_XFLARE_COMPUTE_DTC
-					if (!nopredict && !model->IsForcedML())
+					if (!nopredict && model->IsTrainActive())
 						fprintf( stats, ";  %12.6f;  %12.6f", dtc_rms, dtc_max );
 					else
 						fprintf( stats, ";  %12s;  %12s", "", "" );
