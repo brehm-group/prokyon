@@ -4,10 +4,11 @@
 
 **On-the-fly machine learning of interatomic potentials**
 
+[![Latest release](https://img.shields.io/github/v/release/brehm-group/prokyon?color=6C4798)](https://github.com/brehm-group/prokyon/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6C4798)](LICENSE)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-6C4798)
 ![Interface: C, C++, Fortran](https://img.shields.io/badge/interface-C%20%7C%20C%2B%2B%20%7C%20Fortran-43A199)
-<!-- [![Docs build status](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml/badge.svg?branch=main)](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml) -->
+[![Docs build status](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml/badge.svg?branch=main)](https://github.com/brehm-group/prokyon/actions/workflows/sphinx.yml)
 
 </div>
 

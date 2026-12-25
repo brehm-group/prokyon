@@ -246,6 +246,7 @@ SUBROUTINE run_prokyon(natoms, labels, nsteps)
    CALL host_energy_offset(e0)
    CALL pk_check(prokyon_set_energy_offset(inst, e0), "prokyon_set_energy_offset")
 
+   ! Required by the automatic frame cap: the model estimates its memory use from a first configuration
    CALL host_get_configuration(0_C_INT, pos, cell)
    CALL pk_check(prokyon_preview_snapshot(inst), "prokyon_preview_snapshot")
    CALL pk_check(prokyon_set_cell_vectors(inst, 9_C_INT, cell), "prokyon_set_cell_vectors")

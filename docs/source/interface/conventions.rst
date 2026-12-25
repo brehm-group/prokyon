@@ -8,8 +8,9 @@ Every interface function returns an ``int``. It is ``0`` (``PK_SUCCESS``) on suc
 a negative error code otherwise. Results are always passed back through pointer arguments,
 never through the return value.
 
-The only exception are the three ``prokyon_get_output_linecount_*`` functions: they return
-the number of buffered lines (see :ref:`output-buffers`).
+The only exceptions are the three ``prokyon_get_output_linecount_*`` functions, which return
+the number of buffered lines (see :ref:`output-buffers`), and
+:c:func:`prokyon_get_banner_linecount`.
 
 .. list-table::
    :header-rows: 1
@@ -39,7 +40,7 @@ the number of buffered lines (see :ref:`output-buffers`).
      - :c:func:`prokyon_model_setparameter_inline`.
    * - ``-6``
      - ``PK_ERR_NOT_SUPPORTED``
-     -
+     - A system periodic in only one or two directions.
    * - ``-7``
      - ``PK_ERR_INTERNAL``
      - For example non-finite predicted forces.
@@ -54,7 +55,7 @@ the number of buffered lines (see :ref:`output-buffers`).
      -
    * - ``-11``
      - ``PK_ERR_INVALID_FILE_FORMAT``
-     - Input or restart file that cannot be read.
+     - Input or restart file that cannot be read, invalid setting, memory limit too small.
    * - ``-12``
      - ``PK_ERR_BUFFER_TOO_SMALL``
      - A string or array buffer is too short for the result.
@@ -201,7 +202,8 @@ The log file is written in both modes.
 Call tracing
 ------------
 
-``src/interface/pk_interface.cpp`` defines ``PK_DEBUG_INTERFACE``. With it, every
-interface call prints its name, its arguments and the arrays it sends or receives, such as
-all positions and forces. This helps while developing a host interface, but makes the
-output long. Comment out the ``#define`` for production builds.
+``src/interface/pk_interface.cpp`` defines ``PK_DEBUG_INTERFACE``. With it, the interface
+calls write their name, their arguments and the arrays they send or receive, such as all
+positions and forces, to the log file. The calls that fetch the screen output and the banner
+are not traced. This helps while developing a host interface, but makes the log long.
+Comment out the ``#define`` for production builds.

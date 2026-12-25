@@ -206,10 +206,6 @@ parentheses.
      - real
      - model
      -
-   * - ``train_stress``
-     - bool
-     - model
-     -
    * - ``optimize_hyps``
      - int or int array
      - model
@@ -230,10 +226,10 @@ parentheses.
      - int
      - model
      -
-   * - ``forced_ml``
+   * - ``train``
      - bool
      - model
-     -
+     - False: only predict, with the model from the restart file. Needs restart on.
    * - ``high_err_nenvs``
      - int
      - model
@@ -250,6 +246,7 @@ parentheses.
      - int
      - model
      - Maximum number of reference frames: -1 = automatic, 0 = no cap, otherwise at least 2.
+       See :ref:`memory-limit`.
    * - ``frame_buffer``
      - int
      - model
@@ -292,7 +289,37 @@ The energy offset, energy prediction and stress prediction have their own functi
 :c:func:`prokyon_set_predict_stress_tensor`.
 
 Input-file settings without a host setter (for example ``archive_unit``,
-``export_radial_basis`` and ``zbl_export_pot``) can still be set in the input file.
+``export_radial_basis`` and ``zbl_export_pot``) can still be set in the input file. The
+``predict_stress`` key is only for the stand-alone tool: with a host, the call to
+:c:func:`prokyon_set_predict_stress_tensor` decides.
+
+
+.. _memory-limit:
+
+Memory limit and frame cap
+--------------------------
+
+The memory Prokyon needs grows with the number of reference frames it keeps. ``frame_cap``
+limits this number. With the default, ``frame_cap = -1``, Prokyon sets it at
+:c:func:`prokyon_model_initialize`:
+
+* With a memory limit (:c:func:`prokyon_set_max_memory`, or ``max_memory`` in the input file),
+  it is the largest number of frames for which the estimated peak memory stays below the
+  limit.
+* Without one, all kept frames together have about 200,000 atoms, but the estimate may not
+  exceed 75% of the installed memory.
+
+The estimate needs a configuration with typical neighbor counts, so the host has to send a
+preview snapshot with positions and, for a periodic system, a cell. Without one,
+:c:func:`prokyon_model_initialize` returns ``PK_ERR_INVALID_CALL``. If the memory limit is too
+small for 2 frames plus ``frame_buffer``, it returns ``PK_ERR_INVALID_FILE_FORMAT``, and the
+error message names the memory needed.
+
+The estimate covers Prokyon only, not the memory of the host. With ``frame_cap`` set to 0 or a
+number of frames, the memory limit is ignored and the preview snapshot is optional.
+
+The log section "Memory and Reference Frames" shows the resulting frame cap and how it was
+chosen.
 
 
 .. _interface-querystatus:
@@ -317,6 +344,9 @@ pass 0 otherwise.
    * - ``Species_Count``
      - ``_int``
      - Number of species.
+   * - ``Frame_Count``
+     - ``_int``
+     - Number of reference frames in the model; 0 before any training.
    * - ``HypOptCount``
      - ``_int``
      - Hyperparameter optimizations done so far.
@@ -336,12 +366,21 @@ pass 0 otherwise.
      - ``_real``
      - Force errors of the last reference step, the prediction against the reference, in
        :math:`\mathrm{kJ\,mol^{-1}\,Å^{-1}}`; −1 for the first frame, which has no prediction.
+   * - ``err_rmse_s``
+     - ``_real``
+     - Stress error (RMSE over the 9 components) of the last reference step, in
+       :math:`\mathrm{kJ\,mol^{-1}\,Å^{-3}}`; −1 if there is none.
+   * - ``err_delta_p``
+     - ``_real``
+     - Pressure error of the last reference step, predicted minus reference, in
+       :math:`\mathrm{kJ\,mol^{-1}\,Å^{-3}}`. Valid only if ``err_rmse_s`` is not −1.
    * - ``Model_Name``
      - ``_string``
      - Name of the model.
    * - ``Env_Count``
      - ``_intarray``
      - Sparse environments per species, for kernel ``idx``; summed over all kernels for ``idx < 0``.
+       Zeros before any training.
    * - ``Species_Labels``
      - ``_stringarray``
      - Species names, in the order Prokyon numbers them.

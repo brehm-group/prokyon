@@ -55,9 +55,8 @@ These calls go between :c:func:`prokyon_create_instance` and
   the host sets (see :doc:`parameters`).
 * :c:func:`prokyon_set_max_threads` and :c:func:`prokyon_set_restart` override the
   ``max_threads`` and ``restart`` keys of the input file.
-* :c:func:`prokyon_set_max_memory` is meant to limit the number of reference frames by
-  memory. This is not implemented yet, so leave it out and use the ``frame_cap`` parameter
-  (see :doc:`parameters`).
+* :c:func:`prokyon_set_max_memory` limits the memory Prokyon uses. Recommended if the host or a
+  job limit leaves Prokyon less than 75% of the installed memory (see :ref:`memory-limit`).
 
 :c:func:`prokyon_initialize_instance` opens the log file, prints the banner and reads the
 input file. After this call, the instance settings are fixed.
@@ -79,7 +78,8 @@ input file. After this call, the instance settings are fixed.
   forces. A suffix after ``_`` is dropped (``O_water`` counts as ``O``). The species are
   numbered in the order they first appear.
 * :c:func:`prokyon_set_periodicity` takes 1 (periodic) or 0 for x, y and z. Call it once.
-  With any periodic direction, the cell must be sent in every step.
+  Only systems periodic in all three directions or in none are supported. For a periodic
+  system, the cell must be sent in every step.
 * Frozen atoms (0-based indices) and isolated-atom energies (one per atom, in the order of
   the labels) can be set after the atom count and until the model is initialized. The model
   uses neither; the energies are written to the start of a new ``structures.xyz``.
@@ -100,7 +100,7 @@ The atom count, labels and periodicity cannot change during the run.
    prokyon_set_predict_stress_tensor( inst, 1 );   /* optional, default off */
    prokyon_set_energy_offset( inst, e0 );          /* optional              */
 
-   prokyon_preview_snapshot( inst );               /* optional              */
+   prokyon_preview_snapshot( inst );               /* first configuration   */
    prokyon_set_cell_vectors( inst, 9, cell );
    prokyon_send_positions( inst, 3*natoms, pos );
 
@@ -112,13 +112,15 @@ The atom count, labels and periodicity cannot change during the run.
 * Energy prediction is on by default. With it off, reference energies are ignored and
   :c:func:`prokyon_receive_predicted_energy` returns an error.
 * Stress prediction is off by default. It needs a build with ``PK_XFLARE_STRESS`` (the
-  default) and a system periodic in all three directions, set before.
+  default) and a periodic system, set before.
 * The energy offset is subtracted from the reference energies before training and added
   back to the predictions. Set it when the host sends total energies. Without it, Prokyon
-  derives one from the first trained frame and prints a warning.
+  derives one from the first trained frame and prints its value.
 * A preview snapshot sends a first configuration before the model is built. The model uses
-  its closest atom distances to adapt the ZBL bond lengths. Send the cell and positions
-  right after :c:func:`prokyon_preview_snapshot`. The preview is not trained on.
+  it to estimate the memory per reference frame (see :ref:`memory-limit`), and its closest
+  atom distances to adapt the ZBL bond lengths. Send the cell and positions right after
+  :c:func:`prokyon_preview_snapshot`. The preview is not trained on. It is **required** with the
+  default ``frame_cap = -1``, also on a restart; without it, the initialization fails.
 
 :c:func:`prokyon_model_initialize` builds the model. With restart on, it also reads the
 restart file and rebuilds the model from its frames.
@@ -156,9 +158,9 @@ In every step of the simulation, the host sends one configuration, a *snapshot*:
 The rules:
 
 * :c:func:`prokyon_next_snapshot` starts a new snapshot. Call it once per step.
-* The cell and the positions are set once per snapshot, in either order. For a system with
-  any periodic direction, the cell is required. :c:func:`prokyon_set_cell_ortho` is a
-  shortcut for orthorhombic cells.
+* The cell and the positions are set once per snapshot, in either order. The cell is required
+  for a periodic system and ignored for a non-periodic one, so a host can always send it.
+  :c:func:`prokyon_set_cell_ortho` is a shortcut for orthorhombic cells.
 * :c:func:`prokyon_set_step_number` is optional; it labels the snapshot with the host's step
   number in the output. Call it before :c:func:`prokyon_load_snapshot`.
 * :c:func:`prokyon_load_snapshot` checks the snapshot and computes its descriptors. It warns
@@ -166,7 +168,7 @@ The rules:
 * :c:func:`prokyon_receive_can_predict` sets ``can_predict`` to 1 if the model is confident
   for this snapshot, and to 0 if the host should do a reference calculation. It returns 0
   before the first training and during the first ``ref_initial`` steps. With
-  ``forced_ml = true``, it always returns 1.
+  ``train = false``, it always returns 1.
 * On a reference step, the forces are required; the energy and the stress tensor are
   optional. Send them after :c:func:`prokyon_load_snapshot` and before
   :c:func:`prokyon_train_on_snapshot`.

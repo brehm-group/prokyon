@@ -62,7 +62,7 @@ int run_prokyon( int nsteps ) {
 	// Subtracted from the reference energies, so the model learns small numbers
 	PK_CHECK( prokyon_set_energy_offset( inst, host_energy_offset() ) );
 
-	// The first configuration lets the model adapt the ZBL bond lengths
+	// Required by the automatic frame cap: the model estimates its memory use from a first configuration
 	host_get_configuration( 0, pos.data(), cell );
 	PK_CHECK( prokyon_preview_snapshot( inst ) );
 	PK_CHECK( prokyon_set_cell_vectors( inst, 9, cell ) );

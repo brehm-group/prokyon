@@ -23,6 +23,24 @@ Library
 
    Releases the library. Call it once at the end, after destroying all instances.
 
+.. c:function:: int prokyon_get_banner_linecount()
+
+   Optional. Can be called at any time, also before :c:func:`prokyon_initialize`.
+
+   :returns: the number of lines of the Prokyon banner.
+
+.. c:function:: int prokyon_get_banner_line( const int idx, int *pnbuflen, char *pbuf )
+
+   Optional. Copies one line of the Prokyon banner, without newline and terminated by
+   ``'\0'``, to ``pbuf``, so that a host can print the banner in its own output. Can be called
+   at any time, also before :c:func:`prokyon_initialize`.
+
+   :param idx: line index, starting at 0.
+   :param pnbuflen: on input, the size of ``pbuf``; on output, the length of the line
+      without the terminating ``'\0'``.
+   :returns: ``PK_ERR_INVALID_PARAMETER`` if ``idx`` is out of range;
+      ``PK_ERR_BUFFER_TOO_SMALL`` if the line does not fit.
+
 
 Instances
 ---------
@@ -67,16 +85,14 @@ once; a second call, or a call after the initialization, returns ``PK_ERR_INVALI
 
 .. c:function:: int prokyon_set_max_memory( const int instance, const double gib )
 
-   Sets the memory in GiB from which the xFLARE model derives the maximum number of reference
-   frames when ``frame_cap = -1``. It overrides ``max_memory`` from the input file; 0 means
-   not used. It can be called more than once before the initialization, and the last value
-   counts. A negative value returns ``PK_ERR_INVALID_PARAMETER``.
+   Sets a memory limit in GiB, from which the xFLARE model derives the maximum number of
+   reference frames when ``frame_cap = -1`` (the default); with any other ``frame_cap``, the
+   limit is ignored with a warning. It overrides ``max_memory`` from the input file; 0 means
+   no limit is set. It can be called more than once before the initialization, and the last
+   value counts. See :ref:`memory-limit`.
 
-   .. note::
-
-      The memory estimate is not implemented yet. With a value above 0 and
-      ``frame_cap = -1`` (the default), :c:func:`prokyon_model_initialize` fails with
-      ``PK_ERR_INVALID_FILE_FORMAT``. Set ``frame_cap`` instead (see :doc:`parameters`).
+   :returns: ``PK_ERR_INVALID_PARAMETER`` for a negative value. A limit that is too small is
+      reported by :c:func:`prokyon_model_initialize`.
 
 .. c:function:: int prokyon_set_printlevel( const int instance, const int i )
 
@@ -156,8 +172,12 @@ Called after :c:func:`prokyon_initialize_instance`, before the model is selected
 
 .. c:function:: int prokyon_set_periodicity( const int instance, const int px, const int py, const int pz )
 
-   Sets which directions are periodic: 1 = periodic, 0 = not periodic. Call it once.
-   With any periodic direction, the cell must be sent with every snapshot.
+   Sets whether the system is periodic in x, y and z: 1 = periodic, 0 = not periodic. Only
+   systems periodic in all three directions or in none are supported. Call it once. For a
+   periodic system, the cell must be sent with every snapshot.
+
+   :returns: ``PK_ERR_NOT_SUPPORTED`` for one or two periodic directions;
+      ``PK_ERR_INVALID_CALL`` if the periodicity was already set.
 
 .. c:function:: int prokyon_set_frozen_atoms( const int instance, const int nidx, const int *pidx )
 
@@ -248,11 +268,12 @@ The following functions are called between :c:func:`prokyon_model_select` and
 .. c:function:: int prokyon_set_predict_stress_tensor( const int instance, const int i )
 
    Switches stress training and prediction on (``i`` ≠ 0) or off (the default). Needs a
-   build with ``PK_XFLARE_STRESS`` and a system periodic in all three directions. The model
-   parameter ``train_stress = false`` turns it off again.
+   build with ``PK_XFLARE_STRESS`` and a periodic system. The input file key
+   ``predict_stress`` is only for the stand-alone tool; it does not turn off what the host
+   requests.
 
-   :returns: ``PK_ERR_INVALID_CALL`` if the system is not periodic in all three directions,
-      or the periodicity was not set yet.
+   :returns: ``PK_ERR_INVALID_CALL`` if the system is not periodic, or the periodicity was
+      not set yet.
 
 .. c:function:: int prokyon_set_energy_offset( const int instance, const double e0 )
 
@@ -262,14 +283,21 @@ The following functions are called between :c:func:`prokyon_model_select` and
 
 .. c:function:: int prokyon_preview_snapshot( const int instance )
 
-   Optional. Starts a preview snapshot: a first configuration that the model sees before
-   it is initialized. Send its cell and positions after this call. The model adapts the ZBL
-   bond lengths to the closest atom distances in it. The preview is not trained on.
+   Starts a preview snapshot: a first configuration that the model sees before it is
+   initialized. Send its cell and positions after this call. The model uses it to estimate
+   the memory per reference frame (see :ref:`memory-limit`), and adapts the ZBL bond lengths
+   to the closest atom distances in it. The preview is not trained on.
+
+   Required with ``frame_cap = -1`` (the default), also on a restart; optional otherwise.
 
 .. c:function:: int prokyon_model_initialize( const int instance )
 
    Builds the model from the input file, the host parameters and the defaults. With restart
    on, it also reads the restart file and rebuilds the trained model.
+
+   :returns: ``PK_ERR_INVALID_CALL`` if ``frame_cap = -1`` and there is no preview snapshot
+      with positions and, for a periodic system, a cell; ``PK_ERR_INVALID_FILE_FORMAT`` for an
+      invalid setting, or a memory limit that is too small.
 
 
 Snapshots
@@ -283,10 +311,12 @@ Snapshots
 
    Sets the cell of the current snapshot: the three cell vectors a, b, c in :math:`\mathrm{Å}`, as
    ``nval = 9`` values ``ax, ay, az, bx, by, bz, cx, cy, cz``. Required for periodic systems,
-   once per snapshot, so the cell can change from step to step (NpT).
+   once per snapshot, so the cell can change from step to step (NpT). Ignored for
+   non-periodic systems, so a host can always send its cell.
 
-   :returns: ``PK_ERR_INVALID_PARAMETER`` if ``nval`` ≠ 9; ``PK_ERR_INVALID_CALL`` if no
-      snapshot was started or the cell was already set for it.
+   :returns: ``PK_ERR_INVALID_PARAMETER`` if ``nval`` ≠ 9, or the cell is singular or not
+      finite; ``PK_ERR_INVALID_CALL`` if no snapshot was started, the periodicity was not set,
+      or the cell was already set for this snapshot.
 
 .. c:function:: int prokyon_set_cell_ortho( const int instance, const double px, const double py, const double pz )
 
@@ -322,7 +352,7 @@ Snapshots
 
    :param nres: receives 1 if the model can predict this snapshot, 0 if the host should run
       a reference calculation. It is 0 before any training and in the first ``ref_initial``
-      steps, and always 1 with ``forced_ml = true``.
+      steps, and always 1 with ``train = false``.
 
 
 Reference steps
