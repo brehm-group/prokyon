@@ -16,7 +16,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 project = 'prokyon'
 copyright = f"{datetime.now().date().year}, prokyon developers"
 author = 'Omid Shayestehpour, Hossam Elgabarty, Robert Schade, Martin Brehm'
-release = '0.1.0'
+release = '0.1.1'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -63,6 +63,7 @@ exclude_patterns = []
 html_theme = 'furo'
 html_title = 'Prokyon'
 # html_logo = "_static/logo.png"
+html_favicon = '_static/images/favicon.png'
 html_static_path = ['_static']
 html_css_files = ['css/fonts.css', 'css/custom.css']
 
