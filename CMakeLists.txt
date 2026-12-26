@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(prokyon VERSION 0.1.0 LANGUAGES C CXX)
+project(prokyon VERSION 0.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ standard")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -85,6 +85,9 @@ endif()
 # ---------------------------------------------------------------------------
 # Common settings shared by every target
 # ---------------------------------------------------------------------------
+# Prokyon's Eigen must not be mixed at run time with the Eigen of other libraries that were built with other flags
+add_compile_definitions(Eigen=prokyon_Eigen)
+
 add_library(prokyon_common INTERFACE)
 
 target_include_directories(prokyon_common INTERFACE

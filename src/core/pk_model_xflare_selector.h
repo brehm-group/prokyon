@@ -137,6 +137,12 @@ public:
 	) = 0;
 
 
+	// The force RMSE estimated in the last decision in kJ mol^-1 Angstrom^-1, -1 for a trigger without an estimate
+	virtual double GetEstimatedRMSE() const {
+		return -1.0;
+	}
+
+
 	// The run state that the history replay of a restart does not rebuild, as a <Trigger> section of the state file
 	virtual void WriteState( FILE *a ) const {
 		UNUSED(a);
@@ -236,7 +242,7 @@ public:
 			double interval,
 			double expo
 		) : CPKXFlareTrigger( model ), m_iNHistory( nhistory ), m_fThreshold( thresh ), m_fInterval( interval ),
-			m_fExponent( expo ), m_fAccRMSL( 0.0 ) {
+			m_fExponent( expo ), m_fAccRMSL( 0.0 ), m_fLastRMSL( -1.0 ) {
 	}
 
 
@@ -267,6 +273,11 @@ public:
 		) override;
 
 
+	double GetEstimatedRMSE() const override {
+		return m_fLastRMSL;
+	}
+
+
 	void WriteState( FILE *a ) const override;
 
 
@@ -284,6 +295,7 @@ private:
 	double m_fInterval;
 	double m_fExponent; // The exponent "p" in Omid's derivation
 	double m_fAccRMSL;  // The accumulated ( rmsl / thresh )^p since the last reference step
+	double m_fLastRMSL; // The rmsl of the last decision, only for the output
 };
 
 

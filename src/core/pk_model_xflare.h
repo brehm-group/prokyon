@@ -426,6 +426,10 @@ private:
 	int PredictUncertainties();
 
 
+	// Prints one line for an ML step, or the first block of a reference step (only for CP2k as host)
+	void PrintStepMessage( bool ml_step );
+
+
 	// env_ids: atoms whose environments are added, one list per kernel. NULL adds all environments
 	int AddTrainingStructure( CPKSnapshot_XFlare *pfs, const std::vector<std::vector<int> > *env_ids );
 
@@ -641,6 +645,15 @@ private:
 	double m_fLast_err_max;
 	double m_fLast_err_rmse_s;  // -1 without a stress error, m_fLast_err_delta_p is then 0
 	double m_fLast_err_delta_p;
+
+	double m_fLast_est_rmse;    // The trigger's estimate of the force RMSE, -1 without one for this snapshot
+
+	// False after a reference step: the next ML step message then starts with a blank line
+	bool m_bLastStepML;
+
+	// Steps of this run (without those before a restart), for the summary at the end
+	int m_iRunStepsML;
+	int m_iRunStepsRef;
 
 	// If false, always do ML steps, even if uncertain
 	bool m_bTrain;

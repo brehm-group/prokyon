@@ -328,7 +328,7 @@ int pkprintf( int level, const char *s, ... ) {
 	va_list args;
 	int i=0;
 
-	if (level < g_iPKPrintLevel)
+	if (level > g_iPKPrintLevel)
 		return 0;
 
 	if (g_fStreamOut != NULL) {
@@ -377,7 +377,7 @@ int pkprintf_or_file( int level, FILE *a, const char *s, ... ) {
 
 	} else {
 
-		if (level < g_iPKPrintLevel)
+		if (level > g_iPKPrintLevel)
 			return 0;
 
 		if (g_fStreamOut != NULL) {

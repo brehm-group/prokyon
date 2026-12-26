@@ -202,8 +202,8 @@ The log file is written in both modes.
 Call tracing
 ------------
 
-``src/interface/pk_interface.cpp`` defines ``PK_DEBUG_INTERFACE``. With it, the interface
-calls write their name, their arguments and the arrays they send or receive, such as all
-positions and forces, to the log file. The calls that fetch the screen output and the banner
-are not traced. This helps while developing a host interface, but makes the log long.
-Comment out the ``#define`` for production builds.
+At print level 4 (debug, see :c:func:`prokyon_set_printlevel`), the interface calls write their
+name, their arguments and the arrays they send or receive, such as all positions and forces, to
+the log file. The calls that fetch the screen output and the banner are not traced. This helps
+while developing a host interface or to find out where a run hangs, but makes the log long: it
+adds more than 100 bytes per atom in every step.

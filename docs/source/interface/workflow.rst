@@ -162,7 +162,8 @@ The rules:
   for a periodic system and ignored for a non-periodic one, so a host can always send it.
   :c:func:`prokyon_set_cell_ortho` is a shortcut for orthorhombic cells.
 * :c:func:`prokyon_set_step_number` is optional; it labels the snapshot with the host's step
-  number in the output. Call it before :c:func:`prokyon_load_snapshot`.
+  number in the output. Without it, Prokyon uses its own running number. Call it before
+  :c:func:`prokyon_load_snapshot`.
 * :c:func:`prokyon_load_snapshot` checks the snapshot and computes its descriptors. It warns
   if two atoms are closer than :math:`{0.6\,\mathrm{Å}}`.
 * :c:func:`prokyon_receive_can_predict` sets ``can_predict`` to 1 if the model is confident

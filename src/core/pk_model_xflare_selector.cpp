@@ -238,6 +238,8 @@ bool CPKXFlareTrigger_RMScaledLocal::DecideReferenceCalculation(
 
 	const double rmsl = sqrt( msl / m_Model.AtomCount() );
 
+	m_fLastRMSL = rmsl;
+
 	m_fAccRMSL += pow( rmsl / m_fThreshold, m_fExponent );
 
 	// Reset in ProcessReferenceFrame(), so the request is repeated until a reference step is done
