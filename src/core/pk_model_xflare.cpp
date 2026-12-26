@@ -104,7 +104,8 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_bStateOutdated( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ),
 		m_fLast_t_predict( -1.0 ), m_fLast_t_train( -1.0 ), m_fLast_unc_maxloc( -1.0 ),
 		m_fLast_err_mae( -1.0 ), m_fLast_err_rmse( -1.0 ), m_fLast_err_max( -1.0 ),
-		m_fLast_err_rmse_s( -1.0 ), m_fLast_err_delta_p( 0.0 ),
+		m_fLast_err_rmse_s( -1.0 ), m_fLast_err_delta_p( 0.0 ), m_fLast_est_rmse( -1.0 ),
+		m_bLastStepML( true ), m_iRunStepsML( 0 ), m_iRunStepsRef( 0 ),
 		m_bTrain( true ), m_bTimingNoRestart( false ), m_bBranchLoadFast( false ),
 		m_bBranchPredMeanFast( false ), m_bBranchPredVarFast( false ), m_bBranchTrainFast( false ),
 		m_bZBLRepulsion( false ), m_fZBLAlpha( 0.95 ), m_bZBLExportPotential( false ),
@@ -729,6 +730,10 @@ int CPKModel_XFlare::ReleaseModel() {
 	if (m_bStateOutdated && (WriteStateFile() != PK_SUCCESS))
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error: Could not write the state file, a restart continues from the last reference step.\n\n" );
 
+	if (m_IN.HostIsCP2k() && (m_iRunStepsML + m_iRunStepsRef > 0))
+		m_IN.pkiprintf( "\nSteps in this run: %d (%d ML, %d reference)\n",
+			m_iRunStepsML + m_iRunStepsRef, m_iRunStepsML, m_iRunStepsRef );
+
 	if ((ret = ReleaseModel_Before()) != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error before model release (%s).\n\n",
 			PK_GetErrorIDString( ret ) );
@@ -1077,6 +1082,8 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 	m_fLast_t_predict = 0;
 	m_fLast_t_train = 0;
 
+	m_fLast_est_rmse = -1.0;
+
 	m_pCurrentSnapshot = s;
 
 	CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
@@ -1114,11 +1121,45 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 
 	m_fLast_t_load = PKGetTime() - t0;
 
-	// Starts the output block of this step; the decision and the prediction add their lines without blank ones
-	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "\nStructure loaded\n" );
-
 	return PK_SUCCESS;
+}
+
+
+
+
+void CPKModel_XFlare::PrintStepMessage( bool ml_step ) {
+
+	if (!m_IN.HostIsCP2k())
+		return;
+
+	const CPKSnapshot_XFlare *pfs = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
+
+	// Empty before the first training and with train = false
+	const bool have_unc = !pfs->m_faaLoc.empty();
+
+	if (ml_step) {
+
+		if (!m_bLastStepML)
+			m_IN.pkiprintf( "\n" );
+
+		// Shorter words with both values, to stay within 70 characters
+		if (m_fLast_est_rmse >= 0.0)
+			m_IN.pkiprintf( "Step %d: ML, estimated force RMSE %.2f, max uncertainty %f\n",
+				pfs->GetStepNumber(), m_fLast_est_rmse, m_fLast_unc_maxloc );
+		else if (have_unc)
+			m_IN.pkiprintf( "Step %d: ML, largest local uncertainty %f\n", pfs->GetStepNumber(), m_fLast_unc_maxloc );
+		else
+			m_IN.pkiprintf( "Step %d: ML\n", pfs->GetStepNumber() );
+
+	} else {
+
+		m_IN.pkiprintf( "\nStep %d: reference calculation needed\n", pfs->GetStepNumber() );
+
+		if (have_unc)
+			m_IN.pkiprintf( "Largest local uncertainty %f\n", m_fLast_unc_maxloc );
+	}
+
+	m_bLastStepML = ml_step;
 }
 
 
@@ -1149,8 +1190,7 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	if (m_oaTrainingStructures.size() == 0) {
 		i = 0;
 		pfs->m_iCanPredict = i;
-		if (m_IN.HostIsCP2k())
-			m_IN.pkiprintf( "Reference calculation needed\n" );
+		PrintStepMessage( false );
 		return PK_SUCCESS;
 	}
 
@@ -1187,6 +1227,8 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 				i = 0;
 			else
 				i = 1;
+
+			m_fLast_est_rmse = m_pTrigger->GetEstimatedRMSE();
 		}
 
 		// A reference step writes the state itself
@@ -1200,8 +1242,7 @@ int CPKModel_XFlare::ReceiveCanPredict( int & i ) {
 	// Prediction has two parts (CanPredict and Predict)
 	m_fLast_t_predict += PKGetTime() - t0;
 
-	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "%s\n", (i!=0)?"No reference calculation needed":"Reference calculation needed" );
+	PrintStepMessage( i != 0 );
 
 	return PK_SUCCESS;
 }
@@ -1244,7 +1285,7 @@ int CPKModel_XFlare::Predict() {
 
 	if (pfs->m_bSnapshotPredicted) {
 		if (m_IN.HostIsCP2k())
-			m_IN.pkiprintf( "Structure was already predicted\n" );
+			m_IN.pkiprintf( "Step %d: already predicted, reusing the earlier result\n", pfs->GetStepNumber() );
 		PK_TIMER_STOP_1( XFLARE_ML_Predict );
 		return PK_SUCCESS;
 	}
@@ -1331,8 +1372,15 @@ int CPKModel_XFlare::Predict() {
 	// Prediction has two parts (CanPredict and Predict)
 	m_fLast_t_predict += PKGetTime() - t0;
 
-	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "Prediction finished\n" );
+	// An ML step, not a prediction for the training on this snapshot
+	if ((pfs->m_iCanPredict != 0) && !pfs->m_bRefForcesSet) {
+
+		m_iRunStepsML++;
+
+		// The host did not call ReceiveCanPredict(), so this step has no message yet
+		if (pfs->m_iCanPredict == -1)
+			PrintStepMessage( true );
+	}
 
 	PK_TIMER_STOP_1( XFLARE_ML_Predict );
 
@@ -1397,9 +1445,6 @@ int CPKModel_XFlare::PredictUncertainties() {
 				}
 			}
 		}
-
-		if (m_IN.HostIsCP2k())
-			m_IN.pkiprintf( "Largest local uncertainty %f\n", m_fLast_unc_maxloc );
 	}
 
 
@@ -1447,10 +1492,6 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 	int ret, z;
 
-	// Starts the training block of the output here, as Predict() and the CUR step may print lines before the summary
-	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "\n" );
-
 	if (!m_bModelInitialized) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::TrainOnSnapshot(): Error: The model is not yet initialized.\n\n" );
 		return PK_ERR_INVALID_CALL;
@@ -1480,6 +1521,12 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		return PK_ERR_INVALID_CALL;
 	}
 
+	// Starts the training block of the output here, as the CUR step may print lines before the summary
+	if (m_IN.HostIsCP2k())
+		m_IN.pkiprintf( "\nStep %d: training\n", pfs->GetStepNumber() );
+
+	m_bLastStepML = false;
+
 
 	// When the energy offset was never set, set it according to the first trained frame (hosts send the energy after LoadSnapshot()).
 	// This is important, as an offset value of zero will lead to huge energy numbers and numeric precision loss.
@@ -1497,6 +1544,9 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 	m_fLast_err_rmse_s  = -1.0;
 	m_fLast_err_delta_p = 0.0;
 
+	// Environments added in this step per kernel and species, before CUR discards any; only for the output
+	std::vector<std::vector<int> > iaa_added( KernelCount(), std::vector<int>( GetSystem()->m_iNSpecies, 0 ) );
+
 	if (m_oaTrainingStructures.size() == 0) {
 
 		// In the first frame, there is no prediction yet, and therefore also no real force error...
@@ -1505,6 +1555,9 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 		m_fLast_err_mae  = -1.0;
 		m_fLast_err_rmse = -1.0;
 		m_fLast_err_max  = -1.0;
+
+		for (z=0;z<KernelCount();z++)
+			iaa_added[ z ] = GetSystem()->m_iaTypeCount;
 
 		ret = AddTrainingStructure( pfs, NULL );
 
@@ -1564,6 +1617,10 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 				m_oaSelectors[ z ]->ScaleFactorsPerAtom( m_pImpl->m_pSGPModel->m_frame_cap_scale[ z ] );
 		}
 
+		for (z=0;z<KernelCount();z++)
+			for (int z2=0;z2<(int)iaa_env_ids[ z ].size();z2++)
+				iaa_added[ z ][ GetSystem()->m_iaType[ iaa_env_ids[ z ][ z2 ] ] ]++;
+
 		ret = AddTrainingStructure( pfs, &iaa_env_ids );
 
 		if (ret != PK_SUCCESS) {
@@ -1584,6 +1641,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 	}
 
 	m_iRefSteps++;
+	m_iRunStepsRef++;
 
 	if (std::find( m_iaOptimizeHyps.begin(), m_iaOptimizeHyps.end(), m_iRefSteps ) != m_iaOptimizeHyps.end()) {
 
@@ -1613,8 +1671,8 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 	if (m_IN.HostIsCP2k()) {
 
-		m_IN.pkiprintf( "Training finished\n" );
-		m_IN.pkiprintf( "Reference atom environments:\n" );
+		m_IN.pkiprintf( "Reference structures: %d\n", GetNumRefStructs() );
+		m_IN.pkiprintf( "Reference atom environments (+ added in this step):\n" );
 
 		for (z=0;z<KernelCount();z++) {
 
@@ -1628,8 +1686,8 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 			for (int z2=0;z2<m_IN.GetSystem()->m_iNSpecies;z2++) {
 
-				const std::string entry = pk_string_format( " %s %d%s", m_IN.GetSystem()->m_saTypes[ z2 ].c_str(),
-					iaenvs[ z2 ], (z2+1 < m_IN.GetSystem()->m_iNSpecies)?",":"" );
+				const std::string entry = pk_string_format( " %s %d (+%d)%s", m_IN.GetSystem()->m_saTypes[ z2 ].c_str(),
+					iaenvs[ z2 ], iaa_added[ z ][ z2 ], (z2+1 < m_IN.GetSystem()->m_iNSpecies)?",":"" );
 
 				// At most 70 characters per line: many species continue on the next one
 				if (line.length() + entry.length() > 70) {
@@ -1645,10 +1703,21 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 		// -1 in the first frame, which has no prediction
 		if (m_fLast_err_mae == -1.0)
-			m_IN.pkiprintf( "No force error yet: this structure had no prediction\n" );
-		else
+			m_IN.pkiprintf( "No errors yet: this structure had no prediction\n" );
+		else {
+
 			m_IN.pkiprintf( "Force error [kJ/mol/angstrom]: MAE %.2f, RMSE %.2f, MAX %.2f\n",
 				m_fLast_err_mae, m_fLast_err_rmse, m_fLast_err_max );
+
+			// Energy and pressure errors have a sign: predicted - reference
+			if (m_bPredictEnergy && pfs->m_bRefEnergySet)
+				m_IN.pkiprintf( "Energy error [kJ/mol/atom]: %.4f\n",
+					(pfs->m_fPredictedEnergy - pfs->m_fReferenceEnergy) / AtomCount() );
+
+			if (m_fLast_err_rmse_s != -1.0)
+				m_IN.pkiprintf( "Stress error [kJ/mol/angstrom^3]: RMSE %.4f, pressure error %.4f\n",
+					m_fLast_err_rmse_s, m_fLast_err_delta_p );
+		}
 	}
 
 

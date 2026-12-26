@@ -107,6 +107,13 @@ public:
 	int CalcStressDeviation( double & rmse, double & delta_p ) const;
 
 
+	// Step number for the messages: the host's one, or the running number (frame_index) if the host sent none
+	int GetStepNumber() const {
+
+		return (m_iHostStepNumber != -1) ? m_iHostStepNumber : m_iID+1;
+	}
+
+
 	// warn_close_pairs: warn about a pair below 0.8 times its ZBL cutoff (false for the frames restored on a restart)
 	bool ComputeZBLForces( bool warn_close_pairs );
 
