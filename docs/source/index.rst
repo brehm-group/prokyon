@@ -68,6 +68,13 @@
 Overview
 ========
 
+.. button-link:: https://github.com/brehm-group/prokyon
+   :color: primary
+   :shadow:
+   :class: pk-btn-small
+
+   :octicon:`mark-github;1.2em` Prokyon on GitHub
+
 Prokyon is a free and open-source C++ library for on-the-fly machine learning of
 interatomic potentials. It runs inside an existing atomistic simulation program, the
 *host*, such as CP2K. While the host runs a molecular dynamics simulation, Prokyon learns
@@ -180,4 +187,14 @@ All file names get the prefix ``<base name>-`` when the host sets a base name.
      - The sparse atomic environments (with ``write_clusters = true``).
 
 See :doc:`guide/output` for the full list.
+
+
+Authors
+-------
+
+Prokyon is developed by Omid Shayestehpour, Hossam Elgabarty, Robert Schade, Christian Dressler
+and Martin Brehm at Paderborn University, Germany.
+
+* **Contact:** see the `homepage of the Brehm group <https://brehm-research.de/>`_.
+* **Bug reports and questions:** `GitHub issues <https://github.com/brehm-group/prokyon/issues>`_.
 

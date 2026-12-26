@@ -72,6 +72,16 @@ body[data-theme="dark"] table.docutils {
     }
 }
 
+/* Smaller sphinx-design button */
+.sd-btn.pk-btn-small {
+    font-size: 0.8rem;
+    padding: .2rem .55rem;
+}
+/* Centers the icon on the text */
+.pk-btn-small .sd-octicon {
+    margin-bottom: .12em;
+}
+
 /* Interactive tools in an iframe (tools/*.rst). The height fits the radial basis visualizer's
    stacked layout at content width; on a web server the page sets it from the content */
 .pk-tool-frame {
