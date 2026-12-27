@@ -99,6 +99,7 @@ CPKModel_XFlare::CPKModel_XFlare( CPKInstance & inst, CPKSystem & sys ) : CPKMod
 		m_iCURMethod( XFLARE_CUR_KUU ), m_iFrameCap( -1 ), m_iFrameBuffer( 20 ),
 		m_iFrameCapMethod( XFLARE_FRAME_CAP_SCALED_LOCAL ), m_iFrameCapRoot( 4 ),
 		m_iRefSteps( 0 ), m_fArchiveEnergyFactor( 1.0 / ENER_EV2KJMOL ), m_sArchiveUnit( "eV" ),
+		m_bWriteStatisticsFile( true ), m_pStatisticsFile( NULL ),
 		m_bWriteArchive( true ), m_bArchiveStarted( false ), m_bRestartStarted( false ),
 		m_bWriteClusters( false ), m_bClustersStarted( false ), m_bStateStarted( false ),
 		m_bStateOutdated( false ), m_pTrigger( NULL ), m_bHostKernelSet( false ), m_fLast_t_load( -1.0 ),
@@ -327,6 +328,53 @@ int CPKModel_XFlare::InitializeModel() {
 	m_sStateFileName = m_IN.GetOutputFileName( "prokyon.state" );
 	m_sArchiveFileName = m_IN.GetOutputFileName( "structures.xyz" );
 	m_sClustersFileName = m_IN.GetOutputFileName( "clusters.xyz" );
+
+
+	if (m_bWriteStatisticsFile) {
+
+		m_sStatisticsFileName = m_IN.GetOutputFileName( "prokyon-statistics.csv" );
+
+		m_pStatisticsFile = OpenFileWrite( m_sStatisticsFileName.c_str() );
+
+		// Step ID, Mode, and timings
+		fprintf( m_pStatisticsFile, "%6s;  %4s;  %9s;  %9s;  %9s",
+			"Step", "Mode", "t_Load", "t_Predict", "t_Train" );
+
+		// Max. local uncertainty per kernel
+		for (int z=0;z<KernelCount();z++) {
+			char buf[32];
+			sprintf( buf, "K%d_Local", z+1 );
+			fprintf( m_pStatisticsFile, ";  %10s", buf );
+		}
+
+		// Force and energy deviations
+		fprintf( m_pStatisticsFile, ";  %12s;  %12s;  %12s;  %12s",
+			"FrcErr_MAE", "FrcErr_RMSD", "FrcErr_Max", "EnerErr" );
+
+		// Total ZBL Energy
+		if (m_bZBLRepulsion)
+			fprintf( m_pStatisticsFile, ";  %12s", "ZBL_Energy" );
+
+		// Max memory in GiB
+		fprintf( m_pStatisticsFile, ";  %9s", "Max_Mem" );
+
+		// Reference structure count
+		fprintf( m_pStatisticsFile, ";  %6s", "n_Ref" );
+
+		// Environment count per kernel and species
+		for (int z=0;z<KernelCount();z++) {
+			for (int z2=0;z2<m_SYS.m_iNSpecies;z2++) {
+				char buf[32];
+				sprintf( buf, "K%d_%s", z+1, m_SYS.m_saTypes[ z2 ].c_str() );
+				fprintf( m_pStatisticsFile, ";  %5s", buf );
+			}
+		}
+
+		fprintf( m_pStatisticsFile, "\n" );
+
+		fflush( m_pStatisticsFile );
+	}
+
 
 	// The scaled_local selectors keep the current frame plus ref_history past ones
 	m_oaHistoryFrames.SetDepth( m_iHistoryRef + 1 );
@@ -604,6 +652,8 @@ int CPKModel_XFlare::InitializeModel() {
 				if (atom_frame_cap < m_iFrameCap) {
 					m_iFrameCap = atom_frame_cap;
 					m_IN.pkiprintf( "  --> Using %d as reference frame limit instead (about 200,000 atoms in total).\n", m_iFrameCap );
+					const double tmp_mem = EstimateMaxMemory( ppreview, m_iFrameCap + m_iFrameBuffer );
+					m_IN.pkiprintf( "  That corresponds to a maximum memory consumption of %s.\n", FormatBytes( tmp_mem ).c_str() );
 				} else {
 					m_IN.pkiprintf( "  --> Taking this value as reference frame limit.\n" );
 
@@ -741,6 +791,11 @@ int CPKModel_XFlare::ReleaseModel() {
 	}
 
 	FreeModelData();
+
+	if (m_pStatisticsFile != NULL) {
+		fclose( m_pStatisticsFile );
+		m_pStatisticsFile = NULL;
+	}
 
 	if ((ret = ReleaseModel_After()) != PK_SUCCESS) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::ReleaseModel(): Error after model release (%s).\n\n",
@@ -1075,6 +1130,73 @@ int CPKModel_XFlare::LoadSnapshot( CPKSnapshot *s ) {
 		m_IN.pkiprintf_err( "\nCPKModel_XFlare::LoadSnapshot(): Internal Error: m_pSGPModel == NULL. This should never happen.\n\n" );
 		return PK_ERR_INVALID_CALL;
 	}
+
+
+	// Before loading new frame, print statistics of last frame
+
+	if ((m_pStatisticsFile != NULL) && (m_pCurrentSnapshot != NULL) &&
+		(m_pCurrentSnapshot != m_pPreviewSnapshot)) {
+
+		CPKSnapshot_XFlare *pfs2 = (CPKSnapshot_XFlare*)m_pCurrentSnapshot;
+
+		// Step ID, Mode, and timings
+		fprintf( m_pStatisticsFile, "%6d;  %4s;  %9.5f;  %9.5f;  %9.5f",
+			m_IN.HostIsCP2k() ? pfs2->m_iHostStepNumber : (pfs2->m_iID+1),
+			pfs2->m_bRefForcesSet?"REF":"ML",
+			m_fLast_t_load,
+			m_fLast_t_predict,
+			pfs2->m_bRefForcesSet?m_fLast_t_train:0.0
+		);
+
+		// Max. local uncertainty per kernel
+		for (int z=0;z<KernelCount();z++) {
+			if ((pfs2->m_faaLoc.size() > z) && (pfs2->m_faaLoc[ z ].size() != 0)) {
+				double tf=0.0;
+				for (int z2=0;z2<m_SYS.GetAtomCount();z2++)
+					if (pfs2->m_faaLoc[ z ][ z2 ] > tf)
+						tf = pfs2->m_faaLoc[ z ][ z2 ];
+				fprintf( m_pStatisticsFile, ";  %10.8f", tf );
+			} else
+				fprintf( m_pStatisticsFile, ";  %10s", "" );
+		}
+
+		// Force and energy deviations
+		if (!pfs2->m_bRefForcesSet || (m_fLast_err_mae == -1.0)) // Either no prediction or no reference
+			fprintf( m_pStatisticsFile, ";  %12s;  %12s;  %12s;  %12s", "", "", "", "" );
+		else
+			fprintf( m_pStatisticsFile, ";  %12.6f;  %12.6f;  %12.6f;  %12.6f",
+				m_fLast_err_mae,
+				m_fLast_err_rmse,
+				m_fLast_err_max,
+				(pfs2->m_fPredictedEnergy - pfs2->m_fReferenceEnergy) / AtomCount()
+			);
+
+		// Total ZBL Energy
+		if (m_bZBLRepulsion)
+			fprintf( m_pStatisticsFile, ";  %12.3f",
+				pfs2->m_fZBLEnergy );
+
+		// Max memory in GiB
+		fprintf( m_pStatisticsFile, ";  %9.3f",
+			m_IN.m_MemLog.GetTotalMax()/1024.0/1024.0/1024.0 );
+
+		// Reference structure count
+		fprintf( m_pStatisticsFile, ";  %6d",
+			GetNumRefStructs() );
+
+		// Environment count per kernel and species
+		for (int z=0;z<KernelCount();z++) {
+			std::vector<int> ia;
+			GetNumEnvironmentsBySpecies( ia, z );
+			for (int z2=0;z2<(int)ia.size();z2++)
+				fprintf( m_pStatisticsFile, ";  %5d", ia[ z2 ] );
+		}
+
+		fprintf( m_pStatisticsFile, "\n" );
+
+		fflush( m_pStatisticsFile );
+	}
+
 
 	const double t0 = PKGetTime();
 
@@ -1951,6 +2073,9 @@ int CPKModel_XFlare::UpdateRestartFile( CPKSnapshot_XFlare *pfs ) {
 
 				const std::string tmp = m_sClustersFileName + ".tmp";
 
+				// Try to remove leftover tmp file, otherwise rename would fail
+				remove( tmp.c_str() );
+
 				// A file from an earlier run is backed up once
 				if (!m_bClustersStarted) {
 					FreeFileName( m_sClustersFileName.c_str() );
@@ -1983,6 +2108,10 @@ int CPKModel_XFlare::WriteNewRestart() {
 
 	// Written into a temporary file, which then replaces the restart file in one step
 	const std::string tmp = m_sRestartFileName + ".tmp";
+
+
+	// Try to remove leftover tmp file, otherwise rename would fail
+	remove( tmp.c_str() );
 
 	// A file from an earlier run is backed up once
 	if (!m_bRestartStarted) {
@@ -4127,6 +4256,9 @@ int CPKModel_XFlare::WriteStateFile() {
 	int z, z2;
 	const std::string tmp = m_sStateFileName + ".tmp";
 
+
+	// Try to remove leftover tmp file, otherwise rename would fail
+	remove( tmp.c_str() );
 
 	// Written into a temporary file, which then replaces the state file in one step
 	a = fopen( tmp.c_str(), "wb" );
