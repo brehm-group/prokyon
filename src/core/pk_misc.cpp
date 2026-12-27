@@ -318,16 +318,6 @@ void WriteHeader( CPKInstance & inst ) {
 	inst.pkiprintf( "\n" );
 	inst.pkiprintf( "\n" );
 
-//>>>BETA
-	inst.pkiprintf( PK_COL_WHITE, "  * " );
-	if (g_bBetaMode)
-		inst.pkiprintf( PK_COL_RED, "Beta features activated." );
-	else
-		inst.pkiprintf( PK_COL_YELLOW, "Beta features included." );
-	inst.pkiprintf( "\n" );
-//<<<BETA
-
-
 	inst.pkiprintf( PK_COL_WHITE, "  * " );
 	inst.pkiprintf( "Source code version: %s,", PK_SOURCE_VERSION );
 	inst.pkiprintf( " compiled at " );

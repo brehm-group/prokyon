@@ -42,6 +42,7 @@
    interface/conventions
    Parameters <interface/parameters>
    interface/api
+   interface/fortran
    interface/examples
    interface/cp2k
 
@@ -139,7 +140,7 @@ Using Prokyon
 
 **Inside a host code**
    The host links the Prokyon library and calls its C interface. Fortran hosts call it
-   through ``ISO_C_BINDING``. This is the main use case; see :doc:`interface/index`.
+   through the module ``prokyon``. This is the main use case; see :doc:`interface/index`.
 
 **Stand-alone executable**
    The ``prokyon.omp`` executable replays existing position and force trajectories

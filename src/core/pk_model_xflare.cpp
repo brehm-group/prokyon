@@ -1142,18 +1142,18 @@ void CPKModel_XFlare::PrintStepMessage( bool ml_step ) {
 		if (!m_bLastStepML)
 			m_IN.pkiprintf( "\n" );
 
-		// Shorter words with both values, to stay within 70 characters
+		// Shorter words and 5 decimals with both values, to stay within 70 characters
 		if (m_fLast_est_rmse >= 0.0)
-			m_IN.pkiprintf( "Step %d: ML, estimated force RMSE %.2f, max uncertainty %f\n",
+			m_IN.pkiprintf( "Step %7d: ML, estimated force RMSE %6.2f, max uncertainty %.5f\n",
 				pfs->GetStepNumber(), m_fLast_est_rmse, m_fLast_unc_maxloc );
 		else if (have_unc)
-			m_IN.pkiprintf( "Step %d: ML, largest local uncertainty %f\n", pfs->GetStepNumber(), m_fLast_unc_maxloc );
+			m_IN.pkiprintf( "Step %7d: ML, largest local uncertainty %f\n", pfs->GetStepNumber(), m_fLast_unc_maxloc );
 		else
-			m_IN.pkiprintf( "Step %d: ML\n", pfs->GetStepNumber() );
+			m_IN.pkiprintf( "Step %7d: ML\n", pfs->GetStepNumber() );
 
 	} else {
 
-		m_IN.pkiprintf( "\nStep %d: reference calculation needed\n", pfs->GetStepNumber() );
+		m_IN.pkiprintf( "\nStep %7d: reference calculation needed\n", pfs->GetStepNumber() );
 
 		if (have_unc)
 			m_IN.pkiprintf( "Largest local uncertainty %f\n", m_fLast_unc_maxloc );
@@ -1285,7 +1285,7 @@ int CPKModel_XFlare::Predict() {
 
 	if (pfs->m_bSnapshotPredicted) {
 		if (m_IN.HostIsCP2k())
-			m_IN.pkiprintf( "Step %d: already predicted, reusing the earlier result\n", pfs->GetStepNumber() );
+			m_IN.pkiprintf( "Step %7d: already predicted, reusing the earlier result\n", pfs->GetStepNumber() );
 		PK_TIMER_STOP_1( XFLARE_ML_Predict );
 		return PK_SUCCESS;
 	}
@@ -1523,7 +1523,7 @@ int CPKModel_XFlare::TrainOnSnapshot() {
 
 	// Starts the training block of the output here, as the CUR step may print lines before the summary
 	if (m_IN.HostIsCP2k())
-		m_IN.pkiprintf( "\nStep %d: training\n", pfs->GetStepNumber() );
+		m_IN.pkiprintf( "\nStep %7d: training\n", pfs->GetStepNumber() );
 
 	m_bLastStepML = false;
 

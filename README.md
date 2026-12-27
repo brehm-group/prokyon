@@ -40,7 +40,8 @@ cmake --build build -j 4
 cmake --install build --prefix /your/install/path
 ```
 
-This builds and installs `libprokyon_omp` (shared and static) and the header `pk_interface.h`. The most common options:
+This builds and installs `libprokyon_omp` (shared and static), the header `pk_interface.h`, a CMake package, and the Fortran module
+`prokyon` if a Fortran compiler is found. The most common options:
 
 | Option | Default | Effect |
 |---|---|---|

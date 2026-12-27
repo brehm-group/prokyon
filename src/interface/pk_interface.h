@@ -226,6 +226,8 @@ prokyon_finalize();
 
 
 
+// The Fortran module in prokyon.f90 declares the same functions: change both files together
+
 extern "C" int prokyon_get_banner_linecount();
 extern "C" int prokyon_get_banner_line( const int idx, int *pnbuflen, char *pbuf );
 

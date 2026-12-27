@@ -14,6 +14,7 @@ Prerequisites
 * Optional: OpenBLAS, or another BLAS together with LAPACK and LAPACKE. CMake looks for
   OpenBLAS first, then for BLAS and LAPACK. Without them, Eigen uses its own code, which
   works but is slower for the large matrix operations.
+* Optional: a Fortran compiler, for the Fortran module that Fortran hosts use.
 
 Eigen and an L-BFGS-B implementation are bundled in ``contrib/``; no further libraries are
 needed.
@@ -74,6 +75,9 @@ Set an option with ``-D<option>=ON`` or ``OFF``.
    * - ``BUILD_STATIC_LIB``
      - ON
      - The static libraries (``.a``) of the chosen variants.
+   * - ``BUILD_FORTRAN``
+     - ON if CMake finds a Fortran compiler
+     - The Fortran module ``prokyon`` for host programs, together with the libraries.
    * - ``BUILD_TESTS``
      - OFF
      - The unit tests.
@@ -90,23 +94,79 @@ assertions.
    Switch it off when the build machine and the compute nodes have different CPUs.
 
 
+Choosing the BLAS library
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To use a certain BLAS, give both ``BLAS_LIBRARIES`` and ``LAPACK_LIBRARIES``, including the
+libraries they need themselves (such as ``-lm``). CMake then takes them as they are, and
+searches only for LAPACKE if they do not contain it.
+
+If CMake finds Intel MKL, it takes the threading layer for the OpenMP runtime of the C++
+compiler, for example ``mkl_gnu_thread`` with GCC. Two OpenMP runtimes in one process do not
+work reliably, so keep to this rule if you give the MKL libraries yourself.
+
+
 Installed files
 ~~~~~~~~~~~~~~~
 
-``cmake --install`` copies the libraries to ``<prefix>/lib``, the executables to
-``<prefix>/bin``, and, with a library build, the interface header ``pk_interface.h`` to
-``<prefix>/include``. The installed libraries and executables keep the run path to a BLAS
-library outside the system paths.
+``cmake --install`` copies the libraries to ``<prefix>/lib`` and the executables to
+``<prefix>/bin``. A library build also installs:
+
+* the interface header ``pk_interface.h`` and, if it was built, the Fortran module
+  ``prokyon.mod`` in ``<prefix>/include``,
+* the CMake package in ``<prefix>/lib/cmake/prokyon``, for ``find_package(prokyon CONFIG)``.
+
+The installed libraries and executables keep the run path to a BLAS library outside the
+system paths. The installation can be moved to another directory.
 
 The header is C++ only: it declares the functions with ``extern "C"`` without a
-``__cplusplus`` guard. C hosts declare the prototypes themselves; Fortran hosts use an
-``INTERFACE`` block (see :doc:`interface/examples`).
+``__cplusplus`` guard. C hosts declare the prototypes themselves; Fortran hosts use the
+Fortran module (see :doc:`interface/fortran`).
 
 
 Linking Prokyon into a host program
 -----------------------------------
 
-A C++ host compiles with ``-I<prefix>/include`` to find ``pk_interface.h``.
+With CMake
+~~~~~~~~~~
+
+.. code-block:: cmake
+
+   find_package(prokyon CONFIG REQUIRED)
+   target_link_libraries(host PRIVATE prokyon::prokyon_omp)
+
+Tell CMake where Prokyon is with ``-DCMAKE_PREFIX_PATH=<prefix>``. The targets bring the include
+directory and, for a static library, everything it needs:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Target
+     - Library
+   * - ``prokyon::prokyon_omp``
+     - The OpenMP variant: the shared library, or the static one if only that is installed.
+   * - ``prokyon::prokyon_omp_static``
+     - The static library of the OpenMP variant.
+   * - ``prokyon::prokyon``
+     - The serial variant, shared or static in the same way.
+   * - ``prokyon::prokyon_static``
+     - The static library of the serial variant.
+
+A Fortran host adds ``COMPONENTS Fortran``; ``find_package`` then stops if the Fortran module
+was not built.
+
+The static libraries need ``CXX`` in the languages of the host project. The OpenMP variant is
+linked with the BLAS library Prokyon was built with. To use another one, set
+``PROKYON_BLAS_LIBRARIES`` (BLAS, LAPACK and LAPACKE) before ``find_package``. If the original
+one no longer exists and no shared library is installed, CMake searches for them itself.
+
+
+Without CMake
+~~~~~~~~~~~~~
+
+A C++ or Fortran host compiles with ``-I<prefix>/include`` to find ``pk_interface.h`` or
+``prokyon.mod``.
 
 With the shared library, link ``-lprokyon_omp``.
 
