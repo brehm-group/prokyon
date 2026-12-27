@@ -414,6 +414,10 @@ public:
 	virtual int TrainOnSnapshot() = 0;
 
 
+	// Called before the instance frees the current snapshot
+	virtual void FinishSnapshot() = 0;
+
+
 	/***********************************************************************************************/
 
 

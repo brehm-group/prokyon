@@ -7,6 +7,11 @@ name gets the prefix ``<base name>-``.
 * ``prokyon.log``: the run's log file.
 * ``prokyon.restart``: the reference frames of the current model.
 * ``prokyon.state``: counters and model state for exact restarts.
+* ``prokyon-statistics.csv``: one line per step with the timings (s), the largest local uncertainty
+  of each kernel, the force errors (:math:`\mathrm{kJ\,mol^{-1}\,Å^{-1}}`) and the energy error
+  (:math:`\mathrm{kJ\,mol^{-1}}` per atom) of reference steps, the total ZBL energy
+  (:math:`\mathrm{kJ\,mol^{-1}}`, with ZBL on), the maximum memory so far (GiB), and the numbers of
+  reference frames and sparse atomic environments.
 * ``structures.xyz``: every reference frame as extended XYZ in ASE format (unless
   ``write_archive = false``). If the host sends isolated-atom energies, a new file starts with
   one single-atom frame per element (``config_type=IsolatedAtom``).

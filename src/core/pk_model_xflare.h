@@ -296,6 +296,9 @@ public:
 	int TrainOnSnapshot() override;
 
 
+	void FinishSnapshot() override;
+
+
 	//////////////////////////
 
 

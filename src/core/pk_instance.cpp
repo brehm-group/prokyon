@@ -849,6 +849,8 @@ int CPKInstance::NextSnapshot() {
 
 	PK_TIMER_START_1( IN_NextSnapshot );
 
+	m_pModel->FinishSnapshot();
+
 	// Snapshots not kept for training are freed here
 	if ((m_pCurrentSnapshot != NULL) && !m_pCurrentSnapshot->m_bSnapshotKeptForTraining)
 		delete m_pCurrentSnapshot;
@@ -878,6 +880,8 @@ int CPKInstance::PreviewSnapshot() {
 	}
 
 	PK_TIMER_START_1( IN_NextSnapshot );
+
+	m_pModel->FinishSnapshot();
 
 	// Snapshots not kept for training are freed here
 	if ((m_pCurrentSnapshot != NULL) && !m_pCurrentSnapshot->m_bSnapshotKeptForTraining)
