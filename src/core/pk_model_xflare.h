@@ -296,6 +296,9 @@ public:
 	int TrainOnSnapshot() override;
 
 
+	void FinishSnapshot() override;
+
+
 	//////////////////////////
 
 
@@ -612,7 +615,11 @@ private:
 
 	std::string m_sArchiveFileName;
 	std::string m_sClustersFileName;
+	std::string m_sStatisticsFileName;
 	std::string m_sStateFileName;
+
+	bool m_bWriteStatisticsFile;
+	FILE *m_pStatisticsFile;
 
 	bool m_bWriteArchive;
 	bool m_bArchiveStarted;

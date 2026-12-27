@@ -182,6 +182,8 @@ All file names get the prefix ``<base name>-`` when the host sets a base name.
      - The reference frames of the current model, to continue a run.
    * - ``prokyon.state``
      - Model state needed for exact restarts.
+   * - ``prokyon-statistics.csv``
+     - Timings, uncertainties, errors and model size of every step.
    * - ``structures.xyz``
      - Every reference frame as extended XYZ (unless ``write_archive = false``).
    * - ``clusters.xyz``
