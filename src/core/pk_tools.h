@@ -299,11 +299,6 @@ extern CPKOutputLineBuffer *g_pOutLineBuf_Warning;
 extern CPKOutputLineBuffer *g_pOutLineBuf_Error;
 
 
-//>>>BETA
-extern bool g_bBetaMode;
-//<<<BETA
-
-
 
 #ifdef PK_USE_CONSOLECOLOR
 	#ifdef _MSC_VER
