@@ -55,10 +55,7 @@ Compile and link:
 Fortran
 -------
 
-Fortran cannot include the C header. Instead, the host declares each Prokyon function it
-calls in an ``INTERFACE`` block, with ``BIND(C)`` and the kinds from ``ISO_C_BINDING``. The
-module ``prokyon_c`` below holds these declarations for the functions the example uses; the
-other functions follow the same pattern.
+The module ``prokyon`` has the interfaces of all Prokyon functions (see :doc:`fortran`).
 
 .. literalinclude:: examples/host_driver.f90
    :language: fortran
@@ -68,5 +65,7 @@ Compile and link with gfortran:
 
 .. code-block:: bash
 
-   gfortran -c host_driver.f90
-   gfortran -o host host_driver.o host_code.o -L/your/install/path/lib -lprokyon_omp -fopenmp -lstdc++ -ldl
+   gfortran -I/your/install/path/include -c host_driver.f90
+   gfortran -o host host_driver.o host_code.o -L/your/install/path/lib -lprokyon_omp
+
+This links the shared library. For the static one, or with CMake, see :doc:`../installation`.

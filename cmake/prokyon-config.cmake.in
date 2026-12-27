@@ -1,0 +1,114 @@
+# find_package(prokyon CONFIG [REQUIRED] [COMPONENTS Fortran])
+#
+# Targets, depending on what was built:
+#   prokyon::prokyon_omp          OpenMP variant: the shared library, or the static one if there is no shared one
+#   prokyon::prokyon_omp_static   OpenMP variant: the static library
+#   prokyon::prokyon              serial variant: the shared library, or the static one if there is no shared one
+#   prokyon::prokyon_static       serial variant: the static library
+#
+# Component:
+#   Fortran                       the Fortran module "prokyon"
+#
+# Variable read from the host:
+#   PROKYON_BLAS_LIBRARIES        BLAS, LAPACK and LAPACKE for the static OpenMP library, instead of those it was built with
+
+@PACKAGE_INIT@
+
+set(prokyon_Fortran_FOUND @BUILD_FORTRAN@)
+
+if(prokyon_FIND_REQUIRED_Fortran AND NOT prokyon_Fortran_FOUND)
+	set(prokyon_FOUND FALSE)
+	set(prokyon_NOT_FOUND_MESSAGE
+		"This Prokyon installation has no Fortran module. Build Prokyon with a Fortran compiler and -DBUILD_FORTRAN=ON.")
+	return()
+endif()
+
+# ---------------------------------------------------------------------------
+# Dependencies of the static libraries
+# ---------------------------------------------------------------------------
+if(@BUILD_STATIC_LIB@)
+
+	set(_prokyon_have_shared @BUILD_SHARED_LIB@)
+
+	include(CMakeFindDependencyMacro)
+
+	# In a function, so that only the imported targets reach the host and none of its variables change
+	function(_prokyon_find_quietly)
+		find_package(${ARGN} QUIET)
+	endfunction()
+
+	if(CMAKE_CXX_COMPILER_LOADED)
+
+		# Next to a shared library, nothing is required: a host that uses the shared one needs none of this
+		if(@BUILD_OMP@)
+			if(_prokyon_have_shared)
+				_prokyon_find_quietly(OpenMP COMPONENTS CXX)
+				_prokyon_find_quietly(Threads)
+			else()
+				find_dependency(OpenMP COMPONENTS CXX)
+				find_dependency(Threads)
+			endif()
+		endif()
+
+		set(_prokyon_blas_built_with "@prokyon_blas_for_static@")
+
+		if(_prokyon_blas_built_with AND NOT TARGET prokyon::prokyon_blas)
+
+			# Another BLAS may lack LAPACKE or OpenBLAS's own functions, or bring a second OpenMP runtime.
+			# So the one the library was built with comes first.
+			set(_prokyon_blas "${PROKYON_BLAS_LIBRARIES}")
+			if(NOT _prokyon_blas)
+				set(_prokyon_blas "${_prokyon_blas_built_with}")
+				if(_prokyon_blas MATCHES "OpenBLAS::OpenBLAS" AND NOT TARGET OpenBLAS::OpenBLAS)
+					_prokyon_find_quietly(OpenBLAS CONFIG HINTS "@OpenBLAS_DIR@")
+				endif()
+				foreach(_prokyon_lib IN LISTS _prokyon_blas_built_with)
+					if((IS_ABSOLUTE "${_prokyon_lib}" AND NOT EXISTS "${_prokyon_lib}")
+							OR (_prokyon_lib MATCHES "::" AND NOT TARGET ${_prokyon_lib}))
+						set(_prokyon_blas "")
+					endif()
+				endforeach()
+			endif()
+
+			# It is not there, for example on another machine. Next to a shared library, do not search: the choice of the
+			# BLAS belongs to the host, which has to set PROKYON_BLAS_LIBRARIES if it uses the static library.
+			if(NOT _prokyon_blas AND NOT _prokyon_have_shared)
+				find_dependency(BLAS)
+				find_dependency(LAPACK)
+				set(_prokyon_blas ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+				find_library(PROKYON_LAPACKE_LIBRARY NAMES lapacke)
+				mark_as_advanced(PROKYON_LAPACKE_LIBRARY)
+				if(PROKYON_LAPACKE_LIBRARY)
+					list(INSERT _prokyon_blas 0 ${PROKYON_LAPACKE_LIBRARY})
+				endif()
+			endif()
+
+			if(_prokyon_blas)
+				add_library(prokyon::prokyon_blas INTERFACE IMPORTED)
+				set_target_properties(prokyon::prokyon_blas PROPERTIES INTERFACE_LINK_LIBRARIES "${_prokyon_blas}")
+			endif()
+		endif()
+
+	elseif(NOT _prokyon_have_shared)
+
+		set(prokyon_FOUND FALSE)
+		set(prokyon_NOT_FOUND_MESSAGE
+			"Only the static Prokyon libraries are installed. They need the C++ runtime: add CXX to the languages of your project.")
+		return()
+	endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Targets
+# ---------------------------------------------------------------------------
+include("${CMAKE_CURRENT_LIST_DIR}/prokyon-targets.cmake")
+
+foreach(_prokyon_lib prokyon_omp prokyon)
+	if(TARGET prokyon::${_prokyon_lib}_static AND NOT TARGET prokyon::${_prokyon_lib})
+		add_library(prokyon::${_prokyon_lib} INTERFACE IMPORTED)
+		set_target_properties(prokyon::${_prokyon_lib} PROPERTIES
+			INTERFACE_LINK_LIBRARIES prokyon::${_prokyon_lib}_static)
+	endif()
+endforeach()
+
+check_required_components(prokyon)

@@ -8,7 +8,7 @@ interface is not specific to it.
 The host talks to Prokyon through a plain C interface, declared in
 ``src/interface/pk_interface.h``. Every function is ``extern "C"``, takes only plain C
 types, and returns an ``int`` error code, so the interface can be called from C, C++ and
-Fortran (through ``ISO_C_BINDING``).
+Fortran (through the module ``prokyon``).
 
 A host runs through six phases:
 
@@ -28,5 +28,6 @@ This section is organized as follows:
 * :doc:`conventions` covers return codes, array layout, units, threads and screen output.
 * :doc:`parameters` shows how a host sets model parameters and queries the model status.
 * :doc:`api` documents every interface function.
+* :doc:`fortran` describes the Fortran module with the interfaces of all functions.
 * :doc:`examples` has a complete C++ driver and the same driver in Fortran.
 * :doc:`cp2k` describes the CP2K side of the interface.

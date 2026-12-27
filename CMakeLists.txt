@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(prokyon VERSION 0.1.1 LANGUAGES C CXX)
+project(prokyon VERSION 0.1.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ standard")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,15 +26,78 @@ if(NOT ((BUILD_OMP OR BUILD_SERIAL) AND (BUILD_EXECUTABLES OR BUILD_SHARED_LIB O
 		"BUILD_SHARED_LIB or BUILD_STATIC_LIB, or switch on BUILD_TESTS.")
 endif()
 
+# The Fortran module is only for host programs: without a Fortran compiler, everything else is still built.
+if(NOT DEFINED BUILD_FORTRAN)
+	include(CheckLanguage)
+	check_language(Fortran)
+endif()
+if(CMAKE_Fortran_COMPILER)
+	set(prokyon_have_fortran ON)
+else()
+	set(prokyon_have_fortran OFF)
+endif()
+option(BUILD_FORTRAN     "Build the Fortran module for host programs (default: if a Fortran compiler is found)" ${prokyon_have_fortran})
+
+# Before the search for BLAS, which also looks at the Fortran compiler
+if(BUILD_FORTRAN)
+	enable_language(Fortran)
+endif()
+
 # ---------------------------------------------------------------------------
 # Dependencies
 # ---------------------------------------------------------------------------
-find_package(OpenMP REQUIRED)
+# Without the components, it would also need OpenMP in the Fortran compiler
+find_package(OpenMP REQUIRED COMPONENTS C CXX)
 find_package(Threads REQUIRED)
+
+# Libraries given by the user are taken as they are.
+if(BLAS_LIBRARIES OR LAPACK_LIBRARIES)
+	set(prokyon_user_blas ON)
+else()
+	set(prokyon_user_blas OFF)
+endif()
+
+# FindBLAS takes MKL's threading layer from the Fortran compiler, and without one always the layer for Intel's OpenMP
+# runtime. Two OpenMP runtimes in one process do not work, so take the layer for the runtime of the C++ compiler.
+function(prokyon_match_mkl_threading var)
+	set(libs "${${var}}")
+	if(NOT libs MATCHES "mkl_(intel|gnu)_thread")
+		return()
+	endif()
+	if("gomp" IN_LIST OpenMP_CXX_LIB_NAMES)
+		string(REPLACE "mkl_intel_thread" "mkl_gnu_thread" libs "${libs}")
+		# The interface layer follows the Fortran compiler, only without one FindBLAS cannot know it
+		if(NOT CMAKE_Fortran_COMPILER_LOADED)
+			string(REPLACE "mkl_intel_lp64" "mkl_gf_lp64" libs "${libs}")
+		endif()
+	else()
+		string(REPLACE "mkl_gnu_thread" "mkl_intel_thread" libs "${libs}")
+		# Clang's libomp has the functions of Intel's runtime, except the atomic ones
+		if("omp" IN_LIST OpenMP_CXX_LIB_NAMES)
+			include(CheckLibraryExists)
+			check_library_exists(atomic __atomic_feraiseexcept "" PROKYON_HAS_LIBATOMIC)
+			if(PROKYON_HAS_LIBATOMIC)
+				list(APPEND libs -latomic)
+			endif()
+		endif()
+	endif()
+	# The runtime itself comes with OpenMP::OpenMP_CXX
+	list(FILTER libs EXCLUDE REGEX "(^|/|-l|lib)(iomp5|gomp)(\\.|$)")
+	foreach(lib IN LISTS libs)
+		if(IS_ABSOLUTE "${lib}" AND NOT EXISTS "${lib}")
+			message(WARNING "MKL's threading layer does not fit the OpenMP runtime of the C++ compiler, and ${lib} "
+				"was not found. Set BLAS_LIBRARIES and LAPACK_LIBRARIES to avoid two OpenMP runtimes in one process.")
+			return()
+		endif()
+	endforeach()
+	set(${var} "${libs}" PARENT_SCOPE)
+endfunction()
 
 # Prefer OpenBLAS.
 include(CheckFunctionExists)
-find_package(OpenBLAS QUIET CONFIG)
+if(NOT prokyon_user_blas)
+	find_package(OpenBLAS QUIET CONFIG)
+endif()
 set(PROKYON_BLAS_TARGET "")
 set(prokyon_openblas "")
 if(TARGET OpenBLAS::OpenBLAS)
@@ -57,8 +120,12 @@ endif()
 if(NOT PROKYON_BLAS_TARGET)
 	find_package(BLAS)
 	find_package(LAPACK)
+	if(NOT prokyon_user_blas)
+		prokyon_match_mkl_threading(BLAS_LIBRARIES)
+		prokyon_match_mkl_threading(LAPACK_LIBRARIES)
+	endif()
 	if(BLAS_FOUND AND LAPACK_FOUND)
-		set(CMAKE_REQUIRED_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+		set(CMAKE_REQUIRED_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES} ${OpenMP_CXX_LIBRARIES})
 		check_function_exists(LAPACKE_dgeqrf LAPACK_HAS_LAPACKE)
 		unset(CMAKE_REQUIRED_LIBRARIES)
 		if(LAPACK_HAS_LAPACKE)
@@ -74,7 +141,7 @@ endif()
 
 if(PROKYON_BLAS_TARGET)
 	# OpenBLAS can also come in through the generic search (system libblas pointing to OpenBLAS).
-	set(CMAKE_REQUIRED_LIBRARIES ${PROKYON_BLAS_TARGET})
+	set(CMAKE_REQUIRED_LIBRARIES ${PROKYON_BLAS_TARGET} ${OpenMP_CXX_LIBRARIES})
 	check_function_exists(openblas_get_config PROKYON_BLAS_IS_OPENBLAS)
 	unset(CMAKE_REQUIRED_LIBRARIES)
 	message(STATUS "Prokyon BLAS backend: ${PROKYON_BLAS_TARGET}")
@@ -215,10 +282,15 @@ if(BUILD_OMP AND BUILD_SHARED_LIB)
 	list(APPEND prokyon_install_targets prokyon_omp_shared)
 endif()
 
+# A static library passes its own dependencies on to the host, so it takes only the objects of the internal library.
+# prokyon-config.cmake defines prokyon::prokyon_blas.
 if(BUILD_OMP AND BUILD_STATIC_LIB)
-	add_library(prokyon_omp_static STATIC)
-	target_link_libraries(prokyon_omp_static PRIVATE prokyon_omp_pic)
-	set_target_properties(prokyon_omp_static PROPERTIES OUTPUT_NAME prokyon_omp)
+	add_library(prokyon_omp_static STATIC $<TARGET_OBJECTS:prokyon_omp_pic>)
+	target_link_libraries(prokyon_omp_static PRIVATE OpenMP::OpenMP_CXX Threads::Threads ${CMAKE_DL_LIBS})
+	if(PROKYON_BLAS_TARGET)
+		target_link_libraries(prokyon_omp_static PRIVATE $<INSTALL_INTERFACE:prokyon::prokyon_blas>)
+	endif()
+	set_target_properties(prokyon_omp_static PROPERTIES OUTPUT_NAME prokyon_omp LINKER_LANGUAGE CXX)
 	list(APPEND prokyon_install_targets prokyon_omp_static)
 endif()
 
@@ -230,12 +302,21 @@ if(BUILD_SERIAL AND BUILD_SHARED_LIB)
 endif()
 
 if(BUILD_SERIAL AND BUILD_STATIC_LIB)
-	add_library(prokyon_serial_static STATIC)
-	target_link_libraries(prokyon_serial_static PRIVATE prokyon_serial_pic)
-	set_target_properties(prokyon_serial_static PROPERTIES OUTPUT_NAME prokyon)
+	add_library(prokyon_serial_static STATIC $<TARGET_OBJECTS:prokyon_serial_pic>)
+	target_link_libraries(prokyon_serial_static PRIVATE ${CMAKE_DL_LIBS})
+	set_target_properties(prokyon_serial_static PROPERTIES OUTPUT_NAME prokyon LINKER_LANGUAGE CXX)
 	list(APPEND prokyon_install_targets prokyon_serial_static)
 endif()
 
+# The Fortran module for host programs. It contains only interfaces, so its object file goes into no library.
+if(BUILD_FORTRAN AND (BUILD_OMP OR BUILD_SERIAL) AND (BUILD_SHARED_LIB OR BUILD_STATIC_LIB))
+	add_library(prokyon_fortran OBJECT ${CMAKE_SOURCE_DIR}/src/interface/prokyon.f90)
+	set_target_properties(prokyon_fortran PROPERTIES Fortran_MODULE_DIRECTORY ${CMAKE_BINARY_DIR}/fortran)
+endif()
+
+# ---------------------------------------------------------------------------
+# Installation
+# ---------------------------------------------------------------------------
 include(GNUInstallDirs)
 
 # These are the targets that actually get installed, so they are the ones that
@@ -244,16 +325,59 @@ if(prokyon_install_targets)
 	set_target_properties(${prokyon_install_targets} PROPERTIES
 		INSTALL_RPATH_USE_LINK_PATH ON)
 
-	install(TARGETS ${prokyon_install_targets}
-		RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-		LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-		ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+	# Only the libraries go into the CMake package
+	set(prokyon_install_executables ${prokyon_install_targets})
+	set(prokyon_install_libraries ${prokyon_install_targets})
+	list(FILTER prokyon_install_executables EXCLUDE REGEX "_(shared|static)$")
+	list(FILTER prokyon_install_libraries INCLUDE REGEX "_(shared|static)$")
+
+	if(prokyon_install_executables)
+		install(TARGETS ${prokyon_install_executables}
+			RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+	endif()
 endif()
 
-# The interface header, for host programs that link a library
-if((BUILD_OMP OR BUILD_SERIAL) AND (BUILD_SHARED_LIB OR BUILD_STATIC_LIB))
+# For host programs that link a library: the interface header, the Fortran module and the CMake package
+if(prokyon_install_libraries)
+	install(TARGETS ${prokyon_install_libraries} EXPORT prokyon-targets
+		RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+		LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+		ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+		INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
 	install(FILES ${CMAKE_SOURCE_DIR}/src/interface/pk_interface.h
 		DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+	if(BUILD_FORTRAN)
+		install(FILES ${CMAKE_BINARY_DIR}/fortran/prokyon.mod
+			DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+	endif()
+
+	# prokyon::prokyon_omp, prokyon::prokyon_omp_static, prokyon::prokyon and prokyon::prokyon_static
+	foreach(lib IN LISTS prokyon_install_libraries)
+		string(REPLACE "_serial" "" export_name ${lib})
+		string(REPLACE "_shared" "" export_name ${export_name})
+		set_target_properties(${lib} PROPERTIES EXPORT_NAME ${export_name})
+	endforeach()
+
+	set(prokyon_cmake_dir ${CMAKE_INSTALL_LIBDIR}/cmake/prokyon)
+	install(EXPORT prokyon-targets NAMESPACE prokyon:: DESTINATION ${prokyon_cmake_dir})
+
+	# A static OpenMP library needs the BLAS it was compiled for
+	set(prokyon_blas_for_static "")
+	if(BUILD_OMP AND BUILD_STATIC_LIB)
+		set(prokyon_blas_for_static ${PROKYON_BLAS_TARGET})
+	endif()
+
+	include(CMakePackageConfigHelpers)
+	configure_package_config_file(cmake/prokyon-config.cmake.in ${CMAKE_BINARY_DIR}/prokyon-config.cmake
+		INSTALL_DESTINATION ${prokyon_cmake_dir}
+		NO_SET_AND_CHECK_MACRO)
+	# Below 1.0, a new minor version may change the interface
+	write_basic_package_version_file(${CMAKE_BINARY_DIR}/prokyon-config-version.cmake
+		COMPATIBILITY SameMinorVersion)
+	install(FILES ${CMAKE_BINARY_DIR}/prokyon-config.cmake ${CMAKE_BINARY_DIR}/prokyon-config-version.cmake
+		DESTINATION ${prokyon_cmake_dir})
 endif()
 
 # ---------------------------------------------------------------------------

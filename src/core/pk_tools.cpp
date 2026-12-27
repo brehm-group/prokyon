@@ -116,10 +116,6 @@ CPKOutputLineBuffer *g_pOutLineBuf_Error = NULL;
 
 std::vector<CPKLibraryCredits*> g_oaLibraryCredits;
 
-//>>>BETA
-	bool g_bBetaMode = false;
-//<<<BETA
-
 
 
 #ifdef PK_USE_CONSOLECOLOR

@@ -1,197 +1,10 @@
 ! Minimal Fortran host driver for the Prokyon C interface.
 ! The host_* routines stand for the host program's own code.
 
-MODULE prokyon_c
-
-   USE, INTRINSIC :: ISO_C_BINDING
-   IMPLICIT NONE
-
-   INTERFACE
-
-      INTEGER(C_INT) FUNCTION prokyon_initialize() BIND(C, NAME="prokyon_initialize")
-         IMPORT :: C_INT
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_finalize() BIND(C, NAME="prokyon_finalize")
-         IMPORT :: C_INT
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_create_instance(pinstance) BIND(C, NAME="prokyon_create_instance")
-         IMPORT :: C_INT
-         INTEGER(C_INT) :: pinstance
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_destroy_instance(instance) BIND(C, NAME="prokyon_destroy_instance")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_set_basename(instance, s) BIND(C, NAME="prokyon_set_basename")
-         IMPORT :: C_INT, C_CHAR
-         INTEGER(C_INT), VALUE :: instance
-         CHARACTER(KIND=C_CHAR), DIMENSION(*) :: s
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_set_restart(instance, i) BIND(C, NAME="prokyon_set_restart")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance, i
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_initialize_instance(instance) BIND(C, NAME="prokyon_initialize_instance")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_set_atom_count(instance, count) BIND(C, NAME="prokyon_set_atom_count")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance, count
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_set_atom_labels(instance, nlabels, pplabels) BIND(C, NAME="prokyon_set_atom_labels")
-         IMPORT :: C_INT, C_PTR
-         INTEGER(C_INT), VALUE :: instance, nlabels
-         TYPE(C_PTR), DIMENSION(*) :: pplabels
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_set_periodicity(instance, px, py, pz) BIND(C, NAME="prokyon_set_periodicity")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance, px, py, pz
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_model_select(instance, model) BIND(C, NAME="prokyon_model_select")
-         IMPORT :: C_INT, C_CHAR
-         INTEGER(C_INT), VALUE :: instance
-         CHARACTER(KIND=C_CHAR), DIMENSION(*) :: model
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_model_setparameter_int(instance, parmname, parmval) &
-         BIND(C, NAME="prokyon_model_setparameter_int")
-         IMPORT :: C_INT, C_CHAR
-         INTEGER(C_INT), VALUE :: instance, parmval
-         CHARACTER(KIND=C_CHAR), DIMENSION(*) :: parmname
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_model_setparameter_real(instance, parmname, parmval) &
-         BIND(C, NAME="prokyon_model_setparameter_real")
-         IMPORT :: C_INT, C_CHAR, C_DOUBLE
-         INTEGER(C_INT), VALUE :: instance
-         CHARACTER(KIND=C_CHAR), DIMENSION(*) :: parmname
-         REAL(C_DOUBLE), VALUE :: parmval
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_model_setparameter_flag(instance, parmname, parmval) &
-         BIND(C, NAME="prokyon_model_setparameter_flag")
-         IMPORT :: C_INT, C_CHAR
-         INTEGER(C_INT), VALUE :: instance
-         CHARACTER(KIND=C_CHAR), DIMENSION(*) :: parmname, parmval
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_set_energy_offset(instance, e0) BIND(C, NAME="prokyon_set_energy_offset")
-         IMPORT :: C_INT, C_DOUBLE
-         INTEGER(C_INT), VALUE :: instance
-         REAL(C_DOUBLE), VALUE :: e0
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_preview_snapshot(instance) BIND(C, NAME="prokyon_preview_snapshot")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_model_initialize(instance) BIND(C, NAME="prokyon_model_initialize")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_next_snapshot(instance) BIND(C, NAME="prokyon_next_snapshot")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_set_cell_vectors(instance, nval, pval) BIND(C, NAME="prokyon_set_cell_vectors")
-         IMPORT :: C_INT, C_DOUBLE
-         INTEGER(C_INT), VALUE :: instance, nval
-         REAL(C_DOUBLE), DIMENSION(*) :: pval
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_send_positions(instance, npos, ppos) BIND(C, NAME="prokyon_send_positions")
-         IMPORT :: C_INT, C_DOUBLE
-         INTEGER(C_INT), VALUE :: instance, npos
-         REAL(C_DOUBLE), DIMENSION(*) :: ppos
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_set_step_number(instance, nstep) BIND(C, NAME="prokyon_set_step_number")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance, nstep
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_load_snapshot(instance) BIND(C, NAME="prokyon_load_snapshot")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance
-      END FUNCTION
-
-      ! nres is an int on the C side: use INTEGER(C_INT), not LOGICAL(C_BOOL)
-      INTEGER(C_INT) FUNCTION prokyon_receive_can_predict(instance, nres) BIND(C, NAME="prokyon_receive_can_predict")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance
-         INTEGER(C_INT) :: nres
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_send_ref_forces(instance, nfrc, pfrc) BIND(C, NAME="prokyon_send_ref_forces")
-         IMPORT :: C_INT, C_DOUBLE
-         INTEGER(C_INT), VALUE :: instance, nfrc
-         REAL(C_DOUBLE), DIMENSION(*) :: pfrc
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_send_ref_energy(instance, ener) BIND(C, NAME="prokyon_send_ref_energy")
-         IMPORT :: C_INT, C_DOUBLE
-         INTEGER(C_INT), VALUE :: instance
-         REAL(C_DOUBLE), VALUE :: ener
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_train_on_snapshot(instance) BIND(C, NAME="prokyon_train_on_snapshot")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_predict(instance) BIND(C, NAME="prokyon_predict")
-         IMPORT :: C_INT
-         INTEGER(C_INT), VALUE :: instance
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_receive_predicted_forces(instance, nfrc, pfrc) &
-         BIND(C, NAME="prokyon_receive_predicted_forces")
-         IMPORT :: C_INT, C_DOUBLE
-         INTEGER(C_INT), VALUE :: instance, nfrc
-         REAL(C_DOUBLE), DIMENSION(*) :: pfrc
-      END FUNCTION
-
-      INTEGER(C_INT) FUNCTION prokyon_receive_predicted_energy(instance, penergy) &
-         BIND(C, NAME="prokyon_receive_predicted_energy")
-         IMPORT :: C_INT, C_DOUBLE
-         INTEGER(C_INT), VALUE :: instance
-         REAL(C_DOUBLE) :: penergy
-      END FUNCTION
-
-   END INTERFACE
-
-CONTAINS
-
-   ! Stops the program if a Prokyon call failed
-   SUBROUTINE pk_check(ret, name)
-      INTEGER(C_INT), INTENT(IN) :: ret
-      CHARACTER(LEN=*), INTENT(IN) :: name
-      IF (ret /= 0) THEN
-         WRITE (*, '(A, A, I0)') name, " failed with code ", ret
-         STOP 1
-      END IF
-   END SUBROUTINE
-
-END MODULE prokyon_c
-
-
 SUBROUTINE run_prokyon(natoms, labels, nsteps)
 
-   USE prokyon_c
+   USE, INTRINSIC :: ISO_C_BINDING
+   USE prokyon   ! The interfaces of all Prokyon functions
    IMPLICIT NONE
 
    INTEGER, INTENT(IN) :: natoms, nsteps
@@ -287,5 +100,17 @@ SUBROUTINE run_prokyon(natoms, labels, nsteps)
    ! 6. Teardown
    CALL pk_check(prokyon_destroy_instance(inst), "prokyon_destroy_instance")
    CALL pk_check(prokyon_finalize(), "prokyon_finalize")
+
+CONTAINS
+
+   ! Stops the program if a Prokyon call failed
+   SUBROUTINE pk_check(ret, name)
+      INTEGER(C_INT), INTENT(IN) :: ret
+      CHARACTER(LEN=*), INTENT(IN) :: name
+      IF (ret /= 0) THEN
+         WRITE (*, '(A, A, I0)') name, " failed with code ", ret
+         STOP 1
+      END IF
+   END SUBROUTINE pk_check
 
 END SUBROUTINE run_prokyon
