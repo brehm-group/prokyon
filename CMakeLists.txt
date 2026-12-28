@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(prokyon VERSION 0.1.2 LANGUAGES C CXX)
+project(prokyon VERSION 0.1.3 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ standard")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -64,22 +64,27 @@ function(prokyon_match_mkl_threading var)
 	if(NOT libs MATCHES "mkl_(intel|gnu)_thread")
 		return()
 	endif()
-	if("gomp" IN_LIST OpenMP_CXX_LIB_NAMES)
+	# With -fopenmp in CXXFLAGS, OpenMP_CXX_LIB_NAMES is empty and the runtime is among the implicit libraries
+	set(runtime ${OpenMP_CXX_LIB_NAMES} ${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES})
+	if("gomp" IN_LIST runtime OR CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 		string(REPLACE "mkl_intel_thread" "mkl_gnu_thread" libs "${libs}")
 		# The interface layer follows the Fortran compiler, only without one FindBLAS cannot know it
 		if(NOT CMAKE_Fortran_COMPILER_LOADED)
 			string(REPLACE "mkl_intel_lp64" "mkl_gf_lp64" libs "${libs}")
 		endif()
-	else()
+	elseif("omp" IN_LIST runtime OR "iomp5" IN_LIST runtime)
 		string(REPLACE "mkl_gnu_thread" "mkl_intel_thread" libs "${libs}")
 		# Clang's libomp has the functions of Intel's runtime, except the atomic ones
-		if("omp" IN_LIST OpenMP_CXX_LIB_NAMES)
+		if("omp" IN_LIST runtime)
 			include(CheckLibraryExists)
 			check_library_exists(atomic __atomic_feraiseexcept "" PROKYON_HAS_LIBATOMIC)
 			if(PROKYON_HAS_LIBATOMIC)
 				list(APPEND libs -latomic)
 			endif()
 		endif()
+	else()
+		# Unknown runtime: keep the choice of FindBLAS
+		return()
 	endif()
 	# The runtime itself comes with OpenMP::OpenMP_CXX
 	list(FILTER libs EXCLUDE REGEX "(^|/|-l|lib)(iomp5|gomp)(\\.|$)")
@@ -92,6 +97,9 @@ function(prokyon_match_mkl_threading var)
 	endforeach()
 	set(${var} "${libs}" PARENT_SCOPE)
 endfunction()
+
+# For the link checks below, which use the C compiler: with -fopenmp only in CXXFLAGS, the C++ list is empty
+set(prokyon_openmp_libraries ${OpenMP_CXX_LIBRARIES} ${OpenMP_C_LIBRARIES})
 
 # Prefer OpenBLAS.
 include(CheckFunctionExists)
@@ -125,7 +133,7 @@ if(NOT PROKYON_BLAS_TARGET)
 		prokyon_match_mkl_threading(LAPACK_LIBRARIES)
 	endif()
 	if(BLAS_FOUND AND LAPACK_FOUND)
-		set(CMAKE_REQUIRED_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES} ${OpenMP_CXX_LIBRARIES})
+		set(CMAKE_REQUIRED_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES} ${prokyon_openmp_libraries})
 		check_function_exists(LAPACKE_dgeqrf LAPACK_HAS_LAPACKE)
 		unset(CMAKE_REQUIRED_LIBRARIES)
 		if(LAPACK_HAS_LAPACKE)
@@ -141,7 +149,7 @@ endif()
 
 if(PROKYON_BLAS_TARGET)
 	# OpenBLAS can also come in through the generic search (system libblas pointing to OpenBLAS).
-	set(CMAKE_REQUIRED_LIBRARIES ${PROKYON_BLAS_TARGET} ${OpenMP_CXX_LIBRARIES})
+	set(CMAKE_REQUIRED_LIBRARIES ${PROKYON_BLAS_TARGET} ${prokyon_openmp_libraries})
 	check_function_exists(openblas_get_config PROKYON_BLAS_IS_OPENBLAS)
 	unset(CMAKE_REQUIRED_LIBRARIES)
 	message(STATUS "Prokyon BLAS backend: ${PROKYON_BLAS_TARGET}")

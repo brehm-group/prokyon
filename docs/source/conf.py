@@ -16,7 +16,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 project = 'prokyon'
 copyright = f"{datetime.now().date().year}, prokyon developers"
 author = 'Omid Shayestehpour, Hossam Elgabarty, Robert Schade, Martin Brehm'
-release = '0.1.2'
+release = '0.1.3'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
