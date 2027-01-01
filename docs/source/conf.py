@@ -14,7 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = 'prokyon'
-copyright = f"{datetime.now().date().year}, prokyon developers"
+copyright = f"2026 - {datetime.now().date().year}, prokyon developers"
 author = 'Omid Shayestehpour, Hossam Elgabarty, Robert Schade, Martin Brehm'
 release = '0.1.3'
 
@@ -98,6 +98,9 @@ html_theme_options = {
         # Fonts from _static/css/fonts.css, with furo's own stacks as fallback
         "font-stack": "'Inter Variable', -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif",
         "font-stack--monospace": "'Source Code Pro Variable', SFMono-Regular, Menlo, Consolas, Monaco, Liberation Mono, monospace",
+        # Note, warning and other boxes; the p rule in custom.css scales the text by 0.9
+        "admonition-font-size": "0.94rem",
+        "admonition-title-font-size": "0.85rem",
     },
     "dark_css_variables": {
         "color-problematic": code_color,
