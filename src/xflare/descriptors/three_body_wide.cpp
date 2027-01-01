@@ -11,7 +11,7 @@
 ######                                                            ######
 ######    (c) Omid Shayestehpour, Hossam Elgabarty,               ######
 ######        Robert Schade, Christian Dressler, Martin Brehm     ######
-######        2024 - 2026                                         ######
+######        2024 - 2027                                         ######
 ######        Paderborn University, Germany                       ######
 ######                                                            ######
 ######    https://prokyon-lib.org/xflare                          ######

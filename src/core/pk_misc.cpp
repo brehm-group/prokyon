@@ -13,7 +13,7 @@
 ######                                                              ######
 ######    (c) Omid Shayestehpour, Hossam Elgabarty,                 ######
 ######        Robert Schade, Christian Dressler, Martin Brehm       ######
-######        2024 - 2026                                           ######
+######        2024 - 2027                                           ######
 ######        Paderborn University, Germany                         ######
 ######                                                              ######
 ######    Free software under MIT license                           ######
@@ -262,7 +262,7 @@ static const char * const g_saBannerLines[] = {
 	"##                                                              ##",
 	"##    (c) Omid Shayestehpour, Hossam Elgabarty,                 ##",
 	"##        Robert Schade, Christian Dressler, Martin Brehm       ##",
-	"##        2024 - 2026                                           ##",
+	"##        2024 - 2027                                           ##",
 	"##        Paderborn University, Germany                         ##",
 	"##                                                              ##",
 	"##    Free software under MIT license                           ##",
